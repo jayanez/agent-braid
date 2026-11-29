@@ -54,8 +54,45 @@ SPEC078_FREEZE_V3 = "specs/078-lightning-heldout-v2/prompts/FREEZE-v3.json"
 RECORDS = (SPEC069_FREEZE, SPEC078_FREEZE, SPEC078_FREEZE_V3)
 
 
+# Dated owner amendments to the v4 freeze, append-only. FREEZE-v4.json stays the record merged in #1643 (its anchor,
+# ``lightning_heldout_v4.FREEZE_SHA256``, is unchanged). Each amendment lets one bound path move from the digest it
+# holds to exactly one new digest, under the owner decision it names. The v4 arm measures the plugin built from the
+# pinned commit (OD-D), so a v4 run still sees the frozen bytes; any other edit of a bound file still refuses.
+AMENDMENTS = (
+    {"date": "2026-11-29",
+     "path": SKILL,
+     "from": "8fb7c5cd75004b85a7064c69abc718c15ee50db580c648d3c06e80721409002f",
+     "to": "c1c9c5e8a5bd9b3dc18cbfd12d220541f3e40559065860c4dcdc14978310fa41",
+     "decision": f"{SPEC}/evidence/owner-decision-20261129-refreeze.md",
+     "reason": "SPEC-080 T014 (#1659): the front-matter line `license: CC-BY-SA-4.0` moves under `metadata:`; "
+               "the skill body, the tool contract and the v4 prompt set are unchanged"},
+)
+
+
 class FreezeError(ValueError):
     pass
+
+
+def amended(path: str, digest: str) -> frozenset[str]:
+    """``digest`` and every digest the dated amendments chain from it for ``path``, in order."""
+    chain = [digest]
+    for amendment in AMENDMENTS:
+        if amendment["path"] == path and amendment["from"] == chain[-1]:
+            chain.append(amendment["to"])
+    return frozenset(chain)
+
+
+def accepted(record: dict) -> dict[str, frozenset[str]]:
+    """Every digest each bound path may hold: its frozen digest, then the ``to`` of each amendment, in order.
+
+    Refuses an amendment that does not extend the chain of a path the v4 freeze binds.
+    """
+    allowed = {path: amended(path, digest) for path, digest in record["files"].items()}
+    for amendment in AMENDMENTS:
+        if (amendment["path"] not in allowed or not re.fullmatch(r"[0-9a-f]{64}", amendment["to"])
+                or {amendment["from"], amendment["to"]} - allowed[amendment["path"]]):
+            raise FreezeError(f"the {amendment['date']} amendment of {amendment['path']} does not follow the v4 freeze")
+    return allowed
 
 
 def sha256(root: Path, path: str) -> str:
@@ -66,7 +103,8 @@ def frozen_paths(root: Path) -> dict[str, str]:
     """Every path a closed SPEC-069 or SPEC-078 freeze binds, with the hash it binds.
 
     The SPEC-078 v3 freeze supersedes the v2 freeze for any path both bind: the analyze skill changed in SPEC-078
-    T012 (before SPEC-079) and was re-frozen in v3, so the v3 hash is the one that must still hold.
+    T012 (before SPEC-079) and was re-frozen in v3, so the v3 hash is the one that must still hold. A dated v4
+    amendment (``AMENDMENTS``) supersedes it in turn for the one path it names, which ``boundary_problems`` accepts.
     """
     spec069 = json.loads((root / SPEC069_FREEZE).read_text("utf-8"))["records"][-1]["files"]
     v2 = json.loads((root / SPEC078_FREEZE).read_text("utf-8"))["files"]
@@ -79,7 +117,7 @@ def boundary_problems(root: Path, records: dict[str, str]) -> list[str]:
     problems = [f"{path} changed after the SPEC-079 freeze" for path, digest in records.items()
                 if not (root / path).is_file() or sha256(root, path) != digest]
     for path, digest in frozen_paths(root).items():
-        if not (root / path).is_file() or sha256(root, path) != digest:
+        if not (root / path).is_file() or sha256(root, path) not in amended(path, digest):
             problems.append(f"{path} differs from its SPEC-069/078 freeze")
     return problems
 
@@ -107,7 +145,8 @@ def load(root: Path) -> dict:
 
 def check_freeze(root: Path) -> dict:
     value = load(root)
-    changed = [path for path in BOUND if not (root / path).is_file() or sha256(root, path) != value["files"][path]]
+    allowed = accepted(value)
+    changed = [path for path in BOUND if not (root / path).is_file() or sha256(root, path) not in allowed[path]]
     if changed:
         raise FreezeError(f"{', '.join(changed)} differs from the v4 freeze")
     problems = boundary_problems(root, value["closedRecords"])

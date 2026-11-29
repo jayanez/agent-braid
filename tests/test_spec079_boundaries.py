@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from scripts import spec079_freeze as freeze
 
@@ -29,8 +31,12 @@ class FreezeTests(unittest.TestCase):
     def test_freeze_matches(self):
         self.assertEqual(freeze.main(["--check"]), 0)
         self.assertEqual(set(self.record["files"]), set(freeze.BOUND))
+        accepted = freeze.accepted(self.record)
         for path, digest in self.record["files"].items():
-            self.assertEqual(freeze.sha256(ROOT, path), digest, path)
+            current = freeze.sha256(ROOT, path)
+            self.assertIn(current, accepted[path], path)
+            if path != freeze.SKILL:  # the one path a dated amendment moved (AmendmentTests)
+                self.assertEqual(current, digest, path)
         self.assertRegex(self.record["commit"], r"^[0-9a-f]{40}$")
         self.assertEqual(self.record["pluginCommit"], self.record["commit"])
         for path in ("specs/079-kind-choice-tool-fix/evaluation-protocol.md", freeze.SPLIT, freeze.GATE0,
@@ -59,6 +65,68 @@ class FreezeTests(unittest.TestCase):
             (root / freeze.FREEZE).write_text(json.dumps({**self.record, "pluginCommit": "0" * 40}), "utf-8")
             with self.assertRaisesRegex(freeze.FreezeError, "unknown v4 freeze record"):
                 freeze.load(root)
+
+
+def _frozen_skill(text: bytes) -> bytes:
+    """The analyze skill with the 2026-11-29 amendment undone: ``license`` back as a top-level front-matter key."""
+    moved = b"\nmetadata:\n  license: CC-BY-SA-4.0\n---\n"
+    assert text.count(moved) == 1 and text.startswith(b"---\n")
+    return text.replace(moved, b"\nlicense: CC-BY-SA-4.0\n---\n", 1)
+
+
+class AmendmentTests(unittest.TestCase):
+    """The 2026-11-29 owner re-freeze: FREEZE-v4.json is unchanged and one dated amendment moves the analyze skill
+    from its frozen digest to exactly one new digest, a front-matter-only change; any other edit still refuses."""
+
+    def setUp(self):
+        self.record = freeze.load(ROOT)
+
+    def test_the_one_amendment_is_the_dated_front_matter_move_of_the_analyze_skill(self):
+        self.assertEqual(len(freeze.AMENDMENTS), 1)
+        amendment = freeze.AMENDMENTS[0]
+        self.assertEqual((amendment["date"], amendment["path"]), ("2026-11-29", freeze.SKILL))
+        self.assertEqual(amendment["from"], self.record["files"][freeze.SKILL])
+        current = (ROOT / freeze.SKILL).read_bytes()
+        self.assertEqual(freeze.sha256(ROOT, freeze.SKILL), amendment["to"])
+        # only the front matter moved: undoing the license move restores the frozen bytes exactly
+        self.assertEqual(hashlib.sha256(_frozen_skill(current)).hexdigest(), amendment["from"])
+        decision = (ROOT / amendment["decision"]).read_text("utf-8")
+        for value in (amendment["date"], amendment["from"], amendment["to"], freeze.SKILL,
+                      "Re-freeze fechado ahora (Recomendado)"):
+            self.assertIn(value, decision)
+        # the SPEC-078 v3 record binds the same frozen digest; the amendment supersedes it for this path only
+        self.assertEqual(freeze.frozen_paths(ROOT)[freeze.SKILL], amendment["from"])
+
+    def test_the_frozen_skill_bytes_still_hold(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            _copy((*freeze.BOUND, *freeze.RECORDS, *freeze.frozen_paths(ROOT), freeze.FREEZE), root)
+            (root / freeze.SKILL).write_bytes(_frozen_skill((ROOT / freeze.SKILL).read_bytes()))
+            self.assertEqual(freeze.check_freeze(root)["commit"], self.record["commit"])
+
+    def test_mutation_control_without_the_amendment_the_current_skill_refuses(self):
+        with mock.patch.object(freeze, "AMENDMENTS", ()):
+            with self.assertRaisesRegex(freeze.FreezeError, "SKILL.md differs from the v4 freeze"):
+                freeze.check_freeze(ROOT)
+            self.assertEqual(freeze.boundary_problems(ROOT, self.record["closedRecords"]),
+                             [f"{freeze.SKILL} differs from its SPEC-069/078 freeze"])
+
+    def test_an_amendment_that_does_not_follow_the_freeze_refuses(self):
+        amendment = freeze.AMENDMENTS[0]
+        for broken in ({**amendment, "from": "0" * 64}, {**amendment, "path": "agent_braid/missing.py"},
+                       {**amendment, "to": "not-a-digest"}):
+            with self.subTest(broken), mock.patch.object(freeze, "AMENDMENTS", (broken,)):
+                with self.assertRaisesRegex(freeze.FreezeError, "does not follow the v4 freeze"):
+                    freeze.check_freeze(ROOT)
+
+    def test_negative_control_another_edit_of_the_amended_skill_still_refuses(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            _copy((*freeze.BOUND, *freeze.RECORDS, *freeze.frozen_paths(ROOT), freeze.FREEZE), root)
+            with (root / freeze.SKILL).open("a", encoding="utf-8") as handle:
+                handle.write(" ")
+            with self.assertRaisesRegex(freeze.FreezeError, "SKILL.md differs from the v4 freeze"):
+                freeze.check_freeze(root)
 
 
 class BoundaryTests(unittest.TestCase):

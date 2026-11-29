@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 from agent_braid import lightning_config as config
 from agent_braid import lightning_heldout_v4 as v4
+from agent_braid.lightning_heldout_v2 import FreezeError
 from agent_braid import lightning_runner as runner
 from agent_braid import lightning_schema as schema
 from scripts import spec079_freeze as freeze
@@ -139,6 +140,21 @@ class FreezeGateTests(V4Root):
 
     def test_the_anchor_is_the_merged_record(self):
         self.assertEqual(freeze.sha256(ROOT, v4.FREEZE), v4.FREEZE_SHA256)
+
+    def test_the_skill_check_accepts_the_frozen_and_the_amended_bytes_only(self):
+        """2026-11-29 re-freeze: the checkout skill may hold the frozen or the amended digest, nothing else."""
+        from tests.test_spec079_boundaries import _frozen_skill
+        current = (ROOT / v4.SKILL).read_bytes()
+        for skill in (current, _frozen_skill(current)):
+            v4.check_skill(self.root, skill)
+        with self.assertRaises(FreezeError) as caught:
+            v4.check_skill(self.root, current + b'\n')
+        self.assertEqual(caught.exception.code, 'skill-hash-mismatch')
+        with patch.object(freeze, 'AMENDMENTS', ()):  # mutation control: without the amendment the run refuses
+            with self.assertRaises(runner.RunnerError) as caught:
+                self.run_fake(self.root)
+            self.assertEqual(caught.exception.code, 'skill-hash-mismatch')
+            self.assertFalse(self.home.exists())
 
     def test_the_plan_refuses_a_broken_freeze_too(self):
         self.edit(v4.PROMPT_FILES['v4-test'])
