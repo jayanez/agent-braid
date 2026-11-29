@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from fractions import Fraction
+from functools import lru_cache
 from statistics import NormalDist
 
 _BISECTION_STEPS = 200
@@ -35,10 +36,24 @@ def _count(name: str, value) -> int:
     return value
 
 
-def _open_unit(name: str, value: float, upper: float = 1.0) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 < value < upper:
-        raise ValueError(f'{name} must lie in (0, {upper}), got {value!r}')
+def _real(name: str, value) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f'{name} must be a finite number, got {value!r}')
     return float(value)
+
+
+def _open_unit(name: str, value: float, upper: float = 1.0) -> float:
+    value = _real(name, value)
+    if not 0.0 < value < upper:
+        raise ValueError(f'{name} must lie in (0, {upper}), got {value!r}')
+    return value
+
+
+def _closed_unit(name: str, value: float) -> float:
+    value = _real(name, value)
+    if not 0.0 <= value <= 1.0:
+        raise ValueError(f'{name} must lie in [0, 1], got {value!r}')
+    return value
 
 
 def _successes(x, n) -> tuple[int, int]:
@@ -51,14 +66,31 @@ def _successes(x, n) -> tuple[int, int]:
 # --- binomial tails -----------------------------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=32)
+def _log_combs(n: int) -> tuple[float, ...]:
+    """log C(n, k) for k = 0..n, each rounded once from the exact integer."""
+    logs, c = [], 1
+    for k in range(n + 1):
+        logs.append(math.log(c))
+        c = c * (n - k) // (k + 1)
+    return tuple(logs)
+
+
 def _pmf_terms(n: int, p: float, ks: range):
-    log_p, log_q = math.log(p), math.log1p(-p)
+    log_p, log_q, logs = math.log(p), math.log1p(-p), _log_combs(n)
     for k in ks:
-        yield math.exp(math.log(math.comb(n, k)) + k * log_p + (n - k) * log_q)
+        yield math.exp(logs[k] + k * log_p + (n - k) * log_q)
+
+
+def _tail_inputs(x, n, p) -> tuple[int, int, float]:
+    if isinstance(x, bool) or not isinstance(x, int):
+        raise ValueError(f'x must be an integer, got {x!r}')
+    return x, _count('n', n), _closed_unit('p', p)
 
 
 def binom_cdf(x: int, n: int, p: float) -> float:
     """P(X <= x) for X ~ Binomial(n, p)."""
+    x, n, p = _tail_inputs(x, n, p)
     if x >= n:
         return 1.0
     if x < 0 or p >= 1.0:
@@ -70,6 +102,7 @@ def binom_cdf(x: int, n: int, p: float) -> float:
 
 def binom_sf(x: int, n: int, p: float) -> float:
     """P(X >= x) for X ~ Binomial(n, p)."""
+    x, n, p = _tail_inputs(x, n, p)
     if x <= 0:
         return 1.0
     if x > n or p <= 0.0:
@@ -79,14 +112,14 @@ def binom_sf(x: int, n: int, p: float) -> float:
     return min(1.0, math.fsum(_pmf_terms(n, p, range(x, n + 1))))
 
 
-def _bisect(increasing, target: float) -> float:
-    """The p in (0, 1) where the continuous increasing function ``increasing`` crosses ``target``."""
+def _bisect(below) -> float:
+    """The p in (0, 1) where a continuous monotone tail crosses ``target``; ``below(p)`` is true left of it."""
     lo, hi = 0.0, 1.0
     for _ in range(_BISECTION_STEPS):
         mid = (lo + hi) / 2
         if mid in (lo, hi):
             break
-        if increasing(mid) < target:
+        if below(mid):
             lo = mid
         else:
             hi = mid
@@ -104,7 +137,7 @@ def clopper_pearson_lower(x: int, n: int, alpha: float) -> float:
         return 0.0
     if x == n:
         return alpha ** (1 / n)
-    return _bisect(lambda p: binom_sf(x, n, p), alpha)
+    return _bisect(lambda p: binom_sf(x, n, p) < alpha)  # P(X >= x) increases in p
 
 
 def clopper_pearson_upper(x: int, n: int, alpha: float) -> float:
@@ -115,7 +148,7 @@ def clopper_pearson_upper(x: int, n: int, alpha: float) -> float:
         return 1.0
     if x == 0:
         return 1 - alpha ** (1 / n)
-    return _bisect(lambda p: 1.0 - binom_cdf(x, n, p), 1.0 - alpha)
+    return _bisect(lambda p: binom_cdf(x, n, p) > alpha)  # P(X <= x) decreases in p
 
 
 def all_fail_upper_bound(zero_prompts: int, prompts: int, alpha: float) -> float:
@@ -152,14 +185,12 @@ def mcnemar_exact(b: int, c: int) -> float:
 
 def holm_adjust(pvalues: list[float]) -> list[float]:
     """Holm step-down adjusted p-values, in the input order."""
-    for value in pvalues:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 <= value <= 1.0:
-            raise ValueError(f'p-values must lie in [0, 1], got {value!r}')
-    m = len(pvalues)
+    values = [_closed_unit('p-value', value) for value in pvalues]
+    m = len(values)
     adjusted = [0.0] * m
     running = 0.0
-    for rank, index in enumerate(sorted(range(m), key=lambda i: pvalues[i])):
-        running = max(running, min(1.0, (m - rank) * pvalues[index]))
+    for rank, index in enumerate(sorted(range(m), key=lambda i: values[i])):
+        running = max(running, min(1.0, (m - rank) * values[index]))
         adjusted[index] = running
     return adjusted
 
@@ -174,12 +205,13 @@ def holm_reject(pvalues: list[float], alpha: float) -> list[bool]:
 
 
 def _sizing_inputs(discordance, family_alpha, max_challengers, margin, target) -> tuple[float, float]:
-    if isinstance(discordance, bool) or not isinstance(discordance, (int, float)) or not 0.0 <= discordance <= 1.0:
-        raise ValueError(f'discordance must lie in [0, 1], got {discordance!r}')
+    discordance = _closed_unit('discordance', discordance)
+    target = _closed_unit('target', target)
     alpha = _open_unit('family_alpha', family_alpha)
     if isinstance(max_challengers, bool) or not isinstance(max_challengers, int) or max_challengers < 1:
         raise ValueError(f'max_challengers must be a positive integer, got {max_challengers!r}')
-    if isinstance(margin, bool) or not isinstance(margin, (int, float)) or margin < 0.0:
+    margin = _real('margin', margin)
+    if margin < 0.0:
         raise ValueError(f'margin must be non-negative, got {margin!r}')
     if target <= margin:
         raise SizingError('target-not-above-margin', f'target advantage {target} must exceed the margin {margin}')
@@ -195,7 +227,8 @@ def confirmation_power(n: int, *, discordance: float, family_alpha: float, max_c
     """Normal-approximation power of the plan.md test of "advantage <= margin" at true advantage ``target``.
 
     Power = Phi(sqrt(n) (target - margin) / sigma_m - z_{1 - alpha'}), sigma_m^2 = discordance - target^2 and
-    alpha' = family_alpha / max_challengers (the Holm worst case).
+    alpha' = family_alpha / max_challengers (the Holm worst case). As in plan.md, sigma_m is used under both the
+    null and the alternative.
     """
     n = _count('n', n)
     sigma, alpha_prime = _sizing_inputs(discordance, family_alpha, max_challengers, margin, target)
@@ -209,19 +242,20 @@ def confirmation_size(*, discordance: float, discordance_upper: float, family_al
     n = ceil(((z_{1 - alpha'} + z_{power}) sigma_m / (target - margin))^2), with sigma_m^2 = discordance - target^2
     from the pilot's point estimate of the discordance and alpha' = family_alpha / max_challengers. Refused when the
     target advantage exceeds ``discordance_upper``, the pilot's exact upper bound on the discordance, because an
-    advantage cannot exceed it. The caller chooses the level of that bound; ``margin`` and ``target`` are the OD-3
-    delta and Delta, ``power`` the OD-4 power.
+    advantage cannot exceed it; a target equal to the bound is sized. The caller chooses the level of that bound;
+    ``margin`` and ``target`` are the OD-3 delta and Delta, ``power`` the OD-4 power, which must exceed alpha'.
     """
-    for name, value in (('discordance_upper', discordance_upper), ('target', target)):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 <= value <= 1.0:
-            raise ValueError(f'{name} must lie in [0, 1], got {value!r}')
-    if discordance_upper < discordance:
+    discordance_upper = _closed_unit('discordance_upper', discordance_upper)
+    target = _closed_unit('target', target)
+    if discordance_upper < _closed_unit('discordance', discordance):
         raise ValueError(f'discordance_upper {discordance_upper} is below the point estimate {discordance}')
     power = _open_unit('power', power)
     if target > discordance_upper:
         raise SizingError('target-exceeds-discordance-bound',
                           f'target advantage {target} exceeds the discordance upper bound {discordance_upper}')
     sigma, alpha_prime = _sizing_inputs(discordance, family_alpha, max_challengers, margin, target)
+    if power <= alpha_prime:
+        raise ValueError(f'power {power} must exceed the per-comparison level {alpha_prime}')
     z = _NORMAL.inv_cdf(1 - alpha_prime) + _NORMAL.inv_cdf(power)
     return math.ceil((z * sigma / (target - margin)) ** 2)
 
@@ -248,7 +282,8 @@ def elimination_repetitions(*, cost_ratio: float, rho: float) -> int:
     ``cost_ratio`` is c_p / c_r and ``rho`` the within-prompt correlation, both measured by the pilot. Halves round
     up.
     """
-    if isinstance(cost_ratio, bool) or not isinstance(cost_ratio, (int, float)) or cost_ratio <= 0.0:
+    cost_ratio = _real('cost_ratio', cost_ratio)
+    if cost_ratio <= 0.0:
         raise ValueError(f'cost_ratio must be positive, got {cost_ratio!r}')
     rho = _open_unit('rho', rho)
     return max(1, math.floor(math.sqrt(cost_ratio * (1 - rho) / rho) + 0.5))

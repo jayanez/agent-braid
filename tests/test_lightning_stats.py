@@ -39,6 +39,14 @@ class BinomialTests(unittest.TestCase):
         self.assertEqual(stats.binom_sf(0, 5, 0.3), 1.0)
         self.assertEqual(stats.binom_cdf(5, 5, 0.3), 1.0)
 
+    def test_invalid_tail_inputs_are_refused(self):
+        for x, n, p in ((2, 5, float('nan')), (2, 5, 1.5), (2, 5, -0.1), (2, -5, 0.3), (2, 5.0, 0.3), (2.0, 5, 0.3)):
+            with self.subTest(x=x, n=n, p=p):
+                with self.assertRaises(ValueError):
+                    stats.binom_cdf(x, n, p)
+                with self.assertRaises(ValueError):
+                    stats.binom_sf(x, n, p)
+
 
 class ClopperPearsonTests(unittest.TestCase):
     def test_sc002_lower_bound_of_88_of_100(self):
@@ -77,6 +85,18 @@ class ClopperPearsonTests(unittest.TestCase):
                 self.assertAlmostEqual(float(exact_tail_le(x, n, up)), alpha, places=9)
                 self.assertLess(low, Fraction(x, n))
                 self.assertGreater(up, Fraction(x, n))
+
+    def test_small_alpha_keeps_relative_precision(self):
+        for x, n in ((3, 100), (97, 100)):
+            with self.subTest(x=x, n=n):
+                up = Fraction(stats.clopper_pearson_upper(x, n, 1e-12))
+                low = Fraction(stats.clopper_pearson_lower(x, n, 1e-12))
+                self.assertAlmostEqual(float(exact_tail_le(x, n, up)) / 1e-12, 1.0, places=6)
+                self.assertAlmostEqual(float(exact_tail_ge(x, n, low)) / 1e-12, 1.0, places=6)
+
+    def test_large_n_is_fast_enough_for_simulation(self):
+        # Normal approximation 0.9 - 1.645 * sqrt(0.09 / 3000) = 0.8910; exact agrees to three decimals.
+        self.assertAlmostEqual(stats.clopper_pearson_lower(2700, 3000, 0.05), 0.8908, places=3)
 
     def test_alpha_is_a_parameter_not_a_constant(self):
         self.assertGreater(stats.clopper_pearson_lower(88, 100, 0.10), stats.clopper_pearson_lower(88, 100, 0.05))
@@ -158,7 +178,7 @@ class SizingTests(unittest.TestCase):
         z = NormalDist().inv_cdf
         sigma = math.sqrt(0.30 - 0.07 ** 2)
         expected = math.ceil(((z(1 - 0.05 / 3) + z(0.80)) * sigma / (0.07 - 0.02)) ** 2)
-        self.assertEqual(expected, 1041)  # z(1 - 0.05/3) = 2.1280, z(0.8) = 0.8416, sigma_m^2 = 0.2951, squared term 1040.99
+        self.assertEqual(expected, 1041)  # z terms 2.1280 + 0.8416, sigma_m^2 0.2951; 1040.99
         self.assertEqual(stats.confirmation_size(**self.SC013), 1041)
 
     def test_sc013_elimination_repetitions(self):
@@ -174,6 +194,29 @@ class SizingTests(unittest.TestCase):
             with self.subTest(target=target), self.assertRaises(stats.SizingError) as caught:
                 stats.confirmation_size(**{**self.SC013, 'target': target})
             self.assertEqual(caught.exception.code, 'target-not-above-margin')
+
+    def test_target_equal_to_the_discordance_bound_is_sized(self):
+        n = stats.confirmation_size(**{**self.SC013, 'target': 0.33, 'discordance_upper': 0.33})
+        self.assertGreater(n, 0)
+
+    def test_power_must_exceed_alpha_prime(self):
+        with self.assertRaises(ValueError):
+            stats.confirmation_size(**{**self.SC013, 'power': 0.01})
+
+    def test_nonfinite_inputs_are_refused_by_name(self):
+        nan = float('nan')
+        for override in ({'margin': nan}, {'target': nan}, {'discordance': nan}, {'family_alpha': nan},
+                         {'target': 'x'}):
+            with self.subTest(override=override):
+                with self.assertRaises(ValueError):
+                    stats.confirmation_size(**{**self.SC013, **override})
+                args = {k: v for k, v in {**self.SC013, **override}.items()
+                        if k not in ('power', 'discordance_upper')}
+                with self.assertRaises(ValueError):
+                    stats.confirmation_power(100, **args)
+        args = {k: v for k, v in self.SC013.items() if k not in ('power', 'discordance_upper')}
+        with self.assertRaises(ValueError):
+            stats.confirmation_power(-1, **args)
 
     def test_nonpositive_variance_is_refused(self):
         with self.assertRaises(stats.SizingError) as caught:
@@ -225,7 +268,8 @@ class SizingTests(unittest.TestCase):
         self.assertEqual(stats.elimination_repetitions(cost_ratio=1, rho=0.9), 1)    # sqrt(0.11) -> max(1, 0)
         self.assertEqual(stats.elimination_repetitions(cost_ratio=1, rho=0.5), 1)
         self.assertEqual(stats.elimination_repetitions(cost_ratio=6.25, rho=0.5), 3)  # sqrt(6.25) = 2.5, half up
-        for cost_ratio, rho in ((0, 0.5), (-1, 0.5), (8, 0.0), (8, 1.0), (8, 1.5)):
+        for cost_ratio, rho in ((0, 0.5), (-1, 0.5), (8, 0.0), (8, 1.0), (8, 1.5), (float('inf'), 0.5),
+                                (float('nan'), 0.5), (8, float('nan'))):
             with self.subTest(cost_ratio=cost_ratio, rho=rho), self.assertRaises(ValueError):
                 stats.elimination_repetitions(cost_ratio=cost_ratio, rho=rho)
 
