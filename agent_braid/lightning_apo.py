@@ -142,7 +142,7 @@ class APO(Algorithm):
                 nodes = {n['sha']: n for n in beam + children}
                 survivors = selection_mod.session_round(
                     session, recorder, self.selection, [(sha, n['body']) for sha, n in nodes.items()],
-                    seeds={'round': rnd}, frozen=frozen)
+                    seeds={'round': rnd}, frozen=frozen, blocking_stops=(*QUOTA_STOPS, 'replay-diverged'))
                 if survivors is None:
                     break
                 beam = [nodes[sha] for sha in survivors]

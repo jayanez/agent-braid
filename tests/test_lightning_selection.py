@@ -888,13 +888,9 @@ class OptimizerSelectionTests(unittest.TestCase):
             raise AssertionError('replay must not call the optimizer or the evaluator')
         plain = OptimizerRuns(self, 'gepa', home=runs.home)
         from agent_braid import lightning_runner as runner
-        try:
-            replayed = algorithm.replay(runs.home, 'r', plain.algorithm(transport=refuse, evaluator=refuse),
-                                        runs.config)
-        except runner.RunnerError as error:       # the plain replay outruns the journal
-            self.assertEqual(error.code, 'replay-incomplete')
-        else:
-            self.assertTrue(replayed['diverged'])
+        with self.assertRaises(runner.RunnerError) as caught:    # the plain replay outruns the journal
+            algorithm.replay(runs.home, 'r', plain.algorithm(transport=refuse, evaluator=refuse), runs.config)
+        self.assertEqual(caught.exception.code, 'replay-incomplete')
 
     def test_every_candidate_count_is_checked_before_any_rollout(self):
         """Halving's elimination capacity grows as candidates fall: a slice that serves 10 may not serve 3."""
@@ -1187,12 +1183,12 @@ class RoundEliminationTests(unittest.TestCase):
             sel.confirm(cfg, None, ['b'], scorer)                 # the replacement test needs an incumbent
 
     def test_racing_without_an_incumbent_stays_inside_its_slice(self):
+        # The budget affords 246 prompts to two arms; the slice holds 200, between the configured capacity (164)
+        # and that, so only the slice bound keeps the round inside it.
         cfg = config(rule='racing', challengers=2, race_alpha=0.05, race_batch=10, cap=4500,
-                     elimination_items=items('e', 2000))
-        capacity = len(cfg.elimination_items)
+                     elimination_items=items('e', 200))
         result = sel.eliminate(cfg, None, ['a', 'b'], FakeScorer({}, default=1))   # indistinguishable
-        self.assertEqual(result['stop'], 'budget-spent')
-        self.assertLessEqual(result['prompts'], capacity)
+        self.assertEqual((result['stop'], result['prompts']), ('slice-exhausted', 200))
 
     def test_an_elimination_journal_replays_and_is_never_audited(self):
         journal = sel.journal_selection(journal_configuration(challengers=3), None, ['a', 'b', 'c'],
@@ -1228,6 +1224,91 @@ class RoundEliminationTests(unittest.TestCase):
         with self.assertRaises(runner.RunnerError) as caught:
             OptimizerRuns(self, 'gepa', selection=optimizer_selection(max_candidates=1)).run()
         self.assertEqual(caught.exception.code, 'selection-round-size')
+
+
+    def test_a_search_stop_mid_round_still_lets_the_round_compete(self):
+        """APO with the optimizer-call cap reached after two edits: the round's children still compete."""
+        from agent_braid import lightning_config as config_mod
+        runs = OptimizerRuns(self, 'apo', selection=optimizer_selection(), bodies=(STRONG, 'PASS:ALL\n', 'PASS:none\n'))
+        runs.config = config_mod.build({**{k: runs.config[k] for k in ('rollout', 'algorithm')},
+                                        'budget': {'maxRollouts': 400, 'maxOptimizerCalls': 3}})
+        summary = runs.run()
+        self.assertEqual(summary['stop'], 'optimizer-cap')
+        self.assertEqual(summary['rounds'][0]['children'], [sel_sha(STRONG), sel_sha('PASS:ALL\n')])
+        self.assertEqual((summary['bestSha256'], summary['refusal']), (sel_sha(STRONG), None))
+
+    def test_the_run_budget_holds_every_round_and_the_final_selection(self):
+        from agent_braid import lightning_config as config_mod
+        from agent_braid import lightning_runner as runner
+        selection = optimizer_selection()
+        needed = selection['cap'] + 3 * sel.round_budget(selection)      # 3 rounds
+        self.assertEqual(sel.round_budget(selection), selection['cap'] - 4 * 6 * 3)
+        for budget, refused in ((needed - 1, True), (needed, False)):
+            runs = OptimizerRuns(self, 'gepa', selection=selection)
+            runs.config = config_mod.build({**{k: runs.config[k] for k in ('rollout', 'algorithm')},
+                                            'budget': {'maxRollouts': budget}})
+            with self.subTest(budget=budget):
+                if refused:
+                    with self.assertRaises(runner.RunnerError) as caught:
+                        runs.run()
+                    self.assertEqual(caught.exception.code, 'selection-budget')
+                else:
+                    self.assertEqual(runs.run()['bestSha256'], sel_sha(STRONG))
+
+
+class StubStore:
+    def __init__(self):
+        self.entries = []
+
+    def read_journal(self):
+        return list(self.entries)
+
+    def append_journal(self, entry):
+        self.entries.append(entry)
+
+
+class StubSession:
+    """The Session surface the selection uses: budget, rollouts, stop and refusal, replay, store, evaluate."""
+
+    def __init__(self, max_rollouts, rollouts=0, evaluate=None):
+        self.budget, self.rollouts = {'maxRollouts': max_rollouts}, rollouts
+        self.stop = self.refusal = None
+        self.replay, self.store = False, StubStore()
+        self.evaluate = evaluate or self.over_budget
+
+    def over_budget(self, body, case_ids, reps):
+        self.stop = 'unit-cap'             # as Session.evaluate does when the rollout cap is reached
+        return None
+
+
+class SessionStopTests(unittest.TestCase):
+    CANDIDATES = [('a' * 64, 'PASS:none\n'), ('b' * 64, STRONG)]
+
+    def test_a_round_that_would_eat_the_final_reserve_is_not_run(self):
+        selection = optimizer_selection()
+        reserve = sel.round_budget(selection) + selection['cap']
+        session = StubSession(max_rollouts=1000, rollouts=1000 - reserve + 1)
+        recorder = sel.SelectionRecorder(session, resumable_stops=('weekly-stop',))
+        self.assertIsNone(sel.session_round(session, recorder, selection, self.CANDIDATES, seeds={}, frozen={},
+                                            blocking_stops=('weekly-stop',)))
+        self.assertEqual((session.stop, session.refusal, session.store.entries), ('selection-reserve', None, []))
+
+    def test_a_final_selection_that_runs_out_is_a_run_refusal(self):
+        """The rollout cap reached inside the final selection: no candidate, and a refusal at run level."""
+        session = StubSession(max_rollouts=1000)
+        session.stop = 'unit-cap'          # a search stop: the selection still tries, then runs out
+        recorder = sel.SelectionRecorder(session, resumable_stops=('weekly-stop',))
+        result = sel.session_selection(session, recorder, optimizer_selection(), ('c' * 64, 'seed\n'),
+                                       self.CANDIDATES, seeds={}, frozen={}, blocking_stops=('weekly-stop',))
+        self.assertEqual((result['selected'], result['refused']), (None, 'optimizer-run-stopped'))
+        self.assertEqual((session.stop, session.refusal), ('refused', 'selection-optimizer-run-stopped'))
+        self.assertEqual(session.store.entries[-1]['refused'], 'optimizer-run-stopped')
+        quota = StubSession(max_rollouts=1000)
+        quota.evaluate = lambda *a: setattr(quota, 'stop', 'weekly-stop')   # a quota stop: resumable, no refusal
+        result = sel.session_selection(quota, sel.SelectionRecorder(quota, resumable_stops=('weekly-stop',)),
+                                       optimizer_selection(), ('c' * 64, 'seed\n'), self.CANDIDATES, seeds={},
+                                       frozen={}, blocking_stops=('weekly-stop',))
+        self.assertEqual((quota.stop, quota.refusal, quota.store.entries), ('weekly-stop', None, []))
 
 
 if __name__ == '__main__':

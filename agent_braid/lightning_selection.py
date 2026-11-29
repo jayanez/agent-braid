@@ -386,7 +386,7 @@ def eliminate(config: SelectionConfig, incumbent: str | None, challengers: Seque
             count = min(config.race_batch, (config.elimination_budget - spent) // (reps * len(arms)),
                         len(config.elimination_items) - cursor)
             if count == 0:
-                stop = 'budget-spent'
+                stop = 'slice-exhausted' if cursor >= len(config.elimination_items) else 'budget-spent'
                 break
         items = config.elimination_items[cursor:cursor + count]
         if len(items) < count:
@@ -915,23 +915,39 @@ class SelectionRecorder:
         return self.position < len(self.recorded)
 
 
-def _refuse_run(session, error) -> dict:
-    if session.stop is None and session.refusal is None:
+def _refuse_run(session, error, resumable_stops: Sequence[str]) -> dict:
+    """A selection that cannot finish is a run refusal, unless a resumable stop (a quota) interrupted it."""
+    if session.refusal is None and session.stop not in resumable_stops:
         session.stop, session.refusal = 'refused', f'selection-{error.code}'
     return {'refused': error.code}
 
 
+def round_budget(configuration: Mapping) -> int:
+    """The most rollouts one optimizer round's elimination can spend: the elimination budget the cap leaves after
+    the confirmation reserve (the same for every number of candidates; read at one)."""
+    return _configured({**_serialized_configuration(configuration), 'challengers': 1}).elimination_budget
+
+
 def session_round(session, recorder: SelectionRecorder, configuration: Mapping,
-                  candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int],
-                  frozen: Mapping[str, str]) -> list[str] | None:
+                  candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int], frozen: Mapping[str, str],
+                  blocking_stops: Sequence[str]) -> list[str] | None:
     """One optimizer round's survivors (SC-024, owner decision of 2026-11-29): the configured paired elimination
     among the round's candidates on the synchronized elimination slice, with no replacement test. Returns the
-    finalists (the survivors), or None when the run stopped or the elimination was refused (a run refusal)."""
-    if session.refusal is not None or session.stop:
+    finalists (the survivors), or None when the run stopped or the elimination was refused (a run refusal).
+
+    Search stops (the optimizer-call or rollout cap mid-round) still let the round's candidates compete, as for the
+    final selection; a ``blocking_stops`` stop or a refusal does not. A round whose budget would eat into the final
+    selection's cap is not run: the run stops with ``selection-reserve``, a search stop, and the final selection
+    takes the candidates already accepted."""
+    if session.refusal is not None or session.stop in blocking_stops:
         return None
     bodies = dict(candidates)
     if len(bodies) != len(candidates) or len(candidates) < 2:
         raise SelectionError('arm-names', 'a round needs at least two distinct candidates')
+    if session.budget['maxRollouts'] - session.rollouts < round_budget(configuration) + configuration['cap']:
+        session.stop = session.stop or 'selection-reserve'
+        return None
+    stop, session.stop = session.stop, None
     try:
         journal = journal_selection({**configuration, 'challengers': len(candidates)}, None,
                                     [sha for sha, _ in candidates], _session_evaluate(bodies, session.evaluate),
@@ -939,7 +955,8 @@ def session_round(session, recorder: SelectionRecorder, configuration: Mapping,
         result = {**_digests(journal), 'refused': None,
                   'finalists': replay_selection(journal)['decision']['elimination']['finalists']}
     except (SelectionError, stats.SizingError) as error:
-        result = _refuse_run(session, error)
+        result = _refuse_run(session, error, recorder.resumable_stops)
+    session.stop = session.stop or stop
     if not recorder.record(result) or result['refused'] is not None:
         return None
     return result['finalists']
@@ -968,8 +985,8 @@ def session_selection(session, recorder: SelectionRecorder, configuration: Mappi
                                          frozen=frozen)
             result.update(refused=None, candidates=len(candidates))
         except (SelectionError, stats.SizingError) as error:
-            result = {'selected': None, 'replaced': False, 'candidates': len(candidates), **_refuse_run(session,
-                                                                                                         error)}
+            result = {'selected': None, 'replaced': False, 'candidates': len(candidates),
+                      **_refuse_run(session, error, recorder.resumable_stops)}
         session.stop = session.stop or stop
     if not recorder.record(result):
         result = {**result, 'selected': None, 'replaced': False}
@@ -1136,7 +1153,7 @@ def score_audit(audit: AuditSet, journal: Mapping, evaluate: Evaluate, *, alpha:
         raise ValueError(f'alpha must lie in (0, 0.5), got {alpha!r}')
     if not isinstance(audit, AuditSet):
         raise ValueError('audit must be an AuditSet')
-    if journal.get('schema') != JOURNAL_SCHEMA:
+    if not isinstance(journal, Mapping) or journal.get('schema') != JOURNAL_SCHEMA:
         raise SelectionError('journal-schema', 'only a selection journal (with its replacement test) is audited')
     decision = replay_selection(journal)['decision']
     configuration = _configuration_arguments(journal['configuration'])

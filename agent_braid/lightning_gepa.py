@@ -83,6 +83,10 @@ def check_selection_run(selection: dict | None, config: dict) -> None:
     if selection['max_candidates'] < 2:
         raise runner_mod.RunnerError('An optimizer round compares at least two candidates (OD-7 maximum below 2)',
                                      'selection-round-size')
+    rounds = config['algorithm']['rounds']
+    if config['budget']['maxRollouts'] < selection['cap'] + rounds * selection_mod.round_budget(selection):
+        raise runner_mod.RunnerError('The run budget cannot hold every round\'s elimination and the final selection',
+                                     'selection-budget')
 
 
 class GEPA(Algorithm):
@@ -141,6 +145,7 @@ class GEPA(Algorithm):
         seen = {seed_record.sha256}
         generated: list[tuple[str, str]] = []   # every recorded child (the OD-7 count)
         recorder = selection_mod.SelectionRecorder(session, resumable_stops=QUOTA_STOPS)
+        survivors_kept: list[tuple[str, str]] = []   # children that won their round: the final challengers
         frozen = {'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template}'}
         stagnation.update(rank(score(self.seed_vectors)))
         for rnd in range(1, algo['rounds'] + 1):
@@ -168,10 +173,13 @@ class GEPA(Algorithm):
                 else:   # the round's survivor comes from the paired elimination (SC-024)
                     survivors = selection_mod.session_round(
                         session, recorder, self.selection, [(parent, pool[parent]['body']), (sha, body)],
-                        seeds={'rngSeed': self.rng_seed, 'round': rnd}, frozen=frozen)
+                        seeds={'rngSeed': self.rng_seed, 'round': rnd}, frozen=frozen,
+                        blocking_stops=(*QUOTA_STOPS, 'replay-diverged'))
                     if survivors is None:
                         break
-                    accepted = survivors == [sha]
+                    accepted = survivors[0] == sha   # ranked first: a tie keeps the parent
+                    if accepted:
+                        survivors_kept.append((sha, body))
                 entry.update(child=sha, accepted=accepted)
                 record = {
                     'schema': CANDIDATE_SCHEMA, 'sha256': sha, 'parentSha256': parent, 'originPath': ORIGIN_PATH,
@@ -204,9 +212,8 @@ class GEPA(Algorithm):
             best = max(pool, key=lambda sha: rank(score(pool[sha]['full'])))
             full = score(pool[best]['full'])
         else:
-            accepted = [(sha, node['body']) for sha, node in pool.items() if sha != seed_record.sha256]
             chosen = selection_mod.session_selection(
-                session, recorder, self.selection, (seed_record.sha256, seed_body), accepted,
+                session, recorder, self.selection, (seed_record.sha256, seed_body), survivors_kept,
                 seeds={'rngSeed': self.rng_seed}, blocking_stops=(*QUOTA_STOPS, 'replay-diverged'), frozen=frozen)
             best, full, extra = chosen['selected'], None, {'selection': chosen}
         if selection_mod.replay_left_entries(session, recorder):
