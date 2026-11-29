@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-090 paired, synchronized selection (T006; REQ-008 to REQ-011, REQ-031, REQ-034, REQ-035, REQ-041).
+"""SPEC-090 paired, synchronized selection (T006, T007; REQ-008 to REQ-011, REQ-016, REQ-031, REQ-034, REQ-035,
+REQ-041).
 
 A selection compares challengers with an incumbent in two stages on two frozen, disjoint slices of prompts:
 
@@ -23,8 +24,10 @@ This module spends no rollout. Standard library only.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import math
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
@@ -311,7 +314,11 @@ def _valid_counts(evaluate: Evaluate, arms: list[str], items: Sequence[Item], re
     """Valid repetitions per arm and item, from one call: every arm sees the same items and repetitions (SC-011)."""
     if not items:
         return {arm: [] for arm in arms}
-    result = evaluate(tuple(arms), tuple(items), repetitions)
+    return _counts(evaluate(tuple(arms), tuple(items), repetitions), arms, items, repetitions)
+
+
+def _counts(result, arms: Sequence[str], items: Sequence[Item], repetitions: int) -> dict[str, list[int]]:
+    """Check one evaluation result's shape and count the valid repetitions per arm and item."""
     counts = {}
     for arm in arms:
         row = result.get(arm) if isinstance(result, Mapping) else None
@@ -561,3 +568,199 @@ def select(config: SelectionConfig, incumbent: str, challengers: Sequence[str], 
             'selected': winner or incumbent, 'replaced': winner is not None,
             'elimination': elimination, 'confirmation': confirmation,
             'rollouts': elimination['rollouts'] + confirmation['rollouts']}
+
+
+# --- decision journal and replay (T007; REQ-016) ------------------------------------------------------------------
+#
+# A journal holds everything a selection decision depends on: the configuration (with both slices), the arms, the
+# recorded seeds and frozen hashes, and every scoring result in call order. ``replay_selection`` recomputes the
+# decision from the journal alone, serving each recorded result to the same call; it never scores anything. The
+# decision hash binds the decision to its inputs (configuration, arms, seeds, frozen hashes) and covers every
+# identifier, integer count and boolean of the decision. The p-values and mean differences are recomputed and
+# returned but left out of the hash: test (a)'s p-values go through libm (Clopper-Pearson bisection), whose last bits
+# may differ across platforms. Every float that a decision bit depends on (a rejection, a drop) is hashed through
+# that bit, so a platform difference that changed a decision is refused rather than accepted.
+
+JOURNAL_SCHEMA = 'spec090-selection-journal/v1'
+_JOURNAL_KEYS = frozenset({'schema', 'configuration', 'incumbent', 'challengers', 'seeds', 'frozen', 'results',
+                           'decisionSha256'})
+_CALL_KEYS = frozenset({'arms', 'items', 'repetitions', 'outcomes'})
+_CONFIGURATION_KEYS = frozenset(inspect.signature(configure).parameters)
+_ITEM_KEYS = ('elimination_items', 'confirmation_items')
+_SHA256 = re.compile(r'sha256:[0-9a-f]{64}')
+
+
+def _canonical(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()
+
+
+def _digest(value) -> str:
+    return 'sha256:' + hashlib.sha256(_canonical(value)).hexdigest()
+
+
+def _serialized_configuration(configuration: Mapping) -> dict:
+    if not isinstance(configuration, Mapping) or not set(configuration) <= _CONFIGURATION_KEYS:
+        raise SelectionError('journal-configuration', 'the configuration must hold configure() arguments only')
+    try:
+        out = {key: [[i.id, i.text, i.fingerprint] for i in value] if key in _ITEM_KEYS else value
+               for key, value in configuration.items()}
+        return json.loads(_canonical(out))
+    except (AttributeError, TypeError, ValueError) as error:
+        raise SelectionError('journal-configuration', f'the configuration is not JSON-recordable: {error}') from error
+
+
+def _configuration_arguments(serialized) -> dict:
+    if not isinstance(serialized, Mapping):
+        raise SelectionError('journal-configuration', 'the journal configuration must be an object')
+    if not set(serialized) <= _CONFIGURATION_KEYS:
+        raise SelectionError('journal-configuration', 'the journal configuration names an unknown argument')
+    arguments = dict(serialized)
+    for key in _ITEM_KEYS:
+        rows = arguments.get(key)
+        if not isinstance(rows, list) or any(not isinstance(r, list) or len(r) != 3
+                                             or any(not isinstance(v, str) for v in r) for r in rows):
+            raise SelectionError('journal-configuration', f'{key} must be a list of [id, text, fingerprint] rows')
+        arguments[key] = [Item(*row) for row in rows]
+    return arguments
+
+
+def _configured(serialized) -> SelectionConfig:
+    """``configure`` on a journal configuration; its own refusals keep their codes, malformed values get one."""
+    arguments = _configuration_arguments(serialized)
+    try:
+        return configure(**arguments)
+    except (SelectionError, stats.SizingError):
+        raise
+    except (TypeError, ValueError) as error:
+        raise SelectionError('journal-configuration', f'invalid configuration value: {error}') from error
+
+
+def _check_named(name: str, value, check) -> dict:
+    if not isinstance(value, Mapping) or any(not isinstance(k, str) or not k or not check(v)
+                                             for k, v in value.items()):
+        raise SelectionError(f'journal-{name}', f'{name} must map names to valid values')
+    return dict(value)
+
+
+def _seeds(value) -> dict:
+    return _check_named('seeds', value, lambda v: isinstance(v, int) and not isinstance(v, bool))
+
+
+def _frozen(value) -> dict:
+    return _check_named('frozen', value, lambda v: isinstance(v, str) and _SHA256.fullmatch(v) is not None)
+
+
+def _arm_list(value) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(a, str) for a in value):
+        raise SelectionError('journal-arms', 'challengers must be a list of arm names')
+    return list(value)
+
+
+def inputs_sha256(configuration: Mapping, incumbent: str, challengers: Sequence[str], seeds: Mapping,
+                  frozen: Mapping) -> str:
+    """sha256 of everything a decision depends on besides the scoring results: the recorded configuration, the
+    arms, the seeds and the frozen hashes."""
+    return _digest({'configuration': configuration, 'incumbent': incumbent, 'challengers': list(challengers),
+                    'seeds': dict(seeds), 'frozen': dict(frozen)})
+
+
+def decision_sha256(result: Mapping, inputs: str) -> str:
+    """sha256 binding a decision to its inputs (``inputs_sha256``): the decision's identifiers, integer counts and
+    booleans, every one of them; its floats are left out."""
+    elimination, confirmation = result['elimination'], result['confirmation']
+    core = {'rule': result['rule'], 'test': result['test'], 'incumbent': result['incumbent'],
+            'selected': result['selected'], 'replaced': result['replaced'], 'rollouts': result['rollouts'],
+            'elimination': {'rounds': [[r['items'], r['arms'], r['dropped']] for r in elimination['rounds']],
+                            'finalists': elimination['finalists'], 'stop': elimination['stop'],
+                            'rollouts': elimination['rollouts'], 'prompts': elimination['prompts']},
+            'confirmation': {'tests': [[t['arm'], t['wins'], t['losses'], t['rejected']]
+                                       for t in confirmation['tests']],
+                             'winner': confirmation['winner'], 'rollouts': confirmation['rollouts']}}
+    return _digest({'inputs': inputs, 'decision': core})
+
+
+def journal_sha256(journal: Mapping) -> str:
+    """sha256 of a journal's canonical JSON, by which a report or protocol can name it."""
+    return _digest(journal)
+
+
+def journal_selection(configuration: Mapping, incumbent: str, challengers: Sequence[str], evaluate: Evaluate, *,
+                      seeds: Mapping[str, int], frozen: Mapping[str, str]) -> dict:
+    """Run a selection and return its journal (REQ-016 (a)).
+
+    ``configuration`` holds the ``configure`` arguments; ``seeds`` the seeds the run used (for example the block
+    order seed of REQ-013 (d)); ``frozen`` the frozen hashes it ran under (protocol, arms, code). Every result
+    ``evaluate`` returns is checked and recorded in call order; the journal carries the decision hash, which binds
+    the decision to the configuration, arms, seeds and frozen hashes. The journal is replayed before it is returned.
+    """
+    seeds, frozen = _seeds(seeds), _frozen(frozen)
+    challengers = list(challengers)
+    serialized = _serialized_configuration(configuration)
+    config = _configured(serialized)
+    results = []
+
+    def recording(arms, items, repetitions):
+        outcome = evaluate(arms, items, repetitions)
+        _counts(outcome, arms, items, repetitions)
+        results.append({'arms': list(arms), 'items': [i.id for i in items], 'repetitions': repetitions,
+                        'outcomes': {arm: {i.id: list(outcome[arm][i.id]) for i in items} for arm in arms}})
+        return outcome
+
+    decision = select(config, incumbent, challengers, recording)
+    journal = {'schema': JOURNAL_SCHEMA, 'configuration': serialized, 'incumbent': incumbent,
+               'challengers': challengers, 'seeds': seeds, 'frozen': frozen, 'results': results,
+               'decisionSha256': decision_sha256(decision, inputs_sha256(serialized, incumbent, challengers, seeds,
+                                                                         frozen))}
+    replay_selection(journal)
+    return journal
+
+
+def _recorded_call(call, arms, items, repetitions, position: int):
+    """A recorded result, served only to the exact call it was recorded for and only in its exact shape."""
+    ids = [i.id for i in items]
+    if (call['arms'] != list(arms) or call['items'] != ids or type(call['repetitions']) is not int
+            or call['repetitions'] != repetitions):
+        raise SelectionError('journal-mismatch', f'scoring call {position} differs from the recorded one')
+    outcomes = call['outcomes']
+    if (not isinstance(outcomes, Mapping) or set(outcomes) != set(arms)
+            or any(not isinstance(row, Mapping) or set(row) != set(ids) for row in outcomes.values())):
+        raise SelectionError('journal-mismatch', f'scoring call {position} records other arms or items')
+    return outcomes
+
+
+def replay_selection(journal: Mapping) -> dict:
+    """Recompute a journal's decision from the journal alone (REQ-016 (b)); returns the decision and its hash.
+
+    Refused: an unknown schema or key, a malformed configuration, arm list, seed or frozen hash, a scoring call that
+    differs from the recorded one in arms, items or repetitions, a recorded result with other arms or items, a result
+    left unused, and a recomputed decision hash that differs from the recorded one.
+    """
+    if not isinstance(journal, Mapping) or journal.get('schema') != JOURNAL_SCHEMA:
+        raise SelectionError('journal-schema', f'expected a {JOURNAL_SCHEMA} journal')
+    if set(journal) != _JOURNAL_KEYS:
+        raise SelectionError('journal-keys', f'journal keys must be {sorted(_JOURNAL_KEYS)}')
+    seeds, frozen = _seeds(journal['seeds']), _frozen(journal['frozen'])
+    incumbent, challengers = journal['incumbent'], _arm_list(journal['challengers'])
+    if not isinstance(incumbent, str):
+        raise SelectionError('journal-arms', 'the incumbent must be an arm name')
+    calls = journal['results']
+    if not isinstance(calls, list) or any(not isinstance(c, Mapping) or set(c) != _CALL_KEYS for c in calls):
+        raise SelectionError('journal-results', 'results must be a list of recorded scoring calls')
+    config = _configured(journal['configuration'])
+    position = 0
+
+    def recorded(arms, items, repetitions):
+        nonlocal position
+        if position >= len(calls):
+            raise SelectionError('journal-mismatch', 'the replay asked for more scoring calls than were recorded')
+        position += 1
+        return _recorded_call(calls[position - 1], arms, items, repetitions, position)
+
+    decision = select(config, incumbent, challengers, recorded)
+    if position != len(calls):
+        raise SelectionError('journal-mismatch', f'{len(calls) - position} recorded scoring calls were not used')
+    sha = decision_sha256(decision, inputs_sha256(journal['configuration'], incumbent, challengers, seeds, frozen))
+    if sha != journal['decisionSha256']:
+        raise SelectionError('journal-decision-mismatch', 'the replayed decision or its inputs differ from the '
+                                                          'recorded ones')
+    return {'decision': decision, 'sha256': sha}

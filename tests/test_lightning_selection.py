@@ -5,11 +5,14 @@ Scoring is a fake; no rollout is spent. Exact p-values are checked against brute
 """
 from __future__ import annotations
 
+import copy
 import dataclasses
 import itertools
+import json
 import math
 import unittest
 from fractions import Fraction
+from unittest import mock
 from statistics import NormalDist
 
 from agent_braid import lightning_selection as sel
@@ -431,6 +434,253 @@ class SelectTests(unittest.TestCase):
         weak = FakeScorer({'inc': 1, 'a': 1, 'b': 1, 'c': 0, 'd': 0})
         self.assertFalse(sel.select(cfg, 'inc', list('abcd'), weak)['replaced'])
 
+
+
+def journal_configuration(**overrides):
+    confirmation = overrides.pop('confirmation_items', items('c', 252))
+    values = dict(rule='halving', test='b', challengers=4, elimination_items=items('e', 400),
+                  confirmation_items=confirmation, confirmation_sha256=sel.slice_digest(confirmation),
+                  discordance=0.30, discordance_upper=0.33, family_alpha=ALPHA, power=POWER, margin=DELTA,
+                  target=TARGET, max_candidates=10, max_challengers=MAX_CHALLENGERS, cost_ratio=8, rho=0.5,
+                  cap=6000)
+    values.update(overrides)
+    return values
+
+
+SEEDS = {'blockOrder': 20261130}
+FROZEN = {'protocol': 'sha256:' + 'a' * 64, 'incumbent': 'sha256:' + 'b' * 64}
+
+
+def varied_scorer():
+    """Arms that differ per item, so every round and the confirmation test see mixed outcomes."""
+    return FakeScorer({'inc': lambda i: int(i[1:]) % 3, 'a': lambda i: (int(i[1:]) * 7) % 4,
+                       'b': lambda i: 3 if int(i[1:]) % 5 else 1, 'c': lambda i: (int(i[1:]) + 2) % 4,
+                       'd': lambda i: 2})
+
+
+def inputs(journal):
+    return sel.inputs_sha256(journal['configuration'], journal['incumbent'], journal['challengers'],
+                             journal['seeds'], journal['frozen'])
+
+
+def non_float_leaves(value, path=()):
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            yield from non_float_leaves(inner, path + (key,))
+    elif isinstance(value, list):
+        for index, inner in enumerate(value):
+            yield from non_float_leaves(inner, path + (index,))
+    elif not isinstance(value, float):
+        yield path
+
+
+def edited(value, path):
+    out = copy.deepcopy(value)
+    target = out
+    for key in path[:-1]:
+        target = target[key]
+    old = target[path[-1]]
+    target[path[-1]] = (not old if isinstance(old, bool) else old + 1 if isinstance(old, int)
+                        else old + 'x' if isinstance(old, str) else 'x' if old is None else None)
+    return out
+
+
+class ReplayTests(unittest.TestCase):
+    def setUp(self):
+        self.scorer = varied_scorer()
+        self.journal = sel.journal_selection(journal_configuration(), 'inc', list('abcd'), self.scorer,
+                                             seeds=SEEDS, frozen=FROZEN)
+
+    def test_replay_identical(self):
+        """SC-021: a recorded journal replayed twice gives identical decisions and hashes."""
+        first = sel.replay_selection(self.journal)
+        second = sel.replay_selection(json.loads(json.dumps(self.journal)))   # after a JSON round trip
+        self.assertEqual(first, second)
+        self.assertEqual(first['sha256'], self.journal['decisionSha256'])
+        live = sel.select(sel.configure(**journal_configuration()), 'inc', list('abcd'), varied_scorer())
+        self.assertEqual(first['decision'], live)
+        self.assertEqual(sel.decision_sha256(live, inputs(self.journal)), first['sha256'])
+        self.assertTrue(first['decision']['replaced'])     # control: a decision with a winner, not a trivial one
+
+    def test_replay_scores_nothing(self):
+        calls = len(self.scorer.calls)
+        self.assertEqual(len(self.journal['results']), calls)
+        sel.replay_selection(self.journal)
+        self.assertEqual(len(self.scorer.calls), calls)
+
+    def test_the_journal_holds_results_seeds_and_frozen_hashes(self):
+        journal = self.journal
+        self.assertEqual(journal['schema'], sel.JOURNAL_SCHEMA)
+        self.assertEqual((journal['seeds'], journal['frozen']), (SEEDS, FROZEN))
+        self.assertEqual(journal['configuration']['confirmation_sha256'],
+                         sel.slice_digest(items('c', 252)))
+        for call, (arms, ids, reps) in zip(journal['results'], self.scorer.calls):
+            self.assertEqual((call['arms'], call['items'], call['repetitions']), (list(arms), list(ids), reps))
+            self.assertEqual(set(call['outcomes']), set(arms))
+        self.assertRegex(sel.journal_sha256(journal), r'^sha256:[0-9a-f]{64}$')
+        self.assertEqual(sel.journal_sha256(json.loads(json.dumps(journal))), sel.journal_sha256(journal))
+
+    def test_a_changed_result_changes_or_refuses_the_decision(self):
+        tampered = copy.deepcopy(self.journal)
+        last = tampered['results'][-1]                     # the confirmation call
+        winner = sel.replay_selection(self.journal)['decision']['selected']
+        last['outcomes'][winner] = {i: [False] * 3 for i in last['outcomes'][winner]}
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.replay_selection(tampered)
+        self.assertEqual(caught.exception.code, 'journal-decision-mismatch')
+        # With the recorded hash updated, the tampered journal replays to the other decision, deterministically.
+        decision = sel.select(sel.configure(**journal_configuration()), 'inc', list('abcd'),
+                              lambda arms, its, reps: next(c['outcomes'] for c in tampered['results']
+                                                           if c['items'] == [i.id for i in its]))
+        tampered['decisionSha256'] = sel.decision_sha256(decision, inputs(tampered))
+        self.assertFalse(sel.replay_selection(tampered)['decision']['replaced'])
+
+    def test_refusals(self):
+        def changed(edit):
+            journal = copy.deepcopy(self.journal)
+            edit(journal)
+            return journal
+        cases = {
+            'journal-schema': changed(lambda j: j.update(schema='spec090-selection-journal/v0')),
+            'journal-keys': changed(lambda j: j.update(note='extra')),
+            'journal-results': changed(lambda j: j.update(results={})),
+            'journal-seeds': changed(lambda j: j.update(seeds={'blockOrder': True})),
+            'journal-frozen': changed(lambda j: j.update(frozen={'protocol': 'abc'})),
+            'journal-configuration': changed(lambda j: j['configuration'].update(seed=1)),
+            'journal-mismatch': changed(lambda j: j['results'].pop()),                       # a missing call
+        }
+        cases['journal-mismatch-extra'] = changed(lambda j: j['results'].append(copy.deepcopy(j['results'][-1])))
+        cases['journal-mismatch-order'] = changed(lambda j: j['results'].reverse())
+        cases['journal-mismatch-rule'] = changed(lambda j: j['configuration'].update(rule='sysr'))
+        for name, journal in cases.items():
+            code = name if not name.startswith('journal-mismatch') else 'journal-mismatch'
+            with self.subTest(case=name), self.assertRaises(sel.SelectionError) as caught:
+                sel.replay_selection(journal)
+            self.assertEqual(caught.exception.code, code)
+        with self.assertRaises(sel.SelectionError):
+            sel.replay_selection({'schema': sel.JOURNAL_SCHEMA})
+
+    def test_the_hash_covers_every_decision_field(self):
+        decision = sel.replay_selection(self.journal)['decision']
+        key = inputs(self.journal)
+        base = sel.decision_sha256(decision, key)
+        leaves = list(non_float_leaves(decision))
+        self.assertGreater(len(leaves), 20)
+        for path in leaves:
+            with self.subTest(field=path):
+                self.assertNotEqual(sel.decision_sha256(edited(decision, path), key), base)
+        changed = copy.deepcopy(decision)
+        changed['confirmation']['tests'][0]['pvalue'] += 1e-15    # floats are outside the hash
+        self.assertEqual(sel.decision_sha256(changed, key), base)
+
+    def test_the_hash_binds_the_inputs(self):
+        """Seeds, frozen hashes and configuration fields that leave the decision unchanged still change its hash."""
+        edits = {'frozen': lambda j: j['frozen'].update(protocol='sha256:' + 'c' * 64),
+                 'frozen-empty': lambda j: j.update(frozen={}), 'seeds': lambda j: j.update(seeds={}),
+                 'power': lambda j: j['configuration'].update(power=0.79)}    # still sized below 252
+        for name, edit in edits.items():
+            journal = copy.deepcopy(self.journal)
+            edit(journal)
+            with self.subTest(edit=name), self.assertRaises(sel.SelectionError) as caught:
+                sel.replay_selection(journal)
+            self.assertEqual(caught.exception.code, 'journal-decision-mismatch')
+
+    def test_racing_test_a_and_several_finalists_replay(self):
+        scorer = FakeScorer({}, default=1)      # indistinguishable: racing spends its budget, three finalists
+        long = items('c', 300)
+        for test, extra in (('a', {'gamma': 0.001}),
+                            ('c', {'margin': 0.0, 'target': 0.10, 'confirmation_items': long,
+                                   'confirmation_sha256': sel.slice_digest(long), 'cap': 5000})):
+            with self.subTest(test=test):
+                configuration = journal_configuration(rule='racing', test=test, race_alpha=0.05, race_batch=10,
+                                                      challengers=5, elimination_items=items('e', 2000),
+                                                      **{'cap': 4500, **extra})
+                journal = sel.journal_selection(configuration, 'inc', list('abcde'), scorer, seeds=SEEDS,
+                                                frozen=FROZEN)
+                replayed = sel.replay_selection(journal)
+                self.assertEqual(len(replayed['decision']['elimination']['finalists']), 3)
+                self.assertEqual(replayed, sel.replay_selection(json.loads(json.dumps(journal))))
+
+    def test_refusals(self):
+        def changed(edit):
+            journal = copy.deepcopy(self.journal)
+            edit(journal)
+            return journal
+        cases = {
+            'journal-schema': changed(lambda j: j.update(schema='spec090-selection-journal/v0')),
+            'journal-keys': changed(lambda j: j.update(note='extra')),
+            'journal-results': changed(lambda j: j.update(results={})),
+            'journal-seeds': changed(lambda j: j.update(seeds={'blockOrder': True})),
+            'journal-frozen': changed(lambda j: j.update(frozen={'protocol': 'abc'})),
+            'journal-arms': changed(lambda j: j.update(challengers='abcd')),
+            'journal-configuration': changed(lambda j: j['configuration'].update(seed=1)),
+        }
+        malformed = {'missing-cap': lambda c: c.pop('cap'), 'string-count': lambda c: c.update(challengers='4'),
+                     'boolean-margin': lambda c: c.update(margin=True), 'not-a-mapping': None}
+        for name, edit in malformed.items():
+            cases[f'journal-configuration-{name}'] = changed(
+                (lambda j: j.update(configuration=[])) if edit is None else (lambda j, e=edit: e(j['configuration'])))
+        mismatches = {
+            'missing': lambda j: j['results'].pop(),
+            'extra': lambda j: j['results'].append(copy.deepcopy(j['results'][-1])),
+            'order': lambda j: j['results'].reverse(),
+            'rule': lambda j: j['configuration'].update(rule='sysr'),
+            'float-repetitions': lambda j: j['results'][0].update(repetitions=3.0),
+            'extra-arm': lambda j: j['results'][0]['outcomes'].update(zz={}),
+            'extra-item': lambda j: j['results'][0]['outcomes']['inc'].update(zz=[True, True, True]),
+        }
+        for name, edit in mismatches.items():
+            cases[f'journal-mismatch-{name}'] = changed(edit)
+        for name, journal in cases.items():
+            code = next(c for c in ('journal-mismatch', 'journal-configuration') if name.startswith(c)) \
+                if name.startswith(('journal-mismatch', 'journal-configuration')) else name
+            with self.subTest(case=name), self.assertRaises(sel.SelectionError) as caught:
+                sel.replay_selection(journal)
+            self.assertEqual(caught.exception.code, code)
+        with self.assertRaises(sel.SelectionError):
+            sel.replay_selection({'schema': sel.JOURNAL_SCHEMA})
+
+    def test_recording_checks_shapes_and_arguments(self):
+        def missing(arms, items_, repetitions):
+            return {arm: {i.id: [True] * repetitions for i in items_} for arm in arms[:-1]}
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.journal_selection(journal_configuration(), 'inc', list('abcd'), missing, seeds=SEEDS, frozen=FROZEN)
+        self.assertEqual(caught.exception.code, 'evaluation-shape')
+        def short(arms, items_, repetitions):
+            return {arm: {i.id: [True] for i in items_} for arm in arms}
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.journal_selection(journal_configuration(), 'inc', list('abcd'), short, seeds=SEEDS, frozen=FROZEN)
+        self.assertEqual(caught.exception.code, 'evaluation-shape')
+        refusals = {'journal-seeds': dict(seeds={'s': 1.5}),
+                    'journal-configuration': dict(configuration={**journal_configuration(), 'unknown': 1})}
+        for code, override in refusals.items():
+            arguments = dict(configuration=journal_configuration(), seeds=SEEDS, frozen=FROZEN, **{})
+            arguments.update(override)
+            with self.subTest(code=code), self.assertRaises(sel.SelectionError) as caught:
+                sel.journal_selection(arguments['configuration'], 'inc', list('abcd'), varied_scorer(),
+                                      seeds=arguments['seeds'], frozen=arguments['frozen'])
+            self.assertEqual(caught.exception.code, code)
+        bad_items = journal_configuration(elimination_items=['e0', 'e1'])
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.journal_selection(bad_items, 'inc', list('abcd'), varied_scorer(), seeds=SEEDS, frozen=FROZEN)
+        self.assertEqual(caught.exception.code, 'journal-configuration')
+        # Sizing refusals keep their own codes.
+        with self.assertRaises(stats.SizingError) as caught:
+            sel.journal_selection(journal_configuration(cap=100), 'inc', list('abcd'), varied_scorer(), seeds=SEEDS,
+                                  frozen=FROZEN)
+        self.assertEqual(caught.exception.code, 'cap-below-confirmation-slice')
+
+    def test_a_journal_is_replayed_before_it_is_returned(self):
+        refusal = sel.SelectionError('journal-mismatch', 'planted')
+        with mock.patch.object(sel, 'replay_selection', side_effect=refusal), self.assertRaises(sel.SelectionError):
+            sel.journal_selection(journal_configuration(), 'inc', list('abcd'), varied_scorer(), seeds=SEEDS,
+                                  frozen=FROZEN)
+
+    def test_a_one_shot_iterable_of_challengers_is_recorded_once(self):
+        journal = sel.journal_selection(journal_configuration(), 'inc', iter('abcd'), varied_scorer(), seeds=SEEDS,
+                                        frozen=FROZEN)
+        self.assertEqual(journal['challengers'], list('abcd'))
+        self.assertEqual(journal, self.journal)
 
 if __name__ == '__main__':
     unittest.main()
