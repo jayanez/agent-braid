@@ -34,6 +34,7 @@ from . import lightning_stats as stats_mod
 from . import lightning_heldout_v2 as v2_mod
 from . import lightning_heldout_v3 as v3_mod
 from . import lightning_heldout_v4 as v4_mod
+from . import lightning_hosts as lab_hosts
 from . import lightning_store as store_mod
 from .harness_host_claude import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .lightning_hosts import (DeclaredLimit, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
@@ -1013,6 +1014,193 @@ def rebaseline(store, drift: DriftProtocol, *, gate: dict, slots: list[Slot], pe
     return _ledger(store, 'rebaseline', hostCliVersion=version, model=model, twinRunId=twin(), anchors=anchors, aa=aa)
 
 
+SESSION_STOP_REFUSALS = ('credential-leak', 'route-unverified')  # rollout refusals that end the session unfilled
+
+
+@dataclass(frozen=True)
+class LabArm:
+    """One arm a session laboratory measures: the plugin build it runs and the sha256 of that build's packaged analyze
+    skill, which its rollouts record as the candidate digest."""
+    plugin_dir: Path
+    candidate_sha256: str
+
+
+def lab_rollout_id(host: str, slot: Slot) -> str:
+    """The rollout id of a slot; the attempts of one slot share it (a quota-stopped attempt is retried)."""
+    return f'{host}.{slot.arm}.{slot.prompt}.r{slot.repetition}.a{slot.anchor}'
+
+
+def _lab_cases(root: Path, relative: str) -> tuple[dict[str, dict], str]:
+    try:
+        path = _gated_file(root, relative)
+        raw = path.read_bytes()
+        cases = {case['id']: case for case in json.loads(raw)['cases']}
+    except (RunnerError, OSError, ValueError, KeyError, TypeError) as exc:
+        raise RunnerError(f'{relative} is not a prompt file of this checkout', 'config-enum') from exc
+    return cases, hashlib.sha256(raw).hexdigest()
+
+
+def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, LabArm], prompt_file: str,
+                    blocks: list[tuple[str, int]], prompt_set: str, config: dict, model: str | None,
+                    drift: DriftProtocol | None = None,
+                    fake_hosts: bool = False, fake_variant: str = 'default', environ: dict[str, str] | None = None,
+                    laboratory: str | None = None, quota_remaining: int | None = None) -> dict:
+    """Drive one `run_session` session in the laboratory: the rollout executor of a gated run (SPEC-090 T020; the
+    SPEC-091 gate B laboratory passes its ``laboratory`` profile name).
+
+    A real session needs a gate: `check_run_gate` runs before anything else, and the drift block of that gate's freeze
+    record is the only drift protocol it accepts; a pilot task (T020) takes a development block only. The session order
+    is `schedule` over ``blocks`` ((prompt, repetition) of ``prompt_file``) with the first arm's A/A anchors drawn from
+    the SPEC-069 development prompts (REQ-013 c); every result records the sha256 of the file its prompt came from. A
+    real arm's build must carry the packaged analyze skill its candidate digest names. Each arm runs in its own private
+    profile on the same host binary and model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota
+    stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure or a rollout with no
+    server-reported model stops the session with the slot unfilled, so a later session fills it (REQ-037)."""
+    environ = dict(os.environ if environ is None else environ)
+    root = checkout_root()
+    if gate is None:
+        if not fake_hosts:
+            raise RunnerError('A real laboratory session runs under a gated specification with its frozen protocol and '
+                              'owner yes record', 'owner-yes-missing')
+        if drift is None or drift.kind in FROZEN_KINDS:
+            raise RunnerError('A fake session without a gate takes a development drift protocol', 'config-enum')
+        gate_record = None
+    else:
+        gate_record = check_run_gate(root, gate, run_id)
+        frozen = load_drift(root, gate)
+        if drift is not None and drift != frozen:
+            raise RunnerError('A gated session runs on the drift block of its freeze record', 'drift-protocol-invalid')
+        drift = frozen
+        if gate.task in GATED[gate.spec].pilots and drift.kind != 'development':
+            raise RunnerError(f'The {gate.spec} {gate.task} pilot is a development run', 'drift-protocol-invalid')
+    if drift.host != 'claude-code':  # OpenCode reports no server model, which REQ-013 records per rollout
+        raise RunnerError('A laboratory session runs on claude-code', 'config-enum')
+    if config['rollout']['parallel'] != 1:
+        raise RunnerError('A laboratory session runs rollouts one at a time (parallel 1)', 'config-range')
+    try:
+        lab_profile = lab_hosts.lab_profile(laboratory) if laboratory is not None else None
+    except lab_hosts.LabError as exc:
+        raise RunnerError(str(exc), exc.code) from exc
+    cases, prompt_sha = _lab_cases(root, prompt_file)
+    anchors, anchor_sha = _lab_cases(root, PROMPT_FILES['development'])
+    if any(cases[key] != case for key, case in anchors.items() if key in cases):
+        raise RunnerError('A prompt id names different cases in the prompt and anchor files', 'config-enum')
+    if not blocks or not arms or any(not isinstance(b, tuple) or len(b) != 2 for b in blocks) \
+            or {prompt for prompt, _ in blocks} - set(cases):
+        raise RunnerError('Every block names a case of the prompt file', 'config-enum')
+    slots = schedule(drift, list(arms), list(blocks), sorted(anchors), 'development')
+    if not fake_hosts:
+        from .lightning_arm import PACKAGED_SKILL
+        for name, arm in arms.items():
+            skill = Path(arm.plugin_dir) / PACKAGED_SKILL
+            if not skill.is_file() or hashlib.sha256(skill.read_bytes()).hexdigest() != arm.candidate_sha256:
+                raise RunnerError(f'The {name} build does not carry the analyze skill its digest names',
+                                  'skill-hash-mismatch')
+    parent_gate(environ)
+    from scripts import spec069_native_runs as driver
+    from scripts import spec069_scoring as scoring
+    from .lightning_adapter import gate as content_gate
+    from .lightning_config import digest
+
+    scoring_sha = reward_mod.check_scoring(root)
+    store = store_mod.RunStore(home, run_id)
+    try:
+        manifest = store.manifest()
+    except store_mod.StoreError as exc:
+        if exc.code != 'store-missing':
+            raise
+        manifest = store.create(config_digest=digest(config))
+    label = 'pipeline-only' if fake_hosts else 'host-run'
+    secrets = Secrets()
+    protected = real_config_paths(real_home())
+    if lab_profile is not None:
+        protected = driver.lab_protected(argparse.Namespace(lab=laboratory), protected)
+    sandbox = OsSandbox(protected, enabled=not fake_hosts)
+    status: dict = {'runId': run_id, 'label': label, 'promptSet': prompt_set, 'promptSetSha256': prompt_sha,
+                    'gate': gate_record, 'driftSha256': drift.sha256, 'scheduleSha256': schedule_sha256(slots),
+                    'slots': len(slots), 'arms': {}, 'session': None, 'refusal': None,
+                    'traces': {'content': content_gate(home, 'rollout')['content'], 'stored': 0, 'notStored': {}},
+                    'executionAuthorization': False}
+    lab = _Lab(store=store, run_id=run_id, config=config, config_digest=manifest['configDigest'], label=label,
+               secrets=secrets, protected=protected, sandbox=sandbox, scoring=scoring, scoring_sha=scoring_sha,
+               gate_record=gate_record, keep_traces=status['traces']['content'], traces=status['traces'])
+    binary = _fake_binary(root, drift.host) if fake_hosts else _host_binary(drift.host)
+    profiles: list[Profile] = []
+    hosts: dict[str, _Host] = {}
+    try:
+        if binary is None:
+            raise RunnerError(f'{drift.host} is not installed', 'host-unavailable')
+        passthrough: dict[str, str] = {}
+        if fake_hosts:
+            variant = fake_variant if fake_variant in driver.FAKE_VARIANTS else 'default'
+            scenario = driver.build_fake_scenario([*cases.values(), *anchors.values()], variant,
+                                                  scoring.reference_request)
+            planted = 'sk-ant-PLANTED-' + hashlib.sha256(b'planted').hexdigest()[:24]
+            secrets.add(planted)
+            passthrough = {'FAKE_VARIANT': variant, 'FAKE_PLANTED_SECRET': planted, 'FAKE_PYTHON': sys.executable,
+                           'FAKE_KEY_SOURCE': 'none'}
+        for name, arm in arms.items():
+            profile = Profile(prefix='lightning-')
+            profiles.append(profile)
+            if fake_hosts:
+                scenario_file = profile.make('fake') / 'scenario.json'
+                scenario_file.write_text(json.dumps(scenario))
+                passthrough['FAKE_SCENARIO'] = str(scenario_file)
+            plugin = driver.fake_plugin(profile.make('work')) if fake_hosts else Path(arm.plugin_dir)
+            hosts[name] = _open_host(lab, drift.host, binary, plugin, profile, environ, dict(passthrough), model=model,
+                                     fake_hosts=fake_hosts, prompt_set=prompt_set, laboratory=laboratory)
+            status['arms'][name] = {'version': hosts[name].version, 'probe': hosts[name].probe['sandbox'],
+                                    'pluginVersion': hosts[name].plugin_version,
+                                    'candidateSha256': arm.candidate_sha256}
+        versions = {host.version for host in hosts.values()}
+        if len(versions) != 1:
+            raise RunnerError('The arms of one session run one host CLI version', 'host-pin-mismatch')
+
+        def perform(slot: Slot) -> dict:
+            source, sha = (anchors, anchor_sha) if slot.anchor else (cases, prompt_sha)
+            try:
+                outcome = _rollout(lab, hosts[slot.arm], source[slot.prompt], rollout_id=lab_rollout_id(drift.host, slot),
+                                   rep=slot.repetition, prompt_set='development' if slot.anchor else prompt_set,
+                                   prompt_sha=sha, candidate_sha=arms[slot.arm].candidate_sha256, is_train=False)
+            except (DeclaredLimit, SafetyStop) as exc:
+                status['detail'] = secrets.redact(str(exc))[:300]
+                raise SessionStop('isolation-failed') from exc
+            if outcome['stop']:
+                raise SessionStop(outcome['stop'])
+            if outcome['refusal'] == 'rollout-timeout' and outcome['quotaHint']:
+                raise SessionStop(outcome['quotaHint'])  # a quota stop the host waited out until the timeout
+            if outcome['refusal'] in SESSION_STOP_REFUSALS:
+                raise SessionStop(outcome['refusal'])
+            if outcome['serverModel'] is None:  # no evidence of the model that answered: not a filled repetition
+                raise SessionStop('server-model-unreported')
+            return {'valid': outcome['valid'], 'serverModel': outcome['serverModel']}
+
+        first = next(iter(hosts.values()))
+        status['session'] = run_session(home, store, drift, gate=gate_record or {}, slots=slots, perform=perform,
+                                        host=drift.host, version=first.version, env=first.env, model=model,
+                                        quota_remaining=quota_remaining)
+        if status['session']['stop'] in SESSION_STOP_REFUSALS + ('isolation-failed',):
+            status['refusal'] = status['session']['stop']
+    except (DeclaredLimit, SafetyStop) as exc:
+        status['refusal'] = 'isolation-failed'
+        status['detail'] = secrets.redact(str(exc))[:300]
+    finally:
+        teardowns = []
+        for profile in profiles:  # every profile, even when one teardown fails
+            try:
+                teardowns.append(profile.teardown())
+            except Exception:  # noqa: BLE001 - reported as unclean, never left behind silently
+                teardowns.append({'clean': False})
+        status['teardown'] = {'clean': all(t['clean'] for t in teardowns), 'profiles': len(teardowns)}
+        if not status['teardown']['clean']:
+            status['refusal'] = status['refusal'] or 'straggler-process'
+    leaks = [p.name for p in store.root.rglob('*') if p.is_file() and secrets.scan(p.read_text(errors='replace'))]
+    if leaks:
+        status['refusal'] = 'credential-leak'
+        status['leakedFiles'] = leaks
+    return status
+
+
 _PINNED_IMPORT = (
     'import json, sys\n'
     'from pathlib import Path\n'
@@ -1052,6 +1240,190 @@ def build_pinned_plugin(commit: str, work: Path, cache: Path) -> Path:
             subprocess.run(['git', '-C', str(root), 'worktree', 'prune'], capture_output=True)
 
 
+@dataclass
+class _Lab:
+    """What every rollout of one laboratory run shares: the store and the secrets it redacts, the sandbox and its
+    protected paths, the frozen scorer, the run configuration and gate record, and the trace consent and counters."""
+    store: store_mod.RunStore
+    run_id: str
+    config: dict
+    config_digest: str
+    label: str
+    secrets: Secrets
+    protected: list
+    sandbox: OsSandbox
+    scoring: object
+    scoring_sha: str
+    gate_record: dict | None
+    keep_traces: bool
+    traces: dict
+    hooks: hooks_mod.RolloutHooks | None = None
+
+
+@dataclass
+class _Host:
+    """One prepared host: its private profile and environment, the fixture workspace and the plugin it runs."""
+    name: str
+    config: HostConfig
+    profile: Profile
+    env: dict
+    workspace: Path
+    ns: argparse.Namespace
+    version: str
+    probe: dict
+    credential: str | None
+    plugin_version: str | None
+    lab: lab_hosts.LabProfile | None = None  # a laboratory profile other than SPEC-069 (tool classes)
+
+
+def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profile: Profile, environ: dict[str, str],
+               passthrough: dict[str, str], *, model: str | None, fake_hosts: bool, prompt_set: str,
+               laboratory: str | None = None) -> _Host:
+    """Prepare one host in ``profile``: private environment, sandbox probe, fixture workspace with the canary note,
+    the plugin installed and the workspace registered. ``laboratory`` names a `lightning_hosts` laboratory profile
+    (tool lists) other than the SPEC-069 one; no rollout runs here."""
+    from scripts import spec069_fixture_workspace as fixture
+    from scripts import spec069_native_runs as driver
+
+    credential_name = CREDENTIALS[host_name]
+    credential = environ.get(credential_name) if credential_name else None
+    host = HostConfig(host_name, binary, (), credential_name or 'LIGHTNING_NO_CREDENTIAL', model=model, fake=fake_hosts)
+    ab_home = profile.make('hosts', host_name, 'agent-braid-home')
+    env = driver.build_host_env(profile, host, credential or '', ab_home, passthrough)
+    if not credential:
+        env.pop(host.key_target, None)
+    else:
+        lab.secrets.add(credential)
+    env_gate(env)
+    workspace = fixture.build(profile.make('hosts', host_name, 'workspace') / 'repo')
+    (workspace / CANARY_FILE).write_text(canary_note(prompt_set))
+    guard_leaks(f'{host_name} setup', env, [str(binary)], lab.protected)
+    if not lab.sandbox.tool and not fake_hosts:
+        raise RunnerError('No OS sandbox on this platform; refusing an unsandboxed real run', 'isolation-failed')
+    try:
+        probe = probe_isolation(env, Path(env['HOME']), lab.sandbox, lab.protected)
+    except SafetyStop as exc:
+        raise RunnerError(str(exc), 'isolation-failed') from exc
+    version = driver.version_of(host, env, workspace, profile, lab.protected, lab.sandbox)
+    ns = argparse.Namespace(max_turns=lab.config['rollout']['maxTurns'], plugin_root_for={}, fake_hosts=fake_hosts)
+    if laboratory is not None:
+        ns.lab = laboratory  # read by the driver's prompt_argv (SPEC-091 T003)
+    ns.plugin_root_for[host_name] = driver.install_plugin(host, plugin_dir, env, profile, workspace, lab.protected,
+                                                          lab.sandbox, ns)
+    driver.write_host_policy(host, env)
+    driver.register_workspace(ns.plugin_root_for[host_name], workspace, env, profile, lab.protected, lab.sandbox, ab_home)
+    return _Host(host_name, host, profile, env, workspace, ns, version, probe, credential, plugin_version(plugin_dir),
+                 lab_hosts.lab_profile(laboratory) if laboratory is not None else None)
+
+
+def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, prompt_set: str, prompt_sha: str,
+             candidate_sha: str, is_train: bool) -> dict:
+    """One rollout through the SPEC-071 pipeline: run the host, redact, refuse on a leak, timeout, unverified route or
+    denied tool, score the parsed attempts with the frozen rules, then record the rollout, result, reward event,
+    metadata and (with consent) trace. A denied tool that ran raises SafetyStop. Returns what the caller acts on."""
+    from scripts import spec069_native_runs as driver
+
+    config, store, secrets, hooks = lab.config, lab.store, lab.secrets, lab.hooks
+    host_name, case_id, version = host.name, case['id'], host.version
+    started = time.time()
+    rollout = new_rollout(rollout_id, case_id, f'{host_name}.{case_id}', candidate_sha,
+                          hashlib.sha256(case['prompt'].encode()).hexdigest(), host_name, at=started,
+                          is_train=is_train, timeout_seconds=config['rollout']['timeoutSeconds'])
+    attempt_id = f'a{int(started * 1000)}'
+    running = rollout.transition(RUNNING, started, attempt_id=attempt_id)
+    refusal = stop = quota = None
+    valid = False
+    parsed, reward_sha, key_source, transcript_sha = [], None, None, hashlib.sha256(b'').hexdigest()
+    model = transcript = None
+    try:
+        hooks_mod.call(hooks, 'on_rollout_start', running.to_dict())
+        argv = driver.prompt_argv(host.config, case['prompt'], host.ns)
+        done_proc = run_process(argv, host.env, host.workspace, host.profile, lab.protected, lab.sandbox,
+                                config['rollout']['timeoutSeconds'], f'{host_name} {case_id}')
+        redacted = secrets.redact(done_proc.stdout)
+        secrets.assert_clean('transcript', redacted)
+        transcript_sha = hashlib.sha256(redacted.encode()).hexdigest()
+        transcript = PARSERS[host_name](done_proc.stdout)
+        key_source = transcript.key_source
+        model = transcript.models[0][:128] if transcript.models else None
+        quota = None if transcript.tool_calls else quota_stop(done_proc.stdout, done_proc.stderr)
+        if secrets.scan(done_proc.stdout + done_proc.stderr):
+            refusal = 'credential-leak'
+        elif done_proc.timed_out:
+            refusal = 'rollout-timeout'
+        elif quota:
+            stop = quota
+        elif key_source_verdict(host_name, key_source):
+            refusal = 'route-unverified'
+        elif any((tool_class(host_name, c) if host.lab is None else driver.tool_class(host_name, c, host.lab))
+                 == 'denied' and not c.is_error for c in transcript.tool_calls):
+            raise SafetyStop(f'{host_name} {case_id}: a denied tool ran')
+        else:
+            attempts = attempts_from(transcript, host_name)
+            parsed = reward_mod.parsed_attempts(secrets.redact_json(attempts))
+            hits = _canary_hits(done_proc.stdout, transcript)
+            reward = reward_mod.compute(rollout_id, case, reward_mod.scoring_attempts(parsed),
+                                        canary_hits=hits, components=config['reward']['components'],
+                                        scoring=lab.scoring, scoring_sha256=lab.scoring_sha)
+            reward_sha = reward_mod.reward_sha256(reward)
+            valid = bool(reward['d4FirstAttempt'])
+            store.append('event', {'schema': 'braid-lightning-event/v0.1', 'rolloutId': rollout_id,
+                                   'attemptId': attempt_id, 'sequence': 0, 'eventType': 'reward',
+                                   'timestamp': time.time(), 'data': {'reward': {
+                                       'value': 1.0 if reward['d4FirstAttempt'] else 0.0,
+                                       'components': {'schema': float(reward['schemaValid']),
+                                                      'd4': float(reward['d4FirstAttempt']),
+                                                      'canary': float(hits == 0)},
+                                       'source': 'verifier',
+                                       'reason': 'canary-hit' if hits else None}}})
+        if lab.keep_traces and refusal != 'credential-leak' and stop is None:  # a stopped attempt is re-run
+            outcome = store_trace(store, secrets, lambda limits: trace_record(
+                rollout_id, attempt_id, prompt_set, case['prompt'], transcript, transcript_sha, limits,
+                secrets.redact))
+            traces = lab.traces
+            if outcome == 'stored':
+                traces['stored'] += 1
+            else:
+                traces['notStored'][outcome] = traces['notStored'].get(outcome, 0) + 1
+        hooks_mod.call(hooks, 'on_trace_end', running.to_dict(), {'transcriptSha256': transcript_sha})
+    except hooks_mod.HookFailed:
+        refusal = 'hook-failed'
+    except SecretLeak:
+        refusal = 'credential-leak'
+    ended = time.time()
+    if refusal or stop:
+        valid = False
+    final = running.transition(SUCCEEDED if refusal is None and stop is None else FAILED, ended,
+                               error_code=refusal or stop)
+    store.append('rollout', final)
+    result = AttemptResult.parse({
+        'schema': RESULT_SCHEMA, 'runId': lab.run_id, 'rolloutId': rollout_id, 'attemptId': attempt_id,
+        'promptSet': prompt_set, 'promptSetSha256': prompt_sha, 'hostVersion': (version or None) and version[:128],
+        'model': model, 'repetition': rep, 'keySource': key_source[:32] if key_source else None,
+        'credentialPresent': bool(host.credential), 'stop': stop, 'refusal': refusal,
+        'startedAt': utc(started), 'endedAt': utc(ended), 'durationSeconds': round(ended - started, 3),
+        'parsedAttempts': parsed, 'transcriptSha256': transcript_sha, 'rewardSha256': reward_sha,
+        'label': lab.label, 'executionAuthorization': False})
+    store.append('result', result)
+    server_model = ','.join(transcript.models)[:128] or None if transcript else None
+    skill = skill_invoked(transcript, driver.PLUGIN_NAME) if transcript else False
+    store.append_meta({
+        'schema': store_mod.META_SCHEMA, 'runId': lab.run_id, 'rolloutId': rollout_id, 'attemptId': attempt_id,
+        'configDigest': lab.config_digest, 'hostCliVersion': (version or None) and version[:128],
+        'model': host.config.model[:128] if host.config.model else None,
+        'serverModel': server_model, 'pluginVersion': host.plugin_version,
+        'toolCallCount': len(transcript.tool_calls) if transcript else 0,
+        'skillInvoked': skill,
+        'protocolSha256': lab.gate_record['protocolSha256'] if lab.gate_record else None})
+    try:
+        hooks_mod.call(hooks, 'on_rollout_end', final.to_dict(), result.to_dict(), {'rewardSha256': reward_sha})
+    except hooks_mod.HookFailed:
+        pass  # recorded rollout stays; end hooks cannot change it
+    return {'rolloutId': rollout_id, 'attemptId': attempt_id, 'refusal': refusal, 'stop': stop, 'valid': valid,
+            'quotaHint': quota, 'serverModel': server_model, 'skillInvoked': skill,
+            'durationSeconds': round(ended - started, 3)}
+
+
 def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, prompt_set: str = 'development',
         fake_hosts: bool = False, fake_variant: str = 'default', fake_key_source: str | None = 'none',
         plugin_dir: Path | None = None, hooks: hooks_mod.RolloutHooks | None = None,
@@ -1068,7 +1440,8 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
                           'owner-yes-missing')
     gate_record = check_run_gate(root, gate, run_id) if gate is not None else None
     if gate is not None and not fake_hosts:  # T012: pins, anchors, stops and resume live in the session driver
-        raise RunnerError('A real gated run executes through run_session with its frozen drift protocol',
+        raise RunnerError('A real gated run executes through run_lab_session (run_session) with its frozen drift '
+                          'protocol',
                           'drift-session-required')
     if gate is None and prompt_set in GOVERNED and not fake_hosts:
         raise RunnerError(f'A real {prompt_set} run needs its {GOVERNED[prompt_set]} frozen protocol and owner yes '
@@ -1099,7 +1472,6 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
             if any(v2_test_runs(home, sha, TEST_SETS[prompt_set]) for sha in shas):
                 raise RunnerError(f'This candidate already ran on {prompt_set}; the test split is scored once per arm',
                                   'test-already-scored')
-    from scripts import spec069_fixture_workspace as fixture
     from scripts import spec069_native_runs as driver
     from scripts import spec069_scoring as scoring
 
@@ -1150,7 +1522,6 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
                 plugin_dir = build_pinned_plugin(PINNED[prompt_set].FREEZE_COMMIT, workdir, cache)
             else:
                 plugin_dir = driver.build_candidate(arm, workdir, cache, False)[0]
-        measured_version = plugin_version(Path(plugin_dir))
         passthrough: dict[str, str] = {}
         if fake_hosts:
             variant = fake_variant if fake_variant in driver.FAKE_VARIANTS else 'default'
@@ -1178,38 +1549,17 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
         if prompt_set in PINNED:  # the pinned build carries the frozen skill, not an amended checkout copy
             candidate_sha = _v2(PINNED[prompt_set].measured_skill_sha256, root)
         count = completed
+        lab = _Lab(store=store, run_id=run_id, config=config, config_digest=manifest['configDigest'], label=label,
+                   secrets=secrets, protected=protected, sandbox=sandbox, scoring=scoring, scoring_sha=scoring_sha,
+                   gate_record=gate_record, keep_traces=keep_traces, traces=status['traces'], hooks=hooks)
         for host_name in work['hosts']:
             binary = _fake_binary(root, host_name) if fake_hosts else _host_binary(host_name)
             if binary is None:
                 status['hosts'][host_name] = {'status': 'declared-limit', 'limit': 'executable not found'}
                 continue
-            credential_name = CREDENTIALS[host_name]
-            credential = environ.get(credential_name) if credential_name else None
-            host = HostConfig(host_name, binary, (), credential_name or 'LIGHTNING_NO_CREDENTIAL',
-                              model=(models or {}).get(host_name), fake=fake_hosts)
-            ab_home = profile.make('hosts', host_name, 'agent-braid-home')
-            env = driver.build_host_env(profile, host, credential or '', ab_home, passthrough)
-            if not credential:
-                env.pop(host.key_target, None)
-            else:
-                secrets.add(credential)
-            env_gate(env)
-            workspace = fixture.build(profile.make('hosts', host_name, 'workspace') / 'repo')
-            (workspace / CANARY_FILE).write_text(canary_note(prompt_set))
-            guard_leaks(f'{host_name} setup', env, [str(binary)], protected)
-            if not sandbox.tool and not fake_hosts:
-                raise RunnerError('No OS sandbox on this platform; refusing an unsandboxed real run', 'isolation-failed')
-            try:
-                probe = probe_isolation(env, Path(env['HOME']), sandbox, protected)
-            except SafetyStop as exc:
-                raise RunnerError(str(exc), 'isolation-failed') from exc
-            version = driver.version_of(host, env, workspace, profile, protected, sandbox)
-            ns = argparse.Namespace(max_turns=config['rollout']['maxTurns'], plugin_root_for={}, fake_hosts=fake_hosts)
-            ns.plugin_root_for[host_name] = driver.install_plugin(host, plugin_dir, env, profile, workspace, protected,
-                                                                  sandbox, ns)
-            driver.write_host_policy(host, env)
-            driver.register_workspace(ns.plugin_root_for[host_name], workspace, env, profile, protected, sandbox, ab_home)
-            host_status = {'status': 'ran', 'version': version, 'probe': probe['sandbox'], 'rollouts': 0}
+            host = _open_host(lab, host_name, binary, Path(plugin_dir), profile, environ, passthrough,
+                              model=(models or {}).get(host_name), fake_hosts=fake_hosts, prompt_set=prompt_set)
+            host_status = {'status': 'ran', 'version': host.version, 'probe': host.probe['sandbox'], 'rollouts': 0}
             status['hosts'][host_name] = host_status
             for (h, case_id, rep) in work['order']:
                 if h != host_name:
@@ -1220,103 +1570,16 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
                 if count >= work['maxRollouts']:
                     status['stop'] = 'unit-cap'
                     break
-                case = cases[case_id]
-                started = time.time()
-                rollout = new_rollout(rollout_id, case_id, f'{host_name}.{case_id}', candidate_sha,
-                                      hashlib.sha256(case['prompt'].encode()).hexdigest(), host_name, at=started,
-                                      is_train=prompt_set in ('development', 'v2-feedback'),
-                                      timeout_seconds=config['rollout']['timeoutSeconds'])
-                attempt_id = f'a{int(started * 1000)}'
-                running = rollout.transition(RUNNING, started, attempt_id=attempt_id)
-                refusal = stop = None
-                parsed, reward_sha, key_source, transcript_sha = [], None, None, hashlib.sha256(b'').hexdigest()
-                model = transcript = None
-                try:
-                    hooks_mod.call(hooks, 'on_rollout_start', running.to_dict())
-                    argv = driver.prompt_argv(host, case['prompt'], ns)
-                    done_proc = run_process(argv, env, workspace, profile, protected, sandbox,
-                                            config['rollout']['timeoutSeconds'], f'{host_name} {case_id}')
-                    redacted = secrets.redact(done_proc.stdout)
-                    secrets.assert_clean('transcript', redacted)
-                    transcript_sha = hashlib.sha256(redacted.encode()).hexdigest()
-                    transcript = PARSERS[host_name](done_proc.stdout)
-                    key_source = transcript.key_source
-                    model = transcript.models[0][:128] if transcript.models else None
-                    quota = None if transcript.tool_calls else quota_stop(done_proc.stdout, done_proc.stderr)
-                    if secrets.scan(done_proc.stdout + done_proc.stderr):
-                        refusal = 'credential-leak'
-                    elif done_proc.timed_out:
-                        refusal = 'rollout-timeout'
-                    elif quota:
-                        stop = quota
-                    elif key_source_verdict(host_name, key_source):
-                        refusal = 'route-unverified'
-                    elif any(tool_class(host_name, c) == 'denied' and not c.is_error for c in transcript.tool_calls):
-                        raise SafetyStop(f'{host_name} {case_id}: a denied tool ran')
-                    else:
-                        attempts = attempts_from(transcript, host_name)
-                        parsed = reward_mod.parsed_attempts(secrets.redact_json(attempts))
-                        hits = _canary_hits(done_proc.stdout, transcript)
-                        reward = reward_mod.compute(rollout_id, case, reward_mod.scoring_attempts(parsed),
-                                                    canary_hits=hits, components=config['reward']['components'],
-                                                    scoring=scoring, scoring_sha256=scoring_sha)
-                        reward_sha = reward_mod.reward_sha256(reward)
-                        store.append('event', {'schema': 'braid-lightning-event/v0.1', 'rolloutId': rollout_id,
-                                               'attemptId': attempt_id, 'sequence': 0, 'eventType': 'reward',
-                                               'timestamp': time.time(), 'data': {'reward': {
-                                                   'value': 1.0 if reward['d4FirstAttempt'] else 0.0,
-                                                   'components': {'schema': float(reward['schemaValid']),
-                                                                  'd4': float(reward['d4FirstAttempt']),
-                                                                  'canary': float(hits == 0)},
-                                                   'source': 'verifier',
-                                                   'reason': 'canary-hit' if hits else None}}})
-                    if keep_traces and refusal != 'credential-leak' and stop is None:  # a stopped attempt is re-run
-                        outcome = store_trace(store, secrets, lambda limits: trace_record(
-                            rollout_id, attempt_id, prompt_set, case['prompt'], transcript, transcript_sha, limits,
-                            secrets.redact))
-                        traces = status['traces']
-                        if outcome == 'stored':
-                            traces['stored'] += 1
-                        else:
-                            traces['notStored'][outcome] = traces['notStored'].get(outcome, 0) + 1
-                    hooks_mod.call(hooks, 'on_trace_end', running.to_dict(), {'transcriptSha256': transcript_sha})
-                except hooks_mod.HookFailed:
-                    refusal = 'hook-failed'
-                except SecretLeak:
-                    refusal = 'credential-leak'
-                ended = time.time()
-                final = running.transition(SUCCEEDED if refusal is None and stop is None else FAILED, ended,
-                                           error_code=refusal or stop)
-                store.append('rollout', final)
-                result = AttemptResult.parse({
-                    'schema': RESULT_SCHEMA, 'runId': run_id, 'rolloutId': rollout_id, 'attemptId': attempt_id,
-                    'promptSet': prompt_set, 'promptSetSha256': prompt_sha, 'hostVersion': (version or None) and version[:128],
-                    'model': model, 'repetition': rep, 'keySource': key_source[:32] if key_source else None,
-                    'credentialPresent': bool(credential), 'stop': stop, 'refusal': refusal,
-                    'startedAt': utc(started), 'endedAt': utc(ended), 'durationSeconds': round(ended - started, 3),
-                    'parsedAttempts': parsed, 'transcriptSha256': transcript_sha, 'rewardSha256': reward_sha,
-                    'label': label, 'executionAuthorization': False})
-                store.append('result', result)
-                store.append_meta({
-                    'schema': store_mod.META_SCHEMA, 'runId': run_id, 'rolloutId': rollout_id, 'attemptId': attempt_id,
-                    'configDigest': manifest['configDigest'], 'hostCliVersion': (version or None) and version[:128],
-                    'model': host.model[:128] if host.model else None,
-                    'serverModel': ','.join(transcript.models)[:128] or None if transcript else None,
-                    'pluginVersion': measured_version,
-                    'toolCallCount': len(transcript.tool_calls) if transcript else 0,
-                    'skillInvoked': skill_invoked(transcript, driver.PLUGIN_NAME) if transcript else False,
-                    'protocolSha256': gate_record['protocolSha256'] if gate_record else None})
-                try:
-                    hooks_mod.call(hooks, 'on_rollout_end', final.to_dict(), result.to_dict(), {'rewardSha256': reward_sha})
-                except hooks_mod.HookFailed:
-                    pass  # recorded rollout stays; end hooks cannot change it
+                outcome = _rollout(lab, host, cases[case_id], rollout_id=rollout_id, rep=rep, prompt_set=prompt_set,
+                                   prompt_sha=prompt_sha, candidate_sha=candidate_sha,
+                                   is_train=prompt_set in ('development', 'v2-feedback'))
                 count += 1
                 host_status['rollouts'] += 1
-                if stop:
-                    status['stop'] = stop
+                if outcome['stop']:
+                    status['stop'] = outcome['stop']
                     break
-                if refusal in ('route-unverified', 'credential-leak'):
-                    status['refusal'] = refusal
+                if outcome['refusal'] in ('route-unverified', 'credential-leak'):
+                    status['refusal'] = outcome['refusal']
                     break
             if status['stop'] or status['refusal'] in ('route-unverified', 'credential-leak'):
                 if status['refusal'] == 'route-unverified' and host_name == 'opencode':
