@@ -305,11 +305,23 @@ class SplitIccTests(unittest.TestCase):
 
 class GoldenDrawTests(unittest.TestCase):
     def test_draws_are_pinned(self):
-        # Fixed on CPython 3.12, 3.13 and 3.15; a change means recorded simulation evidence no longer replays.
+        # Integer outcomes are pinned exactly (same on CPython 3.12 to 3.15, macOS and Linux); a change means recorded
+        # simulation evidence no longer replays. The latent p go through libm, so they are pinned to 1e-12.
         pool = sim.Pool(mean=0.88, rho=0.52, class_share=0.5)
         reps = [sim.draw_replicate(pool, seed=2026, label='golden', index=i, prompts=12, classes=3) for i in range(2)]
         self.assertEqual(sim.draws_digest(reps),
-                         'sha256:1dc84c9da4e597d99354598a4fe5e543910bb551b8cb2c566b59366078e3d1cd')
+                         'sha256:de3ad3610b6169760d4867281b0fdc7e3bde8985b44499315249d33a6d234fb5')
+        for actual, expected in zip(reps[0].probabilities[:4] + reps[0].class_means,
+                                    (0.9964646551013936, 1.0, 1.0, 0.9976137588692608,
+                                     0.9565536630544852, 0.9992346487823522, 0.9996548852764494)):
+            self.assertTrue(math.isclose(actual, expected, rel_tol=1e-12), (actual, expected))
+
+    def test_digest_reads_integer_outcomes_only(self):
+        a = sim.Replicate((0.5, 0.7), (1, 2), (0, 1), (0.6, 0.6))
+        b = sim.Replicate((0.5000000000000001, 0.7), (1, 2), (0, 1), (0.6, 0.6000000000000001))
+        c = sim.Replicate((0.5, 0.7), (2, 2), (0, 1), (0.6, 0.6))
+        self.assertEqual(sim.draws_digest([a]), sim.draws_digest([b]))
+        self.assertNotEqual(sim.draws_digest([a]), sim.draws_digest([c]))
 
 
 class MajorityTests(unittest.TestCase):
@@ -347,6 +359,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(record['mode'], 'check')
         self.assertEqual(record['seed'], 42)
         self.assertIn('python', record)
+        self.assertRegex(record['platform'], r'^[a-z0-9_]+-[a-z0-9_]+$')
         self.assertEqual(list(record['results']), ['check'])
         scenarios = record['results']['check']['scenarios']
         self.assertEqual(len(scenarios), 4)

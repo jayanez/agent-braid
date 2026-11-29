@@ -21,7 +21,8 @@ E[3p^2 - 2p^3], all-fail rate E[(1-p)^3], the between-class correlation of promp
 fallback (b) uses) are exact, from Beta moments. Draws are seeded: each replicate has its own stream, keyed by
 seed, scenario label and replicate index, so a replicate is reproducible alone and in any order. A record carries
 the seed, the Python version (``random.betavariate`` is stable within a CPython release, not guaranteed across
-releases) and a sha256 digest of every draw (p, counts, classes and class means).
+releases) and a sha256 digest of every replicate's integer outcomes (counts and classes; the float p and class means
+come from libm, whose last bits differ across platforms).
 
 Owner-decision values (OD-1 alpha, OD-2 tau, OD-13 split size, OD-15 tolerance) are parameters with no default.
 
@@ -279,7 +280,11 @@ def draw_replicate(pool: Pool, *, seed: int, label: str, index: int, prompts: in
 
 
 def draws_digest(replicates: list[Replicate]) -> str:
-    payload = json.dumps([[r.probabilities, r.counts, r.class_of, r.class_means] for r in replicates], separators=(',', ':'))
+    """sha256 of the integer outcomes of every replicate: valid counts and class assignments, which are what every
+    decision reads. The latent p and class means are left out because ``random.betavariate`` goes through libm
+    (log, exp), whose last bits differ across platforms (macOS and Linux disagree), while the counts drawn from
+    them agree."""
+    payload = json.dumps([[r.counts, r.class_of] for r in replicates], separators=(',', ':'))
     return 'sha256:' + hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -685,6 +690,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(error))
     parameters = {k: v for k, v in sorted(vars(args).items()) if k not in _NOT_PARAMS | {'seed'}}
     record = {'schema': SCHEMA, 'mode': args.mode, 'seed': args.seed, 'python': platform.python_version(),
+              'platform': platform.system().lower() + '-' + platform.machine().lower(),
               'code': _code_state(),
               'params': None if params_path is None else {'path': _display_path(params_path), 'sha256': params_digest},
               'parameters': parameters, 'results': {args.mode: result}}
