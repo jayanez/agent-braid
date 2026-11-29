@@ -6,7 +6,7 @@ preregistered factorial are refused; SC-025 the release check fails a build with
 SC-033 the analyze-work definition stays within the D12 cap in every lever build; SC-045 the description overlay
 reaches the build output only and the canonical SKILL.md hash is unchanged.
 
-The boundary tests at the end move to `tests/test_spec091_boundaries.py` once SPEC-091 T003 has created it.
+The T004 boundary tests (REQ-023, REQ-043) are in `tests/test_spec091_boundaries.py`.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ from agent_braid import plugin_mcp
 from agent_braid import tooling_mcp as core
 from agent_braid.plugin_package import inventory, verify_package
 from scripts import spec069_tool_schemas as generator
-from scripts import spec079_freeze as freeze
 from scripts.build_native_plugin import package_skill
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -484,28 +483,6 @@ class ReleaseCheckTests(_Temp):
             with self.subTest(line=line):
                 self.assertFalse(levers.od10_recorded(line + "\n"))
         self.assertTrue(levers.od10_recorded("- **Amendment (accepted 2027-01-05, SPEC-091 OD-10):** x\n"))
-
-
-# --- boundaries (move to tests/test_spec091_boundaries.py after T003) --------------------------------------------
-class BoundaryTests(_Temp):
-    """REQ-023 / REQ-043: the SPEC-079 bound files stay byte-identical through every lever build."""
-
-    def test_spec079_bound_files_match_the_v4_freeze(self):
-        record = freeze.load(ROOT)
-        for path in ("agent_braid/tooling_mcp.py", freeze.SKILL):
-            self.assertEqual(record["files"][path], freeze.sha256(ROOT, path), path)
-
-    def test_every_lever_build_leaves_the_repository_files_unchanged(self):
-        watched = [CANONICAL_SKILL, TOOLING_MCP, ROOT / "agent_braid/plugin_mcp.py", ADR_0038]
-        before = {path: sha256_file(path) for path in watched}
-        for flags in [()] + [(flag,) for flag in levers.BUILDABLE]:
-            levers.build_arm(make_build(self.base / ("-".join(flags) or "shipped")), arm(*flags))
-        self.assertEqual({path: sha256_file(path) for path in watched}, before)
-
-    def test_the_lever_module_writes_nothing_under_the_repository(self):
-        source = (ROOT / "agent_braid/lightning_levers.py").read_text(encoding="utf-8")
-        self.assertNotIn("integrations/agent-braid/skills", source)
-        self.assertNotIn("tooling_mcp", source)
 
 
 if __name__ == "__main__":

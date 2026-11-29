@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-091 boundaries of the gate B laboratory (T003: REQ-021, REQ-031, REQ-045).
+"""SPEC-091 boundaries of the gate B laboratory (T003: REQ-021, REQ-031, REQ-045) and its lever builds (T004: REQ-023,
+REQ-043).
 
 The gate refusals are the SPEC-090 T008 runner refusals (`lightning_runner.check_run_gate`, `parent_gate`), called
 unchanged; nothing here spends quota or starts a host.
@@ -16,7 +17,10 @@ from agent_braid import lightning_config as config
 from agent_braid import lightning_hosts as hosts
 from agent_braid import lightning_runner as runner
 from scripts import spec069_native_runs as driver
+from agent_braid import lightning_levers as levers
+from scripts import spec079_freeze as freeze
 from tests.test_lightning_runner import RunGateFixture
+from tests.test_spec091_levers import ADR_0038, CANONICAL_SKILL, ROOT, TOOLING_MCP, _Temp, arm, make_build, sha256_file
 
 GATE_B = 'spec091-gate-b'
 RUN_ID = 'gate-b-pilot-1'
@@ -122,6 +126,27 @@ class BoundaryTests(unittest.TestCase):
             error = refusal(self, lab_args(fx), {'HOME': '/x'}, root=fx.root)  # the recorded approval
             self.assertEqual(error.code, 'drift-session-required')
             self.assertIn(RUN_ID, str(error))  # the gate and the approval held: only the drift session is missing
+
+
+class LeverBoundaryTests(_Temp):
+    """REQ-023 / REQ-043: the SPEC-079 bound files stay byte-identical through every lever build."""
+
+    def test_spec079_bound_files_match_the_v4_freeze(self):
+        record = freeze.load(ROOT)
+        for path in ("agent_braid/tooling_mcp.py", freeze.SKILL):
+            self.assertEqual(record["files"][path], freeze.sha256(ROOT, path), path)
+
+    def test_every_lever_build_leaves_the_repository_files_unchanged(self):
+        watched = [CANONICAL_SKILL, TOOLING_MCP, ROOT / "agent_braid/plugin_mcp.py", ADR_0038]
+        before = {path: sha256_file(path) for path in watched}
+        for flags in [()] + [(flag,) for flag in levers.BUILDABLE]:
+            levers.build_arm(make_build(self.base / ("-".join(flags) or "shipped")), arm(*flags))
+        self.assertEqual({path: sha256_file(path) for path in watched}, before)
+
+    def test_the_lever_module_writes_nothing_under_the_repository(self):
+        source = (ROOT / "agent_braid/lightning_levers.py").read_text(encoding="utf-8")
+        self.assertNotIn("integrations/agent-braid/skills", source)
+        self.assertNotIn("tooling_mcp", source)
 
 
 if __name__ == '__main__':
