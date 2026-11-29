@@ -11,7 +11,9 @@ The owner's steps, in order (``prompts/pilot/RUNBOOK.md`` gives the terminal, di
               to resume: a later session fills only the unfilled slots.
     report    ``evidence/noise-pilot.json`` from the run store (SC-037).
 
-This module never writes the owner yes line, and only ``freeze`` writes repository files.
+This module never writes the owner yes line. ``freeze`` writes the protocol section and the freeze record;
+``report --write`` writes ``evidence/noise-pilot.json``. Rehearsal run ids start with ``rehearsal-`` and ``run``
+refuses them.
 """
 from __future__ import annotations
 
@@ -48,6 +50,7 @@ STATUS_DRAFT = '**Status: DRAFT, NOT FROZEN.**'
 FROZEN_HEADING = '## Frozen values (*at freeze*)'
 FAKE_PINS = ('claude 0.0.0-fake', 'fake-claude-model')  # what the fake claude prints and reports
 _COMMIT = re.compile(r'[0-9a-f]{40}')
+REHEARSAL = 'rehearsal-'  # run ids of fake-host rehearsals; `run` refuses them, so a rehearsal never fills a run
 
 
 def sha256_file(path: Path) -> str:
@@ -102,7 +105,8 @@ def freeze(root: Path, *, plugin_commit: str, skill_at_commit: bytes, host_cli_v
     entries = []
     for task in runner.GATED['SPEC-090'].simulation:
         path = {**SIMULATION_RECORDS, **(records or {})}.get(task)
-        if path is None or not (root / path).is_file() or not path.startswith(pilot.SPEC + '/'):
+        if path is None or not (root / path).is_file() \
+                or not (root / path).resolve().is_relative_to((root / pilot.SPEC).resolve()):
             raise pilot.PilotError(f'No {task} simulation record: name it with --simulation-record {task}=<path>',
                                    'simulation-record-missing')
         entries.append({'task': task, 'path': path, 'sha256': sha256_file(root / path)})
@@ -114,15 +118,19 @@ def freeze(root: Path, *, plugin_commit: str, skill_at_commit: bytes, host_cli_v
               f'- `prompts.json` sha256: `{frozen["prompts"]["sha256"]}`',
               f'- `arms.json` sha256: `{frozen["arms"]["sha256"]}`',
               *(f'- {name}: `{value}`' for name, value in arms['digests'].items()),
-              f'- Measured authoring and freezing time, all prompts: {authoring_seconds:g} s',
+              f'- Measured authoring and freezing time, all prompts: {authoring_seconds!r} s',
               f'- Drift block sha256: `{drift.sha256}`',
               '- Drift block: `' + json.dumps(drift_value(host_cli_version=host_cli_version, model=model, seed=seed),
                                                sort_keys=True) + '`',
               *(f'- {e["task"]} simulation record `{e["path"]}` sha256: `{e["sha256"]}`' for e in entries), '']
     head, _, _ = text.partition(FROZEN_HEADING)
     stamp = datetime.now(timezone.utc).date().isoformat()
-    text = head.replace(STATUS_DRAFT, f'**Status: FROZEN for the pilot ({stamp}), pending the owner yes.**') \
-        + '## Frozen values\n' + '\n'.join(values)
+    start = head.index(STATUS_DRAFT)
+    end = head.index('\n\n', start)
+    status = (f'**Status: FROZEN for the pilot ({stamp}).** The values below are frozen with `prompts.json` and '
+              '`arms.json` by sha256 (REQ-039). This section authorizes no rollout by itself: the run also needs a '
+              "dated owner yes line in `evidence/owner-yes.md` naming this file's sha256 (REQ-045).")
+    text = head[:start] + status + head[end:] + '## Frozen values\n' + '\n'.join(values)
     protocol_path.write_text(text, encoding='utf-8')
     record = {'schema': runner.GATE_FREEZE_SCHEMA, 'specification': 'SPEC-090', 'protocolPath': pilot.PROTOCOL,
               'protocolSha256': sha256_file(protocol_path), 'simulationRecords': entries,
@@ -141,8 +149,10 @@ def load_freeze(root: Path) -> dict:
         raise pilot.PilotError(f'No pilot freeze at {FREEZE}', 'protocol-not-frozen')
     record = json.loads(path.read_text('utf-8'))
     block = record.get('pilot') if isinstance(record, dict) else None
-    if not isinstance(block, dict) or block.get('schema') != PILOT_SCHEMA or block.get('task') != 'T020':
-        raise pilot.PilotError('The freeze record carries no T020 pilot block', 'protocol-not-frozen')
+    if not isinstance(block, dict) or block.get('schema') != PILOT_SCHEMA or block.get('task') != 'T020' \
+            or not isinstance(block.get('pluginCommit'), str) or not _COMMIT.fullmatch(block['pluginCommit']) \
+            or type(block.get('authoringSeconds')) not in (int, float) or block['authoringSeconds'] <= 0:
+        raise pilot.PilotError('The freeze record carries no valid T020 pilot block', 'protocol-not-frozen')
     return record
 
 
@@ -192,6 +202,8 @@ def run(home, run_id: str, *, root: Path = ROOT, environ: dict[str, str] | None 
     """The gated pilot session. Every check comes before any build or rollout: the gate (protocol, simulation
     records, owner yes), the pilot freeze (SC-047) and the bytes on develop; then the arms are built and
     `run_lab_session` drives the session."""
+    if run_id.startswith(REHEARSAL):
+        raise pilot.PilotError(f'{REHEARSAL} run ids are rehearsals; a real run takes its own id', 'pilot-run-id')
     gate_record = runner.check_run_gate(root, GATE, run_id)
     record = load_freeze(root)
     arms = check_pilot_freeze(root, record)
@@ -210,6 +222,8 @@ def rehearse(home, run_id: str, *, root: Path = ROOT, prompts: int | None = None
              environ: dict[str, str] | None = None, seed: int = DEFAULT_SEED) -> dict:
     """The whole pilot on fake hosts: the real schedule, three arms, anchors, ledger and report; no model is
     contacted and no quota is spent. ``prompts`` limits the rehearsal to the first prompts."""
+    if not run_id.startswith(REHEARSAL):
+        raise pilot.PilotError(f'A rehearsal run id starts with {REHEARSAL!r}', 'pilot-run-id')
     drift = runner.DriftProtocol.parse(drift_value(host_cli_version=FAKE_PINS[0], model=FAKE_PINS[1], seed=seed))
     arms = {arm: runner.LabArm(Path('/nonexistent'), '0' * 64) for arm in pilot.ARM_IDS}
     return runner.run_lab_session(home, run_id, None, arms=arms, prompt_file=pilot.PROMPTS,
@@ -220,16 +234,24 @@ def rehearse(home, run_id: str, *, root: Path = ROOT, prompts: int | None = None
 # ----------------------------------------------------------------------------
 # report (SC-037)
 # ----------------------------------------------------------------------------
-def collect(home, run_id: str, prompt_ids: list[str]) -> tuple[dict, dict, list[float], dict]:
+def _slots(drift: dict, root: Path, prompts: int | None = None) -> list[runner.Slot]:
+    """The session order the pilot ran in, rebuilt from the frozen drift block (the run's own schedule)."""
+    anchors = json.loads((root / runner.PROMPT_FILES['development']).read_text('utf-8'))['cases']
+    return runner.schedule(runner.DriftProtocol.parse(drift), list(pilot.ARM_IDS), blocks(root, prompts),
+                           sorted(c['id'] for c in anchors), 'development')
+
+
+def collect(home, run_id: str, prompt_ids: list[str], *, label: str, prompts_sha256: str | None,
+            protocol_sha256: str | None) -> tuple[dict, dict, list[float], list[dict]]:
     """Per-arm, per-prompt outcomes from the run store. A slot's outcome is its ledger entry; its invocation and
     duration come from the last attempt of its rollout id (the attempt that filled it). An unfilled slot counts as an
-    invalid repetition with no call (REQ-007)."""
+    invalid repetition with no call (REQ-007). Every filling attempt must carry ``label`` (``host-run`` for the real
+    pilot), the frozen prompt file sha256 and the frozen protocol sha256, so a rehearsal never mixes into a run."""
     store = store_mod.RunStore(home, run_id)
     entries = store.read_sessions()
     filled = {e['key']: e['valid'] for e in entries if e['event'] == 'slot' and e['key'].endswith('|0')}
-    last = {}
-    for result in store.read('result'):
-        last[result.value['rolloutId']] = result.value
+    last = {result.value['rolloutId']: result.value for result in store.read('result')}
+    protocol = {m['rolloutId']: m['protocolSha256'] for m in store.read_meta()}
     valid = {arm: {p: [] for p in prompt_ids} for arm in pilot.ARM_IDS}
     invoked = {arm: {p: [] for p in prompt_ids} for arm in pilot.ARM_IDS}
     durations = []
@@ -237,33 +259,48 @@ def collect(home, run_id: str, prompt_ids: list[str]) -> tuple[dict, dict, list[
         for prompt in prompt_ids:
             for rep in range(1, pilot.REPETITIONS + 1):
                 slot = runner.Slot(arm, prompt, rep)
-                result = last.get(runner.lab_rollout_id('claude-code', slot)) if slot.key in filled else None
+                rollout_id = runner.lab_rollout_id('claude-code', slot)
+                result = last.get(rollout_id) if slot.key in filled else None
+                if slot.key in filled and (result is None or result['label'] != label
+                                           or (prompts_sha256 and result['promptSetSha256'] != prompts_sha256)
+                                           or protocol.get(rollout_id) != protocol_sha256):
+                    raise pilot.PilotError(f'{rollout_id} was not recorded by this {label} pilot run',
+                                           'pilot-store-mixed')
                 valid[arm][prompt].append(bool(filled.get(slot.key)))
                 invoked[arm][prompt].append(bool(result and result['parsedAttempts']))
                 if result is not None:
                     durations.append(result['durationSeconds'])
-    closes = [e for e in entries if e['event'] == 'close']
-    sessions = {'sessions': len(closes), 'stops': [e['stop'] for e in closes], 'actions': [e['action'] for e in closes],
-                'unfilled': sum(1 for arm in pilot.ARM_IDS for p in prompt_ids
-                                for rep in range(1, pilot.REPETITIONS + 1)
-                                if runner.Slot(arm, p, rep).key not in filled)}
-    return valid, invoked, durations, sessions
+    return valid, invoked, durations, entries
 
 
-def report(home, run_id: str, *, root: Path = ROOT, record: dict | None = None, prompts: int | None = None) -> dict:
+def report(home, run_id: str, *, root: Path = ROOT, record: dict | None = None, prompts: int | None = None,
+           label: str = 'host-run') -> dict:
+    """The SC-037 record of a run. The sizing input is refused unless every slot is filled and the drift verdict
+    (`lightning_runner.drift_verdict`, which a re-baseline clears) leaves no hold or invalidation."""
     record = load_freeze(root) if record is None else record
+    frozen_sha = record['pilot']['prompts'].get('sha256')
+    if frozen_sha is not None and sha256_file(root / pilot.PROMPTS) != frozen_sha:
+        raise pilot.PilotError(f'{pilot.PROMPTS} differs from the pilot freeze (SC-047)', 'pilot-prompts-changed')
     prompt_ids = [c['id'] for c in pilot.load_prompts(root)['cases'][:prompts]]
-    valid, invoked, durations, sessions = collect(home, run_id, prompt_ids)
+    valid, invoked, durations, entries = collect(home, run_id, prompt_ids, label=label, prompts_sha256=frozen_sha,
+                                                 protocol_sha256=record.get('protocolSha256'))
     drift = record['drift']
-    out = {'schema': pilot.REPORT_SCHEMA, 'specification': 'SPEC-090', 'task': 'T020', 'runId': run_id,
-           'protocolSha256': record.get('protocolSha256'), 'prompts': record['pilot']['prompts'],
-           'arms': record['pilot']['arms'], 'pluginCommit': record['pilot']['pluginCommit'], 'sessions': sessions,
-           'complete': sessions['unfilled'] == 0 and not any(sessions['actions']),
-           'estimates': pilot.estimate(valid, invoked, durations, authoring_seconds=record['pilot']['authoringSeconds'],
-                                       alpha=drift['alpha'], seed=drift['seed'], prompts=prompt_ids),
-           'claim': 'empirical-measurement of the current laboratory; supports no hypothesis',
-           'executionAuthorization': False}
-    return out
+    verdict = runner.drift_verdict(entries, _slots(drift, root, prompts))
+    closes = [e for e in entries if e['event'] == 'close']
+    estimates = pilot.estimate(valid, invoked, durations, authoring_seconds=record['pilot']['authoringSeconds'],
+                               alpha=drift['alpha'], seed=drift['seed'], prompts=prompt_ids)
+    if verdict is not None:
+        estimates['sizingInput'] = dict(estimates['sizingInput'], refused=f'pilot-{verdict}',
+                                        reason=f'the run is {verdict}: no size from an incomplete or drifted pilot')
+    return {'schema': pilot.REPORT_SCHEMA, 'specification': 'SPEC-090', 'task': 'T020', 'runId': run_id,
+            'label': label, 'protocolSha256': record.get('protocolSha256'), 'prompts': record['pilot']['prompts'],
+            'arms': record['pilot']['arms'], 'pluginCommit': record['pilot']['pluginCommit'],
+            'sessions': {'sessions': len(closes), 'stops': [e['stop'] for e in closes],
+                         'actions': [e['action'] for e in closes],
+                         'rebaselines': sum(e['event'] == 'rebaseline' for e in entries)},
+            'driftVerdict': verdict, 'complete': verdict is None, 'estimates': estimates,
+            'claim': 'empirical-measurement of the current laboratory; supports no hypothesis',
+            'executionAuthorization': False}
 
 
 # ----------------------------------------------------------------------------

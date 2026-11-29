@@ -25,7 +25,10 @@ prompts, never part of a held-out split, reserve, twin or audit set (REQ-039), a
   tool texts or the SPEC-091 labelling rubric; and any prompt whose reference request the real analyzer does not score
   valid.
 - **Arms (OD-21 (a), T001 2026-11-29).** `arms.json`:
-  - `shipped`: the plugin built from the pinned plugin commit (*at freeze*) by that commit's own build script;
+  - `shipped`: the plugin built from the pinned plugin commit (*at freeze*) by that commit's own build script.
+    Owner decision at the freeze (OD-17 (a) reads "the build shipped at freeze time"): the draft pins the `develop`
+    build at the freeze, not the last published release, because the latest release predates the canonical analyze
+    skill layout this pilot varies;
   - `variant`: a copy of that build whose packaged analyze skill has its first fenced example (the first
     ```` ```json kind=...```` block and the blank line after it; today the `aim` example) removed. It is a laboratory
     build: its provenance marks it non-releasable and the canonical `SKILL.md` is never edited. Nothing else in

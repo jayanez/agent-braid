@@ -27,32 +27,38 @@ cd ~/Repos/Personal/agent-braid && git fetch origin && git switch --detach origi
 Precondition: none beyond the above. Terminal: any. Directory: the checkout root.
 
 ```bash
-python3.13 -m scripts.spec090_pilot_run rehearse --run-id spec090-pilot-rehearsal-1
+python3.13 -m scripts.spec090_pilot_run rehearse --run-id rehearsal-1
 ```
 
 This runs the whole pilot on fake hosts: the 3 arms, 20 prompts, 3 repetitions and anchors. No model is contacted.
-The output must show `"unfilled": 0`, `"stop": null` and `"refusal": null`.
+The output must show `"unfilled": 0`, `"stop": null` and `"refusal": null`. Rehearsal run ids start with
+`rehearsal-`; the real run refuses them, so a rehearsal can never fill a real run's slots.
 
 ## 2. Pilot freeze (no quota; REQ-039)
 
 Decisions for the owner first:
 
 - the model pin (v4 used `claude-sonnet-5-5`);
+- that "shipped" means the `develop` build at the freeze, not the last published release (OD-17 (a); see
+  `protocol.md`);
 - the measured authoring and freezing time of the 20 prompts, in seconds (c_p);
 - which file is the T007 simulation record. T007 merged without an evidence file, so the freeze refuses until one is
   named.
 
-Precondition: `claude` is installed, auto-update off, at the version the run will use. Terminal: any. Directory: the
-checkout root, on a new branch:
+Precondition: `claude` is installed at the version the run will use, and stays there until the last resume. The run
+sets `DISABLE_AUTOUPDATER=1` for its own rollouts, but an interactive Claude Code session on this machine can still
+update the shared binary. If it does, the run refuses with `host-pin-mismatch` and needs a re-baseline. So keep
+`DISABLE_AUTOUPDATER=1` in your shell profile until the pilot is done. Terminal: any. Directory: the checkout root,
+on a new branch:
 
 ```bash
 git switch -c spec090-t020-pilot-freeze origin/develop && claude --version
 ```
 
-Then, with the exact `claude --version` line, the decided model, the time and the T007 record:
+Then, with the decided model, the time and the T007 record:
 
 ```bash
-python3.13 -m scripts.spec090_pilot_run freeze --plugin-commit "$(git rev-parse origin/develop)" --host-cli-version "<claude --version line>" --model claude-sonnet-5-5 --authoring-seconds <seconds> --simulation-record T007=<path>
+python3.13 -m scripts.spec090_pilot_run freeze --plugin-commit "$(git rev-parse origin/develop)" --host-cli-version "$(claude --version | head -n 1)" --model claude-sonnet-5-5 --authoring-seconds <seconds> --simulation-record T007=<path>
 ```
 
 It checks the prompts (zero rollouts), the references, the OD-21 digests and the analyze skill at the plugin commit.
@@ -78,11 +84,15 @@ the gate first, then the pilot freeze, then that the frozen bytes equal `origin/
 arms and start rollouts.
 
 Terminal: your own Terminal.app, because the subscription token is read there and never shown or pasted in a chat.
-Directory: the checkout root.
+Directory: the checkout root. The token is the long-lived subscription token that `claude setup-token` prints (run that
+in Terminal.app too, if you have none). No provider API key may be set in this shell, or the run refuses with
+`paid-route-refused`:
 
 ```bash
-read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
+unset ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY AWS_BEARER_TOKEN_BEDROCK ANTHROPIC_BASE_URL && read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
 ```
+
+If the run still refuses with `paid-route-refused`, its message names the remaining variable to unset.
 
 ```bash
 python3.13 -m scripts.spec090_pilot_run run --run-id spec090-pilot-1

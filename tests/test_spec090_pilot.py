@@ -661,6 +661,8 @@ class FreezeAndRunTests(unittest.TestCase):
         text = (self.root / pilot.PROTOCOL).read_text()
         self.assertNotIn(pilot_run.STATUS_DRAFT, text)
         self.assertIn('FROZEN for the pilot', text)
+        self.assertNotIn('is open', text.split('## Purpose')[0])  # the whole draft status paragraph is replaced
+        self.assertIn('3600.0 s', text)
         drift = runner.DriftProtocol.parse(record['drift'])
         for value in (record['pilot']['prompts']['sha256'], record['pilot']['arms']['sha256'], 'a' * 40, drift.sha256,
                       *(e['sha256'] for e in record['simulationRecords'])):
@@ -675,6 +677,10 @@ class FreezeAndRunTests(unittest.TestCase):
         self.assertEqual(runner.load_drift(self.root, pilot_run.GATE), drift)
         self.assertEqual(pilot_run.check_pilot_freeze(self.root, pilot_run.load_freeze(self.root)), self.arms)
         self.assertEqual(self.code(self.freeze), 'pilot-already-frozen')
+        for change in ({'pluginCommit': 'a'}, {'authoringSeconds': 0}, {'authoringSeconds': '3600'}):
+            broken = dict(record, pilot=dict(record['pilot'], **change))
+            (self.root / pilot_run.FREEZE).write_text(json.dumps(broken))
+            self.assertEqual(self.code(pilot_run.load_freeze, self.root), 'protocol-not-frozen', change)
 
     def test_sc047_a_changed_prompt_or_arm_file_refuses_the_run_before_any_build(self):
         record = self.freeze()
@@ -692,6 +698,11 @@ class FreezeAndRunTests(unittest.TestCase):
                 (self.root / path).write_bytes(original)
             self.assertEqual(self.code(pilot_run.run, self.base / 'home', 'other-run', root=self.root),
                              'owner-yes-missing')
+            (self.root / pilot.PROMPTS).write_bytes(b'{}')  # the gate is checked before the pilot freeze
+            self.assertEqual(self.code(pilot_run.run, self.base / 'home', 'other-run', root=self.root),
+                             'owner-yes-missing')
+            self.assertEqual(self.code(pilot_run.run, self.base / 'home', 'rehearsal-1', root=self.root),
+                             'pilot-run-id')
 
     def test_the_run_needs_the_frozen_bytes_on_develop(self):
         shown = runner.subprocess.CompletedProcess([], 0, stdout=(self.root / pilot.PROMPTS).read_bytes())
@@ -703,26 +714,66 @@ class FreezeAndRunTests(unittest.TestCase):
 
 
 class RehearsalTests(unittest.TestCase):
+    RECORD = {'protocolSha256': None, 'drift': pilot_run.drift_value(host_cli_version='x', model='y',
+                                                                       seed=pilot_run.DEFAULT_SEED),
+              'pilot': {'prompts': {}, 'arms': {}, 'pluginCommit': 'a' * 40, 'authoringSeconds': 600.0}}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name).resolve() / 'home'
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def report(self, **kwargs):
+        kwargs.setdefault('label', 'pipeline-only')
+        return pilot_run.report(self.home, 'rehearsal-1', record=self.RECORD, prompts=2, **kwargs)
+
     def test_a_rehearsal_runs_the_pilot_design_on_fake_hosts_and_reports_it(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp).resolve() / 'home'
-            status = pilot_run.rehearse(home, 'rehearsal-1', prompts=2, environ=CLEAN_ENV)
-            self.assertEqual((status['session']['unfilled'], status['session']['stop'], status['refusal']),
-                             (0, None, None))
-            self.assertEqual(status['slots'], 2 * pilot.REPETITIONS * 3 + 2 * pilot_run.ANCHORS)
-            self.assertEqual(sorted(status['arms']), sorted(pilot.ARM_IDS))
-            record = {'protocolSha256': None, 'drift': pilot_run.drift_value(
-                host_cli_version='x', model='y', seed=pilot_run.DEFAULT_SEED),
-                'pilot': {'prompts': {}, 'arms': {}, 'pluginCommit': 'a' * 40, 'authoringSeconds': 600.0}}
-            out = pilot_run.report(home, 'rehearsal-1', record=record, prompts=2)
+        status = pilot_run.rehearse(self.home, 'rehearsal-1', prompts=2, environ=CLEAN_ENV)
+        self.assertEqual((status['session']['unfilled'], status['session']['stop'], status['refusal']),
+                         (0, None, None))
+        self.assertEqual(status['slots'], 2 * pilot.REPETITIONS * 3 + 2 * pilot_run.ANCHORS)
+        self.assertEqual(sorted(status['arms']), sorted(pilot.ARM_IDS))
+        out = self.report()
         self.assertEqual(out['schema'], pilot.REPORT_SCHEMA)
-        self.assertTrue(out['complete'])
+        self.assertEqual((out['complete'], out['driftVerdict']), (True, None))
         estimates = out['estimates']
         self.assertEqual(estimates['prompts'], 2)
         self.assertEqual(estimates['invocationRate']['perArm'], {arm: 6 for arm in pilot.ARM_IDS})
+        self.assertEqual(estimates['costRatio']['rollouts'], 18)  # scored slots only, no anchors
         self.assertEqual(estimates['discordance']['count'], 0)  # the fake answers every arm alike
         self.assertEqual(estimates['sizingInput']['refused'], 'rho-undefined')  # no spread: no size, no default
         self.assertIs(out['executionAuthorization'], False)
+        with self.assertRaises(pilot.PilotError) as caught:  # a rehearsal never reads as the real pilot
+            self.report(label='host-run')
+        self.assertEqual(caught.exception.code, 'pilot-store-mixed')
+
+    def test_an_incomplete_run_reports_but_gives_no_sizing_input_and_a_resume_completes_it(self):
+        real, calls = runner._rollout, []
+
+        def stop_on_fifteenth(lab, host, case, **kwargs):  # after the 10 anchors and 4 scored slots
+            calls.append(kwargs['rollout_id'])
+            outcome = real(lab, host, case, **kwargs)
+            return dict(outcome, stop='quota-five-hour') if len(calls) == 15 else outcome
+
+        with patch.object(runner, '_rollout', side_effect=stop_on_fifteenth):
+            first = pilot_run.rehearse(self.home, 'rehearsal-1', prompts=2, environ=CLEAN_ENV)
+        self.assertEqual(first['session']['stop'], 'quota-five-hour')
+        out = self.report()
+        self.assertEqual((out['complete'], out['driftVerdict']), (False, 'held'))
+        self.assertEqual(out['estimates']['sizingInput']['refused'], 'pilot-held')
+        self.assertLess(out['estimates']['costRatio']['rollouts'], 18)  # unfilled slots give no duration
+        pilot_run.rehearse(self.home, 'rehearsal-1', prompts=2, environ=CLEAN_ENV)  # the resume
+        out = self.report()
+        self.assertEqual((out['complete'], out['sessions']['sessions']), (True, 2))
+        self.assertEqual(out['estimates']['costRatio']['rollouts'], 18)  # the retried slot counts once
+
+    def test_rehearsal_and_run_ids_never_cross(self):
+        with self.assertRaises(pilot.PilotError) as caught:
+            pilot_run.rehearse(self.home, 'spec090-pilot-1', prompts=2, environ=CLEAN_ENV)
+        self.assertEqual(caught.exception.code, 'pilot-run-id')
+
 
 if __name__ == '__main__':
     unittest.main()
