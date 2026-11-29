@@ -571,6 +571,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _display_path(path: Path) -> str:
+    """Repository-relative when inside the repository, so a committed record does not name one machine."""
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
 def _code_state() -> dict:
     """The commit the record was produced from, and whether this script or the statistics module differed from it."""
     def git(*cmd):
@@ -632,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
     parameters = {k: v for k, v in sorted(vars(args).items()) if k not in _NOT_PARAMS | {'seed'}}
     record = {'schema': SCHEMA, 'mode': args.mode, 'seed': args.seed, 'python': platform.python_version(),
               'code': _code_state(),
-              'params': None if params_path is None else {'path': str(params_path), 'sha256': params_digest},
+              'params': None if params_path is None else {'path': _display_path(params_path), 'sha256': params_digest},
               'parameters': parameters, 'results': {args.mode: result}}
     text = json.dumps(record, indent=2, sort_keys=True) + '\n'
     if args.out is None:

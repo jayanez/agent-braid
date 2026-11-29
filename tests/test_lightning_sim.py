@@ -618,6 +618,7 @@ class GateAEvidenceTests(unittest.TestCase):
         self.assertEqual(record['schema'], sim.SCHEMA)
         self.assertEqual(record['mode'], 'gate-a')
         self.assertEqual(record['seed'], params['seed'])
+        self.assertEqual(record['params']['path'], 'specs/090-lightning-evaluation-v2/evidence/sim-gate-a-params.json')
         self.assertRegex(record['code']['commit'], r'^[0-9a-f]{40}$')
         self.assertFalse(record['code']['dirty'])
         self.assertEqual(record['params']['sha256'], 'sha256:' + __import__('hashlib').sha256(
