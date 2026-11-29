@@ -118,3 +118,31 @@ agent-braid lightning export --help
 - Output: `--out` must be a canonical path without symbolic links (on macOS `/tmp` is one: use `/private/tmp`
   or a directory under your home) that does not exist or is empty; it gets exactly `records.jsonl` and
   `manifest.json` (private files). See the [manifest contract](../../specs/075-lightning-dataset-export/contracts/dataset-manifest.md).
+
+## Gate A: authoring verdict (SPEC-090)
+
+`agent_braid/lightning_gate_a.py` scores a SPEC-090 gate A held-out run (task T017). It is analysis only: it
+writes no file, changes no promotion pointer and reports `executionAuthorization: false`; promotion stays human
+(SPEC-073). It refuses (`out-of-scope`) any other run, including the SPEC-079 v4 run and every split frozen before
+SPEC-090 (SPEC-069 held-out, v2, v3, v4).
+
+- **Parameters.** α (OD-1), τ (OD-2) and the split size (OD-13) come from the `gateA` block of the frozen
+  protocol record, whose hash the frozen protocol must carry; `load_protocol` first runs the runner's gate check
+  (protocol hash, simulation records, owner yes line). T001 recorded α = 0.05 one-sided, τ = 0.04 and 100
+  prompts. The 0.80 threshold, 3 repetitions and the 2-of-3 majority are inherited and fixed.
+- **Per prompt.** A prompt passes when at least 2 of its 3 repetitions are a valid first attempt under the
+  SPEC-069 scorer; a missing result counts as a failed repetition. A prompt with 0 of 3 valid is a 0/3 prompt.
+- **Verdict.** `met` only when all three hold: the exact one-sided Clopper–Pearson lower bound of the passing
+  share is at least 0.80 (87/100 gives 0.8013 at α 0.05; 88/100 gives 0.7998 at α 0.025); the exact upper
+  bound of the all-fail rate is at most τ (at n = 100 and α 0.05: 0.0295 for no 0/3 prompt, 0.0466 for one,
+  0.0616 for two, so one 0/3 prompt already fails at τ 0.04); every class has at least half its prompts passing.
+  Precedence: `invalidated` (canary hit, replacement cap exceeded, host or model change before the reserve run,
+  blocked held-out resume, OD-19 invalidate action) over `held` (an unreviewed 0/3 prompt, an unfilled slot, or
+  the OD-19 hold action) over `missed` and `met`. The OD-19 actions, a blocked resume and unfilled ledger slots
+  are read from the run's session ledger through the runner's `drift_verdict`. The report names the reasons.
+- **0/3 review.** Each 0/3 prompt is held until the owner labels it `model` or `instrument`. Labels are read
+  only from review records whose transcript passed the SPEC-074 redactor (`review_record`); a record its scan
+  flags is refused (`review-unredacted`). An `instrument` prompt still counts as 0/3; reserve replacements are
+  SPEC-090 T010.
+- **Not reported.** No Wilson interval and no share of prompts whose per-repetition probability is below a
+  threshold: the verdict inputs are the two exact bounds and the class rule only.
