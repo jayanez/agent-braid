@@ -160,7 +160,7 @@ class SelectionTests(unittest.TestCase):
         counts['y'] = next(wl for wl in pairs if 0.025 < p(*wl) < 0.035)
         counts['z'] = next(wl for wl in pairs if 0.035 < p(*wl) < 0.05)
         self.assertLess(p(*counts['x']), ALPHA / 3)
-        decision = sel.decide(cfg, counts, ['x', 'y', 'z'])
+        decision = sel.replacement_decision(cfg, counts, ['x', 'y', 'z'])
         self.assertEqual([t['rejected'] for t in decision['tests']], [True, False, False])
         self.assertTrue(all(t['pvalue'] < ALPHA for t in decision['tests']))   # unadjusted would reject all three
         self.assertEqual(decision['winner'], 'x')

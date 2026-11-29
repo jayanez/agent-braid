@@ -517,7 +517,7 @@ def confirmation_pvalue(test: str, *, wins: int, losses: int, prompts: int, marg
     raise SelectionError('unknown-test', f'confirmation test must be one of {TESTS}, got {test!r}')
 
 
-def decide(config: SelectionConfig, paired: Mapping[str, tuple[int, int]], order: Sequence[str]) -> dict:
+def replacement_decision(config: SelectionConfig, paired: Mapping[str, tuple[int, int]], order: Sequence[str]) -> dict:
     """The replacement decision from each finalist's confirmation (wins, losses) against the incumbent.
 
     Holm over the finalists at the family-wise alpha (REQ-035); the replacing finalist, if any, is the rejected one
@@ -547,7 +547,7 @@ def confirm(config: SelectionConfig, incumbent: str, finalists: Sequence[str], e
     passes = {arm: [2 * k > CONFIRMATION_REPETITIONS for k in row] for arm, row in counts.items()}
     paired = {f: (sum(1 for a, b in zip(passes[f], passes[incumbent]) if a and not b),
                   sum(1 for a, b in zip(passes[f], passes[incumbent]) if b and not a)) for f in finalists}
-    result = decide(config, paired, finalists)
+    result = replacement_decision(config, paired, finalists)
     result['rollouts'] = len(arms) * len(config.confirmation_items) * CONFIRMATION_REPETITIONS if finalists else 0
     return result
 
