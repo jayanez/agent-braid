@@ -37,7 +37,6 @@ from .harness_host_claude import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .lightning_hosts import (DeclaredLimit, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
                               SecretLeak, Secrets, attempts_from, guard_leaks, probe_isolation, real_config_paths,
                               real_home, run_process, tool_class)
-from .tooling_assets import SKILL_NAMES
 from .lightning_schema import FAILED, RESULT_SCHEMA, RUNNING, SUCCEEDED, AttemptResult, new_rollout
 
 PROMPT_FILES = {'development': 'specs/069-aim-request-authoring/prompts/development.json',
@@ -552,15 +551,16 @@ META_FIELDS = ('configDigest', 'hostCliVersion', 'model', 'pluginVersion', 'serv
                'skillInvoked', 'protocolSha256')
 
 
-def skill_invoked(transcript, plugin: str = 'agent-braid', skills: tuple[str, ...] = SKILL_NAMES) -> bool:
+def skill_invoked(transcript, plugin: str = 'agent-braid') -> bool:
     """Whether a rollout invoked a skill of this plugin through the host's skill tool: Claude ``Skill`` names it
-    ``<plugin>:<skill>``, OpenCode ``skill`` by its bare id (``agent-braid-analyze``). A co-installed skill of
-    another plugin does not count."""
+    ``<plugin>:<skill>``, OpenCode ``skill`` by its bare id, which this plugin's skills prefix with
+    ``<plugin>-`` (``agent-braid-analyze``). A co-installed skill of another plugin does not count."""
     for call in transcript.tool_calls:
         if call.tool not in ('Skill', 'skill') or not isinstance(call.args, dict):
             continue
         name = call.args.get('skill', call.args.get('name'))
-        if isinstance(name, str) and (name == plugin or name.startswith(f'{plugin}:') or name in skills):
+        if isinstance(name, str) and (name == plugin or name.startswith(f'{plugin}:')
+                                 or (':' not in name and name.startswith(f'{plugin}-'))):
             return True
     return False
 
