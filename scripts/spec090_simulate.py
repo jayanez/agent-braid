@@ -1223,15 +1223,16 @@ def gate_b_rates(scenario: str, params: dict) -> tuple[dict, dict]:
 
 def fp_boundary_rates(*, rho: float, correlation: float, class_share: float, params: dict) -> dict:
     """False-positive rates whose description contrast is positive on exactly ``fp_margin`` of the items: the least
-    favourable null of the OD-9 noninferiority bound (the use-case-first cells raised by the amount found by
-    bisection; recall stays null)."""
+    favourable null of the OD-9 noninferiority bound. The use-case-first cells move by the amount found by bisection,
+    down when the equal-rate share already exceeds the margin (weakly correlated cells) and up otherwise; recall
+    stays null."""
     recall, _ = gate_b_rates('null', params)
 
     def share(raise_by):
         fp = {c: params['fp_base'] + (raise_by if c.startswith('use-case-first') else 0.0) for c in gate_b.CELLS}
         model = gate_b_model(rho=rho, correlation=correlation, class_share=class_share, recall=recall, unnecessary=fp)
         return model.contrast_positive(*gate_b.CONTRASTS['description'])
-    lo, hi = 0.0, 1 - params['fp_base'] - 1e-6
+    lo, hi = -params['fp_base'] + 1e-6, 1 - params['fp_base'] - 1e-6   # the share increases with the shift
     for _ in range(30):
         mid = (lo + hi) / 2
         if share(mid) < params['fp_margin']:
@@ -1417,14 +1418,35 @@ def logistic_mixed(patterns: Mapping[int, int], *, iterations: int = 200) -> dic
                 return None
     else:
         return None
-    covariance_columns = [_solve([[-h for h in row] for row in hess], [1.0 if i == j else 0.0 for i in range(5)])
-                          for j in range(5)]
-    if any(col is None for col in covariance_columns) or any(covariance_columns[j][j] <= 0 for j in range(4)):
+    information = [[-h for h in row] for row in hess]
+    if not (low + 1e-12 < theta[4] < high - 1e-12):   # sigma on a bound: not stationary in sigma, use the beta block
+        information = [row[:4] for row in information[:4]]
+    if not _positive_definite(information):
+        return None
+    size = len(information)
+    covariance_columns = [_solve(information, [1.0 if i == j else 0.0 for i in range(size)]) for j in range(size)]
+    if any(col is None for col in covariance_columns):
         return None
     if max(abs(b) for b in theta[:4]) > 15 or max(covariance_columns[j][j] for j in range(4)) > 1e4:
         return None   # (quasi-)separation: the estimates run off to infinity and are not identified
     return {'beta': theta[:4], 'sigma': math.exp(theta[4]),
             'se': [math.sqrt(covariance_columns[j][j]) for j in range(4)]}
+
+
+def _positive_definite(matrix: list[list[float]]) -> bool:
+    """Whether a symmetric matrix is positive definite (its Cholesky factorization succeeds)."""
+    n = len(matrix)
+    factor = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1):
+            total = matrix[i][j] - math.fsum(factor[i][k] * factor[j][k] for k in range(j))
+            if i == j:
+                if total <= 0:
+                    return False
+                factor[i][i] = math.sqrt(total)
+            else:
+                factor[i][j] = total / factor[j][j]
+    return True
 
 
 def sign_flip_pvalue(values: list[int]) -> float:
@@ -1482,6 +1504,7 @@ def gate_b_analyse(draws: dict, params: dict) -> dict:
     result['fpNoninferior'] = {name: effect['falsePositive']['pairedDifferenceUpperBound'] <= params['fp_margin']
                                for name, effect in effects.items()}
     plus, minus = gate_b.INTERACTION
+    result['recallPValues'] = pvalues['exact-mcnemar']
     result['tost'] = {}
     for metric, prefix in (('recall', 'r'), ('falsePositive', 'f')):
         values = [sum(outcomes[c][i] for c in plus) - sum(outcomes[c][i] for c in minus) for i in labels
@@ -1493,7 +1516,7 @@ def gate_b_analyse(draws: dict, params: dict) -> dict:
 _REPLAY_DIGEST = 'd' * 64
 
 
-def factorial_journal(draws: dict) -> dict:
+def factorial_journal(draws: dict, classes: int) -> dict:
     """A 2x2 run built from one replicate's call counts, as the T012 runner records it: items with their labels and
     classes, and per cell three rollouts per item, the first ``count`` of which call `analyze-work`, the hook context
     shown in the hook-present cells. This is the factorial journal the shipped analysis reads."""
@@ -1501,7 +1524,7 @@ def factorial_journal(draws: dict) -> dict:
     for kind, prefix, label in (('recall', 'r', 'tool-necessary'), ('unnecessary', 'f', gate_b.UNNECESSARY)):
         for i, row in enumerate(draws[kind]):
             iid = f'{prefix}{i:04d}'
-            items[iid] = {'label': label, 'class': f'c{i % 8}', 'nearMiss': False, 'agreed': True}
+            items[iid] = {'label': label, 'class': f'c{i % classes}', 'nearMiss': False, 'agreed': True}
             for cell, count in zip(gate_b.CELLS, row):
                 for rep in (1, 2, 3):
                     cells[cell].append({'item': iid, 'repetition': rep, 'rerun': False, 'called': rep <= count,
@@ -1515,7 +1538,9 @@ def factorial_journal(draws: dict) -> dict:
 def factorial_replay(draws: dict, result: dict, params: dict) -> dict:
     """SPEC-091 REQ-018 (factorial journal replay): the shipped `lightning_gate_b.factorial` on one replicate's
     journal, twice and after a JSON round trip, must give identical reports; its recall p-values and false-positive
-    verdicts must equal the simulation's exact McNemar ones (the simulated analysis is the shipped one)."""
+    verdicts and interaction TOST verdicts must equal the simulation's exact McNemar ones (the simulated analysis is
+    the shipped one). The digest covers the report's integer, boolean and text fields only: its floats go through
+    libm, which differs in the last bits across platforms."""
     protocol = gate_b.GateBProtocol.parse({
         'schema': gate_b.PROTOCOL_SCHEMA, 'alpha': params['gate_b_alpha'], 'rMin': params['r_min'],
         'fMax': params['f_max'], 'familyAlpha': params['family_alpha'], 'fpMargin': params['fp_margin'],
@@ -1528,18 +1553,30 @@ def factorial_replay(draws: dict, result: dict, params: dict) -> dict:
 
     def report(journal):
         return gate_b.factorial(protocol, record, run, journal['items'], journal['cells'], ledger=[], slots=[])
-    journal = factorial_journal(draws)
+    journal = factorial_journal(draws, params['classes'])
     first, second = report(journal), report(journal)
     again = report(json.loads(json.dumps(journal)))
-    canonical = json.dumps(first, sort_keys=True, separators=(',', ':'))
+    canonical = json.dumps(_without_floats(first), sort_keys=True, separators=(',', ':'))
     effects = first['effects'] or {}
     rejected = stats.holm_reject([effects[n]['recall']['pValue'] for n in gate_b.CONTRASTS], params['family_alpha'])
-    matches = (dict(zip(gate_b.CONTRASTS, rejected)) == result['analyses']['exact-mcnemar']
+    matches = ({n: effects[n]['recall']['pValue'] for n in gate_b.CONTRASTS} == result['recallPValues']
+               and dict(zip(gate_b.CONTRASTS, rejected)) == result['analyses']['exact-mcnemar']
                and {n: first['family'][n]['falsePositiveNoninferior'] for n in gate_b.CONTRASTS}
-               == result['fpNoninferior'])
+               == result['fpNoninferior']
+               and {m: first['interaction'][m]['tost']['equivalent'] for m in result['tost']} == result['tost'])
     return {'identical': first == second == again, 'status': first['status'],
-            'reportSha256': 'sha256:' + hashlib.sha256(canonical.encode()).hexdigest(),
+            'exactFieldsSha256': 'sha256:' + hashlib.sha256(canonical.encode()).hexdigest(),
             'matchesSimulation': matches}
+
+
+def _without_floats(value):
+    """The value with every float dropped (dict entries and list items), for a digest that replays across
+    platforms."""
+    if isinstance(value, dict):
+        return {k: _without_floats(v) for k, v in value.items() if not isinstance(v, float)}
+    if isinstance(value, list):
+        return [_without_floats(v) for v in value if not isinstance(v, float)]
+    return value
 
 
 def _gate_b_rate(count: int, replicates: int, mc: float) -> dict:
@@ -1575,7 +1612,7 @@ def gate_b_cell(*, seed: int, rho: float, correlation: float, class_share: float
         for analysis, rejected in result['analyses'].items():
             for name, value in rejected.items():
                 tallies[analysis][name] += value
-            tallies[analysis]['familyFalse'] += any(value and truth[name] <= 0 for name, value in rejected.items())
+            tallies[analysis]['familyFalse'] += any(value and truth[name] <= 1e-12 for name, value in rejected.items())
         for name, value in result['fpNoninferior'].items():
             fp_ok[name] += value
         for metric, value in result['tost'].items():
@@ -1613,7 +1650,7 @@ def gate_b_cell(*, seed: int, rho: float, correlation: float, class_share: float
                                                 mc_alpha=mc)
         tost_rows[metric] = entry
     return {'scenario': scenario, 'rho': rho, 'correlation': correlation, 'classShare': class_share,
-            'recallItems': recall_items, 'unnecessaryItems': params['unnecessary_items'],
+            'recallItems': recall_items, 'unnecessaryItems': params['unnecessary_items'], 'replicates': replicates,
             'recallRates': recall, 'falsePositiveRates': fp, 'truth': truth,
             'withinItemCorrelation': gate_b_icc(model), 'analyses': analyses,
             'falsePositiveNoninferior': fp_rows, 'tost': tost_rows, 'logisticMixedFailures': failures,
@@ -1670,37 +1707,48 @@ def gate_b_bounds_cell(*, seed: int, rho: float, class_share: float, recall: flo
 
 
 def gate_b_summary(cells: list[dict], bounds: list[dict], params: dict) -> dict:
-    """Per analysis: the null cells whose recall type I error (per effect or family-wise) is shown above the level
-    beyond simulation error at the record's mc_alpha (no multiplicity correction over the many cells), the worst type
-    I error, and the smallest power, with its simulation interval, over the effects present at the OD-7 size (the
-    smallest ``recall_items``); for the mixed model, its fit failures (counted as no rejection). The pick for T011 is
-    the analysis, among those with no type I error shown above the level on independent items, with the largest
-    smallest power; ties go to the earlier of GATE_B_ANALYSES, and ``powerWithinSimulationError`` lists the analyses
-    whose smallest-power interval overlaps the pick's. The owner confirms the pick at T011."""
-    size = min(params['recall_items'])
+    """Per analysis, over the recall null checks (per effect and family-wise) of the independent-item cells: the
+    pooled type I error (all those checks together), the checks shown above the level beyond simulation error with a
+    Bonferroni correction over their number, the worst type I error of any cell, and the smallest power, with its
+    simulation interval, over the effects present at the OD-7 size (the smallest ``recall_items``); for the mixed
+    model, its fit failures (counted as no rejection). The pick for T011 is the analysis, among those whose pooled
+    type I error is at most the OD-19 alpha and with no check shown above it, with the largest smallest power; ties
+    go to the earlier of GATE_B_ANALYSES, and ``powerWithinSimulationError`` lists the analyses whose smallest-power
+    interval overlaps the pick's. Only the analyses in ``lightning_gate_b.ANALYSES`` can be frozen by a protocol
+    today. The owner confirms the pick at T011."""
+    size, level, mc = min(params['recall_items']), params['family_alpha'], params['mc_alpha']
     per = {}
     for analysis in GATE_B_ANALYSES:
-        shown_above, worst, powers = [], 0.0, []
+        checks, worst, powers = [], 0.0, []
         for cell in cells:
             row = cell['analyses'][analysis]
-            for name in gate_b.CONTRASTS:
-                if 'typeOneError' in row[name]:
-                    worst = max(worst, row[name]['typeOneError']['rate'])
-                    if row[name]['typeOneError']['shownOutside'] and cell['classShare'] == 0:
-                        shown_above.append({'scenario': cell['scenario'], 'rho': cell['rho'],
-                                            'correlation': cell['correlation'], 'effect': name})
-                elif cell['recallItems'] == size and cell['scenario'] in ('description', 'hook', 'additive'):
-                    powers.append((row[name]['rate'], row[name]['interval']))
-            if row['familyWiseFalseRejection']['shownOutside'] and cell['classShare'] == 0:
-                shown_above.append({'scenario': cell['scenario'], 'rho': cell['rho'],
-                                    'correlation': cell['correlation'], 'effect': 'family'})
+            where = {'scenario': cell['scenario'], 'rho': cell['rho'], 'correlation': cell['correlation'],
+                     'classShare': cell['classShare'], 'recallItems': cell['recallItems']}
+            for name in list(gate_b.CONTRASTS) + ['family']:
+                if name != 'family' and 'typeOneError' not in row[name]:
+                    if cell['recallItems'] == size and cell['scenario'] in ('description', 'hook', 'additive'):
+                        powers.append((row[name]['rate'], row[name]['interval']))
+                    continue
+                entry = row[name]['typeOneError'] if name != 'family' else row['familyWiseFalseRejection']
+                if name == 'family' and not entry['nullEffects']:
+                    continue
+                worst = max(worst, entry['rate'])
+                if cell['classShare'] == 0:
+                    checks.append((where | {'effect': name}, round(entry['rate'] * cell['replicates']),
+                                   cell['replicates']))
+        shown_above = [where for where, count, n in checks
+                       if mc_interval(count, n, mc / len(checks))[0] > level]
+        pooled = (sum(c for _, c, _ in checks) / sum(n for _, _, n in checks)) if checks else None
         low = min(powers) if powers else None
-        per[analysis] = {'noTypeOneErrorShownAboveLevel': not shown_above, 'shownAboveLevel': shown_above,
-                         'worstTypeOneError': worst, 'minPower': low[0] if low else None,
-                         'minPowerInterval': low[1] if low else None}
+        per[analysis] = {'pooledTypeOneError': pooled, 'independentNullChecks': len(checks),
+                         'pooledWithinLevel': pooled is not None and pooled <= level,
+                         'shownAboveLevel': shown_above, 'worstTypeOneError': worst,
+                         'minPower': low[0] if low else None, 'minPowerInterval': low[1] if low else None,
+                         'shippedInLightningGateB': analysis in gate_b.ANALYSES}
     failures = sum(c['logisticMixedFailures'] for c in cells)
     per['logistic-mixed']['fitFailures'] = failures
-    valid = [a for a in GATE_B_ANALYSES if per[a]['noTypeOneErrorShownAboveLevel'] and per[a]['minPower'] is not None]
+    valid = [a for a in GATE_B_ANALYSES if per[a]['pooledWithinLevel'] and not per[a]['shownAboveLevel']
+             and per[a]['minPower'] is not None]
     pick = max(valid, key=lambda a: (per[a]['minPower'], -GATE_B_ANALYSES.index(a))) if valid else None
     close = [] if pick is None else [a for a in valid if a != pick
                                      and per[a]['minPowerInterval'][1] >= per[pick]['minPowerInterval'][0]]
@@ -1719,11 +1767,21 @@ def gate_b_summary(cells: list[dict], bounds: list[dict], params: dict) -> dict:
                  'falsePositiveCoverage': b['falsePositiveUpperBound']['coverage']['rate'],
                  'met': b['met']['rate'], 'metTypeOneError': b['met'].get('typeOneError', {}).get('rate')}
                 for b in bounds]
+    zero_change = [{'scenario': c['scenario'], 'rho': c['rho'], 'correlation': c['correlation'],
+                    'classShare': c['classShare'], 'effect': name,
+                    'truePositiveContrastShare': row['truePositiveContrastShare'], 'declared': row['rate'],
+                    'interval': row['interval'],
+                    'kind': 'typeOneError' if 'typeOneError' in row else 'power'}
+                   for c in cells for name, row in sorted(c['falsePositiveNoninferior'].items())
+                   if abs(gate_b_truth(c['falsePositiveRates'])[name]) <= 1e-12]
     replay = [c['factorialReplay'] for c in cells]
     return {'analyses': per, 'pick': pick, 'powerWithinSimulationError': close, 'od7Items': size,
-            'pickRule': 'among the analyses with no recall type I error shown above the level on independent items '
-                        '(at the record mc_alpha, no multiplicity correction), the largest smallest power over the '
-                        'effects present at the OD-7 size; ties to the earlier analysis; the owner confirms at T011',
+            'pickRule': 'among the analyses whose recall type I error pooled over the independent-item null checks '
+                        'is at most the OD-19 alpha and none of whose checks is shown above it (Bonferroni over the '
+                        'checks at the record mc_alpha), the largest smallest power over the effects present at the '
+                        'OD-7 size; ties to the earlier analysis; an analysis outside lightning_gate_b.ANALYSES needs '
+                        'a shipped port before a protocol can freeze it; the owner confirms at T011',
+            'falsePositiveNoninferiorAtZeroChange': zero_change,
             'falsePositiveNoninferiority': fp_errors, 'tost': tost, 'bounds': coverage,
             'factorialReplay': {'cells': len(replay), 'allIdentical': all(r['identical'] for r in replay),
                                 'allMatchSimulation': all(r['matchesSimulation'] for r in replay)}}

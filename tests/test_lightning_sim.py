@@ -1242,7 +1242,7 @@ class GateBAnalysisTests(unittest.TestCase):
                 down[a] -= 1e-6
                 numeric = (sim._laplace(up, patterns)[0] - sim._laplace(down, patterns)[0]) / 2e-6
                 with self.subTest(theta=theta, component=a):
-                    self.assertAlmostEqual(grad[a], numeric, delta=1e-4 * max(1.0, abs(numeric)))
+                    self.assertAlmostEqual(grad[a], numeric, delta=1e-6 * max(1.0, abs(numeric)))
 
     def test_pattern_mode_is_the_root_for_every_pattern(self):
         """The safeguarded Newton finds h'(u) = 0 even for the three-call patterns at a large sigma, where a plain
@@ -1272,6 +1272,26 @@ class GateBAnalysisTests(unittest.TestCase):
             self.assertLess(abs(estimate - value), 4 * se)
         self.assertLess(abs(fit['sigma'] - sigma), 0.25)       # Laplace (glmer's default) shrinks sigma slightly
         self.assertIsNone(sim.logistic_mixed({0: 50}))          # all non-calls: no finite estimate
+
+    def test_factorial_replay_checks_every_verdict(self):
+        """The replay agrees with the simulation, and notices a different recall p-value, Holm verdict,
+        false-positive verdict or interaction TOST verdict; its digest leaves out the libm-dependent floats."""
+        params = gate_b_params()
+        rng = random.Random(9)
+        draws = {'recall': [[rng.randint(0, 3) for _ in range(4)] for _ in range(60)],
+                 'unnecessary': [[rng.randint(0, 1) for _ in range(4)] for _ in range(60)]}
+        result = sim.gate_b_analyse(draws, params)
+        replay = sim.factorial_replay(draws, result, params)
+        self.assertEqual((replay['identical'], replay['matchesSimulation']), (True, True))
+        for key, change in (('recallPValues', lambda v: dict(v, description=v['description'] + 1e-15)),
+                            ('analyses', lambda v: dict(v, **{'exact-mcnemar': {'description': True, 'hook': True}})),
+                            ('fpNoninferior', lambda v: {n: not x for n, x in v.items()}),
+                            ('tost', lambda v: dict(v, recall=not v['recall']))):
+            with self.subTest(key=key):
+                self.assertFalse(sim.factorial_replay(draws, dict(result, **{key: change(result[key])}),
+                                                      params)['matchesSimulation'])
+        self.assertEqual(sim._without_floats({'a': 1.0, 'b': [1, 0.5, True, None], 'c': {'d': 'x', 'e': 2.5}}),
+                         {'b': [1, True, None], 'c': {'d': 'x'}})
 
     def test_holm_is_applied_to_each_analysis(self):
         params = gate_b_params()
@@ -1379,6 +1399,133 @@ class SimGateBTests(unittest.TestCase):
             with self.subTest(drop=drop), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
                     self.assertRaises(SystemExit):
                 sim.main(argv)
+
+
+def _summary_cell(scenario, *, share=0.0, items=156, replicates=600, rates):
+    """A synthetic gate B cell carrying only what gate_b_summary reads; ``rates`` maps analysis -> (description,
+    hook, family) rejection counts."""
+    null = {'null': ('description', 'hook'), 'description': ('hook',), 'hook': ('description',)}.get(scenario, ())
+    analyses = {}
+    for analysis, counts in rates.items():
+        row = {}
+        for name, count in zip(('description', 'hook'), counts):
+            row[name] = {'rate': count / replicates, 'interval': list(sim.mc_interval(count, replicates, 0.01))}
+            if name in null:
+                row[name]['typeOneError'] = {'rate': count / replicates}
+        row['familyWiseFalseRejection'] = {'rate': counts[2] / replicates, 'nullEffects': list(null)}
+        analyses[analysis] = row
+    fp = {'description': {'rate': 0.0, 'interval': [0.0, 0.01], 'truePositiveContrastShare': 0.07},
+          'hook': {'rate': 0.0, 'interval': [0.0, 0.01], 'truePositiveContrastShare': 0.07}}
+    return {'scenario': scenario, 'rho': 0.41, 'correlation': 0.9, 'classShare': share, 'recallItems': items,
+            'replicates': replicates, 'analyses': analyses, 'logisticMixedFailures': 0, 'falsePositiveNoninferior': fp,
+            'falsePositiveRates': {c: 0.1 for c in sim.gate_b.CELLS},
+            'tost': {'recall': {'rate': 0.5, 'trueInteraction': 0.0},
+                     'falsePositive': {'rate': 0.5, 'trueInteraction': 0.0}},
+            'factorialReplay': {'identical': True, 'matchesSimulation': True}}
+
+
+class GateBSummaryTests(unittest.TestCase):
+    PARAMS = {'recall_items': [156, 300], 'family_alpha': 0.05, 'mc_alpha': 0.01}
+    ORDER = sim.GATE_B_ANALYSES   # exact-mcnemar, logistic-mixed, sign-flip
+
+    def summary(self, cells):
+        return sim.gate_b_summary(cells, [], self.PARAMS)
+
+    def test_a_liberal_analysis_is_not_picked_for_its_power(self):
+        """Every null check of the mixed model sits at 0.06, none alone shown above 0.05: the pooled estimate
+        excludes it, although its power is the largest."""
+        nulls = [_summary_cell('null', rates={'exact-mcnemar': (24, 24, 30), 'logistic-mixed': (36, 36, 40),
+                                              'sign-flip': (25, 25, 30)}) for _ in range(6)]
+        power = _summary_cell('additive', rates={'exact-mcnemar': (480, 480, 0), 'logistic-mixed': (560, 560, 0),
+                                                 'sign-flip': (470, 470, 0)})
+        out = self.summary(nulls + [power])
+        self.assertEqual(out['analyses']['logistic-mixed']['shownAboveLevel'], [])
+        self.assertFalse(out['analyses']['logistic-mixed']['pooledWithinLevel'])
+        self.assertEqual(out['pick'], 'exact-mcnemar')
+        self.assertEqual(out['powerWithinSimulationError'], ['sign-flip'])
+
+    def test_one_high_check_is_judged_with_bonferroni(self):
+        """A single null check at 0.08 of 600 is above 0.05 at the uncorrected 0.01 but not after Bonferroni over
+        the 39 checks; at 0.1 it is shown above the level either way and excludes the analysis."""
+        rates = {'exact-mcnemar': (20, 20, 35), 'logistic-mixed': (20, 20, 35), 'sign-flip': (20, 20, 35)}
+        nulls = [_summary_cell('null', rates=rates) for _ in range(12)]
+        power = _summary_cell('additive', rates={a: (400, 400, 0) for a in self.ORDER})
+        mild = _summary_cell('null', rates=dict(rates, **{'sign-flip': (48, 20, 50)}))
+        self.assertTrue(sim.mc_interval(48, 600, 0.01)[0] > 0.05)
+        self.assertEqual(self.summary(nulls + [mild, power])['analyses']['sign-flip']['shownAboveLevel'], [])
+        strong = _summary_cell('null', rates=dict(rates, **{'sign-flip': (60, 20, 70)}))
+        out = self.summary(nulls + [strong, power])
+        self.assertEqual([w['effect'] for w in out['analyses']['sign-flip']['shownAboveLevel']],
+                         ['description', 'family'])
+        self.assertNotIn('sign-flip', [out['pick']] + out['powerWithinSimulationError'])
+
+    def test_clustered_cells_and_other_sizes(self):
+        """Clustered cells count in the worst type I error only; power is taken at the OD-7 size; ties go to the
+        earlier analysis."""
+        rates = {a: (20, 20, 35) for a in self.ORDER}
+        cells = [_summary_cell('null', rates=rates),
+                 _summary_cell('null', share=0.5, rates=dict(rates, **{'exact-mcnemar': (90, 20, 95)})),
+                 _summary_cell('additive', rates={a: (400, 400, 0) for a in self.ORDER}),
+                 _summary_cell('additive', items=300, rates=dict({a: (400, 400, 0) for a in self.ORDER},
+                                                                 **{'sign-flip': (590, 590, 0)}))]
+        out = self.summary(cells)
+        self.assertEqual(out['analyses']['exact-mcnemar']['worstTypeOneError'], 95 / 600)   # the clustered family
+        self.assertEqual(out['analyses']['exact-mcnemar']['independentNullChecks'], 3)
+        self.assertEqual(out['pick'], 'exact-mcnemar')
+        self.assertEqual(out['powerWithinSimulationError'], ['logistic-mixed', 'sign-flip'])
+        self.assertEqual(out['analyses']['sign-flip']['minPower'], 400 / 600)
+        self.assertEqual({a: out['analyses'][a]['shippedInLightningGateB'] for a in self.ORDER},
+                         {'exact-mcnemar': True, 'logistic-mixed': False, 'sign-flip': False})
+
+
+class SimGateBScenarioTests(unittest.TestCase):
+    """Every scenario end to end at a weak cross-cell correlation, where the equal-rate false-positive share already
+    exceeds the margin."""
+
+    @classmethod
+    def setUpClass(cls):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(gate_b_argv(replicates=4, test_replicates=4, rho=[0.81], correlation=[0.5], class_share=[0.0],
+                                 recall_items=[60], bound_recall=[0.6], bound_fp=[0.1],
+                                 gate_b_scenario=list(sim.GATE_B_SCENARIOS)))
+        cls.result = json.loads(out.getvalue())['results']['gate-b']
+        cls.cells = {c['scenario']: c for c in cls.result['scenarios']}
+
+    def test_each_scenario_assesses_its_nulls(self):
+        self.assertEqual(set(self.cells), set(sim.GATE_B_SCENARIOS))
+        nulls = {'null': {'description', 'hook'}, 'description': {'hook'}, 'hook': {'description'},
+                 'additive': set(), 'interaction': set(), 'fp-boundary': {'description', 'hook'}}
+        for scenario, cell in self.cells.items():
+            for analysis in sim.GATE_B_ANALYSES:
+                row = cell['analyses'][analysis]
+                with self.subTest(scenario=scenario, analysis=analysis):
+                    self.assertEqual({n for n in ('description', 'hook') if 'typeOneError' in row[n]},
+                                     nulls[scenario])
+        for metric in ('recall', 'falsePositive'):
+            self.assertIn('typeOneError', self.cells['interaction']['tost'][metric])
+            self.assertNotIn('typeOneError', self.cells['null']['tost'][metric])
+        self.assertIn('typeOneError', self.cells['description']['falsePositiveNoninferior']['description'])
+
+    def test_fp_boundary_sits_on_the_margin(self):
+        """REQ-018 least favourable null: the description contrast is positive on exactly fp_margin of the items,
+        reached by lowering the use-case-first cells when equal rates already exceed it."""
+        null_share = self.cells['null']['falsePositiveNoninferior']['description']['truePositiveContrastShare']
+        self.assertGreater(null_share, 0.1)
+        cell = self.cells['fp-boundary']
+        row = cell['falsePositiveNoninferior']['description']
+        self.assertAlmostEqual(row['truePositiveContrastShare'], 0.1, delta=1e-6)
+        self.assertIn('typeOneError', row)
+        self.assertLess(cell['falsePositiveRates']['use-case-first/present'], 0.1)
+
+    def test_zero_change_rows_cover_the_equal_rate_scenarios(self):
+        rows = self.result['summary']['falsePositiveNoninferiorAtZeroChange']
+        self.assertEqual({(r['scenario'], r['effect']) for r in rows},
+                         {(s, e) for s in ('null', 'additive') for e in ('description', 'hook')}
+                         | {('description', 'hook'), ('hook', 'description'), ('fp-boundary', 'hook')})
+        for r in rows:
+            if r['scenario'] in ('null', 'additive'):   # c = 0.5: the equal-rate share is above the margin
+                self.assertEqual(r['kind'], 'typeOneError')
 
 
 class GateBEvidenceTests(unittest.TestCase):
