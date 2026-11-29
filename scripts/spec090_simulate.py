@@ -1085,29 +1085,35 @@ def selection_summary(tests: list[dict], cells: list[dict]) -> dict:
     test sizes and powers, all as recorded rates with their simulation intervals (no verdict: T018 records H1)."""
     h1, fwer, refusals = [], [], []
     for cell in cells:
-        for key, refusal in cell['refused'].items():
+        for key, refusal in sorted(cell['refused'].items()):
             refusals.append({'rho': cell['rho'], 'correlation': cell['correlation'], 'scenario': cell['scenario'],
                              'cap': cell['cap'], 'option': key, **refusal})
         base = cell.get('baseline')
-        for key, option in cell['options'].items():
+        for key, option in sorted(cell['options'].items()):
             where = {'rho': cell['rho'], 'correlation': cell['correlation'], 'scenario': cell['scenario'],
                      'cap': cell['cap'], 'option': key}
             if cell['scenario'] in ('target', 'spread'):
                 paired, n5 = option['epsilonGood'], base['epsilonGood']
                 h1.append({**where, 'paired': paired['rate'], 'pairedInterval': paired['interval'],
                            'n5': n5['rate'], 'n5Interval': n5['interval'],
+                           'pairedMeanRollouts': option['meanRollouts'], 'n5Rollouts': base['rollouts'],
                            'atLeastN5': paired['rate'] >= n5['rate'],
                            'shownBelowN5': paired['interval'][1] < n5['interval'][0]})
             if cell['scenario'] in ('null', 'margin'):
                 fwer.append({**where, 'falseReplacement': option['falseReplacement']['rate'],
                              'interval': option['falseReplacement']['interval']})
+    # Both levels: halving and SySRs leave one finalist, so Holm tests it at alpha, not alpha / max_challengers.
     sizes = [{'rho': t['rho'], 'correlation': t['correlation'], 'margin': t['margin'], 'prompts': t['prompts'],
-              'test': name, 'level': row['holmWorstCase']['level'], 'size': row['holmWorstCase']['rate'],
-              'shownAboveLevel': row['holmWorstCase']['assessment']['shownOutside']}
-             for t in tests if t['truth'] == 'boundary' for name, row in t['byTest'].items()]
+              'test': name, 'levelName': level, 'level': row[level]['level'], 'size': row[level]['rate'],
+              'aboveLevel': row[level]['rate'] > row[level]['level'],
+              'shownAboveLevel': row[level]['assessment']['shownOutside']}
+             for t in tests if t['truth'] == 'boundary' for name, row in sorted(t['byTest'].items())
+             for level in sorted(row)]
     powers = [{'rho': t['rho'], 'correlation': t['correlation'], 'margin': t['margin'], 'prompts': t['prompts'],
-               'test': name, 'power': row['holmWorstCase']['rate'], 'planned': t['plannedPower']}
-              for t in tests if t['truth'] == 'alternative' for name, row in t['byTest'].items()]
+               'test': name, 'levelName': level, 'level': row[level]['level'], 'power': row[level]['rate'],
+               'planned': t['plannedPower']}
+              for t in tests if t['truth'] == 'alternative' for name, row in sorted(t['byTest'].items())
+              for level in sorted(row)]
     return {'h1': h1, 'familyWiseFalseReplacement': fwer, 'testSize': sizes, 'testPower': powers,
             'refused': refusals}
 

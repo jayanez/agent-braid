@@ -1073,6 +1073,12 @@ class SimSelectionTests(unittest.TestCase):
                     self.assertFalse(t['byTest'][name]['holmWorstCase']['assessment']['shownOutside'])
             self.assertEqual('c' in t['byTest'], t['margin'] == 0)
 
+    def test_summary_follows_the_cells_after_a_json_round_trip(self):
+        rebuilt = sim.selection_summary(self.result['confirmationTests'], self.result['scenarios'])
+        self.assertEqual(rebuilt, self.result['summary'])
+        levels = {row['levelName'] for row in self.result['summary']['testSize']}
+        self.assertEqual(levels, {'holmWorstCase', 'single'})
+
     def test_power_orders_the_tests(self):
         for t in self.result['confirmationTests']:
             if t['truth'] != 'alternative':

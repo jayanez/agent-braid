@@ -37,6 +37,9 @@ RULES = ('halving', 'sysr', 'racing')
 TESTS = ('a', 'b', 'c')
 CONFIRMATION_REPETITIONS = 3
 Q_GRID = 100   # test (a): the nuisance discordance is scanned on i / Q_GRID plus the exact confidence-set endpoints
+Q_FINE_FROM, Q_FINE = 0.9, 2000   # and on j / Q_FINE above Q_FINE_FROM, where an interior supremum lies (see below)
+_Q_POINTS = tuple(sorted({i / Q_GRID for i in range(Q_GRID + 1)}
+                         | {j / Q_FINE for j in range(int(Q_FINE_FROM * Q_FINE), Q_FINE + 1)}))
 
 Evaluate = Callable[[Sequence[str], Sequence['Item'], int], Mapping[str, Mapping[str, Sequence[bool]]]]
 
@@ -64,8 +67,9 @@ def normalized_text(text: str) -> str:
 
 
 def slice_digest(items: Sequence[Item]) -> str:
-    """sha256 of a slice in order: identifier, fingerprint and normalized text of every item (REQ-034)."""
-    payload = json.dumps([[i.id, i.fingerprint, normalized_text(i.text)] for i in items], separators=(',', ':'))
+    """sha256 of a slice in order: identifier, fingerprint and exact text of every item (REQ-034 freeze). The
+    normalized text serves the disjointness checks only, so an edit that normalizes away still changes the digest."""
+    payload = json.dumps([[i.id, i.fingerprint, i.text] for i in items], separators=(',', ':'), ensure_ascii=False)
     return 'sha256:' + hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -165,28 +169,25 @@ def elimination_plan(rule: str, challengers: int, budget: int, repetitions: int)
     raise SelectionError('unknown-rule', f'elimination rule must be one of {RULES}, got {rule!r}')
 
 
-def _plan_runs(rule: str, challengers: int, budget: int, repetitions: int) -> bool:
-    """Whether the budget lets the rule run: every halving round, and the first sysr phase, get a prompt."""
+def _plan_runs(rule: str, challengers: int, budget: int, repetitions: int,
+               race_batch: int | None = None) -> bool:
+    """Whether the budget lets the rule run on data: every halving round and every sysr phase gets at least one new
+    prompt (no drop is made on ties alone), and racing affords one full batch with every arm."""
     if challengers < 2:
         return True
     if rule == 'racing':
-        return budget >= repetitions * (challengers + 1)
-    plan = elimination_plan(rule, challengers, budget, repetitions)
-    return all(plan) if rule == 'halving' else plan[0] > 0
+        return budget >= repetitions * (challengers + 1) * race_batch
+    return all(elimination_plan(rule, challengers, budget, repetitions))
 
 
-def minimum_elimination_budget(rule: str, challengers: int, repetitions: int) -> int:
-    """The smallest elimination budget (rollouts) with which the rule runs."""
-    lo, hi = 0, repetitions * (challengers + 1)
-    while not _plan_runs(rule, challengers, hi, repetitions):
-        lo, hi = hi, 2 * hi
-    while hi - lo > 1:
-        mid = (lo + hi) // 2
-        if _plan_runs(rule, challengers, mid, repetitions):
-            hi = mid
-        else:
-            lo = mid
-    return hi
+def minimum_elimination_budget(rule: str, challengers: int, repetitions: int,
+                               race_batch: int | None = None) -> int:
+    """The smallest elimination budget (rollouts) with which the rule runs. A linear scan: with the ceilings of the
+    successive-rejects schedule, whether sysr runs is not monotone in the budget."""
+    budget = 0
+    while not _plan_runs(rule, challengers, budget, repetitions, race_batch):
+        budget += 1
+    return budget
 
 
 def elimination_capacity(rule: str, challengers: int, budget: int, repetitions: int) -> int:
@@ -282,8 +283,9 @@ def configure(*, rule: str, test: str, challengers: int, elimination_items: Sequ
                                 f'prompts (sized minimum {needed}) for {max_challengers} finalists and the incumbent; '
                                 f'{confirmation_rollouts} rollouts are needed', needed=confirmation_rollouts)
     budget = cap - confirmation_rollouts
-    if not _plan_runs(rule, challengers, budget, repetitions):
-        minimum = confirmation_rollouts + minimum_elimination_budget(rule, challengers, repetitions)
+    if not _plan_runs(rule, challengers, budget, repetitions, race_batch):
+        minimum = confirmation_rollouts + minimum_elimination_budget(rule, challengers, repetitions,
+                                                                     race_batch)
         raise stats.SizingError('cap-leaves-no-elimination',
                                 f'{budget} rollouts left after confirmation cannot run {rule} over {challengers} '
                                 f'candidates at {repetitions} repetitions; a cap of {minimum} is needed',
@@ -367,9 +369,12 @@ def eliminate(config: SelectionConfig, incumbent: str, challengers: Sequence[str
                 stop = 'budget-spent'
                 break
         items = config.elimination_items[cursor:cursor + count]
+        if len(items) < count:
+            raise SelectionError('elimination-slice-exhausted',
+                                 f'round {len(rounds) + 1} needs {count} new prompts; {len(items)} remain')
         cursor += count
         counts = _valid_counts(evaluate, arms, items, reps)
-        spent += len(arms) * count * reps
+        spent += len(arms) * len(items) * reps
         for arm in arms:
             history[arm] += counts[arm]
         for c in survivors:
@@ -448,8 +453,10 @@ def unconditional_pvalue(wins: int, losses: int, prompts: int, margin: float, ga
     advantage min(margin, q); the p-value maximizes that over q in the exact two-sided 1 - gamma Clopper-Pearson
     interval for q (the discordant count is Binomial(prompts, q) whatever the advantage) and adds gamma. gamma = 0
     maximizes over all of [0, 1]. The maximum is taken over the grid i / Q_GRID inside the interval and the interval's
-    two endpoints, so it is exact when the supremum is at an endpoint (the typical case: above the null mean the tail
-    grows with q) and otherwise exact to the grid resolution.
+    two endpoints, plus j / Q_FINE above Q_FINE_FROM. Above the null mean the tail grows with q, so the supremum is
+    at the upper endpoint, except near q = 1, where T loses its ties and takes only the parity of ``prompts``: for t of
+    the other parity the supremum is interior, close to 1 (about q = 0.9945 at 252 prompts), which the fine points
+    cover. Elsewhere the p-value is exact to the grid resolution.
     """
     wins, losses, prompts = _paired_counts(wins, losses, prompts)
     margin = _margin(margin)
@@ -461,7 +468,7 @@ def unconditional_pvalue(wins: int, losses: int, prompts: int, margin: float, ga
     else:
         lo = stats.clopper_pearson_lower(discordant, prompts, gamma / 2) if discordant else 0.0
         hi = stats.clopper_pearson_upper(discordant, prompts, gamma / 2)
-    qs = {lo, hi} | {i / Q_GRID for i in range(Q_GRID + 1) if lo <= i / Q_GRID <= hi}
+    qs = {lo, hi} | {q for q in _Q_POINTS if lo <= q <= hi}
     return min(1.0, gamma + max(_null_tail(prompts, margin, q, t) for q in qs))
 
 

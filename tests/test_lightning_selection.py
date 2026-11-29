@@ -102,20 +102,24 @@ class SelectionTests(unittest.TestCase):
 
     def test_incumbent_kept(self):
         """SC-015: an elimination advantage above the margin does not replace; the confirmation slice decides."""
-        cfg = config(challengers=1)
+        cfg = config(challengers=2)
         elimination_ids = {i.id for i in cfg.elimination_items}
         scorer = FakeScorer({'inc': lambda i: 0 if i in elimination_ids else 2,
-                             'x': lambda i: 3 if i in elimination_ids else 2})
-        result = sel.select(cfg, 'inc', ['x'], scorer)
+                             'x': lambda i: 3 if i in elimination_ids else 2, 'y': 0})
+        result = sel.select(cfg, 'inc', ['x', 'y'], scorer)
+        rounds = result['elimination']['rounds']
+        self.assertTrue(rounds)                                   # elimination ran
+        self.assertEqual(rounds[-1]['meanDifference']['x'], 1.0)  # an elimination advantage far above the margin
+        self.assertEqual(result['elimination']['finalists'], ['x'])
         self.assertFalse(result['replaced'])
         self.assertEqual(result['selected'], 'inc')
         test = result['confirmation']['tests'][0]
         self.assertEqual((test['wins'], test['losses']), (0, 0))
-        confirmation_calls = [ids for _, ids, reps in scorer.calls if reps == sel.CONFIRMATION_REPETITIONS]
+        confirmation_calls = [ids for _, ids, _ in scorer.calls if ids and ids[0].startswith('c')]
         self.assertEqual(confirmation_calls, [tuple(i.id for i in cfg.confirmation_items)])
         # Mutation control: the same challenger, better on the confirmation slice too, replaces.
-        scorer = FakeScorer({'inc': lambda i: 0 if i in elimination_ids else 1, 'x': 3})
-        self.assertTrue(sel.select(cfg, 'inc', ['x'], scorer)['replaced'])
+        scorer = FakeScorer({'inc': lambda i: 0 if i in elimination_ids else 1, 'x': 3, 'y': 0})
+        self.assertTrue(sel.select(cfg, 'inc', ['x', 'y'], scorer)['replaced'])
 
     def test_minimum_slice_rejected(self):
         """SC-036: a 5-prompt slice at discordance 0.30, OD-4 power and OD-3 delta and Delta is underpowered."""
@@ -215,6 +219,19 @@ class ConfigurationTests(unittest.TestCase):
             sel.confirm(changed, 'inc', ['x'], FakeScorer({}))
         self.assertEqual(caught.exception.code, 'confirmation-not-frozen')
 
+    def test_the_freeze_binds_the_exact_text(self):
+        base = items('c', 3)
+        edited = [dataclasses.replace(base[0], text=base[0].text.upper())] + base[1:]
+        self.assertEqual(sel.normalized_text(edited[0].text), sel.normalized_text(base[0].text))
+        self.assertNotEqual(sel.slice_digest(edited), sel.slice_digest(base))
+
+    def test_an_exhausted_elimination_slice_is_refused(self):
+        cfg = config(challengers=3)
+        short = dataclasses.replace(cfg, elimination_items=cfg.elimination_items[:2])
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.eliminate(short, 'inc', ['x', 'y', 'z'], FakeScorer({}))
+        self.assertEqual(caught.exception.code, 'elimination-slice-exhausted')
+
     def test_evaluation_shape_is_checked(self):
         cfg = config(challengers=2)
         def short(arms, items_, repetitions):
@@ -254,9 +271,12 @@ class EliminationPlanTests(unittest.TestCase):
     def test_minimum_budget_is_the_smallest_that_runs(self):
         for rule in ('halving', 'sysr', 'racing'):
             with self.subTest(rule=rule):
-                minimum = sel.minimum_elimination_budget(rule, 10, 3)
-                self.assertTrue(sel._plan_runs(rule, 10, minimum, 3))
-                self.assertFalse(sel._plan_runs(rule, 10, minimum - 1, 3))
+                minimum = sel.minimum_elimination_budget(rule, 10, 3, 10)
+                self.assertTrue(sel._plan_runs(rule, 10, minimum, 3, 10))
+                self.assertFalse(any(sel._plan_runs(rule, 10, b, 3, 10) for b in range(minimum)))
+                if rule != 'racing':
+                    self.assertTrue(all(sel.elimination_plan(rule, 10, minimum, 3)))   # every round has data
+        self.assertEqual(sel.minimum_elimination_budget('racing', 10, 3, 10), 3 * 11 * 10)
 
     def test_one_challenger_needs_no_elimination(self):
         cfg = config(challengers=1)
@@ -353,13 +373,15 @@ class UnconditionalTestTests(unittest.TestCase):
             sel.unconditional_pvalue(5, 6, 10, 0.0, 0.0)
 
     def test_grid_is_fine_enough(self):
-        """The grid maximum is within 1e-3 of a ten times finer scan on a moderate slice."""
-        n, margin = 60, 0.02
-        for b, c in ((12, 3), (8, 6), (20, 2)):
-            coarse = sel.unconditional_pvalue(b, c, n, margin, 0.0)
-            fine = max(sel._null_tail(n, margin, i / 1000, b - c) for i in range(1001))
-            self.assertLessEqual(fine - coarse, 1e-3)
-            self.assertLessEqual(coarse, fine + 1e-12)
+        """Against an independent scan 5 to 10 times finer: relative error below 1e-4, including the interior supremum
+        near q = 1 that appears when t and the slice size have opposite parity."""
+        for n, b, c in ((60, 12, 3), (60, 8, 6), (61, 20, 2), (61, 9, 0), (60, 21, 2), (61, 21, 2)):
+            with self.subTest(n=n, t=b - c):
+                p = sel.unconditional_pvalue(b, c, n, 0.02, 0.0)
+                fine = max(sel._null_tail(n, 0.02, i / 1000, b - c) for i in range(1001))
+                fine = max(fine, max(sel._null_tail(n, 0.02, i / 100000, b - c) for i in range(90000, 100001, 10)))
+                self.assertLessEqual(p, fine + 1e-12)
+                self.assertLessEqual(fine - p, 1e-4 * fine)
 
 
 def brute_sign_flip(wins, losses, prompts, margin):
