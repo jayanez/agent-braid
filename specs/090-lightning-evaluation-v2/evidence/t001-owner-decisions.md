@@ -94,3 +94,42 @@ T001 is complete. This record approves the specification for implementation; it 
 not acceptance of the implementation, not authorization of any rollout, and not
 support for any hypothesis. Each run (T020, T022, T017) still needs its freeze on a
 `develop` commit and a dated owner-yes line in `evidence/owner-yes.md`.
+
+## Addendum (2026-11-29): OD-11 confirmed after T006
+
+T001 recorded OD-11 as a prior choice to revisit after T006. The T006 simulation record
+(`evidence/sim-selection.json`, PR #1810, seed 20261201, 180 cells) was put to the owner in
+the orchestrator session, with each option's confirmation-test power and size, elimination
+accuracy and rollout cost. Facts shown:
+
+- Confirmation test (a) with γ = 0 (maximization over the whole nuisance range): mean power
+  0.065, the cause of the 43 cells where paired selection was below top-k at n = 5.
+- Test (a) in Berger–Boos form with γ = 0.001: mean power 0.60 (minimum 0.26), maximum
+  simulated size 0.018 against the Holm worst-case level 0.0167 (not shown above it).
+- Test (b), sign-flip permutation: mean power 0.85, size above its level in 6 of 24 cells
+  (up to 0.055), as the specification warned for δ > 0.
+- Test (c), exact conditional McNemar: mean power 0.82, valid only at δ = 0 (OD-3 records
+  δ = 0.02).
+- Elimination with test (a), γ = 0.001: synchronized halving picks the best candidate with
+  probability 0.65 at about 3,606 rollouts; SySRs 0.66 at about 3,619; paired racing 0.60 at
+  about 2,334. Family-wise false replacement stayed below 0.05 for every option. A 2,100-rollout
+  cap left no elimination in 8 cells of every option (relevant to OD-4).
+
+| OD | Decision | How decided |
+| --- | --- | --- |
+| OD-11 | Elimination: synchronized successive halving. Confirmation: test (a), the one-sided exact unconditional test against δ in Berger–Boos form with γ = 0.001. | Owner, judgement question after T006; recommended |
+
+Consequence recorded with the decision: at the recorded OD-3 values the confirmation power is
+below the planned 80 %, so the slice sizes are re-derived from the pilot (T019) under OD-3 and
+OD-4 before the T016 freeze.
+
+## Addendum (2026-11-29): reading of SC-024 after T014
+
+T014 (#1812) implemented the paired selection as the choice of the run's returned candidate
+and asked whether SC-024 ("when its survivors are chosen, then the choice comes from the
+paired selection module") applies every round. The owner was shown three readings: end of
+run only; every round by paired elimination without a per-round test; every round with a
+replacement test per round (multiplicity across rounds). The owner chose "every round, no
+per-round test" (recommended): each GEPA or APO round chooses its survivors by the paired
+elimination of OD-11 on the synchronized slice, and the replacement test runs once, at the
+end of the run. A follow-up PR of the selection track implements it.
