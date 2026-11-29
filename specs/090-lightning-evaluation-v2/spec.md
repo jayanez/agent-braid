@@ -60,11 +60,11 @@ Constitution clause zero and Articles 9, 12, 13, 14, 19, 20, 21 and 23;
 ## Clarifications
 
 - **Strategy approval (2026-11-28).** The owner approved the corrected strategy that ADR 0046 records,
-  as a planning decision. No dated record exists in the repository yet; T001 records it.
-- **OD-B1 (2026-11-27).** Gate B items are labelled before measurement; it has no committed record yet,
-  binds SPEC-091, and SPEC-091 T001 records it.
+  as a planning decision; recorded at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
+- **OD-B1 (2026-11-27).** Gate B items are labelled before measurement; it binds SPEC-091 and was
+  committed at SPEC-091 T001 on 2026-11-29.
 - Every numeric parameter other than those inherited from SPEC-078 OD-1 and the approved strategy (the
-  2-of-3 majority, 3 repetitions and the 0.80 threshold) is open (Owner decisions). None is filled in.
+  2-of-3 majority, 3 repetitions and the 0.80 threshold) was decided at T001 on 2026-11-29; values in the [record](evidence/t001-owner-decisions.md).
 
 ## Requirements and acceptance scenarios
 
@@ -660,5 +660,5 @@ missed gate or an inconclusive run is a valid completion when recorded. Passing 
 
 ## Open questions
 
-- OD-1 to OD-21 above; owner: the founder.
+- None of OD-1 to OD-21; all were decided at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
 - Whether the gate A real run (T017) happens at all; owner: the founder.

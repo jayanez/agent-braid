@@ -78,7 +78,7 @@ T020/T019 data before the T016 freeze; any change is a new dated record.
 | OD-15 | Clustering tolerance 0.01; fallback (b), design-effect-adjusted exact bound; (a) only with at least 10 classes. Revisit after T004/T005. | Block; recommended |
 | OD-16 | Family-wise α 0.05 with Holm for selection. | Block; recommended |
 | OD-17 | Option (a) now: the build shipped at freeze time; (b) when SPEC-091 proposes a build. | Block; recommended |
-| OD-18 | Option (a): an outcome-blind validity review by the owner of every split and reserve prompt before the T016 freeze. | Owner, judgement question; recommended |
+| OD-18 | Option (a): an outcome-blind validity review (reviewer: the owner, chosen at T001) of every split and reserve prompt before the T016 freeze. | Owner, judgement question; recommended |
 | OD-19 | The exact paired A/A bound excludes zero at the OD-1 α; action: hold and re-baseline. Revisit after pilot. | Block; recommended |
 | OD-20 | A/A anchors of 10 development prompts × 1 × 2 runs per session. | Block; recommended |
 | OD-21 | Option (a): the shipped build and one variant, the canonical `SKILL.md` with its first example removed. The variant is a laboratory build; the frozen canonical file is not edited. | Owner, judgement question; recommended |
@@ -86,6 +86,9 @@ T020/T019 data before the T016 freeze; any change is a new dated record.
 No OD is deferred.
 
 ## Status
+
+ADR 0046 stays Proposed: the owner approved this specification for implementation and did not
+accept or reject the ADR at this review.
 
 T001 is complete. This record approves the specification for implementation; it is
 not acceptance of the implementation, not authorization of any rollout, and not

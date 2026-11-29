@@ -4,7 +4,7 @@
 
 Stable task IDs. Completion requires obtained evidence; task completion does not imply owner acceptance
 or support for H1 to H3. Parallelizable is a dependency property and does not authorize concurrent
-agents. One pull request per task. At T001 (2026-11-29) the owner authorized up to three concurrent tracks in separate worktrees, with the orchestrator reviewing and merging each PR on green; freeze reviews and every run keep the owner's yes. Nine tasks spend quota, each only
+agents. One pull request per task. At T001 (2026-11-29) the owner authorized up to three concurrent tracks in separate worktrees, with the orchestrator reviewing and merging each PR on green; freeze reviews and every run keep the owner's yes, as do the OD-5 skill list in T003 and the OD-26 checkpoint after T008 and T009. Nine tasks spend quota, each only
 after its own freeze (protocol section, labelled items and pinned builds by sha256 on a `develop` commit)
 and the owner's yes: T008, T009 and T018 (development pilots, REQ-035), T012 (2×2 factorial), T019
 (selection run, only when OD-20 needs it), T023 (gate A on the same build), T021 (Gate 0 run), T015

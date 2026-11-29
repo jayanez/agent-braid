@@ -63,9 +63,9 @@ Constitution clause zero and Articles 9, 12, 13, 14, 19, 20, 21 and 23;
   in the prompt, for example repository state), `tool-beneficial` (the product gives a verified, auditable
   artifact the prose answer does not) or `tool-unnecessary`, before data are collected. Recall is required
   on the first two labels; not invoking is required on the third. The decision was stated in a planning
-  session; T001 commits its dated record.
-- **Strategy approval (2026-11-28).** As SPEC-090; T001 records it.
-- Every numeric parameter and the hook wording are open (Owner decisions). None is filled in.
+  session; committed at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
+- **Strategy approval (2026-11-28).** As SPEC-090; recorded at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
+- Numeric parameters were decided at T001 on 2026-11-29; the hook wording (OD-4), OD-11 and OD-13 stay open.
 
 ## Requirements and acceptance scenarios
 
@@ -675,5 +675,5 @@ A null, negative or invalidated result is a valid completion when recorded. Pass
 
 ## Open questions
 
-- OD-1 to OD-28 above; owner: the founder.
+- OD-4, OD-11 and OD-13 (deferred at T001), and the OD-26 checkpoint after T008 and T009; owner: the founder.
 - Whether each real run (T008, T009, T018, T012, T019, T023, T021, T015, T016) happens; owner: the founder.

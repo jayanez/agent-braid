@@ -69,7 +69,7 @@ blocks wait.
 | OD | Decision | How decided |
 | --- | --- | --- |
 | OD-1 | Option (c): read the spent v4 traces descriptively only; no new rollout on v4 prompts. | Block; recommended |
-| OD-2 | An Opus agent and the owner label independently from the written rubric; the owner adjudicates; κ and every disagreement recorded. | Owner, judgement question; recommended |
+| OD-2 | The item author, an Opus agent (model chosen by the owner at T001), and the owner label independently from the written rubric; the owner adjudicates; κ and every disagreement recorded. | Owner, judgement question; recommended |
 | OD-3 | Option (ii): R_min = 0.6, F_max = 0.10, fixed now and not moved by the 2×2 results. | Block; recommended |
 | OD-4 | Deferred. Not needed before T005; the owner writes the final hook text, option (b) recommended. | Deferred |
 | OD-5 | `Read`, `Grep`, `Glob` plus a pinned set of public co-installed skills; `Bash` off. The concrete skill list and digests are proposed in the T003 PR for the owner's approval. | Owner, judgement question; recommended |
@@ -98,6 +98,9 @@ blocks wait.
 | OD-28 | δ_B = 0.02, Δ_B = δ_B + 0.10. | Block; recommended |
 
 ## Status
+
+ADR 0046 stays Proposed: the owner approved this specification for implementation and did not
+accept or reject the ADR at this review.
 
 T001 is complete. This record approves the specification for implementation of the
 first stage; it is not acceptance of the implementation, not authorization of any
