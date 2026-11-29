@@ -41,6 +41,7 @@ import json
 import math
 import platform
 import random
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -373,9 +374,141 @@ def _check(args: argparse.Namespace) -> dict:
     return {'scenarios': scenarios}
 
 
+# --- gate A (T004) -----------------------------------------------------------------------------------------------
+
+
+def critical_passing(prompts: int, alpha: float, threshold: float) -> int | None:
+    """Smallest passing count whose exact lower bound reaches ``threshold``; ``None`` when no count does."""
+    for x in range(prompts + 1):
+        if stats.clopper_pearson_lower(x, prompts, alpha) >= threshold:
+            return x
+    return None
+
+
+def max_zero_prompts(prompts: int, alpha: float, tau: float) -> int:
+    """Largest 0/3 count whose exact all-fail upper bound stays at or below ``tau``; -1 when none does."""
+    best = -1
+    for z in range(prompts + 1):
+        if stats.all_fail_upper_bound(z, prompts, alpha) <= tau:
+            best = z
+        else:
+            break
+    return best
+
+
+def exact_lower_bound_rejection(prompts: int, alpha: float, threshold: float, share: float) -> float:
+    """P(lower bound >= threshold) when the passing count is Binomial(prompts, share): independent prompts."""
+    x = critical_passing(prompts, alpha, threshold)
+    return 0.0 if x is None else stats.binom_sf(x, prompts, share)
+
+
+def class_rule(counts, class_of, repetitions: int) -> bool:
+    """REQ-006: every class has at least half of its prompts passing."""
+    passing: dict[int, int] = {}
+    size: dict[int, int] = {}
+    for c, k in zip(counts, class_of):
+        size[k] = size.get(k, 0) + 1
+        passing[k] = passing.get(k, 0) + majority_pass(c, repetitions)
+    return all(2 * passing[k] >= size[k] for k in size)
+
+
+def assess_independent(*, rejections: int, replicates: int, alpha: float, mc_alpha: float) -> dict:
+    """Type I error at most alpha within simulation error: the exact simulation interval reaches alpha."""
+    lo, hi = mc_interval(rejections, replicates, mc_alpha)
+    return {'ok': lo <= alpha, 'rejectionInterval': [lo, hi]}
+
+
+def assess_clustered(*, rejections: int, covered: int, replicates: int, alpha: float, tolerance: float) -> dict:
+    """OD-15: type I error at most alpha + tolerance and coverage at least 1 - alpha - tolerance (point
+    estimates); otherwise the OD-15 fallback is required."""
+    type_one, coverage = rejections / replicates, covered / replicates
+    within = type_one <= alpha + tolerance and coverage >= 1 - alpha - tolerance
+    return {'typeOneError': type_one, 'coverage': coverage, 'withinTolerance': within, 'fallbackRequired': not within}
+
+
+def gate_a_met(passing: int, zero: int, class_ok: bool, critical: int | None, max_zero: int) -> bool:
+    """REQ-038 (a): met needs the lower bound, the all-fail bound and the class rule."""
+    return critical is not None and passing >= critical and zero <= max_zero and class_ok
+
+
+def _key(value: float) -> str:
+    return repr(float(value))
+
+
+def gate_a_cell(*, seed: int, rho: float, class_share: float, truth: str, target: float, params: dict,
+                replicates: int) -> dict:
+    """One scenario: a pool whose passing share is ``target`` (the boundary or an alternative), every OD-1 alpha
+    and OD-2 tau evaluated on the same seeded replicates."""
+    n, k, classes = params['prompts'], params['repetitions'], params['classes']
+    pool = pool_for_pass_share(target, rho=rho, class_share=class_share, repetitions=k)
+    label = f'gate-a/rho={rho!r}/share={class_share!r}/target={target!r}'
+    reps = [draw_replicate(pool, seed=seed, label=label, index=i, prompts=n, classes=classes, repetitions=k)
+            for i in range(replicates)]
+    outcomes = [(sum(1 for c in r.counts if majority_pass(c, k)), sum(1 for c in r.counts if c == 0),
+                 class_rule(r.counts, r.class_of, k)) for r in reps]
+    class_ok = sum(1 for _, _, ok in outcomes if ok)
+    true_share = pool.pass_share(k)
+    by_alpha = {}
+    for alpha in params['alpha']:
+        lower = [stats.clopper_pearson_lower(x, n, alpha) for x in range(n + 1)]
+        x_crit = critical_passing(n, alpha, params['threshold'])
+        rejected = [x_crit is not None and x >= x_crit for x, _, _ in outcomes]   # REQ-002: bound at least 0.80
+        rejections = sum(rejected)
+        covered = sum(1 for x, _, _ in outcomes if lower[x] <= true_share)
+        conj = {}
+        for tau in params['tau']:
+            z_max = max_zero_prompts(n, alpha, tau)
+            met = sum(1 for x, z, ok in outcomes if gate_a_met(x, z, ok, x_crit, z_max))
+            conj[_key(tau)] = {'maxZeroPrompts': z_max, 'met': met / replicates,
+                               'metInterval': list(mc_interval(met, replicates, params['mc_alpha']))}
+        row = {'criticalPassing': x_crit,
+               'lowerBound': {'rejection': rejections / replicates,
+                              'rejectionInterval': list(mc_interval(rejections, replicates, params['mc_alpha'])),
+                              'coverage': covered / replicates,
+                              'exactRejection': (exact_lower_bound_rejection(n, alpha, params['threshold'],
+                                                                             true_share)
+                                                 if class_share == 0 else None)},
+               'conjunctive': conj}
+        if truth == 'boundary':
+            row['assessment'] = (assess_independent(rejections=rejections, replicates=replicates, alpha=alpha,
+                                                    mc_alpha=params['mc_alpha'])
+                                 if class_share == 0 else
+                                 assess_clustered(rejections=rejections, covered=covered, replicates=replicates,
+                                                  alpha=alpha, tolerance=params['tolerance']))
+        by_alpha[_key(alpha)] = row
+    return {'truth': truth, 'target': target, 'rho': rho, 'classShare': class_share,
+            'pool': {'mean': pool.mean, 'passShare': true_share, 'allFailRate': pool.all_fail_rate(k),
+                     'classPassIcc': pool.class_icc('pass', k)},
+            'classRulePass': class_ok / replicates, 'byAlpha': by_alpha, 'drawsDigest': draws_digest(reps)}
+
+
+def _gate_a(args: argparse.Namespace) -> dict:
+    if any(a <= args.threshold for a in args.alternative):
+        raise ValueError('every --alternative must exceed --threshold')
+    if args.replicates < 2:
+        raise ValueError('--gate-a needs at least two replicates')
+    params = vars(args)
+    truths = [('boundary', args.threshold)] + [('alternative', a) for a in sorted(args.alternative)]
+    cells = [gate_a_cell(seed=args.seed, rho=rho, class_share=share, truth=truth, target=target, params=params,
+                         replicates=args.replicates)
+             for rho in args.rho for share in args.class_share for truth, target in truths]
+    boundary = [c for c in cells if c['truth'] == 'boundary']
+    independent_ok = {_key(a): all(c['byAlpha'][_key(a)]['assessment']['ok'] for c in boundary
+                                   if c['classShare'] == 0) for a in args.alpha}
+    fallback = [{'alpha': a, 'rho': c['rho'], 'classShare': c['classShare'],
+                 'typeOneError': row['assessment']['typeOneError'], 'coverage': row['assessment']['coverage']}
+                for c in boundary if c['classShare'] > 0
+                for a, row in c['byAlpha'].items() if row['assessment']['fallbackRequired']]
+    return {'scenarios': cells, 'summary': {'independentOk': independent_ok, 'fallbackRequired': fallback}}
+
+
 MODES: dict[str, Mode] = {
     'check': Mode('check the pool model against seeded draws',
                   ('seed', 'replicates', 'prompts', 'classes', 'pass_share'), _check),
+    'gate-a': Mode('T004: gate A type I error, coverage and power per OD-1 alpha, independent and clustered',
+                   ('seed', 'replicates', 'prompts', 'classes', 'threshold', 'alpha', 'tau', 'alternative',
+                    'tolerance'), _gate_a,
+                   default_params='specs/090-lightning-evaluation-v2/evidence/sim-gate-a-params.json'),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -391,6 +524,13 @@ def _share(text: str) -> float:
     value = float(text)
     if not 0.0 <= value < 1.0:
         raise argparse.ArgumentTypeError(f'must be in [0, 1), got {text}')
+    return value
+
+
+def _half_unit(text: str) -> float:
+    value = float(text)
+    if not 0.0 < value < 0.5:
+        raise argparse.ArgumentTypeError(f'must be in (0, 0.5), got {text}')
     return value
 
 
@@ -422,7 +562,25 @@ def build_parser() -> argparse.ArgumentParser:
                       help='shares of Var(p) between classes; 0 is the independent scenario')
     pool.add_argument('--pass-share', type=_unit, help='passing share the pools are matched to (no default)')
     pool.add_argument('--mc-alpha', type=_unit, default=0.01, help='level of the simulation-error intervals')
+    gates = parser.add_argument_group('gate options (owner decisions are parameters with no default)')
+    gates.add_argument('--threshold', type=_unit, help='gate A passing-share threshold (0.80, SPEC-078 OD-1)')
+    gates.add_argument('--alpha', type=_half_unit, nargs='+', help='one-sided levels to simulate (OD-1 options)')
+    gates.add_argument('--tau', type=_unit, nargs='+', help='all-fail thresholds to simulate (OD-2 options)')
+    gates.add_argument('--alternative', type=_unit, nargs='+', help='passing shares for power')
+    gates.add_argument('--tolerance', type=_unit, help='OD-15 tolerance under clustering')
     return parser
+
+
+def _code_state() -> dict:
+    """The commit the record was produced from, and whether this script or the statistics module differed from it."""
+    def git(*cmd):
+        try:
+            return subprocess.run(['git', *cmd], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return None
+    commit = git('rev-parse', 'HEAD')
+    status = git('status', '--porcelain', '--', 'scripts/spec090_simulate.py', 'agent_braid/lightning_stats.py')
+    return {'commit': commit.strip() if commit else None, 'dirty': None if status is None else bool(status.strip())}
 
 
 _NOT_PARAMS = frozenset({'mode', 'params', 'out'})
@@ -473,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(error))
     parameters = {k: v for k, v in sorted(vars(args).items()) if k not in _NOT_PARAMS | {'seed'}}
     record = {'schema': SCHEMA, 'mode': args.mode, 'seed': args.seed, 'python': platform.python_version(),
+              'code': _code_state(),
               'params': None if params_path is None else {'path': str(params_path), 'sha256': params_digest},
               'parameters': parameters, 'results': {args.mode: result}}
     text = json.dumps(record, indent=2, sort_keys=True) + '\n'
