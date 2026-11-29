@@ -918,13 +918,27 @@ def _key_hash(key: str) -> str:
 
 @dataclass(frozen=True)
 class AuditSet:
+    """A frozen audit set. Construction checks the digest, so a set cannot carry another set's identity."""
+
     items: tuple[Item, ...]
     digest: str
+
+    def __post_init__(self):
+        if not self.items or any(not isinstance(i, Item) for i in self.items):
+            raise SelectionError('audit-size', 'an audit set holds at least one Item')
+        if slice_digest(self.items) != self.digest:
+            raise SelectionError('audit-not-frozen', 'the audit digest does not match its items')
 
     def guard(self) -> list[str]:
         """Hashes of every audit item's identifier, fingerprint and normalized text; a selection is configured with
         these, never with the items."""
         return sorted(_key_hash(key) for key in _item_keys(self.items))
+
+    @property
+    def identity(self) -> str:
+        """Order-independent identity of the audit items (the digest of the guard), by which scorings are counted:
+        reordering or refreezing the same items does not give a fresh audit set."""
+        return _digest(self.guard())
 
 
 def freeze_audit(items: Sequence[Item], *, size: int, sha256: str) -> AuditSet:
@@ -932,21 +946,21 @@ def freeze_audit(items: Sequence[Item], *, size: int, sha256: str) -> AuditSet:
     items = tuple(items)
     if any(not isinstance(i, Item) for i in items):
         raise ValueError('audit items must be Item')
-    if isinstance(size, bool) or not isinstance(size, int) or len(items) != size:
+    if isinstance(size, bool) or not isinstance(size, int) or size < 1 or len(items) != size:
         raise SelectionError('audit-size', f'the audit set holds {len(items)} items, OD-5 requires {size!r}')
     for key in ('id', 'fingerprint', 'text'):
         values = [normalized_text(i.text) if key == 'text' else getattr(i, key) for i in items]
         if len(set(values)) != len(values):
             raise SelectionError('duplicate-item', f'the audit set repeats an item {key}')
-    digest = slice_digest(items)
-    if sha256 != digest:
-        raise SelectionError('audit-not-frozen', f'the audit digest {digest} differs from the frozen {sha256!r}')
-    return AuditSet(items, digest)
+    if sha256 != slice_digest(items):
+        raise SelectionError('audit-not-frozen', f'the audit digest differs from the frozen {sha256!r}')
+    return AuditSet(items, sha256)
 
 
 def check_disjoint_from_audit(audit: AuditSet, **sets: Sequence[Item]) -> None:
-    """The freeze check (REQ-012, REQ-027): refuse any named set (selection slices, development sets, held-out splits,
-    reserve, twin) sharing an identifier, fingerprint or normalized text with the audit set."""
+    """The freeze check (REQ-012, REQ-027): refuse any named set (selection slices, development sets, held-out splits)
+    sharing an identifier, fingerprint or normalized text with the audit set. The reserve and twin leakage check of
+    SC-029 (normalized word windows) is the freeze script's, not this function's."""
     audit_keys = _item_keys(audit.items)
     for name, items in sets.items():
         shared = _item_keys(items) & audit_keys
@@ -955,8 +969,9 @@ def check_disjoint_from_audit(audit: AuditSet, **sets: Sequence[Item]) -> None:
 
 
 def _check_audit_guard(guard, slices: Sequence[Sequence[Item]]) -> None:
-    if not isinstance(guard, (list, tuple)) or any(not isinstance(h, str) or not _HEX64.fullmatch(h) for h in guard):
-        raise SelectionError('audit-guard', 'the audit guard must be a list of 64-hex hashes')
+    if (not isinstance(guard, (list, tuple)) or not guard
+            or any(not isinstance(h, str) or not _HEX64.fullmatch(h) for h in guard)):
+        raise SelectionError('audit-guard', 'the audit guard must be a non-empty list of 64-hex hashes')
     hashes = set(guard)
     for items in slices:
         for item in items:
@@ -988,40 +1003,63 @@ class AuditReport:
         return json.loads(_canonical(dict(self.value)))
 
 
+AUDIT_RESERVATION_SCHEMA = 'spec090-audit-reservation/v1'
+_LEDGER_KEYS = {AUDIT_REPORT_SCHEMA: {'auditIdentity', 'arms'}, AUDIT_RESERVATION_SCHEMA: {'auditIdentity', 'arms'}}
+
+
 class AuditLedger:
-    """The audit scorings made so far (from stored reports); a chosen candidate is scored once per audit set."""
+    """The audit scorings made or attempted so far, from stored records (reports and reservations).
 
-    def __init__(self, reports: Sequence[Mapping] = ()):
-        self.reports: list[dict] = []
-        for report in reports:
-            self._add(report)
+    An arm is scored at most once per audit set, as a winner or as an incumbent; a reservation is recorded before
+    any rollout, so an attempt that fails after spending rollouts still counts. The caller persists ``records``.
+    """
 
-    def _add(self, report: Mapping) -> None:
-        if not isinstance(report, Mapping) or report.get('schema') != AUDIT_REPORT_SCHEMA:
-            raise SelectionError('audit-ledger', 'the ledger holds audit reports only')
-        self.reports.append(dict(report))
+    def __init__(self, records: Sequence[Mapping] = ()):
+        self.records: list[dict] = []
+        for record in records:
+            self._add(record)
 
-    def scored(self, audit_sha256: str, arm: str) -> bool:
-        return any(r['auditSha256'] == audit_sha256 and r['selected'] == arm for r in self.reports)
+    def _add(self, record: Mapping) -> None:
+        keys = _LEDGER_KEYS.get(record.get('schema')) if isinstance(record, Mapping) else None
+        if (keys is None or not keys <= set(record) or not isinstance(record['auditIdentity'], str)
+                or not isinstance(record['arms'], (list, Mapping))):
+            raise SelectionError('audit-ledger', 'the ledger holds audit reports and reservations only')
+        self.records.append(dict(record))
+
+    def scored(self, audit: AuditSet) -> set[str]:
+        """Every arm already scored, or reserved for scoring, on this audit set."""
+        return {arm for r in self.records if r['auditIdentity'] == audit.identity for arm in r['arms']}
 
 
 def score_audit(audit: AuditSet, journal: Mapping, evaluate: Evaluate, *, alpha: float,
                 ledger: AuditLedger) -> AuditReport:
-    """Score a selection's chosen candidate on the audit set, once, and its incumbent when it was replaced (REQ-012,
-    REQ-036). The decision comes from replaying ``journal``, so only a recorded selection's choice is scored; the
-    audit set must not share a key with that selection's slices. ``alpha`` is the OD-1 level of the exact two-sided
-    Clopper-Pearson intervals on each arm's majority-pass share."""
+    """Score a selection's chosen candidate on the audit set, once, and its incumbent when it replaced one, unless
+    that incumbent was already scored (REQ-012, REQ-036).
+
+    The decision comes from replaying ``journal``, so only a recorded selection's choice is scored. That selection
+    must have been configured with this audit set's guard (REQ-027), and its slices must not share a key with the
+    audit set. An arm already scored or reserved on this audit set (as winner or incumbent) is not scored again; the
+    chosen candidate already scored is refused. ``alpha`` is the OD-1 level of the exact two-sided Clopper-Pearson
+    intervals on each arm's majority-pass share.
+    """
     alpha = _unit('alpha', alpha)
     if alpha >= 0.5:
         raise ValueError(f'alpha must lie in (0, 0.5), got {alpha!r}')
+    if not isinstance(audit, AuditSet):
+        raise ValueError('audit must be an AuditSet')
     decision = replay_selection(journal)['decision']
     configuration = _configuration_arguments(journal['configuration'])
+    if configuration.get('audit_guard') != audit.guard():
+        raise SelectionError('audit-guard', 'the selection was not configured with this audit set\'s guard')
     check_disjoint_from_audit(audit, elimination=configuration['elimination_items'],
                               confirmation=configuration['confirmation_items'])
     selected, incumbent = decision['selected'], decision['incumbent']
-    if ledger.scored(audit.digest, selected):
+    done = ledger.scored(audit)
+    if selected in done:
         raise SelectionError('audit-already-scored', f'{selected!r} was already scored on this audit set')
-    arms = [selected] + ([incumbent] if decision['replaced'] else [])
+    arms = [selected] + ([incumbent] if decision['replaced'] and incumbent not in done else [])
+    ledger._add({'schema': AUDIT_RESERVATION_SCHEMA, 'auditIdentity': audit.identity, 'arms': arms,
+                 'journalSha256': journal_sha256(journal)})
     counts = _valid_counts(evaluate, arms, audit.items, CONFIRMATION_REPETITIONS)
     n = len(audit.items)
     arms_report = {}
@@ -1030,9 +1068,10 @@ def score_audit(audit: AuditSet, journal: Mapping, evaluate: Evaluate, *, alpha:
         arms_report[arm] = {'passing': passing, 'share': passing / n,
                             'interval': [stats.clopper_pearson_lower(passing, n, alpha / 2),
                                          stats.clopper_pearson_upper(passing, n, alpha / 2)]}
-    report = {'schema': AUDIT_REPORT_SCHEMA, 'auditSha256': audit.digest, 'journalSha256': journal_sha256(journal),
-              'selected': selected, 'incumbent': incumbent if decision['replaced'] else None, 'prompts': n,
-              'alpha': alpha, 'arms': arms_report,
-              'rollouts': len(arms) * n * CONFIRMATION_REPETITIONS}
+    report = {'schema': AUDIT_REPORT_SCHEMA, 'auditSha256': audit.digest, 'auditIdentity': audit.identity,
+              'journalSha256': journal_sha256(journal), 'selected': selected,
+              'incumbent': incumbent if decision['replaced'] else None,
+              'incumbentScoredEarlier': bool(decision['replaced'] and incumbent in done), 'prompts': n,
+              'alpha': alpha, 'arms': arms_report, 'rollouts': len(arms) * n * CONFIRMATION_REPETITIONS}
     ledger._add(report)
     return AuditReport(report)

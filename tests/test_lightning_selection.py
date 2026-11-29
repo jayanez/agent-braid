@@ -972,7 +972,7 @@ def audit(count=AUDIT_SIZE):
 
 
 def audited_journal(scorer=None, arms='abcd', **overrides):
-    configuration = journal_configuration(audit_guard=audit().guard(), challengers=len(arms), **overrides)
+    configuration = journal_configuration(**{'audit_guard': audit().guard(), 'challengers': len(arms), **overrides})
     return sel.journal_selection(configuration, 'inc', list(arms), scorer or varied_scorer(), seeds=SEEDS,
                                  frozen=FROZEN)
 
@@ -1075,12 +1075,71 @@ class AuditTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(sel.SelectionError) as caught:
                 sel.check_disjoint_from_audit(frozen, **{name: overlap})
             self.assertEqual(caught.exception.code, 'audit-overlap')
-        # The audit is checked against the scored selection's own slices too.
+        # Only a selection configured with this audit's guard is scored: an unguarded one, which could have read
+        # audit items, is refused, and so is one guarded by another audit set.
+        leaky = sel.journal_selection(journal_configuration(elimination_items=items('e', 399) + [rows[0]]),
+                                      'inc', list('abcd'), varied_scorer(), seeds=SEEDS, frozen=FROZEN)
+        other = audit(64)
+        for journal in (leaky, audited_journal(arms='abcd', audit_guard=other.guard())):
+            with self.assertRaises(sel.SelectionError) as caught:
+                sel.score_audit(frozen, journal, varied_scorer(), alpha=0.05, ledger=sel.AuditLedger())
+            self.assertEqual(caught.exception.code, 'audit-guard')
         with self.assertRaises(sel.SelectionError) as caught:
-            leaky = sel.journal_selection(journal_configuration(elimination_items=items('e', 399) + [rows[0]]),
-                                          'inc', list('abcd'), varied_scorer(), seeds=SEEDS, frozen=FROZEN)
-            sel.score_audit(frozen, leaky, varied_scorer(), alpha=0.05, ledger=sel.AuditLedger())
-        self.assertEqual(caught.exception.code, 'audit-overlap')
+            sel.freeze_audit([], size=0, sha256=sel.slice_digest([]))
+        self.assertEqual(caught.exception.code, 'audit-size')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.AuditSet(tuple(rows), 'sha256:' + '0' * 64)     # a hand-built set cannot carry another identity
+        self.assertEqual(caught.exception.code, 'audit-not-frozen')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.configure(**journal_configuration(audit_guard=[]))
+        self.assertEqual(caught.exception.code, 'audit-guard')
+
+
+    def test_an_arm_is_scored_once_per_audit_set_whatever_its_role(self):
+        ledger = sel.AuditLedger()
+        frozen = audit()
+        kept = audited_journal(scorer=FakeScorer({}, default=1), arms='a')            # inc kept
+        sel.score_audit(frozen, kept, FakeScorer({}), alpha=0.05, ledger=ledger)
+        replaced = audited_journal()                                                    # a winner replaces inc
+        winner = sel.replay_selection(replaced)['decision']['selected']
+        scorer = FakeScorer({})
+        report = sel.score_audit(frozen, replaced, scorer, alpha=0.05, ledger=ledger).to_dict()
+        self.assertEqual([arms for arms, _, _ in scorer.calls], [(winner,)])           # inc is not scored again
+        self.assertTrue(report['incumbentScoredEarlier'])
+        self.assertEqual(list(report['arms']), [winner])
+        # The same items reordered and refrozen are the same audit set.
+        rows = audit_items()[::-1]
+        reordered = sel.freeze_audit(rows, size=AUDIT_SIZE, sha256=sel.slice_digest(rows))
+        self.assertEqual(reordered.identity, frozen.identity)
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(reordered, replaced, FakeScorer({}), alpha=0.05, ledger=ledger)
+        self.assertEqual(caught.exception.code, 'audit-already-scored')
+
+    def test_a_failed_scoring_still_counts(self):
+        """The reservation is recorded before any rollout: an attempt that fails after scoring is not repeated."""
+        ledger = sel.AuditLedger()
+        def broken(arms, items_, repetitions):
+            return {arm: {i.id: [True] for i in items_} for arm in arms}
+        journal = audited_journal()
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(audit(), journal, broken, alpha=0.05, ledger=ledger)
+        self.assertEqual(caught.exception.code, 'evaluation-shape')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(audit(), journal, varied_scorer(), alpha=0.05, ledger=sel.AuditLedger(ledger.records))
+        self.assertEqual(caught.exception.code, 'audit-already-scored')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.AuditLedger([{'schema': sel.AUDIT_REPORT_SCHEMA}])
+        self.assertEqual(caught.exception.code, 'audit-ledger')
+
+    def test_the_interval_has_the_od5_width(self):
+        """At 109 of 128 passing, the exact 95 % interval is about 0.78 to 0.91 (OD-5 evidence)."""
+        journal = audited_journal()
+        winner = sel.replay_selection(journal)['decision']['selected']
+        scorer = FakeScorer({winner: lambda i: 3 if int(i[1:]) < 109 else 0, 'inc': 0})
+        arm = sel.score_audit(audit(), journal, scorer, alpha=0.05, ledger=sel.AuditLedger()).to_dict()['arms'][winner]
+        self.assertEqual(arm['passing'], 109)
+        self.assertAlmostEqual(arm['interval'][0], 0.7779, places=4)
+        self.assertAlmostEqual(arm['interval'][1], 0.9082, places=4)
 
 
 if __name__ == '__main__':
