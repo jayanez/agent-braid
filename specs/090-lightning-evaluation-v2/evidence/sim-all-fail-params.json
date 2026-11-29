@@ -1,0 +1,18 @@
+{
+  "seed": 20261130,
+  "replicates": 10000,
+  "prompts": 100,
+  "classes": 7,
+  "repetitions": 3,
+  "alpha": [0.05, 0.025, 0.1],
+  "tau": [0.04, 0.05],
+  "theta": [0.005, 0.01, 0.02, 0.03, 0.04, 0.05, 0.075, 0.1],
+  "tolerance": 0.01,
+  "rho": [0.41, 0.52, 0.81],
+  "class_share": [0.0, 0.05, 0.1, 0.25, 0.5, 0.75],
+  "strong": [0.9, 0.93, 0.95],
+  "defect_rate": [0.02, 0.025, 0.03],
+  "defect_background": [0.95],
+  "gate_a_record": "specs/090-lightning-evaluation-v2/evidence/sim-gate-a.json",
+  "mc_alpha": 0.01
+}
