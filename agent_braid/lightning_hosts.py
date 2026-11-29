@@ -487,8 +487,8 @@ class PinnedSkill:
     competes: str  # why a host might use it instead of analyze-work
 
 
-# Proposed in the T003 PR; pending the owner's approval of the list (OD-5). Digests verified against the upstream
-# commit. Each is a single SKILL.md with no scripts.
+# Proposed in the T003 PR (#1807) and approved by the owner (OD-5, GATE_B_APPROVAL). Digests verified against the
+# upstream commit. Each is a single SKILL.md with no scripts.
 GATE_B_SKILLS = tuple(PinnedSkill(name, *_SUPERPOWERS, f"skills/{name}", sha, why) for name, sha, why in (
     ("dispatching-parallel-agents", "ee683f5c24609b9e9eab11fa650e0836a10b5482ae85b472a44e0be888c6cb36",
      "decides whether two or more tasks are independent enough to run in parallel"),
@@ -499,7 +499,11 @@ GATE_B_SKILLS = tuple(PinnedSkill(name, *_SUPERPOWERS, f"skills/{name}", sha, wh
     ("finishing-a-development-branch", "28387215e84a9b30a30799156916f9a751f8cd0ddaca9f7166724d0514a1c3b7",
      "decides how and when a branch integrates with others"),
 ))
-GATE_B_APPROVAL: str | None = None  # "YYYY-MM-DD owner ..." once the owner approves GATE_B_SKILLS; None refuses
+# "YYYY-MM-DD owner ..." once the owner approves GATE_B_SKILLS; None refuses real gate B runs. A change to the pins
+# needs a new approval.
+GATE_B_APPROVAL: str | None = ("2026-11-29 owner approved OD-5: the four obra/superpowers v7.0.2 skills of GATE_B_SKILLS "
+                               "at 22f0b463e7a5e579904dd6211a520321035526f7, answer \"Las 4 propuestas (Recomendado)\" "
+                               "in the SPEC-091 orchestrator session")
 _APPROVAL = re.compile(r"\d{4}-\d{2}-\d{2} \S.*")
 # Home-relative stores that Read, Grep and Glob must not reach in the gate B laboratory, beside real_config_paths:
 # other tools' credentials and the owner's documents (REQ-022).
