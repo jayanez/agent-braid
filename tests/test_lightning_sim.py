@@ -305,11 +305,23 @@ class SplitIccTests(unittest.TestCase):
 
 class GoldenDrawTests(unittest.TestCase):
     def test_draws_are_pinned(self):
-        # Fixed on CPython 3.12, 3.13 and 3.15; a change means recorded simulation evidence no longer replays.
+        # Integer outcomes are pinned exactly (same on CPython 3.12 to 3.15, macOS and Linux); a change means recorded
+        # simulation evidence no longer replays. The latent p go through libm, so they are pinned to 1e-12.
         pool = sim.Pool(mean=0.88, rho=0.52, class_share=0.5)
         reps = [sim.draw_replicate(pool, seed=2026, label='golden', index=i, prompts=12, classes=3) for i in range(2)]
         self.assertEqual(sim.draws_digest(reps),
-                         'sha256:1dc84c9da4e597d99354598a4fe5e543910bb551b8cb2c566b59366078e3d1cd')
+                         'sha256:de3ad3610b6169760d4867281b0fdc7e3bde8985b44499315249d33a6d234fb5')
+        for actual, expected in zip(reps[0].probabilities[:4] + reps[0].class_means,
+                                    (0.9964646551013936, 1.0, 1.0, 0.9976137588692608,
+                                     0.9565536630544852, 0.9992346487823522, 0.9996548852764494)):
+            self.assertTrue(math.isclose(actual, expected, rel_tol=1e-12), (actual, expected))
+
+    def test_digest_reads_integer_outcomes_only(self):
+        a = sim.Replicate((0.5, 0.7), (1, 2), (0, 1), (0.6, 0.6))
+        b = sim.Replicate((0.5000000000000001, 0.7), (1, 2), (0, 1), (0.6, 0.6000000000000001))
+        c = sim.Replicate((0.5, 0.7), (2, 2), (0, 1), (0.6, 0.6))
+        self.assertEqual(sim.draws_digest([a]), sim.draws_digest([b]))
+        self.assertNotEqual(sim.draws_digest([a]), sim.draws_digest([c]))
 
 
 class MajorityTests(unittest.TestCase):
@@ -347,6 +359,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(record['mode'], 'check')
         self.assertEqual(record['seed'], 42)
         self.assertIn('python', record)
+        self.assertRegex(record['platform'], r'^[a-z0-9_]+-[a-z0-9_]+$')
         self.assertEqual(list(record['results']), ['check'])
         scenarios = record['results']['check']['scenarios']
         self.assertEqual(len(scenarios), 4)
@@ -445,6 +458,244 @@ class CliTests(unittest.TestCase):
             del argv[i:i + 2]
             with self.subTest(drop=drop):
                 self.assertIn(drop, self._err(argv))
+
+
+GATE_A_PARAMS = {'seed': 7, 'replicates': 200, 'prompts': 100, 'classes': 7, 'threshold': 0.8,
+                 'alpha': [0.05, 0.025, 0.1], 'tau': [0.04, 0.05], 'alternative': [0.9, 0.95],
+                 'tolerance': 0.01, 'rho': [0.41, 0.81], 'class_share': [0, 0.5], 'null_rho': [0.01]}
+
+
+def gate_a_argv(**overrides):
+    values = dict(GATE_A_PARAMS, **overrides)
+    argv = ['--gate-a']
+    for key, value in values.items():
+        argv.append('--' + key.replace('_', '-'))
+        argv += [str(v) for v in value] if isinstance(value, list) else [str(value)]
+    return argv
+
+
+class GateAThresholdTests(unittest.TestCase):
+    def test_critical_counts_follow_the_spec_arithmetic(self):
+        # OD-1: 87/100 passes at alpha 0.05 (0.8013), 89/100 at 0.025 (0.8117); 86/100 at 0.10.
+        self.assertEqual(sim.critical_passing(100, 0.05, 0.8), 87)
+        self.assertEqual(sim.critical_passing(100, 0.025, 0.8), 89)
+        self.assertEqual(sim.critical_passing(100, 0.10, 0.8), 86)
+        # OD-2 (a): tau 0.04 fails the gate at one 0/3 prompt at alpha 0.05 and 0.025, tolerates one at 0.10.
+        self.assertEqual(sim.max_zero_prompts(100, 0.05, 0.04), 0)
+        self.assertEqual(sim.max_zero_prompts(100, 0.025, 0.04), 0)
+        self.assertEqual(sim.max_zero_prompts(100, 0.10, 0.04), 1)
+        self.assertEqual(sim.max_zero_prompts(100, 0.05, 0.02), -1)
+        self.assertIsNone(sim.critical_passing(5, 0.05, 0.99))
+
+    def test_exact_independent_type_one_error(self):
+        for alpha, x in ((0.05, 87), (0.025, 89), (0.10, 86)):
+            exact = sim.exact_lower_bound_rejection(100, alpha, 0.8, 0.8)
+            self.assertAlmostEqual(exact, stats.binom_sf(x, 100, 0.8), places=12)
+            self.assertLessEqual(exact, alpha)
+
+    def test_class_rule(self):
+        self.assertTrue(sim.class_rule([2, 1, 0, 3], [0, 0, 1, 1], 3))      # each class has 1 of 2 passing
+        self.assertFalse(sim.class_rule([2, 1, 1, 0, 3, 3], [0, 0, 0, 0, 1, 1], 3))  # class 0: 1 of 4
+        self.assertTrue(sim.class_rule([3, 3, 3, 0, 1, 2], [0, 0, 0, 0, 1, 1], 3))   # class 0: 3 of 4
+
+
+class GateAVerdictTests(unittest.TestCase):
+    def test_met_needs_every_component(self):
+        self.assertTrue(sim.gate_a_met(87, 0, True, 87, 0))
+        self.assertFalse(sim.gate_a_met(86, 0, True, 87, 0))
+        self.assertFalse(sim.gate_a_met(95, 1, True, 87, 0))
+        self.assertFalse(sim.gate_a_met(95, 0, False, 87, 0))
+        self.assertFalse(sim.gate_a_met(100, 0, True, None, 0))
+
+    def test_independent_boundary_rejection_agrees_with_the_exact_binomial(self):
+        params = dict(GATE_A_PARAMS, repetitions=3, mc_alpha=0.01, alpha=[0.05])
+        cell = sim.gate_a_cell(seed=3, rho=0.41, class_share=0.0, truth='boundary', target=0.8, params=params,
+                               replicates=4000)
+        row = cell['byAlpha']['0.05']['lowerBound']
+        se = math.sqrt(row['exactRejection'] * (1 - row['exactRejection']) / 4000)
+        self.assertLess(abs(row['rejection'] - row['exactRejection']), 4 * se)
+
+
+class GateAAssessmentTests(unittest.TestCase):
+    def test_independent_rejection_above_alpha_beyond_simulation_error_fails(self):
+        kw = {'replicates': 10000, 'alpha': 0.05, 'mc_alpha': 0.01}
+        self.assertTrue(sim.assess_independent(rejections=480, covered=9520, **kw)['ok'])
+        self.assertFalse(sim.assess_independent(rejections=600, covered=9400, **kw)['ok'])
+        self.assertFalse(sim.assess_independent(rejections=480, covered=9520, exact=0.051, **kw)['ok'])
+        self.assertTrue(sim.assess_independent(rejections=None, covered=9480, **kw)['ok'])
+        self.assertFalse(sim.assess_independent(rejections=None, covered=9300, **kw)['ok'])
+
+    def test_rate_assessment(self):
+        r = sim.assess_rate(60, 1000, limit=0.05, upper=True, mc_alpha=0.01)
+        self.assertFalse(r['within'])
+        self.assertTrue(r['borderline'])
+        self.assertFalse(r['shownOutside'])
+        self.assertTrue(sim.assess_rate(120, 1000, limit=0.05, upper=True, mc_alpha=0.01)['shownOutside'])
+        self.assertTrue(sim.assess_rate(900, 1000, limit=0.95, upper=False, mc_alpha=0.01)['shownOutside'])
+
+    def test_clustered_tolerance(self):
+        kw = {'replicates': 10000, 'alpha': 0.05, 'tolerance': 0.01, 'mc_alpha': 0.01}
+        ok = sim.assess_clustered(rejections=590, covered=9410, **kw)
+        self.assertTrue(ok['withinTolerance'])
+        self.assertFalse(ok['fallbackRequired'])
+        self.assertIn('interval', ok['typeOneError'])
+        low_coverage = sim.assess_clustered(rejections=500, covered=9300, **kw)
+        self.assertTrue(low_coverage['fallbackRequired'])
+        self.assertTrue(sim.assess_clustered(rejections=None, covered=9300, **kw)['fallbackRequired'])
+        self.assertFalse(sim.assess_clustered(rejections=None, covered=9500, **kw)['fallbackRequired'])
+        self.assertTrue(sim.assess_clustered(rejections=700, covered=9500, **kw)['fallbackRequired'])
+        bad = sim.assess_clustered(rejections=700, covered=9300, **kw)
+        self.assertFalse(bad['withinTolerance'])
+        self.assertTrue(bad['fallbackRequired'])
+
+
+class GateAModeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(gate_a_argv())
+        cls.record = json.loads(out.getvalue())
+        cls.result = cls.record['results']['gate-a']
+
+    def test_record_shape(self):
+        self.assertEqual(self.record['mode'], 'gate-a')
+        self.assertIn('code', self.record)
+        cells = self.result['scenarios']
+        # rho x class share x (boundary + 2 alternatives), plus null rho x class share conjunctive-null cells
+        self.assertEqual(len(cells), 2 * 2 * 3 + 1 * 2)
+        for cell in cells:
+            self.assertRegex(cell['drawsDigest'], r'^sha256:[0-9a-f]{64}$')
+            self.assertEqual(sorted(cell['byAlpha']), ['0.025', '0.05', '0.1'])
+
+    def test_independent_boundary_matches_the_exact_binomial(self):
+        for cell in self.result['scenarios']:
+            if cell['truth'] != 'boundary' or cell['classShare'] != 0:
+                continue
+            for alpha, row in cell['byAlpha'].items():
+                lo, hi = row['lowerBound']['rejectionInterval']
+                self.assertLessEqual(lo, row['lowerBound']['exactRejection'])
+                self.assertLessEqual(row['lowerBound']['exactRejection'], hi)
+                self.assertIn('ok', row['assessment'])
+
+    def test_every_cell_carries_its_assessment(self):
+        for cell in self.result['scenarios']:
+            for row in cell['byAlpha'].values():
+                key = 'withinTolerance' if cell['classShare'] > 0 else 'ok'
+                self.assertIn(key, row['assessment'])
+                self.assertIn('coverage', row['assessment'])
+                self.assertEqual('typeOneError' in row['assessment'], cell['truth'] != 'alternative')
+                if cell['truth'] == 'conjunctive-null':
+                    for conj in row['conjunctive'].values():
+                        self.assertIn('within', conj['assessment'])
+
+    def test_clustering_inflates_the_boundary_rejection(self):
+        def rejection(share):
+            return [c['byAlpha']['0.05']['lowerBound']['rejection'] for c in self.result['scenarios']
+                    if c['truth'] == 'boundary' and c['classShare'] == share]
+        for independent, clustered in zip(rejection(0), rejection(0.5)):
+            self.assertGreater(clustered, independent + 0.05)
+
+    def test_conjunction_never_exceeds_its_components_and_power_grows(self):
+        for cell in self.result['scenarios']:
+            for row in cell['byAlpha'].values():
+                lb = row['lowerBound']['rejection']
+                for conj in row['conjunctive'].values():
+                    self.assertLessEqual(conj['met'], min(lb, cell['classRulePass']) + 1e-12)
+        for rho in (0.41, 0.81):
+            for share in (0, 0.5):
+                power = {c['target']: c['byAlpha']['0.05']['lowerBound']['rejection'] for c in self.result['scenarios']
+                         if c['rho'] == rho and c['classShare'] == share and c['truth'] != 'conjunctive-null'}
+                self.assertGreater(power[0.95], power[0.8] + 0.2, (rho, share))
+
+    def test_alpha_options_share_draws_and_order_by_strictness(self):
+        for cell in self.result['scenarios']:
+            rej = {a: r['lowerBound']['rejection'] for a, r in cell['byAlpha'].items()}
+            self.assertLessEqual(rej['0.025'], rej['0.05'])
+            self.assertLessEqual(rej['0.05'], rej['0.1'])
+
+    def test_summary_lists_scenarios_needing_the_fallback(self):
+        summary = self.result['summary']
+        self.assertIn('fallbackRequired', summary)
+        self.assertIn('independentOk', summary)
+        for item in summary['fallbackRequired']:
+            self.assertGreater(item['classShare'], 0)
+        self.assertEqual(len(summary['conjunctiveNull']), 2 * 3 * 2)   # class shares x alphas x taus
+
+    def test_deterministic(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(gate_a_argv())
+        self.assertEqual(json.loads(out.getvalue())['results'], self.record['results'])
+
+    def test_required_options(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        empty = Path(tmp.name) / 'empty.json'
+        empty.write_text('{}')
+        for drop in ('alpha', 'tau', 'threshold', 'tolerance', 'alternative', 'classes', 'null_rho'):
+            values = dict(GATE_A_PARAMS)
+            del values[drop]
+            argv = ['--gate-a', '--params', str(empty)]
+            for key, value in values.items():
+                argv.append('--' + key.replace('_', '-'))
+                argv += [str(v) for v in value] if isinstance(value, list) else [str(value)]
+            with self.subTest(drop=drop), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                sim.main(argv)
+
+    def test_alternatives_must_exceed_the_threshold(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            sim.main(gate_a_argv(alternative=[0.75]))
+
+
+def assert_replays(test, actual, expected, path='cell'):
+    """Exact on structure, strings, integers, booleans and digests; floats to a relative 1e-9, because libm (log,
+    lgamma, exp) may differ in the last bits across platforms while the seeded draws and counts do not."""
+    if isinstance(expected, dict):
+        test.assertEqual(sorted(actual), sorted(expected), path)
+        for key in expected:
+            assert_replays(test, actual[key], expected[key], f'{path}.{key}')
+    elif isinstance(expected, list):
+        test.assertEqual(len(actual), len(expected), path)
+        for i, (a, e) in enumerate(zip(actual, expected)):
+            assert_replays(test, a, e, f'{path}[{i}]')
+    elif isinstance(expected, float) and not isinstance(expected, bool):
+        test.assertTrue(math.isclose(actual, expected, rel_tol=1e-9, abs_tol=1e-12), (path, actual, expected))
+    else:
+        test.assertEqual(actual, expected, path)
+
+
+class GateAEvidenceTests(unittest.TestCase):
+    PATH = Path(__file__).resolve().parents[1] / 'specs/090-lightning-evaluation-v2/evidence/sim-gate-a.json'
+    PARAMS = PATH.with_name('sim-gate-a-params.json')
+
+    def test_committed_record_matches_its_parameters(self):
+        record = json.loads(self.PATH.read_text())
+        params = json.loads(self.PARAMS.read_text())
+        self.assertEqual(record['schema'], sim.SCHEMA)
+        self.assertEqual(record['mode'], 'gate-a')
+        self.assertEqual(record['seed'], params['seed'])
+        self.assertEqual(record['params']['path'], 'specs/090-lightning-evaluation-v2/evidence/sim-gate-a-params.json')
+        self.assertRegex(record['code']['commit'], r'^[0-9a-f]{40}$')
+        self.assertFalse(record['code']['dirty'])
+        self.assertEqual(record['params']['sha256'], 'sha256:' + __import__('hashlib').sha256(
+            self.PARAMS.read_bytes()).hexdigest())
+        for key, value in params.items():
+            if key != 'seed':
+                self.assertEqual(record['parameters'][key], value, key)
+
+    def test_committed_cells_replay(self):
+        record = json.loads(self.PATH.read_text())
+        params = record['parameters']
+        cells = record['results']['gate-a']['scenarios']
+        picks = [cells[0], next(c for c in cells if c['truth'] == 'boundary' and c['classShare'] > 0)]
+        for cell in picks:
+            with self.subTest(truth=cell['truth'], share=cell['classShare']):
+                replayed = sim.gate_a_cell(seed=record['seed'], rho=cell['rho'], class_share=cell['classShare'],
+                                           truth=cell['truth'], target=cell['target'], params=params,
+                                           replicates=params['replicates'])
+                assert_replays(self, replayed, cell)
 
 
 if __name__ == '__main__':

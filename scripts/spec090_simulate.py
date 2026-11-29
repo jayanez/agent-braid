@@ -21,7 +21,8 @@ E[3p^2 - 2p^3], all-fail rate E[(1-p)^3], the between-class correlation of promp
 fallback (b) uses) are exact, from Beta moments. Draws are seeded: each replicate has its own stream, keyed by
 seed, scenario label and replicate index, so a replicate is reproducible alone and in any order. A record carries
 the seed, the Python version (``random.betavariate`` is stable within a CPython release, not guaranteed across
-releases) and a sha256 digest of every draw (p, counts, classes and class means).
+releases) and a sha256 digest of every replicate's integer outcomes (counts and classes; the float p and class means
+come from libm, whose last bits differ across platforms).
 
 Owner-decision values (OD-1 alpha, OD-2 tau, OD-13 split size, OD-15 tolerance) are parameters with no default.
 
@@ -41,6 +42,7 @@ import json
 import math
 import platform
 import random
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -278,7 +280,11 @@ def draw_replicate(pool: Pool, *, seed: int, label: str, index: int, prompts: in
 
 
 def draws_digest(replicates: list[Replicate]) -> str:
-    payload = json.dumps([[r.probabilities, r.counts, r.class_of, r.class_means] for r in replicates], separators=(',', ':'))
+    """sha256 of the integer outcomes of every replicate: valid counts and class assignments, which are what every
+    decision reads. The latent p and class means are left out because ``random.betavariate`` goes through libm
+    (log, exp), whose last bits differ across platforms (macOS and Linux disagree), while the counts drawn from
+    them agree."""
+    payload = json.dumps([[r.counts, r.class_of] for r in replicates], separators=(',', ':'))
     return 'sha256:' + hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -373,9 +379,185 @@ def _check(args: argparse.Namespace) -> dict:
     return {'scenarios': scenarios}
 
 
+# --- gate A (T004) -----------------------------------------------------------------------------------------------
+
+
+def critical_passing(prompts: int, alpha: float, threshold: float) -> int | None:
+    """Smallest passing count whose exact lower bound reaches ``threshold``; ``None`` when no count does."""
+    for x in range(prompts + 1):
+        if stats.clopper_pearson_lower(x, prompts, alpha) >= threshold:
+            return x
+    return None
+
+
+def max_zero_prompts(prompts: int, alpha: float, tau: float) -> int:
+    """Largest 0/3 count whose exact all-fail upper bound stays at or below ``tau``; -1 when none does."""
+    best = -1
+    for z in range(prompts + 1):
+        if stats.all_fail_upper_bound(z, prompts, alpha) <= tau:
+            best = z
+        else:
+            break
+    return best
+
+
+def exact_lower_bound_rejection(prompts: int, alpha: float, threshold: float, share: float) -> float:
+    """P(lower bound >= threshold) when the passing count is Binomial(prompts, share): independent prompts."""
+    x = critical_passing(prompts, alpha, threshold)
+    return 0.0 if x is None else stats.binom_sf(x, prompts, share)
+
+
+def class_rule(counts, class_of, repetitions: int) -> bool:
+    """REQ-006: every class has at least half of its prompts passing."""
+    passing: dict[int, int] = {}
+    size: dict[int, int] = {}
+    for c, k in zip(counts, class_of):
+        size[k] = size.get(k, 0) + 1
+        passing[k] = passing.get(k, 0) + majority_pass(c, repetitions)
+    return all(2 * passing[k] >= size[k] for k in size)
+
+
+def assess_rate(count: int, replicates: int, *, limit: float, upper: bool, mc_alpha: float) -> dict:
+    """A simulated rate against a limit: the point estimate, its exact simulation interval, whether the point is
+    within the limit, whether the interval excludes the limit (``shownOutside``) and whether it straddles it."""
+    rate = count / replicates
+    lo, hi = mc_interval(count, replicates, mc_alpha)
+    within = rate <= limit if upper else rate >= limit
+    shown_outside = lo > limit if upper else hi < limit
+    return {'rate': rate, 'interval': [lo, hi], 'limit': limit, 'within': within, 'shownOutside': shown_outside,
+            'borderline': lo <= limit <= hi}
+
+
+def assess_independent(*, rejections: int | None, covered: int, replicates: int, alpha: float, mc_alpha: float,
+                       exact: float | None = None) -> dict:
+    """Independent prompts: type I error (boundary only, ``rejections`` given) at most alpha within simulation
+    error and, when known, exactly; coverage at least 1 - alpha within simulation error."""
+    out = {'coverage': assess_rate(covered, replicates, limit=1 - alpha, upper=False, mc_alpha=mc_alpha)}
+    ok = not out['coverage']['shownOutside']
+    if rejections is not None:
+        out['typeOneError'] = assess_rate(rejections, replicates, limit=alpha, upper=True, mc_alpha=mc_alpha)
+        ok = ok and not out['typeOneError']['shownOutside'] and (exact is None or exact <= alpha)
+    out['ok'] = ok
+    return out
+
+
+def assess_clustered(*, rejections: int | None, covered: int, replicates: int, alpha: float, tolerance: float,
+                     mc_alpha: float) -> dict:
+    """OD-15: type I error (boundary only) at most alpha + tolerance and coverage at least 1 - alpha - tolerance,
+    on point estimates with their simulation intervals recorded; otherwise the OD-15 fallback is required."""
+    out = {'coverage': assess_rate(covered, replicates, limit=1 - alpha - tolerance, upper=False,
+                                   mc_alpha=mc_alpha)}
+    within = out['coverage']['within']
+    if rejections is not None:
+        out['typeOneError'] = assess_rate(rejections, replicates, limit=alpha + tolerance, upper=True,
+                                          mc_alpha=mc_alpha)
+        within = within and out['typeOneError']['within']
+    out.update(withinTolerance=within, fallbackRequired=not within)
+    return out
+
+
+def gate_a_met(passing: int, zero: int, class_ok: bool, critical: int | None, max_zero: int) -> bool:
+    """REQ-038 (a): met needs the lower bound, the all-fail bound and the class rule."""
+    return critical is not None and passing >= critical and zero <= max_zero and class_ok
+
+
+def _key(value: float) -> str:
+    return repr(float(value))
+
+
+def gate_a_cell(*, seed: int, rho: float, class_share: float, truth: str, target: float, params: dict,
+                replicates: int) -> dict:
+    """One scenario: a pool whose passing share is ``target`` (the boundary or an alternative), every OD-1 alpha
+    and OD-2 tau evaluated on the same seeded replicates."""
+    n, k, classes = params['prompts'], params['repetitions'], params['classes']
+    pool = pool_for_pass_share(target, rho=rho, class_share=class_share, repetitions=k)
+    label = f'gate-a/rho={rho!r}/share={class_share!r}/target={target!r}'
+    reps = [draw_replicate(pool, seed=seed, label=label, index=i, prompts=n, classes=classes, repetitions=k)
+            for i in range(replicates)]
+    outcomes = [(sum(1 for c in r.counts if majority_pass(c, k)), sum(1 for c in r.counts if c == 0),
+                 class_rule(r.counts, r.class_of, k)) for r in reps]
+    class_ok = sum(1 for _, _, ok in outcomes if ok)
+    true_share = pool.pass_share(k)
+    by_alpha = {}
+    for alpha in params['alpha']:
+        lower = [stats.clopper_pearson_lower(x, n, alpha) for x in range(n + 1)]
+        x_crit = critical_passing(n, alpha, params['threshold'])
+        rejected = [x_crit is not None and x >= x_crit for x, _, _ in outcomes]   # REQ-002: bound at least 0.80
+        rejections = sum(rejected)
+        covered = sum(1 for x, _, _ in outcomes if lower[x] <= true_share)
+        conj = {}
+        for tau in params['tau']:
+            z_max = max_zero_prompts(n, alpha, tau)
+            met = sum(1 for x, z, ok in outcomes if gate_a_met(x, z, ok, x_crit, z_max))
+            conj[_key(tau)] = {'maxZeroPrompts': z_max, 'met': met / replicates,
+                               'metInterval': list(mc_interval(met, replicates, params['mc_alpha']))}
+        row = {'criticalPassing': x_crit,
+               'lowerBound': {'rejection': rejections / replicates,
+                              'rejectionInterval': list(mc_interval(rejections, replicates, params['mc_alpha'])),
+                              'coverage': covered / replicates,
+                              'exactRejection': (exact_lower_bound_rejection(n, alpha, params['threshold'],
+                                                                             true_share)
+                                                 if class_share == 0 else None)},
+               'conjunctive': conj}
+        at_null = truth in ('boundary', 'conjunctive-null')
+        row['assessment'] = (assess_independent(rejections=rejections if at_null else None, covered=covered,
+                                                replicates=replicates, alpha=alpha, mc_alpha=params['mc_alpha'],
+                                                exact=row['lowerBound']['exactRejection'] if at_null else None)
+                             if class_share == 0 else
+                             assess_clustered(rejections=rejections if at_null else None, covered=covered,
+                                              replicates=replicates, alpha=alpha, tolerance=params['tolerance'],
+                                              mc_alpha=params['mc_alpha']))
+        if truth == 'conjunctive-null':
+            # REQ-038 (a): a false met stays at or below alpha by the intersection-union principle.
+            limit = alpha if class_share == 0 else alpha + params['tolerance']
+            for tau_key, c in conj.items():
+                met = round(c['met'] * replicates)
+                c['assessment'] = assess_rate(met, replicates, limit=limit, upper=True, mc_alpha=params['mc_alpha'])
+        by_alpha[_key(alpha)] = row
+    return {'truth': truth, 'target': target, 'rho': rho, 'classShare': class_share,
+            'pool': {'mean': pool.mean, 'passShare': true_share, 'allFailRate': pool.all_fail_rate(k),
+                     'classPassIcc': pool.class_icc('pass', k)},
+            'classRulePass': class_ok / replicates, 'byAlpha': by_alpha, 'drawsDigest': draws_digest(reps)}
+
+
+def _gate_a(args: argparse.Namespace) -> dict:
+    if any(a <= args.threshold for a in args.alternative):
+        raise ValueError('every --alternative must exceed --threshold')
+    if args.replicates < 2:
+        raise ValueError('--gate-a needs at least two replicates')
+    params = vars(args)
+    truths = [('boundary', args.threshold)] + [('alternative', a) for a in sorted(args.alternative)]
+    cells = [gate_a_cell(seed=args.seed, rho=rho, class_share=share, truth=truth, target=target, params=params,
+                         replicates=args.replicates)
+             for rho in args.rho for share in args.class_share for truth, target in truths]
+    # The conjunctive verdict's worst case under the null: passing share at the boundary with a low all-fail rate
+    # (small rho), so that the all-fail bound and the class rule nearly always hold.
+    cells += [gate_a_cell(seed=args.seed, rho=rho, class_share=share, truth='conjunctive-null',
+                          target=args.threshold, params=params, replicates=args.replicates)
+              for rho in args.null_rho for share in args.class_share]
+    independent_ok = {_key(a): all(c['byAlpha'][_key(a)]['assessment']['ok'] for c in cells
+                                   if c['classShare'] == 0) for a in args.alpha}
+    fallback = [{'alpha': a, 'truth': c['truth'], 'target': c['target'], 'rho': c['rho'],
+                 'classShare': c['classShare'],
+                 'typeOneError': row['assessment'].get('typeOneError', {}).get('rate'),
+                 'coverage': row['assessment']['coverage']['rate']}
+                for c in cells if c['classShare'] > 0
+                for a, row in c['byAlpha'].items() if row['assessment']['fallbackRequired']]
+    conjunctive = [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'],
+                    'falseMet': v['met'], 'within': v['assessment']['within']}
+                   for c in cells if c['truth'] == 'conjunctive-null'
+                   for a, row in c['byAlpha'].items() for tau, v in row['conjunctive'].items()]
+    return {'scenarios': cells, 'summary': {'independentOk': independent_ok, 'fallbackRequired': fallback,
+                                            'conjunctiveNull': conjunctive}}
+
+
 MODES: dict[str, Mode] = {
     'check': Mode('check the pool model against seeded draws',
                   ('seed', 'replicates', 'prompts', 'classes', 'pass_share'), _check),
+    'gate-a': Mode('T004: gate A type I error, coverage and power per OD-1 alpha, independent and clustered',
+                   ('seed', 'replicates', 'prompts', 'classes', 'threshold', 'alpha', 'tau', 'alternative',
+                    'tolerance', 'null_rho'), _gate_a,
+                   default_params='specs/090-lightning-evaluation-v2/evidence/sim-gate-a-params.json'),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -391,6 +573,13 @@ def _share(text: str) -> float:
     value = float(text)
     if not 0.0 <= value < 1.0:
         raise argparse.ArgumentTypeError(f'must be in [0, 1), got {text}')
+    return value
+
+
+def _half_unit(text: str) -> float:
+    value = float(text)
+    if not 0.0 < value < 0.5:
+        raise argparse.ArgumentTypeError(f'must be in (0, 0.5), got {text}')
     return value
 
 
@@ -422,7 +611,35 @@ def build_parser() -> argparse.ArgumentParser:
                       help='shares of Var(p) between classes; 0 is the independent scenario')
     pool.add_argument('--pass-share', type=_unit, help='passing share the pools are matched to (no default)')
     pool.add_argument('--mc-alpha', type=_unit, default=0.01, help='level of the simulation-error intervals')
+    gates = parser.add_argument_group('gate options (owner decisions are parameters with no default)')
+    gates.add_argument('--threshold', type=_unit, help='gate A passing-share threshold (0.80, SPEC-078 OD-1)')
+    gates.add_argument('--alpha', type=_half_unit, nargs='+', help='one-sided levels to simulate (OD-1 options)')
+    gates.add_argument('--tau', type=_unit, nargs='+', help='all-fail thresholds to simulate (OD-2 options)')
+    gates.add_argument('--alternative', type=_unit, nargs='+', help='passing shares for power')
+    gates.add_argument('--tolerance', type=_unit, help='OD-15 tolerance under clustering')
+    gates.add_argument('--null-rho', type=_unit, nargs='+',
+                       help='within-prompt correlations of the conjunctive worst-case null pools (low all-fail rate)')
     return parser
+
+
+def _display_path(path: Path) -> str:
+    """Repository-relative when inside the repository, so a committed record does not name one machine."""
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _code_state() -> dict:
+    """The commit the record was produced from, and whether this script or the statistics module differed from it."""
+    def git(*cmd):
+        try:
+            return subprocess.run(['git', *cmd], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return None
+    commit = git('rev-parse', 'HEAD')
+    status = git('status', '--porcelain', '--', 'scripts/spec090_simulate.py', 'agent_braid/lightning_stats.py')
+    return {'commit': commit.strip() if commit else None, 'dirty': None if status is None else bool(status.strip())}
 
 
 _NOT_PARAMS = frozenset({'mode', 'params', 'out'})
@@ -473,7 +690,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(error))
     parameters = {k: v for k, v in sorted(vars(args).items()) if k not in _NOT_PARAMS | {'seed'}}
     record = {'schema': SCHEMA, 'mode': args.mode, 'seed': args.seed, 'python': platform.python_version(),
-              'params': None if params_path is None else {'path': str(params_path), 'sha256': params_digest},
+              'platform': platform.system().lower() + '-' + platform.machine().lower(),
+              'code': _code_state(),
+              'params': None if params_path is None else {'path': _display_path(params_path), 'sha256': params_digest},
               'parameters': parameters, 'results': {args.mode: result}}
     text = json.dumps(record, indent=2, sort_keys=True) + '\n'
     if args.out is None:
