@@ -146,7 +146,15 @@
         {
           "given": "a prompt with repetition outcomes valid, valid, invalid",
           "id": "SC-001",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_majority_pass_per_prompt",
@@ -222,7 +230,15 @@
         {
           "given": "prompt populations with known \u03b8",
           "id": "SC-005",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m scripts.spec090_simulate --all-fail",
+              "limits": "Committed record; not re-run for this sync because it takes long. Simulation under the stated models only; independence across prompts is an assumption; the detection rate of a 2 to 3 % defect is reported in the record, not asserted as a threshold.",
+              "outcome": "committed record, 126 of 126 assessments ok (seed 20261130, 10000 replicates, code commit bca7cebb, PR #1754, develop 85d8e0f2)",
+              "path": "specs/090-lightning-evaluation-v2/evidence/sim-all-fail.json",
+              "sha256": "32dfcdaca78c468d9af616d84ea8073df1f1fa6eeb98c2fd7548192babafa20e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T005.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SimAllFailTests.test_coverage",
@@ -248,7 +264,15 @@
         {
           "given": "a run with one unreviewed 0/3 prompt",
           "id": "SC-006",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_held_until_review",
@@ -264,7 +288,15 @@
         {
           "given": "a run that meets the gate only if two `instrument` prompts are dropped, with a cap of three",
           "id": "SC-007",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1803 merged in 4f64d7ed); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_reserve_replacement",
@@ -274,7 +306,15 @@
         {
           "given": "instrument findings above the cap, or a host or model change before the reserve run",
           "id": "SC-008",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1803 merged in 4f64d7ed); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_reserve_cap_invalidates",
@@ -284,7 +324,15 @@
         {
           "given": "a split with one prompt classified `instrument`",
           "id": "SC-055",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1803 merged in 4f64d7ed); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_reserve_order_same_bytes_host_model",
@@ -294,7 +342,15 @@
         {
           "given": "a split whose record of the safeguard adopted in OD-18 is missing",
           "id": "SC-056",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1803 merged in 4f64d7ed); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_instrument_safeguard_record_required",
@@ -310,7 +366,15 @@
         {
           "given": "a class with 4 of 10 prompts passing",
           "id": "SC-009",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_class_rule",
@@ -342,7 +406,15 @@
         {
           "given": "two candidates and a slice",
           "id": "SC-011",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_paired_same_slice",
@@ -352,7 +424,15 @@
         {
           "given": "known-p candidates with within-prompt correlation over the 0.41 to 0.81 range before the pilots and with the pilot's parameters in the re-run (T019) before any selection or held-out run",
           "id": "SC-012",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m scripts.spec090_simulate --selection",
+              "limits": "Committed record; not re-run for this sync because it takes long. SC-012 asks for a rate at least as high as n=5: it holds for the gamma=0.001 and test (b) options and fails for the a/gamma=0.0 options, so OD-11 must not pick those. Simulation under the stated models only; independence across prompts is an assumption.",
+              "outcome": "committed record (seed 20261201, 1000 replicates, code commit 77b78cbb, PR #1810, develop ed8af118): paired at least n=5 in 120 of 180 H1 cells, shown below n=5 in 43 (all in the three a/gamma=0.0 options), neither in 17",
+              "path": "specs/090-lightning-evaluation-v2/evidence/sim-selection.json",
+              "sha256": "8355b0e8d871075d656ad04f0d5a316bab2c85f30a5bf5a0c334097e44d48063"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SimSelectionTests.test_paired_beats_n5",
@@ -368,7 +448,15 @@
         {
           "given": "pilot discordance estimate 0.30 with exact upper bound 0.33, \u03c1 0.5, c_p/c_r 8, family-wise \u03b1 0.05 over 3 challengers, power 0.80, \u03b4 0.02 and \u0394 0.07, and a second input with \u0394 0.35",
           "id": "SC-013",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_slice_sizing",
@@ -384,7 +472,15 @@
         {
           "given": "three candidates in a round",
           "id": "SC-014",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_synchronized_rounds",
@@ -400,7 +496,15 @@
         {
           "given": "a challenger whose paired majority-pass advantage on the confirmation slice is below the margin, although its elimination-slice advantage exceeds it",
           "id": "SC-015",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_incumbent_kept",
@@ -534,7 +638,15 @@
         {
           "given": "a twin run whose invocation rate is below the threshold",
           "id": "SC-020",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1805 merged in 540b132a); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T013.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "Gate0Tests.test_tripwire_blocks",
@@ -678,7 +790,15 @@
         {
           "given": "a gate report",
           "id": "SC-028",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "ReportTests.test_no_threshold_share",
@@ -710,7 +830,15 @@
         {
           "given": "a passed gate",
           "id": "SC-030",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_no_promotion",
@@ -726,7 +854,15 @@
         {
           "given": "a gate A report",
           "id": "SC-031",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "ReportTests.test_no_wilson_verdict",
@@ -758,7 +894,15 @@
         {
           "given": "the SPEC-079 v4 run directory",
           "id": "SC-033",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_no_retroactive_gate",
@@ -790,7 +934,15 @@
         {
           "given": "a review record built from a transcript holding a planted secret marker",
           "id": "SC-035",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_review_record_redacted",
@@ -806,7 +958,15 @@
         {
           "given": "a requested slice of 5 prompts with pilot discordance 0.30, at the OD-4 power and the OD-3 \u03b4 and \u0394",
           "id": "SC-036",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_minimum_slice_rejected",
@@ -862,7 +1022,15 @@
         {
           "given": "a confirmation slice sharing one prompt with the elimination slice",
           "id": "SC-039",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_confirmation_slice_disjoint",
@@ -878,7 +1046,15 @@
         {
           "given": "three challengers reaching confirmation with raw p-values 0.01, 0.03 and 0.04 at family-wise \u03b1 0.05 (Holm thresholds 0.0167, 0.025, 0.05)",
           "id": "SC-040",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_holm_family",
@@ -1006,7 +1182,15 @@
         {
           "given": "a run with an unreviewed 0/3 prompt and a canary hit",
           "id": "SC-045",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_verdict_precedence",
@@ -1016,7 +1200,15 @@
         {
           "given": "a run whose lower bound and class rule hold but whose all-fail bound exceeds \u03c4",
           "id": "SC-046",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_conjunctive_verdict",
@@ -1026,7 +1218,15 @@
         {
           "given": "a run with one unfilled slot and no invalidating event, and a second run with a session under the OD-19 hold action and no invalidating event",
           "id": "SC-061",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_a",
+              "limits": "Unit tests of the gate A analysis at HEAD 40c582d2 (#1752 merged in e95946d7); `quick` was not run for this sync, CI of the PR covered it. No rollout was run; no gate A verdict exists.",
+              "outcome": "passed: 32 tests OK",
+              "path": "tests/test_lightning_gate_a.py",
+              "sha256": "c74ac24386da5d03035d1a25c47a566d6d9a1d2628862d5289117c5290b41d6e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T009.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "GateATests.test_held_on_unfilled_slot_or_hold_action",
@@ -1082,7 +1282,15 @@
         {
           "given": "a session cap smaller than the sized slice",
           "id": "SC-049",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 31 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "de24b027cb9e30daa24d9ed028cb6cb580584e2f5d180a2d783a4176ef9bd96d"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_cap_does_not_shrink_slice",

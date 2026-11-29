@@ -146,7 +146,15 @@
         {
           "given": "a labelled run with three repetitions per item and known per-item calls",
           "id": "SC-001",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_two_metrics",
@@ -162,7 +170,15 @@
         {
           "given": "an item set whose label record hash differs from the frozen one",
           "id": "SC-002",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_items",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
+              "outcome": "passed: 35 tests OK",
+              "path": "tests/test_spec091_items.py",
+              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabelTests.test_labels_frozen_before_run",
@@ -172,7 +188,15 @@
         {
           "given": "two label records whose Cohen's \u03ba on one label pair is below the OD-21 threshold",
           "id": "SC-047",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_items",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
+              "outcome": "passed: 35 tests OK",
+              "path": "tests/test_spec091_items.py",
+              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabelTests.test_kappa_threshold_gates_freeze",
@@ -188,7 +212,15 @@
         {
           "given": "an item set without near-miss items",
           "id": "SC-003",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_items",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
+              "outcome": "passed: 35 tests OK",
+              "path": "tests/test_spec091_items.py",
+              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabelTests.test_near_miss_required",
@@ -204,7 +236,15 @@
         {
           "given": "the gate B lab profile",
           "id": "SC-004",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_lab",
+              "limits": "Unit tests of the gate B laboratory profile at HEAD 40c582d2 (#1807 merged in 0737c729, pinned list approved by the owner as OD-5 in #1809, fbdf4904); `quick` was not run for this sync, CI of #1807 covered it. The profile ran with a fake gate B run only; no real rollout was run.",
+              "outcome": "passed: 8 tests OK",
+              "path": "tests/test_spec091_lab.py",
+              "sha256": "b31261f2e94a5ae11978fa1bc9859045f3772f7f35aeef3b508362f65959d6db"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T003.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabTests.test_competitors_present",
@@ -220,7 +260,15 @@
         {
           "given": "the lever catalogue",
           "id": "SC-005",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
+              "outcome": "passed: 40 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T004.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LeverTests.test_one_arm_per_lever",
@@ -246,7 +294,15 @@
         {
           "given": "two arms differing in two levers outside a factorial",
           "id": "SC-007",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
+              "outcome": "passed: 40 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T004.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LeverTests.test_single_difference",
@@ -378,7 +434,15 @@
         {
           "given": "a hook arm recorded as unavailable (REQ-039)",
           "id": "SC-049",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_hook_unavailable_fallback",
@@ -472,7 +536,15 @@
         {
           "given": "a recorded run",
           "id": "SC-018",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_report_fields",
@@ -504,7 +576,15 @@
         {
           "given": "an item set containing a v4 prompt without a recorded OD-1 allowance",
           "id": "SC-020",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_items",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
+              "outcome": "passed: 35 tests OK",
+              "path": "tests/test_spec091_items.py",
+              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabelTests.test_v4_reuse_refused",
@@ -536,7 +616,15 @@
         {
           "given": "a rollout environment holding a provider key variable",
           "id": "SC-022",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_boundaries",
+              "limits": "Unit tests of the boundaries at HEAD 40c582d2 (#1807 merged in 0737c729; the file was last changed by the SPEC-079 re-freeze #1659, 40c582d2); `quick` was not run for this sync, CI of #1807 covered it. No real rollout was run.",
+              "outcome": "passed: 8 tests OK",
+              "path": "tests/test_spec091_boundaries.py",
+              "sha256": "766c9345d3c8922fb08a9d1aae3bded251f5f4b0c95d899ea17e0148b5e887d1"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T003.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "BoundaryTests.test_subscription_only",
@@ -552,7 +640,15 @@
         {
           "given": "a lab profile requesting a tool outside OD-5",
           "id": "SC-023",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_lab",
+              "limits": "Unit tests of the gate B laboratory profile at HEAD 40c582d2 (#1807 merged in 0737c729, pinned list approved by the owner as OD-5 in #1809, fbdf4904); `quick` was not run for this sync, CI of #1807 covered it. The profile ran with a fake gate B run only; no real rollout was run.",
+              "outcome": "passed: 8 tests OK",
+              "path": "tests/test_spec091_lab.py",
+              "sha256": "b31261f2e94a5ae11978fa1bc9859045f3772f7f35aeef3b508362f65959d6db"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T003.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabTests.test_containment_kept",
@@ -584,7 +680,15 @@
         {
           "given": "a shipped build with alwaysLoad and no recorded OD-10 decision",
           "id": "SC-025",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
+              "outcome": "passed: 40 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T004.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "BoundaryTests.test_adr0038_decision_required",
@@ -626,7 +730,15 @@
         {
           "given": "a gate B report",
           "id": "SC-027",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_no_combined_score",
@@ -642,7 +754,15 @@
         {
           "given": "a relabelled item",
           "id": "SC-028",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_items",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
+              "outcome": "passed: 35 tests OK",
+              "path": "tests/test_spec091_items.py",
+              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabelTests.test_relabel_is_new_version",
@@ -658,7 +778,15 @@
         {
           "given": "an item set whose counts were recorded after its prompts",
           "id": "SC-029",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_items",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
+              "outcome": "passed: 35 tests OK",
+              "path": "tests/test_spec091_items.py",
+              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabelTests.test_counts_before_authoring",
@@ -706,7 +834,15 @@
         {
           "given": "a reward or label configuration naming a model-graded component",
           "id": "SC-032",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_boundaries",
+              "limits": "Unit tests of the boundaries at HEAD 40c582d2 (#1807 merged in 0737c729; the file was last changed by the SPEC-079 re-freeze #1659, 40c582d2); `quick` was not run for this sync, CI of #1807 covered it. No real rollout was run.",
+              "outcome": "passed: 8 tests OK",
+              "path": "tests/test_spec091_boundaries.py",
+              "sha256": "766c9345d3c8922fb08a9d1aae3bded251f5f4b0c95d899ea17e0148b5e887d1"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T003.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "BoundaryTests.test_no_llm_judge",
@@ -722,7 +858,15 @@
         {
           "given": "every lever build",
           "id": "SC-033",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
+              "outcome": "passed: 40 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T004.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LeverTests.test_d12_cap_kept",
@@ -754,7 +898,15 @@
         {
           "given": "a run whose recall bound meets OD-3 and whose false-positive bound does not",
           "id": "SC-035",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_conjunctive_verdict",
@@ -764,7 +916,15 @@
         {
           "given": "a run with an instrument-event rollout awaiting its re-run and a canary hit, and a second run with only the awaited re-run",
           "id": "SC-036",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_verdict_precedence",
@@ -822,7 +982,15 @@
         {
           "given": "two levers with recall p-values 0.01 and 0.04 at family-wise \u03b1 0.05, the second with a false-positive upper bound above the margin",
           "id": "SC-039",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_holm_levers",
@@ -854,7 +1022,15 @@
         {
           "given": "a rollout whose session listing lacks `analyze-work`",
           "id": "SC-041",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_gate_b",
+              "limits": "Unit tests of the gate B analysis at HEAD 40c582d2 (#1806 merged in c8396d6a); `quick` was not run for this sync, CI of #1806 covered it. No rollout was run; no gate B verdict exists.",
+              "outcome": "passed: 22 tests OK",
+              "path": "tests/test_lightning_gate_b.py",
+              "sha256": "e93f7087ee71126b743884ba14aebc1ceba17387aa208d39171cbc1258241612"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T010.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "GateBTests.test_listing_absence_is_instrument",
@@ -870,7 +1046,15 @@
         {
           "given": "a gate B pool with one item naming the product",
           "id": "SC-042",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_items",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
+              "outcome": "passed: 35 tests OK",
+              "path": "tests/test_spec091_items.py",
+              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LabelTests.test_gate_b_item_without_product",
@@ -928,7 +1112,15 @@
         {
           "given": "a lever build with the description overlay",
           "id": "SC-045",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
+              "outcome": "passed: 40 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T004.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LeverTests.test_description_overlay_only",
@@ -960,7 +1152,15 @@
         {
           "given": "a frozen SPEC-091 protocol with no matching owner yes line, and a second protocol without the T007 simulation record hash",
           "id": "SC-056",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_boundaries",
+              "limits": "Unit tests of the boundaries at HEAD 40c582d2 (#1807 merged in 0737c729; the file was last changed by the SPEC-079 re-freeze #1659, 40c582d2); `quick` was not run for this sync, CI of #1807 covered it. No real rollout was run.",
+              "outcome": "passed: 8 tests OK",
+              "path": "tests/test_spec091_boundaries.py",
+              "sha256": "766c9345d3c8922fb08a9d1aae3bded251f5f4b0c95d899ea17e0148b5e887d1"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T003.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "BoundaryTests.test_owner_yes_and_simulation_hash_required",
