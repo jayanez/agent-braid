@@ -20,6 +20,7 @@ import json
 
 from . import lightning_runner as runner_mod
 from . import lightning_selection as selection_mod
+from .lightning_gepa import check_selection_run
 from .lightning_algorithm import (PROMPTS, QUOTA_STOPS, Algorithm, Session, Stagnation, _now, development_cases,
                                   experiments, rank, render, rescore, score)
 from .lightning_resources import CANDIDATE_SCHEMA, ORIGIN_PATH, MAX_TEXT, Candidate, sha256_text
@@ -67,8 +68,7 @@ class APO(Algorithm):
     def run(self, home, config: dict, *, run_id: str, resume: bool = False, replay: bool = False,
             **_ignored) -> dict:
         algo, rollout = config['algorithm'], config['rollout']
-        if self.selection is not None and len(rollout['hosts']) != 1:
-            raise runner_mod.RunnerError('A SPEC-090 selection scores one host', 'selection-hosts')
+        check_selection_run(self.selection, config)
         cases = [c['id'] for c in development_cases()]
         store, seed_record, seed_body, front_sha = self.start(home, config, run_id, self.seed_vectors, resume=resume)
         session = Session(store, config, self.optimizer, self.evaluator, resume=resume, scorer=self.scorer,
@@ -138,7 +138,10 @@ class APO(Algorithm):
         if self.selection is not None:
             chosen = selection_mod.session_selection(
                 session, self.selection, (seed_record.sha256, seed_body), generated, seeds={},
+                blocking_stops=(*QUOTA_STOPS, 'replay-diverged'),
                 frozen={'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template_sha}'})
+            if selection_mod.replay_left_entries(session):
+                session.stop = 'replay-diverged'
             return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256,
                     'bestSha256': chosen['selected'], 'bestFull': None, 'seedFull': score(self.seed_vectors),
                     'rounds': history, 'failedCalls': failed_calls, 'templates': template_hashes(),
@@ -154,6 +157,8 @@ class APO(Algorithm):
             if full is not None:
                 self.record(store, self._record(best, front_sha, template_sha, score(full)))
                 best['full'] = score(full)
+        if selection_mod.replay_left_entries(session):
+            session.stop = 'replay-diverged'   # the replay took other choices than the run (unused journal entries)
         return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256,
                 'bestSha256': best['sha'] if best else None, 'bestFull': best.get('full') if best else None,
                 'seedFull': score(self.seed_vectors), 'rounds': history, 'failedCalls': failed_calls,

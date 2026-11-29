@@ -812,18 +812,86 @@ class OptimizerSelectionTests(unittest.TestCase):
             runs.run()
         self.assertEqual(caught.exception.code, 'selection-hosts')
 
-    def test_a_budget_stop_inside_the_selection_selects_nothing(self):
-        """No fallback to the optimizer's own ranking: the run reports the refusal and returns no candidate."""
+    def test_a_quota_stop_inside_the_selection_selects_nothing_and_resumes(self):
+        """No fallback to the optimizer's own ranking; a resume finishes the same selection."""
+        from agent_braid import lightning_runner as runner
+        from tests import lightning_fakes as fakes
+        for kind in ('gepa', 'apo'):
+            with self.subTest(kind=kind):
+                whole = OptimizerRuns(self, kind, selection=optimizer_selection()).run(run_id='whole')
+                runs = OptimizerRuns(self, kind, selection=optimizer_selection())
+                inner = fakes.results(slice_vectors)
+
+                def quota(body, case_ids, reps):
+                    if case_ids[0].startswith('C'):
+                        raise runner.RunnerError('quota', 'weekly-stop')
+                    return inner(body, case_ids, reps)
+                stopped = runs.algorithm(evaluator=quota).run(runs.home, runs.config, run_id='cut')
+                self.assertIsNone(stopped['bestSha256'])
+                self.assertEqual((stopped['selection']['refused'], stopped['stop']),
+                                 ('optimizer-run-stopped', 'weekly-stop'))
+                resumed = runs.algorithm(transport=lambda _t: '').run(runs.home, runs.config, run_id='cut',
+                                                                      resume=True)
+                self.assertEqual(resumed['bestSha256'], whole['bestSha256'])
+                self.assertEqual(resumed['selection']['decisionSha256'], whole['selection']['decisionSha256'])
+
+    def test_a_search_stop_still_selects_and_a_blocking_stop_does_not(self):
         from agent_braid import lightning_config as config_mod
+        from agent_braid import lightning_runner as runner
+        runs = OptimizerRuns(self, 'apo', selection=optimizer_selection())
+        runs.config = config_mod.build({**{k: runs.config[k] for k in ('rollout', 'algorithm')},
+                                        'budget': {'maxRollouts': 400, 'maxOptimizerCalls': 4}})
+        summary = runs.run()
+        self.assertEqual(summary['stop'], 'optimizer-cap')
+        self.assertEqual(summary['bestSha256'], sel_sha(STRONG))
+        for kind in ('gepa', 'apo'):        # a quota stop on the first call: no candidate, and no seed either
+            with self.subTest(kind=kind):
+                runs = OptimizerRuns(self, kind, selection=optimizer_selection())
+                def stop(_text):
+                    raise runner.RunnerError('quota', 'weekly-stop')
+                summary = runs.algorithm(transport=stop).run(runs.home, runs.config, run_id='q')
+                self.assertEqual((summary['bestSha256'], summary['selection']['refused']), (None, 'run-stopped'))
+
+    def test_a_selection_refusal_is_a_run_refusal(self):
+        selection = optimizer_selection()
+        runs = OptimizerRuns(self, 'gepa', selection=selection)
+        algo = runs.algorithm()
+        algo.selection = {**selection, 'elimination_items': items('E', 2)}   # bypass the pre-run check
+        summary = algo.run(runs.home, runs.config, run_id='r')
+        self.assertIsNone(summary['bestSha256'])
+        self.assertEqual((summary['stop'], summary['refusal']), ('refused', 'selection-elimination-slice-too-small'))
+
+    def test_every_candidate_count_is_checked_before_any_rollout(self):
+        """Halving's elimination capacity grows as candidates fall: a slice that serves 10 may not serve 3."""
+        selection = optimizer_selection(rule='halving', race_alpha=None, race_batch=None, cap=169)
+        sel.configure(**{**selection, 'challengers': 10})            # fits at the OD-7 maximum
+        with self.assertRaises(stats.SizingError) as caught:
+            OptimizerRuns(self, 'gepa', selection=selection).algorithm()
+        self.assertEqual(caught.exception.code, 'elimination-slice-too-small')
+
+    def test_a_replay_without_the_selection_diverges(self):
+        from agent_braid import lightning_algorithm as algorithm
         for kind in ('gepa', 'apo'):
             with self.subTest(kind=kind):
                 runs = OptimizerRuns(self, kind, selection=optimizer_selection())
-                runs.config = config_mod.build({**{k: v for k, v in runs.config.items()
-                                                   if k in ('rollout', 'algorithm')},
-                                                'budget': {'maxRollouts': 40}})
-                summary = runs.run()
-                self.assertIsNone(summary['bestSha256'])
-                self.assertIn(summary['selection']['refused'], ('optimizer-run-stopped', 'run-stopped'))
+                runs.run(run_id=kind)
+                plain = OptimizerRuns(self, kind, home=runs.home)
+                def refuse(*_args):
+                    raise AssertionError('replay must not call the optimizer or the evaluator')
+                replayed = algorithm.replay(runs.home, kind, plain.algorithm(transport=refuse, evaluator=refuse),
+                                            runs.config)
+                self.assertFalse(replayed['selectionsMatch'])
+                self.assertTrue(replayed['diverged'])
+
+    def test_the_run_budget_must_hold_the_selection_cap(self):
+        from agent_braid import lightning_config as config_mod
+        from agent_braid import lightning_runner as runner
+        runs = OptimizerRuns(self, 'gepa', selection=optimizer_selection())
+        runs.config = config_mod.build({**{k: runs.config[k] for k in ('rollout', 'algorithm')},
+                                        'budget': {'maxRollouts': 131}})
+        with self.assertRaises(runner.RunnerError) as caught:
+            runs.run()
+        self.assertEqual(caught.exception.code, 'selection-budget')
 
     def test_no_candidate_keeps_the_seed(self):
         summary = OptimizerRuns(self, 'gepa', selection=optimizer_selection(), bodies=('',) * 3).run()

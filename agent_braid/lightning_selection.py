@@ -778,13 +778,16 @@ OPTIMIZER_FIXED = ('challengers',)
 
 def check_optimizer_selection(configuration: Mapping) -> dict:
     """Validate an optimizer's selection configuration before the run: ``configure`` arguments without
-    ``challengers`` (set from the candidates generated), checked at the OD-7 maximum of candidates."""
+    ``challengers`` (set from the candidates generated), checked for every number of candidates from 1 to the OD-7
+    maximum, since the elimination capacity and the rules' feasibility depend on it."""
     if not isinstance(configuration, Mapping) or any(key in configuration for key in OPTIMIZER_FIXED):
         raise SelectionError('optimizer-selection', 'the selection configuration must not set challengers')
     serialized = _serialized_configuration(configuration)
-    if 'max_candidates' not in serialized:
+    maximum = serialized.get('max_candidates')
+    if isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < 1:
         raise SelectionError('optimizer-selection', 'the selection configuration needs max_candidates (OD-7)')
-    _configured({**serialized, 'challengers': serialized['max_candidates']})
+    for count in range(1, maximum + 1):
+        _configured({**serialized, 'challengers': count})
     return serialized
 
 
@@ -823,18 +826,18 @@ def optimizer_selection(configuration: Mapping, incumbent: tuple[str, str], cand
 
 def session_selection(session, configuration: Mapping, incumbent: tuple[str, str],
                       candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int], frozen: Mapping[str, str],
-                      search_stops: Sequence[str] = ('no-improvement',)) -> dict:
+                      blocking_stops: Sequence[str]) -> dict:
     """``optimizer_selection`` at the end of an optimizer run, within the run's session.
 
-    A search stop (``search_stops``) still allows the selection's evaluations within budget, as APO's final
-    evaluation does; a quota stop, a refusal or a diverged replay leaves no selection. A selection that cannot run
-    (the budget ends inside it, or the slices cannot serve this many candidates) is reported with its code and
-    selects nothing; it never falls back to the optimizer's own ranking.
+    As for APO's final evaluation, any search stop (no improvement, the optimizer-call or rollout cap) still allows
+    the selection's evaluations within budget, while a ``blocking_stops`` stop (quota, diverged replay) or a refusal
+    leaves no selection. A selection that cannot run, or a run with no candidate that stopped that way, selects
+    nothing and is refused at run level (``session.refusal``); it never falls back to the optimizer's own ranking.
     """
+    if session.refusal is not None or session.stop in blocking_stops:
+        return {'selected': None, 'replaced': False, 'refused': 'run-stopped', 'candidates': len(candidates)}
     if not candidates:
         return {'selected': incumbent[0], 'replaced': False, 'refused': None, 'candidates': 0}
-    if session.refusal is not None or (session.stop and session.stop not in search_stops):
-        return {'selected': None, 'replaced': False, 'refused': 'run-stopped', 'candidates': len(candidates)}
     stop, session.stop = session.stop, None
     try:
         result = optimizer_selection(configuration, incumbent, candidates, session.evaluate, seeds=seeds,
@@ -842,5 +845,12 @@ def session_selection(session, configuration: Mapping, incumbent: tuple[str, str
         result.update(refused=None, candidates=len(candidates))
     except (SelectionError, stats.SizingError) as error:
         result = {'selected': None, 'replaced': False, 'refused': error.code, 'candidates': len(candidates)}
+        if session.stop is None and session.refusal is None:
+            session.stop, session.refusal = 'refused', f'selection-{error.code}'
     session.stop = session.stop or stop
     return result
+
+
+def replay_left_entries(session) -> bool:
+    """On replay, whether journaled calls or evaluations were left unused: the replayed run took other choices."""
+    return bool(session.replay and session.position < len(session.journal))
