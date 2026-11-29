@@ -514,9 +514,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_runner",
               "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
-              "outcome": "passed: 47 tests OK",
+              "outcome": "passed: 50 tests OK",
               "path": "tests/test_lightning_runner.py",
-              "sha256": "2a0db4a66cfe290899a397c220d34584e2d55ac9da2b10bfc921ceededbe694f"
+              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
             }
           ],
           "planned_evidence": "Test or procedure output, T008.",
@@ -570,9 +570,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_runner",
               "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
-              "outcome": "passed: 47 tests OK",
+              "outcome": "passed: 50 tests OK",
               "path": "tests/test_lightning_runner.py",
-              "sha256": "2a0db4a66cfe290899a397c220d34584e2d55ac9da2b10bfc921ceededbe694f"
+              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
             }
           ],
           "planned_evidence": "Test or procedure output, T008.",
@@ -1150,9 +1150,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_runner",
               "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
-              "outcome": "passed: 47 tests OK",
+              "outcome": "passed: 50 tests OK",
               "path": "tests/test_lightning_runner.py",
-              "sha256": "2a0db4a66cfe290899a397c220d34584e2d55ac9da2b10bfc921ceededbe694f"
+              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
             }
           ],
           "planned_evidence": "Test or procedure output, T008.",

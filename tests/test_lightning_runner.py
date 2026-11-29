@@ -612,5 +612,32 @@ class MetadataTests(Base):
         self.assertNotIn('skillInvoked', (run.root / 'results.jsonl').read_text())
 
 
+class ParallelTests(Base):
+    """SPEC-090 REQ-018 / SC-023 (T015): no OD-6 adoption is recorded, so `parallel` above 1 is refused."""
+
+    def test_sc023_parallel_above_one_refuses_before_the_run_starts(self):
+        for value in (2, 4):
+            with self.subTest(parallel=value), self.assertRaises(runner.RunnerError) as caught:
+                with patch.object(runner, 'checkout_root', side_effect=AssertionError('checked first')):
+                    self.run_fake(profile(parallel=value))
+            self.assertEqual(caught.exception.code, 'parallel-not-adopted')
+            self.assertIn('OD-6', str(caught.exception))
+        self.assertFalse((self.home / 'lightning').exists())  # no store, no rollout
+
+    def test_control_parallel_one_runs(self):
+        status = self.run_fake(profile(parallel=1), case_ids=['DEV-01'])
+        self.assertEqual((status['completed'], status['refusal']), (1, None))
+
+    def test_the_guard_follows_the_recorded_od6_decision(self):
+        record = (ROOT / runner.OD6_RECORD).read_text()
+        row = next(line for line in record.splitlines() if line.startswith('| OD-6 |'))
+        self.assertIn('Keep `parallel` = 1', row)  # no adoption: the guard keeps 1
+        self.assertEqual(runner.OD6_ADOPTED_PARALLEL, 1)
+        runner.check_parallel(profile(parallel=1))
+        with patch.object(runner, 'OD6_ADOPTED_PARALLEL', 2):  # what a recorded adoption of 2 would change
+            runner.check_parallel(profile(parallel=2))
+            with self.assertRaises(runner.RunnerError):
+                runner.check_parallel(profile(parallel=3))
+
 if __name__ == '__main__':
     unittest.main()

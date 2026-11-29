@@ -284,6 +284,23 @@ def quota_stop(stdout: str, stderr: str) -> str | None:
     return None
 
 
+# SPEC-090 REQ-018 / OD-6 (T001, 2026-11-29): keep `parallel` 1 for gates, revisit for development runs after A/A
+# anchors. No adoption of concurrency is recorded, so the runner refuses any value above 1; an adoption is a new dated
+# owner record, and with it this value, the A/A anchor measurement and parallel-invariant decision replay (REQ-018).
+OD6_ADOPTED_PARALLEL = 1
+OD6_RECORD = 'specs/090-lightning-evaluation-v2/evidence/t001-owner-decisions.md'
+
+
+def check_parallel(config: dict) -> None:
+    """SC-023: a configuration with ``parallel`` above the OD-6 adoption is refused before the run starts. An absent
+    value is the configuration default, 1; the other checks of the run refuse a malformed configuration."""
+    rollout = config.get('rollout') if isinstance(config, dict) else None
+    value = rollout.get('parallel', 1) if isinstance(rollout, dict) else 1
+    if value > OD6_ADOPTED_PARALLEL:
+        raise RunnerError(f'parallel {value} needs a recorded OD-6 adoption (SPEC-090 REQ-018); {OD6_RECORD} keeps '
+                          f'{OD6_ADOPTED_PARALLEL}', 'parallel-not-adopted')
+
+
 def checkout_root() -> Path:
     """The laboratory needs an Agent Braid checkout (prompt sets, FREEZE, scoring rules, driver)."""
     root = Path(__file__).resolve().parents[1]
@@ -1056,6 +1073,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     profile on the same host binary and model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota
     stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure or a rollout with no
     server-reported model stops the session with the slot unfilled, so a later session fills it (REQ-037)."""
+    check_parallel(config)  # SPEC-090 REQ-018: before anything else, as in run()
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
     if gate is None:
@@ -1075,8 +1093,6 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
             raise RunnerError(f'The {gate.spec} {gate.task} pilot is a development run', 'drift-protocol-invalid')
     if drift.host != 'claude-code':  # OpenCode reports no server model, which REQ-013 records per rollout
         raise RunnerError('A laboratory session runs on claude-code', 'config-enum')
-    if config['rollout']['parallel'] != 1:
-        raise RunnerError('A laboratory session runs rollouts one at a time (parallel 1)', 'config-range')
     try:
         lab_profile = lab_hosts.lab_profile(laboratory) if laboratory is not None else None
     except lab_hosts.LabError as exc:
@@ -1432,7 +1448,9 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
         gate: RunGate | None = None) -> dict:
     """Run (or resume) the rollouts of ``plan``; return the run status. ``skill_text`` names the candidate skill the
     ``plugin_dir`` carries (SPEC-072 candidate evaluation); by default it is the configured target file. ``gate``
-    authorizes a run under a gated specification (SPEC-090 REQ-017, REQ-045) and is checked before anything else."""
+    authorizes a run under a gated specification (SPEC-090 REQ-017, REQ-045) and is checked before anything but the
+    OD-6 ``parallel`` guard (REQ-018)."""
+    check_parallel(config)  # SPEC-090 REQ-018: before anything else
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
     if gate is not None and prompt_set in GOVERNED and gate.spec != GOVERNED[prompt_set]:
