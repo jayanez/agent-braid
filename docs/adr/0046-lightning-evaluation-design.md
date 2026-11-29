@@ -1,8 +1,8 @@
 # ADR 0046: Lightning evaluation design (best-arm selection, gates A and B, identified estimands)
 
 - **Status:** Proposed — (2026-11-28). Not accepted, and it implements and runs nothing. The owner
-  approved the corrected strategy on 2026-11-28 as a planning decision; that approval was recorded at
-  SPEC-090 T001 and SPEC-091 T001 on 2026-11-29, which kept this ADR Proposed. The founder accepts or rejects this ADR in
+  approved the corrected strategy on 2026-11-28 as a planning decision; that approval has no committed
+  record yet, and SPEC-090 T001 and SPEC-091 T001 record it. The founder accepts or rejects this ADR in
   those reviews. Every numeric parameter other than those inherited from SPEC-078 OD-1 and the approved
   strategy (the 2-of-3 majority, 3 repetitions and the 0.80 threshold) is an open owner decision (OD) in
   those specifications, not a value fixed here.
@@ -49,8 +49,8 @@ direction, and McNemar's n counts discordant pairs only.
      passes when at least 2 of its 3 repetitions are valid first attempts. The primary estimand is the
      share of prompts that pass (one binary result per prompt, treated as independent across prompts).
    - **Gate B (unprompted invocation).** Prompts that do not name the product. Every item MUST carry a label
-     fixed before measurement (owner decision OD-B1, stated on 2026-11-27; committed at SPEC-091 T001 on
-     2026-11-29): `tool-necessary` (the needed fact is
+     fixed before measurement (owner decision OD-B1, stated on 2026-11-27; it has no committed record
+     yet, and SPEC-091 T001 records it): `tool-necessary` (the needed fact is
      not in the prompt, for example repository state), `tool-beneficial` (the product gives a verified,
      auditable artifact the prose answer does not), or `tool-unnecessary`. Recall is measured and bounded
      on the first two labels together; the false-positive rate is measured and bounded on
