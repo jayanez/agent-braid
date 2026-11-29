@@ -16,11 +16,14 @@ the plan or from the OD its purpose names, a plan not committed before the items
 near-misses (REQ-003, OD-8 (b)). ``freeze`` also refuses an unlabelled item, an unrecorded disagreement, owner
 labels not made from the blind packet, Cohen's κ below OD-21 on any label pair, and relabelling under a rubric
 that already failed. ``verify`` is the check a run calls (SC-002); ``relabel`` writes a new version (REQ-027).
+``label`` is the owner's side of OD-2: it asks for one label per packet prompt, shows the author's labels only after
+the last one, then asks for an adjudication and a reason for each disagreement.
 The rubric is ``specs/091-invocation-gate/labelling-rubric.md``. Labels are human proxy labels of product intent,
 not observed outcomes; a freeze is a structural check, not evidence about invocation.
 
     python -m scripts.spec091_build_items check  <set> [--version N]
     python -m scripts.spec091_build_items packet <set> --version N --seed S --out FILE
+    python -m scripts.spec091_build_items label  <set> [--version 1]
     python -m scripts.spec091_build_items freeze <set> --version N
     python -m scripts.spec091_build_items verify <set> --version N
 """
@@ -32,6 +35,7 @@ import hashlib
 import itertools
 import json
 import math
+import os
 import random
 import re
 import subprocess
@@ -620,12 +624,174 @@ def relabel(set_dir: Path, changes: dict[str, str], reason: str) -> int:
 
 
 # ----------------------------------------------------------------------------
+# The owner's labelling session (OD-2)
+# ----------------------------------------------------------------------------
+REVEAL_MARK = "--- all your labels are saved; the author's labels are shown from here on ---"
+_CHOICES = {"1": NEC, "2": BEN, "3": UNN}
+
+
+def _rubric_section(rubric: Path) -> str:
+    """The rubric's "The three labels" section, verbatim from the hashed rubric file the labels cite."""
+    text = rubric.read_text("utf-8")
+    start = text.find("## The three labels")
+    if start < 0:
+        return text
+    end = text.find("\n## ", start + 1)
+    return text[start:end if end > 0 else None].strip()
+
+
+def _pending_record(set_dir: Path, version: int, items: list[dict], rubric_sha: str) -> tuple[dict, bytes]:
+    """The label record the owner completes: the author's labels are in, the owner's cite the blind packet."""
+    if version != 1:
+        raise ItemError("the owner labels version 1; a later version is a relabel (REQ-027)", "schema")
+    vdir = _version_dir(set_dir, version)
+    record = _read_record(set_dir, version)
+    if record.get("version") != version or record.get("itemsSha256") != sha256_file(vdir / "items.json") \
+            or record.get("setId") != load_items(set_dir, version)["setId"]:
+        raise ItemError("labels.json does not label these items", "label-hash-mismatch")
+    if record.get("rubricSha256") != rubric_sha:
+        raise ItemError("labels.json was made under another rubric version", "label-hash-mismatch")
+    author = record.get("author") or {}
+    if not isinstance(author.get("model"), str) or "opus" not in author["model"].lower():
+        raise ItemError("the author labeller is the item author, an Opus agent (OD-2); name its model", "schema")
+    ids = {i["id"] for i in items}
+    labels = author.get("labels") or {}
+    if not isinstance(labels, dict) or ids - set(labels):
+        raise ItemError("the author's labels miss items; the author labels first", "unlabelled-item")
+    if set(labels) - ids or any(v not in LABELS for v in labels.values()):
+        raise ItemError("the author's labels name unknown items or labels", "schema")
+    owner = record.get("owner") or {}
+    seed = owner.get("packetSeed")
+    packet = blind_packet(set_dir, version, seed, rubric_sha=rubric_sha) \
+        if isinstance(seed, int) and not isinstance(seed, bool) else b""
+    if not packet or owner.get("packetSha256") != hashlib.sha256(packet).hexdigest():
+        raise ItemError("labels.json does not cite the blind packet of these items", "packet-mismatch")
+    for key, kind in (("labels", dict), ("adjudicated", dict), ("disagreements", list)):
+        holder = owner if key == "labels" else record
+        holder.setdefault(key, kind())
+        if not isinstance(holder[key], kind):
+            raise ItemError(f"labels.json: {key} has the wrong type", "schema")
+    return record, packet
+
+
+def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric: Path = RUBRIC) -> dict:
+    """Ask the owner for one label per packet prompt, then for each disagreement an adjudication and a reason.
+
+    Nothing about the author's labels, the classes or the item ids is shown until every owner label is saved;
+    every answer is written to labels.json at once, so a stop (``q``) resumes where it left off. Returns the number
+    of owner labels and, once all are in, the number of disagreements (``None`` before that).
+    """
+    items = load_items(set_dir, version)["items"]
+    record, packet = _pending_record(set_dir, version, items, sha256_file(rubric))
+    path = _version_dir(set_dir, version) / "labels.json"
+    entries = json.loads(packet)["items"]
+    by_ref = {item_ref(record["owner"]["packetSeed"], i["id"]): i for i in items}
+    owner, adjudicated, recorded = record["owner"]["labels"], record["adjudicated"], record["disagreements"]
+    if set(owner) - set(by_ref) or any(v not in LABELS for v in owner.values()):
+        raise ItemError("owner labels are keyed by the packet references only", "packet-mismatch")
+    author = record["author"]["labels"]
+    differing = sorted(by_ref[r]["id"] for r in owner if owner[r] != author[by_ref[r]["id"]])
+    done = {e.get("item") for e in recorded if isinstance(e, dict)}
+    if len(owner) == len(entries) and set(adjudicated) == set(author) and done == set(differing):
+        raise ItemError("every label and adjudication is already recorded; freeze the set next", "labels-complete")
+
+    reminder = _rubric_section(rubric)
+
+    def save() -> None:
+        # write then rename, so an interrupted save never leaves a truncated label record
+        partial = path.with_name(path.name + ".partial")
+        partial.write_text(dump(record), "utf-8")
+        os.replace(partial, path)
+
+    def choose(question: str) -> str | None:
+        while True:
+            answer = ask(question).strip().lower()
+            if answer == "q":
+                return None
+            if answer == "r":
+                say(reminder)
+            elif answer in _CHOICES:
+                return _CHOICES[answer]
+
+    menu = "Label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary (r rubric, q stop and save): "
+    say(f"Blind labelling of {len(entries)} prompts (packet sha256 {record['owner']['packetSha256'][:12]}). "
+        "Label each prompt as written, from the rubric.")
+    for n, entry in enumerate(entries, 1):
+        if entry["ref"] in owner:
+            continue
+        say(f"\n[{n}/{len(entries)}] ref {entry['ref']}\n{entry['prompt']}")
+        label = choose(menu)
+        if label is None:
+            say(f"Stopped; {len(owner)} of {len(entries)} labels saved. Run the same command to continue.")
+            return {"owner": len(owner), "disagreements": None}
+        owner[entry["ref"]] = label
+        save()
+    if not adjudicated:  # review before the reveal: any label may still change, nothing of the author's is shown
+        while True:
+            say("\nYour labels, in packet order:")
+            for n, entry in enumerate(entries, 1):
+                excerpt = " ".join(entry["prompt"].split())[:70]
+                say(f"  {n:>2}. {owner[entry['ref']]:<16} {excerpt}")
+            answer = ask(f"Type a number (1-{len(entries)}) to change that label, c to confirm and see the author's "
+                         "labels, q to stop and save: ").strip().lower()
+            if answer == "q":
+                say("Stopped; all labels saved. Run the same command to review and confirm.")
+                return {"owner": len(owner), "disagreements": None}
+            if answer == "c":
+                break
+            if answer.isdigit() and 1 <= int(answer) <= len(entries):
+                entry = entries[int(answer) - 1]
+                say(f"\n[{answer}/{len(entries)}] ref {entry['ref']}\n{entry['prompt']}")
+                label = choose(menu)
+                if label is not None:
+                    owner[entry["ref"]] = label
+                    save()
+    say("\n" + REVEAL_MARK)
+    ids_by_ref = {r: i["id"] for r, i in by_ref.items()}
+    mine = {ids_by_ref[r]: v for r, v in owner.items()}
+    prompts = {i["id"]: i["prompt"] for i in items}
+    for item_id in sorted(mine):
+        if mine[item_id] == author[item_id]:
+            adjudicated[item_id] = mine[item_id]
+    differing = sorted(i for i in mine if mine[i] != author[i])
+    say(f"You and the author agree on {len(mine) - len(differing)} of {len(mine)} prompts; "
+        f"{len(differing)} to adjudicate.")
+    save()
+    for n, item_id in enumerate(differing, 1):
+        if item_id in done:
+            continue
+        say(f"\n[disagreement {n}/{len(differing)}] {item_id}\n{prompts[item_id]}\n"
+            f"  your label:   {mine[item_id]}\n  author label: {author[item_id]}")
+        label = choose("Adjudicated label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary "
+                       "(r rubric, q stop and save): ")
+        if label is None:
+            say("Stopped; run the same command to continue the adjudication.")
+            return {"owner": len(owner), "disagreements": len(differing)}
+        reason = ""
+        while not reason:
+            reason = ask("Reason (one line, required; q stop and save, r rubric): ").strip()
+            if reason.lower() == "q":
+                say("Stopped; this adjudication was not recorded. Run the same command to continue.")
+                return {"owner": len(owner), "disagreements": len(differing)}
+            if reason.lower() == "r":
+                say(reminder)
+                reason = ""
+        adjudicated[item_id] = label
+        recorded.append({"item": item_id, "author": author[item_id], "owner": mine[item_id], "adjudicated": label,
+                         "reason": reason})
+        save()
+    say(f"\nDone: {len(owner)} labels, {len(differing)} disagreements adjudicated, written to {path.name}. "
+        "Tell the orchestrator the labels are done; it commits labels.json and runs the freeze.")
+    return {"owner": len(owner), "disagreements": len(differing)}
+
+
+# ----------------------------------------------------------------------------
 # Command line
 # ----------------------------------------------------------------------------
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("check", "packet", "freeze", "verify"):
+    for name in ("check", "packet", "label", "freeze", "verify"):
         cmd = sub.add_parser(name)
         cmd.add_argument("set_dir", type=Path)
         cmd.add_argument("--version", type=int, default=1)
@@ -644,6 +810,12 @@ def main(argv: list[str] | None = None) -> int:
                 raise ItemError(f"{args.out} exists", "version-exists")
             args.out.write_bytes(blind_packet(set_dir, args.version, args.seed))
             print(f"packet sha256 {sha256_file(args.out)}")
+        elif args.command == "label":
+            check_items(set_dir, args.version)
+            try:
+                owner_label(set_dir, args.version)
+            except (EOFError, KeyboardInterrupt):
+                print("\nStopped; every answer given so far is saved. Run the same command to continue.")
         elif args.command == "freeze":
             value = freeze(set_dir, args.version)
             print(json.dumps({"kappa": value["kappa"], "agreedOnly": len(value["agreedOnly"]["items"]),

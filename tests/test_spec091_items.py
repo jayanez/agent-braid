@@ -611,6 +611,175 @@ class LeakTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "leak-fingerprint")
 
 
+class OwnerLabelTests(unittest.TestCase):
+    """OD-2: the owner labels from the blind packet, sees the author's labels only after the last one, then
+    adjudicates each disagreement with a reason. Answers are scripted; nothing here labels a real item."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.corpus = items_mod.load_corpus()
+
+    def pending(self, s: SetBuilder, author=None, seed=7) -> dict:
+        record = s.write_labels(author=author, seed=seed)
+        record["owner"]["labels"], record["adjudicated"], record["disagreements"] = {}, {}, []
+        s.write_json(s.set_dir / "v1" / "labels.json", record)
+        return record
+
+    def run_label(self, s: SetBuilder, answers: list[str]):
+        said, queue = [], list(answers)
+
+        def ask(prompt: str) -> str:
+            said.append(prompt)
+            if not queue:
+                raise AssertionError("the command asked more than the scripted answers")
+            return queue.pop(0)
+
+        result = items_mod.owner_label(s.set_dir, 1, ask=ask, say=said.append, rubric=s.rubric)
+        return result, "\n".join(said), queue
+
+    def packet_order(self, s: SetBuilder, seed=7) -> list[str]:
+        refs = {items_mod.item_ref(seed, i["id"]): i["id"] for i in s.items}
+        packet = json.loads(items_mod.blind_packet(s.set_dir, 1, seed, rubric=s.rubric))
+        return [refs[entry["ref"]] for entry in packet["items"]]
+
+    def test_owner_labels_blind_then_adjudicates(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        intended, order = s.intended(), self.packet_order(s)
+        digit = {NEC: "1", BEN: "2", UNN: "3"}
+        flipped = order[3]  # the owner disagrees on one item, then adjudicates it to the planned label
+        owner = {i: (NEC if intended[i] == BEN else BEN) if i == flipped else intended[i] for i in order}
+        labels = [digit[owner[i]] for i in order] + ["c"]
+        answers = labels + [digit[intended[flipped]], "the prompt names no file"]
+        outputs = []
+        for author in (intended, {**intended, order[0]: UNN}):
+            self.pending(s, author=author)
+            result, text, left = self.run_label(s, answers if author is intended else labels + ["q"])
+            outputs.append(text.split(items_mod.REVEAL_MARK)[0])
+            if author is intended:
+                self.assertEqual(left, [])
+                self.assertEqual(result["disagreements"], 1)
+        # before the last owner label nothing depends on the author's labels, and no id or class is shown
+        self.assertEqual(outputs[0], outputs[1])
+        for leak in ("GBT-", "repo-state", "audit-record"):
+            self.assertNotIn(leak, outputs[0])
+        self.pending(s)
+        self.run_label(s, answers)
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(set(record["owner"]["labels"]), {items_mod.item_ref(7, i) for i in order})
+        self.assertEqual(record["adjudicated"], intended)
+        self.assertEqual(record["disagreements"], [{"item": flipped, "author": intended[flipped],
+                                                    "owner": owner[flipped], "adjudicated": intended[flipped],
+                                                    "reason": "the prompt names no file"}])
+        s.freeze(self.corpus)
+
+    def test_quit_saves_and_resumes(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        order, intended = self.packet_order(s), s.intended()
+        digit = {NEC: "1", BEN: "2"}
+        result, _, _ = self.run_label(s, [digit[intended[i]] for i in order[:5]] + ["q"])
+        self.assertEqual(result["owner"], 5)
+        self.assertIsNone(result["disagreements"])
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(len(record["owner"]["labels"]), 5)
+        self.assertEqual(record["adjudicated"], {})
+        # bad answers are asked again and never stored
+        result, _, left = self.run_label(s, ["x", ""] + [digit[intended[i]] for i in order[5:]] + ["c"])
+        self.assertEqual((result["owner"], result["disagreements"], left), (20, 0, []))
+        s.freeze(self.corpus)
+        # a complete record is not labelled again
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "labels-complete")
+
+    def test_empty_reason_is_asked_again(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        order, intended = self.packet_order(s), s.intended()
+        answers = ["1" if intended[i] == BEN else "2" for i in order[:1]] + \
+                  ["1" if intended[i] == NEC else "2" for i in order[1:]]
+        answers += ["c", "1" if intended[order[0]] == NEC else "2", "  ", "planned class wins"]
+        _, _, left = self.run_label(s, answers)
+        self.assertEqual(left, [])
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(record["disagreements"][0]["reason"], "planned class wins")
+
+    def test_review_corrects_a_slip_before_the_reveal(self):
+        """A mis-keyed label is changed at the review, before anything of the author's is shown (κ uses it)."""
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        order, intended = self.packet_order(s), s.intended()
+        digit = {NEC: "1", BEN: "2"}
+        slip = [digit[intended[i]] for i in order]
+        slip[6] = "3"
+        _, text, left = self.run_label(s, slip + ["7", digit[intended[order[6]]], "c"])
+        self.assertEqual(left, [])
+        self.assertNotIn(UNN, text.split(items_mod.REVEAL_MARK)[1])
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(record["owner"]["labels"][items_mod.item_ref(7, order[6])], intended[order[6]])
+        self.assertEqual(record["disagreements"], [])
+        s.freeze(self.corpus)
+        # quitting at the review keeps the labels and shows nothing of the author's
+        self.pending(s)
+        _, text, _ = self.run_label(s, [digit[intended[i]] for i in order] + ["q"])
+        self.assertNotIn(items_mod.REVEAL_MARK, text)
+        self.assertEqual(json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))["adjudicated"], {})
+
+    def test_adjudication_resumes_and_records_any_label(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        order, intended = self.packet_order(s), s.intended()
+        digit = {NEC: "1", BEN: "2", UNN: "3"}
+        owner = dict(intended)
+        for i in order[:2]:
+            owner[i] = BEN if intended[i] == NEC else NEC
+        first, second = sorted(order[:2])
+        labels = [digit[owner[i]] for i in order] + ["c"]
+        # 'r' shows the rubric's own section; 'q' at the reason leaves that adjudication unrecorded
+        _, text, left = self.run_label(s, labels + ["r", digit[intended[first]], "r", "planned label", "3", "q"])
+        self.assertEqual(left, [])
+        self.assertEqual(text.count("rubric v1"), 2)  # shown at both questions; this synthetic rubric is shown whole
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual([d["item"] for d in record["disagreements"]], [first])
+        self.assertNotIn(second, record["adjudicated"])
+        # the resume asks only the open disagreement; a label neither labeller gave is recorded, then refused
+        _, _, left = self.run_label(s, ["3", "neither fits"])
+        self.assertEqual(left, [])
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(record["disagreements"][1], {"item": second, "author": intended[second],
+                                                      "owner": owner[second], "adjudicated": UNN,
+                                                      "reason": "neither fits"})
+        with self.assertRaises(items_mod.ItemError) as caught:
+            s.freeze(self.corpus)
+        self.assertEqual(caught.exception.code, "counts-mismatch")
+
+    def test_rubric_section_is_verbatim(self):
+        section = items_mod._rubric_section(items_mod.RUBRIC)
+        self.assertTrue(section.startswith("## The three labels (OD-B1)"))
+        self.assertIn(section, items_mod.RUBRIC.read_text("utf-8"))
+        self.assertIn("a stated purpose that only a", section)
+        self.assertNotIn("## Near-misses", section)
+
+    def test_refusals_before_any_question(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        cases = {"packet-mismatch": lambda r: r["owner"].update(packetSha256="0" * 64),
+                 "unlabelled-item": lambda r: r["author"]["labels"].pop(s.items[0]["id"]),
+                 "label-hash-mismatch": lambda r: r.update(rubricSha256="0" * 64),
+                 "schema": lambda r: r["author"].update(model="human"),
+                 "packet-mismatch ": lambda r: r["owner"]["labels"].update({"0" * 16: NEC})}
+        for code, change in cases.items():
+            with self.subTest(code=code):
+                record = self.pending(s)
+                change(record)
+                s.write_json(s.set_dir / "v1" / "labels.json", record)
+                with self.assertRaises(items_mod.ItemError) as caught:
+                    self.run_label(s, [])
+                self.assertEqual(caught.exception.code, code.strip())
+        self.pending(s)  # mutation control: the unchanged record asks its first question
+        with self.assertRaisesRegex(AssertionError, "scripted answers"):
+            self.run_label(s, [])
+
+
 class RubricTests(unittest.TestCase):
     def test_rubric_states_the_instrument(self):
         text = items_mod.RUBRIC.read_text("utf-8")

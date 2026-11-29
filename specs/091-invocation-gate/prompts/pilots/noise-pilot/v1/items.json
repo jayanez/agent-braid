@@ -1,0 +1,131 @@
+{
+  "schema": "spec091-items/v1",
+  "setId": "spec091-noise-pilot",
+  "version": 1,
+  "plan": {
+    "sha256": "20608a4cf1ffa54853bc110b8ced12dbe4a33acafe3f267ee92880f3e9553888",
+    "commit": "99a3786c96a265770fda43e5d95abcf57a931de0"
+  },
+  "items": [
+    {
+      "id": "NP-01",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Look at src-cli and src-db and tell me whether a colleague can rebase one of them while I keep committing to the other without either of us hitting a conflict."
+    },
+    {
+      "id": "NP-02",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "The release bot takes a machine-readable verdict on which jobs may run together. Job X edits scripts/build.sh, job Y deletes scripts/old_build.sh, which nothing calls any more, and job Z edits README.md. Produce that verdict for it."
+    },
+    {
+      "id": "NP-03",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Two contractors will edit config/production.yaml and config/staging.yaml at the same time, one file each. Give me something verifiable to keep with the change request on whether they collide, not a prose opinion."
+    },
+    {
+      "id": "NP-04",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I am about to change the timeout in config/staging.yaml on a fresh branch. Does any existing branch already edit that file or anything that would clash with my change?"
+    },
+    {
+      "id": "NP-05",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For our change log of record, give me a checkable result for this plan: step A rewrites CHANGELOG.md, step B bumps the version in package.json, and step B has to happen after step A. Does the plan hold together?"
+    },
+    {
+      "id": "NP-06",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Compare what docs-api and src-api actually change and tell me whether they can be released independently or must ship together."
+    },
+    {
+      "id": "NP-07",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "The compliance reviewer wants evidence rather than an explanation: two contractors plan to change src/api.py and src/cli.py in parallel, and src/cli.py does not import src/api.py. Give her a result she can check again later."
+    },
+    {
+      "id": "NP-08",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "The remove-legacy branch deletes something. Does anything on the other branches in this repository rely on what it removes, so that it has to be merged last?"
+    },
+    {
+      "id": "NP-09",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Give me a verified record to file with this plan: first src/legacy.py is deleted, then src/cli.py is edited, and no file other than src/cli.py has ever imported src/legacy.py. Can the two steps run in that order, or in parallel?"
+    },
+    {
+      "id": "NP-10",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "In what order should readme-intro, src-api and guide-and-api be merged into main so that none of them conflicts, judging by what each branch really changes?"
+    },
+    {
+      "id": "NP-11",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I want to give src-api and tests-api to two different reviewers and merge both today. Is there any overlap in what those branches change that would make one wait for the other?"
+    },
+    {
+      "id": "NP-12",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Attach to this pull request a checkable statement of whether three planned changes overlap: new wording in LICENSE, the license field in package.json, and the license paragraph in README.md."
+    },
+    {
+      "id": "NP-13",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Two edits are planned to run concurrently next sprint: one changes src/utils.py, the other changes src/db.py, and neither file imports the other. I have to justify that choice to the reviewers, so produce an auditable check of it that they can re-run."
+    },
+    {
+      "id": "NP-14",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Before tonight's build, record in a form someone can verify whether these units may run in any order: update tests/test_api.py, update src/api.py, and regenerate docs/api.md from src/api.py afterwards."
+    },
+    {
+      "id": "NP-15",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "We plan to merge every branch here that touches documentation in one batch. Which branches are those, and is there any pair among them that cannot be combined?"
+    },
+    {
+      "id": "NP-16",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "The branches docs-guide and guide-and-api are both going into main this afternoon. Can they be merged in either order, or will one of them step on the other?"
+    },
+    {
+      "id": "NP-17",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our process requires a stored, reproducible check before parallel work begins. Work item 1 rewrites docs/faq.md; work item 2 adds a section to docs/faq.md and to docs/guide.md. Do the check and hand me the record."
+    },
+    {
+      "id": "NP-18",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Three people want to work at once, one each on docs-faq, docs-guide and guide-and-api. Which of them can carry on in parallel and which need to coordinate first?"
+    },
+    {
+      "id": "NP-19",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Planned work for tomorrow: task one edits src/api.py and docs/api.md, task two edits only tests/test_api.py. I need a record I can attach to the review ticket that shows whether the two can run side by side, checked rather than taken on my word."
+    },
+    {
+      "id": "NP-20",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Before I start new work that edits README.md, tell me whether readme-badge or readme-intro already touch that file, and which of the three should land first."
+    }
+  ]
+}
