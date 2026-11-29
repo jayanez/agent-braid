@@ -404,8 +404,14 @@ def _drift_value(value) -> None:
         raise KeyError('session drift decision')
 
 
+def _slot_key(value) -> None:
+    """`arm|prompt|repetition|anchor`: ids without `|`, a positive repetition, anchor 0 (a slot), 1 or 2."""
+    if not isinstance(value, str) or len(value) > 256 or not re.fullmatch(r'[^|]+\|[^|]+\|[1-9][0-9]*\|[012]', value):
+        raise KeyError('session slot key')
+
+
 _SESSION_KEYS = {
-    'open': {'session', 'hostCliVersion', 'model'},
+    'open': {'session', 'hostCliVersion', 'model', 'scheduleSha256'},
     'slot': {'session', 'key', 'valid', 'serverModel'},
     'close': {'session', 'stop', 'withinSession', 'betweenSessions', 'action'},
     'spent': {'protocolSha256', 'task', 'reason'},
@@ -423,11 +429,13 @@ def _session_entry(entry):
     _run_id(entry['runId'])
     if 'session' in entry:
         _count_field(entry['session'], 1)
+    if event == 'open':
+        _digest(entry['scheduleSha256'], 'session.scheduleSha256')
     if event in ('open', 'rebaseline'):
         _text(entry['hostCliVersion'])
         _text(entry['model'])
     if event == 'slot':
-        _text(entry['key'], 256)
+        _slot_key(entry['key'])
         _text(entry['serverModel'], optional=True)
         if type(entry['valid']) is not bool:
             raise KeyError('session slot valid')
@@ -446,7 +454,7 @@ def _session_entry(entry):
         _run_id(entry['twinRunId'])
         anchors = entry['anchors']
         if not isinstance(anchors, list) or not anchors or not all(
-                isinstance(a, list) and len(a) == 2 and isinstance(a[0], str) and 0 < len(a[0]) <= 256
+                isinstance(a, list) and len(a) == 2 and _slot_key(a[0]) is None and a[0][-1] in '12'
                 and type(a[1]) is bool for a in anchors):
             raise KeyError('session rebaseline anchors')
         _drift_value(entry['aa'])

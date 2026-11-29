@@ -34,6 +34,7 @@ def code_of(test, call, *args, **kwargs):
     return caught.exception.code
 
 
+GATE = {'task': 'T017', 'protocolSha256': 'a' * 64}
 POOL = [f'DEV-{i:03d}' for i in range(1, 31)]
 ARMS = ['incumbent', 'challenger']
 SLOTS = [(f'HELD-{i:03d}', rep) for i in range(1, 7) for rep in (1, 2)]
@@ -270,7 +271,7 @@ class SessionBase(unittest.TestCase):
                 quota=10 ** 6, allocation='uniform', env=ENV):
         drift = drift or protocol()
         order = runner.schedule(drift, ARMS, SLOTS, POOL, 'development')
-        return runner.run_session(self.home, self.store(run_id), drift, gate={'task': task, 'protocolSha256': 'a' * 64},
+        return runner.run_session(self.home, self.store(run_id), drift, gate={'task': task, 'protocolSha256': GATE['protocolSha256']},
                                   slots=order, perform=executor, host='claude-code', version=version, env=env,
                                   model=model, quota_remaining=quota, allocation=allocation), order
 
@@ -341,12 +342,22 @@ class SessionTests(SessionBase):
         self.session(Executor(), run_id='gate-a-run-3', task='T022')  # another frozen run
         self.session(Executor(), run_id='gate-a-run-4', drift=protocol(kind='development'))
 
-    def test_the_same_run_does_not_restart_a_closed_session_twice_as_a_second_scoring(self):
-        result, _ = self.session(Executor())
+    def test_a_complete_run_takes_no_further_session(self):  # its anchors cannot change a closed verdict
+        self.session(Executor())
         executor = Executor()
-        again, _ = self.session(executor)
-        self.assertEqual([s.anchor for s in executor.calls], [1] * 10 + [2] * 10)  # anchors only: no slot reruns
-        self.assertEqual(again['session'], 2)
+        self.assertEqual(code_of(self, self.session, executor), 'run-complete')
+        self.assertEqual(executor.calls, [])
+
+    def test_ids_carrying_the_key_separator_are_refused(self):
+        self.assertEqual(code_of(self, runner.schedule, protocol(), ['a|b'], SLOTS, POOL, 'development'), 'config-enum')
+        self.assertEqual(code_of(self, runner.schedule, protocol(), ARMS, [('x|y', 1)], POOL, 'development'),
+                         'config-enum')
+        self.assertEqual(code_of(self, runner.schedule, protocol(), ARMS, [('x', 0)], POOL, 'development'),
+                         'config-enum')
+
+    def test_the_order_does_not_depend_on_the_callers_slot_order(self):
+        self.assertEqual(runner.schedule(protocol(), ARMS, SLOTS, POOL, 'development'),
+                         runner.schedule(protocol(), ARMS, list(reversed(SLOTS)), POOL, 'development'))
 
 
 class ResumeTests(SessionBase):
@@ -376,14 +387,59 @@ class ResumeTests(SessionBase):
         self.assertEqual(code_of(self, self.session, Executor()), 'rebaseline-required')
 
     def test_a_held_out_resume_after_a_host_change_is_invalidated_and_spent(self):  # SC-043
-        self.session(Executor(stop_after=15))
+        _, order = self.session(Executor(stop_after=15))
         executor = Executor()
         self.assertEqual(code_of(self, self.session, executor, version='2.1.151 (Claude Code)'), 'resume-host-changed')
         self.assertEqual(executor.calls, [])
         reasons = [e['reason'] for e in self.entries() if e['event'] == 'spent']
         self.assertEqual(reasons, ['scored', 'invalidated'])
-        self.assertEqual(runner.drift_verdict(self.entries(), []), 'invalidated')
+        self.assertEqual(runner.drift_verdict(self.entries(), order), 'invalidated')
         self.assertEqual(code_of(self, self.session, Executor()), 'split-invalidated')
+
+    def test_a_resume_on_another_schedule_is_refused(self):  # REQ-037 e, f: no new prompt is drawn
+        self.session(Executor(stop_after=15))
+        other = runner.schedule(protocol(), ARMS, [('NEW-001', 1)], POOL, 'development')
+        executor = Executor()
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.run_session(self.home, self.store(), protocol(), gate=GATE, slots=other, perform=executor,
+                               host='claude-code', version=VERSION, env=ENV, model=MODEL, quota_remaining=10 ** 6)
+        self.assertEqual(caught.exception.code, 'schedule-mismatch')
+        self.assertEqual(executor.calls, [])
+        self.assertEqual(code_of(self, runner.drift_verdict, self.entries(), other), 'schedule-mismatch')
+
+    def test_an_unpinned_resume_is_refused_without_spending_the_split(self):  # SC-057 before REQ-037 g
+        self.session(Executor(stop_after=15))
+        before = self.entries()
+        for kwargs, code in (({'model': None}, 'model-unpinned'), ({'version': None}, 'host-unpinned')):
+            with self.subTest(code=code):
+                self.assertEqual(code_of(self, self.session, Executor(), **kwargs), code)
+        self.assertEqual(self.entries(), before)
+        self.session(Executor())
+
+    def test_a_rebaseline_cannot_clear_a_held_out_host_change(self):  # REQ-037 g whatever is called first
+        self.session(Executor(stop_after=12, stop='host-changed'))
+        order = runner.schedule(protocol(), ARMS, SLOTS, POOL, 'development')
+        self.assertEqual(code_of(self, runner.rebaseline, self.store(), protocol(), gate=GATE, slots=order,
+                                 perform=Executor(), twin=lambda: 'twin-run-1', host='claude-code', version=VERSION,
+                                 env=ENV, model=MODEL), 'resume-host-changed')
+        self.assertEqual([e['reason'] for e in self.entries() if e['event'] == 'spent'], ['scored', 'invalidated'])
+        self.assertEqual(code_of(self, self.session, Executor()), 'split-invalidated')
+
+    def test_a_rebaseline_does_not_pin_an_unpinned_protocol(self):  # SC-057
+        drift = protocol(kind='development', hostCliVersion=None, model=None)
+        order = runner.schedule(drift, ARMS, SLOTS, POOL, 'development')
+        executor = Executor()
+        self.assertEqual(code_of(self, runner.rebaseline, self.store(), drift, gate=GATE, slots=order, perform=executor,
+                                 twin=lambda: 'twin-run-1', host='claude-code', version=VERSION, env=ENV, model=MODEL),
+                         'host-unpinned')
+        self.assertEqual((executor.calls, self.entries()), ([], []))
+
+    def test_a_rebaseline_needs_a_hold_or_a_change(self):
+        self.session(Executor(stop_after=15))
+        order = runner.schedule(protocol(), ARMS, SLOTS, POOL, 'development')
+        self.assertEqual(code_of(self, runner.rebaseline, self.store(), protocol(), gate=GATE, slots=order,
+                                 perform=Executor(), twin=lambda: 'twin-run-1', host='claude-code', version=VERSION,
+                                 env=ENV, model=MODEL), 'rebaseline-not-needed')
 
     def test_a_reported_model_change_stops_the_session_and_blocks_a_held_out_resume(self):
         executor = Executor(model_from=14)
@@ -400,7 +456,7 @@ class ResumeTests(SessionBase):
         new = '2.1.151 (Claude Code)'
         self.assertEqual(code_of(self, self.session, Executor(), drift=drift, version=new), 'rebaseline-required')
         twin = []
-        record = runner.rebaseline(self.store(), drift, slots=runner.schedule(drift, ARMS, SLOTS, POOL, 'development'),
+        record = runner.rebaseline(self.store(), drift, gate=GATE, slots=runner.schedule(drift, ARMS, SLOTS, POOL, 'development'),
                                    perform=Executor(), twin=lambda: twin.append(1) or 'twin-run-1', host='claude-code',
                                    version=new, env=ENV, model=MODEL)
         self.assertEqual((record['hostCliVersion'], record['twinRunId'], twin), (new, 'twin-run-1', [1]))
@@ -414,7 +470,7 @@ class ResumeTests(SessionBase):
         self.session(Executor(stop_after=15), drift=drift)
         before = self.entries()
         order = runner.schedule(drift, ARMS, SLOTS, POOL, 'development')
-        self.assertEqual(code_of(self, runner.rebaseline, self.store(), drift, slots=order,
+        self.assertEqual(code_of(self, runner.rebaseline, self.store(), drift, gate=GATE, slots=order,
                                  perform=Executor(lambda slot: slot.anchor != 2), twin=lambda: 'twin-run-1',
                                  host='claude-code', version='2.1.151 (Claude Code)', env=ENV, model=MODEL), 'aa-drift')
         self.assertEqual(self.entries(), before)
@@ -423,10 +479,10 @@ class ResumeTests(SessionBase):
         self.session(Executor(stop_after=15))
         self.session(Executor(lambda slot: not slot.anchor))  # between-session drift: hold
         order = runner.schedule(protocol(), ARMS, SLOTS, POOL, 'development')
-        self.assertEqual(code_of(self, runner.rebaseline, self.store(), protocol(), slots=order, perform=Executor(),
+        self.assertEqual(code_of(self, runner.rebaseline, self.store(), protocol(), gate=GATE, slots=order, perform=Executor(),
                                  twin=lambda: 'twin-run-1', host='claude-code', version='2.1.151 (Claude Code)',
                                  env=ENV, model=MODEL), 'resume-host-changed')
-        runner.rebaseline(self.store(), protocol(), slots=order, perform=Executor(), twin=lambda: 'twin-run-1',
+        runner.rebaseline(self.store(), protocol(), gate=GATE, slots=order, perform=Executor(), twin=lambda: 'twin-run-1',
                           host='claude-code', version=VERSION, env=ENV, model=MODEL)
         resumed, _ = self.session(Executor())
         self.assertEqual((resumed['unfilled'], resumed['verdict']), (0, None))
@@ -453,14 +509,21 @@ class StoreTests(SessionBase):
     def test_session_entries_are_validated_exactly(self):
         found = self.store()
         good = {'schema': store.SESSION_SCHEMA, 'runId': 'gate-a-run-1', 'event': 'open', 'session': 1,
-                'hostCliVersion': VERSION, 'model': MODEL}
+                'hostCliVersion': VERSION, 'model': MODEL, 'scheduleSha256': 'd' * 64}
         found.append_session(good)
         for bad in ({**good, 'extra': 1}, {**good, 'session': 0}, {**good, 'session': True}, {**good, 'event': 'x'},
-                    {**good, 'model': ''}, {**good, 'schema': 'x'}):
+                    {**good, 'model': ''}, {**good, 'schema': 'x'}, {**good, 'scheduleSha256': 'x'}):
             with self.subTest(bad=sorted(bad.items(), key=str)):
                 with self.assertRaises(store.StoreError):
                     found.append_session(bad)
         self.assertEqual(found.read_sessions(), [good])
+        slot = {'schema': store.SESSION_SCHEMA, 'runId': 'gate-a-run-1', 'event': 'slot', 'session': 1,
+                'key': 'incumbent|HELD-001|1|0', 'valid': True, 'serverModel': None}
+        found.append_session(slot)
+        for key in ('incumbent|HELD-001|1', 'a|b|c|0', 'a|b|0|0', 'a|b|1|3', 'a|b|x|1|0', '|b|1|0'):
+            with self.subTest(key=key):
+                with self.assertRaises(store.StoreError):
+                    found.append_session({**slot, 'key': key})
 
 
 class RunGuardTests(unittest.TestCase):

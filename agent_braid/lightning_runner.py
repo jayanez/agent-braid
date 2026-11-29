@@ -702,15 +702,20 @@ def model_matches(pin: str, reported) -> bool:
     return isinstance(reported, str) and re.fullmatch(re.escape(pin) + r'(?:-\d{8})?', reported) is not None
 
 
+def check_pinned(drift: DriftProtocol, version: str | None, model: str | None) -> None:
+    """SC-057: the frozen protocol pins a host CLI version and a model, and the run reports both."""
+    if drift.hostCliVersion is None or version is None:
+        raise RunnerError('A real run needs a pinned host CLI version', 'host-unpinned')
+    if drift.model is None or model is None:
+        raise RunnerError('A real run needs a pinned model', 'model-unpinned')
+
+
 def check_pins(drift: DriftProtocol, host: str, version: str | None, env: dict[str, str], model: str | None,
                pin: tuple[str | None, str | None] | None = None) -> None:
     """SC-057 and SC-042: refuse before any rollout an unpinned or auto-updating host, or a host or model other than
     the pinned one. ``pin`` is the effective (version, model) after a development re-baseline."""
+    check_pinned(drift, version, model)
     version_pin, model_pin = pin or (drift.hostCliVersion, drift.model)
-    if version_pin is None:
-        raise RunnerError('A real run needs a pinned host CLI version', 'host-unpinned')
-    if model_pin is None or model is None:
-        raise RunnerError('A real run needs a pinned model', 'model-unpinned')
     if host != drift.host:
         raise RunnerError(f'The frozen protocol pins {drift.host}, not {host}', 'host-pin-mismatch')
     if drift.autoUpdate is not False or not auto_update_off(host, env):
@@ -758,12 +763,15 @@ def schedule(drift: DriftProtocol, arms: list[str], slots: list[tuple[str, int]]
         raise RunnerError('A/A anchors of a frozen-split run are development prompts only', 'anchor-not-development')
     if not arms or len(set(arms)) != len(arms) or len(set(slots)) != len(slots) or len(set(pool)) != len(pool):
         raise RunnerError('Arms, slots and anchor prompts must be unique', 'config-enum')
+    if any('|' in str(name) for name in [*arms, *pool, *(prompt for prompt, _ in slots)]) \
+            or any(type(rep) is not int or rep < 1 for _, rep in slots):
+        raise RunnerError('Arm and prompt ids carry no "|"; repetitions are positive integers', 'config-enum')
     if len(pool) < drift.anchorPrompts:
         raise RunnerError(f'{drift.anchorPrompts} anchor prompts need a pool of at least that size', 'config-range')
     rng = random.Random(drift.seed)
     anchors = rng.sample(sorted(pool), drift.anchorPrompts)
     first = [Slot(arms[0], prompt, 1, 1) for prompt in anchors]
-    blocks = list(slots)
+    blocks = sorted(slots)  # the order depends on the seed only, not on the caller's order
     rng.shuffle(blocks)
     order = []
     for prompt, repetition in blocks:
@@ -807,6 +815,17 @@ class SessionStop(Exception):
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
+
+
+def schedule_sha256(slots: list[Slot]) -> str:
+    """The hash of a session order; every session of a run and its verdict use the first session's schedule."""
+    return hashlib.sha256('\n'.join(slot.key for slot in slots).encode()).hexdigest()
+
+
+def _check_schedule(entries: list[dict], slots: list[Slot]) -> None:
+    recorded = next((e['scheduleSha256'] for e in entries if e['event'] == 'open'), None)
+    if recorded is not None and recorded != schedule_sha256(slots):
+        raise RunnerError('The schedule differs from the one this run started with (REQ-037 e, f)', 'schedule-mismatch')
 
 
 def _ledger(store, event: str, **fields) -> dict:
@@ -867,6 +886,7 @@ def check_unspent(home, run_id: str, gate: dict) -> None:
 def drift_verdict(entries: list[dict], slots: list[Slot]) -> str | None:
     """The drift part of a gate verdict (REQ-038 b-d): `invalidated` for an invalidating event, `held` for an OD-19
     hold not cleared by a re-baseline or an unfilled slot; None leaves the verdict to the gate statistics."""
+    _check_schedule(entries, slots)
     invalid = any(e['event'] == 'spent' and e['reason'] == 'invalidated' or
                   e['event'] == 'close' and e['action'] == 'invalidate' for e in entries)
     if invalid:
@@ -909,8 +929,10 @@ def run_session(home, store, drift: DriftProtocol, *, gate: dict, slots: list[Sl
     if state['invalidated']:
         raise RunnerError('This run is invalidated; its split is spent and is not rescored', 'split-invalidated')
     check_allocation(drift, allocation)
+    _check_schedule(entries, slots)
     if frozen:
         check_unspent(home, store.run_id, gate)
+    check_pinned(drift, version, model)  # a configuration mistake refuses; it never invalidates (SC-057)
     if state['sessions'] and (state['changed'] or (version, model) != state['pin']):
         if frozen:
             _ledger(store, 'spent', protocolSha256=gate['protocolSha256'], task=gate['task'], reason='invalidated')
@@ -921,12 +943,15 @@ def run_session(home, store, drift: DriftProtocol, *, gate: dict, slots: list[Sl
         raise RunnerError('An OD-19 hold is in force: re-baseline first', 'rebaseline-required')
     check_pins(drift, host, version, env, model, pin=state['pin'])
     todo = [s for s in slots if not s.anchor and s.key not in state['filled']]
+    if state['sessions'] and not todo:
+        raise RunnerError('Every slot of this run is filled; another session would only rescore its anchors',
+                          'run-complete')
     runs = {run: [s for s in slots if s.anchor == run] for run in (1, 2)}
     quota_precheck(drift, len(todo) + len(runs[1]) + len(runs[2]), quota_remaining)
     if frozen and not state['scored']:
         _ledger(store, 'spent', protocolSha256=gate['protocolSha256'], task=gate['task'], reason='scored')
     session = state['sessions'] + 1
-    _ledger(store, 'open', session=session, hostCliVersion=version, model=model)
+    _ledger(store, 'open', session=session, hostCliVersion=version, model=model, scheduleSha256=schedule_sha256(slots))
     stop = action = within = between = None
     anchors: dict[int, dict[str, bool]] = {1: {}, 2: {}}
 
@@ -954,16 +979,25 @@ def run_session(home, store, drift: DriftProtocol, *, gate: dict, slots: list[Sl
             'verdict': verdict, 'unfilled': unfilled, 'executionAuthorization': False}
 
 
-def rebaseline(store, drift: DriftProtocol, *, slots: list[Slot], perform, twin, host: str, version: str | None,
+def rebaseline(store, drift: DriftProtocol, *, gate: dict, slots: list[Slot], perform, twin, host: str, version: str | None,
                env: dict[str, str], model: str | None) -> dict:
     """REQ-013 (e): rerun the A/A pair and the twin on the current host. A development re-baseline re-pins the run
     to this host and model; a frozen split re-baselines only on its frozen pins (a change invalidates it instead).
     A re-baseline whose own A/A pair drifts, or that stops, records nothing."""
-    state = _history(store.read_sessions(), drift)
+    entries = store.read_sessions()
+    state = _history(entries, drift)
     if state['invalidated']:
         raise RunnerError('This run is invalidated; its split is spent and is not rescored', 'split-invalidated')
+    _check_schedule(entries, slots)
+    check_pinned(drift, version, model)
+    if drift.kind in FROZEN_KINDS and state['changed']:
+        _ledger(store, 'spent', protocolSha256=gate['protocolSha256'], task=gate['task'], reason='invalidated')
+        raise RunnerError(f'The host or model changed during this {drift.kind} run: the run is invalidated and the '
+                          'split is spent', 'resume-host-changed')
     if drift.kind in FROZEN_KINDS and (version, model) != (drift.hostCliVersion, drift.model):
         raise RunnerError(f'A {drift.kind} run re-baselines only on its frozen host and model', 'resume-host-changed')
+    if not (state['hold'] or state['changed'] or (state['sessions'] and (version, model) != state['pin'])):
+        raise RunnerError('No hold, host change or model change calls for a re-baseline', 'rebaseline-not-needed')
     check_pins(drift, host, version, env, model, pin=(version, model))
     results: dict[int, dict[str, bool]] = {1: {}, 2: {}}
     anchors = []
