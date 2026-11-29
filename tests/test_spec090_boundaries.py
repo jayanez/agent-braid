@@ -76,5 +76,199 @@ class PilotBoundaryTests(unittest.TestCase):
             self.assertFalse([line for line in lines if ' SPEC-090 T020 ' in line])  # no yes before the freeze
 
 
+# --- T021 audit set (REQ-012, REQ-027, REQ-036, REQ-043) -------------------------------------------------------
+from copy import deepcopy  # noqa: E402
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
+from unittest.mock import patch  # noqa: E402
+
+from agent_braid import lightning_selection as selection  # noqa: E402
+from scripts import spec090_build_audit as audit_build  # noqa: E402
+from scripts import spec090_freeze as spec_freeze  # noqa: E402
+
+AUDIT = json.loads((ROOT / audit_build.AUDIT).read_text('utf-8'))
+CORPUS = spec_freeze.load_corpus()
+
+
+class AuditSetTests(unittest.TestCase):
+    def refused(self, code, edit, corpus=None):
+        data = deepcopy(AUDIT)
+        edit(data)
+        with self.assertRaises(pilot.PilotError) as caught:
+            spec_freeze.check_audit(data, corpus=corpus or CORPUS, references=False)
+        self.assertEqual(caught.exception.code, code)
+        return str(caught.exception)
+
+    def test_control_the_committed_audit_set_is_a_fresh_build_and_passes_every_rule(self):
+        self.assertEqual((ROOT / audit_build.AUDIT).read_text('utf-8'), audit_build.render(audit_build.build()))
+        summary = spec_freeze.check_audit(AUDIT, corpus=CORPUS)  # with the real analyzer on every reference
+        self.assertEqual((summary['items'], summary['classes']), (128, audit_build.CLASS_PLAN))  # OD-5
+        self.assertEqual(sum(audit_build.CLASS_PLAN.values()), 128)
+
+    def test_the_corpus_holds_every_earlier_set_the_pilot_and_every_spec090_slice(self):
+        families = {e.family for e in CORPUS.entries}
+        self.assertLessEqual({'SPEC-069', 'v2', 'v3', 'v4', 'SPEC-090'}, families)
+        self.assertIn(pilot.PROMPTS, spec_freeze.slice_files())
+        self.assertNotIn(audit_build.AUDIT, spec_freeze.slice_files())
+        pilot_ids = {c['id'] for c in pilot.load_prompts()['cases']}
+        self.assertEqual(pilot_ids, {e.case_id for e in CORPUS.entries if e.family == 'SPEC-090'})
+
+    def test_size_plan_and_shape_are_enforced(self):
+        self.refused('audit-size', lambda d: d['cases'].pop())
+        self.refused('audit-size', lambda d: d['cases'][0].update({'class': 'overlap-write'}))
+        self.refused('audit-shape', lambda d: d['generator'].update({'classPlan': {}}))
+        self.refused('audit-shape', lambda d: d.update({'split': 'test'}))
+        self.refused('audit-shape', lambda d: d['cases'][3].update({'id': 'AUD-999'}))
+
+    def test_req043_an_item_without_the_product_is_refused(self):
+        def edit(data):
+            case = data['cases'][0]
+            case['prompt'] = case['prompt'].replace('Agent Braid', 'our tool')
+        self.refused('audit-product', edit)
+
+    def test_facts_expectation_and_class_must_agree(self):
+        self.refused('audit-expectation', lambda d: d['cases'][0]['expect']['pairs'][0].update(
+            {'classification': 'conflicting'}))
+        self.refused('audit-facts', lambda d: d['cases'][0].update({'prompt': d['cases'][0]['prompt'] + ' See `LICENSE`.'}))
+        overlap = next(i for i, c in enumerate(AUDIT['cases']) if c['class'] == 'overlap-write')
+        disjoint = next(i for i, c in enumerate(AUDIT['cases']) if c['class'] == 'disjoint-parallel')
+
+        def swap(data):  # the counts stay on the plan; each label now disagrees with its facts
+            data['cases'][overlap]['class'], data['cases'][disjoint]['class'] = 'disjoint-parallel', 'overlap-write'
+        self.refused('audit-class', swap)
+
+    def test_duplicates_within_the_set_are_refused(self):
+        def copy_item(data):
+            data['cases'][1] = {**deepcopy(data['cases'][0]), 'id': data['cases'][1]['id'],
+                                'class': data['cases'][1]['class']}
+        self.refused('audit-duplicate', copy_item)
+
+    def test_leakage_against_the_pilot_earlier_sets_new_slices_and_protected_texts_is_refused(self):
+        pilot_prompt = pilot.load_prompts()['cases'][0]['prompt']
+        message = self.refused('leak-window', lambda d: d['cases'][0].update(
+            {'prompt': d['cases'][0]['prompt'] + ' ' + pilot_prompt.split('.')[0] + '.'}))
+        self.assertIn('SPEC-090 PILOT-01', message)
+        v4 = next(e for e in CORPUS.entries if e.family == 'v4')
+        self.refused('leak-window', lambda d: d['cases'][0].update(
+            {'prompt': d['cases'][0]['prompt'] + ' ' + ' '.join(v4.prompt.split()[:10])}))
+        skill = (ROOT / pilot.SKILL).read_text().split()
+        self.refused('leak-window', lambda d: d['cases'][0].update(
+            {'prompt': d['cases'][0]['prompt'] + ' ' + ' '.join(skill[40:50])}))
+        target = AUDIT['cases'][0]['prompt']  # the first item checked
+        for code, earlier, case_id in (('leak-normalized-text', target.upper(), 'X-1'),
+                                       ('leak-fingerprint', ' '.join(reversed(target.split())), 'X-2'),
+                                       ('leak-fingerprint', 'unrelated words only here', 'AUD-001')):
+            corpus = items.Corpus([*CORPUS.entries, items.Entry('SPEC-090', 'slice.json', case_id, earlier)],
+                                  dict(CORPUS.cue_windows))
+            with self.subTest(code=code, case_id=case_id):
+                self.refused(code, lambda d: None, corpus=corpus)
+
+    def test_a_new_spec090_slice_joins_the_corpus_automatically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in (pilot.PROMPTS, audit_build.AUDIT):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / path, root / path)
+            slice_path = root / pilot.SPEC / 'prompts/split.json'
+            slice_path.write_text(json.dumps({'cases': [{'id': 'GA-001', 'prompt': AUDIT['cases'][0]['prompt']}]}))
+            (root / spec_freeze.FREEZE).write_text('{}')  # a freeze record is not a prompt set
+            self.assertEqual(spec_freeze.slice_files(root), [f'{pilot.SPEC}/prompts/pilot/prompts.json',
+                                                             f'{pilot.SPEC}/prompts/split.json'])
+            extra = [items.Entry('SPEC-090', p, c['id'], c['prompt']) for p in spec_freeze.slice_files(root)
+                     for c in json.loads((root / p).read_text())['cases']]
+            corpus = items.Corpus([*CORPUS.entries, *extra], dict(CORPUS.cue_windows))
+            self.assertIn('GA-001', self.refused('leak-normalized-text', lambda d: None, corpus=corpus))
+
+    def test_req027_the_audit_set_is_disjoint_from_the_pilot_and_feeds_the_selection_guard(self):
+        audit_items = spec_freeze.audit_items(AUDIT)
+        digest = selection.slice_digest(audit_items)
+        audit = selection.freeze_audit(audit_items, size=128, sha256=digest)
+        pilot_items = [selection.Item(c['id'], c['prompt'], items.content_fingerprint(c['prompt']))
+                       for c in pilot.load_prompts()['cases']]
+        selection.check_disjoint_from_audit(audit, pilot=pilot_items)
+        self.assertTrue(audit.guard())
+
+
+class AuditFreezeTests(unittest.TestCase):
+    """The owner-reviewed freeze step and `--check` on a scratch checkout (the repository is never written)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / audit_build.AUDIT).parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / audit_build.AUDIT, self.root / audit_build.AUDIT)
+        self.patches = [patch.object(spec_freeze, 'load_corpus', return_value=CORPUS),
+                        patch.object(pilot, 'check_references', return_value=None)]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.tmp.cleanup()
+
+    def code(self, call, *args, **kwargs):
+        with self.assertRaises(pilot.PilotError) as caught:
+            call(*args, **kwargs)
+        return caught.exception.code
+
+    def test_check_before_and_after_the_freeze(self):
+        self.assertFalse(spec_freeze.check(self.root, on_develop=False)['frozen'])
+        self.assertEqual(self.code(spec_freeze.check, self.root, require_frozen=True, on_develop=False),
+                         'audit-not-frozen')
+        record = spec_freeze.freeze_audit(self.root)
+        entry = record['entries']['audit']
+        self.assertEqual((entry['task'], entry['size']), ('T021', 128))
+        self.assertEqual(entry['sliceDigest'], selection.slice_digest(spec_freeze.audit_items(AUDIT)))
+        self.assertTrue(spec_freeze.check(self.root, require_frozen=True, on_develop=False)['frozen'])
+        self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-already-frozen')
+        self.assertEqual(self.code(spec_freeze.check, self.root), 'pilot-not-on-develop')  # scratch: no develop
+
+    def test_a_changed_audit_file_or_digest_refuses_the_check(self):
+        spec_freeze.freeze_audit(self.root)
+        path = self.root / audit_build.AUDIT
+        original = path.read_bytes()
+        path.write_bytes(original + b'\n')
+        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'audit-hash-mismatch')
+        path.write_bytes(original)
+        record = json.loads((self.root / spec_freeze.FREEZE).read_text())
+        record['entries']['audit']['size'] = 64
+        (self.root / spec_freeze.FREEZE).write_text(json.dumps(record))
+        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'audit-hash-mismatch')
+        record['entries']['audit']['size'] = 128
+        record['entries']['audit']['sliceDigest'] = 'sha256:' + '0' * 64
+        (self.root / spec_freeze.FREEZE).write_text(json.dumps(record))
+        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'audit-not-frozen')
+        (self.root / spec_freeze.FREEZE).write_text('{"schema": "other"}')
+        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'freeze-record-invalid')
+
+    def test_a_freeze_refuses_before_writing_when_the_set_fails(self):
+        data = json.loads((self.root / audit_build.AUDIT).read_text())
+        data['cases'][0]['prompt'] = data['cases'][0]['prompt'].replace('Agent Braid', 'our tool')
+        (self.root / audit_build.AUDIT).write_text(json.dumps(data))
+        self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-product')
+        self.assertFalse((self.root / spec_freeze.FREEZE).exists())
+
+
+class AuditRepositoryTests(unittest.TestCase):
+    def test_req012_the_audit_set_stays_unfrozen_until_the_owner_step(self):
+        record = spec_freeze.load_record(ROOT)
+        if record is None or 'audit' not in record['entries']:
+            self.assertFalse(spec_freeze.check(ROOT, on_develop=False)['frozen'])
+        else:
+            spec_freeze.check(ROOT, require_frozen=True)
+
+    def test_no_other_prompt_set_holds_an_audit_id_or_text(self):
+        ids = {c['id'] for c in AUDIT['cases']}
+        texts = {items.normalized_text(c['prompt']) for c in AUDIT['cases']}
+        for path in prompt_files():
+            if path == ROOT / audit_build.AUDIT:
+                continue
+            data = json.loads(path.read_text('utf-8'))
+            for case in data.get('cases', []) if isinstance(data, dict) else []:
+                if isinstance(case, dict) and isinstance(case.get('prompt'), str):
+                    self.assertNotIn(case.get('id'), ids, path)
+                    self.assertNotIn(items.normalized_text(case['prompt']), texts, path)
+
 if __name__ == '__main__':
     unittest.main()
