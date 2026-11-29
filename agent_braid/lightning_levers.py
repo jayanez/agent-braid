@@ -4,8 +4,9 @@
 A lever arm is a laboratory build of the plugin that differs from the shipped build only in lever flags. This module
 applies the flags to a build output (the directory `scripts/build_native_plugin.py` wrote) and never to the
 repository: the description overlay rewrites the packaged analyze skill of that build, and `alwaysLoad` and server
-instructions are served by the plugin facade only when the build carries the lab manifest this module writes
-(`plugin_mcp.LAB_LEVERS_NAME`). The tool definitions and the canonical skill stay byte-identical (REQ-023, REQ-043).
+instructions go into the build's generic surface-overrides file, which the plugin facade serves without knowing where
+it came from (ADR 0039: the MCP side never names this side, and this module imports no MCP module). The tool
+definitions and the canonical skill stay byte-identical (REQ-023, REQ-043).
 
 OD-10 (T001, 2026-11-29): ADR 0038 is amended before `_meta` or server instructions ship; laboratory builds may
 measure first. `release_problems` and `surface_problems` are the release check: a lab build is never releasable, and a
@@ -22,8 +23,7 @@ from pathlib import Path
 import re
 import stat
 
-from . import plugin_mcp
-from .plugin_package import inventory, verify_package
+from scripts.build_native_plugin import inventory, verify_package
 
 SCHEMA = 'braid-lightning-levers/v0.1'
 LAB_SCHEMA = 'braid-lightning-lab-build/v0.1'
@@ -54,8 +54,12 @@ USE_CASE_FIRST_DESCRIPTION = ('Use when asked whether planned tasks, branches or
                               'interactions, conditions and unknowns.')
 OVERLAY_PATH = 'skills/analyze/SKILL.md'  # the packaged analyze skill inside a build output
 
-# The shipped plugin server instructions (`plugin_mcp.INSTRUCTIONS`); a change needs the OD-10 record (REQ-024).
+# The shipped plugin server instructions (`INSTRUCTIONS` of the plugin facade); a change needs the OD-10 record.
 SHIPPED_INSTRUCTIONS_SHA256 = 'db309ad73a14baa7d065d494dbdc243d2f09a7d13730881d40f0f7bb928715af'
+SHIPPED_INSTRUCTIONS_CHARS = 232
+# The facade's generic surface-overrides file (tests pin these to the facade's own constants).
+SURFACE_OVERRIDES_NAME = 'surface-overrides.json'
+SURFACE_OVERRIDES_SCHEMA = 'agent-braid-plugin-surface-overrides/v1'
 ROOT = Path(__file__).resolve().parents[1]
 ADR_0038 = ROOT / 'docs/adr/0038-analyze-work-request-contract.md'
 # The OD-10 record is an accepted amendment line in ADR 0038, in the form its earlier amendment uses.
@@ -148,30 +152,8 @@ def cap_problems(host: str = 'claude-code') -> list[str]:
     if len(USE_CASE_FIRST_DESCRIPTION) > caps['skillDescriptionChars']:
         problems.append(f'The use-case-first skill description exceeds {caps["skillDescriptionChars"]} characters')
     limit = min(caps['serverInstructionsChars'], caps['legacyServerInstructionsChars'])
-    if len(LabLevers(frozenset({'serverInstructions'})).instructions(plugin_mcp.INSTRUCTIONS)) > limit:
+    if SHIPPED_INSTRUCTIONS_CHARS + 1 + len(LAB_INSTRUCTIONS_SENTENCE) > limit:
         problems.append(f'The lab server instructions exceed {limit} characters')
-    return problems
-
-
-def definition_problems(tools, host: str = 'claude-code') -> list[str]:
-    """REQ-032 / SC-033: the listed analyze-work definition within the D12 cap and the upfront description cap.
-
-    Uses the SPEC-069 D12 approximation of the model-facing bytes (name, description, inputSchema); `_meta` is a
-    host directive and is not forwarded to the model. Build-time only: it imports the repository's scripts.
-    """
-    from scripts import spec069_tool_schemas as generator
-    found = [tool for tool in tools if tool.name == 'analyze-work']
-    if len(found) != 1:
-        return ['analyze-work is not listed exactly once']
-    tool = found[0]
-    problems = []
-    tokens = generator.approximate_tokens({'name': tool.name, 'description': tool.description,
-                                           'inputSchema': tool.input_schema})
-    if tokens > generator.TOKEN_CAP:
-        problems.append(f'analyze-work needs ~{tokens} tokens, over the D12 cap of {generator.TOKEN_CAP}')
-    limit = HOST_CAPS[host]['upfrontToolDescriptionChars']
-    if len(tool.description) > limit:
-        problems.append(f'analyze-work description exceeds the upfront cap of {limit} characters')
     return problems
 
 
@@ -201,23 +183,42 @@ def _build_digest(plugin: Path) -> str:
     return 'sha256:' + _sha256(_canonical(inventory(plugin)))
 
 
+def expected_overrides(arm: Arm) -> dict | None:
+    """The surface-overrides file `arm` puts in its build, or None when the arm changes neither `_meta` nor instructions."""
+    if not arm.levers & {'alwaysLoad', 'serverInstructions'}:
+        return None
+    return {'schema': SURFACE_OVERRIDES_SCHEMA,
+            'toolMeta': {'analyze-work': dict(ALWAYS_LOAD_META)} if 'alwaysLoad' in arm.levers else {},
+            'instructionsSuffix': LAB_INSTRUCTIONS_SENTENCE if 'serverInstructions' in arm.levers else ''}
+
+
+def _provenance(plugin: Path) -> dict:
+    value = json.loads(_read_regular(plugin / 'provenance.json', _PROVENANCE_MAX_BYTES))
+    if not isinstance(value, dict):
+        raise LeverError('provenance.json is not an object')
+    return value
+
+
 def build_arm(plugin_dir, arm: Arm) -> dict:
     """Apply `arm`'s lever flags to a build output in place and return its build record.
 
-    The build must be a clean build of `arm.plugin_commit`. The shipped arm leaves every byte unchanged. Any lever
-    first marks the provenance as a non-releasable laboratory build, then writes the lab manifest and the overlay and
-    regenerates the package inventory, each file replaced atomically; a build interrupted part way stays marked.
+    The build must be an intact, clean build of `arm.plugin_commit`. The shipped arm leaves every byte unchanged. Any
+    lever first marks the provenance as a non-releasable laboratory build, then writes the surface overrides and the
+    overlay and regenerates the package inventory, each file replaced atomically; a build interrupted part way stays
+    marked and fails the release check.
     """
     plugin = Path(plugin_dir).resolve()
     if plugin.is_relative_to(ROOT):
         raise LeverError('Lever arms apply to a build output outside the repository only (REQ-043)')
-    if os.path.lexists(plugin / plugin_mcp.LAB_LEVERS_NAME):
-        raise LeverError('Lever flags were already applied to this build')
     try:
         verify_package(plugin)
+        provenance = _provenance(plugin)
+    except LeverError:
+        raise
     except (OSError, ValueError) as exc:
         raise LeverError('The build output is not intact; rebuild it before applying levers') from exc
-    provenance = json.loads(_read_regular(plugin / 'provenance.json', _PROVENANCE_MAX_BYTES))
+    if 'laboratory' in provenance or os.path.lexists(plugin / SURFACE_OVERRIDES_NAME):
+        raise LeverError('Lever flags were already applied to this build')
     if provenance.get('sourceCommit') != arm.plugin_commit or provenance.get('sourceDirty') is not False:
         raise LeverError('The build is not a clean build of the arm plugin commit (REQ-006)')
     unbuildable = arm.levers - set(BUILDABLE)
@@ -240,34 +241,17 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
         overlaid = _replace_description(original.decode('utf-8')).encode('utf-8')
         record['overlay'] = {'path': OVERLAY_PATH, 'originalSha256': _sha256(original),
                              'overlaySha256': _sha256(overlaid)}
-    laboratory = {'schema': LAB_SCHEMA, 'armDigest': arm.digest, 'levers': record['levers'],
-                  'manifest': plugin_mcp.LAB_LEVERS_NAME, 'releasable': False,
-                  **({'overlay': record['overlay']} if overlaid is not None else {})}
+    laboratory = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': record['levers'],
+                  'releasable': False, **({'overlay': record['overlay']} if overlaid is not None else {})}
     _write_json(plugin / 'provenance.json', dict(provenance, laboratory=laboratory))
-    manifest = {'schema': LAB_SCHEMA, 'laboratory': True, 'arm': arm.record(), 'armDigest': arm.digest,
-                'levers': record['levers'], **({'overlay': record['overlay']} if overlaid is not None else {})}
-    _write_json(plugin / plugin_mcp.LAB_LEVERS_NAME, manifest)
+    overrides = expected_overrides(arm)
+    if overrides is not None:
+        _write_json(plugin / SURFACE_OVERRIDES_NAME, overrides)
     if overlaid is not None:
         _write_atomic(plugin / OVERLAY_PATH, overlaid)
     package = json.loads((plugin / 'package-inventory.json').read_text(encoding='utf-8'))
     _write_json(plugin / 'package-inventory.json', dict(package, files=inventory(plugin)))
     return dict(record, buildDigest=_build_digest(plugin))
-
-
-@dataclass(frozen=True)
-class LabLevers:
-    """The lever flags a laboratory build serves; it wraps the shipped tool listing and instructions."""
-    levers: frozenset
-
-    def wrap_tools(self, tools):
-        if 'alwaysLoad' in self.levers:
-            for tool in tools:
-                if tool.name == 'analyze-work':
-                    tool.meta = dict(ALWAYS_LOAD_META)
-        return tools
-
-    def instructions(self, shipped: str) -> str:
-        return f'{shipped} {LAB_INSTRUCTIONS_SENTENCE}' if 'serverInstructions' in self.levers else shipped
 
 
 def _read_regular(path: Path, limit: int = _MANIFEST_MAX_BYTES) -> bytes:
@@ -277,33 +261,45 @@ def _read_regular(path: Path, limit: int = _MANIFEST_MAX_BYTES) -> bytes:
     return path.read_bytes()
 
 
-def load_lab(plugin_root: Path) -> LabLevers:
-    """The lab flags of a laboratory build; refuses a manifest this module did not write for this build."""
+def verify_build(plugin_dir, arm: Arm) -> dict:
+    """Refuse unless `plugin_dir` is exactly the build `build_arm` makes for `arm`; return its build record.
+
+    A runner calls this before measuring an arm, so a damaged, mixed or mislabelled build never yields rollouts.
+    """
+    plugin = Path(plugin_dir)
     try:
-        manifest = json.loads(_read_regular(plugin_root / plugin_mcp.LAB_LEVERS_NAME))
-        provenance = json.loads(_read_regular(plugin_root / 'provenance.json', _PROVENANCE_MAX_BYTES))
-        if manifest.get('schema') != LAB_SCHEMA or manifest.get('laboratory') is not True:
-            raise LeverError('Unknown lab manifest')
-        flags = manifest['levers']
-        if type(flags) is not list or not set(flags) <= set(BUILDABLE) or flags != _ordered(set(flags)) or not flags:
-            raise LeverError('Lab manifest names levers that are not buildable')
-        stored = manifest['arm']
-        arm = Arm(stored['pluginCommit'], stored['host'], stored['model'], frozenset(flags))
-        if arm.record() != stored or arm.digest != manifest['armDigest']:
-            raise LeverError('Lab manifest does not match its arm digest')
-        if ((provenance.get('laboratory') or {}).get('armDigest') != arm.digest
-                or provenance.get('sourceCommit') != arm.plugin_commit):
+        verify_package(plugin)
+        provenance = _provenance(plugin)
+        if provenance.get('sourceCommit') != arm.plugin_commit or provenance.get('sourceDirty') is not False:
+            raise LeverError('The build is not a clean build of the arm plugin commit')
+        laboratory = provenance.get('laboratory')
+        overrides_path = plugin / SURFACE_OVERRIDES_NAME
+        overrides = (json.loads(_read_regular(overrides_path)) if os.path.lexists(overrides_path) else None)
+        if overrides != expected_overrides(arm):
+            raise LeverError('The surface overrides do not match the arm')
+        record = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': _ordered(arm.levers)}
+        if not arm.levers:
+            if laboratory is not None:
+                raise LeverError('A laboratory build is not the shipped arm')
+            return dict(record, buildDigest=_build_digest(plugin))
+        if (not isinstance(laboratory, dict) or laboratory.get('schema') != LAB_SCHEMA
+                or laboratory.get('arm') != arm.record() or laboratory.get('armDigest') != arm.digest
+                or laboratory.get('releasable') is not False):
             raise LeverError('Build provenance does not mark this laboratory arm')
         if 'descriptionOverlay' in arm.levers:
-            overlay = manifest['overlay']
-            if overlay['path'] != OVERLAY_PATH or _sha256(_read_regular(
-                    plugin_root / OVERLAY_PATH)) != overlay['overlaySha256']:
+            overlay = laboratory.get('overlay') or {}
+            skill = _read_regular(plugin / OVERLAY_PATH, _PROVENANCE_MAX_BYTES)
+            if (overlay.get('path') != OVERLAY_PATH or _sha256(skill) != overlay.get('overlaySha256')
+                    or 'description: ' + USE_CASE_FIRST_DESCRIPTION + '\n' not in skill.decode('utf-8')):
                 raise LeverError('The packaged analyze skill does not carry the recorded overlay')
+            record['overlay'] = overlay
+        elif 'overlay' in laboratory:
+            raise LeverError('Build provenance records an overlay the arm does not enable')
     except LeverError:
         raise
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise LeverError('Unreadable lab manifest') from exc
-    return LabLevers(arm.levers)
+        raise LeverError('The build output is not intact') from exc
+    return dict(record, buildDigest=_build_digest(plugin))
 
 
 def od10_recorded(adr_text: str) -> bool:
@@ -319,7 +315,11 @@ def _od10(adr: Path) -> bool:
 
 
 def surface_problems(tools, instructions: str, adr: Path = ADR_0038) -> list[str]:
-    """REQ-024: a shipped tool `_meta` or a changed server-instruction text needs the OD-10 record."""
+    """REQ-024: a shipped tool `_meta` or a changed server-instruction text needs the OD-10 record.
+
+    `tools` and `instructions` are what the plugin facade serves; the caller lists them (this module imports no MCP
+    module).
+    """
     changes = []
     if _sha256(instructions.encode('utf-8')) != SHIPPED_INSTRUCTIONS_SHA256:
         changes.append('server instructions')
@@ -333,29 +333,22 @@ def release_problems(plugin_dir, adr: Path = ADR_0038) -> list[str]:
     """SC-025: why a build output may not be released; empty for an untouched shipped build."""
     plugin = Path(plugin_dir)
     problems = []
-    flags = set()
-    if os.path.lexists(plugin / plugin_mcp.LAB_LEVERS_NAME):
-        problems.append(f'{plugin_mcp.LAB_LEVERS_NAME} marks a laboratory lever build, which is never releasable '
-                        '(REQ-025)')
-        try:
-            flags |= set(json.loads(_read_regular(plugin / plugin_mcp.LAB_LEVERS_NAME)).get('levers') or ())
-        except (LeverError, OSError, ValueError, AttributeError, TypeError):
-            problems.append(f'{plugin_mcp.LAB_LEVERS_NAME} is unreadable')
     try:
         verify_package(plugin)
     except (OSError, ValueError):
         problems.append('package-inventory.json does not match the build bytes')
     try:
-        laboratory = json.loads(_read_regular(plugin / 'provenance.json', _PROVENANCE_MAX_BYTES)).get('laboratory')
-    except (LeverError, OSError, ValueError, AttributeError):
+        laboratory = _provenance(plugin).get('laboratory')
+    except (LeverError, OSError, ValueError):
         laboratory = None
         problems.append('provenance.json is unreadable')
     if laboratory is not None:
         problems.append('provenance.json marks a laboratory build, which is never releasable (REQ-025)')
-        if isinstance(laboratory, dict) and isinstance(laboratory.get('levers'), list):
-            flags |= set(laboratory['levers'])
-    changed = _ordered(flags & {'alwaysLoad', 'serverInstructions'})
-    if changed and not _od10(adr):
-        problems.append(f'{", ".join(changed)} change `_meta` or server instructions without the OD-10 amendment '
-                        'of ADR 0038 (REQ-024)')
+    overrides_path = plugin / SURFACE_OVERRIDES_NAME
+    if os.path.lexists(overrides_path):
+        problems.append(f'{SURFACE_OVERRIDES_NAME} changes the served surface, which a release never carries '
+                        '(REQ-025)')
+        if not _od10(adr):
+            problems.append(f'{SURFACE_OVERRIDES_NAME} changes `_meta` or server instructions without the OD-10 '
+                            'amendment of ADR 0038 (REQ-024)')
     return problems
