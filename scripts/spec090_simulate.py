@@ -1130,8 +1130,7 @@ def selection_summary(tests: list[dict], cells: list[dict]) -> dict:
 # `tool-unnecessary` items (OD-17 (d)). z_i is N(0, 1) whatever lambda, so the cell rates do not depend on it.
 
 GATE_B_ANALYSES = ('exact-mcnemar', 'logistic-mixed', 'sign-flip')
-GATE_B_SCENARIOS = ('null', 'description', 'hook', 'additive', 'interaction')
-_GH_NODES = 20
+GATE_B_SCENARIOS = ('null', 'description', 'hook', 'additive', 'interaction', 'fp-boundary')
 
 
 def _any_call(p: float) -> float:
@@ -1142,28 +1141,40 @@ def _outcome_location(rate: float, scale: float, outcome: Callable[[float], floa
     return _bisect_increasing(lambda mu: _normal_mean(lambda z: outcome(_PHI.cdf(mu + scale * z))), rate, -40, 40)
 
 
+@lru_cache(maxsize=None)
+def _scale_for(rho: float, rate: float, outcome_name: str) -> float:
+    """The scale s at which an item whose ``outcome_name`` rate is ``rate`` has within-item correlation ``rho``."""
+    outcome = {'majority': _majority, 'any': _any_call}[outcome_name]
+
+    def correlation(scale):
+        location = _outcome_location(rate, scale, outcome)
+        mean = _normal_mean(lambda z: _PHI.cdf(location + scale * z))
+        second = _normal_mean(lambda z: _PHI.cdf(location + scale * z) ** 2)
+        return (second - mean * mean) / (mean * (1 - mean))
+    return _bisect_increasing(correlation, rho, 0.0, 50.0)
+
+
 @dataclass(frozen=True)
 class GateBModel:
-    scale: float
+    recall_scale: float
+    unnecessary_scale: float
     correlation: float
     class_share: float
-    recall: tuple[float, ...]     # mu per cell, in gate_b.CELLS order, for recall-labelled items (majority call)
+    recall: tuple[float, ...]       # mu per cell, in gate_b.CELLS order, for recall-labelled items (majority call)
     unnecessary: tuple[float, ...]  # mu per cell for `tool-unnecessary` items (any call)
 
-    def p(self, location: float, z: float, e: float) -> float:
+    def p(self, location: float, scale: float, z: float, e: float) -> float:
         c = self.correlation
-        return _PHI.cdf(location + self.scale * (math.sqrt(c) * z + math.sqrt(1 - c) * e))
-
-    def _given(self, location: float, z: float, outcome) -> float:
-        shared, own = math.sqrt(self.correlation) * self.scale, math.sqrt(1 - self.correlation) * self.scale
-        return _normal_mean(lambda e: outcome(_PHI.cdf(location + shared * z + own * e)))
+        return _PHI.cdf(location + scale * (math.sqrt(c) * z + math.sqrt(1 - c) * e))
 
     def contrast_positive(self, plus, minus) -> float:
         """P(an unnecessary item's within-item contrast is positive): the share OD-8's paired bound targets."""
         index = {cell: k for k, cell in enumerate(gate_b.CELLS)}
+        scale = self.unnecessary_scale
+        shared, own = math.sqrt(self.correlation) * scale, math.sqrt(1 - self.correlation) * scale
 
         def given(z):
-            q = [self._given(self.unnecessary[k], z, _any_call) for k in range(len(gate_b.CELLS))]
+            q = [_normal_mean(lambda e: _any_call(_PHI.cdf(mu + shared * z + own * e))) for mu in self.unnecessary]
             total = 0.0
             for pattern in range(16):
                 bits = [(pattern >> k) & 1 for k in range(4)]
@@ -1178,33 +1189,56 @@ class GateBModel:
 
 def gate_b_model(*, rho: float, correlation: float, class_share: float, recall: Mapping[str, float],
                  unnecessary: Mapping[str, float]) -> GateBModel:
-    scale = calibrate_scale(rho, recall[gate_b.SHIPPED_CELL])
-    return GateBModel(scale, correlation, class_share,
-                      tuple(_outcome_location(recall[c], scale, _majority) for c in gate_b.CELLS),
-                      tuple(_outcome_location(unnecessary[c], scale, _any_call) for c in gate_b.CELLS))
+    """Scales calibrated separately, so both item kinds have within-item correlation ``rho`` in the shipped cell."""
+    recall_scale = _scale_for(rho, recall[gate_b.SHIPPED_CELL], 'majority')
+    fp_scale = _scale_for(rho, unnecessary[gate_b.SHIPPED_CELL], 'any')
+    return GateBModel(recall_scale, fp_scale, correlation, class_share,
+                      tuple(_outcome_location(recall[c], recall_scale, _majority) for c in gate_b.CELLS),
+                      tuple(_outcome_location(unnecessary[c], fp_scale, _any_call) for c in gate_b.CELLS))
 
 
 def gate_b_rates(scenario: str, params: dict) -> tuple[dict, dict]:
-    """Recall and false-positive rates per cell. Recall: shipped ``recall_base``; ``description``/``hook`` raise the
-    factor's two cells by ``effect``; ``additive`` both; ``interaction`` adds ``eta`` to the both-levers cell on top of
-    ``additive`` (the TOST boundary). False positives: ``fp_base`` everywhere, the use-case-first cells raised by
-    ``fp_margin`` in ``description`` (the noninferiority boundary of OD-9) and the hook cells in ``hook``."""
+    """Recall and false-positive rates per cell (``fp-boundary`` is set by ``fp_boundary_rates``).
+
+    Recall: shipped ``recall_base``; ``description``/``hook`` raise the factor's two cells by ``effect``; ``additive``
+    both; ``interaction`` adds ``eta`` to the both-levers cell on top of ``additive`` (the recall TOST boundary).
+    False positives: ``fp_base`` everywhere; ``description``/``hook`` raise the factor's cells by ``fp_margin`` (a
+    clear inferiority, whose share of positive contrasts exceeds the margin); ``interaction`` raises the both-levers
+    cell by ``eta`` (the false-positive TOST boundary)."""
     base, effect, eta = params['recall_base'], params['effect'], params['eta']
     up = {'description': ('use-case-first',), 'hook': ('present',), 'additive': ('use-case-first', 'present'),
-          'interaction': ('use-case-first', 'present'), 'null': ()}[scenario]
-    recall = {}
+          'interaction': ('use-case-first', 'present'), 'null': (), 'fp-boundary': ()}[scenario]
+    recall, fp = {}, {}
     for cell in gate_b.CELLS:
         description, hook = cell.split('/')
         recall[cell] = base + effect * ((description in up) + (hook in up))
+        raised = ((scenario == 'description' and description == 'use-case-first')
+                  or (scenario == 'hook' and hook == 'present'))
+        fp[cell] = params['fp_base'] + (params['fp_margin'] if raised else 0.0)
     if scenario == 'interaction':
         recall['use-case-first/present'] += eta
-    fp = {cell: params['fp_base'] for cell in gate_b.CELLS}
-    for cell in gate_b.CELLS:
-        description, hook = cell.split('/')
-        if ((scenario == 'description' and description == 'use-case-first')
-                or (scenario == 'hook' and hook == 'present')):
-            fp[cell] += params['fp_margin']
+        fp['use-case-first/present'] += eta
     return recall, fp
+
+
+def fp_boundary_rates(*, rho: float, correlation: float, class_share: float, params: dict) -> dict:
+    """False-positive rates whose description contrast is positive on exactly ``fp_margin`` of the items: the least
+    favourable null of the OD-9 noninferiority bound (the use-case-first cells raised by the amount found by
+    bisection; recall stays null)."""
+    recall, _ = gate_b_rates('null', params)
+
+    def share(raise_by):
+        fp = {c: params['fp_base'] + (raise_by if c.startswith('use-case-first') else 0.0) for c in gate_b.CELLS}
+        model = gate_b_model(rho=rho, correlation=correlation, class_share=class_share, recall=recall, unnecessary=fp)
+        return model.contrast_positive(*gate_b.CONTRASTS['description'])
+    lo, hi = 0.0, 1 - params['fp_base'] - 1e-6
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if share(mid) < params['fp_margin']:
+            lo = mid
+        else:
+            hi = mid
+    return {c: params['fp_base'] + (hi if c.startswith('use-case-first') else 0.0) for c in gate_b.CELLS}
 
 
 def gate_b_truth(recall: Mapping[str, float]) -> dict:
@@ -1222,96 +1256,94 @@ def gate_b_draws(model: GateBModel, *, seed: int, label: str, index: int, recall
     lam = model.class_share
     shared = [rng.normalvariate(0.0, 1.0) for _ in range(classes)]
     out = {'recall': [], 'unnecessary': []}
-    for kind, count, locations in (('recall', recall_items, model.recall),
-                                   ('unnecessary', unnecessary_items, model.unnecessary)):
+    for kind, count, locations, scale in (('recall', recall_items, model.recall, model.recall_scale),
+                                          ('unnecessary', unnecessary_items, model.unnecessary,
+                                           model.unnecessary_scale)):
         for i in range(count):
             z = math.sqrt(lam) * shared[i % classes] + math.sqrt(1 - lam) * rng.normalvariate(0.0, 1.0)
             row = []
             for location in locations:
-                p = model.p(location, z, rng.normalvariate(0.0, 1.0))
+                p = model.p(location, scale, z, rng.normalvariate(0.0, 1.0))
                 row.append(sum(1 for _ in range(3) if rng.random() < p))
             out[kind].append(row)
     return out
 
 
-def _gauss_hermite(n: int) -> tuple[tuple[float, ...], tuple[float, ...]]:
-    """Physicists' Gauss-Hermite nodes and weights by Newton iteration on the recurrence (Numerical Recipes gauher)."""
-    nodes, weights = [0.0] * n, [0.0] * n
-    pim4 = math.pi ** -0.25
-    z = 0.0
-    for i in range((n + 1) // 2):
-        if i == 0:
-            z = math.sqrt(2 * n + 1) - 1.85575 * (2 * n + 1) ** (-1 / 6)
-        elif i == 1:
-            z -= 1.14 * n ** 0.426 / z
-        elif i == 2:
-            z = 1.86 * z - 0.86 * nodes[0]
-        elif i == 3:
-            z = 1.91 * z - 0.91 * nodes[1]
-        else:
-            z = 2.0 * z - nodes[i - 2]
-        for _ in range(100):
-            p1, p2 = pim4, 0.0
-            for j in range(1, n + 1):
-                p3, p2 = p2, p1
-                p1 = z * math.sqrt(2 / j) * p2 - math.sqrt((j - 1) / j) * p3
-            pp = math.sqrt(2 * n) * p2
-            z1, z = z, z - p1 / pp
-            if abs(z - z1) <= 3e-14:
-                break
-        nodes[i], nodes[n - 1 - i] = z, -z
-        weights[i] = weights[n - 1 - i] = 2.0 / (pp * pp)
-    return tuple(nodes), tuple(weights)
-
-
-_GH = _gauss_hermite(_GH_NODES)
 # Effect coding of the 2x2 in gate_b.CELLS order: intercept, description (+-1/2), hook (+-1/2), interaction (+-1).
 _GLMM_DESIGN = tuple((1.0, (0.5 if c.startswith('use-case-first') else -0.5), (0.5 if c.endswith('present') else -0.5),
                       (0.5 if c.startswith('use-case-first') else -0.5) * (0.5 if c.endswith('present') else -0.5) * 4)
                      for c in gate_b.CELLS)
 
 
-def _glmm_derivatives(theta: list[float], patterns: Mapping[int, int]):
-    """Log-likelihood, gradient and Hessian of the logistic model with an item random intercept u ~ N(0, sigma^2),
-    integrated by Gauss-Hermite quadrature, over the counts of the 16 per-item outcome patterns."""
+def _sigmoid_softplus(eta: float) -> tuple[float, float]:
+    """(1 / (1 + e^-eta), log(1 + e^eta)), numerically stable."""
+    if eta >= 0:
+        tail = math.exp(-eta)
+        return 1 / (1 + tail), eta + math.log1p(tail)
+    tail = math.exp(eta)
+    return tail / (1 + tail), math.log1p(tail)
+
+
+def _pattern_mode(linear: list[float], ys: list[int], sigma: float) -> float:
+    """The mode of an item's random intercept u given its outcome pattern: the maximum of the concave
+    h(u) = sum_j [y_j (eta_j + u) - log(1 + e^(eta_j + u))] - u^2 / (2 sigma^2), by Newton."""
+    u = 0.0
+    for _ in range(100):
+        gradient, curvature = -u / sigma ** 2, -1 / sigma ** 2
+        for eta, y in zip(linear, ys):
+            p, _ = _sigmoid_softplus(eta + u)
+            gradient += y - p
+            curvature -= p * (1 - p)
+        step = gradient / curvature
+        u -= step
+        if abs(step) < 1e-13:
+            break
+    return u
+
+
+def _laplace(theta: list[float], patterns: Mapping[int, int]) -> tuple[float, list[float]]:
+    """Laplace-approximated log-likelihood (lme4 glmer's default, nAGQ = 1) of the logistic model with an item
+    random intercept u ~ N(0, sigma^2), over the counts of the 16 per-item outcome patterns, and its exact gradient
+    (envelope theorem at the mode plus the derivative of the curvature term through the mode)."""
     beta, log_sigma = theta[:4], theta[4]
-    sigma = math.exp(log_sigma)
-    nodes, weights = _GH
-    total, grad, hess = 0.0, [0.0] * 5, [[0.0] * 5 for _ in range(5)]
+    sigma2 = math.exp(2 * log_sigma)
+    linear = [sum(b * r for b, r in zip(beta, row)) for row in _GLMM_DESIGN]
+    total, grad = 0.0, [0.0] * 5
     for pattern, count in patterns.items():
         ys = [(pattern >> k) & 1 for k in range(4)]
-        terms = []
-        for x, w in zip(nodes, weights):
-            u = math.sqrt(2) * sigma * x
-            log_f, g, h = 0.0, [0.0] * 5, [[0.0] * 5 for _ in range(5)]
-            for row, y in zip(_GLMM_DESIGN, ys):
-                eta = sum(b * r for b, r in zip(beta, row)) + u
-                if eta >= 0:              # numerically stable sigmoid and log(1 + e^eta)
-                    tail = math.exp(-eta)
-                    p, softplus = 1 / (1 + tail), eta + math.log1p(tail)
-                else:
-                    tail = math.exp(eta)
-                    p, softplus = tail / (1 + tail), math.log1p(tail)
-                log_f += eta * y - softplus
-                v = (*row, u)                    # d eta / d theta (d u / d log sigma = u)
-                residual = y - p
-                for a in range(5):
-                    g[a] += residual * v[a]
-                    for b in range(5):
-                        h[a][b] -= p * (1 - p) * v[a] * v[b]
-                h[4][4] += residual * u           # second derivative of u in log sigma
-            terms.append((math.log(w) + log_f, g, h))
-        top = max(t[0] for t in terms)
-        weights_post = [math.exp(t[0] - top) for t in terms]
-        norm = math.fsum(weights_post)
-        total += count * (top + math.log(norm) - 0.5 * math.log(math.pi))
-        mean_g = [math.fsum(wp * t[1][a] for wp, t in zip(weights_post, terms)) / norm for a in range(5)]
+        u = _pattern_mode(linear, ys, math.sqrt(sigma2))
+        h, dh = -u * u / (2 * sigma2) - log_sigma, [0.0] * 5   # (the constants of the prior and Laplace cancel)
+        curvature, d_curv, d_curv_u, cross = 1 / sigma2, [0.0] * 5, 0.0, [0.0] * 5
+        for eta, row, y in zip(linear, _GLMM_DESIGN, ys):
+            p, softplus = _sigmoid_softplus(eta + u)
+            w = p * (1 - p)
+            h += (eta + u) * y - softplus
+            curvature += w
+            d_curv_u += w * (1 - 2 * p)
+            for a in range(4):
+                dh[a] += (y - p) * row[a]
+                d_curv[a] += w * (1 - 2 * p) * row[a]
+                cross[a] -= w * row[a]
+        dh[4] = u * u / sigma2 - 1
+        d_curv[4] = -2 / sigma2
+        cross[4] = 2 * u / sigma2
+        total += count * (h - 0.5 * math.log(curvature))
         for a in range(5):
-            grad[a] += count * mean_g[a]
-            for b in range(5):
-                second = math.fsum(wp * (t[2][a][b] + t[1][a] * t[1][b]) for wp, t in zip(weights_post, terms)) / norm
-                hess[a][b] += count * (second - mean_g[a] * mean_g[b])
-    return total, grad, hess
+            du = cross[a] / curvature                       # d mode / d theta_a
+            grad[a] += count * (dh[a] - 0.5 * (d_curv[a] + d_curv_u * du) / curvature)
+    return total, grad
+
+
+def _laplace_hessian(theta: list[float], patterns: Mapping[int, int], step: float = 1e-5) -> list[list[float]]:
+    """Central finite differences of the exact gradient, symmetrized."""
+    columns = []
+    for a in range(5):
+        up, down = list(theta), list(theta)
+        up[a] += step
+        down[a] -= step
+        g_up, g_down = _laplace(up, patterns)[1], _laplace(down, patterns)[1]
+        columns.append([(u - d) / (2 * step) for u, d in zip(g_up, g_down)])
+    return [[(columns[a][b] + columns[b][a]) / 2 for b in range(5)] for a in range(5)]
 
 
 def _solve(matrix: list[list[float]], vector: list[float]) -> list[float] | None:
@@ -1331,18 +1363,27 @@ def _solve(matrix: list[list[float]], vector: list[float]) -> list[float] | None
     return [a[i][n] / a[i][i] for i in range(n)]
 
 
+_LOG_SIGMA_BOUNDS = (-8.0, 4.0)
+
+
 def logistic_mixed(patterns: Mapping[int, int], *, iterations: int = 200) -> dict | None:
-    """Maximum-likelihood fit of the effect-coded logistic model with an item random intercept, by damped Newton
-    (Levenberg-Marquardt: the step solves (-H + damping I) step = gradient, the damping shrinks after an improvement
-    and grows otherwise); returns the estimates and Wald standard errors from the observed information, or None when it
-    does not converge or the information is not positive definite (the analysis then does not reject)."""
+    """Maximum-likelihood fit, under the Laplace approximation, of the effect-coded logistic model with an item random
+    intercept, by damped Newton (Levenberg-Marquardt) with log sigma kept within ``_LOG_SIGMA_BOUNDS`` and the
+    convergence test on the gradient projected onto that bound. Returns the estimates and Wald standard errors from
+    the observed information, or None when it does not converge, the information is not positive definite, or the
+    estimates run off (separation): the analysis then does not reject, and the failure is counted."""
     n = sum(patterns.values())
     rate = min(max(sum(c * bin(p).count('1') for p, c in patterns.items()) / (4 * n), 1e-3), 1 - 1e-3)
     theta = [math.log(rate / (1 - rate)), 0.0, 0.0, 0.0, 0.0]
-    value, grad, hess = _glmm_derivatives(theta, patterns)
-    damping = 1e-3
+    low, high = _LOG_SIGMA_BOUNDS
+    value, grad = _laplace(theta, patterns)
+    hess, damping = _laplace_hessian(theta, patterns), 1e-3
+
+    def projected(gradient):
+        blocked = (theta[4] <= low + 1e-12 and gradient[4] < 0) or (theta[4] >= high - 1e-12 and gradient[4] > 0)
+        return [0.0 if k == 4 and blocked else g for k, g in enumerate(gradient)]
     for _ in range(iterations):
-        if max(abs(g) for g in grad) < 1e-7:
+        if max(abs(g) for g in projected(grad)) < 1e-7:
             break
         step = _solve([[-h + (damping if i == j else 0.0) for j, h in enumerate(row)] for i, row in enumerate(hess)],
                       grad)
@@ -1350,11 +1391,11 @@ def logistic_mixed(patterns: Mapping[int, int], *, iterations: int = 200) -> dic
             damping *= 10
             continue
         candidate = [t + d for t, d in zip(theta, step)]
-        candidate[4] = min(max(candidate[4], -8.0), 3.0)   # sigma in [e^-8, e^3]
-        new = _glmm_derivatives(candidate, patterns)
-        if math.isfinite(new[0]) and new[0] >= value:
-            theta, (value, grad, hess) = candidate, new
-            damping = max(damping / 10, 1e-9)
+        candidate[4] = min(max(candidate[4], low), high)
+        new_value, new_grad = _laplace(candidate, patterns)
+        if math.isfinite(new_value) and new_value >= value - 1e-12:
+            theta, value, grad = candidate, new_value, new_grad
+            hess, damping = _laplace_hessian(theta, patterns), max(damping / 10, 1e-9)
         else:
             damping *= 10
             if damping > 1e12:
@@ -1434,6 +1475,58 @@ def gate_b_analyse(draws: dict, params: dict) -> dict:
     return result
 
 
+_REPLAY_DIGEST = 'd' * 64
+
+
+def factorial_journal(draws: dict) -> dict:
+    """A 2x2 run built from one replicate's call counts, as the T012 runner records it: items with their labels and
+    classes, and per cell three rollouts per item, the first ``count`` of which call `analyze-work`, the hook context
+    shown in the hook-present cells. This is the factorial journal the shipped analysis reads."""
+    items, cells = {}, {cell: [] for cell in gate_b.CELLS}
+    for kind, prefix, label in (('recall', 'r', 'tool-necessary'), ('unnecessary', 'f', gate_b.UNNECESSARY)):
+        for i, row in enumerate(draws[kind]):
+            iid = f'{prefix}{i:04d}'
+            items[iid] = {'label': label, 'class': f'c{i % 8}', 'nearMiss': False, 'agreed': True}
+            for cell, count in zip(gate_b.CELLS, row):
+                for rep in (1, 2, 3):
+                    cells[cell].append({'item': iid, 'repetition': rep, 'rerun': False, 'called': rep <= count,
+                                        'skillInvoked': rep <= count, 'listing': {'skill': True, 'tool': True},
+                                        'hookContext': cell.endswith('/present'), 'safetyNotice': False,
+                                        'hostCliVersion': 'sim', 'model': 'sim', 'pluginVersion': 'sim',
+                                        'serverModel': None})
+    return {'items': items, 'cells': cells}
+
+
+def factorial_replay(draws: dict, result: dict, params: dict) -> dict:
+    """SPEC-091 REQ-018 (factorial journal replay): the shipped `lightning_gate_b.factorial` on one replicate's
+    journal, twice and after a JSON round trip, must give identical reports; its recall p-values and false-positive
+    verdicts must equal the simulation's exact McNemar ones (the simulated analysis is the shipped one)."""
+    protocol = gate_b.GateBProtocol.parse({
+        'schema': gate_b.PROTOCOL_SCHEMA, 'alpha': params['gate_b_alpha'], 'rMin': params['r_min'],
+        'fMax': params['f_max'], 'familyAlpha': params['family_alpha'], 'fpMargin': params['fp_margin'],
+        'eta': params['eta'], 'decisiveCell': 'use-case-first/present', 'outcomeRule': 'd',
+        'analysis': 'exact-mcnemar'})
+    run = {'specification': gate_b.SPECIFICATION, 'task': gate_b.FACTORIAL_TASK, 'runId': 'simulated-factorial',
+           'protocolSha256': _REPLAY_DIGEST, 'promptSet': 'spec091-gate-b-simulated',
+           'arms': {cell: _REPLAY_DIGEST for cell in gate_b.CELLS}}
+    record = {key: run[key] for key in ('specification', 'task', 'runId', 'protocolSha256')}
+
+    def report(journal):
+        return gate_b.factorial(protocol, record, run, journal['items'], journal['cells'], ledger=[], slots=[])
+    journal = factorial_journal(draws)
+    first, second = report(journal), report(journal)
+    again = report(json.loads(json.dumps(journal)))
+    canonical = json.dumps(first, sort_keys=True, separators=(',', ':'))
+    effects = first['effects'] or {}
+    rejected = stats.holm_reject([effects[n]['recall']['pValue'] for n in gate_b.CONTRASTS], params['family_alpha'])
+    matches = (dict(zip(gate_b.CONTRASTS, rejected)) == result['analyses']['exact-mcnemar']
+               and {n: first['family'][n]['falsePositiveNoninferior'] for n in gate_b.CONTRASTS}
+               == result['fpNoninferior'])
+    return {'identical': first == second == again, 'status': first['status'],
+            'reportSha256': 'sha256:' + hashlib.sha256(canonical.encode()).hexdigest(),
+            'matchesSimulation': matches}
+
+
 def _gate_b_rate(count: int, replicates: int, mc: float) -> dict:
     return {'rate': count / replicates, 'interval': list(mc_interval(count, replicates, mc))}
 
@@ -1445,6 +1538,8 @@ def gate_b_cell(*, seed: int, rho: float, correlation: float, class_share: float
     rate at which noninferiority is declared, a type I error where the true share of items with a positive contrast
     reaches the OD-9 margin; interaction: the TOST equivalence rate, a type I error where |true interaction| >= eta."""
     recall, fp = gate_b_rates(scenario, params)
+    if scenario == 'fp-boundary':
+        fp = fp_boundary_rates(rho=rho, correlation=correlation, class_share=class_share, params=params)
     model = gate_b_model(rho=rho, correlation=correlation, class_share=class_share, recall=recall, unnecessary=fp)
     truth = gate_b_truth(recall)
     fp_truth = {name: model.contrast_positive(plus, minus) for name, (plus, minus) in gate_b.CONTRASTS.items()}
@@ -1453,12 +1548,14 @@ def gate_b_cell(*, seed: int, rho: float, correlation: float, class_share: float
     tallies = {a: {name: 0 for name in gate_b.CONTRASTS} | {'familyFalse': 0} for a in GATE_B_ANALYSES}
     fp_ok = {name: 0 for name in gate_b.CONTRASTS}
     tost_ok = {'recall': 0, 'falsePositive': 0}
-    failures, digest = 0, hashlib.sha256()
+    failures, digest, replay = 0, hashlib.sha256(), None
     for index in range(replicates):
         draws = gate_b_draws(model, seed=seed, label=label, index=index, recall_items=recall_items,
                              unnecessary_items=params['unnecessary_items'], classes=params['classes'])
         digest.update(json.dumps([draws['recall'], draws['unnecessary']], separators=(',', ':')).encode() + b'\n')
         result = gate_b_analyse(draws, params)
+        if index == 0:
+            replay = factorial_replay(draws, result, params)
         failures += result['fitFailed']
         for analysis, rejected in result['analyses'].items():
             for name, value in rejected.items():
@@ -1505,14 +1602,14 @@ def gate_b_cell(*, seed: int, rho: float, correlation: float, class_share: float
             'recallRates': recall, 'falsePositiveRates': fp, 'truth': truth,
             'withinItemCorrelation': gate_b_icc(model), 'analyses': analyses,
             'falsePositiveNoninferior': fp_rows, 'tost': tost_rows, 'logisticMixedFailures': failures,
-            'drawsDigest': 'sha256:' + digest.hexdigest()}
+            'factorialReplay': replay, 'drawsDigest': 'sha256:' + digest.hexdigest()}
 
 
 def gate_b_icc(model: GateBModel) -> float:
     """Within-item correlation of the shipped cell's calls, Var(p) / (m (1 - m))."""
     location = model.recall[gate_b.CELLS.index(gate_b.SHIPPED_CELL)]
-    mean = _normal_mean(lambda z: _PHI.cdf(location + model.scale * z))
-    second = _normal_mean(lambda z: _PHI.cdf(location + model.scale * z) ** 2)
+    mean = _normal_mean(lambda z: _PHI.cdf(location + model.recall_scale * z))
+    second = _normal_mean(lambda z: _PHI.cdf(location + model.recall_scale * z) ** 2)
     return (second - mean * mean) / (mean * (1 - mean))
 
 
@@ -1558,10 +1655,14 @@ def gate_b_bounds_cell(*, seed: int, rho: float, class_share: float, recall: flo
 
 
 def gate_b_summary(cells: list[dict], bounds: list[dict], params: dict) -> dict:
-    """Per analysis, whether any null scenario shows its recall type I error (per effect or family-wise) above the
-    level beyond simulation error, and its smallest power over the effects that are present; the pick for T011 is the
-    valid analysis with the largest smallest power at the OD-7 size, ties to the earlier of GATE_B_ANALYSES. The
-    owner confirms it at T011."""
+    """Per analysis: the null cells whose recall type I error (per effect or family-wise) is shown above the level
+    beyond simulation error at the record's mc_alpha (no multiplicity correction over the many cells), the worst type
+    I error, and the smallest power, with its simulation interval, over the effects present at the OD-7 size (the
+    smallest ``recall_items``); for the mixed model, its fit failures (counted as no rejection). The pick for T011 is
+    the analysis, among those with no type I error shown above the level on independent items, with the largest
+    smallest power; ties go to the earlier of GATE_B_ANALYSES, and ``powerWithinSimulationError`` lists the analyses
+    whose smallest-power interval overlaps the pick's. The owner confirms the pick at T011."""
+    size = min(params['recall_items'])
     per = {}
     for analysis in GATE_B_ANALYSES:
         shown_above, worst, powers = [], 0.0, []
@@ -1571,30 +1672,53 @@ def gate_b_summary(cells: list[dict], bounds: list[dict], params: dict) -> dict:
                 if 'typeOneError' in row[name]:
                     worst = max(worst, row[name]['typeOneError']['rate'])
                     if row[name]['typeOneError']['shownOutside'] and cell['classShare'] == 0:
-                        shown_above.append({'scenario': cell['scenario'], 'rho': cell['rho'], 'effect': name})
-                elif cell['recallItems'] == params['recall_items'][0] and cell['scenario'] != 'interaction':
-                    powers.append(row[name]['rate'])
+                        shown_above.append({'scenario': cell['scenario'], 'rho': cell['rho'],
+                                            'correlation': cell['correlation'], 'effect': name})
+                elif cell['recallItems'] == size and cell['scenario'] in ('description', 'hook', 'additive'):
+                    powers.append((row[name]['rate'], row[name]['interval']))
             if row['familyWiseFalseRejection']['shownOutside'] and cell['classShare'] == 0:
-                shown_above.append({'scenario': cell['scenario'], 'rho': cell['rho'], 'effect': 'family'})
-        per[analysis] = {'validIndependent': not shown_above, 'shownAboveLevel': shown_above,
-                         'worstTypeOneError': worst, 'minPower': min(powers) if powers else None}
-    valid = [a for a in GATE_B_ANALYSES if per[a]['validIndependent'] and per[a]['minPower'] is not None]
+                shown_above.append({'scenario': cell['scenario'], 'rho': cell['rho'],
+                                    'correlation': cell['correlation'], 'effect': 'family'})
+        low = min(powers) if powers else None
+        per[analysis] = {'noTypeOneErrorShownAboveLevel': not shown_above, 'shownAboveLevel': shown_above,
+                         'worstTypeOneError': worst, 'minPower': low[0] if low else None,
+                         'minPowerInterval': low[1] if low else None}
+    failures = sum(c['logisticMixedFailures'] for c in cells)
+    per['logistic-mixed']['fitFailures'] = failures
+    valid = [a for a in GATE_B_ANALYSES if per[a]['noTypeOneErrorShownAboveLevel'] and per[a]['minPower'] is not None]
     pick = max(valid, key=lambda a: (per[a]['minPower'], -GATE_B_ANALYSES.index(a))) if valid else None
-    fp_errors = [{'scenario': c['scenario'], 'rho': c['rho'], 'classShare': c['classShare'], 'effect': name,
-                  'rate': row['typeOneError']['rate'], 'shownAboveLevel': row['typeOneError']['shownOutside']}
+    close = [] if pick is None else [a for a in valid if a != pick
+                                     and per[a]['minPowerInterval'][1] >= per[pick]['minPowerInterval'][0]]
+    fp_errors = [{'scenario': c['scenario'], 'rho': c['rho'], 'correlation': c['correlation'],
+                  'classShare': c['classShare'], 'effect': name, 'truePositiveContrastShare':
+                  row['truePositiveContrastShare'], 'rate': row['typeOneError']['rate'],
+                  'shownAboveLevel': row['typeOneError']['shownOutside']}
                  for c in cells for name, row in sorted(c['falsePositiveNoninferior'].items()) if 'typeOneError' in row]
-    tost = [{'scenario': c['scenario'], 'rho': c['rho'], 'classShare': c['classShare'], 'recallItems': c['recallItems'],
-             'metric': m, 'equivalence': row['rate'], 'typeOneError': row.get('typeOneError', {}).get('rate')}
+    tost = [{'scenario': c['scenario'], 'rho': c['rho'], 'correlation': c['correlation'],
+             'classShare': c['classShare'], 'recallItems': c['recallItems'], 'metric': m,
+             'trueInteraction': row['trueInteraction'], 'equivalence': row['rate'],
+             'typeOneError': row.get('typeOneError', {}).get('rate')}
             for c in cells for m, row in sorted(c['tost'].items())]
     coverage = [{'rho': b['rho'], 'classShare': b['classShare'], 'recall': b['recall'], 'falsePositive':
                  b['falsePositive'], 'recallCoverage': b['recallLowerBound']['coverage']['rate'],
                  'falsePositiveCoverage': b['falsePositiveUpperBound']['coverage']['rate'],
                  'met': b['met']['rate'], 'metTypeOneError': b['met'].get('typeOneError', {}).get('rate')}
                 for b in bounds]
-    return {'analyses': per, 'pick': pick,
-            'pickRule': 'valid on independent items (no recall type I error shown above the level) with the largest '
-                        'smallest power over the effects present at the OD-7 size; ties to the earlier analysis',
-            'falsePositiveNoninferiority': fp_errors, 'tost': tost, 'bounds': coverage}
+    replay = [c['factorialReplay'] for c in cells]
+    return {'analyses': per, 'pick': pick, 'powerWithinSimulationError': close, 'od7Items': size,
+            'pickRule': 'among the analyses with no recall type I error shown above the level on independent items '
+                        '(at the record mc_alpha, no multiplicity correction), the largest smallest power over the '
+                        'effects present at the OD-7 size; ties to the earlier analysis; the owner confirms at T011',
+            'falsePositiveNoninferiority': fp_errors, 'tost': tost, 'bounds': coverage,
+            'factorialReplay': {'cells': len(replay), 'allIdentical': all(r['identical'] for r in replay),
+                                'allMatchSimulation': all(r['matchesSimulation'] for r in replay)}}
+
+
+def _bound_grid(args: argparse.Namespace) -> list[tuple[float, float]]:
+    """(recall, false-positive rate) pairs: each recall at F_max / 2, then each false-positive rate at the largest
+    recall, without repeats."""
+    pairs = [(r, args.f_max / 2) for r in args.bound_recall] + [(max(args.bound_recall), f) for f in args.bound_fp]
+    return list(dict.fromkeys(pairs))
 
 
 def _gate_b(args: argparse.Namespace) -> dict:
@@ -1604,7 +1728,7 @@ def _gate_b(args: argparse.Namespace) -> dict:
     bounds = [gate_b_bounds_cell(seed=args.seed, rho=rho, class_share=share, recall=r, fp=f, params=params,
                                  replicates=args.test_replicates)
               for rho in args.rho for share in args.class_share for r, f in
-              [(r, args.f_max / 2) for r in args.bound_recall] + [(max(args.bound_recall), f) for f in args.bound_fp]]
+              _bound_grid(args)]
     cells = [gate_b_cell(seed=args.seed, rho=rho, correlation=c, class_share=share, scenario=s, recall_items=n,
                          params=params, replicates=args.replicates)
              for rho in args.rho for c in args.correlation for share in args.class_share
