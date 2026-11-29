@@ -636,6 +636,23 @@ class GateAModeTests(unittest.TestCase):
             sim.main(gate_a_argv(alternative=[0.75]))
 
 
+def assert_replays(test, actual, expected, path='cell'):
+    """Exact on structure, strings, integers, booleans and digests; floats to a relative 1e-9, because libm (log,
+    lgamma, exp) may differ in the last bits across platforms while the seeded draws and counts do not."""
+    if isinstance(expected, dict):
+        test.assertEqual(sorted(actual), sorted(expected), path)
+        for key in expected:
+            assert_replays(test, actual[key], expected[key], f'{path}.{key}')
+    elif isinstance(expected, list):
+        test.assertEqual(len(actual), len(expected), path)
+        for i, (a, e) in enumerate(zip(actual, expected)):
+            assert_replays(test, a, e, f'{path}[{i}]')
+    elif isinstance(expected, float) and not isinstance(expected, bool):
+        test.assertTrue(math.isclose(actual, expected, rel_tol=1e-9, abs_tol=1e-12), (path, actual, expected))
+    else:
+        test.assertEqual(actual, expected, path)
+
+
 class GateAEvidenceTests(unittest.TestCase):
     PATH = Path(__file__).resolve().parents[1] / 'specs/090-lightning-evaluation-v2/evidence/sim-gate-a.json'
     PARAMS = PATH.with_name('sim-gate-a-params.json')
@@ -665,7 +682,7 @@ class GateAEvidenceTests(unittest.TestCase):
                 replayed = sim.gate_a_cell(seed=record['seed'], rho=cell['rho'], class_share=cell['classShare'],
                                            truth=cell['truth'], target=cell['target'], params=params,
                                            replicates=params['replicates'])
-                self.assertEqual(replayed, cell)
+                assert_replays(self, replayed, cell)
 
 
 if __name__ == '__main__':
