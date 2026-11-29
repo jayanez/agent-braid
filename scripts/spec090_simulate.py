@@ -1707,15 +1707,18 @@ def gate_b_bounds_cell(*, seed: int, rho: float, class_share: float, recall: flo
 
 
 def gate_b_summary(cells: list[dict], bounds: list[dict], params: dict) -> dict:
-    """Per analysis, over the recall null checks (per effect and family-wise) of the independent-item cells: the
-    pooled type I error (all those checks together), the checks shown above the level beyond simulation error with a
-    Bonferroni correction over their number, the worst type I error of any cell, and the smallest power, with its
-    simulation interval, over the effects present at the OD-7 size (the smallest ``recall_items``); for the mixed
-    model, its fit failures (counted as no rejection). The pick for T011 is the analysis, among those whose pooled
-    type I error is at most the OD-19 alpha and with no check shown above it, with the largest smallest power; ties
-    go to the earlier of GATE_B_ANALYSES, and ``powerWithinSimulationError`` lists the analyses whose smallest-power
-    interval overlaps the pick's. Only the analyses in ``lightning_gate_b.ANALYSES`` can be frozen by a protocol
-    today. The owner confirms the pick at T011."""
+    """Per analysis, over the family-wise recall checks of the independent-item cells with a null effect (one per
+    cell, each at nominal level alpha; in a single-null cell it is that effect's own check, and per-effect checks in
+    a double-null cell sit near alpha / 2 under Holm, so pooling them would dilute a liberal analysis): the pooled
+    family-wise false rejection rate with its simulation interval, the checks shown above the level with a
+    Bonferroni correction over their number, the worst type I error of any cell and effect, and the smallest power,
+    with its simulation interval, over the effects present at the OD-7 size (the smallest ``recall_items``); for the
+    mixed model, its fit failures (counted as no rejection). The pick for T011 is the analysis, among those whose
+    pooled rate is not shown above the OD-19 alpha (its interval at mc_alpha lies not wholly above it) and none of
+    whose checks is, with the largest smallest power; ties go to the earlier of GATE_B_ANALYSES, and
+    ``powerWithinSimulationError`` lists the analyses whose smallest-power interval overlaps the pick's. Only the
+    analyses in ``lightning_gate_b.ANALYSES`` can be frozen by a protocol today. The owner confirms the pick at
+    T011."""
     size, level, mc = min(params['recall_items']), params['family_alpha'], params['mc_alpha']
     per = {}
     for analysis in GATE_B_ANALYSES:
@@ -1724,24 +1727,24 @@ def gate_b_summary(cells: list[dict], bounds: list[dict], params: dict) -> dict:
             row = cell['analyses'][analysis]
             where = {'scenario': cell['scenario'], 'rho': cell['rho'], 'correlation': cell['correlation'],
                      'classShare': cell['classShare'], 'recallItems': cell['recallItems']}
-            for name in list(gate_b.CONTRASTS) + ['family']:
-                if name != 'family' and 'typeOneError' not in row[name]:
-                    if cell['recallItems'] == size and cell['scenario'] in ('description', 'hook', 'additive'):
-                        powers.append((row[name]['rate'], row[name]['interval']))
-                    continue
-                entry = row[name]['typeOneError'] if name != 'family' else row['familyWiseFalseRejection']
-                if name == 'family' and not entry['nullEffects']:
-                    continue
-                worst = max(worst, entry['rate'])
+            for name in gate_b.CONTRASTS:
+                if 'typeOneError' in row[name]:
+                    worst = max(worst, row[name]['typeOneError']['rate'])
+                elif cell['recallItems'] == size and cell['scenario'] in ('description', 'hook', 'additive'):
+                    powers.append((row[name]['rate'], row[name]['interval']))
+            family = row['familyWiseFalseRejection']
+            if family['nullEffects']:
+                worst = max(worst, family['rate'])
                 if cell['classShare'] == 0:
-                    checks.append((where | {'effect': name}, round(entry['rate'] * cell['replicates']),
-                                   cell['replicates']))
+                    checks.append((where | {'nullEffects': family['nullEffects']},
+                                   round(family['rate'] * cell['replicates']), cell['replicates']))
         shown_above = [where for where, count, n in checks
                        if mc_interval(count, n, mc / len(checks))[0] > level]
-        pooled = (sum(c for _, c, _ in checks) / sum(n for _, _, n in checks)) if checks else None
+        hits, draws = sum(c for _, c, _ in checks), sum(n for _, _, n in checks)
+        pooled = [hits / draws, list(mc_interval(hits, draws, mc))] if checks else None
         low = min(powers) if powers else None
-        per[analysis] = {'pooledTypeOneError': pooled, 'independentNullChecks': len(checks),
-                         'pooledWithinLevel': pooled is not None and pooled <= level,
+        per[analysis] = {'pooledFamilyWiseFalseRejection': pooled, 'independentNullChecks': len(checks),
+                         'pooledWithinLevel': pooled is not None and pooled[1][0] <= level,
                          'shownAboveLevel': shown_above, 'worstTypeOneError': worst,
                          'minPower': low[0] if low else None, 'minPowerInterval': low[1] if low else None,
                          'shippedInLightningGateB': analysis in gate_b.ANALYSES}
@@ -1776,9 +1779,10 @@ def gate_b_summary(cells: list[dict], bounds: list[dict], params: dict) -> dict:
                    if abs(gate_b_truth(c['falsePositiveRates'])[name]) <= 1e-12]
     replay = [c['factorialReplay'] for c in cells]
     return {'analyses': per, 'pick': pick, 'powerWithinSimulationError': close, 'od7Items': size,
-            'pickRule': 'among the analyses whose recall type I error pooled over the independent-item null checks '
-                        'is at most the OD-19 alpha and none of whose checks is shown above it (Bonferroni over the '
-                        'checks at the record mc_alpha), the largest smallest power over the effects present at the '
+            'pickRule': 'among the analyses whose family-wise recall false rejection rate, pooled over the '
+                        'independent-item cells with a null effect, is not shown above the OD-19 alpha at the record '
+                        'mc_alpha, and none of whose cells is (Bonferroni over the cells), the largest smallest '
+                        'power over the effects present at the '
                         'OD-7 size; ties to the earlier analysis; an analysis outside lightning_gate_b.ANALYSES needs '
                         'a shipped port before a protocol can freeze it; the owner confirms at T011',
             'falsePositiveNoninferiorAtZeroChange': zero_change,

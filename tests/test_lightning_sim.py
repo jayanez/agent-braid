@@ -1445,31 +1445,44 @@ class GateBSummaryTests(unittest.TestCase):
         return sim.gate_b_summary(cells, [], self.PARAMS)
 
     def test_a_liberal_analysis_is_not_picked_for_its_power(self):
-        """Every null check of the mixed model sits at 0.06, none alone shown above 0.05: the pooled estimate
-        excludes it, although its power is the largest."""
-        nulls = [_summary_cell('null', rates={'exact-mcnemar': (24, 24, 30), 'logistic-mixed': (36, 36, 40),
-                                              'sign-flip': (25, 25, 30)}) for _ in range(6)]
+        """The Holm pattern of a liberal mixed model: per-effect rates near 0.03 in the double-null cells, family-wise
+        0.06 in each, none alone shown above 0.05. Pooled over the 12 cells' family-wise checks it is, and the
+        analysis is excluded although its power is the largest; the nominal ones are kept."""
+        nulls = [_summary_cell('null', rates={'exact-mcnemar': (15, 15, 29), 'logistic-mixed': (19, 19, 36),
+                                              'sign-flip': (15, 15, 28)}) for _ in range(12)]
         power = _summary_cell('additive', rates={'exact-mcnemar': (480, 480, 0), 'logistic-mixed': (560, 560, 0),
                                                  'sign-flip': (470, 470, 0)})
         out = self.summary(nulls + [power])
-        self.assertEqual(out['analyses']['logistic-mixed']['shownAboveLevel'], [])
-        self.assertFalse(out['analyses']['logistic-mixed']['pooledWithinLevel'])
+        mixed = out['analyses']['logistic-mixed']
+        self.assertEqual((mixed['shownAboveLevel'], mixed['independentNullChecks']), ([], 12))
+        self.assertFalse(mixed['pooledWithinLevel'])
+        self.assertEqual(mixed['pooledFamilyWiseFalseRejection'][0], 0.06)
+        self.assertTrue(out['analyses']['exact-mcnemar']['pooledWithinLevel'])
         self.assertEqual(out['pick'], 'exact-mcnemar')
         self.assertEqual(out['powerWithinSimulationError'], ['sign-flip'])
 
+    def test_single_null_cells_count_once(self):
+        """In a description or hook cell the family-wise check is the null effect's own check: one entry each."""
+        out = self.summary([_summary_cell('description', rates={a: (400, 20, 20) for a in self.ORDER}),
+                            _summary_cell('hook', rates={a: (20, 400, 20) for a in self.ORDER})])
+        self.assertEqual(out['analyses']['sign-flip']['independentNullChecks'], 2)
+        self.assertEqual(out['analyses']['sign-flip']['pooledFamilyWiseFalseRejection'][0], 40 / 1200)
+
     def test_one_high_check_is_judged_with_bonferroni(self):
-        """A single null check at 0.08 of 600 is above 0.05 at the uncorrected 0.01 but not after Bonferroni over
-        the 39 checks; at 0.1 it is shown above the level either way and excludes the analysis."""
-        rates = {'exact-mcnemar': (20, 20, 35), 'logistic-mixed': (20, 20, 35), 'sign-flip': (20, 20, 35)}
+        """A single family-wise check at 0.08 of 600 is above 0.05 at the uncorrected 0.01 but not after Bonferroni
+        over the 13 cells; at 0.117 it is shown above the level either way and excludes the analysis."""
+        rates = {'exact-mcnemar': (12, 12, 25), 'logistic-mixed': (12, 12, 25), 'sign-flip': (12, 12, 25)}
         nulls = [_summary_cell('null', rates=rates) for _ in range(12)]
         power = _summary_cell('additive', rates={a: (400, 400, 0) for a in self.ORDER})
-        mild = _summary_cell('null', rates=dict(rates, **{'sign-flip': (48, 20, 50)}))
+        mild = _summary_cell('null', rates=dict(rates, **{'sign-flip': (30, 20, 48)}))
         self.assertTrue(sim.mc_interval(48, 600, 0.01)[0] > 0.05)
-        self.assertEqual(self.summary(nulls + [mild, power])['analyses']['sign-flip']['shownAboveLevel'], [])
-        strong = _summary_cell('null', rates=dict(rates, **{'sign-flip': (60, 20, 70)}))
+        out = self.summary(nulls + [mild, power])
+        self.assertEqual(out['analyses']['sign-flip']['shownAboveLevel'], [])
+        self.assertTrue(out['analyses']['sign-flip']['pooledWithinLevel'])
+        strong = _summary_cell('null', rates=dict(rates, **{'sign-flip': (40, 30, 70)}))
         out = self.summary(nulls + [strong, power])
-        self.assertEqual([w['effect'] for w in out['analyses']['sign-flip']['shownAboveLevel']],
-                         ['description', 'family'])
+        self.assertEqual([w['nullEffects'] for w in out['analyses']['sign-flip']['shownAboveLevel']],
+                         [['description', 'hook']])
         self.assertNotIn('sign-flip', [out['pick']] + out['powerWithinSimulationError'])
 
     def test_clustered_cells_and_other_sizes(self):
@@ -1483,7 +1496,7 @@ class GateBSummaryTests(unittest.TestCase):
                                                                  **{'sign-flip': (590, 590, 0)}))]
         out = self.summary(cells)
         self.assertEqual(out['analyses']['exact-mcnemar']['worstTypeOneError'], 95 / 600)   # the clustered family
-        self.assertEqual(out['analyses']['exact-mcnemar']['independentNullChecks'], 3)
+        self.assertEqual(out['analyses']['exact-mcnemar']['independentNullChecks'], 1)
         self.assertEqual(out['pick'], 'exact-mcnemar')
         self.assertEqual(out['powerWithinSimulationError'], ['logistic-mixed', 'sign-flip'])
         self.assertEqual(out['analyses']['sign-flip']['minPower'], 400 / 600)
