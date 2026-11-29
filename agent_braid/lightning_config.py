@@ -29,7 +29,7 @@ FIELDS = {
     'target': {
         'kind': ('enum', ('skill',), 'skill'),
         'path': ('path', None, 'integrations/agent-braid/skills/agent-braid-analyze/SKILL.md'),
-        'lab': ('enum', ('spec069',), 'spec069'),
+        'lab': ('enum', ('spec069', 'spec091-gate-b'), 'spec069'),  # SPEC-091 T003: the gate B laboratory
     },
     'data': {
         'train': ('path', None, 'specs/069-aim-request-authoring/prompts/development.json'),
@@ -191,6 +191,9 @@ def validate(value, *, pending_consent: bool = False) -> dict:
             _check(f'{section}.{key}', kind, argument, value[section][key])
     if value['data']['train'] == value['data']['holdout']:
         raise ConfigError('data.train and data.holdout must differ', 'config-duplicate')
+    if value['target']['lab'] != 'spec069' and (value['rollout']['hosts'] != ['claude-code']
+                                                or value['optimizer']['host'] != 'claude-code'):
+        raise ConfigError(f"The {value['target']['lab']} laboratory runs on claude-code only", 'config-enum')
     _consent(value['traces'], pending_consent)
     canonical = value
     for section, keys in FIELDS.items():
@@ -204,8 +207,28 @@ def to_bytes(value) -> bytes:
     return (json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode()
 
 
-def digest(value, *, pending_consent: bool = False) -> str:
-    return hashlib.sha256(to_bytes(validate(value, pending_consent=pending_consent))).hexdigest()
+def digest(value, *, pending_consent: bool = False, lab_record: bytes | None = None) -> str:
+    """The configuration digest. A laboratory other than `spec069` also binds its profile record (tools and pinned
+    co-installed skills, SPEC-091 REQ-004): ``lab_record`` is `lightning_hosts.lab_profile(lab).canonical_bytes()`,
+    given by a caller that runs that laboratory. A `spec069` digest is unchanged.
+
+    The Lightning runner does not yet pass a laboratory to its host driver and gives no record, so its digest of
+    another laboratory is refused: a run recorded under a gate B digest can never have used the SPEC-069 tools."""
+    canonical = validate(value, pending_consent=pending_consent)
+    data = to_bytes(canonical)
+    lab = canonical['target']['lab']
+    if lab != 'spec069':
+        if lab_record is None:
+            raise ConfigError(f'The Lightning runner does not run the {lab} laboratory yet; use '
+                              'scripts/spec069_native_runs.py --lab', 'lab-runner-unsupported')
+        try:
+            named = json.loads(lab_record).get('name')
+        except (ValueError, AttributeError):
+            named = None
+        if named != lab:
+            raise ConfigError(f'The laboratory record does not describe {lab}', 'lab-record-mismatch')
+        data += lab_record
+    return hashlib.sha256(data).hexdigest()
 
 
 def _pairs(items):

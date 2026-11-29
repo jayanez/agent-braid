@@ -53,6 +53,7 @@ from agent_braid.lightning_hosts import (  # noqa: F401  (re-exported: the drive
     _flatten, _jsonl, attempts_from, guard_leaks, kill_tree, parse_claude, parse_codex, parse_envelope, parse_opencode,
     probe_isolation, process_list, real_config_paths, real_home, run_process, sandbox_profile, sha256_bytes, sha256_file,
     short_name, tool_class as _host_tool_class, utc_now)
+from agent_braid import lightning_hosts as lab_hosts
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_DIR = ROOT / "specs/069-aim-request-authoring"
@@ -231,10 +232,13 @@ def credential_file_info(auth_dir: Path, host: str) -> dict[str, Any]:
 CODEX_HELPERS = frozenset({"codex__list_mcp_resources", "codex__list_mcp_resource_templates"})
 
 
-def tool_class(host: str, call: ToolCall) -> str:
-    """``agent-braid``, ``meta`` or ``denied``: the shared classification plus Codex's resource-listing helpers."""
+def tool_class(host: str, call: ToolCall, lab: lab_hosts.LabProfile | None = None) -> str:
+    """``agent-braid``, ``meta``, ``competitor`` (an OD-5 tool of the gate B laboratory, SPEC-091 T003) or ``denied``:
+    the shared classification plus Codex's resource-listing helpers."""
     if host == "codex" and call.tool in CODEX_HELPERS:
         return "meta"
+    if lab is not None and host == "claude-code" and call.tool in lab.competitors:
+        return "competitor"
     return _host_tool_class(host, call)
 
 
@@ -294,12 +298,80 @@ def version_of(host: HostConfig, env: dict[str, str], cwd: Path, profile: Profil
     return (done.stdout or done.stderr).strip().splitlines()[0] if (done.stdout or done.stderr).strip() else "unknown"
 
 
+def lab_of(args: argparse.Namespace) -> lab_hosts.LabProfile:
+    """The laboratory profile of a run; a namespace without ``lab`` (the Lightning runner's) is the SPEC-069 one."""
+    return lab_hosts.lab_profile(getattr(args, "lab", lab_hosts.SPEC069_LAB))
+
+
+def checkout_specs(root: Path = ROOT) -> list[Path]:
+    """``specs/`` of this checkout and of every worktree of its repository (items, labels and prompt sets)."""
+    found = subprocess.run(["git", "-C", str(root), "worktree", "list", "--porcelain"], capture_output=True, text=True)
+    trees = [Path(line[len("worktree "):]) for line in found.stdout.splitlines() if line.startswith("worktree ")]
+    return sorted({root / "specs", *(tree / "specs" for tree in trees)})
+
+
+def lab_protected(args: argparse.Namespace, protected: list[Path], home: Path | None = None) -> list[Path]:
+    """Read, Grep and Glob reach the filesystem in the gate B laboratory: its sandbox also denies every checkout's
+    ``specs/`` and the home stores of LAB_HOME_DENIED (REQ-022). The SPEC-069 list is returned unchanged."""
+    if lab_of(args).name == lab_hosts.SPEC069_LAB:
+        return protected
+    home = home or real_home()
+    return [*protected, *checkout_specs(), *(home / name for name in lab_hosts.LAB_HOME_DENIED)]
+
+
+def default_output(args: argparse.Namespace, stem: str) -> Path:
+    """The evidence file when --output is not given: SPEC-069's, or SPEC-091's for the gate B laboratory."""
+    fake = "-fake" if args.fake_hosts else ""
+    if lab_of(args).name == lab_hosts.SPEC069_LAB:
+        return SPEC_DIR / "evidence" / f"{stem}-{args.arm}{fake}.json"
+    return ROOT / "specs/091-invocation-gate/evidence" / f"{stem}-gate-b-{args.arm}{fake}.json"
+
+
+def gate_b_preflight(args: argparse.Namespace, environ: dict[str, str], root: Path = ROOT) -> dict[str, Any] | None:
+    """SPEC-091 REQ-021 and REQ-045 before any profile, build or rollout: the gate B laboratory refuses a provider
+    route (the SPEC-090 T008 `parent_gate`), any auth but the subscription OAuth token, which keeps the host
+    configuration disposable, and any host but claude-code; a real run then needs the SPEC-090 T008 run gate
+    (frozen protocol carrying the T007 simulation hash, dated owner yes line) and the owner's approval of the pinned
+    skill list. A fake-host run spends no quota and needs no gate. None for the SPEC-069 laboratory."""
+    lab = lab_of(args)
+    if lab.name == lab_hosts.SPEC069_LAB:
+        return None
+    from agent_braid import lightning_runner as runner
+    runner.parent_gate(environ)
+    runner.env_gate(dict(item.split("=", 1) for item in getattr(args, "extra_env", []) if "=" in item))
+    if args.auth == "key":
+        raise runner.RunnerError(f"The {lab.name} laboratory never uses an API key", "paid-route-refused")
+    if args.auth != "token":
+        raise runner.RunnerError(f"The {lab.name} laboratory runs on the subscription OAuth token only (--auth token), "
+                                 "which keeps the host configuration disposable", "lab-auth-unsupported")
+    if [h for h in args.hosts.split(",") if h] != ["claude-code"]:
+        raise runner.RunnerError(f"The {lab.name} laboratory runs on claude-code only", "lab-host-unsupported")
+    if args.fake_hosts:
+        return {"lab": lab.record(), "approval": lab.approval, "gate": None}
+    if getattr(args, "no_os_sandbox", False) or getattr(args, "real_home", None) is not None:
+        raise runner.RunnerError(f"A real {lab.name} run keeps the OS sandbox and the real home it protects",
+                                 "lab-containment-weakened")
+    if not args.gate_freeze or not args.gate_task:
+        raise runner.RunnerError("A SPEC-091 run names its frozen protocol record and task (--gate-freeze, --gate-task)",
+                                 "protocol-not-frozen")
+    gate = runner.check_run_gate(root, runner.RunGate("SPEC-091", args.gate_task, args.gate_freeze), args.run_id)
+    if lab.approval is None:
+        raise runner.RunnerError(f"The {lab.name} co-installed skill list awaits the owner's approval (OD-5)",
+                                 "lab-unapproved")
+    # A real gated run goes through the runner's drift session (SPEC-090 T012: pins, anchors, stops, resume and a
+    # consumed run id), which does not run laboratories yet; this driver never spends quota on one.
+    raise runner.RunnerError(f"Real {lab.name} runs go through the Lightning runner's drift session, which does not "
+                             f"run laboratories yet (run {gate['runId']} is gated but not started)",
+                             "drift-session-required")
+
+
 def prompt_argv(host: HostConfig, prompt: str, args: argparse.Namespace) -> list[str]:
     binary = str(host.binary)
     if host.name == "claude-code":
+        lab = lab_of(args)  # the SPEC-069 lists unless the gate B laboratory is selected (SPEC-091 T003)
         argv = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose", "--max-turns", str(args.max_turns),
                 "--no-session-persistence", "--plugin-dir", str(args.plugin_root_for["claude-code"]),
-                "--tools", ",".join(CLAUDE_BUILTIN), "--allowedTools", *CLAUDE_ALLOWED, "--disallowedTools", *CLAUDE_DENIED]
+                "--tools", ",".join(lab.builtin), "--allowedTools", *lab.allowed, "--disallowedTools", *lab.denied]
         return argv + (["--model", host.model] if host.model else [])
     if host.name == "codex":
         argv = [binary, "exec", "--json", "--skip-git-repo-check", "-s", "read-only", "-c", 'approval_policy="never"']
@@ -883,6 +955,19 @@ def run_host(host: HostConfig, args: argparse.Namespace, prompt_set: dict, ctx: 
         shutil.copytree(marketplace, source_marketplace, symlinks=True)
         candidate_dir = source_marketplace / "plugins" / PLUGIN_NAME
     plugin_root = install_plugin(host, candidate_dir, env, profile, workspace, protected, sandbox, args)
+    lab = lab_of(args)
+    co_installed = None
+    if lab.skills and host.name == "claude-code":
+        try:
+            co_installed = lab_hosts.install_skills(Path(env["CLAUDE_CONFIG_DIR"]) / "skills", args.co_skills_dir,
+                                                    lab.skills, profile.root)
+        except lab_hosts.LabError as refused:
+            raise SafetyStop(str(refused)) from refused
+        from agent_braid.lightning_runner import RunnerError, env_gate
+        try:
+            env_gate(env)  # the host environment as built, passthrough included (REQ-021)
+        except RunnerError as refused:
+            raise SafetyStop(str(refused)) from refused
     receipt_dir = None
     if args.record_mcp:
         receipt_dir = profile.make("mcp-observations", host.name)
@@ -914,6 +999,10 @@ def run_host(host: HostConfig, args: argparse.Namespace, prompt_set: dict, ctx: 
               "probe": probe, "workspaceRegistered": bool(workspace_id), "runs": runs,
               "allowlist": {"claude-code": CLAUDE_ALLOWED, "codex": ["agent-braid MCP server; read-only sandbox; approval never"],
                             "opencode": [f"deny {', '.join(OPENCODE_DENIED)}; execute screened for network and import use"]}[host.name]}
+    if co_installed is not None:  # SPEC-091 T003: only the gate B laboratory adds these fields
+        result["competitorToolCalls"] = sum(c["class"] == "competitor" for run in runs for c in run["toolCalls"])
+        result["allowlist"] = list(lab.allowed)
+        result["labProfile"] = {"name": lab.name, "sha256": lab.sha256, "coInstalledSkills": co_installed}
     if receipt_dir:
         result["stdioProxy"] = {"enabled": True, "receiptCount": sum(len(run.get("stdioProxy", [])) for run in runs)}
     if args.probe_schema:
@@ -939,7 +1028,7 @@ def _run_prompts(host: HostConfig, args: argparse.Namespace, prompt_set: dict, e
                 # The host failed before the model answered (authentication, quota, network): not a measurement.
                 tail = (stdout.strip().splitlines() or stderr.strip().splitlines() or ["no output"])[-1][:240]
                 raise DeclaredLimit(f"{host.name} failed before the model answered (exit {done.returncode}): {tail}")
-            classes = [(call, tool_class(host.name, call)) for call in transcript.tool_calls]
+            classes = [(call, tool_class(host.name, call, lab_of(args))) for call in transcript.tool_calls]
             denied = [{"tool": call.tool, "outcome": "refused" if call.is_error else "executed"} for call, cls in classes if cls == "denied"]
             attempts = attempts_from(transcript, host.name)
             file = out_dir / host.name / f"{case['id']}-r{repetition}.jsonl"
@@ -1029,6 +1118,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="add a variable to the host environment; a value naming a real configuration path stops the run")
     p.add_argument("--real-home", type=Path, default=None, help="protected home (default: the account home)")
     p.add_argument("--no-os-sandbox", action="store_true", help="engineering probe only; never for measured evidence")
+    p.add_argument("--lab", choices=(lab_hosts.SPEC069_LAB, lab_hosts.GATE_B_LAB), default=lab_hosts.SPEC069_LAB,
+                   help="laboratory profile; spec091-gate-b adds the OD-5 tools and the pinned co-installed skills")
+    p.add_argument("--co-skills-dir", type=Path, help="local copies of the pinned co-installed skills (gate B)")
+    p.add_argument("--gate-freeze", help="checkout-relative SPEC-091 protocol freeze record (gate B real runs)")
+    p.add_argument("--gate-task", help="the SPEC-091 task the owner yes line names (gate B real runs)")
+    p.add_argument("--run-id", help="the run id the owner yes line names (gate B real runs)")
     args = p.parse_args(argv)
     args.plugin_root_for = {}
     if args.probe_schema:
@@ -1047,6 +1142,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         p.error("--auth token applies to claude-code only")
     if (args.auth == "subscription" or ((args.login or args.check_login) and not token_mode)) and not args.auth_profile_dir:
         p.error("--auth subscription, --login and --check-login need --auth-profile-dir (except with --auth token)")
+    if args.lab != lab_hosts.SPEC069_LAB:
+        if args.auth != "token":
+            p.error(f"--lab {args.lab} needs --auth token: the subscription OAuth token keeps the host configuration disposable")
+        if [h for h in args.hosts.split(",") if h] != ["claude-code"]:
+            p.error(f"--lab {args.lab} runs on --hosts claude-code only")
+        if not args.co_skills_dir:
+            p.error(f"--lab {args.lab} needs --co-skills-dir with the pinned co-installed skills")
+        if args.probe_schema or args.record_mcp:
+            p.error(f"--lab {args.lab} cannot be combined with --probe-schema or --record-mcp")
+        if not args.fake_hosts and (args.no_os_sandbox or args.real_home is not None):
+            p.error(f"--lab {args.lab} keeps the OS sandbox and the real home: no --no-os-sandbox or --real-home")
     return args
 
 
@@ -1140,7 +1246,13 @@ def main(argv: list[str] | None = None) -> int:
         return check_login(args)
     from scripts import spec069_fixture_workspace as fixture
     from scripts import spec069_scoring as scoring
+    from agent_braid.lightning_runner import RunnerError
 
+    try:
+        lab_gate = gate_b_preflight(args, dict(os.environ))
+    except (RunnerError, lab_hosts.LabError) as refused:
+        print(json.dumps({"refused": str(refused), "code": refused.code}))
+        return EXIT_SAFETY
     if args.probe_schema:
         prompt_set, prompt_path = probe_prompt_set(), PROBE_AIM_FIXTURE
     else:
@@ -1156,10 +1268,10 @@ def main(argv: list[str] | None = None) -> int:
             passthrough.setdefault(name, os.environ[name])
             secrets.add(os.environ[name])
     home = args.real_home or real_home()
-    protected = real_config_paths(home)
+    protected = lab_protected(args, real_config_paths(home), home)
     sandbox = OsSandbox(protected, enabled=not args.no_os_sandbox)
     stem = "native-probe-schema" if args.probe_schema else "native-runs"
-    out_file = args.output or SPEC_DIR / "evidence" / f"{stem}-{args.arm}{'-fake' if args.fake_hosts else ''}.json"
+    out_file = args.output or default_output(args, stem)
     out_dir = out_file.with_suffix(".transcripts")
     profile = Profile()
     evidence: dict[str, Any] = {"evidenceVersion": 1, "task": "SPEC-069 T013", "label": evidence_label(args.fake_hosts),
@@ -1181,6 +1293,9 @@ def main(argv: list[str] | None = None) -> int:
                                    "expectedFingerprint": {"sha256": expected["sha256"], "bytes": expected["bytes"],
                                                            "canonicalSha256": expected["canonicalSha256"],
                                                            "source": "scripts.spec069_capture_t005_evidence.listed_sizes() on this checkout"}}
+    if lab_gate is not None:
+        evidence.update(task="SPEC-091 T003 gate B laboratory", lab=lab_gate["lab"], labApproval=lab_gate["approval"],
+                        gate=lab_gate["gate"])
     if args.fake_hosts:
         evidence["note"] = "PIPELINE ONLY: fake host executables prove the driver pipeline, not any host or model."
     exit_code = 0

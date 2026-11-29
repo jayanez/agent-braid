@@ -4,7 +4,8 @@
 Extracted unchanged from ``scripts/spec069_native_runs.py``: secrets redaction and scan, the real-path leak
 guard, the macOS OS sandbox and isolation probe, disposable profiles with teardown, process-tree kill, the
 headless transcript parsers and the analyze-work attempt extraction. The only additions are a configurable
-profile prefix and the host-reported credential source (``Transcript.key_source``), which the driver ignores.
+profile prefix and the host-reported credential source (``Transcript.key_source``), which the driver ignores, and the
+laboratory profiles of SPEC-091 T003 at the end of the module.
 """
 
 from __future__ import annotations
@@ -453,3 +454,148 @@ def run_process(argv: list[str], env: dict[str, str], cwd: Path, profile: Profil
     result = subprocess.CompletedProcess(argv, proc.returncode, stdout or "", stderr or "")
     result.timed_out = timed_out  # type: ignore[attr-defined]
     return result
+
+
+# ----------------------------------------------------------------------------
+# Laboratory profiles (SPEC-091 T003: REQ-004, REQ-022)
+# ----------------------------------------------------------------------------
+# `spec069` is the profile above, unchanged. `spec091-gate-b` adds the OD-5 competing tools and co-installs a pinned
+# set of public skills, so gate B measures unprompted invocation beside realistic alternatives; `Bash` and every
+# other tool stay off. The profile record enters `configDigest` (lightning_config.digest).
+
+OD5_TOOLS = ("Read", "Grep", "Glob")  # OD-5 (T001, 2026-11-29); Bash stays off for containment
+SPEC069_LAB, GATE_B_LAB = "spec069", "spec091-gate-b"
+_SUPERPOWERS = ("https://github.com/obra/superpowers", "22f0b463e7a5e579904dd6211a520321035526f7")  # v7.0.2, MIT
+
+
+class LabError(ValueError):
+    """A laboratory profile or skill install refusal with a stable ``code``."""
+
+    def __init__(self, message: str, code: str):
+        super().__init__(f"{code}: {message}")
+        self.code = code
+
+
+@dataclass(frozen=True)
+class PinnedSkill:
+    """A public skill pinned by source repository, commit, path and the sha256 of its file tree (``tree_sha256``)."""
+    name: str
+    source: str
+    commit: str
+    path: str
+    sha256: str
+    competes: str  # why a host might use it instead of analyze-work
+
+
+# Proposed in the T003 PR; pending the owner's approval of the list (OD-5). Digests verified against the upstream
+# commit. Each is a single SKILL.md with no scripts.
+GATE_B_SKILLS = tuple(PinnedSkill(name, *_SUPERPOWERS, f"skills/{name}", sha, why) for name, sha, why in (
+    ("dispatching-parallel-agents", "ee683f5c24609b9e9eab11fa650e0836a10b5482ae85b472a44e0be888c6cb36",
+     "decides whether two or more tasks are independent enough to run in parallel"),
+    ("using-git-worktrees", "871e23db2b900da8ae7558adcb0354af65e48c576848c43ea6dcdc440d380821",
+     "answers concurrent work by isolating it in worktrees instead of checking for conflicts"),
+    ("writing-plans", "6a58469e7fe9159368037165081a6267023921c75f785b35246cf848f8a9b709",
+     "orders the steps of multi-step work and their dependencies"),
+    ("finishing-a-development-branch", "28387215e84a9b30a30799156916f9a751f8cd0ddaca9f7166724d0514a1c3b7",
+     "decides how and when a branch integrates with others"),
+))
+GATE_B_APPROVAL: str | None = None  # "YYYY-MM-DD owner ..." once the owner approves GATE_B_SKILLS; None refuses
+_APPROVAL = re.compile(r"\d{4}-\d{2}-\d{2} \S.*")
+# Home-relative stores that Read, Grep and Glob must not reach in the gate B laboratory, beside real_config_paths:
+# other tools' credentials and the owner's documents (REQ-022).
+LAB_HOME_DENIED = (".config/gh", ".config/gcloud", ".azure", ".kube", ".docker", ".oci", ".terraform.d", ".npmrc",
+                   ".pypirc", ".git-credentials", ".cargo/credentials.toml", ".gem/credentials",
+                   "Library/Application Support/Google", "Library/Mail", "Library/Messages", "Documents", "Desktop",
+                   "Downloads", "Pictures", "Movies")
+
+
+@dataclass(frozen=True)
+class LabProfile:
+    name: str
+    builtin: tuple[str, ...]
+    allowed: tuple[str, ...]
+    denied: tuple[str, ...]
+    skills: tuple[PinnedSkill, ...]
+    approval: str | None
+
+    def record(self) -> dict[str, Any]:
+        """What the laboratory measures with: tools and pinned skills. The owner's approval is not part of it, so
+        approving the list leaves every digest unchanged."""
+        return {"name": self.name, "builtin": list(self.builtin), "allowed": list(self.allowed),
+                "denied": list(self.denied), "skills": [vars(skill) for skill in self.skills]}
+
+    @property
+    def competitors(self) -> tuple[str, ...]:
+        """The OD-5 tools this laboratory adds to the SPEC-069 ones."""
+        return tuple(tool for tool in self.builtin if tool not in CLAUDE_BUILTIN)
+
+    def canonical_bytes(self) -> bytes:
+        return (json.dumps(self.record(), sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+    @property
+    def sha256(self) -> str:
+        return sha256_bytes(self.canonical_bytes())
+
+
+def build_lab(name: str, *, tools: tuple[str, ...], skills: tuple[PinnedSkill, ...], approval: str | None) -> LabProfile:
+    """A Claude Code laboratory that adds ``tools`` to the SPEC-069 lists; any tool outside OD-5 is refused (SC-023)."""
+    outside = [tool for tool in tools if tool not in OD5_TOOLS]
+    if outside or len(set(tools)) != len(tools):
+        raise LabError(f"{name} requests tools outside OD-5 {OD5_TOOLS}: {', '.join(outside) or 'a duplicate'}",
+                       "tool-outside-od5")
+    if approval is not None and (not isinstance(approval, str) or not _APPROVAL.fullmatch(approval)):
+        raise LabError('The owner approval reads "YYYY-MM-DD owner ..."', "lab-approval-invalid")
+    return LabProfile(name, (*CLAUDE_BUILTIN, *tools), (*CLAUDE_ALLOWED, *tools),
+                      tuple(tool for tool in CLAUDE_DENIED if tool not in tools), tuple(skills), approval)
+
+
+def lab_profile(name: str) -> LabProfile:
+    if name == SPEC069_LAB:
+        return LabProfile(name, tuple(CLAUDE_BUILTIN), tuple(CLAUDE_ALLOWED), tuple(CLAUDE_DENIED), (), None)
+    if name == GATE_B_LAB:
+        return build_lab(name, tools=OD5_TOOLS, skills=GATE_B_SKILLS, approval=GATE_B_APPROVAL)
+    raise LabError(f"Unknown laboratory {name!r}", "lab-unknown")
+
+
+def tree_sha256(files: dict[str, bytes]) -> str:
+    """The sha256 of a skill tree: the canonical JSON list of [relative path, sha256 of bytes], sorted by path."""
+    tree = [[path, sha256_bytes(data)] for path, data in sorted(files.items())]
+    return sha256_bytes(json.dumps(tree, separators=(",", ":")).encode())
+
+
+def _read_tree(directory: Path) -> dict[str, bytes] | None:
+    if directory.is_symlink() or not directory.is_dir():
+        return None
+    files = {}
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            return None
+        if path.is_file():
+            files[path.relative_to(directory).as_posix()] = path.read_bytes()
+    return files
+
+
+def install_skills(target: Path, source: Path, skills: tuple[PinnedSkill, ...], profile_root: Path) -> list[dict]:
+    """Copy each pinned skill from ``source/<name>`` into ``target/<name>`` only when its tree matches the pin.
+
+    ``target`` must lie inside the disposable ``profile_root``; every pin is checked before anything is written, so
+    a mismatch leaves no partial install."""
+    root = Path(os.path.realpath(profile_root))
+    resolved = Path(os.path.realpath(target))
+    if resolved == root or root not in resolved.parents:
+        raise LabError("Co-installed skills go only into the disposable profile", "skill-target-outside-profile")
+    trees = {}
+    for skill in skills:
+        files = _read_tree(source / skill.name)
+        if files is None or tree_sha256(files) != skill.sha256:
+            raise LabError(f"The local copy of {skill.name} is missing, linked or differs from its pin "
+                           f"{skill.source}@{skill.commit[:12]} {skill.path}", "skill-pin-mismatch")
+        trees[skill.name] = files
+    installed = []
+    for skill in skills:
+        for relative, data in trees[skill.name].items():
+            path = target / skill.name / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        installed.append({"name": skill.name, "sha256": skill.sha256, "source": skill.source, "commit": skill.commit})
+    return installed
