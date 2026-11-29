@@ -579,6 +579,18 @@ def _read_tree(directory: Path) -> dict[str, bytes] | None:
     return files
 
 
+def verify_skills(source: Path, skills: tuple[PinnedSkill, ...]) -> dict[str, dict[str, bytes]]:
+    """The file trees of the local copies ``source/<name>``, refused unless each one matches its pin."""
+    trees = {}
+    for skill in skills:
+        files = _read_tree(source / skill.name)
+        if files is None or tree_sha256(files) != skill.sha256:
+            raise LabError(f"The local copy of {skill.name} is missing, linked or differs from its pin "
+                           f"{skill.source}@{skill.commit[:12]} {skill.path}", "skill-pin-mismatch")
+        trees[skill.name] = files
+    return trees
+
+
 def install_skills(target: Path, source: Path, skills: tuple[PinnedSkill, ...], profile_root: Path) -> list[dict]:
     """Copy each pinned skill from ``source/<name>`` into ``target/<name>`` only when its tree matches the pin.
 
@@ -588,13 +600,7 @@ def install_skills(target: Path, source: Path, skills: tuple[PinnedSkill, ...], 
     resolved = Path(os.path.realpath(target))
     if resolved == root or root not in resolved.parents:
         raise LabError("Co-installed skills go only into the disposable profile", "skill-target-outside-profile")
-    trees = {}
-    for skill in skills:
-        files = _read_tree(source / skill.name)
-        if files is None or tree_sha256(files) != skill.sha256:
-            raise LabError(f"The local copy of {skill.name} is missing, linked or differs from its pin "
-                           f"{skill.source}@{skill.commit[:12]} {skill.path}", "skill-pin-mismatch")
-        trees[skill.name] = files
+    trees = verify_skills(source, skills)
     installed = []
     for skill in skills:
         for relative, data in trees[skill.name].items():

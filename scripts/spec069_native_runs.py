@@ -359,9 +359,9 @@ def gate_b_preflight(args: argparse.Namespace, environ: dict[str, str], root: Pa
         raise runner.RunnerError(f"The {lab.name} co-installed skill list awaits the owner's approval (OD-5)",
                                  "lab-unapproved")
     # A real gated run goes through the runner's drift session (SPEC-090 T012: pins, anchors, stops, resume and a
-    # consumed run id), which does not run laboratories yet; this driver never spends quota on one.
-    raise runner.RunnerError(f"Real {lab.name} runs go through the Lightning runner's drift session, which does not "
-                             f"run laboratories yet (run {gate['runId']} is gated but not started)",
+    # consumed run id); this driver never spends quota on one.
+    raise runner.RunnerError(f"Real {lab.name} runs go through lightning_runner.run_lab_session(laboratory="
+                             f"'{lab.name}', co_skills_dir=...) (run {gate['runId']} is gated but not started here)",
                              "drift-session-required")
 
 

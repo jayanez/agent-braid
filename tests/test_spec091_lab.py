@@ -193,7 +193,7 @@ class LabTests(unittest.TestCase):
         with self.assertRaises(hosts.LabError):
             hosts.lab_profile('spec091-gate-c')
 
-    def test_runner_never_runs_gate_b_under_spec069_tools(self):  # the runner passes no laboratory to its driver
+    def test_gate_b_digest_needs_its_profile_record(self):  # only run_lab_session gives it (no SPEC-069 tools)
         with self.assertRaises(config.ConfigError) as caught:
             config.digest(gate_b_config())
         self.assertEqual(caught.exception.code, 'lab-runner-unsupported')
