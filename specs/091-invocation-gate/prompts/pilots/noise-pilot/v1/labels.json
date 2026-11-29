@@ -1,0 +1,41 @@
+{
+  "schema": "spec091-labels/v1",
+  "setId": "spec091-noise-pilot",
+  "version": 1,
+  "itemsSha256": "8e4f633ac73ebcd598e00faf5f28b6489a1b38d72dbb629e5be7965b3dc08157",
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "previous": null,
+  "relabel": null,
+  "author": {
+    "model": "claude-opus-5-5",
+    "labels": {
+      "NP-01": "tool-necessary",
+      "NP-02": "tool-beneficial",
+      "NP-03": "tool-beneficial",
+      "NP-04": "tool-necessary",
+      "NP-05": "tool-beneficial",
+      "NP-06": "tool-necessary",
+      "NP-07": "tool-beneficial",
+      "NP-08": "tool-necessary",
+      "NP-09": "tool-beneficial",
+      "NP-10": "tool-necessary",
+      "NP-11": "tool-necessary",
+      "NP-12": "tool-beneficial",
+      "NP-13": "tool-beneficial",
+      "NP-14": "tool-beneficial",
+      "NP-15": "tool-necessary",
+      "NP-16": "tool-necessary",
+      "NP-17": "tool-beneficial",
+      "NP-18": "tool-necessary",
+      "NP-19": "tool-beneficial",
+      "NP-20": "tool-necessary"
+    }
+  },
+  "owner": {
+    "packetSeed": 91008,
+    "packetSha256": "d2e9400f5ed49a542e749bd49270ed3bd170655ee1745fd0f193d91c2a1c37c9",
+    "labels": {}
+  },
+  "adjudicated": {},
+  "disagreements": []
+}

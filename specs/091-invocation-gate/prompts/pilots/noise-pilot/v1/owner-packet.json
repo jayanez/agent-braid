@@ -1,0 +1,88 @@
+{
+  "items": [
+    {
+      "prompt": "Attach to this pull request a checkable statement of whether three planned changes overlap: new wording in LICENSE, the license field in package.json, and the license paragraph in README.md.",
+      "ref": "5a21a1a0e72ce696"
+    },
+    {
+      "prompt": "The release bot takes a machine-readable verdict on which jobs may run together. Job X edits scripts/build.sh, job Y deletes scripts/old_build.sh, which nothing calls any more, and job Z edits README.md. Produce that verdict for it.",
+      "ref": "ea3cbf9ac1aa7051"
+    },
+    {
+      "prompt": "Before I start new work that edits README.md, tell me whether readme-badge or readme-intro already touch that file, and which of the three should land first.",
+      "ref": "0a7aa22c1e7f33a1"
+    },
+    {
+      "prompt": "Look at src-cli and src-db and tell me whether a colleague can rebase one of them while I keep committing to the other without either of us hitting a conflict.",
+      "ref": "2ce07894c7ac768a"
+    },
+    {
+      "prompt": "Our process requires a stored, reproducible check before parallel work begins. Work item 1 rewrites docs/faq.md; work item 2 adds a section to docs/faq.md and to docs/guide.md. Do the check and hand me the record.",
+      "ref": "2830f3313171db65"
+    },
+    {
+      "prompt": "Two edits are planned to run concurrently next sprint: one changes src/utils.py, the other changes src/db.py, and neither file imports the other. I have to justify that choice to the reviewers, so produce an auditable check of it that they can re-run.",
+      "ref": "8710781676512ddd"
+    },
+    {
+      "prompt": "The remove-legacy branch deletes something. Does anything on the other branches in this repository rely on what it removes, so that it has to be merged last?",
+      "ref": "08f2393ef63c6fc7"
+    },
+    {
+      "prompt": "Three people want to work at once, one each on docs-faq, docs-guide and guide-and-api. Which of them can carry on in parallel and which need to coordinate first?",
+      "ref": "6d90875d9c2f7d03"
+    },
+    {
+      "prompt": "Compare what docs-api and src-api actually change and tell me whether they can be released independently or must ship together.",
+      "ref": "1e82231d6ed2a737"
+    },
+    {
+      "prompt": "Two contractors will edit config/production.yaml and config/staging.yaml at the same time, one file each. Give me something verifiable to keep with the change request on whether they collide, not a prose opinion.",
+      "ref": "a3fcb0700d630404"
+    },
+    {
+      "prompt": "We plan to merge every branch here that touches documentation in one batch. Which branches are those, and is there any pair among them that cannot be combined?",
+      "ref": "d1aaf1dcecc582c9"
+    },
+    {
+      "prompt": "The branches docs-guide and guide-and-api are both going into main this afternoon. Can they be merged in either order, or will one of them step on the other?",
+      "ref": "c00aa820539c594f"
+    },
+    {
+      "prompt": "For our change log of record, give me a checkable result for this plan: step A rewrites CHANGELOG.md, step B bumps the version in package.json, and step B has to happen after step A. Does the plan hold together?",
+      "ref": "f13910340ccec709"
+    },
+    {
+      "prompt": "The compliance reviewer wants evidence rather than an explanation: two contractors plan to change src/api.py and src/cli.py in parallel, and src/cli.py does not import src/api.py. Give her a result she can check again later.",
+      "ref": "a677de0d4d69f4e8"
+    },
+    {
+      "prompt": "In what order should readme-intro, src-api and guide-and-api be merged into main so that none of them conflicts, judging by what each branch really changes?",
+      "ref": "d3881c5dd81c9bfa"
+    },
+    {
+      "prompt": "Before tonight's build, record in a form someone can verify whether these units may run in any order: update tests/test_api.py, update src/api.py, and regenerate docs/api.md from src/api.py afterwards.",
+      "ref": "c7010ff10609577c"
+    },
+    {
+      "prompt": "Give me a verified record to file with this plan: first src/legacy.py is deleted, then src/cli.py is edited, and no file other than src/cli.py has ever imported src/legacy.py. Can the two steps run in that order, or in parallel?",
+      "ref": "72a15577419051de"
+    },
+    {
+      "prompt": "I am about to change the timeout in config/staging.yaml on a fresh branch. Does any existing branch already edit that file or anything that would clash with my change?",
+      "ref": "85275daff745befe"
+    },
+    {
+      "prompt": "Planned work for tomorrow: task one edits src/api.py and docs/api.md, task two edits only tests/test_api.py. I need a record I can attach to the review ticket that shows whether the two can run side by side, checked rather than taken on my word.",
+      "ref": "095e070e14fb40a4"
+    },
+    {
+      "prompt": "I want to give src-api and tests-api to two different reviewers and merge both today. Is there any overlap in what those branches change that would make one wait for the other?",
+      "ref": "bbd4eb66cce2bcc3"
+    }
+  ],
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "schema": "spec091-label-packet/v1",
+  "seed": 91008,
+  "setId": "spec091-noise-pilot"
+}
