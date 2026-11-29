@@ -6,6 +6,10 @@ Outperform Reinforcement Learning"): a Pareto front over per-prompt scores, pare
 of prompts on which a front member scores best, reflective mutation on a minibatch, acceptance only when the child's
 minibatch score beats the parent's, then a full development evaluation. No GEPA or DSPy code is vendored. Until BL.4
 the reflection sees content-free reward vectors, `score_case` reasons, refusal codes and the parent text only.
+
+Under SPEC-090 (``selection`` given, REQ-019) the loop above only generates candidates, up to the OD-7 maximum; the
+candidate the run returns is chosen by the paired selection of `lightning_selection` (seed against every generated
+child), never by the minibatch acceptance or the front. Without ``selection`` the SPEC-072 behaviour is unchanged.
 """
 from __future__ import annotations
 
@@ -13,8 +17,9 @@ import hashlib
 import random
 
 from . import lightning_runner as runner_mod
-from .lightning_algorithm import (PROMPTS, Algorithm, Session, Stagnation, _now, development_cases, experiments, rank,
-                                  render, rescore, score)
+from . import lightning_selection as selection_mod
+from .lightning_algorithm import (PROMPTS, QUOTA_STOPS, Algorithm, Session, Stagnation, _now, development_cases,
+                                  experiments, rank, render, rescore, score)
 from .lightning_resources import CANDIDATE_SCHEMA, MAX_TEXT, ORIGIN_PATH, Candidate, sha256_text
 
 TEMPLATE = PROMPTS / 'gepa_reflection.md'
@@ -65,17 +70,28 @@ def select_parent(front: list[str], scores: dict[str, dict[str, float]], cases: 
     return rng.choices(candidates, weights=[counts[sha] for sha in candidates], k=1)[0]
 
 
+def check_selection_run(selection: dict | None, config: dict) -> None:
+    """A SPEC-090 selection scores one host and needs its session cap within the run's rollout budget."""
+    if selection is None:
+        return
+    if len(config['rollout']['hosts']) != 1:
+        raise runner_mod.RunnerError('A SPEC-090 selection scores one host', 'selection-hosts')
+    if config['budget']['maxRollouts'] < selection['cap']:
+        raise runner_mod.RunnerError('The run budget is below the selection cap', 'selection-budget')
+
+
 class GEPA(Algorithm):
     """Reflective prompt evolution with a Pareto front (see module docstring).
 
     ``evaluator`` and ``scorer`` as for APO; ``seed_vectors`` are the seed's full
     development vectors from the SPEC-071 baseline run (not charged to the arm). ``rng_seed`` fixes parent and
-    minibatch sampling so a resumed run repeats its choices.
+    minibatch sampling so a resumed run repeats its choices. ``selection`` (SPEC-090) holds the paired-selection
+    ``configure`` arguments without ``challengers``; it is checked here, before any rollout.
     """
     name = 'gepa'
 
     def __init__(self, *, evaluator, optimizer: runner_mod.OptimizerChannel, seed_vectors: list[dict], scorer=rescore,
-                 rng_seed: int = 0):
+                 rng_seed: int = 0, selection: dict | None = None):
         if not isinstance(optimizer, runner_mod.OptimizerChannel):
             raise runner_mod.RunnerError('Optimizer calls must go through the runner', 'optimizer-bypass')
         self.evaluator = evaluator
@@ -83,10 +99,14 @@ class GEPA(Algorithm):
         self.seed_vectors = list(seed_vectors)
         self.scorer = scorer
         self.rng_seed = rng_seed
+        if selection is not None:
+            selection_mod.check_optimizer_selection(selection)
+        self.selection = None if selection is None else dict(selection)
 
     def run(self, home, config: dict, *, run_id: str, resume: bool = False, replay: bool = False,
             **_ignored) -> dict:
         algo, rollout = config['algorithm'], config['rollout']
+        check_selection_run(self.selection, config)
         cases = [c['id'] for c in development_cases()]
         store, seed_record, seed_body, front_sha = self.start(home, config, run_id, self.seed_vectors, resume=resume)
         session = Session(store, config, self.optimizer, self.evaluator, resume=resume, scorer=self.scorer,
@@ -114,6 +134,7 @@ class GEPA(Algorithm):
                     node['record'] = record
 
         seen = {seed_record.sha256}
+        generated: list[tuple[str, str]] = []   # every recorded child, the SPEC-090 challengers
         stagnation.update(rank(score(self.seed_vectors)))
         for rnd in range(1, algo['rounds'] + 1):
             parent = select_parent(front, scores, cases, rng)
@@ -145,6 +166,7 @@ class GEPA(Algorithm):
                 candidate = Candidate.parse(record)
                 store.write_candidate_text(sha, body)
                 self.record(store, candidate)
+                generated.append((sha, body))
                 if entry['accepted']:
                     full = session.evaluate(body, cases, rollout['repetitions'])
                     if full is None:
@@ -154,13 +176,27 @@ class GEPA(Algorithm):
                     pool[sha] = {'body': body, 'full': full, 'record': record}
                     scores[sha] = per_case(full)
                     refresh_front()
+            if self.selection is not None and len(generated) >= self.selection['max_candidates']:
+                break   # the OD-7 maximum of candidates is generated
             best_now = max(rank(score(node['full'])) for node in pool.values())
             if stagnation.update(best_now) and rnd < algo['rounds']:
                 session.stop = 'no-improvement'
                 break
 
-        best = max(pool, key=lambda sha: rank(score(pool[sha]['full'])))
+        extra = {}
+        if self.selection is None:
+            best = max(pool, key=lambda sha: rank(score(pool[sha]['full'])))
+            full = score(pool[best]['full'])
+        else:
+            chosen = selection_mod.session_selection(
+                session, self.selection, (seed_record.sha256, seed_body), generated,
+                seeds={'rngSeed': self.rng_seed}, blocking_stops=(*QUOTA_STOPS, 'replay-diverged'),
+                resumable_stops=QUOTA_STOPS,
+                frozen={'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template}'})
+            best, full, extra = chosen['selected'], None, {'selection': chosen}
+        if selection_mod.replay_left_entries(session, selecting=self.selection is not None):
+            session.stop = 'replay-diverged'   # the replay took other choices than the run (unused journal entries)
         return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256, 'bestSha256': best,
-                'bestFull': score(pool[best]['full']), 'seedFull': score(self.seed_vectors), 'front': list(front),
-                'rounds': history, 'failedCalls': failed_calls, 'templateSha256': template, 'rngSeed': self.rng_seed,
-                **session.finish(run_id), 'executionAuthorization': False}
+                'bestFull': full, 'seedFull': score(self.seed_vectors),
+                'front': list(front), 'rounds': history, 'failedCalls': failed_calls, 'templateSha256': template,
+                'rngSeed': self.rng_seed, **extra, **session.finish(run_id), 'executionAuthorization': False}

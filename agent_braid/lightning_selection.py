@@ -764,3 +764,125 @@ def replay_selection(journal: Mapping) -> dict:
         raise SelectionError('journal-decision-mismatch', 'the replayed decision or its inputs differ from the '
                                                           'recorded ones')
     return {'decision': decision, 'sha256': sha}
+
+
+# --- optimizer selection step (T014; REQ-019) ---------------------------------------------------------------------
+#
+# Under this specification GEPA and APO keep generating skill-body candidates as in SPEC-072, but which candidate a
+# run returns is chosen here: the paired selection of the seed (incumbent) against the generated candidates, with
+# its journal. Scoring goes through the run's own session, so budgets, resume and replay apply unchanged; a prompt's
+# repetition outcome is its first-attempt D4 validity.
+
+OPTIMIZER_FIXED = ('challengers',)
+
+
+def check_optimizer_selection(configuration: Mapping) -> dict:
+    """Validate an optimizer's selection configuration before the run: ``configure`` arguments without
+    ``challengers`` (set from the candidates generated), checked for every number of candidates from 1 to the OD-7
+    maximum, since the elimination capacity and the rules' feasibility depend on it."""
+    if not isinstance(configuration, Mapping) or any(key in configuration for key in OPTIMIZER_FIXED):
+        raise SelectionError('optimizer-selection', 'the selection configuration must not set challengers')
+    serialized = _serialized_configuration(configuration)
+    maximum = serialized.get('max_candidates')
+    if isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < 1:
+        raise SelectionError('optimizer-selection', 'the selection configuration needs max_candidates (OD-7)')
+    for count in range(1, maximum + 1):
+        _configured({**serialized, 'challengers': count})
+    return serialized
+
+
+def optimizer_selection(configuration: Mapping, incumbent: tuple[str, str], candidates: Sequence[tuple[str, str]],
+                        session_evaluate: Callable, *, seeds: Mapping[str, int], frozen: Mapping[str, str]) -> dict:
+    """The paired selection over an optimizer's candidates (REQ-019 (a)).
+
+    ``incumbent`` and ``candidates`` are (sha256, skill body) pairs; ``session_evaluate(body, case_ids, repetitions)``
+    is the run's ``Session.evaluate``, returning reward vectors or None when the run stops. Returns the selected
+    sha256, whether the seed was replaced, the decision and journal hashes and the journal itself.
+    """
+    bodies = dict([incumbent, *candidates])
+    if len(bodies) != len(candidates) + 1:
+        raise SelectionError('arm-names', 'candidate digests must be distinct from each other and from the seed')
+
+    def evaluate(arms, items, repetitions):
+        out = {}
+        for arm in arms:
+            vectors = session_evaluate(bodies[arm], [i.id for i in items], repetitions)
+            if vectors is None:
+                raise SelectionError('optimizer-run-stopped', 'the run stopped before the selection finished')
+            by_case: dict[str, list[bool]] = {}
+            for vector in vectors:
+                by_case.setdefault(vector['caseId'], []).append(bool(vector['d4FirstAttempt']))
+            out[arm] = by_case
+        return out
+
+    check_optimizer_selection(configuration)
+    journal = journal_selection({**configuration, 'challengers': len(candidates)}, incumbent[0],
+                                [sha for sha, _ in candidates], evaluate, seeds=seeds, frozen=frozen)
+    decision = replay_selection(journal)['decision']
+    return {'selected': decision['selected'], 'replaced': decision['replaced'],
+            'inputsSha256': inputs_sha256(journal['configuration'], journal['incumbent'], journal['challengers'],
+                                          journal['seeds'], journal['frozen']),
+            'decisionSha256': journal['decisionSha256'], 'journalSha256': journal_sha256(journal),
+            'journal': journal}
+
+
+def _hex(digest: str | None) -> str | None:
+    return None if digest is None else digest.removeprefix('sha256:')
+
+
+def session_selection(session, configuration: Mapping, incumbent: tuple[str, str],
+                      candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int], frozen: Mapping[str, str],
+                      blocking_stops: Sequence[str], resumable_stops: Sequence[str]) -> dict:
+    """``optimizer_selection`` at the end of an optimizer run, within the run's session.
+
+    As for APO's final evaluation, any search stop (no improvement, the optimizer-call or rollout cap) still allows
+    the selection's evaluations within budget, while a ``blocking_stops`` stop (quota, diverged replay) or a refusal
+    leaves no selection. A selection that cannot run, or a run with no candidate that stopped that way, selects
+    nothing and is refused at run level (``session.refusal``); it never falls back to the optimizer's own ranking.
+
+    Every outcome except a resumable stop (``resumable_stops``, after which a resume finishes the selection) and a
+    run without candidates is bound in the run's journal as a ``selection`` entry: its inputs, decision and journal
+    hashes, or its refusal. A replay or resume whose recomputed entry differs from the recorded one, for example
+    with the same evaluations under other selection parameters, diverges.
+    """
+    if session.refusal is not None or session.stop in blocking_stops:
+        result = {'selected': None, 'replaced': False, 'refused': 'run-stopped', 'candidates': len(candidates)}
+    elif not candidates:
+        return {'selected': incumbent[0], 'replaced': False, 'refused': None, 'candidates': 0}
+    else:
+        stop, session.stop = session.stop, None
+        try:
+            result = optimizer_selection(configuration, incumbent, candidates, session.evaluate, seeds=seeds,
+                                         frozen=frozen)
+            result.update(refused=None, candidates=len(candidates))
+        except (SelectionError, stats.SizingError) as error:
+            result = {'selected': None, 'replaced': False, 'refused': error.code, 'candidates': len(candidates)}
+            if session.stop is None and session.refusal is None:
+                session.stop, session.refusal = 'refused', f'selection-{error.code}'
+        session.stop = session.stop or stop
+    if session.stop in resumable_stops:
+        return result
+    entry = {'kind': 'selection', 'inputsSha256': _hex(result.get('inputsSha256')),
+             'decisionSha256': _hex(result.get('decisionSha256')), 'journalSha256': _hex(result.get('journalSha256')),
+             'refused': result['refused']}
+    recorded = [e for e in session.store.read_journal() if e['kind'] == 'selection']
+    if session.replay:
+        if recorded[-1:] != [entry]:
+            session.stop = 'replay-diverged'
+    elif recorded:
+        if recorded[-1] != entry:
+            session.stop, session.refusal = 'refused', 'resume-diverged'
+            result = {**result, 'selected': None, 'replaced': False}
+    else:
+        session.store.append_journal(entry)
+    return result
+
+
+def replay_left_entries(session, *, selecting: bool) -> bool:
+    """On replay, whether the replay took other choices than the run: journaled calls or evaluations left unused, or,
+    for a run replayed without a selection, a journaled selection."""
+    if not session.replay:
+        return False
+    if session.position < len(session.journal):
+        return True
+    return not selecting and any(e['kind'] == 'selection' for e in session.store.read_journal())
