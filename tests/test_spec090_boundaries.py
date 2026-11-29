@@ -46,6 +46,10 @@ class PilotBoundaryTests(unittest.TestCase):
         for table in (runner.PROMPT_FILES, runner.HELDOUT, runner.TEST_SETS, runner.PINNED):
             self.assertNotIn(pilot.PROMPT_SET, table)
         self.assertEqual(pilot.load_prompts()['split'], 'development')
+        from agent_braid import lightning_gate_a as gate_a
+        from agent_braid import lightning_schema as schema
+        self.assertIn(pilot.PROMPT_SET, schema.PROMPT_SETS)  # its results are recorded under its own name
+        self.assertNotIn(pilot.PROMPT_SET, gate_a.PRIOR_PROMPT_SETS)
         self.assertTrue(all(c['id'].startswith('PILOT-') for c in pilot.load_prompts()['cases']))
 
     def test_req043_every_pilot_prompt_names_the_product(self):

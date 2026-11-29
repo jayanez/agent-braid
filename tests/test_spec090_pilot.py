@@ -596,5 +596,133 @@ class EstimateTests(unittest.TestCase):
                 self.estimate(**kwargs)
             self.assertEqual(caught.exception.code, 'pilot-cost-missing')
 
+# --- T020 freeze, rehearsal, gated run and report (REQ-017, REQ-039 / SC-047, REQ-045, SC-037) ------------------
+import shutil  # noqa: E402
+
+from scripts import spec090_pilot_run as pilot_run  # noqa: E402
+
+PINS = {'host_cli_version': '2.1.150 (Claude Code)', 'model': 'claude-sonnet-5-5', 'authoring_seconds': 3600.0}
+
+
+def scratch_checkout(base: Path) -> Path:
+    """The files a pilot freeze reads and writes, copied into a scratch checkout (the repository is never written)."""
+    root = base / 'checkout'
+    for relative in (pilot.PROMPTS, pilot.ARMS, pilot.PROTOCOL, *pilot_run.SIMULATION_RECORDS.values()):
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, root / relative)
+    t007 = root / pilot.SPEC / 'evidence/sim-t007.json'
+    t007.write_text('{"task": "T007"}')
+    return root
+
+
+class FreezeAndRunTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name).resolve()
+        self.root = scratch_checkout(self.base)
+        self.arms = pilot.check_arms()  # the scratch checkout holds no SPEC-079 freeze; the repository's is checked
+        self.patch = patch.object(pilot, 'check_arms', return_value=self.arms)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.tmp.cleanup()
+
+    def freeze(self, **kwargs):
+        values = {'plugin_commit': 'a' * 40, 'skill_at_commit': SKILL_BYTES, 'records': {
+            'T007': f'{pilot.SPEC}/evidence/sim-t007.json'}, **PINS, **kwargs}
+        return pilot_run.freeze(self.root, **values)
+
+    def code(self, call, *args, **kwargs):
+        with self.assertRaises((pilot.PilotError, runner.RunnerError)) as caught:
+            call(*args, **kwargs)
+        return caught.exception.code
+
+    def yes(self, protocol, run_id='spec090-pilot-1'):
+        path = self.root / pilot_run.OWNER_YES
+        path.write_text(f'# Owner yes\n\n- {runner.date.today().isoformat()} SPEC-090 T020 run={run_id} '
+                        f'protocol={protocol}\n')
+
+    def test_freeze_refusals_come_before_any_write(self):
+        before = (self.root / pilot.PROTOCOL).read_bytes()
+        self.assertEqual(self.code(self.freeze, records={}), 'simulation-record-missing')
+        self.assertEqual(self.code(self.freeze, records={'T007': f'{pilot.SPEC}/evidence/missing.json'}),
+                         'simulation-record-missing')
+        (self.root / 'outside.json').write_text('{}')
+        self.assertEqual(self.code(self.freeze, records={'T007': 'outside.json'}), 'simulation-record-missing')
+        self.assertEqual(self.code(self.freeze, skill_at_commit=SKILL_BYTES + b'\nchanged\n'), 'arms-stale')
+        self.assertEqual(self.code(self.freeze, plugin_commit='abc'), 'pilot-commit')
+        self.assertEqual(self.code(self.freeze, authoring_seconds=0.0), 'pilot-pins-missing')
+        self.assertEqual((self.root / pilot.PROTOCOL).read_bytes(), before)
+        self.assertFalse((self.root / pilot_run.FREEZE).exists())
+
+    def test_freeze_writes_a_record_the_gate_and_the_pilot_checks_accept(self):
+        record = self.freeze()
+        text = (self.root / pilot.PROTOCOL).read_text()
+        self.assertNotIn(pilot_run.STATUS_DRAFT, text)
+        self.assertIn('FROZEN for the pilot', text)
+        drift = runner.DriftProtocol.parse(record['drift'])
+        for value in (record['pilot']['prompts']['sha256'], record['pilot']['arms']['sha256'], 'a' * 40, drift.sha256,
+                      *(e['sha256'] for e in record['simulationRecords'])):
+            self.assertIn(value, text)
+        self.assertEqual([e['task'] for e in record['simulationRecords']], ['T004', 'T005', 'T006', 'T007'])
+        self.assertEqual((drift.kind, drift.anchorPrompts, drift.alpha, drift.action), ('development', 10, 0.05, 'hold'))
+        self.assertEqual(self.code(runner.check_run_gate, self.root, pilot_run.GATE, 'spec090-pilot-1'),
+                         'owner-yes-missing')
+        self.yes(record['protocolSha256'])
+        gate = runner.check_run_gate(self.root, pilot_run.GATE, 'spec090-pilot-1')
+        self.assertEqual(gate['protocolSha256'], record['protocolSha256'])
+        self.assertEqual(runner.load_drift(self.root, pilot_run.GATE), drift)
+        self.assertEqual(pilot_run.check_pilot_freeze(self.root, pilot_run.load_freeze(self.root)), self.arms)
+        self.assertEqual(self.code(self.freeze), 'pilot-already-frozen')
+
+    def test_sc047_a_changed_prompt_or_arm_file_refuses_the_run_before_any_build(self):
+        record = self.freeze()
+        self.yes(record['protocolSha256'])
+        with patch.object(runner, 'build_pinned_plugin', side_effect=AssertionError('no build may start')), \
+                patch.object(runner, 'run_lab_session', side_effect=AssertionError('no session may start')):
+            self.assertEqual(self.code(pilot_run.run, self.base / 'home', 'spec090-pilot-1', root=self.root),
+                             'pilot-not-on-develop')  # control: the freeze holds; the scratch checkout has no develop
+            for path, code in ((pilot.PROMPTS, 'pilot-prompts-changed'), (pilot.ARMS, 'pilot-arms-changed')):
+                original = (self.root / path).read_bytes()
+                (self.root / path).write_bytes(original.replace(b'PILOT-01', b'PILOT-1X', 1)
+                                               if path == pilot.PROMPTS else original + b' ')
+                self.assertEqual(self.code(pilot_run.run, self.base / 'home', 'spec090-pilot-1', root=self.root),
+                                 code)
+                (self.root / path).write_bytes(original)
+            self.assertEqual(self.code(pilot_run.run, self.base / 'home', 'other-run', root=self.root),
+                             'owner-yes-missing')
+
+    def test_the_run_needs_the_frozen_bytes_on_develop(self):
+        shown = runner.subprocess.CompletedProcess([], 0, stdout=(self.root / pilot.PROMPTS).read_bytes())
+        with patch.object(pilot_run, 'git', return_value=shown):
+            pilot_run.check_on_develop(self.root, [pilot.PROMPTS])
+            with self.assertRaises(pilot.PilotError) as caught:
+                pilot_run.check_on_develop(self.root, [pilot.ARMS])
+        self.assertEqual(caught.exception.code, 'pilot-not-on-develop')
+
+
+class RehearsalTests(unittest.TestCase):
+    def test_a_rehearsal_runs_the_pilot_design_on_fake_hosts_and_reports_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve() / 'home'
+            status = pilot_run.rehearse(home, 'rehearsal-1', prompts=2, environ=CLEAN_ENV)
+            self.assertEqual((status['session']['unfilled'], status['session']['stop'], status['refusal']),
+                             (0, None, None))
+            self.assertEqual(status['slots'], 2 * pilot.REPETITIONS * 3 + 2 * pilot_run.ANCHORS)
+            self.assertEqual(sorted(status['arms']), sorted(pilot.ARM_IDS))
+            record = {'protocolSha256': None, 'drift': pilot_run.drift_value(
+                host_cli_version='x', model='y', seed=pilot_run.DEFAULT_SEED),
+                'pilot': {'prompts': {}, 'arms': {}, 'pluginCommit': 'a' * 40, 'authoringSeconds': 600.0}}
+            out = pilot_run.report(home, 'rehearsal-1', record=record, prompts=2)
+        self.assertEqual(out['schema'], pilot.REPORT_SCHEMA)
+        self.assertTrue(out['complete'])
+        estimates = out['estimates']
+        self.assertEqual(estimates['prompts'], 2)
+        self.assertEqual(estimates['invocationRate']['perArm'], {arm: 6 for arm in pilot.ARM_IDS})
+        self.assertEqual(estimates['discordance']['count'], 0)  # the fake answers every arm alike
+        self.assertEqual(estimates['sizingInput']['refused'], 'rho-undefined')  # no spread: no size, no default
+        self.assertIs(out['executionAuthorization'], False)
+
 if __name__ == '__main__':
     unittest.main()
