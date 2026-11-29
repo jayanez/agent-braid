@@ -305,6 +305,9 @@ class AuditFreezeTests(unittest.TestCase):
         data['cases'][0]['prompt'] = data['cases'][0]['prompt'].replace('Agent Braid', 'our tool')
         (self.root / audit_build.AUDIT).write_text(json.dumps(data))
         self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-not-built')  # edited bytes
+        edited = (self.root / audit_build.AUDIT).read_text()
+        with patch.object(audit_build, 'render', return_value=edited):  # past the build check: a rule refuses
+            self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-product')
         self.assertFalse((self.root / spec_freeze.FREEZE).exists())
 
 

@@ -181,6 +181,8 @@ def on_develop(root: Path, paths: list[str], ref: str = 'origin/develop') -> str
     if not pilot_run._COMMIT.fullmatch(commit):
         raise FreezeError(f'{ref} is not a commit of this checkout: run `git fetch origin` first', 'not-on-develop')
     for path in paths:
+        if not (root / path).is_file():
+            raise FreezeError(f'{path} is missing', 'freeze-file-unreadable')
         shown = pilot_run.git(root, 'show', f'{ref}:{path}')
         if shown.returncode != 0 or shown.stdout != (root / path).read_bytes():
             raise FreezeError(f'{path} differs from {ref}: freeze only what T021 merged, after `git fetch origin`',
@@ -197,7 +199,10 @@ def develop_entry(root: Path, ref: str = 'origin/develop') -> dict | None:
         value = json.loads(shown.stdout)
     except ValueError as exc:
         raise FreezeError(f'{FREEZE} on {ref} is not JSON', 'freeze-record-invalid') from exc
-    return (value.get('entries') or {}).get('audit') if isinstance(value, dict) else None
+    entries = value.get('entries') if isinstance(value, dict) else None
+    if not isinstance(entries, dict):
+        raise FreezeError(f'{FREEZE} on {ref} is not a SPEC-090 freeze record', 'freeze-record-invalid')
+    return entries.get('audit')
 
 
 def freeze_audit(root: Path = ROOT, *, ref: str = 'origin/develop') -> dict:
