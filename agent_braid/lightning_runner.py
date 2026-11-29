@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -29,6 +30,7 @@ from pathlib import Path
 
 from . import lightning_hooks as hooks_mod
 from . import lightning_reward as reward_mod
+from . import lightning_stats as stats_mod
 from . import lightning_heldout_v2 as v2_mod
 from . import lightning_heldout_v3 as v3_mod
 from . import lightning_heldout_v4 as v4_mod
@@ -610,6 +612,373 @@ def metadata_report(home, run_id: str) -> dict:
 
 
 # Run with the pinned worktree first on sys.path, so its own driver and build script are imported.
+# --- SPEC-090 T012: drift controls (REQ-013, REQ-021, REQ-037, REQ-040) -----------------------------------------
+# The OD values live in a `drift` block of the gate freeze record, bound to the owner-approved protocol bytes by its
+# sha256 appearing in the protocol text (as the simulation records are). `run_session` executes one session of a
+# gated run through an injected rollout executor and keeps a per-run ledger (`sessions.jsonl`).
+DRIFT_SCHEMA = 'braid-lightning-drift/v0.1'
+DRIFT_KINDS = ('development', 'held-out', 'audit')
+FROZEN_KINDS = ('held-out', 'audit')  # split data: uniform allocation only, quota precheck, scored once
+DRIFT_VERDICTS = {'hold': 'held', 'invalidate': 'invalidated'}  # OD-19 action -> verdict (REQ-038, REQ-040)
+CHANGE_STOPS = ('host-changed', 'model-changed')  # session stops that block a frozen resume (REQ-037 c, g)
+
+
+@dataclass(frozen=True)
+class DriftProtocol:
+    """The frozen drift parameters of one gated run: pins (REQ-013 a, REQ-037), OD-20 anchors, OD-19 alpha and action,
+    the block seed and the allocation. Unpinned values parse; `check_pins` refuses them before any rollout."""
+    kind: str
+    host: str
+    hostCliVersion: str | None
+    autoUpdate: bool
+    model: str | None
+    anchorPrompts: int
+    anchorRepetitions: int
+    anchorRuns: int
+    alpha: float
+    action: str
+    seed: int
+    allocation: str
+
+    @classmethod
+    def parse(cls, value) -> 'DriftProtocol':
+        names = set(cls.__dataclass_fields__)
+        def bad(why: str):
+            return RunnerError(f'Invalid drift protocol: {why}', 'drift-protocol-invalid')
+        if not isinstance(value, dict) or set(value) != names | {'schema'} or value['schema'] != DRIFT_SCHEMA:
+            raise bad('keys or schema')
+        if value['kind'] not in DRIFT_KINDS or value['host'] not in CREDENTIALS \
+                or value['action'] not in DRIFT_VERDICTS:
+            raise bad('kind, host or action')
+        for key in ('hostCliVersion', 'model'):
+            if value[key] is not None and not (isinstance(value[key], str) and 0 < len(value[key]) <= 128):
+                raise bad(key)
+        if type(value['autoUpdate']) is not bool or type(value['seed']) is not int \
+                or not (isinstance(value['allocation'], str) and value['allocation']):
+            raise bad('autoUpdate, seed or allocation')
+        if type(value['anchorPrompts']) is not int or value['anchorPrompts'] < 1 \
+                or value['anchorRepetitions'] != 1 or type(value['anchorRepetitions']) is not int \
+                or value['anchorRuns'] != 2 or type(value['anchorRuns']) is not int:
+            raise bad('anchor size (OD-20: prompts x 1 repetition x 2 runs)')
+        if type(value['alpha']) not in (int, float) or not 0 < value['alpha'] < 0.5:
+            raise bad('alpha')
+        return cls(**{name: value[name] for name in names})
+
+    @property
+    def sha256(self) -> str:
+        value = {'schema': DRIFT_SCHEMA, **{name: getattr(self, name) for name in self.__dataclass_fields__}}
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def load_drift(root: Path, gate: RunGate) -> DriftProtocol:
+    """The drift block of a gate freeze record, after `check_run_gate` has verified the protocol bytes."""
+    spec = GATED.get(gate.spec)
+    if spec is None:
+        raise RunnerError('Unknown gated specification or task', 'config-enum')
+    freeze = json.loads(_gated_file(root, gate.freeze, spec.directory).read_text())
+    if 'drift' not in freeze:
+        raise RunnerError('The protocol freeze record has no drift block', 'protocol-not-frozen')
+    drift = DriftProtocol.parse(freeze['drift'])
+    text = _gated_file(root, freeze.get('protocolPath')).read_text(errors='replace')
+    if drift.sha256 not in set(re.findall(r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])', text)):
+        raise RunnerError(f'The frozen protocol does not carry the drift block hash {drift.sha256}',
+                          'protocol-not-frozen')
+    return drift
+
+
+def auto_update_off(host: str, env: dict[str, str]) -> bool:
+    """Claude Code reads DISABLE_AUTOUPDATER; OpenCode reads `autoupdate` in its private opencode.json."""
+    if host == 'claude-code':
+        return env.get('DISABLE_AUTOUPDATER') == '1'
+    try:
+        config = json.loads((Path(env['XDG_CONFIG_HOME']) / 'opencode' / 'opencode.json').read_text())
+    except (KeyError, OSError, ValueError):
+        return False
+    return isinstance(config, dict) and config.get('autoupdate') is False
+
+
+def model_matches(pin: str, reported) -> bool:
+    """The server-reported model is the pinned id or a dated snapshot of it (`<pin>-YYYYMMDD`)."""
+    return isinstance(reported, str) and re.fullmatch(re.escape(pin) + r'(?:-\d{8})?', reported) is not None
+
+
+def check_pins(drift: DriftProtocol, host: str, version: str | None, env: dict[str, str], model: str | None,
+               pin: tuple[str | None, str | None] | None = None) -> None:
+    """SC-057 and SC-042: refuse before any rollout an unpinned or auto-updating host, or a host or model other than
+    the pinned one. ``pin`` is the effective (version, model) after a development re-baseline."""
+    version_pin, model_pin = pin or (drift.hostCliVersion, drift.model)
+    if version_pin is None:
+        raise RunnerError('A real run needs a pinned host CLI version', 'host-unpinned')
+    if model_pin is None or model is None:
+        raise RunnerError('A real run needs a pinned model', 'model-unpinned')
+    if host != drift.host:
+        raise RunnerError(f'The frozen protocol pins {drift.host}, not {host}', 'host-pin-mismatch')
+    if drift.autoUpdate is not False or not auto_update_off(host, env):
+        raise RunnerError('A real run needs host auto-update off', 'host-auto-update-on')
+    if version != version_pin:
+        raise RunnerError(f'The installed host is {version!r}, the pinned one {version_pin!r}', 'host-pin-mismatch')
+    if model != model_pin:
+        raise RunnerError(f'The configured model is {model!r}, the pinned one {model_pin!r}', 'model-pin-mismatch')
+
+
+def check_allocation(drift: DriftProtocol, allocation: str) -> None:
+    """SC-026: held-out and audit data are collected on the fixed uniform schedule only (REQ-021)."""
+    if drift.kind in FROZEN_KINDS and (allocation != 'uniform' or drift.allocation != 'uniform'):
+        raise RunnerError(f'A {drift.kind} run takes the fixed uniform schedule, not {allocation!r}',
+                          'adaptive-allocation-refused')
+
+
+def quota_precheck(drift: DriftProtocol, slots: int, remaining: int | None) -> None:
+    """SC-059: a held-out (or audit) session starts only when the remaining quota estimate covers all its rollouts."""
+    if drift.kind in FROZEN_KINDS and (type(remaining) is not int or remaining < slots):
+        raise RunnerError(f'The remaining quota estimate {remaining!r} does not cover the {slots} rollouts of this '
+                          f'{drift.kind} session', 'quota-insufficient')
+
+
+@dataclass(frozen=True)
+class Slot:
+    """One scheduled rollout: an arm on a (prompt, repetition) slot, or an A/A anchor run (anchor 1 or 2)."""
+    arm: str
+    prompt: str
+    repetition: int
+    anchor: int = 0
+
+    @property
+    def key(self) -> str:
+        return f'{self.arm}|{self.prompt}|{self.repetition}|{self.anchor}'
+
+
+def schedule(drift: DriftProtocol, arms: list[str], slots: list[tuple[str, int]], pool: list[str],
+             pool_set: str) -> list[Slot]:
+    """SC-018: the session order, reproducible from the frozen seed. The first arm runs the OD-20 anchor prompts at
+    the start (run 1) and at the end (run 2); between them each (prompt, repetition) is a block running every arm
+    once, blocks and arms within a block in seeded random order. During held-out runs anchors are development
+    prompts only (REQ-013 c). The order is the frozen order a resume fills (REQ-037 e)."""
+    if drift.kind in FROZEN_KINDS and pool_set != 'development':
+        raise RunnerError('A/A anchors of a frozen-split run are development prompts only', 'anchor-not-development')
+    if not arms or len(set(arms)) != len(arms) or len(set(slots)) != len(slots) or len(set(pool)) != len(pool):
+        raise RunnerError('Arms, slots and anchor prompts must be unique', 'config-enum')
+    if len(pool) < drift.anchorPrompts:
+        raise RunnerError(f'{drift.anchorPrompts} anchor prompts need a pool of at least that size', 'config-range')
+    rng = random.Random(drift.seed)
+    anchors = rng.sample(sorted(pool), drift.anchorPrompts)
+    first = [Slot(arms[0], prompt, 1, 1) for prompt in anchors]
+    blocks = list(slots)
+    rng.shuffle(blocks)
+    order = []
+    for prompt, repetition in blocks:
+        block = list(arms)
+        rng.shuffle(block)
+        order += [Slot(arm, prompt, repetition) for arm in block]
+    last = [Slot(arms[0], prompt, 1, 2) for prompt in rng.sample(anchors, len(anchors))]
+    return first + order + last
+
+
+def aa_drift(first: dict[str, bool], second: dict[str, bool], alpha: float) -> dict:
+    """OD-19: the two-sided exact paired bound on the A/A difference in per-rollout valid rate, at the OD-1 alpha.
+    Conditional on the d discordant pairs, b ~ Binomial(d, p) and the difference is d/n (2p - 1); the Clopper-Pearson
+    bounds on p at alpha/2 each map to it, and the bound excludes zero exactly when the exact McNemar test rejects."""
+    if not first or set(first) != set(second):
+        raise RunnerError('A/A anchors must pair the same prompts', 'anchor-mismatch')
+    b = sum(1 for k in first if first[k] and not second[k])
+    c = sum(1 for k in first if second[k] and not first[k])
+    n, d = len(first), b + c
+    if d == 0:
+        return {'b': 0, 'c': 0, 'pairs': n, 'lower': 0.0, 'upper': 0.0, 'excludesZero': False}
+    low = stats_mod.clopper_pearson_lower(b, d, alpha / 2)
+    high = stats_mod.clopper_pearson_upper(b, d, alpha / 2)
+    return {'b': b, 'c': c, 'pairs': n, 'lower': d / n * (2 * low - 1), 'upper': d / n * (2 * high - 1),
+            'excludesZero': low > 0.5 or high < 0.5}
+
+
+def check_sizing_current(estimates: dict[str, float], intervals: dict[str, list[float]]) -> None:
+    """SC-058: after a re-baseline every pilot estimate must lie in its recorded interval; otherwise sizing reruns
+    before the next freeze."""
+    for name, value in estimates.items():
+        interval = intervals.get(name)
+        if not (isinstance(interval, (list, tuple)) and len(interval) == 2 and interval[0] <= value <= interval[1]):
+            raise RunnerError(f'The pilot estimate {name}={value!r} lies outside its recorded interval {interval!r}; '
+                              'sizing must rerun before the next freeze', 'sizing-rerun-required')
+
+
+class SessionStop(Exception):
+    """Raised by a rollout executor for a quota stop or a host change; the slot is not completed (REQ-037 c)."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def _ledger(store, event: str, **fields) -> dict:
+    entry = {'schema': store_mod.SESSION_SCHEMA, 'runId': store.run_id, 'event': event, **fields}
+    store.append_session(entry)
+    return entry
+
+
+def _anchor_run(entries: list[dict], session: int, run: int) -> dict[str, bool]:
+    found = {}
+    for entry in entries:
+        if entry['event'] == 'slot' and entry['session'] == session:
+            arm, prompt, _, anchor = entry['key'].rsplit('|', 3)
+            if anchor == str(run):
+                found[prompt] = entry['valid']
+    return found
+
+
+def _history(entries: list[dict], drift: DriftProtocol) -> dict:
+    """What earlier sessions and re-baselines left: pin, hold, change stop, filled slots and the anchor baseline."""
+    state = {'pin': (drift.hostCliVersion, drift.model), 'hold': False, 'changed': False, 'filled': set(),
+             'baseline': None, 'sessions': 0, 'invalidated': False, 'scored': False}
+    for entry in entries:
+        event = entry['event']
+        if event == 'open':
+            state['sessions'] = entry['session']
+        elif event == 'slot' and entry['key'].endswith('|0'):
+            state['filled'].add(entry['key'])
+        elif event == 'close':
+            state['hold'] |= entry['action'] == 'hold'
+            state['invalidated'] |= entry['action'] == 'invalidate'
+            state['changed'] = entry['stop'] in CHANGE_STOPS
+            run1 = _anchor_run(entries, entry['session'], 1)
+            if len(run1) == drift.anchorPrompts:
+                state['baseline'] = run1
+        elif event == 'spent':
+            state['invalidated'] |= entry['reason'] == 'invalidated'
+            state['scored'] |= entry['reason'] == 'scored'
+        elif event == 'rebaseline':
+            state['hold'] = state['changed'] = False
+            state['baseline'] = {k.rsplit('|', 3)[1]: v for k, v in entry['anchors'] if k.endswith('|1')}
+            state['pin'] = (entry['hostCliVersion'], entry['model'])  # a frozen re-baseline keeps its pins
+    return state
+
+
+def check_unspent(home, run_id: str, gate: dict) -> None:
+    """SC-060: a frozen split another run has spent is not scored again (REQ-037 h)."""
+    for manifest in store_mod.list_runs(home):
+        if manifest['runId'] == run_id:
+            continue
+        for entry in store_mod.RunStore(home, manifest['runId']).read_sessions():
+            if entry['event'] == 'spent' and (entry['protocolSha256'], entry['task']) == \
+                    (gate['protocolSha256'], gate['task']):
+                raise RunnerError(f"Run {manifest['runId']} already spent this {gate['task']} split",
+                                  'split-spent')
+
+
+def drift_verdict(entries: list[dict], slots: list[Slot]) -> str | None:
+    """The drift part of a gate verdict (REQ-038 b-d): `invalidated` for an invalidating event, `held` for an OD-19
+    hold not cleared by a re-baseline or an unfilled slot; None leaves the verdict to the gate statistics."""
+    invalid = any(e['event'] == 'spent' and e['reason'] == 'invalidated' or
+                  e['event'] == 'close' and e['action'] == 'invalidate' for e in entries)
+    if invalid:
+        return 'invalidated'
+    hold = False
+    for entry in entries:
+        if entry['event'] == 'close' and entry['action'] == 'hold':
+            hold = True
+        elif entry['event'] == 'rebaseline':
+            hold = False
+    filled = {e['key'] for e in entries if e['event'] == 'slot'}
+    return 'held' if hold or any(s.key not in filled for s in slots if not s.anchor) else None
+
+
+def _perform(store, perform, slot: Slot, session: int | None, model_pin: str) -> tuple[bool | None, str | None]:
+    """One rollout through the executor: (valid, stop). A model other than the pinned one stops after recording."""
+    try:
+        outcome = perform(slot)
+    except SessionStop as exc:
+        return None, exc.code
+    if not isinstance(outcome, dict) or type(outcome.get('valid')) is not bool:
+        raise RunnerError('A rollout executor returns {"valid": bool, "serverModel": str | None}', 'config-enum')
+    server = outcome.get('serverModel')
+    server = server[:128] if isinstance(server, str) and server else None
+    if session is not None:
+        _ledger(store, 'slot', session=session, key=slot.key, valid=outcome['valid'], serverModel=server)
+    return outcome['valid'], None if model_matches(model_pin, server) else 'model-changed'
+
+
+def run_session(home, store, drift: DriftProtocol, *, gate: dict, slots: list[Slot], perform, host: str,
+                version: str | None, env: dict[str, str], model: str | None, quota_remaining: int | None,
+                allocation: str = 'uniform') -> dict:
+    """Run one session of a gated run (REQ-013, REQ-037, REQ-040). Every refusal comes before any rollout and leaves
+    the split unspent, except a frozen-split resume blocked by a host or model change, which is invalidated and spends
+    the split (REQ-037 g). A session runs the anchors' run 1, compares them with the latest baseline under OD-19, fills
+    only the unfilled slots in frozen order, then runs the anchors' run 2; the OD-19 action applies at close."""
+    entries = store.read_sessions()
+    frozen = drift.kind in FROZEN_KINDS
+    state = _history(entries, drift)
+    if state['invalidated']:
+        raise RunnerError('This run is invalidated; its split is spent and is not rescored', 'split-invalidated')
+    check_allocation(drift, allocation)
+    if frozen:
+        check_unspent(home, store.run_id, gate)
+    if state['sessions'] and (state['changed'] or (version, model) != state['pin']):
+        if frozen:
+            _ledger(store, 'spent', protocolSha256=gate['protocolSha256'], task=gate['task'], reason='invalidated')
+            raise RunnerError(f'The host or model changed since the last session of this {drift.kind} run: the run '
+                              'is invalidated and the split is spent', 'resume-host-changed')
+        raise RunnerError('The host or model changed since the last session: re-baseline first', 'rebaseline-required')
+    if state['hold']:
+        raise RunnerError('An OD-19 hold is in force: re-baseline first', 'rebaseline-required')
+    check_pins(drift, host, version, env, model, pin=state['pin'])
+    todo = [s for s in slots if not s.anchor and s.key not in state['filled']]
+    runs = {run: [s for s in slots if s.anchor == run] for run in (1, 2)}
+    quota_precheck(drift, len(todo) + len(runs[1]) + len(runs[2]), quota_remaining)
+    if frozen and not state['scored']:
+        _ledger(store, 'spent', protocolSha256=gate['protocolSha256'], task=gate['task'], reason='scored')
+    session = state['sessions'] + 1
+    _ledger(store, 'open', session=session, hostCliVersion=version, model=model)
+    stop = action = within = between = None
+    anchors: dict[int, dict[str, bool]] = {1: {}, 2: {}}
+
+    def go(slot: Slot) -> bool:
+        nonlocal stop
+        valid, stop = _perform(store, perform, slot, session, state['pin'][1])
+        if valid is not None and slot.anchor:
+            anchors[slot.anchor][slot.prompt] = valid
+        if valid is not None and not slot.anchor:
+            state['filled'].add(slot.key)
+        return stop is None
+
+    if all(go(slot) for slot in runs[1]) and state['baseline'] is not None:
+        between = aa_drift(state['baseline'], anchors[1], drift.alpha)
+        action = drift.action if between['excludesZero'] else None
+    if stop is None and action is None and all(go(slot) for slot in todo) and all(go(slot) for slot in runs[2]):
+        within = aa_drift(anchors[1], anchors[2], drift.alpha)
+        action = drift.action if within['excludesZero'] else None
+    _ledger(store, 'close', session=session, stop=stop, withinSession=within, betweenSessions=between, action=action)
+    if action == 'invalidate' and frozen:
+        _ledger(store, 'spent', protocolSha256=gate['protocolSha256'], task=gate['task'], reason='invalidated')
+    unfilled = sum(1 for s in slots if not s.anchor and s.key not in state['filled'])
+    verdict = DRIFT_VERDICTS[action] if action else ('held' if unfilled else None)
+    return {'session': session, 'stop': stop, 'withinSession': within, 'betweenSessions': between, 'action': action,
+            'verdict': verdict, 'unfilled': unfilled, 'executionAuthorization': False}
+
+
+def rebaseline(store, drift: DriftProtocol, *, slots: list[Slot], perform, twin, host: str, version: str | None,
+               env: dict[str, str], model: str | None) -> dict:
+    """REQ-013 (e): rerun the A/A pair and the twin on the current host. A development re-baseline re-pins the run
+    to this host and model; a frozen split re-baselines only on its frozen pins (a change invalidates it instead).
+    A re-baseline whose own A/A pair drifts, or that stops, records nothing."""
+    state = _history(store.read_sessions(), drift)
+    if state['invalidated']:
+        raise RunnerError('This run is invalidated; its split is spent and is not rescored', 'split-invalidated')
+    if drift.kind in FROZEN_KINDS and (version, model) != (drift.hostCliVersion, drift.model):
+        raise RunnerError(f'A {drift.kind} run re-baselines only on its frozen host and model', 'resume-host-changed')
+    check_pins(drift, host, version, env, model, pin=(version, model))
+    results: dict[int, dict[str, bool]] = {1: {}, 2: {}}
+    anchors = []
+    for slot in [s for s in slots if s.anchor]:
+        valid, stop = _perform(store, perform, slot, None, model)
+        if stop:
+            raise RunnerError(f'The re-baseline stopped: {stop}', stop)
+        results[slot.anchor][slot.prompt] = valid
+        anchors.append([slot.key, valid])
+    aa = aa_drift(results[1], results[2], drift.alpha)
+    if aa['excludesZero']:
+        raise RunnerError('The re-baseline A/A pair drifts under OD-19', 'aa-drift')
+    return _ledger(store, 'rebaseline', hostCliVersion=version, model=model, twinRunId=twin(), anchors=anchors, aa=aa)
+
+
 _PINNED_IMPORT = (
     'import json, sys\n'
     'from pathlib import Path\n'
@@ -664,6 +1033,9 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
         raise RunnerError(f'A {prompt_set} run is authorized under {GOVERNED[prompt_set]}, not {gate.spec}',
                           'owner-yes-missing')
     gate_record = check_run_gate(root, gate, run_id) if gate is not None else None
+    if gate is not None and not fake_hosts:  # T012: pins, anchors, stops and resume live in the session driver
+        raise RunnerError('A real gated run executes through run_session with its frozen drift protocol',
+                          'drift-session-required')
     if gate is None and prompt_set in GOVERNED and not fake_hosts:
         raise RunnerError(f'A real {prompt_set} run needs its {GOVERNED[prompt_set]} frozen protocol and owner yes '
                           'record', 'owner-yes-missing')
