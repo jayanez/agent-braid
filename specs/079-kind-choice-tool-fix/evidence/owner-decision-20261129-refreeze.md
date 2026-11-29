@@ -1,6 +1,6 @@
 # SPEC-079 owner decision: dated re-freeze of the v4 analyze skill (2026-11-29)
 
-Asked interactively in the orchestrator session on 2026-11-29, after an explanation of the trade-off. The owner chose the recommended option.
+Asked interactively in the orchestrator session on 2026-11-29, after an explanation of the trade-off. The owner (jayanez) chose the recommended option. The answer was given in that session; there is no PR comment for it.
 
 | Question | Answer | Meaning |
 |---|---|---|
@@ -25,10 +25,10 @@ Undoing that move restores the frozen bytes exactly (`tests/test_spec079_boundar
 - The tool contract `agent_braid/tooling_mcp.py` and every other file the v4 freeze binds, including `evaluation-protocol.md`, the v4 prompt set `prompts/v4-test.json` and the Gate 0 report.
 - `prompts/FREEZE-v4.json` itself, its commit `331a384e` and its anchor `FREEZE_SHA256` in `agent_braid/lightning_heldout_v4.py`.
 - The closed SPEC-069 and SPEC-078 freeze records. The SPEC-078 `FREEZE-v3.json` record binds the same frozen skill digest. This amendment supersedes it for that one path, as v3 superseded the v2 freeze for the same skill. A v3-test run would now refuse, and v3 is closed.
-- The measured arm. A v4 run builds the plugin from the pinned commit `331a384e` (OD-D), so it still measures the frozen skill. The REQ-012 shadow check reads real sessions on the pinned build.
+- The measured arm. A v4 run builds the plugin from the pinned commit `331a384e` (OD-D), so it still measures the frozen skill. It records the frozen skill digest as its candidate, and the once-per-arm check refuses a second v4 run whichever accepted digest the checkout holds (`lightning_runner.run`, `tests/test_spec079_runner.py`). The REQ-012 shadow check reads real sessions on the pinned build.
 
 ## How it is recorded
 
-The amendment is a dated, append-only entry in `AMENDMENTS` in `scripts/spec079_freeze.py`, with date, path, old and new digest, this record and the reason. `check_freeze` (in the freeze script and in `lightning_heldout_v4`) and `check_skill` accept a bound file only at its frozen digest or at a digest the amendments chain from it. Any other edit of a bound file still refuses the run, and an amendment that does not follow the freeze is refused. Because the amendment binds content hashes, not a commit, it lands in the same PR as the change (#1659). No freeze is written on a PR branch.
+The amendment is a dated, append-only entry in `AMENDMENTS` in `scripts/spec079_freeze.py`, with date, owner, path, old and new digest, this record and the reason. `check_freeze` (in the freeze script and in `lightning_heldout_v4`) and `check_skill` accept a bound file only at its frozen digest or at a digest the amendments chain from it. Any other edit of a bound file still refuses the run, and an amendment that does not follow the freeze is refused. Because the amendment binds content hashes, not a commit, it lands in the same PR as the change (#1659). No freeze is written on a PR branch.
 
 SPEC-079 tasks are not ticked. T009 and T010 stay open. No scope, threshold or scientific claim changes.

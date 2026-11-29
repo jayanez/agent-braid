@@ -84,7 +84,8 @@ class AmendmentTests(unittest.TestCase):
     def test_the_one_amendment_is_the_dated_front_matter_move_of_the_analyze_skill(self):
         self.assertEqual(len(freeze.AMENDMENTS), 1)
         amendment = freeze.AMENDMENTS[0]
-        self.assertEqual((amendment["date"], amendment["path"]), ("2026-11-29", freeze.SKILL))
+        self.assertEqual((amendment["date"], amendment["owner"], amendment["path"]),
+                         ("2026-11-29", "jayanez", freeze.SKILL))
         self.assertEqual(amendment["from"], self.record["files"][freeze.SKILL])
         current = (ROOT / freeze.SKILL).read_bytes()
         self.assertEqual(freeze.sha256(ROOT, freeze.SKILL), amendment["to"])

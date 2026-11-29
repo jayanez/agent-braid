@@ -4,6 +4,7 @@ the v4 freeze holds at develop 331a384e.
 
 Fake hosts only; no model is contacted, no plugin is built and no quota is spent.
 """
+import hashlib
 import json
 import shutil
 import subprocess
@@ -193,6 +194,28 @@ class RunnerTests(V4Root):
             self.run_fake()
         self.assertEqual(caught.exception.code, 'test-already-scored')
         self.assertEqual(self.run_fake(run_id=status['runId'], resume=True)['runId'], status['runId'])
+
+    def test_the_amended_skill_is_the_same_arm_scored_once(self):
+        """2026-11-29 re-freeze: a run on the frozen skill bytes and one on the amended bytes are the same pinned
+        arm, so the second is refused, and both record the frozen digest the pinned build measures."""
+        from tests.test_spec079_boundaries import _frozen_skill
+        for fixture in ('lightning-fake-hosts', 'spec069-fake-hosts'):
+            shutil.copytree(ROOT / 'tests/fixtures' / fixture, self.root / 'tests/fixtures' / fixture)
+        path = self.root / v4.SKILL
+        amended = path.read_bytes()
+        frozen = v4.measured_skill_sha256(self.root)
+        for first, second in ((_frozen_skill(amended), amended), (amended, _frozen_skill(amended))):
+            with self.subTest(first=hashlib.sha256(first).hexdigest()[:8]):
+                shutil.rmtree(self.home, ignore_errors=True)
+                path.write_bytes(first)
+                status = self.run_fake(self.root)
+                self.assertEqual(status['hosts']['claude-code']['rollouts'], 300)
+                self.assertEqual(runner.v2_test_runs(self.home, frozen, v4.TEST_MARKER), [status['runId']])
+                path.write_bytes(second)
+                with self.assertRaises(runner.RunnerError) as caught:
+                    self.run_fake(self.root)
+                self.assertEqual(caught.exception.code, 'test-already-scored')
+        path.write_bytes(amended)
 
     def test_a_real_run_builds_the_plugin_from_the_pinned_commit(self):
         """OD-D: the measured plugin is the freeze commit, not whatever the checkout holds."""

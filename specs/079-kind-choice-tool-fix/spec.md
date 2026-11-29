@@ -82,9 +82,11 @@ Owner decisions (2026-11-22, `speckit-clarify`):
   one front-matter change of the frozen analyze skill (SPEC-080 T014: `license` moves under
   `metadata:`). The skill body, the tool and the v4 prompt set are unchanged.
   `prompts/FREEZE-v4.json` is unchanged. A dated amendment in `scripts/spec079_freeze.py`
-  records the old and new sha256, and REQ-008 / SC-011 accept a bound file at its frozen digest
-  or at that amended digest only. The v4 arm still measures the plugin built from the pinned
-  commit (OD-D) ([record](evidence/owner-decision-20261129-refreeze.md)).
+  records the old and new sha256. REQ-008 / SC-011 accept a bound file at its frozen digest or
+  at that amended digest only, and REQ-011 / SC-014 accept the same amended digest for the one
+  path the closed SPEC-078 `FREEZE-v3.json` also binds. The v4 arm still measures the plugin
+  built from the pinned commit (OD-D), records the frozen skill digest, and is scored once
+  whichever digest the checkout holds ([record](evidence/owner-decision-20261129-refreeze.md)).
 
 ## Requirements and acceptance scenarios
 

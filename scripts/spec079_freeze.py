@@ -60,6 +60,7 @@ RECORDS = (SPEC069_FREEZE, SPEC078_FREEZE, SPEC078_FREEZE_V3)
 # pinned commit (OD-D), so a v4 run still sees the frozen bytes; any other edit of a bound file still refuses.
 AMENDMENTS = (
     {"date": "2026-11-29",
+     "owner": "jayanez",
      "path": SKILL,
      "from": "8fb7c5cd75004b85a7064c69abc718c15ee50db580c648d3c06e80721409002f",
      "to": "c1c9c5e8a5bd9b3dc18cbfd12d220541f3e40559065860c4dcdc14978310fa41",

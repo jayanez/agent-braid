@@ -67,10 +67,20 @@ def check_freeze(root: Path, prompt_set: str) -> str:
     return record['files'][PROMPT_FILES['v4-test']]
 
 
+def skill_digests(root: Path) -> frozenset[str]:
+    """Every digest the checkout's analyze skill may hold: the frozen one, then each dated amendment's."""
+    return _freeze_script().accepted(load_freeze(root))[SKILL]
+
+
+def measured_skill_sha256(root: Path) -> str:
+    """The skill a v4 arm measures: the plugin is built from FREEZE_COMMIT (OD-D), which carries the frozen bytes."""
+    return load_freeze(root)['files'][SKILL]
+
+
 def check_skill(root: Path, skill_bytes: bytes) -> None:
     """The checkout's analyze skill is the frozen one or a dated amendment of it; the v4 arm itself measures the
     plugin built from FREEZE_COMMIT, so it sees the frozen bytes."""
-    if hashlib.sha256(skill_bytes).hexdigest() not in _freeze_script().accepted(load_freeze(root))[SKILL]:
+    if hashlib.sha256(skill_bytes).hexdigest() not in skill_digests(root):
         raise FreezeError('The packaged skill differs from the frozen v4 skill', 'skill-hash-mismatch')
 
 
