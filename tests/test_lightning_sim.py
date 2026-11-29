@@ -1292,6 +1292,19 @@ class GateBAnalysisTests(unittest.TestCase):
                                                       params)['matchesSimulation'])
         self.assertEqual(sim._without_floats({'a': 1.0, 'b': [1, 0.5, True, None], 'c': {'d': 'x', 'e': 2.5}}),
                          {'b': [1, True, None], 'c': {'d': 'x'}})
+        self.assertTrue(sim._positive_definite([[2.0, 1.0], [1.0, 2.0]]))
+        self.assertFalse(sim._positive_definite([[1.0, 0.0], [0.0, -1.0]]))
+        shipped = sim.gate_b.factorial
+
+        def last_bits(value):   # another platform's libm: every float off in its last bits
+            if isinstance(value, dict):
+                return {k: last_bits(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [last_bits(v) for v in value]
+            return value * (1 + 2e-16) if isinstance(value, float) and value else value
+        with mock.patch.object(sim.gate_b, 'factorial', lambda *a, **k: last_bits(shipped(*a, **k))):
+            self.assertEqual(sim.factorial_replay(draws, result, params)['exactFieldsSha256'],
+                             replay['exactFieldsSha256'])
 
     def test_holm_is_applied_to_each_analysis(self):
         params = gate_b_params()
