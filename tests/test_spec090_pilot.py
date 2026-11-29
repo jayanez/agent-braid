@@ -19,8 +19,9 @@ CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.endswith('_API_KEY') a
 CASES = {c['id']: c for c in json.loads((ROOT / runner.PROMPT_FILES['development']).read_text())['cases']}
 FAKE_VERSION = 'claude 0.0.0-fake'  # what the fake claude prints for --version
 FAKE_MODEL = 'fake-claude-model'   # what it reports as the server model
+PROMPT_FILE = runner.PROMPT_FILES['development']
 PROMPTS = ['DEV-03', 'DEV-04']
-ANCHOR_POOL = ['DEV-01', 'DEV-02']
+BLOCKS = [(p, r) for p in PROMPTS for r in (1, 2)]
 
 
 def drift(**override):
@@ -44,8 +45,8 @@ class LabSessionTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name).resolve() / 'home'
         self.drift = drift()
-        self.slots = runner.schedule(self.drift, list(ARMS), [(p, r) for p in PROMPTS for r in (1, 2)],
-                                     ANCHOR_POOL, 'development')
+        self.blocks = BLOCKS
+        self.slots = runner.schedule(self.drift, list(ARMS), BLOCKS, sorted(CASES), 'development')
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -55,8 +56,10 @@ class LabSessionTests(unittest.TestCase):
         kwargs.setdefault('fake_hosts', True)
         kwargs.setdefault('environ', CLEAN_ENV)
         kwargs.setdefault('config', lab_config())
-        return runner.run_lab_session(self.home, run_id, gate, slots=self.slots, arms=ARMS, cases=CASES,
-                                      prompt_set='development', prompt_sha='c' * 64, model=FAKE_MODEL, **kwargs)
+        kwargs.setdefault('arms', ARMS)
+        kwargs.setdefault('prompt_file', PROMPT_FILE)
+        return runner.run_lab_session(self.home, run_id, gate, blocks=self.blocks, prompt_set='development',
+                                      model=FAKE_MODEL, **kwargs)
 
     def store(self, run_id='pilot-fake-1'):
         return runner.store_mod.RunStore(self.home, run_id)
@@ -96,13 +99,13 @@ class LabSessionTests(unittest.TestCase):
 
     def test_cases_written_from_facts_answer_from_their_facts(self):
         feedback = json.loads((ROOT / runner.PROMPT_FILES['v2-feedback']).read_text())['cases']
-        cases = {c['id']: c for c in feedback if c['id'] in ('V2F-001', 'V2F-019')}  # one aim, one git case
-        self.slots = runner.schedule(self.drift, list(ARMS), [(p, 1) for p in cases], ANCHOR_POOL, 'development')
-        status = runner.run_lab_session(self.home, 'pilot-facts-1', None, slots=self.slots, arms=ARMS,
-                                        cases={**CASES, **cases}, prompt_set='development', prompt_sha='c' * 64,
-                                        model=FAKE_MODEL, drift=self.drift, fake_hosts=True, environ=CLEAN_ENV,
-                                        config=lab_config())
+        self.assertIn('V2F-019', {c['id'] for c in feedback if c['facts']['kind'] == 'git'})
+        self.blocks = [('V2F-001', 1), ('V2F-019', 1)]  # one aim, one git case
+        status = self.session('pilot-facts-1', prompt_file=runner.PROMPT_FILES['v2-feedback'])
         self.assertEqual(status['session']['unfilled'], 0)
+        results = [r.value for r in self.store('pilot-facts-1').read('result')]
+        shas = {r['promptSetSha256'] for r in results}
+        self.assertEqual(len(shas), 2)  # the feedback file for slots, the SPEC-069 development file for anchors
         slots = [e for e in self.store('pilot-facts-1').read_sessions() if e['event'] == 'slot']
         self.assertTrue(slots and all(e['valid'] for e in slots))
 
@@ -139,9 +142,74 @@ class LabSessionTests(unittest.TestCase):
     def test_parallel_above_one_is_refused(self):
         self.refused('config-range', config=lab_config(parallel=2))
 
-    def test_unknown_arm_or_case_is_refused(self):
-        self.slots = self.slots + [runner.Slot('ghost', 'DEV-05', 1)]
+    def test_unknown_case_or_prompt_file_is_refused(self):
+        self.blocks = BLOCKS + [('GHOST-01', 1)]
         self.refused('config-enum')
+        self.blocks = BLOCKS
+        self.refused('config-enum', prompt_file='specs/090-lightning-evaluation-v2/prompts/missing.json')
+        self.refused('config-enum', drift=drift(host='opencode'))  # OpenCode reports no server model
+        self.refused('lab-unknown', laboratory='no-such-lab')
+
+    def outcome(self, **fields):
+        """Wrap _rollout so the fourth rollout returns ``fields`` in place of its real outcome."""
+        real, calls = runner._rollout, []
+
+        def wrapped(lab, host, case, **kwargs):
+            calls.append(kwargs['rollout_id'])
+            outcome = real(lab, host, case, **kwargs)
+            return dict(outcome, valid=False, **fields) if len(calls) == 4 else outcome
+        return patch.object(runner, '_rollout', side_effect=wrapped), calls
+
+    def test_a_timeout_with_a_reported_model_is_a_failed_repetition(self):
+        patcher, calls = self.outcome(refusal='rollout-timeout')
+        with patcher:
+            status = self.session()
+        self.assertEqual((status['session']['stop'], status['session']['unfilled']), (None, 0))
+        entries = [e for e in self.store().read_sessions() if e['event'] == 'slot']
+        self.assertEqual(sum(not e['valid'] for e in entries), 1)
+
+    def test_a_rollout_without_a_server_model_leaves_the_slot_unfilled_without_a_model_change(self):
+        patcher, calls = self.outcome(refusal='rollout-timeout', serverModel=None)
+        with patcher:
+            first = self.session()
+        self.assertEqual(first['session']['stop'], 'server-model-unreported')
+        self.assertGreater(first['session']['unfilled'], 0)
+        second = self.session()  # no re-baseline needed: no host or model changed
+        self.assertEqual((second['session']['session'], second['session']['unfilled']), (2, 0))
+
+    def test_a_quota_stop_behind_a_timeout_is_a_session_stop(self):
+        patcher, calls = self.outcome(refusal='rollout-timeout', quotaHint='quota-five-hour')
+        with patcher:
+            status = self.session()
+        self.assertEqual(status['session']['stop'], 'quota-five-hour')
+        self.assertGreater(status['session']['unfilled'], 0)
+
+    def test_a_pilot_task_takes_a_development_drift_block_only(self):
+        gate = runner.RunGate('SPEC-090', 'T020', 'specs/090-lightning-evaluation-v2/evidence/protocol-freeze.json')
+        record = {'specification': 'SPEC-090', 'task': 'T020', 'runId': 'pilot-fake-1', 'protocolSha256': 'd' * 64}
+        with patch.object(runner, 'check_run_gate', return_value=record), \
+                patch.object(runner, 'load_drift', return_value=drift(kind='held-out')), \
+                patch.object(runner, '_open_host', side_effect=AssertionError('no host may start')):
+            self.refused('drift-protocol-invalid', gate=gate, drift=None)
+
+    def test_a_real_arm_must_carry_the_skill_its_digest_names(self):
+        gate = runner.RunGate('SPEC-090', 'T020', 'specs/090-lightning-evaluation-v2/evidence/protocol-freeze.json')
+        record = {'specification': 'SPEC-090', 'task': 'T020', 'runId': 'pilot-fake-1', 'protocolSha256': 'd' * 64}
+        build = Path(self.tmp.name) / 'build'
+        (build / 'skills/analyze').mkdir(parents=True)
+        (build / 'skills/analyze/SKILL.md').write_text('packaged skill')
+        digest = runner.hashlib.sha256(b'packaged skill').hexdigest()
+
+        class Reached(Exception):
+            pass
+
+        with patch.object(runner, 'check_run_gate', return_value=record), \
+                patch.object(runner, 'load_drift', return_value=self.drift), \
+                patch.object(runner, 'parent_gate', side_effect=Reached):  # the first step after the arm checks
+            self.refused('skill-hash-mismatch', gate=gate, drift=None, fake_hosts=False,
+                         arms={'shipped': runner.LabArm(build, '0' * 64)})
+            with self.assertRaises(Reached):  # control: the matching digest passes the check
+                self.session(gate=gate, drift=None, fake_hosts=False, arms={'shipped': runner.LabArm(build, digest)})
 
     def test_quota_stop_leaves_the_slot_unfilled_and_a_resume_fills_only_the_rest(self):
         real = runner._rollout

@@ -34,6 +34,7 @@ from . import lightning_stats as stats_mod
 from . import lightning_heldout_v2 as v2_mod
 from . import lightning_heldout_v3 as v3_mod
 from . import lightning_heldout_v4 as v4_mod
+from . import lightning_hosts as lab_hosts
 from . import lightning_store as store_mod
 from .harness_host_claude import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .lightning_hosts import (DeclaredLimit, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
@@ -1014,11 +1015,13 @@ def rebaseline(store, drift: DriftProtocol, *, gate: dict, slots: list[Slot], pe
 
 
 SESSION_STOP_REFUSALS = ('credential-leak', 'route-unverified')  # rollout refusals that end the session unfilled
+LAB_SKILL = 'skills/analyze/SKILL.md'  # the packaged analyze skill a measured arm's candidate digest names
 
 
 @dataclass(frozen=True)
 class LabArm:
-    """One arm a session laboratory measures: the plugin build it runs and the skill digest its rollouts record."""
+    """One arm a session laboratory measures: the plugin build it runs and the sha256 of that build's packaged analyze
+    skill, which its rollouts record as the candidate digest."""
     plugin_dir: Path
     candidate_sha256: str
 
@@ -1028,18 +1031,31 @@ def lab_rollout_id(host: str, slot: Slot) -> str:
     return f'{host}.{slot.arm}.{slot.prompt}.r{slot.repetition}.a{slot.anchor}'
 
 
-def run_lab_session(home, run_id: str, gate: RunGate | None, *, slots: list[Slot], arms: dict[str, LabArm],
-                    cases: dict[str, dict], prompt_set: str, prompt_sha: str, config: dict, model: str | None,
-                    drift: DriftProtocol | None = None, fake_hosts: bool = False, fake_variant: str = 'default',
-                    environ: dict[str, str] | None = None, laboratory: str | None = None,
-                    quota_remaining: int | None = None) -> dict:
+def _lab_cases(root: Path, relative: str) -> tuple[dict[str, dict], str]:
+    path = _gated_file(root, relative)
+    if not path.is_file():
+        raise RunnerError(f'{relative} is not a prompt file of this checkout', 'config-enum')
+    raw = path.read_bytes()
+    cases = {case['id']: case for case in json.loads(raw)['cases']}
+    return cases, hashlib.sha256(raw).hexdigest()
+
+
+def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, LabArm], prompt_file: str,
+                    blocks: list[tuple[str, int]], prompt_set: str, config: dict, model: str | None,
+                    anchor_file: str = PROMPT_FILES['development'], drift: DriftProtocol | None = None,
+                    fake_hosts: bool = False, fake_variant: str = 'default', environ: dict[str, str] | None = None,
+                    laboratory: str | None = None, quota_remaining: int | None = None) -> dict:
     """Drive one `run_session` session in the laboratory: the rollout executor of a gated run (SPEC-090 T020; the
     SPEC-091 gate B laboratory passes its ``laboratory`` profile name).
 
     A real session needs a gate: `check_run_gate` runs before anything else, and the drift block of that gate's freeze
-    record is the only drift protocol it accepts. Each arm runs in its own private profile on the same host binary and
-    model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota stop, a credential leak, an unverified
-    route or an isolation failure stops the session with the slot unfilled, so a later session fills it (REQ-037)."""
+    record is the only drift protocol it accepts; a pilot task (T020) takes a development block only. The session order
+    is `schedule` over ``blocks`` ((prompt, repetition) of ``prompt_file``) with the first arm's A/A anchors drawn from
+    the development prompts of ``anchor_file``; every result records the sha256 of the file its prompt came from. A
+    real arm's build must carry the packaged analyze skill its candidate digest names. Each arm runs in its own private
+    profile on the same host binary and model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota
+    stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure or a rollout with no
+    server-reported model stops the session with the slot unfilled, so a later session fills it (REQ-037)."""
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
     if gate is None:
@@ -1055,12 +1071,29 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, slots: list[Slot
         if drift is not None and drift != frozen:
             raise RunnerError('A gated session runs on the drift block of its freeze record', 'drift-protocol-invalid')
         drift = frozen
+        if gate.task in GATED[gate.spec].pilots and drift.kind != 'development':
+            raise RunnerError(f'The {gate.spec} {gate.task} pilot is a development run', 'drift-protocol-invalid')
+    if drift.host != 'claude-code':  # OpenCode reports no server model, which REQ-013 records per rollout
+        raise RunnerError('A laboratory session runs on claude-code', 'config-enum')
     if config['rollout']['parallel'] != 1:
         raise RunnerError('A laboratory session runs rollouts one at a time (parallel 1)', 'config-range')
-    missing_arms = {slot.arm for slot in slots} - set(arms)
-    missing_cases = {slot.prompt for slot in slots} - set(cases)
-    if not slots or missing_arms or missing_cases or any(case.get('id') != key for key, case in cases.items()):
-        raise RunnerError('Every slot names a built arm and a known case', 'config-enum')
+    try:
+        lab_profile = lab_hosts.lab_profile(laboratory) if laboratory is not None else None
+    except lab_hosts.LabError as exc:
+        raise RunnerError(str(exc), 'lab-unknown') from exc
+    cases, prompt_sha = _lab_cases(root, prompt_file)
+    anchors, anchor_sha = _lab_cases(root, anchor_file)
+    if any(cases[key] != case for key, case in anchors.items() if key in cases):
+        raise RunnerError('A prompt id names different cases in the prompt and anchor files', 'config-enum')
+    if not blocks or not set(arms) or {prompt for prompt, _ in blocks} - set(cases):
+        raise RunnerError('Every block names a case of the prompt file', 'config-enum')
+    slots = schedule(drift, list(arms), list(blocks), sorted(anchors), 'development')
+    if not fake_hosts:
+        for name, arm in arms.items():
+            skill = Path(arm.plugin_dir) / LAB_SKILL
+            if not skill.is_file() or hashlib.sha256(skill.read_bytes()).hexdigest() != arm.candidate_sha256:
+                raise RunnerError(f'The {name} build does not carry the analyze skill its digest names',
+                                  'skill-hash-mismatch')
     parent_gate(environ)
     from scripts import spec069_native_runs as driver
     from scripts import spec069_scoring as scoring
@@ -1078,11 +1111,12 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, slots: list[Slot
     label = 'pipeline-only' if fake_hosts else 'host-run'
     secrets = Secrets()
     protected = real_config_paths(real_home())
-    if laboratory is not None:
+    if lab_profile is not None:
         protected = driver.lab_protected(argparse.Namespace(lab=laboratory), protected)
     sandbox = OsSandbox(protected, enabled=not fake_hosts)
-    status: dict = {'runId': run_id, 'label': label, 'promptSet': prompt_set, 'gate': gate_record,
-                    'driftSha256': drift.sha256, 'arms': {}, 'session': None, 'refusal': None,
+    status: dict = {'runId': run_id, 'label': label, 'promptSet': prompt_set, 'promptSetSha256': prompt_sha,
+                    'gate': gate_record, 'driftSha256': drift.sha256, 'scheduleSha256': schedule_sha256(slots),
+                    'slots': len(slots), 'arms': {}, 'session': None, 'refusal': None,
                     'traces': {'content': content_gate(home, 'rollout')['content'], 'stored': 0, 'notStored': {}},
                     'executionAuthorization': False}
     lab = _Lab(store=store, run_id=run_id, config=config, config_digest=manifest['configDigest'], label=label,
@@ -1097,7 +1131,8 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, slots: list[Slot
         passthrough: dict[str, str] = {}
         if fake_hosts:
             variant = fake_variant if fake_variant in driver.FAKE_VARIANTS else 'default'
-            scenario = driver.build_fake_scenario(list(cases.values()), variant, scoring.reference_request)
+            scenario = driver.build_fake_scenario([*cases.values(), *anchors.values()], variant,
+                                                  scoring.reference_request)
             planted = 'sk-ant-PLANTED-' + hashlib.sha256(b'planted').hexdigest()[:24]
             secrets.add(planted)
             passthrough = {'FAKE_VARIANT': variant, 'FAKE_PLANTED_SECRET': planted, 'FAKE_PYTHON': sys.executable,
@@ -1120,18 +1155,22 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, slots: list[Slot
             raise RunnerError('The arms of one session run one host CLI version', 'host-pin-mismatch')
 
         def perform(slot: Slot) -> dict:
-            host = hosts[slot.arm]
+            source, sha = (anchors, anchor_sha) if slot.anchor else (cases, prompt_sha)
             try:
-                outcome = _rollout(lab, host, cases[slot.prompt], rollout_id=lab_rollout_id(drift.host, slot),
-                                   rep=slot.repetition, prompt_set=prompt_set, prompt_sha=prompt_sha,
-                                   candidate_sha=arms[slot.arm].candidate_sha256, is_train=False)
+                outcome = _rollout(lab, hosts[slot.arm], source[slot.prompt], rollout_id=lab_rollout_id(drift.host, slot),
+                                   rep=slot.repetition, prompt_set='development' if slot.anchor else prompt_set,
+                                   prompt_sha=sha, candidate_sha=arms[slot.arm].candidate_sha256, is_train=False)
             except (DeclaredLimit, SafetyStop) as exc:
                 status['detail'] = secrets.redact(str(exc))[:300]
                 raise SessionStop('isolation-failed') from exc
             if outcome['stop']:
                 raise SessionStop(outcome['stop'])
+            if outcome['refusal'] == 'rollout-timeout' and outcome['quotaHint']:
+                raise SessionStop(outcome['quotaHint'])  # a quota stop the host waited out until the timeout
             if outcome['refusal'] in SESSION_STOP_REFUSALS:
                 raise SessionStop(outcome['refusal'])
+            if outcome['serverModel'] is None:  # no evidence of the model that answered: not a filled repetition
+                raise SessionStop('server-model-unreported')
             return {'valid': outcome['valid'], 'serverModel': outcome['serverModel']}
 
         first = next(iter(hosts.values()))
@@ -1144,7 +1183,9 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, slots: list[Slot
         status['refusal'] = 'isolation-failed'
         status['detail'] = secrets.redact(str(exc))[:300]
     finally:
-        teardowns = [profile.teardown() for profile in profiles]
+        teardowns = []
+        for profile in profiles:
+            teardowns.append(profile.teardown())
         status['teardown'] = {'clean': all(t['clean'] for t in teardowns), 'profiles': len(teardowns)}
         if not status['teardown']['clean']:
             status['refusal'] = status['refusal'] or 'straggler-process'
@@ -1227,6 +1268,7 @@ class _Host:
     probe: dict
     credential: str | None
     plugin_version: str | None
+    lab: lab_hosts.LabProfile | None = None  # a laboratory profile other than SPEC-069 (tool classes)
 
 
 def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profile: Profile, environ: dict[str, str],
@@ -1265,7 +1307,8 @@ def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profil
                                                           lab.sandbox, ns)
     driver.write_host_policy(host, env)
     driver.register_workspace(ns.plugin_root_for[host_name], workspace, env, profile, lab.protected, lab.sandbox, ab_home)
-    return _Host(host_name, host, profile, env, workspace, ns, version, probe, credential, plugin_version(plugin_dir))
+    return _Host(host_name, host, profile, env, workspace, ns, version, probe, credential, plugin_version(plugin_dir),
+                 lab_hosts.lab_profile(laboratory) if laboratory is not None else None)
 
 
 def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, prompt_set: str, prompt_sha: str,
@@ -1283,7 +1326,7 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
                           is_train=is_train, timeout_seconds=config['rollout']['timeoutSeconds'])
     attempt_id = f'a{int(started * 1000)}'
     running = rollout.transition(RUNNING, started, attempt_id=attempt_id)
-    refusal = stop = None
+    refusal = stop = quota = None
     valid = False
     parsed, reward_sha, key_source, transcript_sha = [], None, None, hashlib.sha256(b'').hexdigest()
     model = transcript = None
@@ -1307,7 +1350,8 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
             stop = quota
         elif key_source_verdict(host_name, key_source):
             refusal = 'route-unverified'
-        elif any(tool_class(host_name, c) == 'denied' and not c.is_error for c in transcript.tool_calls):
+        elif any((tool_class(host_name, c) if host.lab is None else driver.tool_class(host_name, c, host.lab))
+                 == 'denied' and not c.is_error for c in transcript.tool_calls):
             raise SafetyStop(f'{host_name} {case_id}: a denied tool ran')
         else:
             attempts = attempts_from(transcript, host_name)
@@ -1371,7 +1415,8 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
     except hooks_mod.HookFailed:
         pass  # recorded rollout stays; end hooks cannot change it
     return {'rolloutId': rollout_id, 'attemptId': attempt_id, 'refusal': refusal, 'stop': stop, 'valid': valid,
-            'serverModel': server_model, 'skillInvoked': skill, 'durationSeconds': round(ended - started, 3)}
+            'quotaHint': quota, 'serverModel': server_model, 'skillInvoked': skill,
+            'durationSeconds': round(ended - started, 3)}
 
 
 def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, prompt_set: str = 'development',
@@ -1422,7 +1467,6 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
             if any(v2_test_runs(home, sha, TEST_SETS[prompt_set]) for sha in shas):
                 raise RunnerError(f'This candidate already ran on {prompt_set}; the test split is scored once per arm',
                                   'test-already-scored')
-    from scripts import spec069_fixture_workspace as fixture
     from scripts import spec069_native_runs as driver
     from scripts import spec069_scoring as scoring
 
