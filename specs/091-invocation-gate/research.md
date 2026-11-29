@@ -13,7 +13,7 @@ prompt and absent from every v4 prompt (repo). Seven differences confound v3 aga
 
 With a strong model, a prompt that lists every fact may not need a tool, so not calling can be correct
 (2605.14038, ToolFailBench, When2Call; leads). It is a product failure only when Agent Braid adds something
-the prose answer lacks. The owner stated on 2026-11-27 that labels are assigned before measurement (OD-B1, not yet committed; T001 records it). An invocation-only
+the prose answer lacks. The owner stated on 2026-11-27 that labels are assigned before measurement (OD-B1, committed at T001 on 2026-11-29). An invocation-only
 reward teaches keyword-triggered calls (2609.16268, abstract), so gate B measures false positives too.
 
 ## R3 — Levers

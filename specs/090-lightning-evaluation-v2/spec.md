@@ -2,7 +2,7 @@
 
 **Milestone:** provisional, BL.2c — Lightning tool-level kind-choice fix (OD-10).
 **Template:** spec-kit feature specification.
-**Status:** draft. Nothing is implemented or run, and nothing here authorizes a rollout.
+**Status:** approved at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)). Nothing is run, and nothing here authorizes a rollout.
 **Decision record:** [ADR 0046](../../docs/adr/0046-lightning-evaluation-design.md) (Proposed).
 
 ## Purpose and scope
@@ -510,7 +510,7 @@ repository: the SPEC-079 T008 report and diagnosis, and the within-prompt correl
 ## Owner decisions (open)
 
 Open questions: OD-1 to OD-21. Each has options, a recommendation and its evidence, or says plainly that no
-evidence exists; none is decided. Parameters inherited from SPEC-078 OD-1 and the approved strategy (the
+evidence exists; all were decided at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)). Parameters inherited from SPEC-078 OD-1 and the approved strategy (the
 2-of-3 majority, 3 repetitions and the 0.80 threshold) are not reopened.
 
 - **OD-1 — α.** Options: one-sided 0.05; 0.025; 0.10. Evidence: SPEC-078 OD-1 says "95 %" but Wilson with
