@@ -11,21 +11,27 @@ Repetitions are independent given p. Three parameters fix a pool:
 - ``class_share`` lambda in [0, 1), the share of Var(p) that is between classes: the between-class variance of the
   class mean is lambda*rho*mu(1-mu). lambda = 0 is the independent scenario (kappa infinite, m = mu); lambda > 0 is
   the template-clustered scenario of REQ-033, and a grid of lambda is a grid of between-class variances. rho is the
-  same in both scenarios, so a clustered pool keeps the measured within-prompt correlation.
+  same in both scenarios: rho is the marginal (population) correlation. The ANOVA ICC of one split with K realized
+classes reads lower, because within one split the K class means are fixed draws (at 100 prompts, share 0.75 and
+K = 7, a marginal 0.41 reads near 0.37 and 0.81 near 0.75). A pilot's measured ICC is such a within-split value;
+mapping it to rho is the T019 caller's choice, and the check mode records both.
 
 Then kappa = 1/(lambda*rho) - 1 and s = (1 - lambda*rho)/(rho(1 - lambda)) - 1. Pool quantities (passing share
 E[3p^2 - 2p^3], all-fail rate E[(1-p)^3], the between-class correlation of prompt pass outcomes that the OD-15
 fallback (b) uses) are exact, from Beta moments. Draws are seeded: each replicate has its own stream, keyed by
 seed, scenario label and replicate index, so a replicate is reproducible alone and in any order. A record carries
 the seed, the Python version (``random.betavariate`` is stable within a CPython release, not guaranteed across
-releases) and a sha256 digest of every draw.
+releases) and a sha256 digest of every draw (p, counts, classes and class means).
 
 Owner-decision values (OD-1 alpha, OD-2 tau, OD-13 split size, OD-15 tolerance) are parameters with no default.
 
     python -m scripts.spec090_simulate --check --seed 1 --replicates 500 --prompts 100 --classes 7 --pass-share 0.8
 
 Modes are registered in ``MODES``; T004 (``--gate-a``), T005 (``--all-fail``), T006 (``--selection``), SPEC-091
-T007 (``--gate-b``) and T019 (``--all --pilot``) add entries and options without changing the pool or draws.
+T007 (``--gate-b``) and T019 (``--all --pilot``) add entries and options without changing the pool or draws. Option
+values may come from a JSON ``--params`` file (command-line options win), and a mode may name a committed default
+parameters file, so a verification command such as ``--gate-a`` needs no other argument. A record nests each mode's
+output under ``results[<mode>]``, so a combined run keeps every mode's output apart.
 """
 from __future__ import annotations
 
@@ -130,24 +136,54 @@ class Pool:
         poly = _conditional_poly(k, self.prompt_concentration)
         return math.fsum(c * m for c, m in zip(poly, self._class_moments(len(poly) - 1)))
 
-    def pass_share(self) -> float:
-        """E[pi(p)], pi(p) = 3p^2 - 2p^3: the probability that a prompt passes by majority of three repetitions."""
-        return 3 * self.moment(2) - 2 * self.moment(3)
+    def _outcome_poly(self, outcome: str, repetitions: int) -> list[float]:
+        """Coefficients in m of P(outcome | m) for one prompt run ``repetitions`` times.
 
-    def all_fail_rate(self) -> float:
-        """theta = E[(1 - p)^3]: the probability that a prompt is 0/3."""
-        return 1 - 3 * self.moment(1) + 3 * self.moment(2) - self.moment(3)
+        ``pass``: a strict majority of valid repetitions; ``all-fail``: none valid. P(c valid | m) is
+        C(k, c) E[p^c (1 - p)^(k - c) | m], expanded through the conditional moments of p.
+        """
+        k = _positive_int('repetitions', repetitions)
+        if outcome == 'pass':
+            counts = [c for c in range(k + 1) if majority_pass(c, k)]
+        elif outcome == 'all-fail':
+            counts = [0]
+        else:
+            raise ValueError(f'outcome must be pass or all-fail, got {outcome!r}')
+        s = self.prompt_concentration
+        poly = [0.0] * (k + 1)
+        for c in counts:
+            for j in range(k - c + 1):
+                weight = math.comb(k, c) * math.comb(k - c, j) * (-1) ** j
+                for i, coeff in enumerate(_conditional_poly(c + j, s)):
+                    poly[i] += weight * coeff
+        return poly
+
+    def outcome_rate(self, outcome: str, repetitions: int = 3) -> float:
+        poly = self._outcome_poly(outcome, repetitions)
+        return math.fsum(c * m for c, m in zip(poly, self._class_moments(len(poly) - 1)))
+
+    def pass_share(self, repetitions: int = 3) -> float:
+        """E[pi(p)]: the probability that a prompt passes by strict majority (3p^2 - 2p^3 at 3 repetitions)."""
+        return self.outcome_rate('pass', repetitions)
+
+    def all_fail_rate(self, repetitions: int = 3) -> float:
+        """theta = E[(1 - p)^k]: the probability that no repetition of a prompt is valid (0/3 at k = 3)."""
+        return self.outcome_rate('all-fail', repetitions)
 
     def within_prompt_icc(self) -> float:
+        """Marginal Var(p) / (mu(1 - mu)). One split's ANOVA ICC reads lower under clustering (module docstring)."""
         mu = self.moment(1)
         return (self.moment(2) - mu * mu) / (mu * (1 - mu))
 
-    def class_pass_icc(self) -> float:
-        """Correlation of the pass outcomes of two prompts of one class, Var(E[pi | m]) / (P(1 - P))."""
+    def class_icc(self, outcome: str = 'pass', repetitions: int = 3) -> float:
+        """Correlation of one outcome of two prompts of one class, Var(P(outcome | m)) / (P(1 - P)).
+
+        The pass version is the rho_class of the OD-15 fallback (b) for the passing share; the all-fail version
+        serves the all-fail bound.
+        """
+        g = self._outcome_poly(outcome, repetitions)
         if self.class_share == 0:
             return 0.0
-        s = self.prompt_concentration
-        g = [3 * a - 2 * b for a, b in zip(_conditional_poly(2, s) + [0.0], _conditional_poly(3, s))]
         g2 = [0.0] * (2 * len(g) - 1)
         for i, a in enumerate(g):
             for j, b in enumerate(g):
@@ -156,6 +192,9 @@ class Pool:
         eg = math.fsum(c * m for c, m in zip(g, moments))
         eg2 = math.fsum(c * m for c, m in zip(g2, moments))
         return (eg2 - eg * eg) / (eg * (1 - eg))
+
+    def class_pass_icc(self, repetitions: int = 3) -> float:
+        return self.class_icc('pass', repetitions)
 
 
 def _pool_for(target: float, rho: float, class_share: float, value: Callable[[Pool], float],
@@ -173,14 +212,16 @@ def _pool_for(target: float, rho: float, class_share: float, value: Callable[[Po
     return Pool((lo + hi) / 2, rho, class_share)
 
 
-def pool_for_pass_share(target: float, *, rho: float, class_share: float = 0.0) -> Pool:
+def pool_for_pass_share(target: float, *, rho: float, class_share: float = 0.0, repetitions: int = 3) -> Pool:
     """The pool with the given rho and class share whose passing share equals ``target`` (e.g. a gate boundary)."""
-    return _pool_for(target, rho, class_share, Pool.pass_share, increasing=True)
+    _positive_int('repetitions', repetitions)
+    return _pool_for(target, rho, class_share, lambda pool: pool.pass_share(repetitions), increasing=True)
 
 
-def pool_for_all_fail_rate(target: float, *, rho: float, class_share: float = 0.0) -> Pool:
+def pool_for_all_fail_rate(target: float, *, rho: float, class_share: float = 0.0, repetitions: int = 3) -> Pool:
     """The pool with the given rho and class share whose all-fail rate theta equals ``target``."""
-    return _pool_for(target, rho, class_share, Pool.all_fail_rate, increasing=False)
+    _positive_int('repetitions', repetitions)
+    return _pool_for(target, rho, class_share, lambda pool: pool.all_fail_rate(repetitions), increasing=False)
 
 
 # --- seeded draws -------------------------------------------------------------------------------------------------
@@ -188,6 +229,7 @@ def pool_for_all_fail_rate(target: float, *, rho: float, class_share: float = 0.
 
 @dataclass(frozen=True)
 class Replicate:
+    probabilities: tuple[float, ...]  # p per prompt
     counts: tuple[int, ...]        # valid repetitions per prompt
     class_of: tuple[int, ...]      # class index per prompt
     class_means: tuple[float, ...]  # latent class mean m per class
@@ -231,11 +273,12 @@ def draw_replicate(pool: Pool, *, seed: int, label: str, index: int, prompts: in
     """One seeded replicate of a split: ``prompts`` prompts in ``classes`` classes, ``repetitions`` each (3, R3)."""
     rng = replicate_rng(seed, label, index)
     probabilities, class_of, means = draw_probabilities(pool, prompts, classes, rng)
-    return Replicate(tuple(draw_counts(probabilities, repetitions, rng)), tuple(class_of), tuple(means))
+    return Replicate(tuple(probabilities), tuple(draw_counts(probabilities, repetitions, rng)), tuple(class_of),
+                     tuple(means))
 
 
 def draws_digest(replicates: list[Replicate]) -> str:
-    payload = json.dumps([[r.counts, r.class_of, r.class_means] for r in replicates], separators=(',', ':'))
+    payload = json.dumps([[r.probabilities, r.counts, r.class_of, r.class_means] for r in replicates], separators=(',', ':'))
     return 'sha256:' + hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -273,8 +316,10 @@ def mc_interval(successes: int, trials: int, alpha: float) -> tuple[float, float
 def _mean_interval(values: list[float], alpha: float) -> tuple[float, list[float]]:
     """Mean over independent replicates with a normal 1 - alpha interval (valid under clustering within one)."""
     r = len(values)
+    if r < 2:
+        raise ValueError('a simulation interval needs at least two replicates')
     mean = math.fsum(values) / r
-    sd = math.sqrt(math.fsum((v - mean) ** 2 for v in values) / (r - 1)) if r > 1 else 0.0
+    sd = math.sqrt(math.fsum((v - mean) ** 2 for v in values) / (r - 1))
     half = NormalDist().inv_cdf(1 - alpha / 2) * sd / math.sqrt(r)
     return mean, [mean - half, mean + half]
 
@@ -284,36 +329,45 @@ def _mean_interval(values: list[float], alpha: float) -> tuple[float, list[float
 
 @dataclass(frozen=True)
 class Mode:
+    """One simulation mode. ``required`` names the option destinations the mode refuses to run without;
+    ``default_params`` is a committed parameters file (repository-relative) read when ``--params`` is not given,
+    so that a later mode's verification command can run with no other arguments."""
+
     help: str
-    required: tuple[str, ...]           # option destinations the mode needs; refused when missing
+    required: tuple[str, ...]
     run: Callable[[argparse.Namespace], dict]
+    default_params: str | None = None
 
 
 def _check(args: argparse.Namespace) -> dict:
     """Calibration check: exact pool quantities against seeded draws, per rho and class share."""
-    scenarios = []
+    if args.replicates < 2:
+        raise ValueError('--check needs at least two replicates for its simulation intervals')
+    k, scenarios = args.repetitions, []
     for rho in args.rho:
         for share in args.class_share:
-            pool = pool_for_pass_share(args.pass_share, rho=rho, class_share=share)
+            pool = pool_for_pass_share(args.pass_share, rho=rho, class_share=share, repetitions=k)
             label = f'check/rho={rho!r}/share={share!r}'
             reps = [draw_replicate(pool, seed=args.seed, label=label, index=i, prompts=args.prompts,
-                                   classes=args.classes, repetitions=args.repetitions)
+                                   classes=args.classes, repetitions=k)
                     for i in range(args.replicates)]
-            k = args.repetitions
             passing = [sum(1 for c in r.counts if majority_pass(c, k)) / args.prompts for r in reps]
             zero = [sum(1 for c in r.counts if c == 0) / args.prompts for r in reps]
-            iccs = [x for x in (anova_icc(list(r.counts), k) for r in reps) if x is not None] if k > 1 else []
+            iccs = [anova_icc(list(r.counts), k) for r in reps] if k > 1 and args.prompts > 1 else []
+            defined = [x for x in iccs if x is not None]
             pass_mean, pass_ci = _mean_interval(passing, args.mc_alpha)
             zero_mean, zero_ci = _mean_interval(zero, args.mc_alpha)
             scenarios.append({
                 'label': label,
                 'exact': {'mean': pool.mean, 'rho': pool.rho, 'classShare': pool.class_share,
-                          'betweenClassVariance': pool.between_class_variance, 'passShare': pool.pass_share(),
-                          'allFailRate': pool.all_fail_rate(), 'withinPromptIcc': pool.within_prompt_icc(),
-                          'classPassIcc': pool.class_pass_icc()},
+                          'betweenClassVariance': pool.between_class_variance, 'passShare': pool.pass_share(k),
+                          'allFailRate': pool.all_fail_rate(k), 'withinPromptIcc': pool.within_prompt_icc(),
+                          'classPassIcc': pool.class_icc('pass', k),
+                          'classAllFailIcc': pool.class_icc('all-fail', k)},
                 'simulated': {'passShare': pass_mean, 'passShareInterval': pass_ci, 'allFailRate': zero_mean,
                               'allFailInterval': zero_ci,
-                              'meanAnovaIcc': math.fsum(iccs) / len(iccs) if iccs else None},
+                              'meanAnovaIcc': math.fsum(defined) / len(defined) if defined else None,
+                              'anovaIccUndefined': len(iccs) - len(defined)},
                 'drawsDigest': draws_digest(reps),
             })
     return {'scenarios': scenarios}
@@ -321,8 +375,9 @@ def _check(args: argparse.Namespace) -> dict:
 
 MODES: dict[str, Mode] = {
     'check': Mode('check the pool model against seeded draws',
-                  ('replicates', 'prompts', 'classes', 'pass_share'), _check),
+                  ('seed', 'replicates', 'prompts', 'classes', 'pass_share'), _check),
 }
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _unit(text: str) -> float:
@@ -351,9 +406,12 @@ def build_parser() -> argparse.ArgumentParser:
     modes = parser.add_mutually_exclusive_group(required=True)
     for name, mode in MODES.items():
         modes.add_argument(f'--{name}', dest='mode', action='store_const', const=name, help=mode.help)
-    parser.add_argument('--seed', type=int, required=True, help='master seed, recorded')
+    parser.add_argument('--params', type=Path,
+                        help='JSON object of option values (e.g. {"seed": 1, "prompts": 100}); options on the '
+                             'command line override it')
     parser.add_argument('--out', type=Path, help='write the record here instead of standard output')
     pool = parser.add_argument_group('pool and draws')
+    pool.add_argument('--seed', type=int, help='master seed, recorded (no default)')
     pool.add_argument('--replicates', type=_positive)
     pool.add_argument('--prompts', type=_positive, help='prompts per split (OD-13; no default)')
     pool.add_argument('--classes', type=_positive, help='template classes per split (no default)')
@@ -367,18 +425,56 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+_NOT_PARAMS = frozenset({'mode', 'params', 'out'})
+
+
+def _params_tokens(parser: argparse.ArgumentParser, path: Path) -> tuple[list[str], str]:
+    """Option tokens from a parameters file, and the file's sha256. Unknown keys and mode flags are refused."""
+    data = path.read_bytes()
+    try:
+        values = json.loads(data)
+    except ValueError as error:
+        parser.error(f'--params {path}: not JSON ({error})')
+    if not isinstance(values, dict):
+        parser.error(f'--params {path}: expected a JSON object')
+    options = {a.dest: a for a in parser._actions if a.option_strings and a.dest not in _NOT_PARAMS | {'help'}}
+    tokens: list[str] = []
+    for key, value in values.items():
+        action = options.get(key)
+        if action is None:
+            parser.error(f'--params {path}: unknown option {key!r}')
+        items = value if isinstance(value, list) and action.nargs == '+' else [value]
+        if not items or any(isinstance(v, (bool, dict, list)) or v is None for v in items):
+            parser.error(f'--params {path}: invalid value for {key!r}')
+        tokens += [action.option_strings[0], *map(str, items)]
+    return tokens, 'sha256:' + hashlib.sha256(data).hexdigest()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
+    argv = list(sys.argv[1:] if argv is None else argv)
     args = parser.parse_args(argv)
     mode = MODES[args.mode]
+    params_path = args.params
+    if params_path is None and mode.default_params is not None:
+        params_path = ROOT / mode.default_params
+    params_digest = None
+    if params_path is not None:
+        tokens, params_digest = _params_tokens(parser, params_path)
+        args = parser.parse_args(tokens + argv)   # command-line options come last, so they win
     missing = [f'--{d.replace("_", "-")}' for d in mode.required if getattr(args, d) is None]
     if missing:
         parser.error(f'--{args.mode} requires {", ".join(missing)}')
     if args.classes is not None and args.prompts is not None and args.classes > args.prompts:
         parser.error('--classes must not exceed --prompts')
+    try:
+        result = mode.run(args)
+    except ValueError as error:
+        parser.error(str(error))
+    parameters = {k: v for k, v in sorted(vars(args).items()) if k not in _NOT_PARAMS | {'seed'}}
     record = {'schema': SCHEMA, 'mode': args.mode, 'seed': args.seed, 'python': platform.python_version(),
-              'parameters': {k: v for k, v in sorted(vars(args).items()) if k not in ('mode', 'out', 'seed')},
-              **mode.run(args)}
+              'params': None if params_path is None else {'path': str(params_path), 'sha256': params_digest},
+              'parameters': parameters, 'results': {args.mode: result}}
     text = json.dumps(record, indent=2, sort_keys=True) + '\n'
     if args.out is None:
         sys.stdout.write(text)

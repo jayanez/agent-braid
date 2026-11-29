@@ -123,6 +123,34 @@ class PoolModelTests(unittest.TestCase):
                 sim.Pool(**kwargs)
 
 
+class RepetitionTests(unittest.TestCase):
+    def test_outcome_rates_match_the_beta_binomial(self):
+        mean, rho = Fraction(17, 20), Fraction(13, 25)
+        s = 1 / rho - 1
+        a, b = mean * s, (1 - mean) * s
+        pool = sim.Pool(mean=float(mean), rho=float(rho))
+        for k in (1, 2, 3, 4, 5, 7):
+            def pmf(c):
+                # C(k, c) B(a + c, b + k - c) / B(a, b) as rising factorials
+                num = Fraction(1)
+                for j in range(c):
+                    num *= a + j
+                for j in range(k - c):
+                    num *= b + j
+                den = Fraction(1)
+                for j in range(k):
+                    den *= a + b + j
+                return math.comb(k, c) * num / den
+            with self.subTest(k=k):
+                self.assertAlmostEqual(pool.all_fail_rate(k), float(pmf(0)), places=12)
+                self.assertAlmostEqual(pool.pass_share(k), float(sum(pmf(c) for c in range(k + 1) if 2 * c > k)),
+                                       places=12)
+
+    def test_unknown_outcome_is_refused(self):
+        with self.assertRaises(ValueError):
+            sim.Pool(mean=0.5, rho=0.5).outcome_rate('some', 3)
+
+
 class CalibrationTests(unittest.TestCase):
     def test_mean_for_pass_share_hits_the_boundary(self):
         for rho in sim.OBSERVED_RHO:
@@ -241,6 +269,49 @@ class SimulationAgreementTests(unittest.TestCase):
         self.assertLess(abs(var - pool.between_class_variance) / pool.between_class_variance, 0.15)
 
 
+class ClassCorrelationTests(unittest.TestCase):
+    def test_class_icc_matches_seeded_within_class_pairs(self):
+        for share, outcome in ((0.5, 'pass'), (0.75, 'pass'), (0.75, 'all-fail')):
+            pool = sim.pool_for_pass_share(0.80, rho=0.52, class_share=share)
+            xs, ys = [], []
+            for i in range(4000):
+                rep = sim.draw_replicate(pool, seed=9, label=f'pairs{share}', index=i, prompts=2, classes=1)
+                first, second = rep.counts
+                test = (lambda c: c >= 2) if outcome == 'pass' else (lambda c: c == 0)
+                xs.append(float(test(first)))
+                ys.append(float(test(second)))
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / len(xs)
+            corr = cov / math.sqrt(mx * (1 - mx) * my * (1 - my))
+            with self.subTest(share=share, outcome=outcome):
+                self.assertLess(abs(corr - pool.class_icc(outcome)), 0.05)
+
+
+class SplitIccTests(unittest.TestCase):
+    def _mean_icc(self, pool, label):
+        iccs = [sim.anova_icc(list(sim.draw_replicate(pool, seed=4, label=label, index=i, prompts=100,
+                                                       classes=7).counts), 3) for i in range(400)]
+        return sum(iccs) / len(iccs)
+
+    def test_independent_split_icc_estimates_rho(self):
+        pool = sim.pool_for_pass_share(0.80, rho=0.41)
+        self.assertLess(abs(self._mean_icc(pool, 'ind') - 0.41), 0.015)
+
+    def test_clustered_split_icc_reads_below_the_marginal_rho(self):
+        pool = sim.pool_for_pass_share(0.80, rho=0.41, class_share=0.75)
+        self.assertAlmostEqual(pool.within_prompt_icc(), 0.41, places=12)
+        self.assertLess(self._mean_icc(pool, 'clu'), 0.39)
+
+
+class GoldenDrawTests(unittest.TestCase):
+    def test_draws_are_pinned(self):
+        # Fixed on CPython 3.12, 3.13 and 3.15; a change means recorded simulation evidence no longer replays.
+        pool = sim.Pool(mean=0.88, rho=0.52, class_share=0.5)
+        reps = [sim.draw_replicate(pool, seed=2026, label='golden', index=i, prompts=12, classes=3) for i in range(2)]
+        self.assertEqual(sim.draws_digest(reps),
+                         'sha256:1dc84c9da4e597d99354598a4fe5e543910bb551b8cb2c566b59366078e3d1cd')
+
+
 class MajorityTests(unittest.TestCase):
     def test_strict_majority(self):
         self.assertEqual([sim.majority_pass(c, 3) for c in range(4)], [False, False, True, True])
@@ -276,16 +347,18 @@ class CliTests(unittest.TestCase):
         self.assertEqual(record['mode'], 'check')
         self.assertEqual(record['seed'], 42)
         self.assertIn('python', record)
-        self.assertEqual(len(record['scenarios']), 4)
-        for scenario in record['scenarios']:
+        self.assertEqual(list(record['results']), ['check'])
+        scenarios = record['results']['check']['scenarios']
+        self.assertEqual(len(scenarios), 4)
+        for scenario in scenarios:
             self.assertRegex(scenario['drawsDigest'], r'^sha256:[0-9a-f]{64}$')
             self.assertAlmostEqual(scenario['exact']['passShare'], 0.8, places=10)
             lo, hi = scenario['simulated']['passShareInterval']
             self.assertLessEqual(lo, scenario['simulated']['passShare'])
             self.assertLessEqual(scenario['simulated']['passShare'], hi)
         _, other = self._run([a if a != '42' else '43' for a in self.ARGS])
-        self.assertNotEqual(json.loads(other)['scenarios'][0]['drawsDigest'],
-                            record['scenarios'][0]['drawsDigest'])
+        self.assertNotEqual(json.loads(other)['results']['check']['scenarios'][0]['drawsDigest'],
+                            scenarios[0]['drawsDigest'])
 
     def test_out_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -294,6 +367,71 @@ class CliTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(printed, '')
             self.assertEqual(json.loads(path.read_text())['mode'], 'check')
+
+    def _err(self, argv):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            sim.main(argv)
+        return err.getvalue()
+
+    def _params_file(self, tmp, values):
+        path = Path(tmp) / 'params.json'
+        path.write_text(json.dumps(values))
+        return path
+
+    def test_params_file_supplies_options_and_the_command_line_wins(self):
+        values = {'seed': 42, 'replicates': 20, 'prompts': 40, 'classes': 5, 'pass_share': 0.8,
+                  'rho': [0.41, 0.81], 'class_share': [0, 0.5]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._params_file(tmp, values)
+            _, from_file = self._run(['--check', '--params', str(path)])
+            _, from_cli = self._run(self.ARGS)
+            a, b = json.loads(from_file), json.loads(from_cli)
+            self.assertEqual(a['results'], b['results'])
+            self.assertRegex(a['params']['sha256'], r'^sha256:[0-9a-f]{64}$')
+            self.assertIsNone(b['params'])
+            _, overridden = self._run(['--check', '--params', str(path), '--seed', '43'])
+            self.assertEqual(json.loads(overridden)['seed'], 43)
+
+    def test_params_file_is_validated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for values in ({'nonsense': 1}, {'mode': 'check'}, {'out': 'x'}, {'seed': None}, {'seed': True},
+                           [1, 2], {'prompts': 0}):
+                with self.subTest(values=values):
+                    self._err(['--check', '--params', str(self._params_file(tmp, values))])
+            bad = Path(tmp) / 'bad.json'
+            bad.write_text('{')
+            self._err(['--check', '--params', str(bad)])
+
+    def test_a_mode_can_run_from_its_default_params_file(self):
+        values = {'seed': 42, 'replicates': 20, 'prompts': 40, 'classes': 5, 'pass_share': 0.8,
+                  'rho': [0.41, 0.81], 'class_share': [0, 0.5]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._params_file(tmp, values)
+            original = sim.MODES['check']
+            sim.MODES['check'] = sim.Mode(original.help, original.required, original.run, default_params=str(path))
+            try:
+                _, printed = self._run(['--check'])
+            finally:
+                sim.MODES['check'] = original
+            _, from_cli = self._run(self.ARGS)
+            self.assertEqual(json.loads(printed)['results'], json.loads(from_cli)['results'])
+
+    def test_one_replicate_is_refused(self):
+        argv = list(self.ARGS)
+        argv[argv.index('--replicates') + 1] = '1'
+        self.assertIn('at least two replicates', self._err(argv))
+
+    def test_exact_quantities_follow_the_repetitions(self):
+        argv = [a for a in self.ARGS] + ['--repetitions', '5']
+        argv[argv.index('--replicates') + 1] = '300'
+        _, printed = self._run(argv)
+        for scenario in json.loads(printed)['results']['check']['scenarios']:
+            exact, simulated = scenario['exact'], scenario['simulated']
+            self.assertAlmostEqual(exact['passShare'], 0.8, places=10)
+            for key, interval in (('passShare', 'passShareInterval'), ('allFailRate', 'allFailInterval')):
+                lo, hi = simulated[interval]
+                width = hi - lo
+                self.assertLess(abs(simulated[key] - exact[key]), 2 * width, (scenario['label'], key))
 
     def test_a_mode_is_required_and_exclusive(self):
         self.assertIn('check', sim.MODES)
@@ -305,9 +443,8 @@ class CliTests(unittest.TestCase):
             argv = list(self.ARGS)
             i = argv.index(drop)
             del argv[i:i + 2]
-            with self.subTest(drop=drop), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
-                    self.assertRaises(SystemExit):
-                sim.main(argv)
+            with self.subTest(drop=drop):
+                self.assertIn(drop, self._err(argv))
 
 
 if __name__ == '__main__':
