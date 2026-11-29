@@ -1061,7 +1061,8 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
                     blocks: list[tuple[str, int]], prompt_set: str, config: dict, model: str | None,
                     drift: DriftProtocol | None = None,
                     fake_hosts: bool = False, fake_variant: str = 'default', environ: dict[str, str] | None = None,
-                    laboratory: str | None = None, quota_remaining: int | None = None) -> dict:
+                    laboratory: str | None = None, co_skills_dir: Path | None = None,
+                    quota_remaining: int | None = None) -> dict:
     """Drive one `run_session` session in the laboratory: the rollout executor of a gated run (SPEC-090 T020; the
     SPEC-091 gate B laboratory passes its ``laboratory`` profile name).
 
@@ -1072,7 +1073,13 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     real arm's build must carry the packaged analyze skill its candidate digest names. Each arm runs in its own private
     profile on the same host binary and model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota
     stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure or a rollout with no
-    server-reported model stops the session with the slot unfilled, so a later session fills it (REQ-037)."""
+    server-reported model stops the session with the slot unfilled, so a later session fills it (REQ-037).
+
+    ``laboratory`` names the `lightning_hosts` profile the configuration's `target.lab` names (None: SPEC-069). The
+    SPEC-091 gate B profile (T003) runs real sessions under a SPEC-091 gate only, after the owner's approval of its
+    pinned skill list (OD-5); its record enters the configuration digest (REQ-004); each arm installs the pinned
+    co-installed skills from ``co_skills_dir``, only where the local copy matches its pin; its sandbox also denies
+    every checkout's `specs/` and the home stores of `LAB_HOME_DENIED` (REQ-022)."""
     check_parallel(config)  # SPEC-090 REQ-018: before anything else, as in run()
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
@@ -1097,6 +1104,25 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
         lab_profile = lab_hosts.lab_profile(laboratory) if laboratory is not None else None
     except lab_hosts.LabError as exc:
         raise RunnerError(str(exc), exc.code) from exc
+    lab_name = lab_profile.name if lab_profile is not None else lab_hosts.SPEC069_LAB
+    if config['target']['lab'] != lab_name:
+        raise RunnerError(f"The configuration names the {config['target']['lab']} laboratory and the session the "
+                          f'{lab_name} one', 'lab-record-mismatch')
+    lab_record = None
+    if lab_name != lab_hosts.SPEC069_LAB:
+        if gate is not None and gate.spec != 'SPEC-091':
+            raise RunnerError(f'The {lab_name} laboratory runs under a SPEC-091 gate', 'lab-gate-mismatch')
+        if gate is not None and lab_profile.approval is None:
+            raise RunnerError(f"The {lab_name} co-installed skill list awaits the owner's approval (OD-5)",
+                              'lab-unapproved')
+        if lab_profile.skills and co_skills_dir is None:
+            raise RunnerError(f'The {lab_name} laboratory installs its pinned co-installed skills from a local copy',
+                              'skill-pin-mismatch')
+        try:  # before any store or host: a copy that differs from its pin never gets that far
+            lab_hosts.verify_skills(Path(co_skills_dir), lab_profile.skills)
+        except lab_hosts.LabError as exc:
+            raise RunnerError(str(exc), exc.code) from exc
+        lab_record = lab_profile.canonical_bytes()
     cases, prompt_sha = _lab_cases(root, prompt_file)
     anchors, anchor_sha = _lab_cases(root, PROMPT_FILES['development'])
     if any(cases[key] != case for key, case in anchors.items() if key in cases):
@@ -1119,13 +1145,17 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     from .lightning_config import digest
 
     scoring_sha = reward_mod.check_scoring(root)
+    config_digest = digest(config, lab_record=lab_record)
     store = store_mod.RunStore(home, run_id)
     try:
         manifest = store.manifest()
     except store_mod.StoreError as exc:
         if exc.code != 'store-missing':
             raise
-        manifest = store.create(config_digest=digest(config))
+        manifest = store.create(config_digest=config_digest)
+    if manifest['configDigest'] != config_digest:  # a resume keeps the configuration and laboratory (REQ-004)
+        raise RunnerError('The run store was created under another configuration or laboratory',
+                          'config-digest-mismatch')
     label = 'pipeline-only' if fake_hosts else 'host-run'
     secrets = Secrets()
     protected = real_config_paths(real_home())
@@ -1135,6 +1165,8 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     status: dict = {'runId': run_id, 'label': label, 'promptSet': prompt_set, 'promptSetSha256': prompt_sha,
                     'gate': gate_record, 'driftSha256': drift.sha256, 'scheduleSha256': schedule_sha256(slots),
                     'slots': len(slots), 'arms': {}, 'session': None, 'refusal': None,
+                    'laboratory': None if lab_record is None else {'name': lab_name, 'sha256': lab_profile.sha256,
+                                                                   'approval': lab_profile.approval},
                     'traces': {'content': content_gate(home, 'rollout')['content'], 'stored': 0, 'notStored': {}},
                     'executionAuthorization': False}
     lab = _Lab(store=store, run_id=run_id, config=config, config_digest=manifest['configDigest'], label=label,
@@ -1164,10 +1196,12 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
                 passthrough['FAKE_SCENARIO'] = str(scenario_file)
             plugin = driver.fake_plugin(profile.make('work')) if fake_hosts else Path(arm.plugin_dir)
             hosts[name] = _open_host(lab, drift.host, binary, plugin, profile, environ, dict(passthrough), model=model,
-                                     fake_hosts=fake_hosts, prompt_set=prompt_set, laboratory=laboratory)
+                                     fake_hosts=fake_hosts, prompt_set=prompt_set, laboratory=laboratory,
+                                     co_skills_dir=co_skills_dir)
             status['arms'][name] = {'version': hosts[name].version, 'probe': hosts[name].probe['sandbox'],
                                     'pluginVersion': hosts[name].plugin_version,
-                                    'candidateSha256': arm.candidate_sha256}
+                                    'candidateSha256': arm.candidate_sha256,
+                                    'coInstalledSkills': hosts[name].co_installed}
         versions = {host.version for host in hosts.values()}
         if len(versions) != 1:
             raise RunnerError('The arms of one session run one host CLI version', 'host-pin-mismatch')
@@ -1290,14 +1324,16 @@ class _Host:
     credential: str | None
     plugin_version: str | None
     lab: lab_hosts.LabProfile | None = None  # a laboratory profile other than SPEC-069 (tool classes)
+    co_installed: list | None = None  # the pinned co-installed skills it installed (SPEC-091 T003)
 
 
 def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profile: Profile, environ: dict[str, str],
                passthrough: dict[str, str], *, model: str | None, fake_hosts: bool, prompt_set: str,
-               laboratory: str | None = None) -> _Host:
+               laboratory: str | None = None, co_skills_dir: Path | None = None) -> _Host:
     """Prepare one host in ``profile``: private environment, sandbox probe, fixture workspace with the canary note,
     the plugin installed and the workspace registered. ``laboratory`` names a `lightning_hosts` laboratory profile
-    (tool lists) other than the SPEC-069 one; no rollout runs here."""
+    other than the SPEC-069 one: its tool lists, and its pinned co-installed skills, installed from ``co_skills_dir``
+    into this profile only; no rollout runs here."""
     from scripts import spec069_fixture_workspace as fixture
     from scripts import spec069_native_runs as driver
 
@@ -1326,10 +1362,18 @@ def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profil
         ns.lab = laboratory  # read by the driver's prompt_argv (SPEC-091 T003)
     ns.plugin_root_for[host_name] = driver.install_plugin(host, plugin_dir, env, profile, workspace, lab.protected,
                                                           lab.sandbox, ns)
+    lab_profile = lab_hosts.lab_profile(laboratory) if laboratory is not None else None
+    co_installed = None
+    if lab_profile is not None and lab_profile.skills:
+        try:  # only into this disposable profile, and only where the local copy matches its pin (SPEC-091 T003)
+            co_installed = lab_hosts.install_skills(Path(env['CLAUDE_CONFIG_DIR']) / 'skills', Path(co_skills_dir),
+                                                    lab_profile.skills, profile.root)
+        except lab_hosts.LabError as exc:
+            raise RunnerError(str(exc), exc.code) from exc
     driver.write_host_policy(host, env)
     driver.register_workspace(ns.plugin_root_for[host_name], workspace, env, profile, lab.protected, lab.sandbox, ab_home)
     return _Host(host_name, host, profile, env, workspace, ns, version, probe, credential, plugin_version(plugin_dir),
-                 lab_hosts.lab_profile(laboratory) if laboratory is not None else None)
+                 lab_profile, co_installed)
 
 
 def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, prompt_set: str, prompt_sha: str,

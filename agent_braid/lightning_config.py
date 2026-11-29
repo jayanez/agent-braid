@@ -212,15 +212,16 @@ def digest(value, *, pending_consent: bool = False, lab_record: bytes | None = N
     co-installed skills, SPEC-091 REQ-004): ``lab_record`` is `lightning_hosts.lab_profile(lab).canonical_bytes()`,
     given by a caller that runs that laboratory. A `spec069` digest is unchanged.
 
-    The Lightning runner does not yet pass a laboratory to its host driver and gives no record, so its digest of
-    another laboratory is refused: a run recorded under a gate B digest can never have used the SPEC-069 tools."""
+    Without the record the digest of another laboratory is refused: `lightning_runner.run_lab_session` gives it when
+    it runs that laboratory, and nothing else does, so a run recorded under a gate B digest can never have used the
+    SPEC-069 tools."""
     canonical = validate(value, pending_consent=pending_consent)
     data = to_bytes(canonical)
     lab = canonical['target']['lab']
     if lab != 'spec069':
         if lab_record is None:
-            raise ConfigError(f'The Lightning runner does not run the {lab} laboratory yet; use '
-                              'scripts/spec069_native_runs.py --lab', 'lab-runner-unsupported')
+            raise ConfigError(f'A {lab} configuration digest needs its laboratory record; gate B sessions run '
+                              'through lightning_runner.run_lab_session(laboratory=...)', 'lab-runner-unsupported')
         try:
             named = json.loads(lab_record).get('name')
         except (ValueError, AttributeError):
