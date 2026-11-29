@@ -472,14 +472,33 @@ def tool_listing(router, types):
     return list(definitions.values())
 
 
+INSTRUCTIONS = ('First read plugin-status/workspaces. Run the packaged setup skill when setup is required. Every '
+                'delegated tool requires an explicit registered workspaceId. Never infer roots or grant authority. '
+                'Registry changes require reconnecting.')
+# SPEC-091 T004 (REQ-005, REQ-024): only a laboratory lever build written by agent_braid.lightning_levers carries
+# this file. Without it the served tools and instructions keep their shipped bytes and the lever module never loads.
+LAB_LEVERS_NAME = 'lab-levers.json'
+
+
+def _lab_levers(plugin_root):
+    """The lever flags of a laboratory build, or None for every other build; a damaged lab manifest refuses."""
+    if plugin_root is None or not os.path.lexists(Path(plugin_root) / LAB_LEVERS_NAME):
+        return None
+    from . import lightning_levers
+    return lightning_levers.load_lab(Path(plugin_root))
+
+
 def create_server(router):
     if version('mcp') != '2.3.0':
         raise RuntimeError('Plugin requires the bundled mcp==2.3.0 SDK')
     from mcp.server import Server
     import mcp.types as types
 
+    lab = _lab_levers(getattr(router, 'plugin_root', None))
+
     async def list_tools(_ctx, _params):
-        return types.ListToolsResult(tools=tool_listing(router, types))
+        tools = tool_listing(router, types)
+        return types.ListToolsResult(tools=tools if lab is None else lab.wrap_tools(tools))
 
     async def call_tool(_ctx, params):
         event = threading.Event()
@@ -518,7 +537,7 @@ def create_server(router):
         return types.ReadResourceResult(contents=[types.TextResourceContents(uri=str(params.uri), mimeType=mime, text=value)])
 
     return Server('agent-braid-plugin', version=__version__,
-        instructions='First read plugin-status/workspaces. Run the packaged setup skill when setup is required. Every delegated tool requires an explicit registered workspaceId. Never infer roots or grant authority. Registry changes require reconnecting.',
+        instructions=INSTRUCTIONS if lab is None else lab.instructions(INSTRUCTIONS),
         on_list_tools=list_tools, on_call_tool=call_tool,
         on_list_resources=list_resources, on_read_resource=read_resource,
         on_list_resource_templates=list_resource_templates)
