@@ -23,7 +23,8 @@ import subprocess
 import sys
 import time
 import uuid
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from . import lightning_hooks as hooks_mod
@@ -420,6 +421,186 @@ def check_protocol_freeze(root: Path) -> str:
     return actual
 
 
+# SPEC-090 REQ-017 and REQ-045, SPEC-091 REQ-045: a run that spends quota under a gated specification starts only
+# from a frozen protocol that carries the hash of its simulation records and only with the owner's dated yes line
+# naming that protocol's hash. Minimal freeze contract (until T016 and the pilot freezes complete it): a JSON record
+#   {"schema": GATE_FREEZE_SCHEMA, "specification": "SPEC-090", "protocolPath": "<file>", "protocolSha256": "<hex>",
+#    "simulationRecords": [{"task": "T004", "path": "<file>", "sha256": "<hex>"}, ...]}
+# under the specification's directory; every record's hash also appears in the protocol text, so the owner's yes,
+# which names the protocol hash, covers the simulation evidence too. Owner yes line, in the specification's
+# ``evidence/owner-yes.md``:  ``- YYYY-MM-DD SPEC-090 T020 run=<run-id> protocol=<sha256>`` (trailing text allowed).
+GATE_FREEZE_SCHEMA = 'braid-lightning-gate-freeze/v0.1'
+
+
+@dataclass(frozen=True)
+class GatedSpec:
+    directory: str
+    simulation: tuple[str, ...]  # simulation tasks every run needs
+    pilot_sized: tuple[str, ...] = ()  # extra tasks for runs sized from the pilot ...
+    pilots: tuple[str, ...] = ()  # ... which every task except these pilots is
+
+
+GATED = {
+    'SPEC-090': GatedSpec('specs/090-lightning-evaluation-v2', ('T004', 'T005', 'T006', 'T007'), ('T019',), ('T020',)),
+    'SPEC-091': GatedSpec('specs/091-invocation-gate', ('T007',)),
+}
+# Prompt sets whose real runs need a gate: prompt set -> specification. Each gated split adds itself when it lands
+# (SPEC-090 T020 onwards, SPEC-091 T008 onwards); a fake-host run spends no quota and needs none.
+GOVERNED: dict[str, str] = {}
+_TASK = re.compile(r'T\d{3}')
+_OWNER_YES = re.compile(r'- (\d{4}-\d{2}-\d{2}) (SPEC-\d{3}) (T\d{3}) run=(\S+) protocol=([0-9a-f]{64})(?:\s.*)?')
+_SHA256 = re.compile(r'[0-9a-f]{64}')
+
+
+@dataclass(frozen=True)
+class RunGate:
+    """The specification, task and frozen protocol record a quota-spending run is authorized under."""
+    spec: str
+    task: str
+    freeze: str  # checkout-relative path of the freeze record
+
+
+def _gated_file(root: Path, relative, directory: str | None = None) -> Path:
+    """A checkout-relative path that stays inside the checkout (or ``directory``) and names a regular file."""
+    base = root.resolve() / (directory or '')
+    if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
+        raise RunnerError('A frozen path is checkout-relative', 'protocol-not-frozen')
+    path = (root / relative).resolve()
+    if not path.is_relative_to(base):
+        raise RunnerError(f'{relative} is outside {directory or "the checkout"}', 'protocol-not-frozen')
+    return path
+
+
+def check_run_gate(root: Path, gate: RunGate, run_id: str | None) -> dict:
+    """Refuse a gated run unless its frozen protocol holds, carries every required simulation record and an owner
+    yes line names this specification, task, run and protocol hash. Returns the record a run report carries.
+
+    Pure over the checkout: the SPEC-091 gate B laboratory calls it with ``RunGate('SPEC-091', ...)`` unchanged."""
+    spec = GATED.get(gate.spec)
+    if spec is None or not isinstance(gate.task, str) or not _TASK.fullmatch(gate.task):
+        raise RunnerError('Unknown gated specification or task', 'config-enum')
+    path = _gated_file(root, gate.freeze, spec.directory)
+    if not path.is_file():
+        raise RunnerError(f'{gate.spec} runs need a frozen protocol record at {gate.freeze}', 'protocol-not-frozen')
+    try:
+        freeze = json.loads(path.read_text())
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise RunnerError('The protocol freeze record is not JSON', 'protocol-not-frozen') from exc
+    if not isinstance(freeze, dict) or freeze.get('schema') != GATE_FREEZE_SCHEMA \
+            or freeze.get('specification') != gate.spec or not isinstance(freeze.get('simulationRecords'), list) \
+            or not isinstance(freeze.get('protocolSha256'), str) or not _SHA256.fullmatch(freeze['protocolSha256']):
+        raise RunnerError('Unknown protocol freeze record', 'protocol-not-frozen')
+    protocol = _gated_file(root, freeze.get('protocolPath'))
+    if not protocol.is_file():
+        raise RunnerError('The frozen protocol is missing', 'protocol-not-frozen')
+    raw = protocol.read_bytes()
+    protocol_sha = hashlib.sha256(raw).hexdigest()
+    if protocol_sha != freeze['protocolSha256']:
+        raise RunnerError('The evaluation protocol differs from its frozen hash', 'protocol-hash-mismatch')
+    text = raw.decode('utf-8', errors='replace')
+    needed = spec.simulation + (() if gate.task in spec.pilots else spec.pilot_sized)
+    records = {}
+    for entry in freeze['simulationRecords']:
+        if isinstance(entry, dict) and set(entry) == {'task', 'path', 'sha256'} and entry['task'] in needed:
+            records.setdefault(entry['task'], entry)
+    checked = []
+    for task in needed:
+        entry = records.get(task)
+        if entry is None or not isinstance(entry['sha256'], str) or not _SHA256.fullmatch(entry['sha256']) \
+                or entry['sha256'] not in text:
+            raise RunnerError(f'The frozen protocol does not carry the {gate.spec} {task} simulation record hash',
+                              'simulation-record-missing')
+        source = _gated_file(root, entry['path'])
+        if not source.is_file():
+            raise RunnerError(f'The {gate.spec} {task} simulation record is missing', 'simulation-record-missing')
+        if hashlib.sha256(source.read_bytes()).hexdigest() != entry['sha256']:
+            raise RunnerError(f'The {gate.spec} {task} simulation record differs from its frozen hash',
+                              'simulation-hash-mismatch')
+        checked.append({'task': task, 'path': entry['path'], 'sha256': entry['sha256']})
+    yes_path = f'{spec.directory}/evidence/owner-yes.md'
+    wanted = f'{gate.spec} {gate.task} run={run_id} protocol={protocol_sha}'
+    if not run_id:
+        raise RunnerError(f'A gated run needs the run id its owner yes line in {yes_path} names', 'owner-yes-missing')
+    yes_file = root / yes_path
+    lines = yes_file.read_text(errors='replace').splitlines() if yes_file.is_file() else []
+    other_hash = False
+    for line in lines:
+        found = _OWNER_YES.fullmatch(line.strip())
+        if not found:
+            continue
+        day, line_spec, task, line_run, sha = found.groups()
+        try:
+            dated = date.fromisoformat(day)
+        except ValueError:
+            continue
+        if dated > date.today() or (line_spec, task, line_run) != (gate.spec, gate.task, run_id):
+            continue
+        if sha == protocol_sha:
+            return {'specification': gate.spec, 'task': gate.task, 'runId': run_id, 'protocolSha256': protocol_sha,
+                    'simulationRecords': checked, 'ownerYes': {'path': yes_path, 'date': day}}
+        other_hash = True
+    if other_hash:
+        raise RunnerError(f'The owner yes line in {yes_path} for {gate.spec} {gate.task} run={run_id} names another '
+                          f'protocol hash than {protocol_sha}', 'owner-yes-hash-mismatch')
+    raise RunnerError(f'No dated owner yes line "- YYYY-MM-DD {wanted}" in {yes_path}', 'owner-yes-missing')
+
+
+# SPEC-090 REQ-014: the run metadata a report needs per scored rollout, besides its ids (a None fails the report).
+META_FIELDS = ('configDigest', 'hostCliVersion', 'model', 'pluginVersion', 'serverModel', 'toolCallCount',
+               'skillInvoked', 'protocolSha256')
+
+
+def skill_invoked(transcript, plugin: str = 'agent-braid') -> bool:
+    """Whether a rollout invoked a skill of this plugin through the host's skill tool (Claude ``Skill``, OpenCode
+    ``skill``); a co-installed skill of another plugin does not count."""
+    for call in transcript.tool_calls:
+        if call.tool not in ('Skill', 'skill') or not isinstance(call.args, dict):
+            continue
+        name = call.args.get('skill', call.args.get('name'))
+        if isinstance(name, str) and (name == plugin or name.startswith(f'{plugin}:')):
+            return True
+    return False
+
+
+def plugin_version(plugin_dir: Path) -> str | None:
+    """The version the measured plugin declares (Claude manifest first, then the portable one)."""
+    for manifest in (plugin_dir / '.claude-plugin/plugin.json', plugin_dir / 'plugin.json'):
+        try:
+            version = json.loads(manifest.read_text()).get('version')
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(version, str) and version:
+            return version[:128]
+    return None
+
+
+def metadata_report(home, run_id: str) -> dict:
+    """Per-rollout run metadata of every scored rollout (SPEC-090 REQ-014, SC-019); a missing field fails it."""
+    store = store_mod.RunStore(home, run_id)
+    try:
+        manifest = store.manifest()
+        meta = {m['attemptId']: m for m in store.read_meta()}
+        results = [r.value for r in store.read('result')]
+    except store_mod.StoreError as exc:
+        raise RunnerError(str(exc), exc.code) from exc
+    rows = []
+    for result in results:
+        if result['refusal'] or result['stop']:
+            continue
+        entry = meta.get(result['attemptId'])
+        if entry is None or entry['rolloutId'] != result['rolloutId']:
+            raise RunnerError(f'No run metadata for {result["rolloutId"]}', 'report-field-missing')
+        missing = [k for k in META_FIELDS if entry[k] is None and k != 'protocolSha256']  # None: an ungated run
+        if entry['configDigest'] != manifest['configDigest'] or entry['runId'] != run_id:
+            missing.append('configDigest')
+        if missing:
+            raise RunnerError(f'{result["rolloutId"]} lacks {", ".join(missing)}', 'report-field-missing')
+        rows.append({'rolloutId': result['rolloutId'], 'attemptId': result['attemptId'],
+                     **{k: entry[k] for k in META_FIELDS}})
+    return {'runId': run_id, 'configDigest': manifest['configDigest'], 'rollouts': rows,
+            'executionAuthorization': False}
+
+
 # Run with the pinned worktree first on sys.path, so its own driver and build script are imported.
 _PINNED_IMPORT = (
     'import json, sys\n'
@@ -464,11 +645,17 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
         fake_hosts: bool = False, fake_variant: str = 'default', fake_key_source: str | None = 'none',
         plugin_dir: Path | None = None, hooks: hooks_mod.RolloutHooks | None = None,
         environ: dict[str, str] | None = None, arm: str = 'final', models: dict[str, str] | None = None,
-        case_ids: list[str] | None = None, repetitions: int | None = None, skill_text: str | None = None) -> dict:
+        case_ids: list[str] | None = None, repetitions: int | None = None, skill_text: str | None = None,
+        gate: RunGate | None = None) -> dict:
     """Run (or resume) the rollouts of ``plan``; return the run status. ``skill_text`` names the candidate skill the
-    ``plugin_dir`` carries (SPEC-072 candidate evaluation); by default it is the configured target file."""
+    ``plugin_dir`` carries (SPEC-072 candidate evaluation); by default it is the configured target file. ``gate``
+    authorizes a run under a gated specification (SPEC-090 REQ-017, REQ-045) and is checked before anything else."""
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
+    gate_record = check_run_gate(root, gate, run_id) if gate is not None else None
+    if gate is None and prompt_set in GOVERNED and not fake_hosts:
+        raise RunnerError(f'A real {prompt_set} run needs its {GOVERNED[prompt_set]} frozen protocol and owner yes '
+                          'record', 'owner-yes-missing')
     if prompt_set == 'held-out':
         check_protocol_freeze(root)  # SPEC-072 REQ-001: before anything else
     elif prompt_set in HELDOUT:  # SPEC-078 REQ-007 (and Amendment 1 for v3): before anything else
@@ -509,12 +696,12 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
         if not run_id:
             raise RunnerError('--resume needs the run id', 'resume-needs-run-id')
         store = store_mod.RunStore(home, run_id)
-        store.manifest()
+        manifest = store.manifest()
     else:
         run_id = run_id or 'run-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:6]
         store = store_mod.RunStore(home, run_id)
         from .lightning_config import digest
-        store.create(config_digest=digest(config))
+        manifest = store.create(config_digest=digest(config))
     done = {(r.value['rolloutId']) for r in store.read('result') if r.value['refusal'] is None and r.value['stop'] is None}
     completed = len(done)
 
@@ -529,7 +716,7 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
         raise RunnerError('Unknown candidate arm', 'config-enum')
     status: dict = {'runId': run_id, 'label': label, 'promptSet': prompt_set, 'arm': arm, 'models': dict(models or {}), 'planned': work['withinBudget'],
                     'completedBefore': completed, 'stop': None, 'refusal': None, 'hosts': {},
-                    'executionAuthorization': False}
+                    'configDigest': manifest['configDigest'], 'gate': gate_record, 'executionAuthorization': False}
     from .lightning_adapter import gate as content_gate
     keep_traces = content_gate(home, 'rollout')['content']  # SPEC-074 consent `redacted` with the rollout source
     status['traces'] = {'content': keep_traces, 'stored': 0, 'notStored': {}}
@@ -543,6 +730,7 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
                 plugin_dir = build_pinned_plugin(PINNED[prompt_set].FREEZE_COMMIT, workdir, cache)
             else:
                 plugin_dir = driver.build_candidate(arm, workdir, cache, False)[0]
+        measured_version = plugin_version(Path(plugin_dir))
         passthrough: dict[str, str] = {}
         if fake_hosts:
             variant = fake_variant if fake_variant in driver.FAKE_VARIANTS else 'default'
@@ -620,7 +808,7 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
                 running = rollout.transition(RUNNING, started, attempt_id=attempt_id)
                 refusal = stop = None
                 parsed, reward_sha, key_source, transcript_sha = [], None, None, hashlib.sha256(b'').hexdigest()
-                model = None
+                model = transcript = None
                 try:
                     hooks_mod.call(hooks, 'on_rollout_start', running.to_dict())
                     argv = driver.prompt_argv(host, case['prompt'], ns)
@@ -687,6 +875,15 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
                     'parsedAttempts': parsed, 'transcriptSha256': transcript_sha, 'rewardSha256': reward_sha,
                     'label': label, 'executionAuthorization': False})
                 store.append('result', result)
+                store.append_meta({
+                    'schema': store_mod.META_SCHEMA, 'runId': run_id, 'rolloutId': rollout_id, 'attemptId': attempt_id,
+                    'configDigest': manifest['configDigest'], 'hostCliVersion': (version or None) and version[:128],
+                    'model': host.model[:128] if host.model else None,
+                    'serverModel': ','.join(transcript.models)[:128] or None if transcript else None,
+                    'pluginVersion': measured_version,
+                    'toolCallCount': len(transcript.tool_calls) if transcript else 0,
+                    'skillInvoked': skill_invoked(transcript, driver.PLUGIN_NAME) if transcript else False,
+                    'protocolSha256': gate_record['protocolSha256'] if gate_record else None})
                 try:
                     hooks_mod.call(hooks, 'on_rollout_end', final.to_dict(), result.to_dict(), {'rewardSha256': reward_sha})
                 except hooks_mod.HookFailed:

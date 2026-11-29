@@ -34,6 +34,9 @@ SALT_FILE = 'email.salt'  # SPEC-074 OD-2: per-run email salt, deleted with the 
 MAX_LINE = 64 * 1024
 JOURNAL = 'journal.jsonl'  # SPEC-072 REQ-007/REQ-010: seeds, optimizer outputs and attempt-result references
 MAX_JOURNAL_LINE = 256 * 1024
+META = 'metadata.jsonl'  # SPEC-090 REQ-014: one metadata record per recorded attempt, joined to results by attemptId
+META_SCHEMA = 'braid-lightning-rollout-meta/v0.1'
+META_TEXT = ('hostCliVersion', 'model', 'serverModel', 'pluginVersion')  # each a string of at most 128 characters
 _RUN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 
 
@@ -290,7 +293,27 @@ class RunStore:
         raw = canonical_bytes(entry)
         if len(raw) > MAX_JOURNAL_LINE:
             raise StoreError('Journal entry is too large', 'store-shape')
-        path = self.root / JOURNAL
+        self._append_line(JOURNAL, raw)
+
+    def read_journal(self) -> list[dict]:
+        return self._read_lines(JOURNAL, _journal_entry)
+
+    def append_meta(self, entry: dict) -> None:
+        """Append one rollout metadata record (SPEC-090 REQ-014); exact keys, bounded values."""
+        try:
+            _meta_entry(entry)
+        except (LightningSchemaError, TypeError, KeyError) as exc:
+            raise StoreError(f'Invalid metadata record: {exc}', 'store-shape') from exc
+        raw = canonical_bytes(entry)
+        if len(raw) > MAX_LINE:
+            raise StoreError('Metadata record is too large', 'store-shape')
+        self._append_line(META, raw)
+
+    def read_meta(self) -> list[dict]:
+        return self._read_lines(META, _meta_entry)
+
+    def _append_line(self, name: str, raw: bytes) -> None:
+        path = self.root / name
         with self._locked():
             registry._safe(path, directory=False)
             fd = os.open(path, os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
@@ -299,9 +322,9 @@ class RunStore:
                 stream.flush()
                 os.fsync(stream.fileno())
 
-    def read_journal(self) -> list[dict]:
+    def _read_lines(self, name: str, check) -> list[dict]:
         self.manifest()
-        path = self.root / JOURNAL
+        path = self.root / name
         registry._safe(path, directory=False)
         if not path.exists():
             return []
@@ -309,10 +332,31 @@ class RunStore:
         entries = []
         for number, line in enumerate(path.read_bytes().splitlines(), 1):
             try:
-                entries.append(_journal_entry(loads(line)))
+                entries.append(check(loads(line)))
             except (LightningSchemaError, TypeError, KeyError) as exc:
-                raise StoreError(f'{JOURNAL} line {number}: {exc}', 'store-shape') from exc
+                raise StoreError(f'{name} line {number}: {exc}', 'store-shape') from exc
         return entries
+
+
+def _meta_entry(entry):
+    """A rollout metadata record. Absent values are ``None``; the report, not the store, decides what is required."""
+    if not isinstance(entry, dict):
+        raise TypeError('entry must be an object')
+    keys = {'schema', 'runId', 'rolloutId', 'attemptId', 'configDigest', 'toolCallCount', 'skillInvoked',
+            'protocolSha256', *META_TEXT}
+    if set(entry) != keys or entry['schema'] != META_SCHEMA:
+        raise KeyError('metadata keys')
+    if not all(isinstance(entry[k], str) and 0 < len(entry[k]) <= 128 for k in ('runId', 'rolloutId', 'attemptId')):
+        raise KeyError('metadata identifiers')
+    _digest(entry['configDigest'], 'metadata.configDigest')
+    if entry['protocolSha256'] is not None:
+        _digest(entry['protocolSha256'], 'metadata.protocolSha256')
+    if type(entry['toolCallCount']) is not int or entry['toolCallCount'] < 0 or type(entry['skillInvoked']) is not bool:
+        raise KeyError('metadata counts')
+    for key in META_TEXT:
+        if entry[key] is not None and not (isinstance(entry[key], str) and 0 < len(entry[key]) <= 128):
+            raise KeyError(f'metadata {key}')
+    return entry
 
 
 def _journal_entry(entry):
