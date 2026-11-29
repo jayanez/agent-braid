@@ -20,12 +20,18 @@ Reserve (T010, REQ-005): every `instrument` prompt still counts as 0/3. Each one
 from the reserve frozen with the split, in its per-class draw order; that prompt runs on the same frozen bytes, host
 and model (`check_replacement` refuses without the OD-18 safeguard record and reports a pin change as an invalidating
 event) and its result is reported only. A reserve prompt classified `instrument` draws the next one and counts toward
-the OD-8 cap; more `instrument` findings than the cap invalidate the run. T013 adds the gate 0 invocation tripwire.
+the OD-8 cap; more `instrument` findings than the cap invalidate the run.
+
+Gate 0 tripwire (T013, REQ-015): the share of twin rollouts that invoked the plugin must reach the gate A threshold,
+the T020 invocation rate of the shipped-build arm minus the OD-9 margin, both read from the frozen protocol. A failing
+or absent tripwire refuses the held-out run (`require_tripwire`) and its analysis. Gate B keeps its own threshold
+(SPEC-091 REQ-015); a tripwire record of another gate or threshold is refused.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from fractions import Fraction
 import hashlib
 import json
 import math
@@ -43,6 +49,7 @@ PROTOCOL_SCHEMA = 'braid-lightning-gate-a-protocol/v0.1'
 REPORT_SCHEMA = 'braid-lightning-gate-a-report/v0.1'
 REVIEW_SCHEMA = 'braid-lightning-gate-a-review/v0.1'
 CHECK_SCHEMA = 'braid-lightning-gate-a-replacement-check/v0.1'
+TRIPWIRE_SCHEMA = 'braid-lightning-gate-a-tripwire/v0.1'
 SPECIFICATION = 'SPEC-090'
 TASK = 'T017'  # the gate A held-out run
 REPETITIONS = 3  # REQ-007
@@ -53,6 +60,8 @@ LABELS = ('model', 'instrument')  # REQ-004; `instrument` counts as 0/3 (REQ-005
 # cap (also derived by `analyse` from the review records) and a reserve pin change (`check_replacement`, REQ-005 f).
 # The blocked resume and the OD-19 invalidate action come from the ledger.
 INVALIDATING_EVENTS = ('canary-hit', 'replacement-cap-exceeded', 'reserve-pin-changed')
+TWIN_SIZES = (20, 40)  # OD-9 options (T001: 20)
+MARGINS = (0.10, 0.20)  # OD-9 options (T001: 0.10)
 SAFEGUARD_OPTIONS = ('a', 'b')  # OD-18: (a) outcome-blind validity review, (b) a sample of passing prompts reviewed
 VERDICT_INPUTS = ('passingShareLowerBound', 'allFailUpperBound', 'classRule')  # REQ-026: nothing else
 # Splits frozen before SPEC-090 (REQ-028): SPEC-069 held-out, SPEC-078 v2 and v3, SPEC-079 v4.
@@ -66,6 +75,10 @@ class GateAError(ValueError):
     def __init__(self, message: str, code: str):
         super().__init__(f'{code}: {message}')
         self.code = code
+
+
+def _relative(path) -> bool:
+    return isinstance(path, str) and bool(path) and not Path(path).is_absolute() and '..' not in Path(path).parts
 
 
 # --- frozen protocol ----------------------------------------------------------------------------------------------
@@ -83,6 +96,7 @@ class GateAProtocol:
     replacementCap: int
     reserveSha256: str
     safeguard: dict
+    tripwire: dict
 
     @classmethod
     def parse(cls, value) -> 'GateAProtocol':
@@ -105,11 +119,24 @@ class GateAProtocol:
             raise bad('reserveSha256')
         guard = value['safeguard']
         if not isinstance(guard, dict) or set(guard) != {'option', 'path', 'sha256'} \
-                or guard['option'] not in SAFEGUARD_OPTIONS or not isinstance(guard['path'], str) \
-                or not guard['path'] or Path(guard['path']).is_absolute() or '..' in Path(guard['path']).parts \
+                or guard['option'] not in SAFEGUARD_OPTIONS or not _relative(guard['path']) \
                 or not isinstance(guard['sha256'], str) or not _SHA256.fullmatch(guard['sha256']):
             raise bad('safeguard must name the OD-18 option and a checkout-relative record with its sha256')
-        return cls(float(alpha), float(tau), size, reserve, cap, value['reserveSha256'], dict(guard))
+        trip = value['tripwire']
+        keys = {'twinSize', 'repetitions', 'margin', 'shippedArmInvocationRate', 'pilotRecordPath',
+                'pilotRecordSha256', 'twinSha256'}
+        if not isinstance(trip, dict) or set(trip) != keys or type(trip['twinSize']) is not int \
+                or trip['twinSize'] not in TWIN_SIZES or type(trip['repetitions']) is not int \
+                or trip['repetitions'] != 1 or type(trip['margin']) is not float or trip['margin'] not in MARGINS \
+                or type(trip['shippedArmInvocationRate']) not in (int, float) \
+                or not 0 <= trip['shippedArmInvocationRate'] <= 1 or not _relative(trip['pilotRecordPath']) \
+                or not all(isinstance(trip[k], str) and _SHA256.fullmatch(trip[k])
+                           for k in ('pilotRecordSha256', 'twinSha256')):
+            raise bad(f'tripwire must name an OD-9 twin {TWIN_SIZES} x 1, a margin {MARGINS}, the T020 rate '
+                      'and the pilot record and twin hashes')
+        if _threshold(trip) <= 0:
+            raise bad('the tripwire threshold (T020 rate minus the OD-9 margin) must be positive')
+        return cls(float(alpha), float(tau), size, reserve, cap, value['reserveSha256'], dict(guard), dict(trip))
 
     @property
     def sha256(self) -> str:
@@ -133,6 +160,12 @@ def load_protocol(root: Path, gate: runner.RunGate, run_id: str) -> tuple[GateAP
     text = (root / freeze['protocolPath']).read_text(errors='replace')
     if block.sha256 not in set(_SHA256.findall(text)):
         raise GateAError(f'The frozen protocol does not carry the gateA block hash {block.sha256}',
+                         'protocol-not-frozen')
+    pilot = block.tripwire['pilotRecordPath']
+    path = (root / pilot).resolve()
+    if not path.is_relative_to(root.resolve()) or not path.is_file() \
+            or hashlib.sha256(path.read_bytes()).hexdigest() != block.tripwire['pilotRecordSha256']:
+        raise GateAError(f'The T020 noise-pilot record {pilot} is missing or differs from its frozen sha256',
                          'protocol-not-frozen')
     return block, record
 
@@ -325,6 +358,73 @@ def _replacement_checks(records: Iterable[dict], ran: list[str], digests: Mappin
     return checks
 
 
+# --- Gate 0 invocation tripwire (T013, REQ-015) -------------------------------------------------------------------
+
+
+def _threshold(trip: Mapping) -> Fraction:
+    """T020 rate minus the OD-9 margin, exact in the decimals the protocol states (0.95 - 0.10 is 0.85, not less)."""
+    return Fraction(repr(trip['shippedArmInvocationRate'])) - Fraction(repr(trip['margin']))
+
+
+def twin_sha256(twin) -> str:
+    """The hash of the frozen twin: (prompt id, prompt-bytes sha256) pairs in order."""
+    pairs = [[pid, digest] for pid, digest in twin]
+    return hashlib.sha256(json.dumps(pairs, separators=(',', ':')).encode()).hexdigest()
+
+
+def tripwire(protocol: GateAProtocol, twin, invoked: Mapping[str, bool | None], *, run_id: str) -> dict:
+    """The gate A tripwire record of the T022 twin run ``run_id``: ``invoked`` maps each twin prompt to whether its
+    rollout invoked the plugin; ``None`` is a missing result and counts as no invocation. The record keeps the
+    per-prompt results, so `require_tripwire` recounts them rather than trusting a count."""
+    trip = protocol.tripwire
+    try:
+        pairs = [(pid, digest) for pid, digest in twin]
+        digest = twin_sha256(pairs)
+    except (TypeError, ValueError):
+        digest = None
+    if digest != trip['twinSha256'] or len(pairs) != trip['twinSize'] or len({pid for pid, _ in pairs}) != len(pairs):
+        raise GateAError('The twin is not the frozen one', 'twin-mismatch')
+    if set(invoked) != {pid for pid, _ in pairs} \
+            or any(value is not None and type(value) is not bool for value in invoked.values()):
+        raise GateAError('Every twin prompt needs one result: true, false or null (missing)', 'twin-incomplete')
+    if not isinstance(run_id, str) or not run_id:
+        raise GateAError('A tripwire record names the twin run it scores', 'twin-incomplete')
+    return _tripwire_record(protocol, run_id, {pid: invoked[pid] for pid, _ in pairs})
+
+
+def _tripwire_record(protocol: GateAProtocol, run_id: str, results: dict[str, bool | None]) -> dict:
+    trip = protocol.tripwire
+    rollouts = trip['twinSize'] * trip['repetitions']
+    threshold = _threshold(trip)
+    hits = sum(value is True for value in results.values())
+    missing = sum(value is None for value in results.values())
+    return {'schema': TRIPWIRE_SCHEMA, 'gate': 'A', 'runId': run_id, 'results': results,
+            'twinSha256': trip['twinSha256'], 'rollouts': rollouts,
+            'invoked': hits, 'missing': missing, 'rate': hits / rollouts, 'threshold': float(threshold),
+            'shippedArmInvocationRate': trip['shippedArmInvocationRate'], 'margin': trip['margin'],
+            'pilotRecordSha256': trip['pilotRecordSha256'], 'passes': Fraction(hits, rollouts) >= threshold}
+
+
+def require_tripwire(protocol: GateAProtocol, record) -> dict:
+    """Refuse the held-out run unless ``record`` is this protocol's gate A tripwire and it passed (SC-020).
+
+    The T017 run calls it before its first rollout, and `analyse` again. The record is recounted from its per-prompt
+    results; that they come from the T022 twin run is the run's own record, not something this check can prove."""
+    if record is None:
+        raise GateAError('The gate A held-out run needs its Gate 0 tripwire record', 'tripwire-missing')
+    results = record.get('results') if isinstance(record, dict) else None
+    if not isinstance(results, dict) or len(results) != protocol.tripwire['twinSize'] \
+            or any(value is not None and type(value) is not bool for value in results.values()) \
+            or not isinstance(record.get('runId'), str) or not record['runId'] \
+            or record != _tripwire_record(protocol, record['runId'], dict(results)):
+        raise GateAError('Not this protocol\'s gate A tripwire record (gate, twin, threshold or counts differ)',
+                         'tripwire-invalid')
+    if not record['passes']:
+        raise GateAError(f"The twin invocation rate {record['rate']:.4f} is below the gate A threshold "
+                         f"{record['threshold']:.4f}; the held-out run is refused", 'tripwire-failed')
+    return record
+
+
 # --- verdict (REQ-038) --------------------------------------------------------------------------------------------
 
 
@@ -332,7 +432,7 @@ def analyse(root: Path, protocol: GateAProtocol, record: dict, run: dict, prompt
             outcomes: Mapping[str, Mapping[int, bool | None]], reviews: Iterable[dict], *,
             ledger: list[dict], slots: list[runner.Slot], redactor: redact.Redactor,
             reserve, reserve_outcomes: Mapping[str, Mapping[int, bool | None]],
-            replacement_checks: Iterable[dict] = (), events: Iterable[str] = ()) -> dict:
+            replacement_checks: Iterable[dict] = (), tripwire_record: dict | None, events: Iterable[str] = ()) -> dict:
     """The gate A report of one run.
 
     ``protocol`` and ``record`` are what `load_protocol` returns, and ``run`` must match ``record``. ``prompts`` maps
@@ -344,12 +444,13 @@ def analyse(root: Path, protocol: GateAProtocol, record: dict, run: dict, prompt
     ``reserve_outcomes`` the results of the drawn reserve prompts, which are reported and never enter a bound or the
     class rule (REQ-005 c). Each reserve prompt that ran needs its `check_replacement` record in
     ``replacement_checks``; a ``changed`` pin invalidates the run. When any prompt is drawn, the OD-18 safeguard
-    record under ``root`` is checked.
+    record under ``root`` is checked. ``tripwire_record`` is the passing Gate 0 tripwire record (`require_tripwire`).
     Malformed input is refused rather than scored, whatever the events.
     """
     if not isinstance(protocol, GateAProtocol):
         raise GateAError('The gate A protocol comes from GateAProtocol.parse', 'protocol-invalid')
     check_scope(run, record)
+    tripwire_record = require_tripwire(protocol, tripwire_record)
     if len(prompts) != protocol.splitSize:
         raise GateAError(f'The split has {len(prompts)} prompts; the frozen protocol names {protocol.splitSize}',
                          'split-size-mismatch')
@@ -422,6 +523,6 @@ def analyse(root: Path, protocol: GateAProtocol, record: dict, run: dict, prompt
             'invalidatingEvents': sorted(set(events), key=INVALIDATING_EVENTS.index),
             'replacements': replacements, 'replacementCount': findings, 'replacementCap': protocol.replacementCap,
             'reserveUnavailable': unavailable, 'safeguard': dict(protocol.safeguard),
-            'replacementChecks': [checks[rid] for rid in drawn if rid in checks],
+            'replacementChecks': [checks[rid] for rid in drawn if rid in checks], 'tripwire': tripwire_record,
             'driftVerdict': drift, 'verdict': verdict, 'reasons': reasons, 'perPrompt': per_prompt,
             'promotion': 'none', 'executionAuthorization': False}

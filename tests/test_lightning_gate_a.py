@@ -31,8 +31,22 @@ SAFEGUARD_PATH = 'specs/090-lightning-evaluation-v2/evidence/od18-validity-revie
 SAFEGUARD_TEXT = '# OD-18 (a) outcome-blind validity review\n\nEvery split and reserve prompt reviewed.\n'
 SAFEGUARD = {'option': 'a', 'path': SAFEGUARD_PATH,
              'sha256': hashlib.sha256(SAFEGUARD_TEXT.encode()).hexdigest()}
+# The OD-9 twin (20 x 1, margin 0.10). The shipped-build arm's invocation rate is a test value: T020 has not run.
+TWIN = [(f't{i:02d}', hashlib.sha256(f'Twin prompt {i} naming Agent Braid.'.encode()).hexdigest()) for i in range(20)]
+PILOT_PATH = 'specs/090-lightning-evaluation-v2/evidence/noise-pilot.json'
+PILOT_TEXT = '{"shippedArmInvocationRate": 0.95}\n'
+TRIPWIRE = {'twinSize': 20, 'repetitions': 1, 'margin': 0.10, 'shippedArmInvocationRate': 0.95,
+            'pilotRecordPath': PILOT_PATH, 'pilotRecordSha256': hashlib.sha256(PILOT_TEXT.encode()).hexdigest(),
+            'twinSha256': gate_a.twin_sha256(TWIN)}
+TWIN_RUN = 'gate0-twin-run-1'
 BLOCK = {'schema': gate_a.PROTOCOL_SCHEMA, 'alpha': 0.05, 'tau': 0.04, 'splitSize': 100, 'reserveSize': 5,
-         'replacementCap': 3, 'reserveSha256': gate_a.reserve_sha256(RESERVE), 'safeguard': SAFEGUARD}
+         'replacementCap': 3, 'reserveSha256': gate_a.reserve_sha256(RESERVE), 'safeguard': SAFEGUARD,
+         'tripwire': TRIPWIRE}
+
+
+def invocations(invoked: int, n: int = 20):
+    """Twin results: the first ``invoked`` rollouts invoked the plugin, the rest did not."""
+    return {pid: i < invoked for i, (pid, _) in enumerate(TWIN[:n])}
 
 
 def protocol(**override):
@@ -72,14 +86,16 @@ def check(rid, root=None, **override):
 
 
 def score(proto, prompts, outcomes, reviews, *, run=None, ledger=(), slots=(), events=(), redactor=REDACTOR,
-          reserve=RESERVE, reserve_outcomes=None, checks=None, root=None):
+          reserve=RESERVE, reserve_outcomes=None, checks=None, root=None, tripwire='pass'):
     """Gate A over a session ledger that the runner's drift verdict reads as clean unless one is given; each reserve
     prompt that ran gets its replacement check unless ``checks`` is given."""
     reserve_outcomes = reserve_outcomes or {}
     checks = [check(rid) for rid in reserve_outcomes] if checks is None else checks
+    if tripwire == 'pass':
+        tripwire = gate_a.tripwire(proto, TWIN, invocations(20), run_id=TWIN_RUN)
     return gate_a.analyse(root or SAFE_ROOT, proto, RECORD, run or run_record(), prompts, outcomes, reviews,
                           ledger=list(ledger), slots=list(slots), redactor=redactor, events=events, reserve=reserve,
-                          reserve_outcomes=reserve_outcomes, replacement_checks=checks)
+                          reserve_outcomes=reserve_outcomes, replacement_checks=checks, tripwire_record=tripwire)
 
 
 def split(passing: int, zero: int, n: int = 100, classes: int = 4, fail_valid: int = 1):
@@ -303,7 +319,15 @@ class ProtocolTests(unittest.TestCase):
                          {'splitSize': 10.0}, {'schema': 'other'}, {'extra': 1}, {'reserveSize': 0},
                          {'replacementCap': -1}, {'replacementCap': 6}, {'reserveSha256': 'x'},
                          {'safeguard': {**SAFEGUARD, 'option': 'c'}}, {'safeguard': {**SAFEGUARD, 'path': '/abs'}},
-                         {'safeguard': {**SAFEGUARD, 'sha256': None}}, {'safeguard': None}):
+                         {'safeguard': {**SAFEGUARD, 'sha256': None}}, {'safeguard': None},
+                         {'tripwire': {**TRIPWIRE, 'margin': 0}}, {'tripwire': {**TRIPWIRE, 'margin': 1}},
+                         {'tripwire': {**TRIPWIRE, 'shippedArmInvocationRate': 1.2}},
+                         {'tripwire': {**TRIPWIRE, 'shippedArmInvocationRate': 0.05}},  # threshold not positive
+                         {'tripwire': {**TRIPWIRE, 'repetitions': 2}}, {'tripwire': {**TRIPWIRE, 'twinSize': 0}},
+                         {'tripwire': {**TRIPWIRE, 'twinSize': 30}}, {'tripwire': {**TRIPWIRE, 'margin': 0.15}},
+                         {'tripwire': {**TRIPWIRE, 'pilotRecordPath': '../x'}},
+                         {'tripwire': {**TRIPWIRE, 'pilotRecordSha256': 'x'}}, {'tripwire': {**TRIPWIRE, 'extra': 1}},
+                         {'tripwire': None}):
             with self.subTest(override=override):
                 self.assertEqual(code_of(self, protocol, **override), 'protocol-invalid')
 
@@ -314,6 +338,11 @@ class ProtocolTests(unittest.TestCase):
             fx.write_protocol([r['sha256'] for r in fx.records] + [sha])
             fx.write_freeze(gateA=BLOCK)
             fx.yes(fx.line(run_id=RUN_ID))
+            self.assertEqual(code_of(self, gate_a.load_protocol, fx.root, fx.gate(), RUN_ID),
+                             'protocol-not-frozen')  # the T020 pilot record is not there yet
+            fx.write(PILOT_PATH, PILOT_TEXT + ' ')
+            self.assertEqual(code_of(self, gate_a.load_protocol, fx.root, fx.gate(), RUN_ID), 'protocol-not-frozen')
+            fx.write(PILOT_PATH, PILOT_TEXT)
             loaded, record = gate_a.load_protocol(fx.root, fx.gate(), RUN_ID)
             self.assertEqual(loaded, protocol())
             self.assertEqual(record['protocolSha256'], fx.protocol_sha)
@@ -517,6 +546,69 @@ class ReserveTests(unittest.TestCase):
                 self.assertEqual(code_of(self, score, protocol(), prompts, outcomes, reviews, reserve=reserve),
                                  'reserve-mismatch')
         self.assertEqual(score(protocol(), *split(100, 0), [], reserve=RESERVE)['verdict'], 'met')  # control
+
+
+class TripwireTests(unittest.TestCase):
+    """SPEC-090 T013 (REQ-015, SC-020): the gate A Gate 0 invocation tripwire; OD-9 twin 20 x 1, margin 0.10."""
+
+    def test_threshold_is_the_shipped_arm_rate_minus_the_margin(self):  # SC-020
+        result = gate_a.tripwire(protocol(), TWIN, invocations(17), run_id=TWIN_RUN)  # 17/20 = 0.95 - 0.10 exactly
+        self.assertEqual((result['gate'], result['invoked'], result['rollouts']), ('A', 17, 20))
+        self.assertAlmostEqual(result['threshold'], 0.85)
+        self.assertTrue(result['passes'])
+        gate_a.require_tripwire(protocol(), result)
+        failing = gate_a.tripwire(protocol(), TWIN, invocations(16), run_id=TWIN_RUN)  # 0.80 below the threshold
+        self.assertFalse(failing['passes'])
+        self.assertEqual(code_of(self, gate_a.require_tripwire, protocol(), failing), 'tripwire-failed')
+        other = protocol(tripwire={**TRIPWIRE, 'margin': 0.20})  # the threshold is read from the protocol
+        self.assertTrue(gate_a.tripwire(other, TWIN, invocations(15), run_id=TWIN_RUN)['passes'])
+        self.assertFalse(gate_a.tripwire(protocol(), TWIN, invocations(15), run_id=TWIN_RUN)['passes'])
+        # 0.55 - 0.10 is 0.45000000000000007 in floats; the exact threshold 9/20 lets 9 of 20 pass
+        exact = protocol(tripwire={**TRIPWIRE, 'shippedArmInvocationRate': 0.55})
+        self.assertTrue(gate_a.tripwire(exact, TWIN, invocations(9), run_id=TWIN_RUN)['passes'])
+        self.assertFalse(gate_a.tripwire(exact, TWIN, invocations(8), run_id=TWIN_RUN)['passes'])
+
+    def test_a_missing_result_is_not_an_invocation(self):
+        results = invocations(18)
+        results['t00'] = results['t01'] = None  # two missing results leave 16/20
+        result = gate_a.tripwire(protocol(), TWIN, results, run_id=TWIN_RUN)
+        self.assertEqual((result['invoked'], result['missing'], result['passes']), (16, 2, False))
+
+    def test_a_failing_or_absent_tripwire_refuses_the_held_out_run(self):  # SC-020
+        prompts, outcomes = split(100, 0)
+        failing = gate_a.tripwire(protocol(), TWIN, invocations(10), run_id=TWIN_RUN)
+        self.assertEqual(code_of(self, score, protocol(), prompts, outcomes, [], tripwire=failing), 'tripwire-failed')
+        self.assertEqual(code_of(self, score, protocol(), prompts, outcomes, [], tripwire=None), 'tripwire-missing')
+        report = score(protocol(), prompts, outcomes, [])  # control: a passing tripwire is reported
+        self.assertEqual((report['verdict'], report['tripwire']['passes']), ('met', True))
+
+    def test_the_twin_is_the_frozen_one_and_complete(self):
+        for twin in (TWIN[:19], list(reversed(TWIN)), TWIN[:19] + [('t19', '0' * 64)], [pid for pid, _ in TWIN],
+                     TWIN[:19] + [TWIN[0]]):
+            with self.subTest(size=len(twin)):
+                self.assertEqual(code_of(self, gate_a.tripwire, protocol(), twin, invocations(20), run_id=TWIN_RUN),
+                                 'twin-mismatch')
+        for results in (invocations(20, n=19), {**invocations(20), 'x': True}, {**invocations(20), 't00': 1}):
+            with self.subTest(results=len(results)):
+                self.assertEqual(code_of(self, gate_a.tripwire, protocol(), TWIN, results, run_id=TWIN_RUN),
+                                 'twin-incomplete')
+        self.assertEqual(code_of(self, gate_a.tripwire, protocol(), TWIN, invocations(20), run_id=''),
+                         'twin-incomplete')
+        duplicated = TWIN[:19] + [TWIN[0]]  # even a twin frozen with a repeated prompt is refused
+        frozen = protocol(tripwire={**TRIPWIRE, 'twinSha256': gate_a.twin_sha256(duplicated)})
+        self.assertEqual(code_of(self, gate_a.tripwire, frozen, duplicated, invocations(19), run_id=TWIN_RUN),
+                         'twin-mismatch')
+
+    def test_one_threshold_is_not_applied_to_both_gates(self):  # REQ-015: gate B uses SPEC-091 REQ-015
+        result = gate_a.tripwire(protocol(), TWIN, invocations(20), run_id=TWIN_RUN)
+        for forged in ({**result, 'gate': 'B'}, {**result, 'threshold': 0.5}, {**result, 'twinSha256': 'c' * 64},
+                       {**result, 'invoked': 10}, {**result, 'passes': True, 'invoked': 3, 'rate': 0.15},
+                       {**result, 'results': {**result['results'], 't00': False}},  # counts no longer match
+                       {**result, 'runId': ''}, {k: v for k, v in result.items() if k != 'results'}):
+            with self.subTest(forged=forged):
+                self.assertEqual(code_of(self, gate_a.require_tripwire, protocol(), forged), 'tripwire-invalid')
+        other = protocol(tripwire={**TRIPWIRE, 'margin': 0.20})
+        self.assertEqual(code_of(self, gate_a.require_tripwire, other, result), 'tripwire-invalid')
 
 
 if __name__ == '__main__':
