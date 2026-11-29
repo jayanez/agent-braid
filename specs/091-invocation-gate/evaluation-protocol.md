@@ -60,15 +60,14 @@ sizes and the [OD-22] twin size and margin; gate A has its own pilot (SPEC-090 R
   Intervals other than the exact ones come from a percentile bootstrap that resamples items with the frozen seed,
   one draw shared by the three arms so pairs stay paired. The pooled correlation centres each arm on its own mean
   and counts the shipped build twice; the paired-difference variances are sample variances (n − 1).
-- Output (`specs/091-invocation-gate/evidence/noise-pilot.json`): the report, whose `sizingInputs` block (format
-  `spec090-sizing-inputs/v0.1`) gives the candidate discordance, its exact upper bound and the pooled correlation
-  under the names `lightning_stats.confirmation_size` and `elimination_repetitions` take (`discordance`,
-  `discordanceUpper`, `rho`), plus both paired-difference variances, the A/A discordance, recall and call rates.
-  This is the first definition of that format; SPEC-090 T020 has not landed. `sizingChecks` says whether ρ lies in
-  (0, 1) and the discordance is positive, as those functions require; when not, their consumer (T019, the OD-7
-  revisit) refuses rather than sizes.
-  The cost ratio c_p/c_r is not measured here: REQ-012 does not ask for it. `sizingInputs` is null unless every
-  slot is filled and the run is neither held nor invalidated.
+- Output (`specs/091-invocation-gate/evidence/noise-pilot.json`): the report, with the shipped arm's invocation rate
+  (rollout call rate, exact interval over rollouts and a clustered interval) and SPEC-090's own sizing input
+  (`sizingInput`, schema `braid-lightning-sizing-input/v0.1`, built by `scripts/spec090_pilot.py` `sizing_input`):
+  the shipped arm's within-item correlation, the candidate discordance with its exact upper bound and the
+  invocation rate, with their intervals, or a refusal with its reason (for example `rho-undefined`) when they cannot
+  size a slice. The cost ratio c_p/c_r is null: REQ-012 does not measure it, so a gate B consumer (T019) supplies
+  its own. A held or invalidated run gives `sizingInput` refused as `pilot-held` or `pilot-invalidated`, as
+  SPEC-090 T020's run report does.
 
 The `noisePilot` block of the freeze record (draft; the two sha256 fields and `builds` are bound at the freeze, and
 the freeze record's block hash must appear in this file):
