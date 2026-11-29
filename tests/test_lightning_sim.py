@@ -921,5 +921,243 @@ class AllFailEvidenceTests(unittest.TestCase):
                 assert_replays(self, replayed, cell)
 
 
+
+# --- selection (T006) ---------------------------------------------------------------------------------------------
+
+SELECTION_PARAMS = {'seed': 3, 'replicates': 60, 'test_replicates': 300, 'rho': [0.41], 'correlation': [0.5],
+                    'incumbent_share': 0.8, 'challengers': 10, 'margin': 0.02, 'target_gap': 0.1, 'epsilon': 0.02,
+                    'test_margin': [0.0, 0.02], 'family_alpha': 0.05, 'max_challengers': 3, 'max_candidates': 10,
+                    'power': 0.8, 'cost_ratio': 8, 'cap': [1500, 6000], 'gamma': [0.0, 0.001], 'race_alpha': 0.05,
+                    'race_batch': 10, 'baseline_prompts': 5, 'scenario': ['null', 'target']}
+
+
+def selection_argv(**overrides):
+    values = dict(SELECTION_PARAMS, **overrides)
+    argv = ['--selection']
+    for key, value in values.items():
+        if value is None:
+            continue
+        argv.append('--' + key.replace('_', '-'))
+        argv += [str(v) for v in value] if isinstance(value, list) else [str(value)]
+    return argv
+
+
+def selection_params(**overrides):
+    parser = sim.build_parser()
+    return vars(parser.parse_args(selection_argv(**overrides)))
+
+
+class CandidateModelTests(unittest.TestCase):
+    def test_calibration_hits_the_shares_and_rho(self):
+        for rho in (0.41, 0.81):
+            model = sim.candidate_model(rho=rho, correlation=0.5, incumbent_share=0.8, advantages=[0.12, 0.0, -0.1])
+            self.assertAlmostEqual(model.within_prompt_correlation(0), rho, places=6)
+            for j, share in enumerate((0.8, 0.92, 0.8, 0.7)):
+                self.assertAlmostEqual(model.pass_share(j), share, places=9)
+            self.assertEqual(model.locations[0], model.locations[2])
+
+    def test_discordance_bounds_the_advantage_and_matches_draws(self):
+        model = sim.candidate_model(rho=0.52, correlation=0.5, incumbent_share=0.8, advantages=[0.12])
+        q = model.discordance(1, 0)
+        self.assertGreaterEqual(q, 0.12)
+        self.assertAlmostEqual(model.discordance(0, 1), q, places=12)
+        # Seeded draws of majority pass agree with the exact discordance within simulation error.
+        draws = sim.SelectionDraws(model, seed=9, label='check', index=0, repetitions=3, confirmation=4000,
+                                   baseline_prompts=5)
+        differ = sum(1 for row in draws.confirmation if (row[0] >= 2) != (row[1] >= 2))
+        lo, hi = sim.mc_interval(differ, 4000, 0.001)
+        self.assertLessEqual(lo, q)
+        self.assertLessEqual(q, hi)
+        # Pairing: a shared prompt difficulty makes discordance smaller than for independent prompts.
+        independent = 0.8 * (1 - 0.92) + 0.92 * (1 - 0.8)
+        self.assertLess(q, independent)
+        self.assertLess(sim.candidate_model(rho=0.52, correlation=0.9, incumbent_share=0.8,
+                                            advantages=[0.12]).discordance(1, 0), q)
+
+    def test_scenarios(self):
+        self.assertEqual(sim.scenario_advantages('null', 3, 0.02, 0.12), [0.0, 0.0, 0.0])
+        self.assertEqual(sim.scenario_advantages('margin', 3, 0.02, 0.12), [0.02, 0.0, 0.0])
+        self.assertEqual(sim.scenario_advantages('target', 3, 0.02, 0.12), [0.12, 0.0, 0.0])
+        spread = sim.scenario_advantages('spread', 5, 0.02, 0.12)
+        self.assertAlmostEqual(spread[0], -0.12)
+        self.assertAlmostEqual(spread[-1], 0.12)
+        with self.assertRaises(ValueError):
+            sim.scenario_advantages('best', 3, 0.02, 0.12)
+
+
+class SelectionDrawTests(unittest.TestCase):
+    def setUp(self):
+        self.model = sim.candidate_model(rho=0.41, correlation=0.5, incumbent_share=0.8, advantages=[0.12, 0.0])
+
+    def draws(self, index=0, seed=1):
+        return sim.SelectionDraws(self.model, seed=seed, label='t', index=index, repetitions=3, confirmation=20,
+                                  baseline_prompts=5)
+
+    def test_lazy_elimination_draws_do_not_depend_on_request_order(self):
+        a, b = self.draws(), self.draws()
+        a.elimination_counts(30)
+        b.elimination_counts(5)
+        b.elimination_counts(12)
+        b.elimination_counts(30)
+        self.assertEqual(a.outcomes(), b.outcomes())
+        self.assertNotEqual(self.draws(seed=2).outcomes(), a.outcomes())
+        self.assertNotEqual(self.draws(index=1).outcomes(), self.draws().outcomes())
+
+    def test_shapes(self):
+        d = self.draws()
+        self.assertEqual(len(d.confirmation), 20)
+        self.assertTrue(all(len(row) == 3 and all(0 <= c <= 3 for c in row) for row in d.confirmation))
+        self.assertEqual([len(row) for row in d.baseline], [5, 5, 5])
+        self.assertTrue(all(c in (0, 1) for row in d.baseline for c in row))
+        self.assertEqual(sorted(d.order), [1, 2])
+
+
+class SimSelectionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(selection_argv())
+        cls.record = json.loads(out.getvalue())
+        cls.result = cls.record['results']['selection']
+
+    def cell(self, scenario, cap):
+        return next(c for c in self.result['scenarios'] if c['scenario'] == scenario and c['cap'] == cap)
+
+    def test_paired_beats_n5(self):
+        """SC-012: paired selection picks an epsilon-good candidate at least as often as top-1 of n = 5."""
+        cell = self.cell('target', 6000)
+        baseline = cell['baseline']['epsilonGood']['rate']
+        for key in ('halving/b', 'sysr/b', 'racing/b', 'halving/a/gamma=0.001'):
+            with self.subTest(option=key):
+                self.assertGreater(cell['options'][key]['epsilonGood']['rate'], baseline)
+        rows = [r for r in self.result['summary']['h1'] if r['cap'] == 6000]
+        self.assertEqual(len(rows), len(cell['options']))
+        for row in rows:
+            self.assertEqual(row['atLeastN5'], row['paired'] >= row['n5'])
+
+    def test_record_shape(self):
+        options = {f'{rule}/{test}' for rule in ('halving', 'sysr', 'racing')
+                   for test in ('a/gamma=0.0', 'a/gamma=0.001', 'b')}
+        for cell in self.result['scenarios']:
+            self.assertEqual(set(cell['options']) | set(cell['refused']), options)
+            self.assertEqual(len(cell['passShares']), 11)
+            if cell['options']:
+                self.assertRegex(cell['drawsDigest'], r'^sha256:[0-9a-f]{64}$')
+        self.assertEqual(len(self.result['confirmationTests']), 2 * 2)
+
+    def test_a_cap_below_the_sized_slice_is_refused_with_the_needed_size(self):
+        """REQ-041: no default, no shrinking: every option is refused and none is simulated."""
+        cell = self.cell('null', 1500)
+        self.assertEqual(cell['options'], {})
+        n = cell['sizing']['confirmationPrompts']
+        for refusal in cell['refused'].values():
+            self.assertEqual(refusal, {'code': 'cap-below-confirmation-slice', 'needed': 4 * n * 3})
+        self.assertTrue(any(r['cap'] == 1500 for r in self.result['summary']['refused']))
+
+    def test_family_wise_false_replacement_is_controlled(self):
+        cell = self.cell('null', 6000)
+        for key, option in cell['options'].items():
+            with self.subTest(option=key):
+                self.assertEqual(option['falseReplacement'], option['replaced'])
+                self.assertLess(option['falseReplacement']['interval'][0], 0.05)
+                self.assertEqual(option['epsilonGood']['rate'], 1.0)   # every candidate is as good as the best
+
+    def test_exact_tests_hold_their_size(self):
+        for t in self.result['confirmationTests']:
+            if t['truth'] != 'boundary':
+                continue
+            exact = ['a/gamma=0.0', 'a/gamma=0.001'] + (['b', 'c'] if t['margin'] == 0 else [])
+            for name in exact:
+                with self.subTest(margin=t['margin'], test=name):
+                    self.assertFalse(t['byTest'][name]['holmWorstCase']['assessment']['shownOutside'])
+            self.assertEqual('c' in t['byTest'], t['margin'] == 0)
+
+    def test_summary_follows_the_cells_after_a_json_round_trip(self):
+        rebuilt = sim.selection_summary(self.result['confirmationTests'], self.result['scenarios'])
+        self.assertEqual(rebuilt, self.result['summary'])
+        levels = {row['levelName'] for row in self.result['summary']['testSize']}
+        self.assertEqual(levels, {'holmWorstCase', 'single'})
+
+    def test_power_orders_the_tests(self):
+        for t in self.result['confirmationTests']:
+            if t['truth'] != 'alternative':
+                continue
+            power = {k: v['holmWorstCase']['rate'] for k, v in t['byTest'].items()}
+            self.assertLessEqual(power['a/gamma=0.0'], power['a/gamma=0.001'])
+            self.assertLessEqual(power['a/gamma=0.001'], power['b'] + 0.02)
+
+    def test_deterministic(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(selection_argv(scenario=['target'], cap=[6000], replicates=5, test_replicates=5))
+        first = json.loads(out.getvalue())['results']
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(selection_argv(scenario=['target'], cap=[6000], replicates=5, test_replicates=5))
+        self.assertEqual(json.loads(out.getvalue())['results'], first)
+
+    def test_required_options(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        empty = Path(tmp.name) / 'empty.json'
+        empty.write_text('{}')
+        for drop in ('margin', 'target_gap', 'epsilon', 'family_alpha', 'max_challengers', 'power', 'cap', 'gamma',
+                     'challengers', 'correlation'):
+            argv = selection_argv(**{drop: None}) + ['--params', str(empty)]
+            with self.subTest(drop=drop), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                sim.main(argv)
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            sim.main(selection_argv(challengers=11) + ['--params', str(empty)])
+
+
+class SelectionEvidenceTests(unittest.TestCase):
+    PATH = Path(__file__).resolve().parents[1] / 'specs/090-lightning-evaluation-v2/evidence/sim-selection.json'
+    PARAMS = PATH.with_name('sim-selection-params.json')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.record = json.loads(cls.PATH.read_text())
+        cls.result = cls.record['results']['selection']
+
+    def test_committed_record_matches_its_parameters(self):
+        params = json.loads(self.PARAMS.read_text())
+        self.assertEqual(self.record['schema'], sim.SCHEMA)
+        self.assertEqual(self.record['mode'], 'selection')
+        self.assertEqual(self.record['seed'], params['seed'])
+        self.assertRegex(self.record['code']['commit'], r'^[0-9a-f]{40}$')
+        self.assertFalse(self.record['code']['dirty'])
+        self.assertEqual(self.record['params']['path'],
+                         'specs/090-lightning-evaluation-v2/evidence/sim-selection-params.json')
+        self.assertEqual(self.record['params']['sha256'], 'sha256:' + __import__('hashlib').sha256(
+            self.PARAMS.read_bytes()).hexdigest())
+        for key, value in params.items():
+            if key != 'seed':
+                self.assertEqual(self.record['parameters'][key], value, key)
+
+    def test_committed_summary_follows_its_cells(self):
+        result = self.result
+        rebuilt = sim.selection_summary(result['confirmationTests'], result['scenarios'])
+        self.assertEqual(rebuilt, result['summary'])
+
+    def test_committed_cells_replay(self):
+        params = self.record['parameters']
+        tests = self.result['confirmationTests']
+        pick = next(t for t in tests if t['truth'] == 'boundary' and t['margin'] > 0)
+        replayed = sim.confirmation_test_cell(seed=self.record['seed'], rho=pick['rho'],
+                                              correlation=pick['correlation'], margin=pick['margin'],
+                                              truth=pick['truth'], params=params,
+                                              replicates=params['test_replicates'])
+        assert_replays(self, replayed, pick)
+        # The cheapest simulated selection cell: the smallest cap at which some option runs.
+        cells = [c for c in self.result['scenarios'] if c['options']]
+        cell = min(cells, key=lambda c: (c['cap'], c['sizing']['repetitions'], c['scenario'] != 'null'))
+        replayed = sim.selection_cell(seed=self.record['seed'], rho=cell['rho'], correlation=cell['correlation'],
+                                      scenario=cell['scenario'], cap=cell['cap'], params=params,
+                                      replicates=params['replicates'])
+        assert_replays(self, replayed, cell)
+
+
 if __name__ == '__main__':
     unittest.main()

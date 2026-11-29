@@ -1,0 +1,563 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""SPEC-090 paired, synchronized selection (T006; REQ-008 to REQ-011, REQ-031, REQ-034, REQ-035, REQ-041).
+
+A selection compares challengers with an incumbent in two stages on two frozen, disjoint slices of prompts:
+
+1. **Elimination** (a screen with no power target). Rounds are synchronized: every surviving challenger and the
+   incumbent receive the same new elimination prompts, ``r*`` repetitions each, and challengers are ranked by the sum
+   of their per-prompt valid-count differences against the incumbent (the paired valid-rate difference, averaged over
+   repetitions, times a constant common to every survivor). The rule is one of the OD-11 options: synchronized
+   successive halving (``halving``), synchronized successive rejects (``sysr``) or paired racing (``racing``). Rounds
+   stop when one challenger survives or the elimination budget is spent; at most the OD-7 maximum go on.
+2. **Confirmation** (the replacement test, REQ-011). Each finalist and the incumbent run every confirmation prompt 3
+   times; per prompt the majority-pass difference D (challenger minus incumbent) is -1, 0 or 1. The test of OD-11
+   rejects "advantage E[D] <= margin": (a) exact unconditional, (b) sign-flip permutation, (c) exact conditional
+   McNemar (margin 0 only). Holm over the finalists at the OD-16 family-wise alpha (REQ-035). The incumbent is kept
+   unless a finalist's test rejects; the elimination results never reach the test.
+
+Every owner decision (OD-3 margin and target, OD-4 power and cap, OD-7 maxima, OD-11 rule and test, OD-16 alpha) is
+a parameter with no default. Sizing reuses ``lightning_stats``. Scoring is injected: ``evaluate(arms, items,
+repetitions)`` returns, for every arm and item id, the list of repetition outcomes (True for a valid first attempt).
+This module spends no rollout. Standard library only.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from dataclasses import dataclass
+from fractions import Fraction
+from functools import lru_cache
+from typing import Callable, Mapping, Sequence
+
+from agent_braid import lightning_stats as stats
+from agent_braid.lightning_heldout_v2 import normalize_words
+
+RULES = ('halving', 'sysr', 'racing')
+TESTS = ('a', 'b', 'c')
+CONFIRMATION_REPETITIONS = 3
+Q_GRID = 100   # test (a): the nuisance discordance is scanned on i / Q_GRID plus the exact confidence-set endpoints
+Q_FINE_FROM, Q_FINE = 0.9, 2000   # and on j / Q_FINE above Q_FINE_FROM, where an interior supremum lies (see below)
+_Q_POINTS = tuple(sorted({i / Q_GRID for i in range(Q_GRID + 1)}
+                         | {j / Q_FINE for j in range(int(Q_FINE_FROM * Q_FINE), Q_FINE + 1)}))
+
+Evaluate = Callable[[Sequence[str], Sequence['Item'], int], Mapping[str, Mapping[str, Sequence[bool]]]]
+
+
+class SelectionError(ValueError):
+    """A selection refusal with a stable ``code``."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(f'{code}: {message}')
+        self.code = code
+
+
+@dataclass(frozen=True)
+class Item:
+    """One prompt of a slice: its identifier, text and the content fingerprint recorded when it was frozen."""
+
+    id: str
+    text: str
+    fingerprint: str
+
+
+def normalized_text(text: str) -> str:
+    """The SPEC-078 word normalization (lower case, words only), as the leakage checks use it."""
+    return ' '.join(normalize_words(text))
+
+
+def slice_digest(items: Sequence[Item]) -> str:
+    """sha256 of a slice in order: identifier, fingerprint and exact text of every item (REQ-034 freeze). The
+    normalized text serves the disjointness checks only, so an edit that normalizes away still changes the digest."""
+    payload = json.dumps([[i.id, i.fingerprint, i.text] for i in items], separators=(',', ':'), ensure_ascii=False)
+    return 'sha256:' + hashlib.sha256(payload.encode()).hexdigest()
+
+
+# --- input checks -------------------------------------------------------------------------------------------------
+
+
+def _positive_int(name: str, value) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f'{name} must be a positive integer, got {value!r}')
+    return value
+
+
+def _unit(name: str, value) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 < value < 1.0:
+        raise ValueError(f'{name} must lie in (0, 1), got {value!r}')
+    return float(value)
+
+
+def _check_slices(elimination: Sequence[Item], confirmation: Sequence[Item]) -> None:
+    for name, items in (('elimination', elimination), ('confirmation', confirmation)):
+        if not items:
+            raise SelectionError('empty-slice', f'the {name} slice is empty')
+        for item in items:
+            if not isinstance(item, Item):
+                raise ValueError(f'{name} slice items must be Item, got {item!r}')
+        for key in ('id', 'fingerprint', 'text'):
+            values = [normalized_text(i.text) if key == 'text' else getattr(i, key) for i in items]
+            if len(set(values)) != len(values):
+                raise SelectionError('duplicate-item', f'the {name} slice repeats an item {key}')
+    # REQ-034: disjoint by prompt, fingerprint and normalized text.
+    for key in ('id', 'fingerprint', 'text'):
+        def values(items):
+            return {normalized_text(i.text) if key == 'text' else getattr(i, key) for i in items}
+        shared = values(elimination) & values(confirmation)
+        if shared:
+            raise SelectionError('slices-not-disjoint', f'the confirmation slice shares {len(shared)} item '
+                                                        f'{key}(s) with the elimination slice')
+
+
+# --- elimination plans --------------------------------------------------------------------------------------------
+
+
+def _halving_survivors(challengers: int) -> list[int]:
+    sizes = [challengers]
+    while sizes[-1] > 1:
+        sizes.append(math.ceil(sizes[-1] / 2))
+    return sizes[:-1]   # survivors at the start of each round
+
+
+def _halving_plan(challengers: int, budget: int, repetitions: int) -> list[int]:
+    """Prompts per round: the budget split equally over ceil(log2 K) rounds, each paying for all its arms."""
+    sizes = _halving_survivors(challengers)
+    if not sizes:
+        return []
+    share = budget // len(sizes)
+    return [share // (repetitions * (s + 1)) for s in sizes]
+
+
+def _sysr_schedule(challengers: int, scale: int) -> list[int]:
+    """Successive-rejects cumulative prompts per survivor, n_k = ceil((N - K) / (logbar(K) (K + 1 - k)))."""
+    k = challengers
+    logbar = 0.5 + math.fsum(1 / i for i in range(2, k + 1))
+    return [max(0, math.ceil((scale - k) / (logbar * (k + 1 - phase)))) for phase in range(1, k)]
+
+
+def _sysr_cost(challengers: int, scale: int, repetitions: int) -> int:
+    cost, previous = 0, 0
+    for phase, cumulative in enumerate(_sysr_schedule(challengers, scale), start=1):
+        cost += (cumulative - previous) * repetitions * (challengers - phase + 2)
+        previous = cumulative
+    return cost
+
+
+def _sysr_plan(challengers: int, budget: int, repetitions: int) -> list[int]:
+    """New prompts per phase at the largest scale N whose cost fits the budget (Audibert-Bubeck schedule)."""
+    if challengers < 2:
+        return []
+    lo, hi = challengers, challengers + budget + 1   # cost(N) >= N - K, so hi does not fit
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if _sysr_cost(challengers, mid, repetitions) <= budget:
+            lo = mid
+        else:
+            hi = mid
+    schedule = _sysr_schedule(challengers, lo)
+    return [b - a for a, b in zip([0] + schedule[:-1], schedule)]
+
+
+def elimination_plan(rule: str, challengers: int, budget: int, repetitions: int) -> list[int] | None:
+    """Prompts per round for the deterministic rules; ``None`` for racing, whose rounds depend on the outcomes."""
+    if rule == 'halving':
+        return _halving_plan(challengers, budget, repetitions)
+    if rule == 'sysr':
+        return _sysr_plan(challengers, budget, repetitions)
+    if rule == 'racing':
+        return None
+    raise SelectionError('unknown-rule', f'elimination rule must be one of {RULES}, got {rule!r}')
+
+
+def _plan_runs(rule: str, challengers: int, budget: int, repetitions: int,
+               race_batch: int | None = None) -> bool:
+    """Whether the budget lets the rule run on data: every halving round and every sysr phase gets at least one new
+    prompt (no drop is made on ties alone), and racing affords one full batch with every arm."""
+    if challengers < 2:
+        return True
+    if rule == 'racing':
+        return budget >= repetitions * (challengers + 1) * race_batch
+    return all(elimination_plan(rule, challengers, budget, repetitions))
+
+
+def minimum_elimination_budget(rule: str, challengers: int, repetitions: int,
+                               race_batch: int | None = None) -> int:
+    """The smallest elimination budget (rollouts) with which the rule runs. A linear scan: with the ceilings of the
+    successive-rejects schedule, whether sysr runs is not monotone in the budget."""
+    budget = 0
+    while not _plan_runs(rule, challengers, budget, repetitions, race_batch):
+        budget += 1
+    return budget
+
+
+def elimination_capacity(rule: str, challengers: int, budget: int, repetitions: int) -> int:
+    """The most elimination prompts the rule can consume; the elimination slice must hold at least this many."""
+    if challengers < 2:
+        return 0
+    if rule == 'racing':
+        return budget // (repetitions * 3)   # racing stops at one survivor, so a round has at least 3 arms
+    return sum(elimination_plan(rule, challengers, budget, repetitions))
+
+
+# --- configuration ------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SelectionConfig:
+    rule: str
+    test: str
+    challengers: int
+    margin: float
+    target: float
+    family_alpha: float
+    max_challengers: int
+    elimination_repetitions: int
+    elimination_items: tuple[Item, ...]
+    confirmation_items: tuple[Item, ...]
+    confirmation_digest: str
+    confirmation_size: int        # the sized minimum (REQ-009); the frozen slice may be longer
+    confirmation_rollouts: int    # reserved for the OD-7 maximum of finalists plus the incumbent
+    elimination_budget: int       # the cap left after confirmation (REQ-009, REQ-041)
+    gamma: float | None = None    # test (a): Berger-Boos confidence level for the nuisance discordance
+    race_alpha: float | None = None
+    race_batch: int | None = None
+
+
+def configure(*, rule: str, test: str, challengers: int, elimination_items: Sequence[Item],
+              confirmation_items: Sequence[Item], confirmation_sha256: str, discordance: float,
+              discordance_upper: float, family_alpha: float, power: float, margin: float, target: float,
+              max_candidates: int, max_challengers: int, cost_ratio: float, rho: float, cap: int,
+              gamma: float | None = None, race_alpha: float | None = None,
+              race_batch: int | None = None) -> SelectionConfig:
+    """Validate a selection before any rollout and size it (REQ-009, REQ-031, REQ-034, REQ-041).
+
+    ``discordance`` and ``discordance_upper`` are the gate A noise pilot's point estimate and exact upper bound of the
+    majority-pass discordance; ``margin`` and ``target`` the OD-3 delta and Delta; ``power`` and ``cap`` (rollouts)
+    OD-4; ``max_candidates`` and ``max_challengers`` OD-7; ``family_alpha`` OD-16; ``cost_ratio`` (c_p / c_r) and
+    ``rho`` the pilot's cost ratio and within-prompt correlation. ``confirmation_sha256`` is the digest the
+    confirmation slice was frozen under before elimination. Refusals carry a code; sizing refusals are
+    ``lightning_stats.SizingError`` and name the needed size. There is no fallback: a refused configuration is
+    resolved by the owner (a smaller pool, a larger Delta or no selection, OD-4).
+    """
+    if rule not in RULES:
+        raise SelectionError('unknown-rule', f'elimination rule must be one of {RULES}, got {rule!r}')
+    if test not in TESTS:
+        raise SelectionError('unknown-test', f'confirmation test must be one of {TESTS}, got {test!r}')
+    challengers = _positive_int('challengers', challengers)
+    max_candidates = _positive_int('max_candidates', max_candidates)
+    max_challengers = _positive_int('max_challengers', max_challengers)
+    cap = _positive_int('cap', cap)
+    if challengers > max_candidates:
+        raise SelectionError('too-many-candidates', f'{challengers} candidates exceed the maximum {max_candidates}')
+    family_alpha = _unit('family_alpha', family_alpha)
+    alpha_prime = family_alpha / max_challengers
+    if test == 'a':
+        if isinstance(gamma, bool) or not isinstance(gamma, (int, float)) or not 0.0 <= gamma < alpha_prime:
+            raise SelectionError('gamma-required',
+                                 f'test (a) needs a Berger-Boos gamma in [0, {alpha_prime}), got {gamma!r}')
+        gamma = float(gamma)
+    elif gamma is not None:
+        raise SelectionError('gamma-unused', f'gamma applies to test (a) only, got test {test!r}')
+    if test == 'c' and margin != 0:
+        raise SelectionError('mcnemar-needs-zero-margin', f'test (c) is exact only at margin 0, got {margin!r}')
+    if rule == 'racing':
+        race_alpha = _unit('race_alpha', race_alpha)
+        race_batch = _positive_int('race_batch', race_batch)
+    elif race_alpha is not None or race_batch is not None:
+        raise SelectionError('racing-options-unused', f'race_alpha and race_batch apply to racing only, not {rule!r}')
+    elimination_items, confirmation_items = tuple(elimination_items), tuple(confirmation_items)
+    _check_slices(elimination_items, confirmation_items)
+    digest = slice_digest(confirmation_items)
+    if confirmation_sha256 != digest:
+        raise SelectionError('confirmation-not-frozen',
+                             f'the confirmation slice digest {digest} differs from the frozen {confirmation_sha256!r}')
+    needed = stats.check_slice(len(confirmation_items), discordance=discordance, discordance_upper=discordance_upper,
+                               family_alpha=family_alpha, max_challengers=max_challengers, power=power,
+                               margin=margin, target=target)
+    repetitions = stats.elimination_repetitions(cost_ratio=cost_ratio, rho=rho)
+    confirmation_rollouts = (max_challengers + 1) * len(confirmation_items) * CONFIRMATION_REPETITIONS
+    if cap < confirmation_rollouts:
+        raise stats.SizingError('cap-below-confirmation-slice',
+                                f'a cap of {cap} rollouts cannot hold the confirmation slice of '
+                                f'{len(confirmation_items)} '
+                                f'prompts (sized minimum {needed}) for {max_challengers} finalists and the incumbent; '
+                                f'{confirmation_rollouts} rollouts are needed', needed=confirmation_rollouts)
+    budget = cap - confirmation_rollouts
+    if not _plan_runs(rule, challengers, budget, repetitions, race_batch):
+        minimum = confirmation_rollouts + minimum_elimination_budget(rule, challengers, repetitions,
+                                                                     race_batch)
+        raise stats.SizingError('cap-leaves-no-elimination',
+                                f'{budget} rollouts left after confirmation cannot run {rule} over {challengers} '
+                                f'candidates at {repetitions} repetitions; a cap of {minimum} is needed',
+                                needed=minimum)
+    capacity = elimination_capacity(rule, challengers, budget, repetitions)
+    if len(elimination_items) < capacity:
+        raise stats.SizingError('elimination-slice-too-small',
+                                f'the budget can consume {capacity} elimination prompts; the slice has '
+                                f'{len(elimination_items)}', needed=capacity)
+    return SelectionConfig(rule=rule, test=test, challengers=challengers, margin=float(margin), target=float(target),
+                           family_alpha=family_alpha, max_challengers=max_challengers,
+                           elimination_repetitions=repetitions, elimination_items=elimination_items,
+                           confirmation_items=confirmation_items, confirmation_digest=digest,
+                           confirmation_size=needed, confirmation_rollouts=confirmation_rollouts,
+                           elimination_budget=budget, gamma=gamma, race_alpha=race_alpha, race_batch=race_batch)
+
+
+# --- scoring ------------------------------------------------------------------------------------------------------
+
+
+def _valid_counts(evaluate: Evaluate, arms: list[str], items: Sequence[Item], repetitions: int
+                  ) -> dict[str, list[int]]:
+    """Valid repetitions per arm and item, from one call: every arm sees the same items and repetitions (SC-011)."""
+    if not items:
+        return {arm: [] for arm in arms}
+    result = evaluate(tuple(arms), tuple(items), repetitions)
+    counts = {}
+    for arm in arms:
+        row = result.get(arm) if isinstance(result, Mapping) else None
+        if not isinstance(row, Mapping):
+            raise SelectionError('evaluation-shape', f'no outcomes for arm {arm!r}')
+        out = []
+        for item in items:
+            reps = row.get(item.id)
+            if (not isinstance(reps, (list, tuple)) or len(reps) != repetitions
+                    or any(not isinstance(r, bool) for r in reps)):
+                raise SelectionError('evaluation-shape',
+                                     f'arm {arm!r} item {item.id!r} needs {repetitions} boolean outcomes')
+            out.append(sum(reps))
+        counts[arm] = out
+    return counts
+
+
+def _check_arms(incumbent: str, challengers: Sequence[str]) -> list[str]:
+    challengers = list(challengers)
+    names = [incumbent] + challengers
+    if any(not isinstance(n, str) or not n for n in names) or len(set(names)) != len(names):
+        raise SelectionError('arm-names', 'arm names must be distinct non-empty strings')
+    return challengers
+
+
+# --- elimination --------------------------------------------------------------------------------------------------
+
+
+def eliminate(config: SelectionConfig, incumbent: str, challengers: Sequence[str], evaluate: Evaluate) -> dict:
+    """Synchronized elimination (REQ-008, REQ-010, REQ-041). Returns the rounds, the finalists and the rollouts."""
+    challengers = _check_arms(incumbent, challengers)
+    if len(challengers) != config.challengers:
+        raise SelectionError('candidate-count', f'configured for {config.challengers} challengers, got '
+                                                f'{len(challengers)}')
+    order = {c: i for i, c in enumerate(challengers)}
+    reps = config.elimination_repetitions
+    plan = elimination_plan(config.rule, len(challengers), config.elimination_budget, reps)
+    survivors, totals = list(challengers), {c: 0 for c in challengers}
+    history: dict[str, list[int]] = {arm: [] for arm in [incumbent] + challengers}
+    rounds, cursor, spent, stop = [], 0, 0, 'one-survivor'
+
+    def ranked(arms):
+        return sorted(arms, key=lambda c: (-totals[c], order[c]))
+
+    while len(survivors) > 1:
+        arms = [incumbent] + survivors
+        if plan is not None:
+            if len(rounds) == len(plan):
+                stop = 'budget-spent'
+                break
+            count = plan[len(rounds)]
+        else:
+            count = min(config.race_batch, (config.elimination_budget - spent) // (reps * len(arms)))
+            if count == 0:
+                stop = 'budget-spent'
+                break
+        items = config.elimination_items[cursor:cursor + count]
+        if len(items) < count:
+            raise SelectionError('elimination-slice-exhausted',
+                                 f'round {len(rounds) + 1} needs {count} new prompts; {len(items)} remain')
+        cursor += count
+        counts = _valid_counts(evaluate, arms, items, reps)
+        spent += len(arms) * len(items) * reps
+        for arm in arms:
+            history[arm] += counts[arm]
+        for c in survivors:
+            totals[c] += sum(counts[c]) - sum(counts[incumbent])
+        seen = len(history[incumbent])
+        before = list(survivors)
+        if config.rule == 'halving':
+            survivors = ranked(survivors)[:math.ceil(len(survivors) / 2)]
+        elif config.rule == 'sysr':
+            survivors = ranked(survivors)[:-1]
+        else:
+            leader = ranked(survivors)[0]
+            kept = [leader]
+            for c in survivors:
+                if c == leader:
+                    continue
+                wins = sum(1 for a, b in zip(history[leader], history[c]) if a > b)
+                losses = sum(1 for a, b in zip(history[leader], history[c]) if a < b)
+                if stats.sign_test(wins, losses) > config.race_alpha:
+                    kept.append(c)
+            survivors = ranked(kept)
+        rounds.append({'items': [i.id for i in items], 'arms': arms,
+                       'meanDifference': {c: (totals[c] / (reps * seen) if seen else 0.0) for c in before},
+                       'dropped': [c for c in before if c not in survivors]})
+    finalists = ranked(survivors)[:config.max_challengers]
+    return {'rounds': rounds, 'finalists': finalists, 'stop': stop if len(survivors) > 1 else 'one-survivor',
+            'rollouts': spent, 'prompts': cursor}
+
+
+# --- confirmation tests -------------------------------------------------------------------------------------------
+
+
+@lru_cache(maxsize=8192)
+def _difference_tail(n: int, p_plus: float, p_minus: float) -> tuple[float, ...]:
+    """P(T >= t) for t = -n..n (index t + n), T = wins - losses over n prompts with P(D = 1) = p_plus and
+    P(D = -1) = p_minus. Repeated convolution with additions and multiplications only, so it is reproducible."""
+    p_zero = 1.0 - p_plus - p_minus
+    dist = [1.0]
+    for _ in range(n):
+        padded = dist + [0.0, 0.0]
+        dist = [p_minus * a + p_zero * b + p_plus * c
+                for a, b, c in zip(padded, [0.0] + padded[:-1], [0.0, 0.0] + padded[:-2])]
+    tail, acc = [0.0] * (2 * n + 1), 0.0
+    for i in range(2 * n, -1, -1):
+        acc += dist[i]
+        tail[i] = min(1.0, acc)
+    return tuple(tail)
+
+
+def _null_tail(n: int, margin: float, q: float, t: int) -> float:
+    """P(T >= t) at discordance q on the least favourable null point: advantage min(margin, q)."""
+    a = min(margin, q)
+    return _difference_tail(n, (q + a) / 2, max(0.0, (q - a) / 2))[t + n]
+
+
+def _paired_counts(wins, losses, prompts) -> tuple[int, int, int]:
+    for name, value in (('wins', wins), ('losses', losses), ('prompts', prompts)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f'{name} must be a non-negative integer, got {value!r}')
+    if prompts < 1 or wins + losses > prompts:
+        raise ValueError(f'need wins + losses <= prompts and prompts >= 1, got {wins}, {losses}, {prompts}')
+    return wins, losses, prompts
+
+
+def _margin(margin) -> float:
+    if isinstance(margin, bool) or not isinstance(margin, (int, float)) or not 0.0 <= margin < 1.0:
+        raise ValueError(f'margin must lie in [0, 1), got {margin!r}')
+    return float(margin)
+
+
+@lru_cache(maxsize=65536)
+def unconditional_pvalue(wins: int, losses: int, prompts: int, margin: float, gamma: float) -> float:
+    """Test (a): one-sided exact unconditional test of "advantage <= margin" (Berger-Boos style).
+
+    T = wins - losses. For a fixed discordance q, P(T >= t) increases with the advantage, so the null supremum is at
+    advantage min(margin, q); the p-value maximizes that over q in the exact two-sided 1 - gamma Clopper-Pearson
+    interval for q (the discordant count is Binomial(prompts, q) whatever the advantage) and adds gamma. gamma = 0
+    maximizes over all of [0, 1]. The maximum is taken over the grid i / Q_GRID inside the interval and the interval's
+    two endpoints, plus j / Q_FINE above Q_FINE_FROM. Above the null mean the tail grows with q, so the supremum is
+    at the upper endpoint, except near q = 1, where T loses its ties and takes only the parity of ``prompts``: for t of
+    the other parity the supremum is interior, close to 1 (about q = 0.9945 at 252 prompts), which the fine points
+    cover. Elsewhere the p-value is exact to the grid resolution.
+    """
+    wins, losses, prompts = _paired_counts(wins, losses, prompts)
+    margin = _margin(margin)
+    if isinstance(gamma, bool) or not isinstance(gamma, (int, float)) or not 0.0 <= gamma < 0.5:
+        raise ValueError(f'gamma must lie in [0, 0.5), got {gamma!r}')
+    discordant, t = wins + losses, wins - losses
+    if gamma == 0:
+        lo, hi = 0.0, 1.0
+    else:
+        lo = stats.clopper_pearson_lower(discordant, prompts, gamma / 2) if discordant else 0.0
+        hi = stats.clopper_pearson_upper(discordant, prompts, gamma / 2)
+    qs = {lo, hi} | {q for q in _Q_POINTS if lo <= q <= hi}
+    return min(1.0, gamma + max(_null_tail(prompts, margin, q, t) for q in qs))
+
+
+@lru_cache(maxsize=65536)
+def sign_flip_pvalue(wins: int, losses: int, prompts: int, margin: float) -> float:
+    """Test (b): exact sign-flip permutation p-value of S = sum of (D_i - margin), one-sided.
+
+    Every sign pattern of the |D_i - margin| values is equally likely, which is the null only when the differences
+    are symmetric about the margin: exact at margin 0, approximate for a positive margin (its size is simulated).
+    Counted in exact rational arithmetic.
+    """
+    wins, losses, prompts = _paired_counts(wins, losses, prompts)
+    d = Fraction(_margin(margin))
+    ties = prompts - wins - losses
+    observed = -d * ties + (1 - d) * wins - (1 + d) * losses
+    tie_tail = [0] * (ties + 2)    # tie_tail[k] = sum_{j >= k} C(ties, j)
+    for k in range(ties, -1, -1):
+        tie_tail[k] = tie_tail[k + 1] + math.comb(ties, k)
+    total = 0
+    for k1 in range(wins + 1):
+        for k2 in range(losses + 1):
+            rest = (1 - d) * (2 * k1 - wins) + (1 + d) * (2 * k2 - losses)
+            if d == 0:
+                count = 2 ** ties if rest >= observed else 0
+            else:   # need d (2 k0 - ties) >= observed - rest
+                k0 = math.ceil(((observed - rest) / d + ties) / 2)
+                count = tie_tail[min(max(k0, 0), ties + 1)]
+            total += math.comb(wins, k1) * math.comb(losses, k2) * count
+    return float(Fraction(total, 2 ** prompts))
+
+
+def confirmation_pvalue(test: str, *, wins: int, losses: int, prompts: int, margin: float,
+                        gamma: float | None = None) -> float:
+    """One-sided p-value of "advantage <= margin" under the OD-11 test ``test``."""
+    if test == 'a':
+        if gamma is None:
+            raise SelectionError('gamma-required', 'test (a) needs gamma')
+        return unconditional_pvalue(wins, losses, prompts, float(margin), float(gamma))
+    if test == 'b':
+        return sign_flip_pvalue(wins, losses, prompts, float(margin))
+    if test == 'c':
+        if margin != 0:
+            raise SelectionError('mcnemar-needs-zero-margin', f'test (c) is exact only at margin 0, got {margin!r}')
+        _paired_counts(wins, losses, prompts)
+        return stats.sign_test(wins, losses)   # one-sided exact conditional McNemar
+    raise SelectionError('unknown-test', f'confirmation test must be one of {TESTS}, got {test!r}')
+
+
+def replacement_decision(config: SelectionConfig, paired: Mapping[str, tuple[int, int]], order: Sequence[str]) -> dict:
+    """The replacement decision from each finalist's confirmation (wins, losses) against the incumbent.
+
+    Holm over the finalists at the family-wise alpha (REQ-035); the replacing finalist, if any, is the rejected one
+    with the largest confirmation advantage, then the earlier in ``order``.
+    """
+    n = len(config.confirmation_items)
+    pvalues = [confirmation_pvalue(config.test, wins=paired[f][0], losses=paired[f][1], prompts=n,
+                                   margin=config.margin, gamma=config.gamma) for f in order]
+    rejected = stats.holm_reject(pvalues, config.family_alpha) if pvalues else []
+    tests = [{'arm': f, 'wins': paired[f][0], 'losses': paired[f][1],
+              'advantage': (paired[f][0] - paired[f][1]) / n, 'pvalue': p, 'rejected': r}
+             for f, p, r in zip(order, pvalues, rejected)]
+    accepted = [t for t in tests if t['rejected']]
+    winner = max(accepted, key=lambda t: t['wins'] - t['losses'])['arm'] if accepted else None
+    return {'tests': tests, 'winner': winner}
+
+
+def confirm(config: SelectionConfig, incumbent: str, finalists: Sequence[str], evaluate: Evaluate) -> dict:
+    """The replacement test on the confirmation slice (REQ-011, REQ-034, REQ-035), on per-prompt majority pass."""
+    finalists = _check_arms(incumbent, finalists)
+    if len(finalists) > config.max_challengers:
+        raise SelectionError('too-many-finalists', f'{len(finalists)} finalists exceed {config.max_challengers}')
+    if slice_digest(config.confirmation_items) != config.confirmation_digest:
+        raise SelectionError('confirmation-not-frozen', 'the confirmation slice changed after configuration')
+    arms = [incumbent] + finalists
+    counts = _valid_counts(evaluate, arms, config.confirmation_items, CONFIRMATION_REPETITIONS) if finalists else {}
+    passes = {arm: [2 * k > CONFIRMATION_REPETITIONS for k in row] for arm, row in counts.items()}
+    paired = {f: (sum(1 for a, b in zip(passes[f], passes[incumbent]) if a and not b),
+                  sum(1 for a, b in zip(passes[f], passes[incumbent]) if b and not a)) for f in finalists}
+    result = replacement_decision(config, paired, finalists)
+    result['rollouts'] = len(arms) * len(config.confirmation_items) * CONFIRMATION_REPETITIONS if finalists else 0
+    return result
+
+
+def select(config: SelectionConfig, incumbent: str, challengers: Sequence[str], evaluate: Evaluate) -> dict:
+    """Elimination then confirmation; the incumbent is kept unless the test rejects for a finalist (REQ-011)."""
+    elimination = eliminate(config, incumbent, challengers, evaluate)
+    confirmation = confirm(config, incumbent, elimination['finalists'], evaluate)
+    winner = confirmation['winner']
+    return {'rule': config.rule, 'test': config.test, 'incumbent': incumbent,
+            'selected': winner or incumbent, 'replaced': winner is not None,
+            'elimination': elimination, 'confirmation': confirmation,
+            'rollouts': elimination['rollouts'] + confirmation['rollouts']}
