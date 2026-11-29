@@ -8,6 +8,7 @@ simulation error. No rollout is spent.
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import math
 import random
@@ -1157,6 +1158,220 @@ class SelectionEvidenceTests(unittest.TestCase):
                                       scenario=cell['scenario'], cap=cell['cap'], params=params,
                                       replicates=params['replicates'])
         assert_replays(self, replayed, cell)
+
+
+
+# --- gate B (SPEC-091 T007) ---------------------------------------------------------------------------------------
+
+GATE_B_PARAMS = {'seed': 11, 'replicates': 40, 'test_replicates': 300, 'rho': [0.41], 'correlation': [0.9],
+                 'class_share': [0.0, 0.5], 'classes': 8, 'recall_base': 0.3, 'effect': 0.12, 'fp_base': 0.1,
+                 'fp_margin': 0.1, 'eta': 0.2, 'gate_b_alpha': 0.05, 'family_alpha': 0.05, 'recall_items': [156],
+                 'unnecessary_items': 60, 'recall_items_bound': 156, 'r_min': 0.6, 'f_max': 0.1,
+                 'bound_recall': [0.6, 0.8], 'bound_fp': [0.1], 'tolerance': 0.01,
+                 'gate_b_scenario': ['null', 'additive']}
+
+
+def gate_b_argv(**overrides):
+    values = dict(GATE_B_PARAMS, **overrides)
+    argv = ['--gate-b']
+    for key, value in values.items():
+        if value is None:
+            continue
+        argv.append('--' + key.replace('_', '-'))
+        argv += [str(v) for v in value] if isinstance(value, list) else [str(value)]
+    return argv
+
+
+def gate_b_params(**overrides):
+    return vars(sim.build_parser().parse_args(gate_b_argv(**overrides)))
+
+
+class GateBModelTests(unittest.TestCase):
+    def test_cells_hit_their_rates_and_rho(self):
+        params = gate_b_params()
+        recall, fp = sim.gate_b_rates('interaction', params)
+        model = sim.gate_b_model(rho=0.52, correlation=0.9, class_share=0.5, recall=recall, unnecessary=fp)
+        self.assertAlmostEqual(sim.gate_b_icc(model), 0.52, places=6)
+        for k, cell in enumerate(sim.gate_b.CELLS):
+            rate = sim._normal_mean(lambda z: sim._majority(sim._PHI.cdf(model.recall[k] + model.scale * z)))
+            self.assertAlmostEqual(rate, recall[cell], places=9)
+            rate = sim._normal_mean(lambda z: sim._any_call(sim._PHI.cdf(model.unnecessary[k] + model.scale * z)))
+            self.assertAlmostEqual(rate, fp[cell], places=9)
+        truth = sim.gate_b_truth(recall)
+        self.assertAlmostEqual(truth['interaction'], 0.2)
+        self.assertAlmostEqual(truth['description'], 0.12 + 0.1)
+        self.assertEqual(sim.gate_b_truth(sim.gate_b_rates('null', params)[0]),
+                         {'description': 0.0, 'hook': 0.0, 'interaction': 0.0})
+
+    def test_seeded_draws_agree_with_the_rates(self):
+        params = gate_b_params()
+        recall, fp = sim.gate_b_rates('additive', params)
+        model = sim.gate_b_model(rho=0.41, correlation=0.5, class_share=0.0, recall=recall, unnecessary=fp)
+        draws = sim.gate_b_draws(model, seed=3, label='t', index=0, recall_items=4000, unnecessary_items=4000,
+                                 classes=8)
+        self.assertEqual(draws, sim.gate_b_draws(model, seed=3, label='t', index=0, recall_items=4000,
+                                                 unnecessary_items=4000, classes=8))
+        for k, cell in enumerate(sim.gate_b.CELLS):
+            for kind, rule, rates in (('recall', 2, recall), ('unnecessary', 1, fp)):
+                hits = sum(1 for row in draws[kind] if row[k] >= rule)
+                lo, hi = sim.mc_interval(hits, 4000, 0.001)
+                with self.subTest(cell=cell, kind=kind):
+                    self.assertLessEqual(lo, rates[cell])
+                    self.assertLessEqual(rates[cell], hi)
+        # The positive-contrast share of the false-positive bound agrees with the draws too.
+        plus, minus = sim.gate_b.CONTRASTS['description']
+        index = {c: k for k, c in enumerate(sim.gate_b.CELLS)}
+        hits = sum(1 for row in draws['unnecessary']
+                   if sum(row[index[c]] >= 1 for c in plus) - sum(row[index[c]] >= 1 for c in minus) > 0)
+        lo, hi = sim.mc_interval(hits, 4000, 0.001)
+        self.assertLessEqual(lo, model.contrast_positive(plus, minus))
+        self.assertLessEqual(model.contrast_positive(plus, minus), hi)
+
+
+class GateBAnalysisTests(unittest.TestCase):
+    def test_gauss_hermite_integrates_moments(self):
+        nodes, weights = sim._GH
+        root = math.sqrt(math.pi)
+        for power, expected in ((0, root), (2, root / 2), (4, 3 * root / 4), (10, 945 * root / 32)):
+            self.assertAlmostEqual(sum(w * x ** power for x, w in zip(nodes, weights)), expected, places=9)
+
+    def test_logistic_mixed_recovers_known_parameters(self):
+        rng = random.Random(4)
+        truth, sigma = [-0.5, 0.4, 0.2, 0.1], 1.5
+        patterns = {}
+        for _ in range(20000):
+            u = rng.gauss(0, sigma)
+            key = 0
+            for k, row in enumerate(sim._GLMM_DESIGN):
+                if rng.random() < 1 / (1 + math.exp(-(sum(b * x for b, x in zip(truth, row)) + u))):
+                    key |= 1 << k
+            patterns[key] = patterns.get(key, 0) + 1
+        fit = sim.logistic_mixed(patterns)
+        for estimate, se, value in zip(fit['beta'], fit['se'], truth):
+            self.assertLess(abs(estimate - value), 4 * se)
+        self.assertLess(abs(fit['sigma'] - sigma), 0.15)
+        self.assertIsNone(sim.logistic_mixed({0: 50}))          # all non-calls: no finite estimate
+
+    def test_sign_flip_matches_brute_force(self):
+        for values in ([1, 2, -1, 0, 2], [0, 0], [-2, -1, 1], [2, 2, 2, 1, -1, 0, 1]):
+            observed = sum(values)
+            hits = sum(1 for signs in itertools.product((1, -1), repeat=len(values))
+                       if sum(s * v for s, v in zip(signs, values)) >= observed)
+            self.assertAlmostEqual(sim.sign_flip_pvalue(values), hits / 2 ** len(values), places=15)
+
+    def test_analyses_read_the_od17_outcomes_and_holm(self):
+        params = gate_b_params()
+        draws = {'recall': [[1, 2, 2, 3]] * 30 + [[1, 1, 1, 1]] * 30, 'unnecessary': [[0, 1, 0, 0]] * 60}
+        result = sim.gate_b_analyse(draws, params)
+        # Recall (majority call, cells in gate_b.CELLS order): current/absent fails, the others pass, so both
+        # main effects are positive on 30 items and zero on the rest.
+        self.assertTrue(all(result['analyses']['exact-mcnemar'].values()))
+        # False positives: any call; current/present alone calls on every item, so the hook contrast is positive
+        # on all 60 items and is not noninferior, while the description contrast is negative everywhere.
+        self.assertEqual(result['fpNoninferior'], {'description': True, 'hook': False})
+        # A Holm control: raw p-values that each pass alone but not under Holm.
+        self.assertEqual(stats.holm_reject([0.03, 0.04], 0.05), [False, False])
+
+
+class SimGateBTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(gate_b_argv())
+        cls.record = json.loads(out.getvalue())
+        cls.result = cls.record['results']['gate-b']
+
+    def test_type_i_and_ii(self):
+        """SC-019: bound coverage at least nominal and each analysis' error rates reported per design option."""
+        for bound in self.result['bounds']:
+            if bound['classShare'] == 0:
+                for key in ('recallLowerBound', 'falsePositiveUpperBound'):
+                    self.assertFalse(bound[key]['coverage']['shownOutside'], (key, bound['recall']))
+        for cell in self.result['scenarios']:
+            for analysis in sim.GATE_B_ANALYSES:
+                row = cell['analyses'][analysis]
+                self.assertIn('familyWiseFalseRejection', row)
+                if cell['scenario'] == 'null':
+                    self.assertTrue(all('typeOneError' in row[n] for n in ('description', 'hook')))
+                if cell['scenario'] == 'additive':
+                    self.assertGreater(row['description']['rate'], 0.5)
+        self.assertIn(self.result['summary']['pick'], sim.GATE_B_ANALYSES)
+
+    def test_met_at_the_boundary_is_a_type_one_error(self):
+        boundary = [b for b in self.result['bounds'] if b['recall'] == 0.6 or b['falsePositive'] == 0.1]
+        self.assertTrue(boundary)
+        for b in boundary:
+            self.assertIn('typeOneError', b['met'])
+            if b['classShare'] == 0:
+                self.assertFalse(b['met']['typeOneError']['shownOutside'])
+
+    def test_summary_follows_the_cells(self):
+        params = self.record['parameters']
+        self.assertEqual(sim.gate_b_summary(self.result['scenarios'], self.result['bounds'], params),
+                         self.result['summary'])
+
+    def test_deterministic(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(gate_b_argv(replicates=5, test_replicates=5, gate_b_scenario=['null'], class_share=[0.0]))
+        first = json.loads(out.getvalue())['results']
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(gate_b_argv(replicates=5, test_replicates=5, gate_b_scenario=['null'], class_share=[0.0]))
+        self.assertEqual(json.loads(out.getvalue())['results'], first)
+
+    def test_required_options(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        empty = Path(tmp.name) / 'empty.json'
+        empty.write_text('{}')
+        for drop in ('recall_base', 'effect', 'fp_margin', 'eta', 'gate_b_alpha', 'family_alpha', 'recall_items',
+                     'r_min', 'f_max', 'gate_b_scenario'):
+            argv = gate_b_argv(**{drop: None}) + ['--params', str(empty)]
+            with self.subTest(drop=drop), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                sim.main(argv)
+
+
+class GateBEvidenceTests(unittest.TestCase):
+    PATH = Path(__file__).resolve().parents[1] / 'specs/091-invocation-gate/evidence/sim-gate-b.json'
+    PARAMS = PATH.with_name('sim-gate-b-params.json')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.record = json.loads(cls.PATH.read_text())
+        cls.result = cls.record['results']['gate-b']
+
+    def test_committed_record_matches_its_parameters(self):
+        params = json.loads(self.PARAMS.read_text())
+        self.assertEqual((self.record['schema'], self.record['mode'], self.record['seed']),
+                         (sim.SCHEMA, 'gate-b', params['seed']))
+        self.assertRegex(self.record['code']['commit'], r'^[0-9a-f]{40}$')
+        self.assertFalse(self.record['code']['dirty'])
+        self.assertEqual(self.record['params']['path'], 'specs/091-invocation-gate/evidence/sim-gate-b-params.json')
+        self.assertEqual(self.record['params']['sha256'], 'sha256:' + __import__('hashlib').sha256(
+            self.PARAMS.read_bytes()).hexdigest())
+        for key, value in params.items():
+            if key != 'seed':
+                self.assertEqual(self.record['parameters'][key], value, key)
+
+    def test_committed_summary_follows_its_cells(self):
+        self.assertEqual(sim.gate_b_summary(self.result['scenarios'], self.result['bounds'],
+                                            self.record['parameters']), self.result['summary'])
+
+    def test_committed_cells_replay(self):
+        params, seed = self.record['parameters'], self.record['seed']
+        bound = next(b for b in self.result['bounds'] if b['classShare'] > 0)
+        assert_replays(self, sim.gate_b_bounds_cell(seed=seed, rho=bound['rho'], class_share=bound['classShare'],
+                                                    recall=bound['recall'], fp=bound['falsePositive'],
+                                                    params=params, replicates=params['test_replicates']), bound)
+        cell = next(c for c in self.result['scenarios'] if c['rho'] == 0.41 and c['scenario'] == 'null'
+                    and c['recallItems'] == min(params['recall_items']) and c['classShare'] > 0)
+        assert_replays(self, sim.gate_b_cell(seed=seed, rho=cell['rho'], correlation=cell['correlation'],
+                                             class_share=cell['classShare'], scenario=cell['scenario'],
+                                             recall_items=cell['recallItems'], params=params,
+                                             replicates=params['replicates']), cell)
 
 
 if __name__ == '__main__':
