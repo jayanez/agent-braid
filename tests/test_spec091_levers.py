@@ -73,7 +73,8 @@ def make_build(parent: Path) -> Path:
     skill.write_text(package_skill(CANONICAL_SKILL.read_text(encoding="utf-8")), encoding="utf-8")
     (plugin / "plugin.json").write_text(json.dumps({"name": "agent-braid", "version": "0.0.0-test"}))
     (plugin / "provenance.json").write_text(json.dumps({"schema": "agent-braid-plugin-provenance/v1",
-                                                        "version": "0.0.0-test", "sourceCommit": COMMIT}))
+                                                        "version": "0.0.0-test", "sourceCommit": COMMIT,
+                                                        "sourceDirty": False}))
     (plugin / "package-inventory.json").write_text(json.dumps({"schema": "agent-braid-plugin-package/v1",
                                                                "version": "0.0.0-test", "files": inventory(plugin)}))
     return plugin
@@ -192,8 +193,10 @@ class BuildTests(_Temp):
     def test_the_shipped_arm_leaves_the_build_byte_identical(self):
         plugin = make_build(self.base / "a")
         before = inventory(plugin)
+        package = (plugin / "package-inventory.json").read_bytes()
         record = levers.build_arm(plugin, arm())
         self.assertEqual(inventory(plugin), before)
+        self.assertEqual((plugin / "package-inventory.json").read_bytes(), package)
         self.assertFalse((plugin / plugin_mcp.LAB_LEVERS_NAME).exists())
         self.assertEqual(record["levers"], [])
         self.assertEqual(record["armDigest"], arm().digest)
@@ -239,6 +242,51 @@ class BuildTests(_Temp):
         provenance = json.loads((plugin / "provenance.json").read_text())
         self.assertEqual(provenance["laboratory"]["armDigest"], record["armDigest"])
         self.assertIs(provenance["laboratory"]["releasable"], False)
+
+    def test_the_overlay_hashes_are_recorded_in_the_build_and_checked_when_served(self):
+        plugin = make_build(self.base / "a")
+        record = levers.build_arm(plugin, arm("descriptionOverlay"))
+        provenance = json.loads((plugin / "provenance.json").read_text())
+        manifest = json.loads((plugin / plugin_mcp.LAB_LEVERS_NAME).read_text())
+        self.assertEqual(provenance["laboratory"]["overlay"], record["overlay"])
+        self.assertEqual(manifest["overlay"], record["overlay"])
+        plugin_mcp._lab_levers(plugin)
+        skill = plugin / "skills/analyze/SKILL.md"
+        skill.write_text(skill.read_text() + "x")
+        with self.assertRaisesRegex(levers.LeverError, "overlay"):
+            plugin_mcp._lab_levers(plugin)
+
+    def test_build_refuses_an_arm_whose_commit_is_not_the_clean_build_commit(self):
+        plugin = make_build(self.base / "a")
+        with self.assertRaisesRegex(levers.LeverError, "clean build"):
+            levers.build_arm(plugin, arm("alwaysLoad", commit="f" * 40))
+        provenance = json.loads((plugin / "provenance.json").read_text())
+        (plugin / "provenance.json").write_text(json.dumps(dict(provenance, sourceDirty=True)))
+        (plugin / "package-inventory.json").write_text(json.dumps({"schema": "agent-braid-plugin-package/v1",
+                                                                   "version": "0.0.0-test", "files": inventory(plugin)}))
+        with self.assertRaisesRegex(levers.LeverError, "clean build"):
+            levers.build_arm(plugin, arm("alwaysLoad"))
+        self.assertFalse((plugin / plugin_mcp.LAB_LEVERS_NAME).exists())
+
+    def test_a_build_interrupted_after_marking_stays_unreleasable_and_keeps_the_shipped_skill(self):
+        plugin = make_build(self.base / "a")
+        skill = (plugin / "skills/analyze/SKILL.md").read_bytes()
+        real = levers._write_json
+        calls = []
+
+        def failing(path, value):
+            calls.append(path.name)
+            if len(calls) == 2:
+                raise OSError("disk full")
+            real(path, value)
+
+        with mock.patch.object(levers, "_write_json", failing), self.assertRaises(OSError):
+            levers.build_arm(plugin, arm("descriptionOverlay"))
+        self.assertEqual(calls[0], "provenance.json")
+        self.assertEqual((plugin / "skills/analyze/SKILL.md").read_bytes(), skill)
+        problems = levers.release_problems(plugin)
+        self.assertTrue(any("laboratory" in item for item in problems))
+        self.assertTrue(any("package-inventory.json" in item for item in problems))
 
     def test_build_refuses_the_repository_a_tampered_build_and_a_second_application(self):
         with self.assertRaisesRegex(levers.LeverError, "outside the repository"):

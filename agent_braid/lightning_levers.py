@@ -61,6 +61,7 @@ ADR_0038 = ROOT / 'docs/adr/0038-analyze-work-request-contract.md'
 # The OD-10 record is an accepted amendment line in ADR 0038, in the form its earlier amendment uses.
 OD10_RECORD = re.compile(r'^- \*\*Amendment \(accepted \d{4}-\d{2}-\d{2}, SPEC-091 OD-10\):\*\*', re.M)
 _MANIFEST_MAX_BYTES = 64 * 1024
+_PROVENANCE_MAX_BYTES = 8 * 1024 * 1024
 _COMMIT = re.compile(r'^[0-9a-f]{40}$')
 
 
@@ -186,8 +187,14 @@ def _replace_description(text: str) -> str:
     return '\n'.join(lines) + separator + rest
 
 
+def _write_atomic(path: Path, data: bytes) -> None:
+    temporary = path.with_name(f'.{path.name}.lever-tmp')
+    temporary.write_bytes(data)
+    os.replace(temporary, path)
+
+
 def _write_json(path: Path, value) -> None:
-    path.write_text(json.dumps(value, sort_keys=True, indent=2) + '\n', encoding='utf-8')
+    _write_atomic(path, (json.dumps(value, sort_keys=True, indent=2) + '\n').encode('utf-8'))
 
 
 def _build_digest(plugin: Path) -> str:
@@ -197,8 +204,9 @@ def _build_digest(plugin: Path) -> str:
 def build_arm(plugin_dir, arm: Arm) -> dict:
     """Apply `arm`'s lever flags to a build output in place and return its build record.
 
-    The shipped arm leaves every byte unchanged. Any lever writes the lab manifest, marks the provenance as a
-    non-releasable laboratory build and regenerates the package inventory, so the lab build stays self-consistent.
+    The build must be a clean build of `arm.plugin_commit`. The shipped arm leaves every byte unchanged. Any lever
+    first marks the provenance as a non-releasable laboratory build, then writes the lab manifest and the overlay and
+    regenerates the package inventory, each file replaced atomically; a build interrupted part way stays marked.
     """
     plugin = Path(plugin_dir).resolve()
     if plugin.is_relative_to(ROOT):
@@ -209,6 +217,9 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
         verify_package(plugin)
     except (OSError, ValueError) as exc:
         raise LeverError('The build output is not intact; rebuild it before applying levers') from exc
+    provenance = json.loads(_read_regular(plugin / 'provenance.json', _PROVENANCE_MAX_BYTES))
+    if provenance.get('sourceCommit') != arm.plugin_commit or provenance.get('sourceDirty') is not False:
+        raise LeverError('The build is not a clean build of the arm plugin commit (REQ-006)')
     unbuildable = arm.levers - set(BUILDABLE)
     if unbuildable:
         raise LeverError(f'Not buildable before SPEC-091 T005: {", ".join(_ordered(unbuildable))}')
@@ -220,20 +231,24 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
     record = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': _ordered(arm.levers)}
     if not arm.levers:
         return dict(record, buildDigest=_build_digest(plugin))
+    overlaid = None
     if 'descriptionOverlay' in arm.levers:
         skill = plugin / OVERLAY_PATH
+        if skill.is_symlink():
+            raise LeverError('The packaged analyze skill is a link')
         original = skill.read_bytes()
         overlaid = _replace_description(original.decode('utf-8')).encode('utf-8')
-        skill.write_bytes(overlaid)
         record['overlay'] = {'path': OVERLAY_PATH, 'originalSha256': _sha256(original),
                              'overlaySha256': _sha256(overlaid)}
+    laboratory = {'schema': LAB_SCHEMA, 'armDigest': arm.digest, 'levers': record['levers'],
+                  'manifest': plugin_mcp.LAB_LEVERS_NAME, 'releasable': False,
+                  **({'overlay': record['overlay']} if overlaid is not None else {})}
+    _write_json(plugin / 'provenance.json', dict(provenance, laboratory=laboratory))
     manifest = {'schema': LAB_SCHEMA, 'laboratory': True, 'arm': arm.record(), 'armDigest': arm.digest,
-                'levers': record['levers']}
+                'levers': record['levers'], **({'overlay': record['overlay']} if overlaid is not None else {})}
     _write_json(plugin / plugin_mcp.LAB_LEVERS_NAME, manifest)
-    provenance = json.loads((plugin / 'provenance.json').read_text(encoding='utf-8'))
-    provenance['laboratory'] = {'schema': LAB_SCHEMA, 'armDigest': arm.digest, 'levers': record['levers'],
-                                'manifest': plugin_mcp.LAB_LEVERS_NAME, 'releasable': False}
-    _write_json(plugin / 'provenance.json', provenance)
+    if overlaid is not None:
+        _write_atomic(plugin / OVERLAY_PATH, overlaid)
     package = json.loads((plugin / 'package-inventory.json').read_text(encoding='utf-8'))
     _write_json(plugin / 'package-inventory.json', dict(package, files=inventory(plugin)))
     return dict(record, buildDigest=_build_digest(plugin))
@@ -255,9 +270,9 @@ class LabLevers:
         return f'{shipped} {LAB_INSTRUCTIONS_SENTENCE}' if 'serverInstructions' in self.levers else shipped
 
 
-def _read_regular(path: Path) -> bytes:
+def _read_regular(path: Path, limit: int = _MANIFEST_MAX_BYTES) -> bytes:
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_size > _MANIFEST_MAX_BYTES:
+    if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
         raise LeverError(f'{path.name} is not a regular file within its size limit')
     return path.read_bytes()
 
@@ -266,7 +281,7 @@ def load_lab(plugin_root: Path) -> LabLevers:
     """The lab flags of a laboratory build; refuses a manifest this module did not write for this build."""
     try:
         manifest = json.loads(_read_regular(plugin_root / plugin_mcp.LAB_LEVERS_NAME))
-        provenance = json.loads(_read_regular(plugin_root / 'provenance.json'))
+        provenance = json.loads(_read_regular(plugin_root / 'provenance.json', _PROVENANCE_MAX_BYTES))
         if manifest.get('schema') != LAB_SCHEMA or manifest.get('laboratory') is not True:
             raise LeverError('Unknown lab manifest')
         flags = manifest['levers']
@@ -276,8 +291,14 @@ def load_lab(plugin_root: Path) -> LabLevers:
         arm = Arm(stored['pluginCommit'], stored['host'], stored['model'], frozenset(flags))
         if arm.record() != stored or arm.digest != manifest['armDigest']:
             raise LeverError('Lab manifest does not match its arm digest')
-        if (provenance.get('laboratory') or {}).get('armDigest') != arm.digest:
+        if ((provenance.get('laboratory') or {}).get('armDigest') != arm.digest
+                or provenance.get('sourceCommit') != arm.plugin_commit):
             raise LeverError('Build provenance does not mark this laboratory arm')
+        if 'descriptionOverlay' in arm.levers:
+            overlay = manifest['overlay']
+            if overlay['path'] != OVERLAY_PATH or _sha256(_read_regular(
+                    plugin_root / OVERLAY_PATH)) != overlay['overlaySha256']:
+                raise LeverError('The packaged analyze skill does not carry the recorded overlay')
     except LeverError:
         raise
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -321,8 +342,12 @@ def release_problems(plugin_dir, adr: Path = ADR_0038) -> list[str]:
         except (LeverError, OSError, ValueError, AttributeError, TypeError):
             problems.append(f'{plugin_mcp.LAB_LEVERS_NAME} is unreadable')
     try:
-        laboratory = json.loads((plugin / 'provenance.json').read_text(encoding='utf-8')).get('laboratory')
-    except (OSError, ValueError, AttributeError):
+        verify_package(plugin)
+    except (OSError, ValueError):
+        problems.append('package-inventory.json does not match the build bytes')
+    try:
+        laboratory = json.loads(_read_regular(plugin / 'provenance.json', _PROVENANCE_MAX_BYTES)).get('laboratory')
+    except (LeverError, OSError, ValueError, AttributeError):
         laboratory = None
         problems.append('provenance.json is unreadable')
     if laboratory is not None:
