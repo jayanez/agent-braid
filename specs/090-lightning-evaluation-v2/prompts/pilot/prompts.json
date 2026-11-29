@@ -521,7 +521,7 @@
      }
     ]
    },
-   "prompt": "Three developers have claimed tickets and I want Agent Braid to compare them. Developer A renames a handler in `src/api.py`. Developer B adds input validation, also in `src/api.py`. Developer C prints a friendlier error from `src/cli.py`. Those are all the files they will edit. Where would they step on each other?",
+   "prompt": "Three developers have claimed tickets and I want Agent Braid to compare them. Developer A renames a handler in `src/api.py`. Developer B adds input validation, also in `src/api.py`. Developer C changes `src/cli.py` to print a friendlier error. No other file is read or changed. Where would they step on each other?",
    "expect": {
     "kind": "aim",
     "units": [
@@ -975,7 +975,7 @@
      }
     ]
    },
-   "prompt": "Here is a three-step plan for Agent Braid to check. Step A changes the database host in `config/staging.yaml`. Step B adds a `--dry-run` flag to `src/cli.py`; the team insists it starts only after step A has been completed, although it does not read that file. Step C adds an index helper to `src/db.py`. These three files are the only ones edited. Tell me which steps can share time and which are ordered.",
+   "prompt": "Here is a three-step plan for Agent Braid to check. Step A changes the database host in `config/staging.yaml`. Step B adds a `--dry-run` flag to `src/cli.py`; the team insists it starts only after step A has been completed, although it does not read that file. Step C adds an index helper to `src/db.py`. No other file is read or changed. Tell me which steps can share time and which are ordered.",
    "expect": {
     "kind": "aim",
     "units": [
@@ -1647,7 +1647,7 @@
      }
     ]
    },
-   "prompt": "Analyze this plan with Agent Braid. Agent one changes the response format in `src/api.py`; agent two adds a troubleshooting section to `docs/guide.md`; no other file is edited. What I need to know is whether both agents can work in parallel.",
+   "prompt": "Analyze this plan with Agent Braid. Agent one changes the response format in `src/api.py`; agent two adds a troubleshooting section to `docs/guide.md`; no other file is read or changed. What I need to know is whether both agents can work in parallel.",
    "expect": {
     "kind": "aim",
     "units": [

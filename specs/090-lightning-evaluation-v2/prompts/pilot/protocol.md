@@ -28,7 +28,10 @@ prompts, never part of a held-out split, reserve, twin or audit set (REQ-039), a
   - `shipped`: the plugin built from the pinned plugin commit (*at freeze*) by that commit's own build script;
   - `variant`: a copy of that build whose packaged analyze skill has its first fenced example (the first
     ```` ```json kind=...```` block and the blank line after it; today the `aim` example) removed. It is a laboratory
-    build: its provenance marks it non-releasable and the canonical `SKILL.md` is never edited;
+    build: its provenance marks it non-releasable and the canonical `SKILL.md` is never edited. Nothing else in
+    the skill changes, so prose that refers to the removed example stays (by OD-21 design). The variant is made
+    only from a shipped build that verifies as the clean build of the plugin commit, and is verified again
+    before it is measured;
   - `shipped-aa`: a second run of the `shipped` build, the A/A pair of OD-14.
   The canonical, variant, packaged and packaged-variant skill digests are in `arms.json`; the run refuses a build whose
   packaged skills differ from them.
@@ -52,19 +55,22 @@ All two-sided intervals at α = 0.05 (OD-1); bootstrap intervals resample prompt
 
 - **ρ:** one-way ANOVA ICC(1) of the per-prompt valid outcomes of the `shipped` arm (also reported per arm), with a
   bootstrap interval.
-- **Paired-difference variances:** of the per-prompt valid-rate difference (`variant` minus `shipped`, in thirds) and
+- **Paired-difference variances:** of the per-prompt valid-rate difference (`variant` minus `shipped`, in thirds,
+  with its mean) and
   of the majority-pass difference (−1, 0, 1), each with a bootstrap interval.
 - **Discordance q:** the share of prompts whose majority-pass outcome differs between `variant` and `shipped`, with the
   exact Clopper–Pearson interval and the one-sided exact upper bound at α that sizing compares Δ with (REQ-009).
 - **A/A:** the exact paired bound on the per-rollout valid-rate difference between `shipped` and `shipped-aa`
   (the OD-19 statistic), and their majority-pass discordance with its exact interval.
 - **Invocation rate:** the share of `shipped` rollouts that called the plugin's `analyze-work` (a parsed attempt; a
-  missing result counts as no call), with its exact interval; the gate A tripwire threshold is this rate minus the
+  missing result counts as no call), with its exact interval (which treats rollouts as independent) and a
+  prompt-level bootstrap interval (which does not); the gate A tripwire threshold is this rate minus the
   OD-9 margin 0.10 (T013).
 - **c_p/c_r:** measured authoring and freezing seconds per prompt over the mean measured rollout seconds.
 - **Sizing input** (schema `braid-lightning-sizing-input/v0.1`): `discordance`, `discordance_upper`, `rho`,
   `cost_ratio` as `lightning_selection.configure` takes them, `shippedArmInvocationRate`, and the estimates with their
-  intervals for `lightning_runner.check_sizing_current`.
+  intervals for `lightning_runner.check_sizing_current`. When ρ is undefined or outside (0, 1), or an estimate has
+  no interval that holds it, the sizing input is refused with its reason.
 
 Any outcome is a valid outcome. If the pilot fails or is unavailable, T019 does not run and no default size is
 substituted (plan.md item 15).

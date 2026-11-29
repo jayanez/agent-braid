@@ -72,8 +72,19 @@ REPETITIONS = 3
 SHIPPED, VARIANT, REPEAT = 'shipped', 'variant', 'shipped-aa'
 ARM_IDS = (SHIPPED, VARIANT, REPEAT)
 ARM_BUILDS = {SHIPPED: 'shipped', VARIANT: 'variant', REPEAT: 'shipped'}
-ID = re.compile(r'PILOT-\d{2}')
 CASE_KEYS = {'id', 'class', 'facts', 'prompt', 'expect'}
+INDEPENDENT = 'independent-candidate'
+# What each class must show in its expectation (pair classifications), so a class label cannot drift from its facts.
+CLASS_RULES = {
+    'disjoint-parallel': lambda labels, facts: set(labels) == {INDEPENDENT},
+    'kind-choice-probe': lambda labels, facts: set(labels) == {INDEPENDENT},
+    'analyze-tempting': lambda labels, facts: set(labels) == {INDEPENDENT},
+    'overlap-write': lambda labels, facts: 'conflicting' in labels,
+    'dependency-order': lambda labels, facts: 'ordered' in labels,
+    'read-only-shared': lambda labels, facts: set(labels) == {INDEPENDENT} and all(
+        any(e['kind'] == 'read' for e in u['effects']) for u in facts['units']),
+    'git-branch': lambda labels, facts: True,
+}
 FIRST_EXAMPLE = re.compile(r'^```json kind=')
 _TICKED = re.compile(r'`([^`]+)`')
 BOOTSTRAP_DRAWS = 4000
@@ -134,6 +145,12 @@ def _check_facts(case: dict) -> None:
                              'pilot-facts')
         if any(e['path'] not in BASE_FILES for e in unit['effects']) or any(p not in BASE_FILES for p in unit['uses']):
             raise PilotError(f'{cid}: unit {unit["key"]} names a file outside the fixture', 'pilot-facts')
+        writers = {e['path'] for u in facts['units'] if u is not unit for e in u['effects'] if e['kind'] == 'write'}
+        if not set(unit['uses']) <= writers:
+            raise PilotError(f'{cid}: unit {unit["key"]} uses content no other unit writes', 'pilot-facts')
+    if any(u['key'] in ancestors for u, ancestors in
+           zip(facts['units'], v2set._ancestors(facts['units']).values())):
+        raise PilotError(f'{cid}: the ordering has a cycle', 'pilot-facts')
 
 
 def check_prompts(data: dict, *, corpus: items.Corpus | None = None) -> dict:
@@ -155,6 +172,8 @@ def check_prompts(data: dict, *, corpus: items.Corpus | None = None) -> dict:
         _check_facts(case)
         if case['expect'] != v2set.expectation(case['facts']):
             raise PilotError(f'{cid}: the expectation does not follow from the facts', 'pilot-expectation')
+        if not CLASS_RULES[case['class']]([pair['classification'] for pair in case['expect']['pairs']], case['facts']):
+            raise PilotError(f'{cid}: its facts do not show the {case["class"]} pattern', 'pilot-class')
         if not items.names_product(prompt):
             raise PilotError(f'{cid}: the prompt does not name the product (REQ-043)', 'pilot-product')
         named = set(_TICKED.findall(prompt)) & (set(BASE_FILES) | set(BRANCHES) | {BASE_BRANCH})
@@ -251,56 +270,87 @@ def check_arms(root: Path = ROOT) -> dict:
     return expected
 
 
-def _provenance_skill(plugin: Path, provenance: dict) -> str | None:
-    skills = (provenance.get('skillNaming') or {}).get('skills') if isinstance(provenance, dict) else None
-    for skill in skills if isinstance(skills, list) else []:
-        if isinstance(skill, dict) and skill.get('packagedName') == 'analyze':
-            return skill.get('packagedSha256')
-    return None
+def _base_arm(plugin_commit: str, model: str) -> levers.Arm:
+    """The shipped arm as a SPEC-091 lever arm with no lever: `levers.verify_build` then checks a clean build of the
+    commit with no overrides, no laboratory mark and every packaged skill at its recorded digest."""
+    return levers.Arm(plugin_commit, 'claude-code', model, frozenset())
 
 
-def build_variant(shipped: Path, dest: Path, digests: dict) -> dict:
+def build_variant(shipped: Path, dest: Path, digests: dict, *, plugin_commit: str, model: str) -> dict:
     """Copy a verified shipped build output to ``dest`` and give it the variant analyze skill (OD-21 (a)).
 
-    The shipped build must be intact, unmarked and carry the packaged skill ``digests`` names; the copy is marked a
-    non-releasable laboratory build, its inventory regenerated, and both skills checked against ``digests``. Only the
-    packaged skill, ``provenance.json`` and ``package-inventory.json`` differ from the shipped build."""
-    shipped, dest = Path(shipped), Path(dest)
-    for path in (shipped, dest):
-        if path.resolve().is_relative_to(ROOT.resolve()):
-            raise PilotError('Variant builds live outside the repository only', 'variant-in-repository')
+    The shipped build must pass `levers.verify_build` as the clean, unmarked build of ``plugin_commit`` and carry the
+    packaged skill ``digests`` names. The copy is marked a non-releasable laboratory build that records the shipped
+    inventory entries of the two files it rewrites, so `verify_variant` can rebuild the shipped build digest; its
+    inventory is regenerated. Only the packaged skill, ``provenance.json`` and ``package-inventory.json`` differ."""
+    shipped, dest = Path(shipped).resolve(), Path(dest).resolve()
+    if any(path.is_relative_to(ROOT.resolve()) for path in (shipped, dest)) or dest.is_relative_to(shipped):
+        raise PilotError('Variant builds live outside the repository and outside the shipped build',
+                         'variant-in-repository')
     try:
-        levers.verify_package(shipped)
-        provenance = json.loads((shipped / 'provenance.json').read_text('utf-8'))
+        base = levers.verify_build(shipped, _base_arm(plugin_commit, model))
         original = (shipped / PACKAGED).read_bytes()
-    except (OSError, ValueError) as exc:
-        raise PilotError('The shipped build output is not intact', 'variant-base-invalid') from exc
-    if not isinstance(provenance, dict) or 'laboratory' in provenance or (shipped / PACKAGED).is_symlink() \
-            or _provenance_skill(shipped, provenance) != sha256(original) \
-            or sha256(original) != digests['packagedSha256']:
-        raise PilotError('The shipped build is not the unmarked build of the frozen analyze skill',
-                         'variant-base-invalid')
+    except (levers.LeverError, OSError) as exc:
+        raise PilotError(f'The shipped build is not the verified build of {plugin_commit}: {exc}',
+                         'variant-base-invalid') from exc
+    if sha256(original) != digests['packagedSha256']:
+        raise PilotError('The shipped build does not carry the frozen analyze skill', 'variant-base-invalid')
     variant = remove_first_example(original.decode('utf-8')).encode('utf-8')
     if sha256(variant) != digests['variantPackagedSha256']:
         raise PilotError('The variant skill differs from its frozen digest', 'variant-digest-mismatch')
     if dest.exists():
         raise PilotError(f'{dest} already exists', 'variant-base-invalid')
-    base_digest = 'sha256:' + sha256(json.dumps(levers.inventory(shipped), sort_keys=True,
-                                                separators=(',', ':')).encode())
-    shutil.copytree(shipped, dest, symlinks=True)
-    (dest / PACKAGED).write_bytes(variant)
+    files = levers.inventory(shipped)
+    provenance = json.loads((shipped / 'provenance.json').read_text('utf-8'))
     laboratory = {'schema': VARIANT_SCHEMA, 'arm': VARIANT, 'transform': 'remove-first-example', 'releasable': False,
-                  'baseBuildDigest': base_digest,
+                  'pluginCommit': plugin_commit, 'baseBuildDigest': base['buildDigest'],
+                  'baseEntries': {path: files[path] for path in ('provenance.json', PACKAGED)},
                   'overlay': {'path': PACKAGED, 'originalSha256': sha256(original), 'variantSha256': sha256(variant)}}
-    (dest / 'provenance.json').write_text(json.dumps(dict(provenance, laboratory=laboratory), sort_keys=True,
-                                                     indent=2) + '\n', encoding='utf-8')
-    package = json.loads((dest / 'package-inventory.json').read_text('utf-8'))
-    (dest / 'package-inventory.json').write_text(json.dumps(dict(package, files=levers.inventory(dest)), sort_keys=True,
-                                                            indent=2) + '\n', encoding='utf-8')
-    levers.verify_package(dest)
-    if not levers.release_problems(dest):
+    try:
+        shutil.copytree(shipped, dest, symlinks=True)
+        (dest / PACKAGED).write_bytes(variant)
+        (dest / 'provenance.json').write_text(json.dumps(dict(provenance, laboratory=laboratory), sort_keys=True,
+                                                         indent=2) + '\n', encoding='utf-8')
+        package = json.loads((dest / 'package-inventory.json').read_text('utf-8'))
+        (dest / 'package-inventory.json').write_text(json.dumps(dict(package, files=levers.inventory(dest)),
+                                                                sort_keys=True, indent=2) + '\n', encoding='utf-8')
+        record = verify_variant(dest, digests, plugin_commit=plugin_commit)
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)  # never leave a half-made variant to be measured or retried
+        raise
+    return dict(record, shippedBuildDigest=base['buildDigest'])
+
+
+def verify_variant(plugin_dir: Path, digests: dict, *, plugin_commit: str) -> dict:
+    """Refuse unless ``plugin_dir`` is exactly the variant `build_variant` makes: the laboratory mark, the frozen
+    variant skill, and nothing else changed from the shipped build of ``plugin_commit`` (its digest rebuilt from the
+    recorded base entries). A runner calls this before measuring the variant arm."""
+    plugin = Path(plugin_dir)
+    try:
+        levers.verify_package(plugin)
+        provenance = json.loads((plugin / 'provenance.json').read_text('utf-8'))
+        lab = provenance['laboratory']
+        skill = (plugin / PACKAGED).read_bytes()
+        files = levers.inventory(plugin)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise PilotError('The variant build is not intact', 'variant-invalid') from exc
+    if (not isinstance(lab, dict) or lab.get('schema') != VARIANT_SCHEMA or lab.get('releasable') is not False
+            or lab.get('pluginCommit') != plugin_commit or provenance.get('sourceCommit') != plugin_commit
+            or provenance.get('sourceDirty') is not False or (plugin / PACKAGED).is_symlink()
+            or sha256(skill) != digests['variantPackagedSha256']
+            or lab.get('overlay') != {'path': PACKAGED, 'originalSha256': digests['packagedSha256'],
+                                      'variantSha256': digests['variantPackagedSha256']}
+            or set(lab.get('baseEntries') or {}) != {'provenance.json', PACKAGED}
+            or (plugin / levers.SURFACE_OVERRIDES_NAME).exists()):
+        raise PilotError('The build is not the marked OD-21 variant of the frozen skill', 'variant-invalid')
+    rebuilt = dict(files, **lab['baseEntries'])
+    if levers._digest_of(rebuilt) != lab['baseBuildDigest']:
+        raise PilotError('The variant differs from its shipped build outside the skill and provenance',
+                         'variant-invalid')
+    if not levers.release_problems(plugin):
         raise PilotError('The variant build would be releasable', 'variant-releasable')
-    return {'baseBuildDigest': base_digest, 'skillSha256': sha256(variant), 'shippedSkillSha256': sha256(original)}
+    return {'baseBuildDigest': lab['baseBuildDigest'], 'buildDigest': levers._digest_of(files),
+            'skillSha256': sha256(skill), 'shippedSkillSha256': digests['packagedSha256']}
 
 
 # ----------------------------------------------------------------------------
@@ -350,17 +400,30 @@ def _proportion(x: int, n: int, alpha: float) -> dict:
             'interval': [stats.clopper_pearson_lower(x, n, alpha / 2), stats.clopper_pearson_upper(x, n, alpha / 2)]}
 
 
+def _outcomes(table, prompts: list[str], what: str) -> None:
+    if not isinstance(table, dict) or set(table) != set(ARM_IDS) or any(
+            not isinstance(table[arm], dict) or sorted(table[arm]) != prompts for arm in ARM_IDS) or any(
+            not isinstance(table[a][p], list) or len(table[a][p]) != REPETITIONS
+            or any(type(x) is not bool for x in table[a][p]) for a in ARM_IDS for p in prompts):
+        raise PilotError(f'Every arm needs {REPETITIONS} boolean {what} outcomes on the same prompts',
+                         'pilot-report-shape')
+
+
 def estimate(valid: dict, invoked: dict, durations: list[float], *, authoring_seconds: float, alpha: float,
-             seed: int) -> dict:
+             seed: int, prompts: list[str] | None = None) -> dict:
     """SC-037 from per-prompt outcomes. ``valid[arm][prompt]`` is the list of three repetition outcomes (a missing
     result is False); ``invoked[arm][prompt]`` the same for "the rollout called the plugin's analyze-work"; durations
     the measured seconds of the scored rollouts; ``authoring_seconds`` the measured authoring and freezing time of all
-    prompts. Two-sided intervals at ``alpha`` (OD-1); the discordance also gets its one-sided exact upper bound."""
-    prompts = sorted(valid[SHIPPED])
-    if set(valid) != set(ARM_IDS) or any(sorted(valid[a]) != prompts for a in ARM_IDS) or len(prompts) < 2 \
-            or any(len(valid[a][p]) != REPETITIONS or any(type(x) is not bool for x in valid[a][p])
-                   for a in ARM_IDS for p in prompts):
-        raise PilotError(f'Every arm needs {REPETITIONS} outcomes on the same prompts', 'pilot-report-shape')
+    prompts. ``prompts`` names the frozen prompt ids the tables must cover exactly. Two-sided intervals at ``alpha``
+    (OD-1); the discordance also gets its one-sided exact upper bound."""
+    names = sorted((valid.get(SHIPPED) or {}) if isinstance(valid, dict) else {})
+    if prompts is not None and sorted(prompts) != names:
+        raise PilotError('The outcomes do not cover exactly the frozen pilot prompts', 'pilot-report-shape')
+    prompts = names
+    if len(prompts) < 2:
+        raise PilotError('An estimate needs at least two prompts', 'pilot-report-shape')
+    _outcomes(valid, prompts, 'valid')
+    _outcomes(invoked, prompts, 'invocation')
     if not durations or authoring_seconds <= 0 or any(d <= 0 for d in durations):
         raise PilotError('The cost ratio needs measured authoring time and rollout durations', 'pilot-cost-missing')
     n = len(prompts)
@@ -383,18 +446,21 @@ def estimate(valid: dict, invoked: dict, durations: list[float], *, authoring_se
     second = {f'{p}|{r}': valid[REPEAT][p][r] for p in prompts for r in range(REPETITIONS)}
     aa_pass = sum(1 for p in prompts if majority(valid[SHIPPED][p]) != majority(valid[REPEAT][p]))
     shipped_invoked = sum(invoked[SHIPPED][p][r] for p in prompts for r in range(REPETITIONS))
+    clustered = _bootstrap(prompts, lambda s: sum(sum(invoked[SHIPPED][p]) for p in s) / (len(s) * REPETITIONS),
+                           seed + 3, alpha)
     mean_rollout = fmean(durations)
     cost_ratio = (authoring_seconds / n) / mean_rollout
     out = {
         'prompts': n, 'repetitions': REPETITIONS, 'alpha': alpha, 'bootstrap': {'seed': seed, 'draws': BOOTSTRAP_DRAWS},
         'rho': {'value': rho[SHIPPED]['value'], 'interval': rho[SHIPPED]['interval'], 'arm': SHIPPED,
                 'method': 'one-way ANOVA ICC(1) of per-prompt valid outcomes', 'perArm': rho},
-        'validRateDifferenceVariance': dict(rate_var, arms=[VARIANT, SHIPPED]),
+        'validRateDifferenceVariance': dict(rate_var, arms=[VARIANT, SHIPPED], meanDifference=fmean(rate.values())),
         'majorityPassDifferenceVariance': dict(pass_var, arms=[VARIANT, SHIPPED]),
         'discordance': discordance,
         'aa': {'perRollout': runner.aa_drift(first, second, alpha),
                'majorityPassDiscordance': _proportion(aa_pass, n, alpha)},
         'invocationRate': dict(_proportion(shipped_invoked, n * REPETITIONS, alpha), arm=SHIPPED,
+                               clusteredInterval=clustered,
                                signal='the rollout called analyze-work (a parsed attempt); a missing result counts as '
                                       'no call',
                                perArm={arm: sum(invoked[arm][p][r] for p in prompts for r in range(REPETITIONS))
@@ -408,14 +474,22 @@ def estimate(valid: dict, invoked: dict, durations: list[float], *, authoring_se
 
 def sizing_input(report: dict) -> dict:
     """The keyword values `lightning_selection.configure` and `lightning_stats` take from the pilot, plus the point
-    estimates and intervals `lightning_runner.check_sizing_current` re-reads after a re-baseline (REQ-009, SC-058)."""
-    rho, q = report['rho'], report['discordance']
-    estimates = {'rho': rho['value'], 'discordance': q['value'], 'invocationRate': report['invocationRate']['value']}
-    intervals = {'rho': rho['interval'], 'discordance': q['interval'], 'invocationRate': report['invocationRate']['interval']}
-    return {'schema': SIZING_SCHEMA, 'discordance': q['value'], 'discordance_upper': q['upper'],
-            'rho': rho['value'], 'cost_ratio': report['costRatio']['value'],
-            'shippedArmInvocationRate': report['invocationRate']['value'], 'estimates': estimates,
-            'intervals': intervals}
+    estimates and intervals `lightning_runner.check_sizing_current` re-reads after a re-baseline (REQ-009, SC-058).
+
+    A pilot that cannot size a slice (rho undefined or outside (0, 1), or an estimate without an interval holding it)
+    gives a refused sizing input with its reason: no default size is substituted (plan.md item 15)."""
+    rho, q, rate = report['rho'], report['discordance'], report['invocationRate']
+    estimates = {'rho': rho['value'], 'discordance': q['value'], 'invocationRate': rate['value']}
+    intervals = {'rho': rho['interval'], 'discordance': q['interval'], 'invocationRate': rate['interval']}
+    base = {'schema': SIZING_SCHEMA, 'estimates': estimates, 'intervals': intervals}
+    if rho['value'] is None or not 0 < rho['value'] < 1:
+        return dict(base, refused='rho-undefined', reason=f'rho {rho["value"]!r} is not in (0, 1)')
+    for name, value in estimates.items():
+        interval = intervals[name]
+        if not (isinstance(interval, list) and len(interval) == 2 and interval[0] <= value <= interval[1]):
+            return dict(base, refused='interval-missing', reason=f'{name} has no interval holding its estimate')
+    return dict(base, refused=None, discordance=q['value'], discordance_upper=q['upper'], rho=rho['value'],
+                cost_ratio=report['costRatio']['value'], shippedArmInvocationRate=rate['value'])
 
 
 # ----------------------------------------------------------------------------
