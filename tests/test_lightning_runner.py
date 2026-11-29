@@ -399,6 +399,17 @@ class RunGateTests(unittest.TestCase):
         self.fx.yes(self.fx.line())
         self.assertIn('T004', self.refused('simulation-record-missing'))
 
+    def test_a_hash_inside_a_longer_hex_run_is_not_carried(self):
+        self.fx.write_protocol(carried=[r['sha256'] + '0' for r in self.fx.records])
+        self.fx.yes(self.fx.line())
+        self.refused('simulation-record-missing')
+
+    def test_a_malformed_or_repeated_simulation_entry_is_refused(self):
+        for records in ([*self.fx.records, {**self.fx.records[0], 'note': 'x'}], [*self.fx.records, self.fx.records[0]]):
+            with self.subTest(records=len(records)):
+                self.fx.write_freeze(simulationRecords=records)
+                self.refused('protocol-not-frozen')
+
     def test_a_changed_or_missing_simulation_file_is_refused(self):
         (self.fx.root / self.fx.records[0]['path']).write_text('{"task": "T004", "seed": 8}')
         self.refused('simulation-hash-mismatch')
@@ -488,6 +499,14 @@ class RunGateRunnerTests(Base):
             self.assertEqual(status['completed'], len(CASES))
             self.assertIsNone(status['gate'])
 
+    def test_a_gate_of_another_specification_is_refused_on_a_governed_set(self):
+        gate = runner.RunGate('SPEC-091', 'T008', f'{SPEC091}/evidence/protocol-freeze.json')
+        with patch.dict(runner.GOVERNED, {'development': 'SPEC-090'}), patch.object(runner, 'check_run_gate') as checked, \
+                self.no_launch(), self.assertRaises(runner.RunnerError) as caught:
+            self.run_fake(gate=gate, run_id='gate-b-pilot')
+        self.assertEqual(caught.exception.code, 'owner-yes-missing')
+        checked.assert_not_called()
+
     def test_a_passing_gate_is_carried_into_status_and_metadata(self):
         record = {'specification': 'SPEC-090', 'task': 'T020', 'runId': 'gate-a-pilot', 'protocolSha256': 'b' * 64,
                   'simulationRecords': [], 'ownerYes': {'path': f'{SPEC090}/evidence/owner-yes.md', 'date': TODAY}}
@@ -528,6 +547,17 @@ class MetadataTests(Base):
         self.assertEqual(caught.exception.code, 'report-field-missing')
         self.assertIn('model', str(caught.exception))
 
+    def test_a_run_mixing_gated_and_ungated_rollouts_fails_the_report(self):
+        status = self.pinned()
+        path = store.RunStore(self.home, status['runId']).root / store.META
+        lines = path.read_text().splitlines()
+        row = json.loads(lines[0])
+        row['protocolSha256'] = 'c' * 64
+        path.write_text('\n'.join([json.dumps(row), *lines[1:]]) + '\n')
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.metadata_report(self.home, status['runId'])
+        self.assertEqual(caught.exception.code, 'report-field-missing')
+
     def test_a_missing_record_or_field_fails_the_report(self):
         status = self.pinned()
         path = store.RunStore(self.home, status['runId']).root / store.META
@@ -563,6 +593,9 @@ class MetadataTests(Base):
         self.assertTrue(runner.skill_invoked(transcript(('Skill', {'skill': 'agent-braid'}))))
         self.assertFalse(runner.skill_invoked(transcript(('Skill', {'skill': 'other:skill'}))))
         self.assertFalse(runner.skill_invoked(transcript(('Skill', {'skill': 'agent-braid-other:x'}))))
+        from agent_braid.lightning_hosts import ToolCall, Transcript
+        self.assertTrue(runner.skill_invoked(Transcript(tool_calls=[ToolCall('skill', {'name': 'agent-braid-analyze'}, '', False)])))
+        self.assertFalse(runner.skill_invoked(Transcript(tool_calls=[ToolCall('skill', {'name': 'other-analyze'}, '', False)])))
         self.assertFalse(runner.skill_invoked(transcript(('ToolSearch', {'query': 'agent-braid:analyze'}))))
         self.assertFalse(runner.skill_invoked(transcript()))
 
@@ -571,8 +604,11 @@ class MetadataTests(Base):
         report = runner.report(self.home, status['runId'])
         self.assertEqual(set(report), {'runId', 'labels', 'hosts', 'replayMatches', 'claim', 'executionAuthorization'})
         run = store.RunStore(self.home, status['runId'])
-        self.assertEqual(set(run.read('result')[0].value), set(json.loads(
-            (run.root / 'results.jsonl').read_text().splitlines()[0])))
+        self.assertEqual(set(json.loads((run.root / 'results.jsonl').read_text().splitlines()[0])), {
+            'schema', 'runId', 'rolloutId', 'attemptId', 'promptSet', 'promptSetSha256', 'hostVersion', 'model',
+            'repetition', 'keySource', 'credentialPresent', 'stop', 'refusal', 'startedAt', 'endedAt',
+            'durationSeconds', 'parsedAttempts', 'transcriptSha256', 'rewardSha256', 'label',
+            'executionAuthorization'})  # the SPEC-071 result record SPEC-078 and SPEC-079 reports read
         self.assertNotIn('skillInvoked', (run.root / 'results.jsonl').read_text())
 
 

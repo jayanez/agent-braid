@@ -37,6 +37,7 @@ from .harness_host_claude import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .lightning_hosts import (DeclaredLimit, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
                               SecretLeak, Secrets, attempts_from, guard_leaks, probe_isolation, real_config_paths,
                               real_home, run_process, tool_class)
+from .tooling_assets import SKILL_NAMES
 from .lightning_schema import FAILED, RESULT_SCHEMA, RUNNING, SUCCEEDED, AttemptResult, new_rollout
 
 PROMPT_FILES = {'development': 'specs/069-aim-request-authoring/prompts/development.json',
@@ -497,17 +498,18 @@ def check_run_gate(root: Path, gate: RunGate, run_id: str | None) -> dict:
     protocol_sha = hashlib.sha256(raw).hexdigest()
     if protocol_sha != freeze['protocolSha256']:
         raise RunnerError('The evaluation protocol differs from its frozen hash', 'protocol-hash-mismatch')
-    text = raw.decode('utf-8', errors='replace')
+    carried = set(re.findall(r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])', raw.decode('utf-8', errors='replace')))
     needed = spec.simulation + (() if gate.task in spec.pilots else spec.pilot_sized)
     records = {}
     for entry in freeze['simulationRecords']:
-        if isinstance(entry, dict) and set(entry) == {'task', 'path', 'sha256'} and entry['task'] in needed:
-            records.setdefault(entry['task'], entry)
+        if not isinstance(entry, dict) or set(entry) != {'task', 'path', 'sha256'} or entry['task'] in records:
+            raise RunnerError('A simulation record entry is malformed or repeated', 'protocol-not-frozen')
+        records[entry['task']] = entry
     checked = []
     for task in needed:
         entry = records.get(task)
         if entry is None or not isinstance(entry['sha256'], str) or not _SHA256.fullmatch(entry['sha256']) \
-                or entry['sha256'] not in text:
+                or entry['sha256'] not in carried:
             raise RunnerError(f'The frozen protocol does not carry the {gate.spec} {task} simulation record hash',
                               'simulation-record-missing')
         source = _gated_file(root, entry['path'])
@@ -521,7 +523,7 @@ def check_run_gate(root: Path, gate: RunGate, run_id: str | None) -> dict:
     wanted = f'{gate.spec} {gate.task} run={run_id} protocol={protocol_sha}'
     if not run_id:
         raise RunnerError(f'A gated run needs the run id its owner yes line in {yes_path} names', 'owner-yes-missing')
-    yes_file = root / yes_path
+    yes_file = _gated_file(root, yes_path, spec.directory)
     lines = yes_file.read_text(errors='replace').splitlines() if yes_file.is_file() else []
     other_hash = False
     for line in lines:
@@ -550,14 +552,15 @@ META_FIELDS = ('configDigest', 'hostCliVersion', 'model', 'pluginVersion', 'serv
                'skillInvoked', 'protocolSha256')
 
 
-def skill_invoked(transcript, plugin: str = 'agent-braid') -> bool:
-    """Whether a rollout invoked a skill of this plugin through the host's skill tool (Claude ``Skill``, OpenCode
-    ``skill``); a co-installed skill of another plugin does not count."""
+def skill_invoked(transcript, plugin: str = 'agent-braid', skills: tuple[str, ...] = SKILL_NAMES) -> bool:
+    """Whether a rollout invoked a skill of this plugin through the host's skill tool: Claude ``Skill`` names it
+    ``<plugin>:<skill>``, OpenCode ``skill`` by its bare id (``agent-braid-analyze``). A co-installed skill of
+    another plugin does not count."""
     for call in transcript.tool_calls:
         if call.tool not in ('Skill', 'skill') or not isinstance(call.args, dict):
             continue
         name = call.args.get('skill', call.args.get('name'))
-        if isinstance(name, str) and (name == plugin or name.startswith(f'{plugin}:')):
+        if isinstance(name, str) and (name == plugin or name.startswith(f'{plugin}:') or name in skills):
             return True
     return False
 
@@ -583,7 +586,7 @@ def metadata_report(home, run_id: str) -> dict:
         results = [r.value for r in store.read('result')]
     except store_mod.StoreError as exc:
         raise RunnerError(str(exc), exc.code) from exc
-    rows = []
+    rows, gates = [], set()
     for result in results:
         if result['refusal'] or result['stop']:
             continue
@@ -595,8 +598,13 @@ def metadata_report(home, run_id: str) -> dict:
             missing.append('configDigest')
         if missing:
             raise RunnerError(f'{result["rolloutId"]} lacks {", ".join(missing)}', 'report-field-missing')
+        gates.add(entry['protocolSha256'])
         rows.append({'rolloutId': result['rolloutId'], 'attemptId': result['attemptId'],
                      **{k: entry[k] for k in META_FIELDS}})
+    if not rows:
+        raise RunnerError(f'Run {run_id} has no scored rollout to report', 'report-field-missing')
+    if len(gates) > 1:  # a run is gated on every rollout or on none (a resume re-checks the same gate)
+        raise RunnerError(f'Run {run_id} mixes rollouts of different gates', 'report-field-missing')
     return {'runId': run_id, 'configDigest': manifest['configDigest'], 'rollouts': rows,
             'executionAuthorization': False}
 
@@ -652,6 +660,9 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
     authorizes a run under a gated specification (SPEC-090 REQ-017, REQ-045) and is checked before anything else."""
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
+    if gate is not None and prompt_set in GOVERNED and gate.spec != GOVERNED[prompt_set]:
+        raise RunnerError(f'A {prompt_set} run is authorized under {GOVERNED[prompt_set]}, not {gate.spec}',
+                          'owner-yes-missing')
     gate_record = check_run_gate(root, gate, run_id) if gate is not None else None
     if gate is None and prompt_set in GOVERNED and not fake_hosts:
         raise RunnerError(f'A real {prompt_set} run needs its {GOVERNED[prompt_set]} frozen protocol and owner yes '
