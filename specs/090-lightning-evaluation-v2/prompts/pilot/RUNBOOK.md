@@ -131,14 +131,15 @@ Every later gate A split, reserve, twin and selection slice is then checked agai
 Precondition: the T021 PR is merged to `develop`. Terminal: any. Directory: the checkout root, on a new branch:
 
 ```bash
-git switch -c spec090-t021-audit-freeze origin/develop
+git fetch origin && git switch -c spec090-t021-audit-freeze origin/develop
 ```
 
 ```bash
 python3.13 -m scripts.spec090_freeze freeze-audit
 ```
 
-It runs every check of `--check` first: the class plan and the 128 items, the product name, the facts and
+It refuses unless `audit.json` equals `origin/develop` and a fresh build of its builder, so only the reviewed,
+merged bytes are frozen. It then runs every check of `--check`: the class plan and the 128 items, the product name, the facts and
 expectations, the references through the real analyzer, and the leakage checks against SPEC-069, v2, v3, v4, the
 pilot and every SPEC-090 slice. It then writes the audit entry of `specs/090-lightning-evaluation-v2/prompts/FREEZE.json`
 (content hashes only). Commit that file, open a PR and merge it to `develop`. Afterwards this check must pass:

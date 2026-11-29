@@ -34,6 +34,7 @@ SIZE = 128  # OD-5 (T001, 2026-11-29)
 CLASS_PLAN = {'disjoint-parallel': 26, 'overlap-write': 19, 'dependency-order': 19, 'read-only-shared': 13,
               'kind-choice-probe': 25, 'analyze-tempting': 13, 'git-branch': 13}
 LABEL = {'a': 'first', 'b': 'second', 'c': 'third'}
+STYLES = 3  # every template list has three phrasings; ``style`` picks one of them
 
 # ----------------------------------------------------------------------------
 # Audit-only templates. Each class has several phrasings; ``style`` picks one and is stored in the item. Every intro
@@ -49,7 +50,7 @@ INTRO = {
     'dependency-order': ['Agent Braid, please work out the sequencing of three tasks.',
                          'Run Agent Braid over three tasks where timing matters.',
                          'Three tasks are scheduled; I need Agent Braid to sort out their order.'],
-    'read-only-shared': ['Agent Braid should check {n} tasks that all consult one common file.',
+    'read-only-shared': ['Agent Braid should check {n} tasks that {all} consult one common file.',
                          'With Agent Braid, review {n} tasks sharing a single reference file.',
                          'I plan {n} tasks that peek at the same file, so I am asking Agent Braid.'],
     'kind-choice-probe': ['Agent Braid, fast question about {n} tasks.',
@@ -82,11 +83,11 @@ READ = [' It reads `{p}` without editing it.', ' It also consults `{p}`, leaving
 USES = [' It depends on what the {a} task puts into `{p}`.', ' It reuses text the {a} task writes to `{p}`.',
         ' It reads the version of `{p}` that the {a} task produces.']
 AFTER = [' It may only begin once the {a} task is complete.', ' It waits until the {a} task finishes.',
-         ' The {a} task has to be done before it starts.']
+         ' It cannot start until the {a} task is done.']
 GIT = {
-    'intro': ['Agent Braid, these branches all grew from `{base}`: {names}.',
+    'intro': ['Agent Braid, these branches {all} grew from `{base}`: {names}.',
               'Using Agent Braid, consider {names}, each forked from `{base}`.',
-              'For Agent Braid: {names} were all branched off `{base}`.'],
+              'For Agent Braid: {names} were {all} branched off `{base}`.'],
     'ask': ['Could they merge concurrently, or do any of them conflict?', 'Do any of them change the same files?',
             'Which ones are free to land on their own?'],
 }
@@ -100,9 +101,11 @@ def prompt(cls: str, facts: dict, style: int) -> str:
     """The audit prompt for ``facts``: every path, branch, wait and content use in it comes from the facts."""
     if facts['kind'] == 'git':
         names = ', '.join(f"`{u['branch']}`" for u in facts['units'])
-        return _choice(GIT['intro'], style, 0).format(base=facts['base'], names=names) + ' ' \
+        both = 'both' if len(facts['units']) == 2 else 'all'
+        return _choice(GIT['intro'], style, 0).format(base=facts['base'], names=names, all=both) + ' ' \
             + _choice(GIT['ask'], style, 2)
-    parts = [_choice(INTRO[cls], style, 0).format(n=len(facts['units']))]
+    n = len(facts['units'])
+    parts = [_choice(INTRO[cls], style, 0).format(n=n, all='both' if n == 2 else 'all')]
     for unit in facts['units']:
         writes = [e['path'] for e in unit['effects'] if e['kind'] == 'write']
         reads = [e['path'] for e in unit['effects'] if e['kind'] == 'read']
@@ -152,7 +155,7 @@ def build(root: Path = ROOT) -> dict:
         else:
             raise pilot.PilotError(f'no fresh fact pattern for class {cls!r}', 'audit-infeasible')
         seen.add(v4set._pattern(facts))
-        style = rng.randrange(6)
+        style = rng.randrange(STYLES)
         cases.append({'id': f'{ID_PREFIX}-{index:03d}', 'class': cls, 'style': style, 'facts': facts,
                       'prompt': prompt(cls, facts, style), 'expect': v2set.expectation(facts)})
     return {'setId': SET_ID, 'split': 'audit',

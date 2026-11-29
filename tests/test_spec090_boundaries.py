@@ -137,6 +137,21 @@ class AuditSetTests(unittest.TestCase):
             data['cases'][overlap]['class'], data['cases'][disjoint]['class'] = 'disjoint-parallel', 'overlap-write'
         self.refused('audit-class', swap)
 
+    def test_the_wording_must_be_the_template_for_the_facts(self):
+        ordered = next(i for i, c in enumerate(AUDIT['cases']) if c['facts']['units'][1]['after'])
+
+        def drop_order(data):  # the facts still say "after": the text no longer shows it
+            case = data['cases'][ordered]
+            for phrase in audit_build.AFTER:
+                case['prompt'] = case['prompt'].replace(phrase.format(a='first'), '')
+        self.refused('audit-wording', drop_order)
+        self.refused('audit-wording', lambda d: d['cases'][0].update({'style': 5}))
+
+    def test_a_fact_pattern_of_an_earlier_set_is_refused(self):
+        taken = audit_build.used_patterns() | {audit_build.v4set._pattern(AUDIT['cases'][3]['facts'])}
+        with patch.object(audit_build, 'used_patterns', return_value=taken):
+            self.assertIn('AUD-004', self.refused('audit-pattern', lambda d: None))
+
     def test_duplicates_within_the_set_are_refused(self):
         def copy_item(data):
             data['cases'][1] = {**deepcopy(data['cases'][0]), 'id': data['cases'][1]['id'],
@@ -157,7 +172,7 @@ class AuditSetTests(unittest.TestCase):
         target = AUDIT['cases'][0]['prompt']  # the first item checked
         for code, earlier, case_id in (('leak-normalized-text', target.upper(), 'X-1'),
                                        ('leak-fingerprint', ' '.join(reversed(target.split())), 'X-2'),
-                                       ('leak-fingerprint', 'unrelated words only here', 'AUD-001')):
+                                       ('leak-identifier', 'unrelated words only here', 'AUD-001')):
             corpus = items.Corpus([*CORPUS.entries, items.Entry('SPEC-090', 'slice.json', case_id, earlier)],
                                   dict(CORPUS.cue_windows))
             with self.subTest(code=code, case_id=case_id):
@@ -179,6 +194,25 @@ class AuditSetTests(unittest.TestCase):
             corpus = items.Corpus([*CORPUS.entries, *extra], dict(CORPUS.cue_windows))
             self.assertIn('GA-001', self.refused('leak-normalized-text', lambda d: None, corpus=corpus))
 
+    def test_an_unknown_or_malformed_spec090_prompt_file_is_refused(self):
+        base = items.load_corpus()  # the earlier sets live in the repository, not the scratch checkout
+        with tempfile.TemporaryDirectory() as tmp, patch.object(spec_freeze.items, 'load_corpus', return_value=base):
+            root = Path(tmp)
+            (root / pilot.PILOT).mkdir(parents=True)
+            shutil.copyfile(ROOT / pilot.PROMPTS, root / pilot.PROMPTS)
+            for name, text, code in (('pool.json', '{"items": []}', 'slice-unknown'),
+                                     ('bad.json', '{"cases": [{"id": "X"}]}', 'slice-unknown'),
+                                     ('broken.json', '{', 'freeze-file-unreadable')):
+                path = root / pilot.SPEC / 'prompts' / name
+                path.write_text(text)
+                with self.subTest(name=name), self.assertRaises(pilot.PilotError) as caught:
+                    spec_freeze.load_corpus(root)
+                self.assertEqual(caught.exception.code, code)
+                path.unlink()
+            (root / spec_freeze.FREEZE).write_text('{}')  # a known record is skipped
+            corpus = spec_freeze.load_corpus(root)
+            self.assertIn('PILOT-01', {e.case_id for e in corpus.entries if e.family == 'SPEC-090'})
+
     def test_req027_the_audit_set_is_disjoint_from_the_pilot_and_feeds_the_selection_guard(self):
         audit_items = spec_freeze.audit_items(AUDIT)
         digest = selection.slice_digest(audit_items)
@@ -197,8 +231,12 @@ class AuditFreezeTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         (self.root / audit_build.AUDIT).parent.mkdir(parents=True)
         shutil.copyfile(ROOT / audit_build.AUDIT, self.root / audit_build.AUDIT)
+        (self.root / pilot.PROMPTS).parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / pilot.PROMPTS, self.root / pilot.PROMPTS)  # the builder reads the pilot patterns
         self.patches = [patch.object(spec_freeze, 'load_corpus', return_value=CORPUS),
-                        patch.object(pilot, 'check_references', return_value=None)]
+                        patch.object(pilot, 'check_references', return_value=None),
+                        patch.object(spec_freeze, 'on_develop', return_value='f' * 40),
+                        patch.object(spec_freeze, 'develop_entry', return_value=None)]
         for p in self.patches:
             p.start()
 
@@ -213,40 +251,60 @@ class AuditFreezeTests(unittest.TestCase):
         return caught.exception.code
 
     def test_check_before_and_after_the_freeze(self):
-        self.assertFalse(spec_freeze.check(self.root, on_develop=False)['frozen'])
-        self.assertEqual(self.code(spec_freeze.check, self.root, require_frozen=True, on_develop=False),
+        self.assertFalse(spec_freeze.check(self.root, develop=False)['frozen'])
+        self.assertEqual(self.code(spec_freeze.check, self.root, require_frozen=True, develop=False),
                          'audit-not-frozen')
         record = spec_freeze.freeze_audit(self.root)
         entry = record['entries']['audit']
-        self.assertEqual((entry['task'], entry['size']), ('T021', 128))
+        self.assertEqual((entry['task'], entry['size'], entry['developCommit']), ('T021', 128, 'f' * 40))
         self.assertEqual(entry['sliceDigest'], selection.slice_digest(spec_freeze.audit_items(AUDIT)))
-        self.assertTrue(spec_freeze.check(self.root, require_frozen=True, on_develop=False)['frozen'])
+        self.assertTrue(spec_freeze.check(self.root, require_frozen=True, develop=False)['frozen'])
         self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-already-frozen')
-        self.assertEqual(self.code(spec_freeze.check, self.root), 'pilot-not-on-develop')  # scratch: no develop
+        self.assertTrue(spec_freeze.check(self.root, require_frozen=True)['frozen'])  # freeze PR: not merged yet
+        with patch.object(spec_freeze, 'develop_entry', return_value=dict(entry, sha256='0' * 64)):
+            self.assertEqual(self.code(spec_freeze.check, self.root), 'not-on-develop')
+        with patch.object(spec_freeze, 'develop_entry', return_value=entry):  # merged: T016 entries may differ
+            self.assertTrue(spec_freeze.check(self.root, require_frozen=True)['entryOnDevelop'])
+        with patch.object(spec_freeze, 'on_develop', side_effect=spec_freeze.FreezeError('x', 'not-on-develop')):
+            self.assertEqual(self.code(spec_freeze.check, self.root), 'not-on-develop')
 
     def test_a_changed_audit_file_or_digest_refuses_the_check(self):
         spec_freeze.freeze_audit(self.root)
         path = self.root / audit_build.AUDIT
         original = path.read_bytes()
         path.write_bytes(original + b'\n')
-        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'audit-hash-mismatch')
+        self.assertEqual(self.code(spec_freeze.check, self.root, develop=False), 'audit-hash-mismatch')
         path.write_bytes(original)
         record = json.loads((self.root / spec_freeze.FREEZE).read_text())
         record['entries']['audit']['size'] = 64
         (self.root / spec_freeze.FREEZE).write_text(json.dumps(record))
-        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'audit-hash-mismatch')
+        self.assertEqual(self.code(spec_freeze.check, self.root, develop=False), 'audit-size-mismatch')
         record['entries']['audit']['size'] = 128
         record['entries']['audit']['sliceDigest'] = 'sha256:' + '0' * 64
         (self.root / spec_freeze.FREEZE).write_text(json.dumps(record))
-        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'audit-not-frozen')
+        self.assertEqual(self.code(spec_freeze.check, self.root, develop=False), 'audit-digest-mismatch')
         (self.root / spec_freeze.FREEZE).write_text('{"schema": "other"}')
-        self.assertEqual(self.code(spec_freeze.check, self.root, on_develop=False), 'freeze-record-invalid')
+        self.assertEqual(self.code(spec_freeze.check, self.root, develop=False), 'freeze-record-invalid')
+
+    def test_a_freeze_keeps_other_entries_and_refuses_unmerged_or_unbuilt_bytes(self):
+        other = {'task': 'T016', 'path': 'x', 'sha256': '1' * 64}
+        (self.root / spec_freeze.FREEZE).write_text(json.dumps(
+            {'schema': spec_freeze.FREEZE_SCHEMA, 'specification': 'SPEC-090', 'entries': {'split': other}}))
+        with patch.object(spec_freeze, 'on_develop', side_effect=spec_freeze.FreezeError('x', 'not-on-develop')):
+            self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'not-on-develop')
+        path = self.root / audit_build.AUDIT
+        original = path.read_text()
+        path.write_text(original.replace('"style": 0', '"style": 0 ', 1))  # same JSON, not the builder's bytes
+        self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-not-built')
+        path.write_text(original)
+        record = spec_freeze.freeze_audit(self.root)
+        self.assertEqual(record['entries']['split'], other)
 
     def test_a_freeze_refuses_before_writing_when_the_set_fails(self):
         data = json.loads((self.root / audit_build.AUDIT).read_text())
         data['cases'][0]['prompt'] = data['cases'][0]['prompt'].replace('Agent Braid', 'our tool')
         (self.root / audit_build.AUDIT).write_text(json.dumps(data))
-        self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-product')
+        self.assertEqual(self.code(spec_freeze.freeze_audit, self.root), 'audit-not-built')  # edited bytes
         self.assertFalse((self.root / spec_freeze.FREEZE).exists())
 
 
@@ -254,7 +312,7 @@ class AuditRepositoryTests(unittest.TestCase):
     def test_req012_the_audit_set_stays_unfrozen_until_the_owner_step(self):
         record = spec_freeze.load_record(ROOT)
         if record is None or 'audit' not in record['entries']:
-            self.assertFalse(spec_freeze.check(ROOT, on_develop=False)['frozen'])
+            self.assertFalse(spec_freeze.check(ROOT, develop=False)['frozen'])
         else:
             spec_freeze.check(ROOT, require_frozen=True)
 

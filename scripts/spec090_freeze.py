@@ -37,6 +37,8 @@ AUDIT = audit_build.AUDIT
 FREEZE = f'{pilot.SPEC}/prompts/FREEZE.json'
 FREEZE_SCHEMA = 'braid-lightning-spec090-freeze/v0.1'
 AUDIT_KEYS = {'id', 'class', 'style', 'facts', 'prompt', 'expect'}
+# JSON files under prompts/ that are not prompt sets; any other JSON there must hold a `cases` list (REQ-012).
+NOT_PROMPT_SETS = (FREEZE, f'{pilot.PILOT}/FREEZE.json', pilot.ARMS)
 
 
 class FreezeError(pilot.PilotError):
@@ -52,12 +54,23 @@ def slice_files(root: Path = ROOT, exclude: tuple[str, ...] = (AUDIT,)) -> list[
     found = []
     for path in sorted((root / pilot.SPEC / 'prompts').rglob('*.json')):
         relative = path.relative_to(root).as_posix()
-        if relative in exclude:
+        if relative in exclude or relative in NOT_PROMPT_SETS:
             continue
-        value = json.loads(path.read_text('utf-8'))
-        if isinstance(value, dict) and isinstance(value.get('cases'), list):
-            found.append(relative)
+        value = _read_json(path)
+        cases = value.get('cases') if isinstance(value, dict) else None
+        if not isinstance(cases, list) or any(not isinstance(c, dict) or not isinstance(c.get('id'), str)
+                                              or not isinstance(c.get('prompt'), str) for c in cases):
+            raise FreezeError(f'{relative} is neither a prompt set with cases (id, prompt) nor a known record; the '
+                              'leakage checks cannot read it', 'slice-unknown')
+        found.append(relative)
     return found
+
+
+def _read_json(path: Path):
+    try:
+        return json.loads(path.read_text('utf-8'))
+    except (OSError, ValueError) as exc:
+        raise FreezeError(f'{path.name} is not readable JSON', 'freeze-file-unreadable') from exc
 
 
 def load_corpus(root: Path = ROOT, exclude: tuple[str, ...] = (AUDIT,)) -> items.Corpus:
@@ -74,10 +87,11 @@ def check_leakage(cid: str, prompt: str, corpus: items.Corpus) -> None:
     if text in corpus.by_text:
         match = corpus.by_text[text]
         raise FreezeError(f'{cid}: normalized text equals {match.family} {match.case_id}', 'leak-normalized-text')
-    if print_ in corpus.by_fingerprint or items.id_fingerprint(cid) in corpus.id_sha256:
-        match = corpus.by_fingerprint.get(print_)
-        where = f'{match.family} {match.case_id}' if match else 'an earlier identifier'
-        raise FreezeError(f'{cid}: fingerprint equals {where}', 'leak-fingerprint')
+    if print_ in corpus.by_fingerprint:
+        match = corpus.by_fingerprint[print_]
+        raise FreezeError(f'{cid}: fingerprint equals {match.family} {match.case_id}', 'leak-fingerprint')
+    if items.id_fingerprint(cid) in corpus.id_sha256:
+        raise FreezeError(f'{cid}: an earlier prompt set already uses this identifier', 'leak-identifier')
     windows = items.window_hashes(prompt)
     shared = sorted(windows & corpus.window_sha256)
     if shared:
@@ -106,12 +120,15 @@ def check_audit(data: dict, *, corpus: items.Corpus | None = None, references: b
         raise FreezeError(f'The audit set has {len(cases)} items with class counts {counts}, not OD-5 '
                           f'{audit_build.SIZE} on the plan {plan}', 'audit-size')
     seen: dict[str, set] = {'text': set(), 'fingerprint': set(), 'facts': set()}
+    used = audit_build.used_patterns()
     for index, case in enumerate(cases, 1):
         cid = f'{audit_build.ID_PREFIX}-{index:03d}'
         if not isinstance(case, dict) or set(case) != AUDIT_KEYS or case['id'] != cid:
             raise FreezeError(f'item {index}: keys {sorted(AUDIT_KEYS)} and the id {cid}', 'audit-shape')
         prompt = case['prompt']
         pilot._check_facts(case)
+        if audit_build.v4set._pattern(case['facts']) in used:
+            raise FreezeError(f'{cid}: its fact pattern is one of v2, v3, v4 or the pilot', 'audit-pattern')
         if case['expect'] != v2set.expectation(case['facts']):
             raise FreezeError(f'{cid}: the expectation does not follow from the facts', 'audit-expectation')
         if not pilot.CLASS_RULES[case['class']]([p['classification'] for p in case['expect']['pairs']], case['facts']):
@@ -128,6 +145,9 @@ def check_audit(data: dict, *, corpus: items.Corpus | None = None, references: b
                 raise FreezeError(f'{cid}: duplicate {kind} within the audit set', 'audit-duplicate')
             seen[kind].add(value)
         check_leakage(cid, prompt, corpus)
+        if type(case['style']) is not int or not 0 <= case['style'] < audit_build.STYLES \
+                or prompt != audit_build.prompt(case['class'], case['facts'], case['style']):
+            raise FreezeError(f'{cid}: the wording is not the audit template for its facts and style', 'audit-wording')
     if references:
         try:
             pilot.check_references(cases)
@@ -149,29 +169,61 @@ def load_record(root: Path = ROOT) -> dict | None:
     path = root / FREEZE
     if not path.is_file():
         return None
-    value = json.loads(path.read_text('utf-8'))
+    value = _read_json(path)
     if not isinstance(value, dict) or value.get('schema') != FREEZE_SCHEMA or not isinstance(value.get('entries'), dict):
         raise FreezeError(f'{FREEZE} is not a SPEC-090 freeze record', 'freeze-record-invalid')
     return value
 
 
-def freeze_audit(root: Path = ROOT) -> dict:
-    """The owner-reviewed freeze step: check the audit set, then add its entry to the freeze record (never rewrite)."""
+def on_develop(root: Path, paths: list[str], ref: str = 'origin/develop') -> str:
+    """The bytes of ``paths`` are the bytes on ``ref`` (fetch it first); returns the commit ``ref`` names."""
+    commit = pilot_run.git(root, 'rev-parse', '--verify', f'{ref}^{{commit}}').stdout.decode().strip()
+    if not pilot_run._COMMIT.fullmatch(commit):
+        raise FreezeError(f'{ref} is not a commit of this checkout: run `git fetch origin` first', 'not-on-develop')
+    for path in paths:
+        shown = pilot_run.git(root, 'show', f'{ref}:{path}')
+        if shown.returncode != 0 or shown.stdout != (root / path).read_bytes():
+            raise FreezeError(f'{path} differs from {ref}: freeze only what T021 merged, after `git fetch origin`',
+                              'not-on-develop')
+    return commit
+
+
+def develop_entry(root: Path, ref: str = 'origin/develop') -> dict | None:
+    """The audit entry of the freeze record on ``ref``, or None while the freeze PR is not merged."""
+    shown = pilot_run.git(root, 'show', f'{ref}:{FREEZE}')
+    if shown.returncode != 0:
+        return None
+    try:
+        value = json.loads(shown.stdout)
+    except ValueError as exc:
+        raise FreezeError(f'{FREEZE} on {ref} is not JSON', 'freeze-record-invalid') from exc
+    return (value.get('entries') or {}).get('audit') if isinstance(value, dict) else None
+
+
+def freeze_audit(root: Path = ROOT, *, ref: str = 'origin/develop') -> dict:
+    """The owner-reviewed freeze step: the audit set must be the reviewed bytes on ``ref`` and a fresh build; check
+    it, then add its entry to the freeze record. An entry is never rewritten and other entries are kept."""
     record = load_record(root) or {'schema': FREEZE_SCHEMA, 'specification': 'SPEC-090', 'entries': {}}
     if 'audit' in record['entries']:
         raise FreezeError('The audit set is already frozen; a freeze entry is never rewritten', 'audit-already-frozen')
-    data = json.loads((root / AUDIT).read_text('utf-8'))
+    commit = on_develop(root, [AUDIT], ref)
+    data = _read_json(root / AUDIT)
+    if (root / AUDIT).read_text('utf-8') != audit_build.render(audit_build.build(root)):
+        raise FreezeError(f'{AUDIT} is not a fresh build of {audit_build.GENERATOR}', 'audit-not-built')
     summary = check_audit(data, corpus=load_corpus(root))
     record['entries']['audit'] = {'task': 'T021', 'path': AUDIT, 'sha256': pilot_run.sha256_file(root / AUDIT),
                                   'sliceDigest': summary['sliceDigest'], 'size': audit_build.SIZE,
-                                  'generator': data['generator']}
+                                  'generator': data['generator'], 'developCommit': commit}
     (root / FREEZE).write_text(pilot.dump(record), encoding='utf-8')
     return record
 
 
-def check(root: Path = ROOT, *, require_frozen: bool = False, on_develop: bool = True) -> dict:
-    """``--check``: the audit set holds every rule; when frozen, it is the frozen set on ``develop``."""
-    data = json.loads((root / AUDIT).read_text('utf-8'))
+def check(root: Path = ROOT, *, require_frozen: bool = False, develop: bool = True,
+          ref: str = 'origin/develop') -> dict:
+    """``--check``: the audit set holds every rule; when frozen, it is the frozen set. With ``develop``, the audit
+    bytes equal ``ref`` and, once the freeze PR is merged, so does the audit entry (other entries may differ: T016 adds
+    its own in later PRs)."""
+    data = _read_json(root / AUDIT)
     summary = check_audit(data, corpus=load_corpus(root))
     record = load_record(root)
     entry = (record or {}).get('entries', {}).get('audit')
@@ -179,16 +231,22 @@ def check(root: Path = ROOT, *, require_frozen: bool = False, on_develop: bool =
         if require_frozen:
             raise FreezeError(f'The audit set has no entry in {FREEZE}', 'audit-not-frozen')
         return dict(summary, frozen=False)
-    if entry.get('path') != AUDIT or entry.get('sha256') != pilot_run.sha256_file(root / AUDIT) \
-            or entry.get('size') != audit_build.SIZE:
+    if entry.get('path') != AUDIT or entry.get('sha256') != pilot_run.sha256_file(root / AUDIT):
         raise FreezeError(f'{AUDIT} differs from its frozen sha256', 'audit-hash-mismatch')
+    if entry.get('size') != audit_build.SIZE:
+        raise FreezeError(f'The frozen audit entry records size {entry.get("size")!r}, not OD-5 {audit_build.SIZE}',
+                          'audit-size-mismatch')
     try:
         selection.freeze_audit(audit_items(data), size=entry['size'], sha256=entry.get('sliceDigest'))
     except selection.SelectionError as exc:
-        raise FreezeError(str(exc), exc.code) from exc
-    if on_develop:
-        pilot_run.check_on_develop(root, [FREEZE, AUDIT])
-    return dict(summary, frozen=True)
+        raise FreezeError(f'The selection digest differs from the frozen one: {exc}', 'audit-digest-mismatch') from exc
+    merged = None
+    if develop:
+        on_develop(root, [AUDIT], ref)
+        merged = develop_entry(root, ref)
+        if merged is not None and merged != entry:
+            raise FreezeError(f'The audit entry differs from the one on {ref}', 'not-on-develop')
+    return dict(summary, frozen=True, entryOnDevelop=merged is not None if develop else None)
 
 
 def main(argv: list[str] | None = None) -> int:
