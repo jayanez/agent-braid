@@ -162,7 +162,15 @@
         {
           "given": "88 passing prompts of 100 and \u03b1 = 0.05",
           "id": "SC-002",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_stats",
+              "limits": "Unit tests of the exact statistics at the merge commit 35fa6d4a (#1747); `quick` was not run for this sync, CI of #1747 covered it.",
+              "outcome": "passed: 36 tests OK",
+              "path": "tests/test_lightning_stats.py",
+              "sha256": "9da1df25c30548101baadfd14425e076acc3be669972051e08ebe5106e657c40"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "StatsTests.test_clopper_pearson_lower",
@@ -172,7 +180,15 @@
         {
           "given": "a candidate pool with known per-repetition probabilities of a valid first attempt, the measured within-prompt correlation and, separately, a template-clustered scenario",
           "id": "SC-003",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m scripts.spec090_simulate --gate-a",
+              "limits": "Committed record of the seeded run (seed 20261129, 10000 replicates, code commit f465d3d7); not re-run for this sync because it takes long. All 57 recorded assessments report ok. Simulation under the stated models only; independence across prompts is an assumption.",
+              "outcome": "passed: committed record, 57 of 57 assessments ok (PR #1751, develop 60726848)",
+              "path": "specs/090-lightning-evaluation-v2/evidence/sim-gate-a.json",
+              "sha256": "7923b8e2fe28ad63336ec32d1b8a3a65bea1985d90fa07994f8b9b0cffb16361"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T004.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SimGateATests.test_type_i_and_ii",
@@ -188,7 +204,15 @@
         {
           "given": "2 prompts at 0/3 out of 100 and \u03b1 = 0.05",
           "id": "SC-004",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_stats",
+              "limits": "Unit tests of the exact statistics at the merge commit 35fa6d4a (#1747); `quick` was not run for this sync, CI of #1747 covered it.",
+              "outcome": "passed: 36 tests OK",
+              "path": "tests/test_lightning_stats.py",
+              "sha256": "9da1df25c30548101baadfd14425e076acc3be669972051e08ebe5106e657c40"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T002.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "StatsTests.test_all_fail_upper",
@@ -408,7 +432,15 @@
         {
           "given": "a development run whose host version changed between two of its sessions",
           "id": "SC-017",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_host_change_requires_rebaseline",
@@ -418,7 +450,15 @@
         {
           "given": "a session",
           "id": "SC-018",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_interleaved_blocks",
@@ -428,7 +468,15 @@
         {
           "given": "a run configuration without a pinned host CLI version, with host auto-update on, or without a pinned model",
           "id": "SC-057",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_pins_required",
@@ -438,7 +486,15 @@
         {
           "given": "a re-baseline after which a pilot estimate lies outside its recorded interval",
           "id": "SC-058",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_resize_after_rebaseline",
@@ -454,7 +510,15 @@
         {
           "given": "a recorded rollout",
           "id": "SC-019",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_runner",
+              "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
+              "outcome": "passed: 47 tests OK",
+              "path": "tests/test_lightning_runner.py",
+              "sha256": "2a0db4a66cfe290899a397c220d34584e2d55ac9da2b10bfc921ceededbe694f"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T008.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "RunnerTests.test_metadata_fields",
@@ -502,7 +566,15 @@
         {
           "given": "a protocol without the simulation record hash",
           "id": "SC-022",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_runner",
+              "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
+              "outcome": "passed: 47 tests OK",
+              "path": "tests/test_lightning_runner.py",
+              "sha256": "2a0db4a66cfe290899a397c220d34584e2d55ac9da2b10bfc921ceededbe694f"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T008.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "RunnerTests.test_simulation_required",
@@ -566,7 +638,15 @@
         {
           "given": "a held-out or audit run configuration",
           "id": "SC-026",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_no_adaptive_allocation",
@@ -758,7 +838,15 @@
         {
           "given": "a clustered scenario with nonzero between-class variance",
           "id": "SC-038",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_sim",
+              "limits": "Unit test of the harness and agreement checks; the gate A numbers are in evidence/sim-gate-a.json. Simulation results hold under the stated models only.",
+              "outcome": "passed: 57 tests OK",
+              "path": "tests/test_lightning_sim.py",
+              "sha256": "d0fc42b52fe7228f04746f323966e879ba7ba0f30d4de4f939f1ac95faec5d3e"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T004.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SimGateATests.test_clustered_scenario",
@@ -822,7 +910,15 @@
         {
           "given": "a frozen protocol whose pinned host differs from the installed host",
           "id": "SC-042",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_host_mismatch_refuses_before_rollout",
@@ -832,7 +928,15 @@
         {
           "given": "a held-out run stopped by quota after which the host version changed",
           "id": "SC-043",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_blocked_resume_invalidates",
@@ -842,7 +946,15 @@
         {
           "given": "a run stopped by quota with the host unchanged",
           "id": "SC-044",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_resume_fills_missing_slots",
@@ -852,7 +964,15 @@
         {
           "given": "a held-out run whose remaining quota estimate covers fewer than all its slots",
           "id": "SC-059",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_quota_must_cover_all_slots",
@@ -862,7 +982,15 @@
         {
           "given": "a split recorded as spent",
           "id": "SC-060",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_spent_split_not_rescored",
@@ -930,7 +1058,15 @@
         {
           "given": "an A/A difference above the threshold",
           "id": "SC-048",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_drift",
+              "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
+              "outcome": "passed: 49 tests OK",
+              "path": "tests/test_lightning_drift.py",
+              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T012.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "DriftTests.test_aa_threshold_action",
@@ -1010,7 +1146,15 @@
         {
           "given": "a frozen protocol with no matching owner yes line",
           "id": "SC-053",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_runner",
+              "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
+              "outcome": "passed: 47 tests OK",
+              "path": "tests/test_lightning_runner.py",
+              "sha256": "2a0db4a66cfe290899a397c220d34584e2d55ac9da2b10bfc921ceededbe694f"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T008.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "RunnerTests.test_owner_yes_required",

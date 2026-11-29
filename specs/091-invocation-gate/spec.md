@@ -1,6 +1,6 @@
 # Feature specification: SPEC-091 — Invocation gate (gate B)
 
-**Milestone:** provisional, BL.2c — Lightning tool-level kind-choice fix (OD-15).
+**Milestone:** BL.6 — Lightning evaluation gates (OD-15).
 **Template:** spec-kit feature specification.
 **Status:** approved at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)); OD-26 (b) with an owner checkpoint after T008 and T009. Nothing is run, and nothing here authorizes a rollout.
 **Decision record:** [ADR 0046](../../docs/adr/0046-lightning-evaluation-design.md) (Proposed).

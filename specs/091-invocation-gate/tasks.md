@@ -1,6 +1,6 @@
 # SPEC-091: Tasks
 
-**Milestone:** provisional, BL.2c (OD-15).
+**Milestone:** BL.6 — Lightning evaluation gates (OD-15).
 
 Stable task IDs. Completion requires obtained evidence; task completion does not imply owner acceptance
 or support for H1 to H3. Parallelizable is a dependency property and does not authorize concurrent
