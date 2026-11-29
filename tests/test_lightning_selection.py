@@ -169,19 +169,26 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(decision['winner'], 'x')
 
     def test_gepa_apo_use_paired(self):
-        """SC-024: a GEPA (and APO) round over three candidates: the survivor comes from the paired selection, not
-        from GEPA's minibatch acceptance or APO's top-k beam."""
+        """SC-024 (owner decision of 2026-11-29): every round's survivors come from the paired elimination, not from
+        GEPA's minibatch acceptance or APO's top-k beam; the replacement test runs once, at the end."""
+        all_cases, strong = sel_sha('PASS:ALL\n'), sel_sha(STRONG)
         for kind in ('gepa', 'apo'):
             with self.subTest(kind=kind):
                 spec072 = OptimizerRuns(self, kind).run()                 # no selection: SPEC-072 behaviour
                 self.assertNotIn('selection', spec072)
-                self.assertEqual(spec072['bestSha256'], sel_sha('PASS:ALL\n'))
+                self.assertEqual(spec072['bestSha256'], all_cases)
                 paired = OptimizerRuns(self, kind, selection=optimizer_selection()).run()
+                if kind == 'gepa':   # the minibatch winner is accepted by SPEC-072 and rejected by the paired round
+                    self.assertTrue(spec072['rounds'][0]['accepted'])
+                    self.assertEqual([(r['child'], r['accepted']) for r in paired['rounds'][:2]],
+                                     [(all_cases, False), (strong, True)])
+                else:                # APO's top-k beam keeps the minibatch winner; the paired round keeps STRONG
+                    self.assertEqual(spec072['rounds'][0]['beam'], [all_cases])
+                    self.assertEqual(paired['rounds'][0]['beam'], [strong])
                 chosen = paired['selection']
-                self.assertEqual(chosen['candidates'], 3)
-                self.assertEqual((paired['bestSha256'], chosen['replaced']), (sel_sha(STRONG), True))
+                self.assertEqual((chosen['candidates'], paired['bestSha256'], chosen['replaced']), (1, strong, True))
                 journal = chosen['journal']
-                self.assertEqual(sorted(journal['challengers']), sorted(sel_sha(b) for b in CANDIDATE_BODIES))
+                self.assertEqual(journal['challengers'], [strong])
                 self.assertEqual(sel.replay_selection(journal)['sha256'], chosen['decisionSha256'])
 
     def test_cap_does_not_shrink_slice(self):
@@ -720,6 +727,18 @@ def slice_vectors(body, case_ids, reps):
             for c in case_ids for _ in range(reps)]
 
 
+def unique_results(vector_fn):
+    """``lightning_fakes.results`` with a fresh attempt id per record: a round re-scores an arm on the same
+    synchronized slice, which the fake's content-derived ids would repeat (a real runner's ids are unique)."""
+    import uuid
+    from tests import lightning_fakes as fakes
+    inner = fakes.results(vector_fn)
+
+    def evaluator(body, case_ids, reps):
+        return [{**record, 'attemptId': 'a' + uuid.uuid4().hex[:20]} for record in inner(body, case_ids, reps)]
+    return evaluator
+
+
 def optimizer_selection(**overrides):
     """A small, validly sized paired selection over slices E0..E19 and C0..C5 (sized minimum: 3 prompts)."""
     confirmation = items('C', 6)
@@ -761,7 +780,7 @@ class OptimizerRuns:
             transport = lambda _text: pending.pop(0) if pending else ''
         channel = runner.OptimizerChannel('claude-code', transport=transport, fake=True)
         cases = [c['id'] for c in development_cases()]
-        options = {'evaluator': evaluator or fakes.results(slice_vectors), 'optimizer': channel,
+        options = {'evaluator': evaluator or unique_results(slice_vectors), 'optimizer': channel,
                    'seed_vectors': slice_vectors('PASS:DEV-01,DEV-02,DEV-03', cases, 3), 'scorer': fakes.scorer,
                    'selection': self.selection}
         return apo.APO(**options) if self.kind == 'apo' else gepa.GEPA(**options, rng_seed=7)
@@ -797,8 +816,10 @@ class OptimizerSelectionTests(unittest.TestCase):
         for kind in ('gepa', 'apo'):
             with self.subTest(kind=kind):
                 summary = OptimizerRuns(self, kind, selection=optimizer_selection(max_candidates=2)).run()
-                self.assertEqual(summary['selection']['candidates'], 2)
-                self.assertEqual(len(summary['selection']['journal']['challengers']), 2)
+                children = ([r['child'] for r in summary['rounds'] if r['child']] if kind == 'gepa'
+                            else [c for r in summary['rounds'] for c in r['children']])
+                self.assertEqual(len(children), 2 if kind == 'gepa' else 1)   # APO: seed + 1 child fill a round
+                self.assertIsNone(summary['refusal'])
 
     def test_refusals(self):
         with self.assertRaises(sel.SelectionError) as caught:
@@ -820,7 +841,7 @@ class OptimizerSelectionTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 whole = OptimizerRuns(self, kind, selection=optimizer_selection()).run(run_id='whole')
                 runs = OptimizerRuns(self, kind, selection=optimizer_selection())
-                inner = fakes.results(slice_vectors)
+                inner = unique_results(slice_vectors)
 
                 def quota(body, case_ids, reps):
                     if case_ids[0].startswith('C'):
@@ -866,8 +887,14 @@ class OptimizerSelectionTests(unittest.TestCase):
         def refuse(*_args):
             raise AssertionError('replay must not call the optimizer or the evaluator')
         plain = OptimizerRuns(self, 'gepa', home=runs.home)
-        replayed = algorithm.replay(runs.home, 'r', plain.algorithm(transport=refuse, evaluator=refuse), runs.config)
-        self.assertTrue(replayed['diverged'])
+        from agent_braid import lightning_runner as runner
+        try:
+            replayed = algorithm.replay(runs.home, 'r', plain.algorithm(transport=refuse, evaluator=refuse),
+                                        runs.config)
+        except runner.RunnerError as error:       # the plain replay outruns the journal
+            self.assertEqual(error.code, 'replay-incomplete')
+        else:
+            self.assertTrue(replayed['diverged'])
 
     def test_every_candidate_count_is_checked_before_any_rollout(self):
         """Halving's elimination capacity grows as candidates fall: a slice that serves 10 may not serve 3."""
@@ -902,10 +929,12 @@ class OptimizerSelectionTests(unittest.TestCase):
                 runs = OptimizerRuns(self, kind, selection=optimizer_selection())
                 summary = runs.run(run_id=kind)
                 entries = [e for e in store_mod.RunStore(runs.home, kind).read_journal() if e['kind'] == 'selection']
-                self.assertEqual(entries, [{'kind': 'selection', 'refused': None,
-                                            'inputsSha256': summary['selection']['inputsSha256'][7:],
-                                            'decisionSha256': summary['selection']['decisionSha256'][7:],
-                                            'journalSha256': summary['selection']['journalSha256'][7:]}])
+                self.assertGreater(len(entries), 1)             # each round's elimination, then the final selection
+                self.assertTrue(all(e['refused'] is None for e in entries))
+                self.assertEqual(entries[-1], {'kind': 'selection', 'refused': None,
+                                               'inputsSha256': summary['selection']['inputsSha256'][7:],
+                                               'decisionSha256': summary['selection']['decisionSha256'][7:],
+                                               'journalSha256': summary['selection']['journalSha256'][7:]})
                 other = OptimizerRuns(self, kind, selection=optimizer_selection(power=0.79), home=runs.home)
                 replayed = algorithm.replay(runs.home, kind, other.algorithm(transport=refuse, evaluator=refuse),
                                             runs.config)
@@ -919,15 +948,15 @@ class OptimizerSelectionTests(unittest.TestCase):
                 again = runs.algorithm(transport=refuse, evaluator=refuse).run(runs.home, runs.config, run_id=kind,
                                                                                resume=True)
                 self.assertEqual(again['bestSha256'], summary['bestSha256'])
-                entries = [e for e in store_mod.RunStore(runs.home, kind).read_journal() if e['kind'] == 'selection']
-                self.assertEqual(len(entries), 1)              # a resume never records a second selection
+                after = [e for e in store_mod.RunStore(runs.home, kind).read_journal() if e['kind'] == 'selection']
+                self.assertEqual(after, entries)               # a resume records nothing again
 
     def test_a_resumable_stop_records_no_selection_until_the_resume(self):
         from agent_braid import lightning_runner as runner
         from agent_braid import lightning_store as store_mod
         from tests import lightning_fakes as fakes
         runs = OptimizerRuns(self, 'gepa', selection=optimizer_selection())
-        inner = fakes.results(slice_vectors)
+        inner = unique_results(slice_vectors)
         def quota(body, case_ids, reps):
             if case_ids[0].startswith('C'):
                 raise runner.RunnerError('quota', 'weekly-stop')
@@ -935,9 +964,9 @@ class OptimizerSelectionTests(unittest.TestCase):
         runs.algorithm(evaluator=quota).run(runs.home, runs.config, run_id='cut')
         def kinds():
             return [e['kind'] for e in store_mod.RunStore(runs.home, 'cut').read_journal()]
-        self.assertNotIn('selection', kinds())
+        rounds = kinds().count('selection')               # the rounds' eliminations, not the cut final selection
         runs.algorithm(transport=lambda _t: '').run(runs.home, runs.config, run_id='cut', resume=True)
-        self.assertEqual(kinds().count('selection'), 1)
+        self.assertEqual(kinds().count('selection'), rounds + 1)
 
     def test_the_run_budget_must_hold_the_selection_cap(self):
         from agent_braid import lightning_config as config_mod
@@ -1140,6 +1169,65 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(arm['passing'], 109)
         self.assertAlmostEqual(arm['interval'][0], 0.7779, places=4)
         self.assertAlmostEqual(arm['interval'][1], 0.9082, places=4)
+
+
+
+# --- SC-024 rounds: elimination without an incumbent (owner decision of 2026-11-29) -------------------------------
+
+class RoundEliminationTests(unittest.TestCase):
+    def test_elimination_without_an_incumbent_ranks_on_the_same_items(self):
+        cfg = config(challengers=3)
+        scorer = FakeScorer({'a': 1, 'b': 3, 'c': 2})
+        result = sel.eliminate(cfg, None, ['a', 'b', 'c'], scorer)
+        self.assertEqual(result['finalists'], ['b'])
+        for arms, ids, _ in scorer.calls:
+            self.assertNotIn('inc', arms)
+        self.assertEqual(scorer.calls[0][0], ('a', 'b', 'c'))
+        with self.assertRaises(sel.SelectionError):
+            sel.confirm(cfg, None, ['b'], scorer)                 # the replacement test needs an incumbent
+
+    def test_racing_without_an_incumbent_stays_inside_its_slice(self):
+        cfg = config(rule='racing', challengers=2, race_alpha=0.05, race_batch=10, cap=4500,
+                     elimination_items=items('e', 2000))
+        capacity = len(cfg.elimination_items)
+        result = sel.eliminate(cfg, None, ['a', 'b'], FakeScorer({}, default=1))   # indistinguishable
+        self.assertEqual(result['stop'], 'budget-spent')
+        self.assertLessEqual(result['prompts'], capacity)
+
+    def test_an_elimination_journal_replays_and_is_never_audited(self):
+        journal = sel.journal_selection(journal_configuration(challengers=3), None, ['a', 'b', 'c'],
+                                        FakeScorer({'a': 1, 'b': 3, 'c': 2}), seeds=SEEDS, frozen=FROZEN,
+                                        confirm=False)
+        self.assertEqual(journal['schema'], sel.ELIMINATION_SCHEMA)
+        replayed = sel.replay_selection(json.loads(json.dumps(journal)))
+        self.assertEqual(replayed['sha256'], journal['decisionSha256'])
+        self.assertEqual(replayed['decision']['elimination']['finalists'], ['b'])
+        self.assertNotIn('confirmation', replayed['decision'])
+        key = sel.inputs_sha256(journal['configuration'], None, journal['challengers'], journal['seeds'],
+                                journal['frozen'])
+        for path in non_float_leaves(replayed['decision']):
+            if path == ('incumbent',):
+                continue                                    # always None for an elimination
+            with self.subTest(field=path):
+                self.assertNotEqual(sel.decision_sha256(edited(replayed['decision'], path), key), replayed['sha256'])
+        for schema, incumbent in ((sel.JOURNAL_SCHEMA, None), (sel.ELIMINATION_SCHEMA, 'inc')):
+            with self.subTest(schema=schema), self.assertRaises(sel.SelectionError):
+                sel.replay_selection({**journal, 'schema': schema, 'incumbent': incumbent})
+        with self.assertRaises(sel.SelectionError):
+            sel.journal_selection(journal_configuration(challengers=3), 'inc', ['a', 'b', 'c'],
+                                  FakeScorer({}), seeds=SEEDS, frozen=FROZEN, confirm=False)
+        guarded = sel.journal_selection(journal_configuration(challengers=3, audit_guard=audit().guard()), None,
+                                        ['a', 'b', 'c'], FakeScorer({'b': 3}), seeds=SEEDS, frozen=FROZEN,
+                                        confirm=False)
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(audit(), guarded, FakeScorer({}), alpha=0.05, ledger=sel.AuditLedger())
+        self.assertEqual(caught.exception.code, 'journal-schema')
+
+    def test_a_round_needs_two_candidates_before_any_rollout(self):
+        from agent_braid import lightning_runner as runner
+        with self.assertRaises(runner.RunnerError) as caught:
+            OptimizerRuns(self, 'gepa', selection=optimizer_selection(max_candidates=1)).run()
+        self.assertEqual(caught.exception.code, 'selection-round-size')
 
 
 if __name__ == '__main__':

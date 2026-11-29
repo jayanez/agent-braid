@@ -8,10 +8,12 @@
 # OptimizerChannel; budgets and the 3-round cap stop the run. See docs/development/THIRD_PARTY.md.
 """APO for Braid Lightning (SPEC-072 REQ-004): ProTeGi-style beam search over the analyze skill body.
 
-Under SPEC-090 (``selection`` given, REQ-019) the beam only steers generation, up to the OD-7 maximum of candidates;
-the candidate the run returns is chosen by the paired selection of `lightning_selection` (seed against every
-generated child), never by the top-k beam, and the final full evaluation is replaced by that selection. Without
-``selection`` the SPEC-072 behaviour is unchanged.
+Under SPEC-090 (``selection`` given, REQ-019, SC-024 as decided by the owner on 2026-11-29) each round's beam is the
+survivors of the paired elimination of `lightning_selection` over the beam and its children on the synchronized
+elimination slice, with no replacement test, instead of the top-k beam; generation stops at the OD-7 maximum. The
+candidate the run returns comes from one paired selection at the end (seed against the final beam), with its
+replacement test, which replaces the final full evaluation. Without ``selection`` the SPEC-072 behaviour is
+unchanged.
 """
 from __future__ import annotations
 
@@ -82,8 +84,14 @@ class APO(Algorithm):
         rounds = min(algo['rounds'], MAX_ROUNDS)
         size = min(algo['minibatch'], len(cases))
         failed_calls = 0
-        generated: list[tuple[str, str]] = []   # every child, the SPEC-090 challengers
+        generated: list[tuple[str, str]] = []   # every child (the OD-7 count)
         limit = None if self.selection is None else self.selection['max_candidates']
+        recorder = selection_mod.SelectionRecorder(session, resumable_stops=QUOTA_STOPS)
+
+        def full_round() -> bool:
+            """The OD-7 maximum is reached: candidates generated in the run, or arms in this round's elimination."""
+            return limit is not None and (len(generated) >= limit or len(beam) + len(children) >= limit)
+        frozen = {'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template_sha}'}
         for rnd in range(1, rounds + 1):
             parents = len(beam)
             start = ((rnd - 1) * size) % len(cases)
@@ -93,6 +101,8 @@ class APO(Algorithm):
                 beam[0]['score'] = score(beam[0]['vectors'])
             children = []
             for parent in list(beam):
+                if full_round():
+                    break
                 critique = session.call(render(TEMPLATES['gradient'], prompt_template=parent['body'],
                                                experiments=experiments(parent['vectors'])))
                 if critique is None:
@@ -102,6 +112,8 @@ class APO(Algorithm):
                     failed_calls += 1
                     continue
                 for _ in range(algo['branchFactor']):
+                    if full_round():
+                        break   # no room for another arm in this round's elimination (OD-7 maximum)
                     edit = session.call(render(TEMPLATES['edit'], prompt_template=parent['body'],
                                                critique=critique_text))
                     if edit is None:
@@ -122,11 +134,18 @@ class APO(Algorithm):
                     self.record(store, self._record(node, front_sha, template_sha, None))
                     children.append(node)
                     generated.append((sha, body))
-                    if limit is not None and len(generated) >= limit:
-                        break
-                if session.stop or (limit is not None and len(generated) >= limit):
+                if session.stop or full_round():
                     break
-            beam = sorted(beam + children, key=_key, reverse=True)[:algo['beamWidth']]
+            if self.selection is None:
+                beam = sorted(beam + children, key=_key, reverse=True)[:algo['beamWidth']]
+            elif children:   # the round's survivors come from the paired elimination (SC-024)
+                nodes = {n['sha']: n for n in beam + children}
+                survivors = selection_mod.session_round(
+                    session, recorder, self.selection, [(sha, n['body']) for sha, n in nodes.items()],
+                    seeds={'round': rnd}, frozen=frozen)
+                if survivors is None:
+                    break
+                beam = [nodes[sha] for sha in survivors]
             history.append({'round': rnd, 'minibatch': batch, 'parents': parents,
                             'children': [c['sha'] for c in children], 'beam': [n['sha'] for n in beam]})
             if session.stop or (limit is not None and len(generated) >= limit):
@@ -136,11 +155,11 @@ class APO(Algorithm):
                 break
 
         if self.selection is not None:
+            final = [(n['sha'], n['body']) for n in beam if n['sha'] != seed_record.sha256]
             chosen = selection_mod.session_selection(
-                session, self.selection, (seed_record.sha256, seed_body), generated, seeds={},
-                blocking_stops=(*QUOTA_STOPS, 'replay-diverged'), resumable_stops=QUOTA_STOPS,
-                frozen={'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template_sha}'})
-            if selection_mod.replay_left_entries(session, selecting=self.selection is not None):
+                session, recorder, self.selection, (seed_record.sha256, seed_body), final, seeds={},
+                blocking_stops=(*QUOTA_STOPS, 'replay-diverged'), frozen=frozen)
+            if selection_mod.replay_left_entries(session, recorder):
                 session.stop = 'replay-diverged'
             return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256,
                     'bestSha256': chosen['selected'], 'bestFull': None, 'seedFull': score(self.seed_vectors),
@@ -157,7 +176,7 @@ class APO(Algorithm):
             if full is not None:
                 self.record(store, self._record(best, front_sha, template_sha, score(full)))
                 best['full'] = score(full)
-        if selection_mod.replay_left_entries(session, selecting=self.selection is not None):
+        if selection_mod.replay_left_entries(session, recorder):
             session.stop = 'replay-diverged'   # the replay took other choices than the run (unused journal entries)
         return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256,
                 'bestSha256': best['sha'] if best else None, 'bestFull': best.get('full') if best else None,

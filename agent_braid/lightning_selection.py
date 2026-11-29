@@ -340,9 +340,9 @@ def _counts(result, arms: Sequence[str], items: Sequence[Item], repetitions: int
     return counts
 
 
-def _check_arms(incumbent: str, challengers: Sequence[str]) -> list[str]:
+def _check_arms(incumbent: str | None, challengers: Sequence[str]) -> list[str]:
     challengers = list(challengers)
-    names = [incumbent] + challengers
+    names = ([] if incumbent is None else [incumbent]) + challengers
     if any(not isinstance(n, str) or not n for n in names) or len(set(names)) != len(names):
         raise SelectionError('arm-names', 'arm names must be distinct non-empty strings')
     return challengers
@@ -351,8 +351,13 @@ def _check_arms(incumbent: str, challengers: Sequence[str]) -> list[str]:
 # --- elimination --------------------------------------------------------------------------------------------------
 
 
-def eliminate(config: SelectionConfig, incumbent: str, challengers: Sequence[str], evaluate: Evaluate) -> dict:
-    """Synchronized elimination (REQ-008, REQ-010, REQ-041). Returns the rounds, the finalists and the rollouts."""
+def eliminate(config: SelectionConfig, incumbent: str | None, challengers: Sequence[str], evaluate: Evaluate) -> dict:
+    """Synchronized elimination (REQ-008, REQ-010, REQ-041). Returns the rounds, the finalists and the rollouts.
+
+    ``incumbent`` None runs the elimination among ``challengers`` alone (an optimizer round, which has no incumbent
+    to test against): every arm still sees the same items, so ranking by each arm's own valid count is ranking by its
+    paired difference against any common arm.
+    """
     challengers = _check_arms(incumbent, challengers)
     if len(challengers) != config.challengers:
         raise SelectionError('candidate-count', f'configured for {config.challengers} challengers, got '
@@ -361,21 +366,25 @@ def eliminate(config: SelectionConfig, incumbent: str, challengers: Sequence[str
     reps = config.elimination_repetitions
     plan = elimination_plan(config.rule, len(challengers), config.elimination_budget, reps)
     survivors, totals = list(challengers), {c: 0 for c in challengers}
-    history: dict[str, list[int]] = {arm: [] for arm in [incumbent] + challengers}
-    rounds, cursor, spent, stop = [], 0, 0, 'one-survivor'
+    reference = [] if incumbent is None else [incumbent]
+    history: dict[str, list[int]] = {arm: [] for arm in reference + challengers}
+    rounds, cursor, spent, stop, seen = [], 0, 0, 'one-survivor', 0
 
     def ranked(arms):
         return sorted(arms, key=lambda c: (-totals[c], order[c]))
 
     while len(survivors) > 1:
-        arms = [incumbent] + survivors
+        arms = reference + survivors
         if plan is not None:
             if len(rounds) == len(plan):
                 stop = 'budget-spent'
                 break
             count = plan[len(rounds)]
         else:
-            count = min(config.race_batch, (config.elimination_budget - spent) // (reps * len(arms)))
+            # Bounded by the slice too: without a reference arm (an optimizer round) the budget affords more prompts
+            # than the capacity the slice was sized for.
+            count = min(config.race_batch, (config.elimination_budget - spent) // (reps * len(arms)),
+                        len(config.elimination_items) - cursor)
             if count == 0:
                 stop = 'budget-spent'
                 break
@@ -389,8 +398,8 @@ def eliminate(config: SelectionConfig, incumbent: str, challengers: Sequence[str
         for arm in arms:
             history[arm] += counts[arm]
         for c in survivors:
-            totals[c] += sum(counts[c]) - sum(counts[incumbent])
-        seen = len(history[incumbent])
+            totals[c] += sum(counts[c]) - (sum(counts[incumbent]) if incumbent is not None else 0)
+        seen += len(items)
         before = list(survivors)
         if config.rule == 'halving':
             survivors = ranked(survivors)[:math.ceil(len(survivors) / 2)]
@@ -548,6 +557,8 @@ def replacement_decision(config: SelectionConfig, paired: Mapping[str, tuple[int
 
 def confirm(config: SelectionConfig, incumbent: str, finalists: Sequence[str], evaluate: Evaluate) -> dict:
     """The replacement test on the confirmation slice (REQ-011, REQ-034, REQ-035), on per-prompt majority pass."""
+    if not isinstance(incumbent, str):
+        raise SelectionError('arm-names', 'the replacement test needs an incumbent')
     finalists = _check_arms(incumbent, finalists)
     if len(finalists) > config.max_challengers:
         raise SelectionError('too-many-finalists', f'{len(finalists)} finalists exceed {config.max_challengers}')
@@ -586,6 +597,7 @@ def select(config: SelectionConfig, incumbent: str, challengers: Sequence[str], 
 # that bit, so a platform difference that changed a decision is refused rather than accepted.
 
 JOURNAL_SCHEMA = 'spec090-selection-journal/v1'
+ELIMINATION_SCHEMA = 'spec090-elimination-journal/v1'   # an optimizer round: elimination only, no incumbent, no test
 _JOURNAL_KEYS = frozenset({'schema', 'configuration', 'incumbent', 'challengers', 'seeds', 'frozen', 'results',
                            'decisionSha256'})
 _CALL_KEYS = frozenset({'arms', 'items', 'repetitions', 'outcomes'})
@@ -671,6 +683,13 @@ def inputs_sha256(configuration: Mapping, incumbent: str, challengers: Sequence[
 def decision_sha256(result: Mapping, inputs: str) -> str:
     """sha256 binding a decision to its inputs (``inputs_sha256``): the decision's identifiers, integer counts and
     booleans, every one of them; its floats are left out."""
+    if 'confirmation' not in result:   # an elimination-only decision (an optimizer round)
+        elimination = result['elimination']
+        core = {'rule': result['rule'], 'incumbent': None,
+                'elimination': {'rounds': [[r['items'], r['arms'], r['dropped']] for r in elimination['rounds']],
+                                'finalists': elimination['finalists'], 'stop': elimination['stop'],
+                                'rollouts': elimination['rollouts'], 'prompts': elimination['prompts']}}
+        return _digest({'inputs': inputs, 'decision': core})
     elimination, confirmation = result['elimination'], result['confirmation']
     core = {'rule': result['rule'], 'test': result['test'], 'incumbent': result['incumbent'],
             'selected': result['selected'], 'replaced': result['replaced'], 'rollouts': result['rollouts'],
@@ -688,14 +707,27 @@ def journal_sha256(journal: Mapping) -> str:
     return _digest(journal)
 
 
-def journal_selection(configuration: Mapping, incumbent: str, challengers: Sequence[str], evaluate: Evaluate, *,
-                      seeds: Mapping[str, int], frozen: Mapping[str, str]) -> dict:
+def _decision(config: SelectionConfig, incumbent: str | None, challengers: list[str], evaluate: Evaluate,
+              schema: str) -> dict:
+    if schema == JOURNAL_SCHEMA:
+        if incumbent is None:
+            raise SelectionError('arm-names', 'a selection journal needs an incumbent')
+        return select(config, incumbent, challengers, evaluate)
+    if incumbent is not None:
+        raise SelectionError('arm-names', 'an elimination journal has no incumbent')
+    return {'rule': config.rule, 'incumbent': None, 'elimination': eliminate(config, None, challengers, evaluate)}
+
+
+def journal_selection(configuration: Mapping, incumbent: str | None, challengers: Sequence[str], evaluate: Evaluate,
+                      *, seeds: Mapping[str, int], frozen: Mapping[str, str], confirm: bool = True) -> dict:
     """Run a selection and return its journal (REQ-016 (a)).
 
     ``configuration`` holds the ``configure`` arguments; ``seeds`` the seeds the run used (for example the block
     order seed of REQ-013 (d)); ``frozen`` the frozen hashes it ran under (protocol, arms, code). Every result
     ``evaluate`` returns is checked and recorded in call order; the journal carries the decision hash, which binds
     the decision to the configuration, arms, seeds and frozen hashes. The journal is replayed before it is returned.
+    ``confirm`` False records an elimination alone (``ELIMINATION_SCHEMA``, ``incumbent`` None): an optimizer
+    round's survivor choice, which runs no replacement test.
     """
     _refuse_audit_reports([configuration, seeds, frozen])
     seeds, frozen = _seeds(seeds), _frozen(frozen)
@@ -711,8 +743,9 @@ def journal_selection(configuration: Mapping, incumbent: str, challengers: Seque
                         'outcomes': {arm: {i.id: list(outcome[arm][i.id]) for i in items} for arm in arms}})
         return outcome
 
-    decision = select(config, incumbent, challengers, recording)
-    journal = {'schema': JOURNAL_SCHEMA, 'configuration': serialized, 'incumbent': incumbent,
+    schema = JOURNAL_SCHEMA if confirm else ELIMINATION_SCHEMA
+    decision = _decision(config, incumbent, challengers, recording, schema)
+    journal = {'schema': schema, 'configuration': serialized, 'incumbent': incumbent,
                'challengers': challengers, 'seeds': seeds, 'frozen': frozen, 'results': results,
                'decisionSha256': decision_sha256(decision, inputs_sha256(serialized, incumbent, challengers, seeds,
                                                                          frozen))}
@@ -740,13 +773,13 @@ def replay_selection(journal: Mapping) -> dict:
     differs from the recorded one in arms, items or repetitions, a recorded result with other arms or items, a result
     left unused, and a recomputed decision hash that differs from the recorded one.
     """
-    if not isinstance(journal, Mapping) or journal.get('schema') != JOURNAL_SCHEMA:
-        raise SelectionError('journal-schema', f'expected a {JOURNAL_SCHEMA} journal')
+    if not isinstance(journal, Mapping) or journal.get('schema') not in (JOURNAL_SCHEMA, ELIMINATION_SCHEMA):
+        raise SelectionError('journal-schema', f'expected a {JOURNAL_SCHEMA} or {ELIMINATION_SCHEMA} journal')
     if set(journal) != _JOURNAL_KEYS:
         raise SelectionError('journal-keys', f'journal keys must be {sorted(_JOURNAL_KEYS)}')
     seeds, frozen = _seeds(journal['seeds']), _frozen(journal['frozen'])
     incumbent, challengers = journal['incumbent'], _arm_list(journal['challengers'])
-    if not isinstance(incumbent, str):
+    if not isinstance(incumbent, str) and not (incumbent is None and journal['schema'] == ELIMINATION_SCHEMA):
         raise SelectionError('journal-arms', 'the incumbent must be an arm name')
     calls = journal['results']
     if not isinstance(calls, list) or any(not isinstance(c, Mapping) or set(c) != _CALL_KEYS for c in calls):
@@ -761,7 +794,7 @@ def replay_selection(journal: Mapping) -> dict:
         position += 1
         return _recorded_call(calls[position - 1], arms, items, repetitions, position)
 
-    decision = select(config, incumbent, challengers, recorded)
+    decision = _decision(config, incumbent, challengers, recorded, journal['schema'])
     if position != len(calls):
         raise SelectionError('journal-mismatch', f'{len(calls) - position} recorded scoring calls were not used')
     sha = decision_sha256(decision, inputs_sha256(journal['configuration'], incumbent, challengers, seeds, frozen))
@@ -796,18 +829,9 @@ def check_optimizer_selection(configuration: Mapping) -> dict:
     return serialized
 
 
-def optimizer_selection(configuration: Mapping, incumbent: tuple[str, str], candidates: Sequence[tuple[str, str]],
-                        session_evaluate: Callable, *, seeds: Mapping[str, int], frozen: Mapping[str, str]) -> dict:
-    """The paired selection over an optimizer's candidates (REQ-019 (a)).
-
-    ``incumbent`` and ``candidates`` are (sha256, skill body) pairs; ``session_evaluate(body, case_ids, repetitions)``
-    is the run's ``Session.evaluate``, returning reward vectors or None when the run stops. Returns the selected
-    sha256, whether the seed was replaced, the decision and journal hashes and the journal itself.
-    """
-    bodies = dict([incumbent, *candidates])
-    if len(bodies) != len(candidates) + 1:
-        raise SelectionError('arm-names', 'candidate digests must be distinct from each other and from the seed')
-
+def _session_evaluate(bodies: Mapping[str, str], session_evaluate: Callable) -> Evaluate:
+    """An ``evaluate`` over a run's session: each arm's skill body is scored through ``Session.evaluate``; a prompt's
+    repetition outcome is its first-attempt D4 validity."""
     def evaluate(arms, items, repetitions):
         out = {}
         for arm in arms:
@@ -819,15 +843,32 @@ def optimizer_selection(configuration: Mapping, incumbent: tuple[str, str], cand
                 by_case.setdefault(vector['caseId'], []).append(bool(vector['d4FirstAttempt']))
             out[arm] = by_case
         return out
+    return evaluate
 
+
+def _digests(journal: Mapping) -> dict:
+    return {'inputsSha256': inputs_sha256(journal['configuration'], journal['incumbent'], journal['challengers'],
+                                          journal['seeds'], journal['frozen']),
+            'decisionSha256': journal['decisionSha256'], 'journalSha256': journal_sha256(journal)}
+
+
+def optimizer_selection(configuration: Mapping, incumbent: tuple[str, str], candidates: Sequence[tuple[str, str]],
+                        session_evaluate: Callable, *, seeds: Mapping[str, int], frozen: Mapping[str, str]) -> dict:
+    """The paired selection over an optimizer's candidates (REQ-019 (a)).
+
+    ``incumbent`` and ``candidates`` are (sha256, skill body) pairs; ``session_evaluate(body, case_ids, repetitions)``
+    is the run's ``Session.evaluate``, returning reward vectors or None when the run stops. Returns the selected
+    sha256, whether the seed was replaced, the decision and journal hashes and the journal itself.
+    """
+    bodies = dict([incumbent, *candidates])
+    if len(bodies) != len(candidates) + 1:
+        raise SelectionError('arm-names', 'candidate digests must be distinct from each other and from the seed')
     check_optimizer_selection(configuration)
     journal = journal_selection({**configuration, 'challengers': len(candidates)}, incumbent[0],
-                                [sha for sha, _ in candidates], evaluate, seeds=seeds, frozen=frozen)
+                                [sha for sha, _ in candidates], _session_evaluate(bodies, session_evaluate),
+                                seeds=seeds, frozen=frozen)
     decision = replay_selection(journal)['decision']
-    return {'selected': decision['selected'], 'replaced': decision['replaced'],
-            'inputsSha256': inputs_sha256(journal['configuration'], journal['incumbent'], journal['challengers'],
-                                          journal['seeds'], journal['frozen']),
-            'decisionSha256': journal['decisionSha256'], 'journalSha256': journal_sha256(journal),
+    return {'selected': decision['selected'], 'replaced': decision['replaced'], **_digests(journal),
             'journal': journal}
 
 
@@ -835,20 +876,86 @@ def _hex(digest: str | None) -> str | None:
     return None if digest is None else digest.removeprefix('sha256:')
 
 
-def session_selection(session, configuration: Mapping, incumbent: tuple[str, str],
+class SelectionRecorder:
+    """The ``selection`` entries of one optimizer run, in order: every round's elimination and the final selection.
+
+    A live run appends each entry; a resume compares the entries already journaled, in order, and appends the rest;
+    a replay compares every entry and appends none. A difference (other evaluations, other parameters) makes a replay
+    diverge and a resume refuse (``resume-diverged``). ``resumable_stops`` (quota stops) record nothing, since the
+    resume repeats that step.
+    """
+
+    def __init__(self, session, *, resumable_stops: Sequence[str]):
+        self.session, self.resumable_stops = session, tuple(resumable_stops)
+        self.recorded = [e for e in session.store.read_journal() if e['kind'] == 'selection']
+        self.position = 0
+
+    def record(self, result: Mapping) -> bool:
+        """Bind one outcome (hashes, or a refusal code); False when it differs from the recorded one."""
+        session = self.session
+        if session.stop in self.resumable_stops:
+            return True
+        entry = {'kind': 'selection', 'inputsSha256': _hex(result.get('inputsSha256')),
+                 'decisionSha256': _hex(result.get('decisionSha256')),
+                 'journalSha256': _hex(result.get('journalSha256')), 'refused': result['refused']}
+        index, self.position = self.position, self.position + 1
+        if index < len(self.recorded):
+            if self.recorded[index] == entry:
+                return True
+        elif not session.replay:
+            session.store.append_journal(entry)
+            return True
+        if session.replay:
+            session.stop = 'replay-diverged'
+        else:
+            session.stop, session.refusal = 'refused', 'resume-diverged'
+        return False
+
+    def unused(self) -> bool:
+        return self.position < len(self.recorded)
+
+
+def _refuse_run(session, error) -> dict:
+    if session.stop is None and session.refusal is None:
+        session.stop, session.refusal = 'refused', f'selection-{error.code}'
+    return {'refused': error.code}
+
+
+def session_round(session, recorder: SelectionRecorder, configuration: Mapping,
+                  candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int],
+                  frozen: Mapping[str, str]) -> list[str] | None:
+    """One optimizer round's survivors (SC-024, owner decision of 2026-11-29): the configured paired elimination
+    among the round's candidates on the synchronized elimination slice, with no replacement test. Returns the
+    finalists (the survivors), or None when the run stopped or the elimination was refused (a run refusal)."""
+    if session.refusal is not None or session.stop:
+        return None
+    bodies = dict(candidates)
+    if len(bodies) != len(candidates) or len(candidates) < 2:
+        raise SelectionError('arm-names', 'a round needs at least two distinct candidates')
+    try:
+        journal = journal_selection({**configuration, 'challengers': len(candidates)}, None,
+                                    [sha for sha, _ in candidates], _session_evaluate(bodies, session.evaluate),
+                                    seeds=seeds, frozen=frozen, confirm=False)
+        result = {**_digests(journal), 'refused': None,
+                  'finalists': replay_selection(journal)['decision']['elimination']['finalists']}
+    except (SelectionError, stats.SizingError) as error:
+        result = _refuse_run(session, error)
+    if not recorder.record(result) or result['refused'] is not None:
+        return None
+    return result['finalists']
+
+
+def session_selection(session, recorder: SelectionRecorder, configuration: Mapping, incumbent: tuple[str, str],
                       candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int], frozen: Mapping[str, str],
-                      blocking_stops: Sequence[str], resumable_stops: Sequence[str]) -> dict:
-    """``optimizer_selection`` at the end of an optimizer run, within the run's session.
+                      blocking_stops: Sequence[str]) -> dict:
+    """``optimizer_selection`` at the end of an optimizer run, within the run's session: the replacement test runs
+    once per run, on the run's final challengers against the seed.
 
     As for APO's final evaluation, any search stop (no improvement, the optimizer-call or rollout cap) still allows
     the selection's evaluations within budget, while a ``blocking_stops`` stop (quota, diverged replay) or a refusal
     leaves no selection. A selection that cannot run, or a run with no candidate that stopped that way, selects
     nothing and is refused at run level (``session.refusal``); it never falls back to the optimizer's own ranking.
-
-    Every outcome except a resumable stop (``resumable_stops``, after which a resume finishes the selection) and a
-    run without candidates is bound in the run's journal as a ``selection`` entry: its inputs, decision and journal
-    hashes, or its refusal. A replay or resume whose recomputed entry differs from the recorded one, for example
-    with the same evaluations under other selection parameters, diverges.
+    The outcome is bound through ``recorder``, except with no candidate.
     """
     if session.refusal is not None or session.stop in blocking_stops:
         result = {'selected': None, 'replaced': False, 'refused': 'run-stopped', 'candidates': len(candidates)}
@@ -861,36 +968,18 @@ def session_selection(session, configuration: Mapping, incumbent: tuple[str, str
                                          frozen=frozen)
             result.update(refused=None, candidates=len(candidates))
         except (SelectionError, stats.SizingError) as error:
-            result = {'selected': None, 'replaced': False, 'refused': error.code, 'candidates': len(candidates)}
-            if session.stop is None and session.refusal is None:
-                session.stop, session.refusal = 'refused', f'selection-{error.code}'
+            result = {'selected': None, 'replaced': False, 'candidates': len(candidates), **_refuse_run(session,
+                                                                                                         error)}
         session.stop = session.stop or stop
-    if session.stop in resumable_stops:
-        return result
-    entry = {'kind': 'selection', 'inputsSha256': _hex(result.get('inputsSha256')),
-             'decisionSha256': _hex(result.get('decisionSha256')), 'journalSha256': _hex(result.get('journalSha256')),
-             'refused': result['refused']}
-    recorded = [e for e in session.store.read_journal() if e['kind'] == 'selection']
-    if session.replay:
-        if recorded[-1:] != [entry]:
-            session.stop = 'replay-diverged'
-    elif recorded:
-        if recorded[-1] != entry:
-            session.stop, session.refusal = 'refused', 'resume-diverged'
-            result = {**result, 'selected': None, 'replaced': False}
-    else:
-        session.store.append_journal(entry)
+    if not recorder.record(result):
+        result = {**result, 'selected': None, 'replaced': False}
     return result
 
 
-def replay_left_entries(session, *, selecting: bool) -> bool:
-    """On replay, whether the replay took other choices than the run: journaled calls or evaluations left unused, or,
-    for a run replayed without a selection, a journaled selection."""
-    if not session.replay:
-        return False
-    if session.position < len(session.journal):
-        return True
-    return not selecting and any(e['kind'] == 'selection' for e in session.store.read_journal())
+def replay_left_entries(session, recorder: SelectionRecorder) -> bool:
+    """On replay, whether the replay took other choices than the run: journaled calls, evaluations or selection
+    entries left unused (as when a run is replayed without its selection)."""
+    return bool(session.replay and (session.position < len(session.journal) or recorder.unused()))
 
 
 # --- audit set (T011; REQ-012, REQ-027, REQ-036) ------------------------------------------------------------------
@@ -1047,6 +1136,8 @@ def score_audit(audit: AuditSet, journal: Mapping, evaluate: Evaluate, *, alpha:
         raise ValueError(f'alpha must lie in (0, 0.5), got {alpha!r}')
     if not isinstance(audit, AuditSet):
         raise ValueError('audit must be an AuditSet')
+    if journal.get('schema') != JOURNAL_SCHEMA:
+        raise SelectionError('journal-schema', 'only a selection journal (with its replacement test) is audited')
     decision = replay_selection(journal)['decision']
     configuration = _configuration_arguments(journal['configuration'])
     if configuration.get('audit_guard') != audit.guard():
