@@ -449,7 +449,7 @@ class CliTests(unittest.TestCase):
 
 GATE_A_PARAMS = {'seed': 7, 'replicates': 200, 'prompts': 100, 'classes': 7, 'threshold': 0.8,
                  'alpha': [0.05, 0.025, 0.1], 'tau': [0.04, 0.05], 'alternative': [0.9, 0.95],
-                 'tolerance': 0.01, 'rho': [0.41, 0.81], 'class_share': [0, 0.5]}
+                 'tolerance': 0.01, 'rho': [0.41, 0.81], 'class_share': [0, 0.5], 'null_rho': [0.01]}
 
 
 def gate_a_argv(**overrides):
@@ -505,18 +505,32 @@ class GateAVerdictTests(unittest.TestCase):
 
 class GateAAssessmentTests(unittest.TestCase):
     def test_independent_rejection_above_alpha_beyond_simulation_error_fails(self):
-        self.assertTrue(sim.assess_independent(rejections=480, replicates=10000, alpha=0.05, mc_alpha=0.01)['ok'])
-        self.assertFalse(sim.assess_independent(rejections=600, replicates=10000, alpha=0.05,
-                                                mc_alpha=0.01)['ok'])
+        kw = {'replicates': 10000, 'alpha': 0.05, 'mc_alpha': 0.01}
+        self.assertTrue(sim.assess_independent(rejections=480, covered=9520, **kw)['ok'])
+        self.assertFalse(sim.assess_independent(rejections=600, covered=9400, **kw)['ok'])
+        self.assertFalse(sim.assess_independent(rejections=480, covered=9520, exact=0.051, **kw)['ok'])
+        self.assertTrue(sim.assess_independent(rejections=None, covered=9480, **kw)['ok'])
+        self.assertFalse(sim.assess_independent(rejections=None, covered=9300, **kw)['ok'])
+
+    def test_rate_assessment(self):
+        r = sim.assess_rate(60, 1000, limit=0.05, upper=True, mc_alpha=0.01)
+        self.assertFalse(r['within'])
+        self.assertTrue(r['borderline'])
+        self.assertFalse(r['shownOutside'])
+        self.assertTrue(sim.assess_rate(120, 1000, limit=0.05, upper=True, mc_alpha=0.01)['shownOutside'])
+        self.assertTrue(sim.assess_rate(900, 1000, limit=0.95, upper=False, mc_alpha=0.01)['shownOutside'])
 
     def test_clustered_tolerance(self):
-        ok = sim.assess_clustered(rejections=590, covered=9410, replicates=10000, alpha=0.05, tolerance=0.01)
+        kw = {'replicates': 10000, 'alpha': 0.05, 'tolerance': 0.01, 'mc_alpha': 0.01}
+        ok = sim.assess_clustered(rejections=590, covered=9410, **kw)
         self.assertTrue(ok['withinTolerance'])
         self.assertFalse(ok['fallbackRequired'])
-        low_coverage = sim.assess_clustered(rejections=500, covered=9300, replicates=10000, alpha=0.05,
-                                            tolerance=0.01)
+        self.assertIn('interval', ok['typeOneError'])
+        low_coverage = sim.assess_clustered(rejections=500, covered=9300, **kw)
         self.assertTrue(low_coverage['fallbackRequired'])
-        bad = sim.assess_clustered(rejections=700, covered=9300, replicates=10000, alpha=0.05, tolerance=0.01)
+        self.assertTrue(sim.assess_clustered(rejections=None, covered=9300, **kw)['fallbackRequired'])
+        self.assertFalse(sim.assess_clustered(rejections=None, covered=9500, **kw)['fallbackRequired'])
+        bad = sim.assess_clustered(rejections=700, covered=9300, **kw)
         self.assertFalse(bad['withinTolerance'])
         self.assertTrue(bad['fallbackRequired'])
 
@@ -534,7 +548,8 @@ class GateAModeTests(unittest.TestCase):
         self.assertEqual(self.record['mode'], 'gate-a')
         self.assertIn('code', self.record)
         cells = self.result['scenarios']
-        self.assertEqual(len(cells), 2 * 2 * 3)   # rho x class share x (boundary + 2 alternatives)
+        # rho x class share x (boundary + 2 alternatives), plus null rho x class share conjunctive-null cells
+        self.assertEqual(len(cells), 2 * 2 * 3 + 1 * 2)
         for cell in cells:
             self.assertRegex(cell['drawsDigest'], r'^sha256:[0-9a-f]{64}$')
             self.assertEqual(sorted(cell['byAlpha']), ['0.025', '0.05', '0.1'])
@@ -549,12 +564,23 @@ class GateAModeTests(unittest.TestCase):
                 self.assertLessEqual(row['lowerBound']['exactRejection'], hi)
                 self.assertIn('ok', row['assessment'])
 
-    def test_clustered_cells_carry_the_tolerance_assessment(self):
+    def test_every_cell_carries_its_assessment(self):
         for cell in self.result['scenarios']:
-            if cell['truth'] == 'boundary':
-                for row in cell['byAlpha'].values():
-                    key = 'withinTolerance' if cell['classShare'] > 0 else 'ok'
-                    self.assertIn(key, row['assessment'])
+            for row in cell['byAlpha'].values():
+                key = 'withinTolerance' if cell['classShare'] > 0 else 'ok'
+                self.assertIn(key, row['assessment'])
+                self.assertIn('coverage', row['assessment'])
+                self.assertEqual('typeOneError' in row['assessment'], cell['truth'] != 'alternative')
+                if cell['truth'] == 'conjunctive-null':
+                    for conj in row['conjunctive'].values():
+                        self.assertIn('within', conj['assessment'])
+
+    def test_clustering_inflates_the_boundary_rejection(self):
+        def rejection(share):
+            return [c['byAlpha']['0.05']['lowerBound']['rejection'] for c in self.result['scenarios']
+                    if c['truth'] == 'boundary' and c['classShare'] == share]
+        for independent, clustered in zip(rejection(0), rejection(0.5)):
+            self.assertGreater(clustered, independent + 0.05)
 
     def test_conjunction_never_exceeds_its_components_and_power_grows(self):
         for cell in self.result['scenarios']:
@@ -564,9 +590,9 @@ class GateAModeTests(unittest.TestCase):
                     self.assertLessEqual(conj['met'], min(lb, cell['classRulePass']) + 1e-12)
         for rho in (0.41, 0.81):
             for share in (0, 0.5):
-                power = [c['byAlpha']['0.05']['lowerBound']['rejection'] for c in self.result['scenarios']
-                         if c['rho'] == rho and c['classShare'] == share]
-                self.assertEqual(power, sorted(power), (rho, share))
+                power = {c['target']: c['byAlpha']['0.05']['lowerBound']['rejection'] for c in self.result['scenarios']
+                         if c['rho'] == rho and c['classShare'] == share and c['truth'] != 'conjunctive-null'}
+                self.assertGreater(power[0.95], power[0.8] + 0.2, (rho, share))
 
     def test_alpha_options_share_draws_and_order_by_strictness(self):
         for cell in self.result['scenarios']:
@@ -580,6 +606,7 @@ class GateAModeTests(unittest.TestCase):
         self.assertIn('independentOk', summary)
         for item in summary['fallbackRequired']:
             self.assertGreater(item['classShare'], 0)
+        self.assertEqual(len(summary['conjunctiveNull']), 2 * 3 * 2)   # class shares x alphas x taus
 
     def test_deterministic(self):
         out = io.StringIO()
@@ -592,7 +619,7 @@ class GateAModeTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         empty = Path(tmp.name) / 'empty.json'
         empty.write_text('{}')
-        for drop in ('alpha', 'tau', 'threshold', 'tolerance', 'alternative', 'classes'):
+        for drop in ('alpha', 'tau', 'threshold', 'tolerance', 'alternative', 'classes', 'null_rho'):
             values = dict(GATE_A_PARAMS)
             del values[drop]
             argv = ['--gate-a', '--params', str(empty)]
@@ -627,14 +654,17 @@ class GateAEvidenceTests(unittest.TestCase):
             if key != 'seed':
                 self.assertEqual(record['parameters'][key], value, key)
 
-    def test_one_committed_cell_replays(self):
+    def test_committed_cells_replay(self):
         record = json.loads(self.PATH.read_text())
-        cell = record['results']['gate-a']['scenarios'][0]
         params = record['parameters']
-        replayed = sim.gate_a_cell(seed=record['seed'], rho=cell['rho'], class_share=cell['classShare'],
-                                   truth=cell['truth'], target=cell['target'], params=params,
-                                   replicates=params['replicates'])
-        self.assertEqual(replayed, cell)
+        cells = record['results']['gate-a']['scenarios']
+        picks = [cells[0], next(c for c in cells if c['truth'] == 'boundary' and c['classShare'] > 0)]
+        for cell in picks:
+            with self.subTest(truth=cell['truth'], share=cell['classShare']):
+                replayed = sim.gate_a_cell(seed=record['seed'], rho=cell['rho'], class_share=cell['classShare'],
+                                           truth=cell['truth'], target=cell['target'], params=params,
+                                           replicates=params['replicates'])
+                self.assertEqual(replayed, cell)
 
 
 if __name__ == '__main__':

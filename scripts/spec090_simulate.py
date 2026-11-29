@@ -412,18 +412,43 @@ def class_rule(counts, class_of, repetitions: int) -> bool:
     return all(2 * passing[k] >= size[k] for k in size)
 
 
-def assess_independent(*, rejections: int, replicates: int, alpha: float, mc_alpha: float) -> dict:
-    """Type I error at most alpha within simulation error: the exact simulation interval reaches alpha."""
-    lo, hi = mc_interval(rejections, replicates, mc_alpha)
-    return {'ok': lo <= alpha, 'rejectionInterval': [lo, hi]}
+def assess_rate(count: int, replicates: int, *, limit: float, upper: bool, mc_alpha: float) -> dict:
+    """A simulated rate against a limit: the point estimate, its exact simulation interval, whether the point is
+    within the limit, whether the interval excludes the limit (``shownOutside``) and whether it straddles it."""
+    rate = count / replicates
+    lo, hi = mc_interval(count, replicates, mc_alpha)
+    within = rate <= limit if upper else rate >= limit
+    shown_outside = lo > limit if upper else hi < limit
+    return {'rate': rate, 'interval': [lo, hi], 'limit': limit, 'within': within, 'shownOutside': shown_outside,
+            'borderline': lo <= limit <= hi}
 
 
-def assess_clustered(*, rejections: int, covered: int, replicates: int, alpha: float, tolerance: float) -> dict:
-    """OD-15: type I error at most alpha + tolerance and coverage at least 1 - alpha - tolerance (point
-    estimates); otherwise the OD-15 fallback is required."""
-    type_one, coverage = rejections / replicates, covered / replicates
-    within = type_one <= alpha + tolerance and coverage >= 1 - alpha - tolerance
-    return {'typeOneError': type_one, 'coverage': coverage, 'withinTolerance': within, 'fallbackRequired': not within}
+def assess_independent(*, rejections: int | None, covered: int, replicates: int, alpha: float, mc_alpha: float,
+                       exact: float | None = None) -> dict:
+    """Independent prompts: type I error (boundary only, ``rejections`` given) at most alpha within simulation
+    error and, when known, exactly; coverage at least 1 - alpha within simulation error."""
+    out = {'coverage': assess_rate(covered, replicates, limit=1 - alpha, upper=False, mc_alpha=mc_alpha)}
+    ok = not out['coverage']['shownOutside']
+    if rejections is not None:
+        out['typeOneError'] = assess_rate(rejections, replicates, limit=alpha, upper=True, mc_alpha=mc_alpha)
+        ok = ok and not out['typeOneError']['shownOutside'] and (exact is None or exact <= alpha)
+    out['ok'] = ok
+    return out
+
+
+def assess_clustered(*, rejections: int | None, covered: int, replicates: int, alpha: float, tolerance: float,
+                     mc_alpha: float) -> dict:
+    """OD-15: type I error (boundary only) at most alpha + tolerance and coverage at least 1 - alpha - tolerance,
+    on point estimates with their simulation intervals recorded; otherwise the OD-15 fallback is required."""
+    out = {'coverage': assess_rate(covered, replicates, limit=1 - alpha - tolerance, upper=False,
+                                   mc_alpha=mc_alpha)}
+    within = out['coverage']['within']
+    if rejections is not None:
+        out['typeOneError'] = assess_rate(rejections, replicates, limit=alpha + tolerance, upper=True,
+                                          mc_alpha=mc_alpha)
+        within = within and out['typeOneError']['within']
+    out.update(withinTolerance=within, fallbackRequired=not within)
+    return out
 
 
 def gate_a_met(passing: int, zero: int, class_ok: bool, critical: int | None, max_zero: int) -> bool:
@@ -469,12 +494,20 @@ def gate_a_cell(*, seed: int, rho: float, class_share: float, truth: str, target
                                                                              true_share)
                                                  if class_share == 0 else None)},
                'conjunctive': conj}
-        if truth == 'boundary':
-            row['assessment'] = (assess_independent(rejections=rejections, replicates=replicates, alpha=alpha,
-                                                    mc_alpha=params['mc_alpha'])
-                                 if class_share == 0 else
-                                 assess_clustered(rejections=rejections, covered=covered, replicates=replicates,
-                                                  alpha=alpha, tolerance=params['tolerance']))
+        at_null = truth in ('boundary', 'conjunctive-null')
+        row['assessment'] = (assess_independent(rejections=rejections if at_null else None, covered=covered,
+                                                replicates=replicates, alpha=alpha, mc_alpha=params['mc_alpha'],
+                                                exact=row['lowerBound']['exactRejection'] if at_null else None)
+                             if class_share == 0 else
+                             assess_clustered(rejections=rejections if at_null else None, covered=covered,
+                                              replicates=replicates, alpha=alpha, tolerance=params['tolerance'],
+                                              mc_alpha=params['mc_alpha']))
+        if truth == 'conjunctive-null':
+            # REQ-038 (a): a false met stays at or below alpha by the intersection-union principle.
+            limit = alpha if class_share == 0 else alpha + params['tolerance']
+            for tau_key, c in conj.items():
+                met = round(c['met'] * replicates)
+                c['assessment'] = assess_rate(met, replicates, limit=limit, upper=True, mc_alpha=params['mc_alpha'])
         by_alpha[_key(alpha)] = row
     return {'truth': truth, 'target': target, 'rho': rho, 'classShare': class_share,
             'pool': {'mean': pool.mean, 'passShare': true_share, 'allFailRate': pool.all_fail_rate(k),
@@ -492,14 +525,25 @@ def _gate_a(args: argparse.Namespace) -> dict:
     cells = [gate_a_cell(seed=args.seed, rho=rho, class_share=share, truth=truth, target=target, params=params,
                          replicates=args.replicates)
              for rho in args.rho for share in args.class_share for truth, target in truths]
-    boundary = [c for c in cells if c['truth'] == 'boundary']
-    independent_ok = {_key(a): all(c['byAlpha'][_key(a)]['assessment']['ok'] for c in boundary
+    # The conjunctive verdict's worst case under the null: passing share at the boundary with a low all-fail rate
+    # (small rho), so that the all-fail bound and the class rule nearly always hold.
+    cells += [gate_a_cell(seed=args.seed, rho=rho, class_share=share, truth='conjunctive-null',
+                          target=args.threshold, params=params, replicates=args.replicates)
+              for rho in args.null_rho for share in args.class_share]
+    independent_ok = {_key(a): all(c['byAlpha'][_key(a)]['assessment']['ok'] for c in cells
                                    if c['classShare'] == 0) for a in args.alpha}
-    fallback = [{'alpha': a, 'rho': c['rho'], 'classShare': c['classShare'],
-                 'typeOneError': row['assessment']['typeOneError'], 'coverage': row['assessment']['coverage']}
-                for c in boundary if c['classShare'] > 0
+    fallback = [{'alpha': a, 'truth': c['truth'], 'target': c['target'], 'rho': c['rho'],
+                 'classShare': c['classShare'],
+                 'typeOneError': row['assessment'].get('typeOneError', {}).get('rate'),
+                 'coverage': row['assessment']['coverage']['rate']}
+                for c in cells if c['classShare'] > 0
                 for a, row in c['byAlpha'].items() if row['assessment']['fallbackRequired']]
-    return {'scenarios': cells, 'summary': {'independentOk': independent_ok, 'fallbackRequired': fallback}}
+    conjunctive = [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'],
+                    'falseMet': v['met'], 'within': v['assessment']['within']}
+                   for c in cells if c['truth'] == 'conjunctive-null'
+                   for a, row in c['byAlpha'].items() for tau, v in row['conjunctive'].items()]
+    return {'scenarios': cells, 'summary': {'independentOk': independent_ok, 'fallbackRequired': fallback,
+                                            'conjunctiveNull': conjunctive}}
 
 
 MODES: dict[str, Mode] = {
@@ -507,7 +551,7 @@ MODES: dict[str, Mode] = {
                   ('seed', 'replicates', 'prompts', 'classes', 'pass_share'), _check),
     'gate-a': Mode('T004: gate A type I error, coverage and power per OD-1 alpha, independent and clustered',
                    ('seed', 'replicates', 'prompts', 'classes', 'threshold', 'alpha', 'tau', 'alternative',
-                    'tolerance'), _gate_a,
+                    'tolerance', 'null_rho'), _gate_a,
                    default_params='specs/090-lightning-evaluation-v2/evidence/sim-gate-a-params.json'),
 }
 ROOT = Path(__file__).resolve().parents[1]
@@ -568,6 +612,8 @@ def build_parser() -> argparse.ArgumentParser:
     gates.add_argument('--tau', type=_unit, nargs='+', help='all-fail thresholds to simulate (OD-2 options)')
     gates.add_argument('--alternative', type=_unit, nargs='+', help='passing shares for power')
     gates.add_argument('--tolerance', type=_unit, help='OD-15 tolerance under clustering')
+    gates.add_argument('--null-rho', type=_unit, nargs='+',
+                       help='within-prompt correlations of the conjunctive worst-case null pools (low all-fail rate)')
     return parser
 
 
