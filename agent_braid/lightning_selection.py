@@ -764,3 +764,83 @@ def replay_selection(journal: Mapping) -> dict:
         raise SelectionError('journal-decision-mismatch', 'the replayed decision or its inputs differ from the '
                                                           'recorded ones')
     return {'decision': decision, 'sha256': sha}
+
+
+# --- optimizer selection step (T014; REQ-019) ---------------------------------------------------------------------
+#
+# Under this specification GEPA and APO keep generating skill-body candidates as in SPEC-072, but which candidate a
+# run returns is chosen here: the paired selection of the seed (incumbent) against the generated candidates, with
+# its journal. Scoring goes through the run's own session, so budgets, resume and replay apply unchanged; a prompt's
+# repetition outcome is its first-attempt D4 validity.
+
+OPTIMIZER_FIXED = ('challengers',)
+
+
+def check_optimizer_selection(configuration: Mapping) -> dict:
+    """Validate an optimizer's selection configuration before the run: ``configure`` arguments without
+    ``challengers`` (set from the candidates generated), checked at the OD-7 maximum of candidates."""
+    if not isinstance(configuration, Mapping) or any(key in configuration for key in OPTIMIZER_FIXED):
+        raise SelectionError('optimizer-selection', 'the selection configuration must not set challengers')
+    serialized = _serialized_configuration(configuration)
+    if 'max_candidates' not in serialized:
+        raise SelectionError('optimizer-selection', 'the selection configuration needs max_candidates (OD-7)')
+    _configured({**serialized, 'challengers': serialized['max_candidates']})
+    return serialized
+
+
+def optimizer_selection(configuration: Mapping, incumbent: tuple[str, str], candidates: Sequence[tuple[str, str]],
+                        session_evaluate: Callable, *, seeds: Mapping[str, int], frozen: Mapping[str, str]) -> dict:
+    """The paired selection over an optimizer's candidates (REQ-019 (a)).
+
+    ``incumbent`` and ``candidates`` are (sha256, skill body) pairs; ``session_evaluate(body, case_ids, repetitions)``
+    is the run's ``Session.evaluate``, returning reward vectors or None when the run stops. Returns the selected
+    sha256, whether the seed was replaced, the decision and journal hashes and the journal itself.
+    """
+    bodies = dict([incumbent, *candidates])
+    if len(bodies) != len(candidates) + 1:
+        raise SelectionError('arm-names', 'candidate digests must be distinct from each other and from the seed')
+
+    def evaluate(arms, items, repetitions):
+        out = {}
+        for arm in arms:
+            vectors = session_evaluate(bodies[arm], [i.id for i in items], repetitions)
+            if vectors is None:
+                raise SelectionError('optimizer-run-stopped', 'the run stopped before the selection finished')
+            by_case: dict[str, list[bool]] = {}
+            for vector in vectors:
+                by_case.setdefault(vector['caseId'], []).append(bool(vector['d4FirstAttempt']))
+            out[arm] = by_case
+        return out
+
+    check_optimizer_selection(configuration)
+    journal = journal_selection({**configuration, 'challengers': len(candidates)}, incumbent[0],
+                                [sha for sha, _ in candidates], evaluate, seeds=seeds, frozen=frozen)
+    decision = replay_selection(journal)['decision']
+    return {'selected': decision['selected'], 'replaced': decision['replaced'],
+            'decisionSha256': journal['decisionSha256'], 'journalSha256': journal_sha256(journal),
+            'journal': journal}
+
+
+def session_selection(session, configuration: Mapping, incumbent: tuple[str, str],
+                      candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int], frozen: Mapping[str, str],
+                      search_stops: Sequence[str] = ('no-improvement',)) -> dict:
+    """``optimizer_selection`` at the end of an optimizer run, within the run's session.
+
+    A search stop (``search_stops``) still allows the selection's evaluations within budget, as APO's final
+    evaluation does; a quota stop, a refusal or a diverged replay leaves no selection. A selection that cannot run
+    (the budget ends inside it, or the slices cannot serve this many candidates) is reported with its code and
+    selects nothing; it never falls back to the optimizer's own ranking.
+    """
+    if not candidates:
+        return {'selected': incumbent[0], 'replaced': False, 'refused': None, 'candidates': 0}
+    if session.refusal is not None or (session.stop and session.stop not in search_stops):
+        return {'selected': None, 'replaced': False, 'refused': 'run-stopped', 'candidates': len(candidates)}
+    stop, session.stop = session.stop, None
+    try:
+        result = optimizer_selection(configuration, incumbent, candidates, session.evaluate, seeds=seeds,
+                                     frozen=frozen)
+        result.update(refused=None, candidates=len(candidates))
+    except (SelectionError, stats.SizingError) as error:
+        result = {'selected': None, 'replaced': False, 'refused': error.code, 'candidates': len(candidates)}
+    session.stop = session.stop or stop
+    return result

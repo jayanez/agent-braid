@@ -6,13 +6,20 @@
 # or sampled) and each candidate is scored on its round's minibatch; critiques see content-free reward vectors,
 # never traces; one template per role (variant01) instead of a random variant; every call goes through the runner's
 # OptimizerChannel; budgets and the 3-round cap stop the run. See docs/development/THIRD_PARTY.md.
-"""APO for Braid Lightning (SPEC-072 REQ-004): ProTeGi-style beam search over the analyze skill body."""
+"""APO for Braid Lightning (SPEC-072 REQ-004): ProTeGi-style beam search over the analyze skill body.
+
+Under SPEC-090 (``selection`` given, REQ-019) the beam only steers generation, up to the OD-7 maximum of candidates;
+the candidate the run returns is chosen by the paired selection of `lightning_selection` (seed against every
+generated child), never by the top-k beam, and the final full evaluation is replaced by that selection. Without
+``selection`` the SPEC-072 behaviour is unchanged.
+"""
 from __future__ import annotations
 
 import hashlib
 import json
 
 from . import lightning_runner as runner_mod
+from . import lightning_selection as selection_mod
 from .lightning_algorithm import (PROMPTS, QUOTA_STOPS, Algorithm, Session, Stagnation, _now, development_cases,
                                   experiments, rank, render, rescore, score)
 from .lightning_resources import CANDIDATE_SCHEMA, ORIGIN_PATH, MAX_TEXT, Candidate, sha256_text
@@ -40,22 +47,28 @@ class APO(Algorithm):
     ``evaluator(body, case_ids, repetitions) -> [attempt-result record]`` (SPEC-071, development cases only);
     ``scorer(record)`` re-scores a record into a vector ``{caseId, host, d4FirstAttempt, schemaValid, reasons,
     refusal}`` (default: ``rescore``); ``seed_vectors`` are the seed's full development vectors from the SPEC-071
-    baseline run (not charged to the arm).
+    baseline run (not charged to the arm). ``selection`` (SPEC-090) holds the paired-selection ``configure``
+    arguments without ``challengers``; it is checked here, before any rollout.
     """
     name = 'apo'
 
     def __init__(self, *, evaluator, optimizer: runner_mod.OptimizerChannel, seed_vectors: list[dict],
-                 scorer=rescore):
+                 scorer=rescore, selection: dict | None = None):
         if not isinstance(optimizer, runner_mod.OptimizerChannel):
             raise runner_mod.RunnerError('Optimizer calls must go through the runner', 'optimizer-bypass')
         self.evaluator = evaluator
         self.optimizer = optimizer
         self.seed_vectors = list(seed_vectors)
         self.scorer = scorer
+        if selection is not None:
+            selection_mod.check_optimizer_selection(selection)
+        self.selection = None if selection is None else dict(selection)
 
     def run(self, home, config: dict, *, run_id: str, resume: bool = False, replay: bool = False,
             **_ignored) -> dict:
         algo, rollout = config['algorithm'], config['rollout']
+        if self.selection is not None and len(rollout['hosts']) != 1:
+            raise runner_mod.RunnerError('A SPEC-090 selection scores one host', 'selection-hosts')
         cases = [c['id'] for c in development_cases()]
         store, seed_record, seed_body, front_sha = self.start(home, config, run_id, self.seed_vectors, resume=resume)
         session = Session(store, config, self.optimizer, self.evaluator, resume=resume, scorer=self.scorer,
@@ -69,6 +82,8 @@ class APO(Algorithm):
         rounds = min(algo['rounds'], MAX_ROUNDS)
         size = min(algo['minibatch'], len(cases))
         failed_calls = 0
+        generated: list[tuple[str, str]] = []   # every child, the SPEC-090 challengers
+        limit = None if self.selection is None else self.selection['max_candidates']
         for rnd in range(1, rounds + 1):
             parents = len(beam)
             start = ((rnd - 1) * size) % len(cases)
@@ -106,17 +121,29 @@ class APO(Algorithm):
                     store.write_candidate_text(sha, body)
                     self.record(store, self._record(node, front_sha, template_sha, None))
                     children.append(node)
-                if session.stop:
+                    generated.append((sha, body))
+                    if limit is not None and len(generated) >= limit:
+                        break
+                if session.stop or (limit is not None and len(generated) >= limit):
                     break
             beam = sorted(beam + children, key=_key, reverse=True)[:algo['beamWidth']]
             history.append({'round': rnd, 'minibatch': batch, 'parents': parents,
                             'children': [c['sha'] for c in children], 'beam': [n['sha'] for n in beam]})
-            if session.stop:
+            if session.stop or (limit is not None and len(generated) >= limit):
                 break
             if stagnation.update(_key(beam[0])) and rnd < rounds:
                 session.stop = 'no-improvement'
                 break
 
+        if self.selection is not None:
+            chosen = selection_mod.session_selection(
+                session, self.selection, (seed_record.sha256, seed_body), generated, seeds={},
+                frozen={'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template_sha}'})
+            return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256,
+                    'bestSha256': chosen['selected'], 'bestFull': None, 'seedFull': score(self.seed_vectors),
+                    'rounds': history, 'failedCalls': failed_calls, 'templates': template_hashes(),
+                    'templateSetSha256': template_sha, 'selection': chosen, **session.finish(run_id),
+                    'executionAuthorization': False}
         optimized = [n for n in beam if n['sha'] != seed_record.sha256]
         best = max(optimized, key=_key) if optimized else None
         if best is not None and session.refusal is None and session.stop not in (*QUOTA_STOPS, 'replay-diverged'):

@@ -168,6 +168,22 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(all(t['pvalue'] < ALPHA for t in decision['tests']))   # unadjusted would reject all three
         self.assertEqual(decision['winner'], 'x')
 
+    def test_gepa_apo_use_paired(self):
+        """SC-024: a GEPA (and APO) round over three candidates: the survivor comes from the paired selection, not
+        from GEPA's minibatch acceptance or APO's top-k beam."""
+        for kind in ('gepa', 'apo'):
+            with self.subTest(kind=kind):
+                spec072 = OptimizerRuns(self, kind).run()                 # no selection: SPEC-072 behaviour
+                self.assertNotIn('selection', spec072)
+                self.assertEqual(spec072['bestSha256'], sel_sha('PASS:ALL\n'))
+                paired = OptimizerRuns(self, kind, selection=optimizer_selection()).run()
+                chosen = paired['selection']
+                self.assertEqual(chosen['candidates'], 3)
+                self.assertEqual((paired['bestSha256'], chosen['replaced']), (sel_sha(STRONG), True))
+                journal = chosen['journal']
+                self.assertEqual(sorted(journal['challengers']), sorted(sel_sha(b) for b in CANDIDATE_BODIES))
+                self.assertEqual(sel.replay_selection(journal)['sha256'], chosen['decisionSha256'])
+
     def test_cap_does_not_shrink_slice(self):
         """SC-049: a session cap smaller than the sized slice is rejected with the needed size."""
         rollouts = (MAX_CHALLENGERS + 1) * 252 * sel.CONFIRMATION_REPETITIONS
@@ -681,6 +697,140 @@ class ReplayTests(unittest.TestCase):
                                         frozen=FROZEN)
         self.assertEqual(journal['challengers'], list('abcd'))
         self.assertEqual(journal, self.journal)
+
+
+# --- T014: optimizers call the paired selection (REQ-019) ---------------------------------------------------------
+
+STRONG = 'PASS:DEV-01 STRONG\n'
+CANDIDATE_BODIES = ('PASS:ALL\n', STRONG, 'PASS:none\n')
+
+
+def sel_sha(body):
+    from agent_braid.lightning_resources import sha256_text
+    return sha256_text(body)
+
+
+def slice_vectors(body, case_ids, reps):
+    """Development cases pass when ``PASS:`` names them (``ALL`` for every one); selection slice prompts (E*, C*)
+    pass only for a body marked ``STRONG``, so the minibatch favours ``PASS:ALL`` and the paired slices ``STRONG``."""
+    token = body.split('PASS:', 1)[1].split()[0] if 'PASS:' in body else ''
+    passing = set(token.split(','))
+    return [{'caseId': c, 'host': 'claude-code', 'schemaValid': True, 'reasons': [], 'refusal': None,
+             'd4FirstAttempt': ('STRONG' in body) if c[0] in 'EC' else (token == 'ALL' or c in passing)}
+            for c in case_ids for _ in range(reps)]
+
+
+def optimizer_selection(**overrides):
+    """A small, validly sized paired selection over slices E0..E19 and C0..C5 (sized minimum: 3 prompts)."""
+    confirmation = items('C', 6)
+    values = dict(rule='racing', test='b', elimination_items=items('E', 20), confirmation_items=confirmation,
+                  confirmation_sha256=sel.slice_digest(confirmation), discordance=1.0, discordance_upper=1.0,
+                  family_alpha=ALPHA, power=POWER, margin=0.0, target=0.9, max_candidates=10,
+                  max_challengers=MAX_CHALLENGERS, cost_ratio=1, rho=0.5, cap=132, race_alpha=0.25, race_batch=2)
+    values.update(overrides)
+    return values
+
+
+class OptimizerRuns:
+    """One GEPA or APO run with a fake optimizer proposing ``CANDIDATE_BODIES`` and synthetic slice rewards."""
+
+    def __init__(self, test, kind, selection=None, bodies=CANDIDATE_BODIES, hosts=('claude-code',), home=None):
+        import tempfile
+        from pathlib import Path
+        from agent_braid import lightning_config as config_mod
+        self.kind, self.selection, self.bodies = kind, selection, list(bodies)
+        if home is None:
+            tmp = tempfile.TemporaryDirectory()
+            test.addCleanup(tmp.cleanup)
+            home = Path(tmp.name).resolve() / 'home'
+        self.home = home
+        algo = {'name': kind, 'rounds': 3, 'minibatch': 5}
+        if kind == 'apo':
+            algo.update(beamWidth=1, branchFactor=3)
+        self.config = config_mod.build({'rollout': {'repetitions': 3, 'hosts': list(hosts)},
+                                        'budget': {'maxRollouts': 400}, 'algorithm': algo})
+
+    def algorithm(self, transport=None, evaluator=None):
+        from agent_braid import lightning_apo as apo
+        from agent_braid import lightning_gepa as gepa
+        from agent_braid import lightning_runner as runner
+        from agent_braid.lightning_algorithm import development_cases
+        from tests import lightning_fakes as fakes
+        if transport is None:   # APO asks for one critique, then one edit per branch
+            pending = (['be stronger'] if self.kind == 'apo' else []) + list(self.bodies)
+            transport = lambda _text: pending.pop(0) if pending else ''
+        channel = runner.OptimizerChannel('claude-code', transport=transport, fake=True)
+        cases = [c['id'] for c in development_cases()]
+        options = {'evaluator': evaluator or fakes.results(slice_vectors), 'optimizer': channel,
+                   'seed_vectors': slice_vectors('PASS:DEV-01,DEV-02,DEV-03', cases, 3), 'scorer': fakes.scorer,
+                   'selection': self.selection}
+        return apo.APO(**options) if self.kind == 'apo' else gepa.GEPA(**options, rng_seed=7)
+
+    def run(self, run_id='run'):
+        return self.algorithm().run(self.home, self.config, run_id=run_id)
+
+
+class OptimizerSelectionTests(unittest.TestCase):
+    def test_spec072_runs_are_unchanged_without_a_selection(self):
+        """Without ``selection`` neither optimizer reads the selection module: same summary keys and choices."""
+        for kind in ('gepa', 'apo'):
+            with self.subTest(kind=kind), mock.patch.object(sel, 'session_selection',
+                                                            side_effect=AssertionError('called')):
+                summary = OptimizerRuns(self, kind).run()
+                self.assertNotIn('selection', summary)
+                self.assertEqual(summary['bestSha256'], sel_sha('PASS:ALL\n'))
+
+    def test_the_selection_replays_with_the_run(self):
+        from agent_braid import lightning_algorithm as algorithm
+        for kind in ('gepa', 'apo'):
+            with self.subTest(kind=kind):
+                runs = OptimizerRuns(self, kind, selection=optimizer_selection())
+                summary = runs.run(run_id=kind)
+                def refuse(*_args):
+                    raise AssertionError('replay must not call the optimizer or the evaluator')
+                replayed = algorithm.replay(runs.home, kind, runs.algorithm(transport=refuse, evaluator=refuse),
+                                            runs.config)
+                self.assertEqual((replayed['selectionsMatch'], replayed['resultsMatch']), (True, True))
+                self.assertEqual(replayed['bestSha256'], summary['bestSha256'])
+
+    def test_generation_stops_at_the_od7_maximum(self):
+        for kind in ('gepa', 'apo'):
+            with self.subTest(kind=kind):
+                summary = OptimizerRuns(self, kind, selection=optimizer_selection(max_candidates=2)).run()
+                self.assertEqual(summary['selection']['candidates'], 2)
+                self.assertEqual(len(summary['selection']['journal']['challengers']), 2)
+
+    def test_refusals(self):
+        with self.assertRaises(sel.SelectionError) as caught:
+            OptimizerRuns(self, 'gepa', selection={**optimizer_selection(), 'challengers': 3}).algorithm()
+        self.assertEqual(caught.exception.code, 'optimizer-selection')
+        with self.assertRaises(stats.SizingError):          # checked before any rollout
+            OptimizerRuns(self, 'apo', selection=optimizer_selection(cap=50)).algorithm()
+        from agent_braid import lightning_runner as runner
+        runs = OptimizerRuns(self, 'gepa', selection=optimizer_selection(), hosts=('claude-code', 'opencode'))
+        with self.assertRaises(runner.RunnerError) as caught:
+            runs.run()
+        self.assertEqual(caught.exception.code, 'selection-hosts')
+
+    def test_a_budget_stop_inside_the_selection_selects_nothing(self):
+        """No fallback to the optimizer's own ranking: the run reports the refusal and returns no candidate."""
+        from agent_braid import lightning_config as config_mod
+        for kind in ('gepa', 'apo'):
+            with self.subTest(kind=kind):
+                runs = OptimizerRuns(self, kind, selection=optimizer_selection())
+                runs.config = config_mod.build({**{k: v for k, v in runs.config.items()
+                                                   if k in ('rollout', 'algorithm')},
+                                                'budget': {'maxRollouts': 40}})
+                summary = runs.run()
+                self.assertIsNone(summary['bestSha256'])
+                self.assertIn(summary['selection']['refused'], ('optimizer-run-stopped', 'run-stopped'))
+
+    def test_no_candidate_keeps_the_seed(self):
+        summary = OptimizerRuns(self, 'gepa', selection=optimizer_selection(), bodies=('',) * 3).run()
+        self.assertEqual(summary['selection'], {'selected': summary['seedSha256'], 'replaced': False,
+                                                'refused': None, 'candidates': 0})
+        self.assertEqual(summary['bestSha256'], summary['seedSha256'])
+
 
 if __name__ == '__main__':
     unittest.main()
