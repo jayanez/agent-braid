@@ -37,6 +37,8 @@ MAX_JOURNAL_LINE = 256 * 1024
 META = 'metadata.jsonl'  # SPEC-090 REQ-014: one metadata record per recorded attempt, joined to results by attemptId
 META_SCHEMA = 'braid-lightning-rollout-meta/v0.1'
 META_TEXT = ('hostCliVersion', 'model', 'serverModel', 'pluginVersion')  # each a string of at most 128 characters
+SESSIONS = 'sessions.jsonl'  # SPEC-090 REQ-013, REQ-037, REQ-040: the drift ledger of a gated run, one event per line
+SESSION_SCHEMA = 'braid-lightning-session/v0.1'
 _RUN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 
 
@@ -312,6 +314,22 @@ class RunStore:
     def read_meta(self) -> list[dict]:
         return self._read_lines(META, _meta_entry)
 
+    def append_session(self, entry: dict) -> None:
+        """Append one drift ledger event of this run (open, slot, close, spent or rebaseline); exact keys per event."""
+        try:
+            _session_entry(entry)
+        except (LightningSchemaError, TypeError, KeyError, ValueError) as exc:
+            raise StoreError(f'Invalid session entry: {exc}', 'store-shape') from exc
+        if entry['runId'] != self.run_id:
+            raise StoreError('A session entry names another run', 'store-shape')
+        raw = canonical_bytes(entry)
+        if len(raw) > MAX_LINE:
+            raise StoreError('Session entry is too large', 'store-shape')
+        self._append_line(SESSIONS, raw)
+
+    def read_sessions(self) -> list[dict]:
+        return self._read_lines(SESSIONS, _session_entry)
+
     def _append_line(self, name: str, raw: bytes) -> None:
         path = self.root / name
         with self._locked():
@@ -356,6 +374,92 @@ def _meta_entry(entry):
     for key in META_TEXT:
         if entry[key] is not None and not (isinstance(entry[key], str) and 0 < len(entry[key]) <= 128):
             raise KeyError(f'metadata {key}')
+    return entry
+
+
+def _text(value, limit: int = 128, optional: bool = False) -> None:
+    if value is None and optional:
+        return
+    if not isinstance(value, str) or not 0 < len(value) <= limit:
+        raise KeyError('session text')
+
+
+def _count_field(value, low: int = 0) -> None:
+    if type(value) is not int or value < low:
+        raise KeyError('session count')
+
+
+def _drift_value(value) -> None:
+    """An OD-19 A/A comparison: discordant counts, pair count, exact bounds on the difference, and the decision."""
+    if value is None:
+        return
+    if not isinstance(value, dict) or set(value) != {'b', 'c', 'pairs', 'lower', 'upper', 'excludesZero'}:
+        raise KeyError('session drift keys')
+    for key in ('b', 'c', 'pairs'):
+        _count_field(value[key])
+    for key in ('lower', 'upper'):
+        if type(value[key]) not in (int, float) or not -1 <= value[key] <= 1:
+            raise KeyError('session drift bound')
+    if type(value['excludesZero']) is not bool:
+        raise KeyError('session drift decision')
+
+
+def _slot_key(value) -> None:
+    """`arm|prompt|repetition|anchor`: ids without `|`, a positive repetition, anchor 0 (a slot), 1 or 2."""
+    if not isinstance(value, str) or len(value) > 256 or not re.fullmatch(r'[^|]+\|[^|]+\|[1-9][0-9]*\|[012]', value):
+        raise KeyError('session slot key')
+
+
+_SESSION_KEYS = {
+    'open': {'session', 'hostCliVersion', 'model', 'scheduleSha256'},
+    'slot': {'session', 'key', 'valid', 'serverModel'},
+    'close': {'session', 'stop', 'withinSession', 'betweenSessions', 'action'},
+    'spent': {'protocolSha256', 'task', 'reason'},
+    'rebaseline': {'hostCliVersion', 'model', 'twinRunId', 'anchors', 'aa'},
+}
+
+
+def _session_entry(entry):
+    if not isinstance(entry, dict):
+        raise TypeError('entry must be an object')
+    event = entry.get('event')
+    if event not in _SESSION_KEYS or set(entry) != {'schema', 'runId', 'event'} | _SESSION_KEYS[event] \
+            or entry['schema'] != SESSION_SCHEMA:
+        raise KeyError('session keys')
+    _run_id(entry['runId'])
+    if 'session' in entry:
+        _count_field(entry['session'], 1)
+    if event == 'open':
+        _digest(entry['scheduleSha256'], 'session.scheduleSha256')
+    if event in ('open', 'rebaseline'):
+        _text(entry['hostCliVersion'])
+        _text(entry['model'])
+    if event == 'slot':
+        _slot_key(entry['key'])
+        _text(entry['serverModel'], optional=True)
+        if type(entry['valid']) is not bool:
+            raise KeyError('session slot valid')
+    elif event == 'close':
+        _text(entry['stop'], 64, optional=True)
+        _drift_value(entry['withinSession'])
+        _drift_value(entry['betweenSessions'])
+        if entry['action'] not in (None, 'hold', 'invalidate'):
+            raise KeyError('session action')
+    elif event == 'spent':
+        _digest(entry['protocolSha256'], 'session.protocolSha256')
+        if not isinstance(entry['task'], str) or not re.fullmatch(r'T\d{3}', entry['task']) \
+                or entry['reason'] not in ('scored', 'invalidated'):
+            raise KeyError('session spent')
+    elif event == 'rebaseline':
+        _run_id(entry['twinRunId'])
+        anchors = entry['anchors']
+        if not isinstance(anchors, list) or not anchors or not all(
+                isinstance(a, list) and len(a) == 2 and _slot_key(a[0]) is None and a[0][-1] in '12'
+                and type(a[1]) is bool for a in anchors):
+            raise KeyError('session rebaseline anchors')
+        _drift_value(entry['aa'])
+        if entry['aa'] is None:
+            raise KeyError('session rebaseline comparison')
     return entry
 
 
