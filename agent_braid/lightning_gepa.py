@@ -7,9 +7,11 @@ of prompts on which a front member scores best, reflective mutation on a minibat
 minibatch score beats the parent's, then a full development evaluation. No GEPA or DSPy code is vendored. Until BL.4
 the reflection sees content-free reward vectors, `score_case` reasons, refusal codes and the parent text only.
 
-Under SPEC-090 (``selection`` given, REQ-019) the loop above only generates candidates, up to the OD-7 maximum; the
-candidate the run returns is chosen by the paired selection of `lightning_selection` (seed against every generated
-child), never by the minibatch acceptance or the front. Without ``selection`` the SPEC-072 behaviour is unchanged.
+Under SPEC-090 (``selection`` given, REQ-019, SC-024 as decided by the owner on 2026-11-29) a child is accepted
+when it survives the paired elimination of `lightning_selection` against its parent on the synchronized elimination
+slice, with no replacement test, instead of by minibatch acceptance; generation stops at the OD-7 maximum. The
+candidate the run returns comes from one paired selection at the end (seed against every accepted child), with its
+replacement test. Without ``selection`` the SPEC-072 behaviour is unchanged.
 """
 from __future__ import annotations
 
@@ -78,6 +80,13 @@ def check_selection_run(selection: dict | None, config: dict) -> None:
         raise runner_mod.RunnerError('A SPEC-090 selection scores one host', 'selection-hosts')
     if config['budget']['maxRollouts'] < selection['cap']:
         raise runner_mod.RunnerError('The run budget is below the selection cap', 'selection-budget')
+    if selection['max_candidates'] < 2:
+        raise runner_mod.RunnerError('An optimizer round compares at least two candidates (OD-7 maximum below 2)',
+                                     'selection-round-size')
+    rounds = config['algorithm']['rounds']
+    if config['budget']['maxRollouts'] < selection['cap'] + rounds * selection_mod.round_budget(selection):
+        raise runner_mod.RunnerError('The run budget cannot hold every round\'s elimination and the final selection',
+                                     'selection-budget')
 
 
 class GEPA(Algorithm):
@@ -134,7 +143,10 @@ class GEPA(Algorithm):
                     node['record'] = record
 
         seen = {seed_record.sha256}
-        generated: list[tuple[str, str]] = []   # every recorded child, the SPEC-090 challengers
+        generated: list[tuple[str, str]] = []   # every recorded child (the OD-7 count)
+        recorder = selection_mod.SelectionRecorder(session, resumable_stops=QUOTA_STOPS)
+        survivors_kept: list[tuple[str, str]] = []   # children that won their round: the final challengers
+        frozen = {'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template}'}
         stagnation.update(rank(score(self.seed_vectors)))
         for rnd in range(1, algo['rounds'] + 1):
             parent = select_parent(front, scores, cases, rng)
@@ -156,7 +168,19 @@ class GEPA(Algorithm):
                     break
                 seen.add(sha)
                 minibatch = score(child_vectors)
-                entry.update(child=sha, accepted=rank(minibatch) > rank(score(parent_vectors)))
+                if self.selection is None:
+                    accepted = rank(minibatch) > rank(score(parent_vectors))
+                else:   # the round's survivor comes from the paired elimination (SC-024)
+                    survivors = selection_mod.session_round(
+                        session, recorder, self.selection, [(parent, pool[parent]['body']), (sha, body)],
+                        seeds={'rngSeed': self.rng_seed, 'round': rnd}, frozen=frozen,
+                        blocking_stops=(*QUOTA_STOPS, 'replay-diverged'))
+                    if survivors is None:
+                        break
+                    accepted = survivors[0] == sha   # ranked first: a tie keeps the parent
+                    if accepted:
+                        survivors_kept.append((sha, body))
+                entry.update(child=sha, accepted=accepted)
                 record = {
                     'schema': CANDIDATE_SCHEMA, 'sha256': sha, 'parentSha256': parent, 'originPath': ORIGIN_PATH,
                     'frontMatterSha256': front_sha, 'algorithm': 'gepa', 'round': rnd, 'optimizerCalls': [call_id],
@@ -189,12 +213,10 @@ class GEPA(Algorithm):
             full = score(pool[best]['full'])
         else:
             chosen = selection_mod.session_selection(
-                session, self.selection, (seed_record.sha256, seed_body), generated,
-                seeds={'rngSeed': self.rng_seed}, blocking_stops=(*QUOTA_STOPS, 'replay-diverged'),
-                resumable_stops=QUOTA_STOPS,
-                frozen={'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template}'})
+                session, recorder, self.selection, (seed_record.sha256, seed_body), survivors_kept,
+                seeds={'rngSeed': self.rng_seed}, blocking_stops=(*QUOTA_STOPS, 'replay-diverged'), frozen=frozen)
             best, full, extra = chosen['selected'], None, {'selection': chosen}
-        if selection_mod.replay_left_entries(session, selecting=self.selection is not None):
+        if selection_mod.replay_left_entries(session, recorder):
             session.stop = 'replay-diverged'   # the replay took other choices than the run (unused journal entries)
         return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256, 'bestSha256': best,
                 'bestFull': full, 'seedFull': score(self.seed_vectors),
