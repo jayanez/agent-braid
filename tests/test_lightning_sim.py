@@ -530,6 +530,7 @@ class GateAAssessmentTests(unittest.TestCase):
         self.assertTrue(low_coverage['fallbackRequired'])
         self.assertTrue(sim.assess_clustered(rejections=None, covered=9300, **kw)['fallbackRequired'])
         self.assertFalse(sim.assess_clustered(rejections=None, covered=9500, **kw)['fallbackRequired'])
+        self.assertTrue(sim.assess_clustered(rejections=700, covered=9500, **kw)['fallbackRequired'])
         bad = sim.assess_clustered(rejections=700, covered=9300, **kw)
         self.assertFalse(bad['withinTolerance'])
         self.assertTrue(bad['fallbackRequired'])
