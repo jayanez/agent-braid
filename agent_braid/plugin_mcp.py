@@ -472,14 +472,65 @@ def tool_listing(router, types):
     return list(definitions.values())
 
 
+INSTRUCTIONS = ('First read plugin-status/workspaces. Run the packaged setup skill when setup is required. Every '
+                'delegated tool requires an explicit registered workspaceId. Never infer roots or grant authority. '
+                'Registry changes require reconnecting.')
+# An experiment build may carry SURFACE_OVERRIDES_NAME in its plugin root: `_meta` for named tools and a sentence
+# appended to the server instructions. Shipped builds carry none, so the served tools and instructions keep their bytes.
+SURFACE_OVERRIDES_NAME = 'surface-overrides.json'
+SURFACE_OVERRIDES_SCHEMA = 'agent-braid-plugin-surface-overrides/v1'
+_SURFACE_OVERRIDES_MAX_BYTES = 64 * 1024
+_SURFACE_SUFFIX_MAX_CHARS = 2048
+
+
+def _surface_overrides(plugin_root):
+    """(tool `_meta` by tool name, instruction suffix) of an experiment build, or None; an invalid file refuses."""
+    if plugin_root is None:
+        return None
+    path = Path(plugin_root) / SURFACE_OVERRIDES_NAME
+    if not os.path.lexists(path):
+        return None
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError('Surface overrides are not a regular file')
+        payload = stream.read(_SURFACE_OVERRIDES_MAX_BYTES + 1)
+    if len(payload) > _SURFACE_OVERRIDES_MAX_BYTES:
+        raise ValueError('Surface overrides exceed their size limit')
+    try:
+        value = json.loads(payload)
+    except RecursionError as exc:
+        raise ValueError('Surface overrides nest too deeply') from exc
+    if (not isinstance(value, dict) or set(value) != {'schema', 'toolMeta', 'instructionsSuffix'}
+            or value['schema'] != SURFACE_OVERRIDES_SCHEMA):
+        raise ValueError('Unknown surface overrides')
+    meta, suffix = value['toolMeta'], value['instructionsSuffix']
+    if (not isinstance(meta, dict) or not all(isinstance(name, str) and isinstance(item, dict) and item
+                                              and all(isinstance(key, str) for key in item)
+                                              for name, item in meta.items())
+            or not isinstance(suffix, str) or len(suffix) > _SURFACE_SUFFIX_MAX_CHARS or not (meta or suffix)):
+        raise ValueError('Invalid surface overrides')
+    return meta, suffix
+
+
+def _with_tool_meta(tools, meta):
+    for tool in tools:
+        if tool.name in meta:
+            tool.meta = copy.deepcopy(meta[tool.name])
+    return tools
+
+
 def create_server(router):
     if version('mcp') != '2.3.0':
         raise RuntimeError('Plugin requires the bundled mcp==2.3.0 SDK')
     from mcp.server import Server
     import mcp.types as types
 
+    overrides = _surface_overrides(getattr(router, 'plugin_root', None))
+
     async def list_tools(_ctx, _params):
-        return types.ListToolsResult(tools=tool_listing(router, types))
+        tools = tool_listing(router, types)
+        return types.ListToolsResult(tools=tools if overrides is None else _with_tool_meta(tools, overrides[0]))
 
     async def call_tool(_ctx, params):
         event = threading.Event()
@@ -518,7 +569,7 @@ def create_server(router):
         return types.ReadResourceResult(contents=[types.TextResourceContents(uri=str(params.uri), mimeType=mime, text=value)])
 
     return Server('agent-braid-plugin', version=__version__,
-        instructions='First read plugin-status/workspaces. Run the packaged setup skill when setup is required. Every delegated tool requires an explicit registered workspaceId. Never infer roots or grant authority. Registry changes require reconnecting.',
+        instructions=INSTRUCTIONS if overrides is None or not overrides[1] else f'{INSTRUCTIONS} {overrides[1]}',
         on_list_tools=list_tools, on_call_tool=call_tool,
         on_list_resources=list_resources, on_read_resource=read_resource,
         on_list_resource_templates=list_resource_templates)
