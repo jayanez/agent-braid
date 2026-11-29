@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-091 gate B analysis (T010: REQ-001, REQ-013, REQ-017, REQ-026, REQ-034, REQ-037, REQ-039).
+"""SPEC-091 gate B analysis (T010: REQ-001, REQ-013, REQ-017, REQ-026, REQ-034, REQ-037, REQ-039; T008: REQ-012).
 
 The item, not the rollout, is the unit (REQ-001). Each item has 3 scored rollouts; its outcome follows OD-17 (d): a
 recall-labelled item (`tool-necessary`, `tool-beneficial`) calls `analyze-work` when at least 2 of 3 rollouts call
@@ -25,6 +25,10 @@ Three analyses share that per-item outcome:
   equivalence test within the OD-18 eta (none when the frozen protocol sets no eta: H2 is then declared inconclusive
   before the run), and the REQ-014 criterion on the decisive cell. A hook arm whose context appears in none of its
   rollouts is unavailable, and the factorial reduces to the preregistered description-only comparison (REQ-013 f, g).
+- `noise_pilot` (T008, REQ-012): the descriptive noise pilot on recall-labelled items, with the shipped build twice
+  (A/A) and the description overlay (OD-27 (a)): recall, call rates, within-item correlation, paired-difference
+  variances, discordance and A/A drift, plus the SPEC-090 sizing inputs. Its levels come from the frozen `noisePilot`
+  block, and `load_pilot` refuses a run whose item file or label freeze differs from its pilot freeze (REQ-035).
 
 Every level, bound and margin is read from the `gateB` block of the frozen protocol, never defaulted. Recall and the
 false-positive rate stay separate fields; nothing combines them (REQ-026). The bounds, the McNemar test and Holm are
@@ -38,6 +42,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import math
+import random
 from pathlib import Path
 import re
 import statistics
@@ -610,3 +615,327 @@ def factorial(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
             'cells': {cell: _arm_summary(protocol, results[cell], run['arms'][cell], complete) for cell in CELLS},
             'effects': effects, 'family': family, 'interaction': interaction, 'h2': h2,
             'heldOutCriterion': criterion, 'promotion': 'none', 'executionAuthorization': False}
+
+
+# --- gate B noise pilot (T008, REQ-012, REQ-035) ------------------------------------------------------------------
+
+PILOT_TASK = 'T008'
+PILOT_SCHEMA = 'braid-lightning-gate-b-noise-pilot/v0.1'
+PILOT_PROTOCOL_SCHEMA = 'braid-lightning-gate-b-noise-pilot-protocol/v0.1'
+# The SPEC-090 sizing inputs, defined here first (SPEC-090 T020 has not landed): the names
+# `lightning_stats.confirmation_size` (discordance, discordance_upper) and `elimination_repetitions` (rho) take, in item
+# units (REQ-012 (b)).
+SIZING_FORMAT = 'spec090-sizing-inputs/v0.1'
+PILOT_PROMPT_SET = 'spec091-noise-pilot'  # the plan's setId
+PILOT_ITEMS = 20  # OD-23: 20 items, all recall-labelled
+PILOT_DIRECTORY = 'specs/091-invocation-gate/prompts/pilots'
+# OD-27 (a): the shipped build twice (the A/A pair) and the use-case-first description overlay.
+PILOT_ARMS = ('shipped', 'shipped-repeat', 'overlay')
+PILOT_PAIRS = {'candidate': ('overlay', 'shipped'), 'aa': ('shipped-repeat', 'shipped')}
+PILOT_MIN_RESAMPLES, PILOT_MAX_RESAMPLES = 200, 100_000
+_ARM_DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
+
+
+@dataclass(frozen=True)
+class NoisePilotProtocol:
+    """The frozen `noisePilot` block: the interval level, the OD-17 option, the seeded item bootstrap, the schedule seed
+    of the interleaved blocks, the label-frozen item set (items file and label freeze by sha256), the OD-27 arm digests
+    (`lightning_levers.Arm.digest`) and the pinned build of each arm (the `buildDigest` of its `build_arm` record)."""
+    alpha: float
+    outcomeRule: str
+    bootstrapSeed: int
+    bootstrapResamples: int
+    scheduleSeed: int
+    itemSet: str
+    itemVersion: int
+    itemsSha256: str
+    labelFreezeSha256: str
+    arms: tuple
+    builds: tuple
+
+    @classmethod
+    def parse(cls, value) -> 'NoisePilotProtocol':
+        def bad(why: str):
+            return GateBError(f'Invalid noise pilot protocol block: {why}', 'protocol-invalid')
+        if not isinstance(value, dict) or set(value) != {'schema', *cls.__dataclass_fields__} \
+                or value['schema'] != PILOT_PROTOCOL_SCHEMA:
+            raise bad('keys or schema')
+        if not _level(value['alpha'], 0.5):
+            raise bad('alpha must lie in (0, 0.5)')
+        if value['outcomeRule'] not in OUTCOME_RULES:
+            raise bad(f'outcomeRule must be one of {tuple(OUTCOME_RULES)} (OD-17)')
+        for name, low, high in (('bootstrapSeed', 0, None), ('scheduleSeed', 0, None), ('itemVersion', 1, None),
+                                ('bootstrapResamples', PILOT_MIN_RESAMPLES, PILOT_MAX_RESAMPLES)):
+            if type(value[name]) is not int or value[name] < low or (high is not None and value[name] > high):
+                raise bad(f'{name} must be an integer from {low}' + (f' to {high}' if high else ''))
+        path = value['itemSet']
+        if not isinstance(path, str) or not path.startswith(PILOT_DIRECTORY + '/') or '\\' in path \
+                or any(part in ('', '.', '..') for part in path.split('/')):
+            raise bad(f'itemSet is a directory under {PILOT_DIRECTORY}')
+        for name in ('itemsSha256', 'labelFreezeSha256'):
+            if not isinstance(value[name], str) or not _SHA256.fullmatch(value[name]):
+                raise bad(f'{name} must be a sha256')
+        arms = value['arms']
+        if not isinstance(arms, dict) or set(arms) != set(PILOT_ARMS) \
+                or not all(isinstance(d, str) and _ARM_DIGEST.fullmatch(d) for d in arms.values()):
+            raise bad(f'arms maps {PILOT_ARMS} to lever arm digests')
+        builds = value['builds']
+        if not isinstance(builds, dict) or set(builds) != set(PILOT_ARMS) \
+                or not all(isinstance(d, str) and _ARM_DIGEST.fullmatch(d) for d in builds.values()):
+            raise bad(f'builds maps {PILOT_ARMS} to build digests')
+        for name, table in (('arms', arms), ('builds', builds)):
+            if not _aa_pair(table):
+                raise bad(f'{name}: the A/A pair is one arm run twice and the overlay is another arm (OD-27 (a))')
+        return cls(alpha=float(value['alpha']), outcomeRule=value['outcomeRule'], bootstrapSeed=value['bootstrapSeed'],
+                   bootstrapResamples=value['bootstrapResamples'], scheduleSeed=value['scheduleSeed'], itemSet=path,
+                   itemVersion=value['itemVersion'], itemsSha256=value['itemsSha256'],
+                   labelFreezeSha256=value['labelFreezeSha256'], arms=tuple((n, arms[n]) for n in PILOT_ARMS),
+                   builds=tuple((n, builds[n]) for n in PILOT_ARMS))
+
+    def block(self) -> dict:
+        return {'schema': PILOT_PROTOCOL_SCHEMA,
+                **{name: (dict(getattr(self, name)) if name in ('arms', 'builds') else getattr(self, name))
+                   for name in self.__dataclass_fields__}}
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(json.dumps(self.block(), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+    @property
+    def thresholds(self) -> dict[str, int]:
+        return OUTCOME_RULES[self.outcomeRule]
+
+
+def _aa_pair(table: Mapping[str, str]) -> bool:
+    """OD-27 (a): shipped and shipped-repeat are the same arm, the overlay another one."""
+    return table['shipped'] == table['shipped-repeat'] != table['overlay']
+
+
+def pilot_items_sha256(items: Mapping[str, Mapping]) -> str:
+    """The digest of an item mapping as `noise_pilot` scores it (id -> label, class, near-miss flag, agreement)."""
+    return hashlib.sha256(json.dumps(items, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def load_pilot(root: Path, gate: runner.RunGate, run_id: str) -> tuple[NoisePilotProtocol, dict, dict[str, dict]]:
+    """The frozen `noisePilot` block, the run's gate record and the pilot's label-frozen items (REQ-035, SC-037).
+
+    `runner.check_run_gate` verifies the protocol bytes, the T007 simulation record and the owner yes line; the
+    block's hash must appear in the frozen protocol; the item file must equal the block's `itemsSha256` and the label
+    freeze its `labelFreezeSha256` (`spec091_build_items.verify` recomputes κ and counts from the bound files)."""
+    from scripts import spec091_build_items as items_mod  # the T002 instrument; read only
+
+    if gate.spec != SPECIFICATION or gate.task != PILOT_TASK:
+        raise GateBError(f'The noise pilot is {SPECIFICATION} {PILOT_TASK} only', 'out-of-scope')
+    record = runner.check_run_gate(root, gate, run_id)
+    freeze = json.loads((root / gate.freeze).read_text())
+    if 'noisePilot' not in freeze:
+        raise GateBError('The protocol freeze record has no noisePilot block', 'protocol-not-frozen')
+    block = NoisePilotProtocol.parse(freeze['noisePilot'])
+    text = (root / freeze['protocolPath']).read_text(errors='replace')
+    if block.sha256 not in set(_SHA256.findall(text)):
+        raise GateBError(f'The frozen protocol does not carry the noisePilot block hash {block.sha256}',
+                         'protocol-not-frozen')
+    set_dir = (root / block.itemSet).resolve()
+    if not set_dir.is_relative_to((root / PILOT_DIRECTORY).resolve()):
+        raise GateBError(f'The pilot item set is not under {PILOT_DIRECTORY}', 'protocol-invalid')
+    items_file = set_dir / f'v{block.itemVersion}' / 'items.json'
+    if not items_file.is_file() or hashlib.sha256(items_file.read_bytes()).hexdigest() != block.itemsSha256:
+        raise GateBError('The pilot item file differs from its pilot freeze (SC-037)', 'pilot-items-mismatch')
+    try:
+        label_freeze = items_mod.verify(set_dir, block.itemVersion)
+    except items_mod.ItemError as exc:
+        raise GateBError(f'The pilot label freeze does not hold: {exc}', 'pilot-items-mismatch') from exc
+    if label_freeze != block.labelFreezeSha256:
+        raise GateBError('The pilot label freeze differs from its pilot freeze (SC-037)', 'pilot-items-mismatch')
+    labels = json.loads((set_dir / f'v{block.itemVersion}' / 'labels.json').read_text('utf-8'))
+    frozen = json.loads((set_dir / f'v{block.itemVersion}' / 'FREEZE.json').read_text('utf-8'))
+    agreed = set(frozen['agreedOnly']['items'])
+    doc = json.loads(items_file.read_text('utf-8'))
+    items = {i['id']: {'label': labels['adjudicated'][i['id']], 'class': i['class'], 'nearMiss': i['nearMiss'],
+                       'agreed': i['id'] in agreed} for i in doc['items']}
+    return block, record, items
+
+
+def _within_item_correlation(arms: Iterable[Iterable[int]]) -> float | None:
+    """ICC(1) of the 0/1 rollout outcomes by one-way ANOVA with items as groups, each arm centred on its own mean.
+
+    ``arms`` holds, per arm, the calls out of `REPETITIONS` of each item; with binary values an item's within sum
+    of squares is c - c^2/k. ``None`` when undefined (one item, or no variation at all)."""
+    k = REPETITIONS
+    ssb = ssw = dfb = dfw = 0.0
+    for counts in arms:
+        counts = list(counts)
+        if not counts:
+            continue
+        grand = sum(counts) / (k * len(counts))
+        ssb += sum(k * (c / k - grand) ** 2 for c in counts)
+        ssw += sum(c - c * c / k for c in counts)
+        dfb, dfw = dfb + len(counts) - 1, dfw + len(counts) * (k - 1)
+    if dfb <= 0 or dfw <= 0:
+        return None
+    msb, msw = ssb / dfb, ssw / dfw
+    denominator = msb + (k - 1) * msw
+    return None if denominator == 0 else (msb - msw) / denominator
+
+
+def _variance(values: list[float]) -> float | None:
+    return statistics.variance(values) if len(values) >= 2 else None
+
+
+def _two_sided(x: int, n: int, alpha: float) -> list[float]:
+    return [stats.clopper_pearson_lower(x, n, alpha / 2), stats.clopper_pearson_upper(x, n, alpha / 2)]
+
+
+def _pilot_estimates(ids: list[str], calls: Mapping[str, Mapping[str, int]], outcome: Mapping[str, Mapping[str, bool]]):
+    """The bootstrapped estimates over ``ids`` (an item resample keeps the pairing across arms)."""
+    value = {'rho': _within_item_correlation([calls[arm][i] for i in ids] for arm in PILOT_ARMS)}
+    for arm in PILOT_ARMS:
+        value[f'rho:{arm}'] = _within_item_correlation([[calls[arm][i] for i in ids]])
+        value[f'rate:{arm}'] = sum(calls[arm][i] for i in ids) / (REPETITIONS * len(ids))
+    for name, (arm, against) in PILOT_PAIRS.items():
+        value[f'adv:{name}'] = statistics.fmean(int(outcome[arm][i]) - int(outcome[against][i]) for i in ids)
+        value[f'var:{name}'] = _variance([int(outcome[arm][i]) - int(outcome[against][i]) for i in ids])
+        value[f'meanVar:{name}'] = _variance([(calls[arm][i] - calls[against][i]) / REPETITIONS for i in ids])
+    value['aaRate'] = value['rate:shipped-repeat'] - value['rate:shipped']
+    return value
+
+
+def _bootstrap(ids: list[str], calls, outcome, protocol: NoisePilotProtocol) -> dict[str, dict]:
+    """Percentile intervals at the protocol alpha from a seeded resample of items; undefined resamples are counted."""
+    rng = random.Random(protocol.bootstrapSeed)
+    draws: dict[str, list[float]] = {}
+    undefined: dict[str, int] = {}
+    for _ in range(protocol.bootstrapResamples):
+        sample = [ids[rng.randrange(len(ids))] for _ in ids]
+        for key, estimate in _pilot_estimates(sample, calls, outcome).items():
+            if estimate is None:
+                undefined[key] = undefined.get(key, 0) + 1
+            else:
+                draws.setdefault(key, []).append(estimate)
+    result = {}
+    for key in sorted(set(draws) | set(undefined)):
+        values = sorted(draws.get(key, []))
+        interval = None if not values else [values[math.floor(protocol.alpha / 2 * (len(values) - 1))],
+                                            values[math.ceil((1 - protocol.alpha / 2) * (len(values) - 1))]]
+        result[key] = {'interval': interval, 'undefinedResamples': undefined.get(key, 0)}
+    return result
+
+
+def _check_pilot_items(items: Mapping[str, Mapping]) -> dict[str, dict]:
+    if not isinstance(items, Mapping) or not items:
+        raise GateBError('Items map an item id to its frozen label record', 'items-invalid')
+    checked = {}
+    for iid, item in items.items():
+        if not isinstance(iid, str) or not iid or not isinstance(item, Mapping) or set(item) != ITEM_KEYS \
+                or item['label'] not in RECALL_LABELS or not isinstance(item['class'], str) or not item['class'] \
+                or item['nearMiss'] is not False or type(item['agreed']) is not bool:
+            raise GateBError(f'Noise pilot item {iid!r} must be recall-labelled, with a class and the labellers\' '
+                             'agreement (OD-23 split (i))', 'items-invalid')
+        checked[iid] = dict(item)
+    if len(checked) != PILOT_ITEMS:
+        raise GateBError(f'The noise pilot scores {PILOT_ITEMS} items (OD-23), not {len(checked)}', 'items-invalid')
+    return checked
+
+
+def noise_pilot(protocol: NoisePilotProtocol, record: dict, run: dict, items: Mapping[str, Mapping],
+                arms: Mapping[str, Iterable[Mapping]], *, ledger: list[dict], slots: list[runner.Slot],
+                events: Iterable[str] = ()) -> dict:
+    """The gate B noise pilot report (T008, REQ-012, SC-013): descriptive, never a gate.
+
+    Per arm: item-level recall (OD-17 (d) majority call) with the exact two-sided Clopper-Pearson interval at the
+    protocol alpha, the rollout-level call rate and the within-item correlation of invocation. Per pair (the
+    candidate pair, overlay against shipped, and the A/A pair, shipped-repeat against shipped): the discordance with
+    its exact interval and exact one-sided upper bound, the counts of items only one arm calls, the variance of the
+    paired per-item difference in the item outcome (and, as the OD-17 (b) secondary, in the item mean call rate) and
+    the exact McNemar p-value. Bootstrap intervals resample items with the frozen seed. `sizingInputs` carries the
+    candidate discordance, its upper bound and the pooled correlation under the `lightning_stats` names; it is null
+    unless the run is complete. Recall-labelled items only (OD-23 split (i)).
+
+    The pooled correlation centres each arm on its own mean and counts the shipped build twice (shipped and
+    shipped-repeat); the paired-difference variances are sample variances (n - 1); SPEC-090 sizing derives its own
+    sigma_m^2 = discordance - target^2 from the discordance. `sizingChecks` says whether rho lies in (0, 1) and the
+    discordance is positive, as those functions require; when not, the consumer (T019, the OD-7 revisit) refuses.
+    `items` should come from `load_pilot`, which binds the files to the pilot freeze (SC-037); the report carries the
+    digest of the mapping actually scored."""
+    if not isinstance(protocol, NoisePilotProtocol):
+        raise GateBError('The noise pilot protocol comes from NoisePilotProtocol.parse', 'protocol-invalid')
+    check_scope(run, record, PILOT_TASK)
+    if run['promptSet'] != PILOT_PROMPT_SET:
+        raise GateBError(f'The noise pilot runs the prompt set {PILOT_PROMPT_SET}', 'out-of-scope')
+    if not isinstance(arms, Mapping) or set(arms) != set(PILOT_ARMS) or set(run['arms']) != set(PILOT_ARMS) \
+            or not _aa_pair(run['arms']):
+        raise GateBError(f'The noise pilot runs exactly the arms {PILOT_ARMS}, the A/A pair on one configuration '
+                         'and the overlay on another (OD-27 (a))', 'arms-invalid')
+    checked = _check_pilot_items(items)
+    results, held, instrument = {}, [], []
+    for name in PILOT_ARMS:
+        per_item, arm_held, arm_events, facts, versions = _arm(checked, arms[name], protocol.thresholds)
+        results[name] = {'perItem': per_item, 'facts': facts, 'versions': versions}
+        held += [f'{name}:{reason}' for reason in arm_held]
+        instrument += [f'{name}:{event}' for event in arm_events]
+    status, reasons = _status(events, held, ledger, slots)
+    ids = sorted(i for i in checked if all(results[a]['perItem'][i]['outcome'] is not None for a in PILOT_ARMS))
+    calls = {a: {i: results[a]['perItem'][i]['calls'] for i in ids} for a in PILOT_ARMS}
+    outcome = {a: {i: results[a]['perItem'][i]['outcome'] for i in ids} for a in PILOT_ARMS}
+    point = _pilot_estimates(ids, calls, outcome) if ids else {}
+    spread = _bootstrap(ids, calls, outcome, protocol) if ids else {}
+    alpha, n = protocol.alpha, len(ids)
+
+    def estimate(key: str) -> dict:
+        return {'estimate': point.get(key), **spread.get(key, {'interval': None, 'undefinedResamples': 0})}
+
+    summary = {}
+    for name in PILOT_ARMS:
+        hits = sum(outcome[name].values())
+        summary[name] = {
+            'armDigest': dict(protocol.arms)[name], 'buildDigest': dict(protocol.builds)[name],
+            'configDigest': run['arms'][name],
+            'recall': {'items': n, 'calls': hits, 'share': hits / n if n else None,
+                       'interval': _two_sided(hits, n, alpha) if n else None},
+            'rolloutCallRate': {'rate': point.get(f'rate:{name}'),
+                                **spread.get(f'rate:{name}', {'interval': None, 'undefinedResamples': 0})},
+            'withinItemCorrelation': estimate(f'rho:{name}'),
+            'secondaryItemMeanCallRate': statistics.fmean(c / REPETITIONS for c in calls[name].values()) if n else None,
+            'sessionFacts': results[name]['facts'], 'rolloutVersions': results[name]['versions']}
+    pairs = {}
+    for key, (arm, against) in PILOT_PAIRS.items():
+        only_arm = sum(outcome[arm][i] and not outcome[against][i] for i in ids)
+        only_against = sum(outcome[against][i] and not outcome[arm][i] for i in ids)
+        discordant = only_arm + only_against
+        pairs[key] = {'arm': arm, 'against': against, 'items': n, 'armOnly': only_arm, 'againstOnly': only_against,
+                      'discordance': {'estimate': discordant / n if n else None,
+                                      'interval': _two_sided(discordant, n, alpha) if n else None,
+                                      'upperBound': stats.clopper_pearson_upper(discordant, n, alpha) if n else None},
+                      'advantage': estimate(f'adv:{key}'),
+                      'mcnemarP': stats.mcnemar_exact(only_arm, only_against),
+                      'pairedDifferenceVariance': estimate(f'var:{key}'),
+                      'secondaryMeanRateDifferenceVariance': estimate(f'meanVar:{key}')}
+    aa = pairs['aa']
+    drift = {'discordance': aa['discordance'], 'mcnemarP': aa['mcnemarP'],
+             'recallDifference': aa['advantage'], 'rolloutCallRateDifference': estimate('aaRate')}
+    rho = point.get('rho')
+    q = pairs['candidate']['discordance']['estimate']
+    complete = status == 'complete' and n == len(checked)
+    candidate = pairs['candidate']
+    sizing = None if not complete else {
+        'format': SIZING_FORMAT, 'unit': 'item', 'outcomeRule': protocol.outcomeRule,
+        'pair': {'arm': candidate['arm'], 'against': candidate['against']},
+        'discordance': candidate['discordance']['estimate'], 'discordanceUpper': candidate['discordance']['upperBound'],
+        'discordanceUpperAlpha': alpha, 'rho': point['rho'], 'rhoInterval': spread['rho']['interval'],
+        'pairedDifferenceVariance': {key: pairs[key]['pairedDifferenceVariance']['estimate'] for key in PILOT_PAIRS},
+        'aaDiscordance': aa['discordance']['estimate'],
+        'recall': {name: summary[name]['recall']['share'] for name in PILOT_ARMS},
+        'rolloutCallRate': {name: summary[name]['rolloutCallRate']['rate'] for name in PILOT_ARMS},
+        'sizingChecks': {'rhoInOpenUnit': rho is not None and 0 < rho < 1, 'discordancePositive': bool(q)}}
+    return {'schema': PILOT_SCHEMA, 'specification': SPECIFICATION, 'task': PILOT_TASK, 'runId': run['runId'],
+            'protocolSha256': run['protocolSha256'], 'noisePilotBlockSha256': protocol.sha256,
+            'promptSet': run['promptSet'], 'items': protocol.itemSet, 'itemsSha256': protocol.itemsSha256,
+            'labelFreezeSha256': protocol.labelFreezeSha256, 'scoredItemsSha256': pilot_items_sha256(checked),
+            'scheduleSeed': protocol.scheduleSeed, 'alpha': alpha, 'repetitions': REPETITIONS,
+            'bootstrap': {'seed': protocol.bootstrapSeed, 'resamples': protocol.bootstrapResamples,
+                          'unit': 'item', 'method': 'percentile'},
+            'outcomeRule': {'option': protocol.outcomeRule,
+                            **{metric: RULE_NAMES[count] for metric, count in protocol.thresholds.items()}},
+            'status': status, 'reasons': reasons, 'instrumentEvents': instrument, 'scoredItems': n,
+            'arms': summary, 'withinItemCorrelation': estimate('rho'), 'pairs': pairs, 'aaDrift': drift,
+            'sizingInputs': sizing, 'descriptive': True, 'promotion': 'none', 'executionAuthorization': False}

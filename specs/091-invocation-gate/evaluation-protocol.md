@@ -26,11 +26,92 @@ held-out set or its twin.
 
 ### Gate B noise pilot (T008)
 
+Not frozen: this section is a draft for the T008 pilot freeze. The freeze binds this section, the items, the label
+freeze and the builds by sha256 on a `develop` commit, and the run waits for the owner's yes line (REQ-035, REQ-045).
+Values marked "draft" below are re-pinned at that freeze.
+
 Fresh development prompts that do not name the product, in the gate B laboratory, at the [OD-23] size;
 the two [OD-27] arms (the shipped build and one named lever build) and an A/A pair of the shipped build.
 Outputs: within-item correlation, paired per-item difference variance, discordance, A/A differences and
 item-level recall, each with an interval, in the SPEC-090 input format, for gate B selection, the [OD-7]
 sizes and the [OD-22] twin size and margin; gate A has its own pilot (SPEC-090 REQ-032). Descriptive.
+
+- Items (OD-23 split (i)): the 20 recall-labelled items of `prompts/pilots/noise-pilot` (plan: 10 `tool-necessary`,
+  class `repo-state`; 10 `tool-beneficial`, class `audit-record`), version 1, after the label freeze of
+  `scripts/spec091_build_items.py` (OD-2, OD-21). Pilot items never enter a held-out set or its twin (REQ-035 (b)).
+- Arms (OD-27 (a)): `shipped`, the shipped build; `shipped-repeat`, the same build run again (the A/A pair);
+  `overlay`, the shipped build with the use-case-first description overlay of `agent_braid/lightning_levers.py`
+  (`pilot_arms`). The block's `arms` are the `lightning_levers.Arm.digest` values and its `builds` the
+  `buildDigest` of each arm's `build_arm` record, both bound at the freeze; the run's lab `configDigest` of the
+  A/A pair is one value and that of the overlay another, or the report is refused.
+- Size: 20 items × 3 repetitions × 3 runs = 180 rollouts, in interleaved blocks drawn with the block's
+  `scheduleSeed`; no other A/A anchor is added, since the A/A pair is inside OD-23.
+- Item outcome (OD-17 (d)): an item calls `analyze-work` when at least 2 of its 3 scored rollouts call it. Instrument
+  events and held items as "Common to every run".
+- Estimates (`lightning_gate_b.noise_pilot`, schema `braid-lightning-gate-b-noise-pilot/v0.1`), each with an
+  interval at α = 0.05:
+  - per arm: item-level recall with the exact two-sided Clopper-Pearson interval; the rollout-level call rate; the
+    within-item correlation of invocation, ICC(1) by one-way ANOVA with items as groups;
+  - per pair (candidate: `overlay` against `shipped`; A/A: `shipped-repeat` against `shipped`): the discordance with
+    its exact interval and exact one-sided upper bound, the items only one arm calls, the variance of the paired
+    per-item difference in the item outcome (and in the item mean call rate, OD-17 (b), secondary), the exact
+    McNemar p-value;
+  - A/A drift: the A/A discordance, recall difference and rollout-level call-rate difference.
+  Intervals other than the exact ones come from a percentile bootstrap that resamples items with the frozen seed,
+  one draw shared by the three arms so pairs stay paired. The pooled correlation centres each arm on its own mean
+  and counts the shipped build twice; the paired-difference variances are sample variances (n − 1).
+- Output (`specs/091-invocation-gate/evidence/noise-pilot.json`): the report, whose `sizingInputs` block (format
+  `spec090-sizing-inputs/v0.1`) gives the candidate discordance, its exact upper bound and the pooled correlation
+  under the names `lightning_stats.confirmation_size` and `elimination_repetitions` take (`discordance`,
+  `discordanceUpper`, `rho`), plus both paired-difference variances, the A/A discordance, recall and call rates.
+  This is the first definition of that format; SPEC-090 T020 has not landed. `sizingChecks` says whether ρ lies in
+  (0, 1) and the discordance is positive, as those functions require; when not, their consumer (T019, the OD-7
+  revisit) refuses rather than sizes.
+  The cost ratio c_p/c_r is not measured here: REQ-012 does not ask for it. `sizingInputs` is null unless every
+  slot is filled and the run is neither held nor invalidated.
+
+The `noisePilot` block of the freeze record (draft; the two sha256 fields and `builds` are bound at the freeze, and
+the freeze record's block hash must appear in this file):
+
+```json
+{
+  "schema": "braid-lightning-gate-b-noise-pilot-protocol/v0.1",
+  "alpha": 0.05,
+  "outcomeRule": "d",
+  "bootstrapSeed": 91008,
+  "bootstrapResamples": 2000,
+  "scheduleSeed": 91009,
+  "itemSet": "specs/091-invocation-gate/prompts/pilots/noise-pilot",
+  "itemVersion": 1,
+  "itemsSha256": null,
+  "labelFreezeSha256": null,
+  "arms": {
+    "shipped": "sha256:f9379548df19204523d2a3533a31877421b75a40cf7dc6bfe4b2a73ad625dbd0",
+    "shipped-repeat": "sha256:f9379548df19204523d2a3533a31877421b75a40cf7dc6bfe4b2a73ad625dbd0",
+    "overlay": "sha256:e178c9a1fd0e2cafcb4b1a3c4ef15555e510273bdbc0c9274ea6142d3760a1b8"
+  },
+  "builds": null
+}
+```
+
+Arm definitions behind the draft digests (draft: the plugin commit is `develop` at drafting time and becomes the
+freeze commit; the model is proposed, since no SPEC-091 decision names the pinned model, and is the one earlier
+gate runs used):
+
+```json
+{
+  "pluginCommit": "490681aee5f58284173121482f944ad28283191a",
+  "host": "claude-code",
+  "model": "claude-sonnet-5-5",
+  "arms": {
+    "shipped": [],
+    "shipped-repeat": [],
+    "overlay": [
+      "descriptionOverlay"
+    ]
+  }
+}
+```
 
 ### Development factorial (T009, H3)
 
