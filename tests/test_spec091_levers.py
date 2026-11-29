@@ -71,9 +71,12 @@ def make_build(parent: Path) -> Path:
     skill.parent.mkdir(parents=True)
     skill.write_text(package_skill(CANONICAL_SKILL.read_text(encoding="utf-8")), encoding="utf-8")
     (plugin / "plugin.json").write_text(json.dumps({"name": "agent-braid", "version": "0.0.0-test"}))
+    skill_record = {"canonicalName": "agent-braid-analyze", "packagedName": "analyze",
+                    "packagedSha256": sha256_file(skill)}
     (plugin / "provenance.json").write_text(json.dumps({"schema": "agent-braid-plugin-provenance/v1",
                                                         "version": "0.0.0-test", "sourceCommit": COMMIT,
-                                                        "sourceDirty": False}))
+                                                        "sourceDirty": False,
+                                                        "skillNaming": {"skills": [skill_record]}}))
     (plugin / "package-inventory.json").write_text(json.dumps({"schema": "agent-braid-plugin-package/v1",
                                                                "version": "0.0.0-test", "files": inventory(plugin)}))
     return plugin
@@ -198,6 +201,14 @@ def served(plugin, tools):
             f"{plugin_mcp.INSTRUCTIONS} {suffix}" if suffix else plugin_mcp.INSTRUCTIONS)
 
 
+def record_skill(plugin):
+    """Re-record the packaged analyze skill hash after a test edits it, as a fresh build of that skill would."""
+    provenance = json.loads((plugin / "provenance.json").read_text())
+    provenance["skillNaming"]["skills"][0]["packagedSha256"] = sha256_file(plugin / "skills/analyze/SKILL.md")
+    (plugin / "provenance.json").write_text(json.dumps(provenance))
+    rewrite_inventory(plugin)
+
+
 def rewrite_inventory(plugin):
     (plugin / "package-inventory.json").write_text(json.dumps({"schema": "agent-braid-plugin-package/v1",
                                                                "version": "0.0.0-test", "files": inventory(plugin)}))
@@ -308,6 +319,39 @@ class BuildTests(_Temp):
                 with self.assertRaises(levers.LeverError):
                     levers.verify_build(plugin, arm(*flags))
 
+    def test_a_lab_build_is_tied_to_its_base_build(self):
+        first = levers.build_arm(make_build(self.base / "a"), arm())
+        second = levers.build_arm(make_build(self.base / "b"), arm("descriptionOverlay"))
+        self.assertEqual(first["baseBuildDigest"], second["baseBuildDigest"])
+        levers.check_builds(first, second)
+        # A different base build (here one more packaged file) is refused even for a single-lever pair.
+        other = make_build(self.base / "c")
+        (other / "extra.txt").write_text("x")
+        rewrite_inventory(other)
+        third = levers.build_arm(other, arm("descriptionOverlay"))
+        with self.assertRaisesRegex(levers.LeverError, "one base build"):
+            levers.check_builds(first, third)
+        with self.assertRaisesRegex(levers.LeverError, "more than one lever"):
+            levers.check_builds(first, levers.build_arm(make_build(self.base / "d"), arm("alwaysLoad",
+                                                                                          "descriptionOverlay")))
+        with self.assertRaisesRegex(levers.LeverError, "arm digest"):
+            levers.check_builds(first, dict(second, armDigest=first["armDigest"]))
+
+    def test_verify_build_refuses_any_change_outside_the_lever_files(self):
+        for name in ("extra file", "other skill text"):
+            with self.subTest(name=name):
+                plugin = make_build(self.base / name.replace(" ", "-"))
+                levers.build_arm(plugin, arm("alwaysLoad"))
+                if name == "extra file":
+                    (plugin / "extra.txt").write_text("x")
+                    rewrite_inventory(plugin)
+                else:
+                    skill = plugin / "skills/analyze/SKILL.md"
+                    skill.write_text(skill.read_text() + "x")
+                    record_skill(plugin)
+                with self.assertRaises(levers.LeverError):
+                    levers.verify_build(plugin, arm("alwaysLoad"))
+
     def test_build_refuses_an_arm_whose_commit_is_not_the_clean_build_commit(self):
         plugin = make_build(self.base / "a")
         with self.assertRaisesRegex(levers.LeverError, "clean build"):
@@ -362,7 +406,7 @@ class BuildTests(_Temp):
         self.assertNotIn("laboratory", json.loads((plugin / "provenance.json").read_text()))
         skill = plugin / "skills/analyze/SKILL.md"
         skill.write_text(skill.read_text().replace("description: ", "summary: ", 1))
-        rewrite_inventory(plugin)
+        record_skill(plugin)
         with self.assertRaisesRegex(levers.LeverError, "description"):
             levers.build_arm(plugin, arm("descriptionOverlay"))
 
@@ -430,7 +474,18 @@ class ServerWrapTests(_Temp):
         path.unlink()
         (root / "target.json").write_text(json.dumps(valid))
         path.symlink_to(root / "target.json")
+        with self.assertRaises((OSError, ValueError)):
+            plugin_mcp._surface_overrides(root)
+        path.unlink()
+        path.write_text(json.dumps(dict(valid, instructionsSuffix=" " * 70000)))
+        with self.assertRaisesRegex(ValueError, "size limit"):
+            plugin_mcp._surface_overrides(root)
+        path.write_text("[" * 100000 + "]" * 100000)
         with self.assertRaises(ValueError):
+            plugin_mcp._surface_overrides(root)
+        path.unlink()
+        path.mkdir()
+        with self.assertRaises((OSError, ValueError)):
             plugin_mcp._surface_overrides(root)
 
     @unittest.skipUnless(HAS_MCP, "the optional mcp SDK is not installed")
@@ -535,6 +590,17 @@ class ReleaseCheckTests(_Temp):
         accepted = self.base / "adr.md"
         accepted.write_text("- **Amendment (accepted 2027-01-05, SPEC-091 OD-10):** x\n")
         self.assertTrue(any(levers.SURFACE_OVERRIDES_NAME in item for item in levers.release_problems(plugin, accepted)))
+
+    def test_negative_control_an_overlay_with_its_marker_stripped_still_fails(self):
+        plugin = make_build(self.base / "a")
+        levers.build_arm(plugin, arm("descriptionOverlay"))
+        provenance = json.loads((plugin / "provenance.json").read_text())
+        provenance.pop("laboratory")
+        (plugin / "provenance.json").write_text(json.dumps(provenance))
+        rewrite_inventory(plugin)
+        self.assertTrue(any("packaged skill" in item for item in levers.release_problems(plugin)))
+        with self.assertRaises(levers.LeverError):
+            levers.verify_build(plugin, arm())
 
     def test_shipped_instruction_or_meta_changes_need_the_od10_record(self):
         changed = plugin_mcp.INSTRUCTIONS + " Use analyze-work."

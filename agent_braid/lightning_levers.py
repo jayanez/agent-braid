@@ -23,7 +23,6 @@ from pathlib import Path
 import re
 import stat
 
-from scripts.build_native_plugin import inventory, verify_package
 
 SCHEMA = 'braid-lightning-levers/v0.1'
 LAB_SCHEMA = 'braid-lightning-lab-build/v0.1'
@@ -179,8 +178,45 @@ def _write_json(path: Path, value) -> None:
     _write_atomic(path, (json.dumps(value, sort_keys=True, indent=2) + '\n').encode('utf-8'))
 
 
+def inventory(plugin: Path) -> dict:
+    """The package inventory of a build (build-time only: imports the repository's build script)."""
+    from scripts.build_native_plugin import inventory as package_inventory
+    return package_inventory(plugin)
+
+
+def verify_package(plugin: Path) -> None:
+    from scripts.build_native_plugin import verify_package as verify
+    verify(plugin)
+
+
+def _digest_of(files: dict) -> str:
+    return 'sha256:' + _sha256(_canonical(files))
+
+
 def _build_digest(plugin: Path) -> str:
-    return 'sha256:' + _sha256(_canonical(inventory(plugin)))
+    return _digest_of(inventory(plugin))
+
+
+def _skill_problems(plugin: Path, provenance: dict, overlay: dict | None) -> list[str]:
+    """Every packaged skill matches the hash the build recorded; the analyze skill may carry only the recorded overlay."""
+    skills = (provenance.get('skillNaming') or {}).get('skills') if isinstance(provenance.get('skillNaming'), dict) else None
+    if not isinstance(skills, list) or not skills:
+        return ['provenance.json records no packaged skill hashes']
+    problems = []
+    for skill in skills:
+        try:
+            path = f'skills/{skill["packagedName"]}/SKILL.md'
+            actual = _sha256(_read_regular(plugin / path, _PROVENANCE_MAX_BYTES))
+            recorded = skill['packagedSha256']
+        except (LeverError, OSError, KeyError, TypeError):
+            problems.append('a packaged skill is missing or unreadable')
+            continue
+        if path == OVERLAY_PATH and overlay is not None:
+            if recorded != overlay.get('originalSha256') or actual != overlay.get('overlaySha256'):
+                problems.append(f'{path} does not carry the recorded overlay')
+        elif actual != recorded:
+            problems.append(f'{path} differs from the packaged skill the build recorded')
+    return problems
 
 
 def expected_overrides(arm: Arm) -> dict | None:
@@ -219,6 +255,9 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
         raise LeverError('The build output is not intact; rebuild it before applying levers') from exc
     if 'laboratory' in provenance or os.path.lexists(plugin / SURFACE_OVERRIDES_NAME):
         raise LeverError('Lever flags were already applied to this build')
+    problems = _skill_problems(plugin, provenance, None)
+    if problems:
+        raise LeverError('The build output is not intact: ' + '; '.join(problems))
     if provenance.get('sourceCommit') != arm.plugin_commit or provenance.get('sourceDirty') is not False:
         raise LeverError('The build is not a clean build of the arm plugin commit (REQ-006)')
     unbuildable = arm.levers - set(BUILDABLE)
@@ -229,9 +268,11 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
     problems = cap_problems()
     if problems:
         raise LeverError('; '.join(problems))
-    record = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': _ordered(arm.levers)}
+    base = inventory(plugin)
+    record = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': _ordered(arm.levers),
+              'baseBuildDigest': _digest_of(base)}
     if not arm.levers:
-        return dict(record, buildDigest=_build_digest(plugin))
+        return dict(record, buildDigest=record['baseBuildDigest'])
     overlaid = None
     if 'descriptionOverlay' in arm.levers:
         skill = plugin / OVERLAY_PATH
@@ -241,8 +282,13 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
         overlaid = _replace_description(original.decode('utf-8')).encode('utf-8')
         record['overlay'] = {'path': OVERLAY_PATH, 'originalSha256': _sha256(original),
                              'overlaySha256': _sha256(overlaid)}
+    # The base entries of the files a lever build rewrites: with them verify_build rebuilds the base inventory and
+    # checks that nothing else differs from the base build (REQ-006).
+    touched = ['provenance.json', *([OVERLAY_PATH] if overlaid is not None else [])]
     laboratory = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': record['levers'],
-                  'releasable': False, **({'overlay': record['overlay']} if overlaid is not None else {})}
+                  'releasable': False, 'base': {'buildDigest': record['baseBuildDigest'],
+                                                'entries': {path: base[path] for path in touched}},
+                  **({'overlay': record['overlay']} if overlaid is not None else {})}
     _write_json(plugin / 'provenance.json', dict(provenance, laboratory=laboratory))
     overrides = expected_overrides(arm)
     if overrides is not None:
@@ -264,7 +310,8 @@ def _read_regular(path: Path, limit: int = _MANIFEST_MAX_BYTES) -> bytes:
 def verify_build(plugin_dir, arm: Arm) -> dict:
     """Refuse unless `plugin_dir` is exactly the build `build_arm` makes for `arm`; return its build record.
 
-    A runner calls this before measuring an arm, so a damaged, mixed or mislabelled build never yields rollouts.
+    A runner calls this before measuring an arm, so a damaged, mixed or mislabelled build never yields rollouts; the
+    record's `baseBuildDigest` names the unmodified build, which every compared arm must share (`check_builds`).
     """
     plugin = Path(plugin_dir)
     try:
@@ -272,34 +319,63 @@ def verify_build(plugin_dir, arm: Arm) -> dict:
         provenance = _provenance(plugin)
         if provenance.get('sourceCommit') != arm.plugin_commit or provenance.get('sourceDirty') is not False:
             raise LeverError('The build is not a clean build of the arm plugin commit')
-        laboratory = provenance.get('laboratory')
         overrides_path = plugin / SURFACE_OVERRIDES_NAME
         overrides = (json.loads(_read_regular(overrides_path)) if os.path.lexists(overrides_path) else None)
         if overrides != expected_overrides(arm):
             raise LeverError('The surface overrides do not match the arm')
+        files = inventory(plugin)
         record = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': _ordered(arm.levers)}
         if not arm.levers:
-            if laboratory is not None:
+            if 'laboratory' in provenance:
                 raise LeverError('A laboratory build is not the shipped arm')
-            return dict(record, buildDigest=_build_digest(plugin))
+            problems = _skill_problems(plugin, provenance, None)
+            if problems:
+                raise LeverError('; '.join(problems))
+            return dict(record, baseBuildDigest=_digest_of(files), buildDigest=_digest_of(files))
+        laboratory = provenance.get('laboratory')
         if (not isinstance(laboratory, dict) or laboratory.get('schema') != LAB_SCHEMA
                 or laboratory.get('arm') != arm.record() or laboratory.get('armDigest') != arm.digest
                 or laboratory.get('releasable') is not False):
             raise LeverError('Build provenance does not mark this laboratory arm')
-        if 'descriptionOverlay' in arm.levers:
-            overlay = laboratory.get('overlay') or {}
+        overlay = laboratory.get('overlay')
+        if ('descriptionOverlay' in arm.levers) != (overlay is not None):
+            raise LeverError('Build provenance records an overlay the arm does not match')
+        if overlay is not None:
             skill = _read_regular(plugin / OVERLAY_PATH, _PROVENANCE_MAX_BYTES)
-            if (overlay.get('path') != OVERLAY_PATH or _sha256(skill) != overlay.get('overlaySha256')
+            if (overlay.get('path') != OVERLAY_PATH
                     or 'description: ' + USE_CASE_FIRST_DESCRIPTION + '\n' not in skill.decode('utf-8')):
                 raise LeverError('The packaged analyze skill does not carry the recorded overlay')
             record['overlay'] = overlay
-        elif 'overlay' in laboratory:
-            raise LeverError('Build provenance records an overlay the arm does not enable')
+        problems = _skill_problems(plugin, provenance, overlay)
+        if problems:
+            raise LeverError('; '.join(problems))
+        base = laboratory['base']
+        touched = ['provenance.json', *([OVERLAY_PATH] if overlay is not None else [])]
+        if set(base['entries']) != set(touched):
+            raise LeverError('Build provenance records unexpected base entries')
+        rebuilt = {path: entry for path, entry in files.items() if path not in {*touched, SURFACE_OVERRIDES_NAME}}
+        rebuilt.update(base['entries'])
+        if _digest_of(rebuilt) != base['buildDigest']:
+            raise LeverError('The build differs from its base build outside the lever files (REQ-006)')
     except LeverError:
         raise
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise LeverError('The build output is not intact') from exc
-    return dict(record, buildDigest=_build_digest(plugin))
+    return dict(record, baseBuildDigest=base['buildDigest'], buildDigest=_digest_of(files))
+
+
+def check_builds(first: dict, second: dict, factorial: str | None = None) -> None:
+    """REQ-006 on two `verify_build` records: one unmodified base build, and arms that differ only in lever flags."""
+    if first.get('baseBuildDigest') != second.get('baseBuildDigest') or not first.get('baseBuildDigest'):
+        raise LeverError('Compared arms must be lever builds of one base build (REQ-006)')
+    arms = []
+    for record in (first, second):
+        stored = record['arm']
+        arm = Arm(stored['pluginCommit'], stored['host'], stored['model'], frozenset(stored['levers']))
+        if arm.digest != record.get('armDigest'):
+            raise LeverError('A build record does not match its arm digest')
+        arms.append(arm)
+    check_comparison(*arms, factorial=factorial)
 
 
 def od10_recorded(adr_text: str) -> bool:
@@ -338,12 +414,14 @@ def release_problems(plugin_dir, adr: Path = ADR_0038) -> list[str]:
     except (OSError, ValueError):
         problems.append('package-inventory.json does not match the build bytes')
     try:
-        laboratory = _provenance(plugin).get('laboratory')
+        provenance = _provenance(plugin)
     except (LeverError, OSError, ValueError):
-        laboratory = None
+        provenance = {}
         problems.append('provenance.json is unreadable')
-    if laboratory is not None:
+    if 'laboratory' in provenance:
         problems.append('provenance.json marks a laboratory build, which is never releasable (REQ-025)')
+    elif provenance:
+        problems += _skill_problems(plugin, provenance, None)
     overrides_path = plugin / SURFACE_OVERRIDES_NAME
     if os.path.lexists(overrides_path):
         problems.append(f'{SURFACE_OVERRIDES_NAME} changes the served surface, which a release never carries '

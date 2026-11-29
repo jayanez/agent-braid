@@ -490,10 +490,17 @@ def _surface_overrides(plugin_root):
     path = Path(plugin_root) / SURFACE_OVERRIDES_NAME
     if not os.path.lexists(path):
         return None
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_size > _SURFACE_OVERRIDES_MAX_BYTES:
-        raise ValueError('Surface overrides are not a regular file within their size limit')
-    value = json.loads(path.read_bytes())
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError('Surface overrides are not a regular file')
+        payload = stream.read(_SURFACE_OVERRIDES_MAX_BYTES + 1)
+    if len(payload) > _SURFACE_OVERRIDES_MAX_BYTES:
+        raise ValueError('Surface overrides exceed their size limit')
+    try:
+        value = json.loads(payload)
+    except RecursionError as exc:
+        raise ValueError('Surface overrides nest too deeply') from exc
     if (not isinstance(value, dict) or set(value) != {'schema', 'toolMeta', 'instructionsSuffix'}
             or value['schema'] != SURFACE_OVERRIDES_SCHEMA):
         raise ValueError('Unknown surface overrides')
