@@ -1015,7 +1015,6 @@ def rebaseline(store, drift: DriftProtocol, *, gate: dict, slots: list[Slot], pe
 
 
 SESSION_STOP_REFUSALS = ('credential-leak', 'route-unverified')  # rollout refusals that end the session unfilled
-LAB_SKILL = 'skills/analyze/SKILL.md'  # the packaged analyze skill a measured arm's candidate digest names
 
 
 @dataclass(frozen=True)
@@ -1032,17 +1031,18 @@ def lab_rollout_id(host: str, slot: Slot) -> str:
 
 
 def _lab_cases(root: Path, relative: str) -> tuple[dict[str, dict], str]:
-    path = _gated_file(root, relative)
-    if not path.is_file():
-        raise RunnerError(f'{relative} is not a prompt file of this checkout', 'config-enum')
-    raw = path.read_bytes()
-    cases = {case['id']: case for case in json.loads(raw)['cases']}
+    try:
+        path = _gated_file(root, relative)
+        raw = path.read_bytes()
+        cases = {case['id']: case for case in json.loads(raw)['cases']}
+    except (RunnerError, OSError, ValueError, KeyError, TypeError) as exc:
+        raise RunnerError(f'{relative} is not a prompt file of this checkout', 'config-enum') from exc
     return cases, hashlib.sha256(raw).hexdigest()
 
 
 def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, LabArm], prompt_file: str,
                     blocks: list[tuple[str, int]], prompt_set: str, config: dict, model: str | None,
-                    anchor_file: str = PROMPT_FILES['development'], drift: DriftProtocol | None = None,
+                    drift: DriftProtocol | None = None,
                     fake_hosts: bool = False, fake_variant: str = 'default', environ: dict[str, str] | None = None,
                     laboratory: str | None = None, quota_remaining: int | None = None) -> dict:
     """Drive one `run_session` session in the laboratory: the rollout executor of a gated run (SPEC-090 T020; the
@@ -1051,7 +1051,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     A real session needs a gate: `check_run_gate` runs before anything else, and the drift block of that gate's freeze
     record is the only drift protocol it accepts; a pilot task (T020) takes a development block only. The session order
     is `schedule` over ``blocks`` ((prompt, repetition) of ``prompt_file``) with the first arm's A/A anchors drawn from
-    the development prompts of ``anchor_file``; every result records the sha256 of the file its prompt came from. A
+    the SPEC-069 development prompts (REQ-013 c); every result records the sha256 of the file its prompt came from. A
     real arm's build must carry the packaged analyze skill its candidate digest names. Each arm runs in its own private
     profile on the same host binary and model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota
     stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure or a rollout with no
@@ -1080,17 +1080,19 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     try:
         lab_profile = lab_hosts.lab_profile(laboratory) if laboratory is not None else None
     except lab_hosts.LabError as exc:
-        raise RunnerError(str(exc), 'lab-unknown') from exc
+        raise RunnerError(str(exc), exc.code) from exc
     cases, prompt_sha = _lab_cases(root, prompt_file)
-    anchors, anchor_sha = _lab_cases(root, anchor_file)
+    anchors, anchor_sha = _lab_cases(root, PROMPT_FILES['development'])
     if any(cases[key] != case for key, case in anchors.items() if key in cases):
         raise RunnerError('A prompt id names different cases in the prompt and anchor files', 'config-enum')
-    if not blocks or not set(arms) or {prompt for prompt, _ in blocks} - set(cases):
+    if not blocks or not arms or any(not isinstance(b, tuple) or len(b) != 2 for b in blocks) \
+            or {prompt for prompt, _ in blocks} - set(cases):
         raise RunnerError('Every block names a case of the prompt file', 'config-enum')
     slots = schedule(drift, list(arms), list(blocks), sorted(anchors), 'development')
     if not fake_hosts:
+        from .lightning_arm import PACKAGED_SKILL
         for name, arm in arms.items():
-            skill = Path(arm.plugin_dir) / LAB_SKILL
+            skill = Path(arm.plugin_dir) / PACKAGED_SKILL
             if not skill.is_file() or hashlib.sha256(skill.read_bytes()).hexdigest() != arm.candidate_sha256:
                 raise RunnerError(f'The {name} build does not carry the analyze skill its digest names',
                                   'skill-hash-mismatch')
@@ -1184,8 +1186,11 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
         status['detail'] = secrets.redact(str(exc))[:300]
     finally:
         teardowns = []
-        for profile in profiles:
-            teardowns.append(profile.teardown())
+        for profile in profiles:  # every profile, even when one teardown fails
+            try:
+                teardowns.append(profile.teardown())
+            except Exception:  # noqa: BLE001 - reported as unclean, never left behind silently
+                teardowns.append({'clean': False})
         status['teardown'] = {'clean': all(t['clean'] for t in teardowns), 'profiles': len(teardowns)}
         if not status['teardown']['clean']:
             status['refusal'] = status['refusal'] or 'straggler-process'

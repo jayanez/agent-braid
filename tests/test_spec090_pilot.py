@@ -149,6 +149,10 @@ class LabSessionTests(unittest.TestCase):
         self.refused('config-enum', prompt_file='specs/090-lightning-evaluation-v2/prompts/missing.json')
         self.refused('config-enum', drift=drift(host='opencode'))  # OpenCode reports no server model
         self.refused('lab-unknown', laboratory='no-such-lab')
+        self.blocks = [('DEV-03', 1, 'extra')]
+        self.refused('config-enum')
+        self.blocks = BLOCKS
+        self.refused('config-enum', prompt_file='specs/069-aim-request-authoring/prompts/FREEZE.json')
 
     def outcome(self, **fields):
         """Wrap _rollout so the fourth rollout returns ``fields`` in place of its real outcome."""
