@@ -173,10 +173,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
-              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
-              "outcome": "passed: 35 tests OK",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. Items were authored with author labels only (T008, #1818); no owner label was recorded, none was frozen and no rollout was run.",
+              "outcome": "passed: 42 tests OK (file as of T008 items, #1818)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+              "sha256": "0947bc49609a26f5163ce8b6e4ffae024f95aa9d911f81e4a2cadaf151b714c5"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -191,10 +191,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
-              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
-              "outcome": "passed: 35 tests OK",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. Items were authored with author labels only (T008, #1818); no owner label was recorded, none was frozen and no rollout was run.",
+              "outcome": "passed: 42 tests OK (file as of T008 items, #1818)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+              "sha256": "0947bc49609a26f5163ce8b6e4ffae024f95aa9d911f81e4a2cadaf151b714c5"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -215,10 +215,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
-              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
-              "outcome": "passed: 35 tests OK",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. Items were authored with author labels only (T008, #1818); no owner label was recorded, none was frozen and no rollout was run.",
+              "outcome": "passed: 42 tests OK (file as of T008 items, #1818)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+              "sha256": "0947bc49609a26f5163ce8b6e4ffae024f95aa9d911f81e4a2cadaf151b714c5"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -579,10 +579,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
-              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
-              "outcome": "passed: 35 tests OK",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. Items were authored with author labels only (T008, #1818); no owner label was recorded, none was frozen and no rollout was run.",
+              "outcome": "passed: 42 tests OK (file as of T008 items, #1818)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+              "sha256": "0947bc49609a26f5163ce8b6e4ffae024f95aa9d911f81e4a2cadaf151b714c5"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -757,10 +757,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
-              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
-              "outcome": "passed: 35 tests OK",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. Items were authored with author labels only (T008, #1818); no owner label was recorded, none was frozen and no rollout was run.",
+              "outcome": "passed: 42 tests OK (file as of T008 items, #1818)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+              "sha256": "0947bc49609a26f5163ce8b6e4ffae024f95aa9d911f81e4a2cadaf151b714c5"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -781,10 +781,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
-              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
-              "outcome": "passed: 35 tests OK",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. Items were authored with author labels only (T008, #1818); no owner label was recorded, none was frozen and no rollout was run.",
+              "outcome": "passed: 42 tests OK (file as of T008 items, #1818)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+              "sha256": "0947bc49609a26f5163ce8b6e4ffae024f95aa9d911f81e4a2cadaf151b714c5"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -1049,10 +1049,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
-              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. No items were authored or frozen and no rollout was run.",
-              "outcome": "passed: 35 tests OK",
+              "limits": "Unit tests of the label and item tooling at HEAD 40c582d2 (#1802 merged in 1e2ab28e); `quick` was not run for this sync, CI of #1802 covered it. Items were authored with author labels only (T008, #1818); no owner label was recorded, none was frozen and no rollout was run.",
+              "outcome": "passed: 42 tests OK (file as of T008 items, #1818)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "15b9efdd49ae9422ae5675082d2cd1d3af9f3215fba3b3101b04e6245979b187"
+              "sha256": "0947bc49609a26f5163ce8b6e4ffae024f95aa9d911f81e4a2cadaf151b714c5"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",

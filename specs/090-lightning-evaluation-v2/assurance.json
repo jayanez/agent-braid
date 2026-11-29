@@ -410,9 +410,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
@@ -452,9 +452,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
@@ -476,9 +476,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
@@ -500,9 +500,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
@@ -520,7 +520,15 @@
         {
           "given": "a selection run",
           "id": "SC-016",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of audit set handling at develop 8a6cf46a (#1817 merged in fd4fd0ca); `quick` was not run for this sync, CI of the PR covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 73 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T011.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "AuditTests.test_audit_never_selected",
@@ -662,7 +670,15 @@
         {
           "given": "a recorded journal",
           "id": "SC-021",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of the decision journal and replay at develop 8a6cf46a (#1811 merged in 490681ae); `quick` was not run for this sync, CI of the PR covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 73 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T007.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "ReplayTests.test_replay_identical",
@@ -702,7 +718,15 @@
         {
           "given": "a configuration with parallel 2 and no recorded OD-6 adoption",
           "id": "SC-023",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_runner",
+              "limits": "Unit tests of the runner refusal at develop 8a6cf46a (#1821 merged in aeb37b93); `quick` was not run for this sync, CI of the PR covered it. No rollout was run and no OD-6 adoption of concurrency is recorded.",
+              "outcome": "passed: 50 tests OK",
+              "path": "tests/test_lightning_runner.py",
+              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T015.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "RunnerTests.test_parallel_refused_without_decision",
@@ -718,7 +742,15 @@
         {
           "given": "a GEPA round over three candidates",
           "id": "SC-024",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection tests.test_lightning_gepa tests.test_lightning_apo tests.test_spec072_heldout tests.test_lightning_replay",
+              "limits": "Unit tests of the paired selection in GEPA and APO rounds and of the SPEC-072 replay at develop 8a6cf46a (#1812 merged in a8fa813d, #1820 in 0e890345); `quick` was not run for this sync, CI of the PR covered it. Behaviour under the stated models only; no rollout was run. The SPEC-072 replay is covered by the listed test modules.",
+              "outcome": "passed: 124 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T014.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "SelectionTests.test_gepa_apo_use_paired",
@@ -878,7 +910,15 @@
         {
           "given": "a selection call given an audit item identifier",
           "id": "SC-032",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of audit set handling at develop 8a6cf46a (#1817 merged in fd4fd0ca); `quick` was not run for this sync, CI of the PR covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 73 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T011.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "AuditTests.test_selection_rejects_audit_items",
@@ -962,9 +1002,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
@@ -1026,9 +1066,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
@@ -1050,9 +1090,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
@@ -1070,7 +1110,15 @@
         {
           "given": "a second audit scoring of the same winner, or an audit result passed to a choice between runs",
           "id": "SC-041",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_selection",
+              "limits": "Unit tests of audit set handling at develop 8a6cf46a (#1817 merged in fd4fd0ca); `quick` was not run for this sync, CI of the PR covered it. Behaviour under the stated models only; no rollout was run.",
+              "outcome": "passed: 73 tests OK",
+              "path": "tests/test_lightning_selection.py",
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T011.",
           "test_file": "specs/090-lightning-evaluation-v2/validation-plan.md",
           "test_name": "AuditTests.test_audit_once_per_winner",
@@ -1286,9 +1334,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_selection",
               "limits": "Unit tests of the paired selection at HEAD 40c582d2 (merge commit of #1810 is ed8af118); `quick` was not run for this sync, CI of #1810 covered it. Behaviour under the stated models only; no rollout was run.",
-              "outcome": "passed: 65 tests OK (file as of T011, #1817)",
+              "outcome": "passed: 73 tests OK (file as of T014 and SC-024, #1812, #1820)",
               "path": "tests/test_lightning_selection.py",
-              "sha256": "3c1d2053689d08937dc20d001549919d6f6ec8a40e0f10011492a0834c938e89"
+              "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
             }
           ],
           "planned_evidence": "Test or procedure output, T006.",
