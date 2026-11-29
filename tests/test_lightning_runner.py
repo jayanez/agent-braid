@@ -297,5 +297,320 @@ class BoundaryTests(unittest.TestCase):
             self.assertNotIn('lightning', (ROOT / 'agent_braid' / name).read_text())
 
 
+
+SPEC090 = 'specs/090-lightning-evaluation-v2'
+SPEC091 = 'specs/091-invocation-gate'
+TODAY = runner.date.today().isoformat()
+
+
+def sha(raw: bytes) -> str:
+    import hashlib
+    return hashlib.sha256(raw).hexdigest()
+
+
+class RunGateFixture:
+    """A scratch checkout holding one frozen protocol, its simulation records and the owner yes file."""
+
+    def __init__(self, base: Path, spec: str = 'SPEC-090', tasks=('T004', 'T005', 'T006', 'T007', 'T019')):
+        self.root = base / 'checkout'
+        self.spec = spec
+        self.directory = SPEC090 if spec == 'SPEC-090' else SPEC091
+        self.records = []
+        for task in tasks:
+            path = f'{self.directory}/evidence/sim-{task.lower()}.json'
+            self.write(path, json.dumps({'task': task, 'seed': 7}))
+            self.records.append({'task': task, 'path': path, 'sha256': sha((self.root / path).read_bytes())})
+        self.protocol = f'{self.directory}/evaluation-protocol.md'
+        self.write_protocol()
+
+    def write(self, relative: str, text: str) -> None:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def write_protocol(self, carried=None) -> str:
+        carried = [r['sha256'] for r in self.records] if carried is None else carried
+        self.write(self.protocol, '# Protocol\n\nSimulation records:\n' + ''.join(f'- {h}\n' for h in carried))
+        self.protocol_sha = sha((self.root / self.protocol).read_bytes())
+        self.write_freeze()
+        return self.protocol_sha
+
+    def write_freeze(self, **override) -> None:
+        value = {'schema': runner.GATE_FREEZE_SCHEMA, 'specification': self.spec, 'protocolPath': self.protocol,
+                 'protocolSha256': self.protocol_sha, 'simulationRecords': self.records, **override}
+        self.write(f'{self.directory}/evidence/protocol-freeze.json', json.dumps(value))
+
+    def yes(self, *lines: str) -> None:
+        self.write(f'{self.directory}/evidence/owner-yes.md', '# Owner yes records\n\n' + ''.join(f'{l}\n' for l in lines))
+
+    def line(self, task='T017', run_id='gate-a-run-1', protocol=None, day=TODAY, spec=None) -> str:
+        return f'- {day} {spec or self.spec} {task} run={run_id} protocol={protocol or self.protocol_sha} (owner)'
+
+    def gate(self, task='T017') -> runner.RunGate:
+        return runner.RunGate(self.spec, task, f'{self.directory}/evidence/protocol-freeze.json')
+
+    def check(self, task='T017', run_id='gate-a-run-1'):
+        return runner.check_run_gate(self.root, self.gate(task), run_id)
+
+
+class RunGateTests(unittest.TestCase):
+    """SPEC-090 REQ-017/REQ-045 (SC-022, SC-053) and SPEC-091 REQ-045 (SC-056): each refusal has a passing control."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = RunGateFixture(Path(self.tmp.name))
+        self.fx.yes(self.fx.line())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def refused(self, code, **kwargs):
+        with self.assertRaises(runner.RunnerError) as caught:
+            self.fx.check(**kwargs)
+        self.assertEqual(caught.exception.code, code)
+        return str(caught.exception)
+
+    def test_control_a_complete_record_passes_and_is_recorded(self):
+        record = self.fx.check()
+        self.assertEqual((record['specification'], record['task'], record['runId']), ('SPEC-090', 'T017', 'gate-a-run-1'))
+        self.assertEqual(record['protocolSha256'], self.fx.protocol_sha)
+        self.assertEqual([r['task'] for r in record['simulationRecords']], ['T004', 'T005', 'T006', 'T007', 'T019'])
+        self.assertEqual(record['ownerYes'], {'path': f'{SPEC090}/evidence/owner-yes.md', 'date': TODAY})
+
+    def test_a_missing_or_unknown_freeze_record_is_refused(self):
+        (self.fx.root / SPEC090 / 'evidence/protocol-freeze.json').unlink()
+        self.refused('protocol-not-frozen')
+        self.fx.write_freeze(schema='braid-lightning-gate-freeze/v9')
+        self.refused('protocol-not-frozen')
+        self.fx.write_freeze(specification='SPEC-091')
+        self.refused('protocol-not-frozen')
+
+    def test_a_changed_protocol_is_refused(self):
+        (self.fx.root / self.fx.protocol).write_text('# Protocol, edited after the freeze\n')
+        self.refused('protocol-hash-mismatch')
+
+    def test_sc022_a_protocol_without_a_simulation_record_is_refused(self):
+        self.fx.records = [r for r in self.fx.records if r['task'] != 'T005']
+        self.fx.write_protocol()
+        self.assertIn('T005', self.refused('simulation-record-missing'))
+
+    def test_a_record_hash_the_protocol_does_not_carry_is_refused(self):
+        self.fx.write_protocol(carried=[r['sha256'] for r in self.fx.records[1:]])
+        self.fx.yes(self.fx.line())
+        self.assertIn('T004', self.refused('simulation-record-missing'))
+
+    def test_a_hash_inside_a_longer_hex_run_is_not_carried(self):
+        self.fx.write_protocol(carried=[r['sha256'] + '0' for r in self.fx.records])
+        self.fx.yes(self.fx.line())
+        self.refused('simulation-record-missing')
+
+    def test_a_malformed_or_repeated_simulation_entry_is_refused(self):
+        for records in ([*self.fx.records, {**self.fx.records[0], 'note': 'x'}], [*self.fx.records, self.fx.records[0]]):
+            with self.subTest(records=len(records)):
+                self.fx.write_freeze(simulationRecords=records)
+                self.refused('protocol-not-frozen')
+
+    def test_a_changed_or_missing_simulation_file_is_refused(self):
+        (self.fx.root / self.fx.records[0]['path']).write_text('{"task": "T004", "seed": 8}')
+        self.refused('simulation-hash-mismatch')
+        (self.fx.root / self.fx.records[0]['path']).unlink()
+        self.refused('simulation-record-missing')
+
+    def test_the_pilot_needs_t004_to_t007_but_a_sized_run_also_needs_t019(self):
+        self.fx.records = [r for r in self.fx.records if r['task'] != 'T019']
+        self.fx.write_protocol()
+        self.fx.yes(self.fx.line('T020'), self.fx.line('T017'))
+        self.assertEqual(self.fx.check('T020')['task'], 'T020')  # control: the pilot runs without T019
+        self.assertIn('T019', self.refused('simulation-record-missing', task='T017'))
+
+    def test_paths_outside_the_checkout_are_refused(self):
+        self.fx.write_freeze(protocolPath='../outside.md')
+        self.refused('protocol-not-frozen')
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.check_run_gate(self.fx.root, runner.RunGate('SPEC-090', 'T017', 'specs/other/freeze.json'),
+                                  'gate-a-run-1')
+        self.assertEqual(caught.exception.code, 'protocol-not-frozen')
+
+    def test_sc053_no_matching_owner_yes_line_is_refused_and_names_the_record(self):
+        (self.fx.root / SPEC090 / 'evidence/owner-yes.md').unlink()
+        message = self.refused('owner-yes-missing')
+        self.assertIn(f'{SPEC090}/evidence/owner-yes.md', message)
+        for line in (self.fx.line(run_id='another-run'), self.fx.line(task='T022'), self.fx.line(spec='SPEC-091'),
+                     self.fx.line(day='2026-13-01'), self.fx.line(day='2999-01-01'),
+                     self.fx.line().replace(f'- {TODAY} ', '- ')):
+            with self.subTest(line=line):
+                self.fx.yes(line)
+                message = self.refused('owner-yes-missing')
+                self.assertIn('gate-a-run-1', message)
+                self.assertIn(self.fx.protocol_sha, message)
+
+    def test_an_owner_yes_line_naming_another_hash_is_refused(self):
+        self.fx.yes(self.fx.line(protocol='a' * 64))
+        self.refused('owner-yes-hash-mismatch')
+        self.fx.yes(self.fx.line(protocol='a' * 64), self.fx.line())  # control: one matching line is enough
+        self.assertEqual(self.fx.check()['protocolSha256'], self.fx.protocol_sha)
+
+    def test_a_gated_run_needs_its_run_id_and_a_known_specification(self):
+        self.refused('owner-yes-missing', run_id=None)
+        for gate in (runner.RunGate('SPEC-079', 'T017', f'{SPEC090}/evidence/protocol-freeze.json'),
+                     runner.RunGate('SPEC-090', 'task-17', f'{SPEC090}/evidence/protocol-freeze.json')):
+            with self.subTest(gate=gate), self.assertRaises(runner.RunnerError) as caught:
+                runner.check_run_gate(self.fx.root, gate, 'gate-a-run-1')
+            self.assertEqual(caught.exception.code, 'config-enum')
+
+    def test_sc056_a_spec091_run_reuses_the_gate_with_its_own_record_and_t007(self):
+        fx = RunGateFixture(Path(self.tmp.name) / 'b', spec='SPEC-091', tasks=('T007',))
+        fx.yes(fx.line('T008', 'gate-b-pilot'))
+        self.assertEqual(fx.check('T008', 'gate-b-pilot')['ownerYes']['path'], f'{SPEC091}/evidence/owner-yes.md')
+        fx.yes(fx.line('T008', 'other-run'))
+        with self.assertRaises(runner.RunnerError) as caught:
+            fx.check('T008', 'gate-b-pilot')
+        self.assertEqual(caught.exception.code, 'owner-yes-missing')
+        fx.yes(fx.line('T008', 'gate-b-pilot'))
+        fx.records = []
+        fx.write_protocol()
+        fx.yes(fx.line('T008', 'gate-b-pilot'))
+        with self.assertRaises(runner.RunnerError) as caught:
+            fx.check('T008', 'gate-b-pilot')
+        self.assertEqual(caught.exception.code, 'simulation-record-missing')
+        self.assertIn('T007', str(caught.exception))
+
+
+class RunGateRunnerTests(Base):
+    """The runner applies the gate before the store, the profile or any launch."""
+
+    def no_launch(self):
+        return patch('subprocess.Popen', side_effect=AssertionError('launched'))
+
+    def test_a_gated_run_is_refused_before_any_rollout_or_store(self):
+        gate = runner.RunGate('SPEC-090', 'T017', f'{SPEC090}/evidence/protocol-freeze.json')
+        with self.no_launch(), self.assertRaises(runner.RunnerError) as caught:
+            self.run_fake(gate=gate, run_id='gate-a-run-1')
+        self.assertEqual(caught.exception.code, 'protocol-not-frozen')  # this checkout has no SPEC-090 freeze
+        self.assertFalse(store.runs_root(self.home).exists())
+
+    def test_a_governed_prompt_set_needs_the_gate_for_a_real_run(self):
+        with patch.dict(runner.GOVERNED, {'development': 'SPEC-090'}):
+            with self.no_launch(), self.assertRaises(runner.RunnerError) as caught:
+                runner.run(self.home, profile(), environ=CLEAN_ENV, run_id='gate-a-run-1')
+            self.assertEqual(caught.exception.code, 'owner-yes-missing')
+            self.assertFalse(store.runs_root(self.home).exists())
+            status = self.run_fake()  # control: a fake-host pipeline run spends no quota
+            self.assertEqual(status['completed'], len(CASES))
+            self.assertIsNone(status['gate'])
+
+    def test_a_gate_of_another_specification_is_refused_on_a_governed_set(self):
+        gate = runner.RunGate('SPEC-091', 'T008', f'{SPEC091}/evidence/protocol-freeze.json')
+        with patch.dict(runner.GOVERNED, {'development': 'SPEC-090'}), patch.object(runner, 'check_run_gate') as checked, \
+                self.no_launch(), self.assertRaises(runner.RunnerError) as caught:
+            self.run_fake(gate=gate, run_id='gate-b-pilot')
+        self.assertEqual(caught.exception.code, 'owner-yes-missing')
+        checked.assert_not_called()
+
+    def test_a_passing_gate_is_carried_into_status_and_metadata(self):
+        record = {'specification': 'SPEC-090', 'task': 'T020', 'runId': 'gate-a-pilot', 'protocolSha256': 'b' * 64,
+                  'simulationRecords': [], 'ownerYes': {'path': f'{SPEC090}/evidence/owner-yes.md', 'date': TODAY}}
+        gate = runner.RunGate('SPEC-090', 'T020', f'{SPEC090}/evidence/protocol-freeze.json')
+        with patch.object(runner, 'check_run_gate', return_value=record) as checked:
+            status = self.run_fake(gate=gate, run_id='gate-a-pilot', models={'claude-code': 'pinned-model'})
+        checked.assert_called_once_with(ROOT, gate, 'gate-a-pilot')
+        self.assertEqual(status['gate'], record)
+        meta = runner.metadata_report(self.home, 'gate-a-pilot')
+        self.assertTrue(all(r['protocolSha256'] == 'b' * 64 for r in meta['rollouts']))
+
+
+class MetadataTests(Base):
+    """SPEC-090 REQ-014 (SC-019): per-rollout metadata, and a report that fails on a missing field."""
+
+    def pinned(self, **kwargs):
+        return self.run_fake(models={'claude-code': 'pinned-model'}, **kwargs)
+
+    def test_control_every_scored_rollout_carries_every_field(self):
+        status = self.pinned()
+        manifest = store.RunStore(self.home, status['runId']).manifest()
+        self.assertEqual(status['configDigest'], manifest['configDigest'])
+        meta = runner.metadata_report(self.home, status['runId'])
+        self.assertEqual(len(meta['rollouts']), len(CASES))
+        self.assertEqual(meta['configDigest'], manifest['configDigest'])
+        for row in meta['rollouts']:
+            self.assertEqual(set(row), set(runner.META_FIELDS) | {'rolloutId', 'attemptId'})
+            self.assertEqual((row['model'], row['serverModel'], row['pluginVersion']),
+                             ('pinned-model', 'fake-claude-model', '0.0.0-fake'))
+            self.assertTrue(row['hostCliVersion'])
+            self.assertEqual((row['toolCallCount'] > 0, row['skillInvoked']), (True, False))
+            self.assertIsNone(row['protocolSha256'])
+
+    def test_an_unpinned_model_fails_the_report(self):
+        status = self.run_fake()
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.metadata_report(self.home, status['runId'])
+        self.assertEqual(caught.exception.code, 'report-field-missing')
+        self.assertIn('model', str(caught.exception))
+
+    def test_a_run_mixing_gated_and_ungated_rollouts_fails_the_report(self):
+        status = self.pinned()
+        path = store.RunStore(self.home, status['runId']).root / store.META
+        lines = path.read_text().splitlines()
+        row = json.loads(lines[0])
+        row['protocolSha256'] = 'c' * 64
+        path.write_text('\n'.join([json.dumps(row), *lines[1:]]) + '\n')
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.metadata_report(self.home, status['runId'])
+        self.assertEqual(caught.exception.code, 'report-field-missing')
+
+    def test_a_missing_record_or_field_fails_the_report(self):
+        status = self.pinned()
+        path = store.RunStore(self.home, status['runId']).root / store.META
+        lines = path.read_text().splitlines()
+        path.write_text('\n'.join(lines[1:]) + '\n')
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.metadata_report(self.home, status['runId'])
+        self.assertEqual(caught.exception.code, 'report-field-missing')
+        row = json.loads(lines[0])
+        del row['serverModel']
+        path.write_text('\n'.join([json.dumps(row), *lines[1:]]) + '\n')
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.metadata_report(self.home, status['runId'])
+        self.assertEqual(caught.exception.code, 'store-shape')
+
+    def test_the_store_accepts_only_exact_metadata_records(self):
+        status = self.pinned()
+        run = store.RunStore(self.home, status['runId'])
+        good = run.read_meta()[0]
+        run.append_meta(good)  # control
+        for broken in ({**good, 'extra': 1}, {k: v for k, v in good.items() if k != 'skillInvoked'},
+                       {**good, 'toolCallCount': -1}, {**good, 'skillInvoked': 'yes'}, {**good, 'configDigest': 'x'},
+                       {**good, 'schema': 'braid-lightning-rollout-meta/v9'}, {**good, 'model': 'm' * 200}):
+            with self.subTest(keys=sorted(set(broken) ^ set(good)) or sorted(k for k in good if broken.get(k) != good[k])), \
+                    self.assertRaises(store.StoreError):
+                run.append_meta(broken)
+
+    def test_skill_invoked_counts_only_this_plugins_skill(self):
+        def transcript(*calls):
+            return parse_claude(json.dumps({'type': 'assistant', 'message': {'model': 'm', 'content': [
+                {'type': 'tool_use', 'id': f't{i}', 'name': name, 'input': args} for i, (name, args) in enumerate(calls)]}}))
+        self.assertTrue(runner.skill_invoked(transcript(('Skill', {'skill': 'agent-braid:analyze'}))))
+        self.assertTrue(runner.skill_invoked(transcript(('Skill', {'skill': 'agent-braid'}))))
+        self.assertFalse(runner.skill_invoked(transcript(('Skill', {'skill': 'other:skill'}))))
+        self.assertFalse(runner.skill_invoked(transcript(('Skill', {'skill': 'agent-braid-other:x'}))))
+        from agent_braid.lightning_hosts import ToolCall, Transcript
+        self.assertTrue(runner.skill_invoked(Transcript(tool_calls=[ToolCall('skill', {'name': 'agent-braid-analyze'}, '', False)])))
+        self.assertFalse(runner.skill_invoked(Transcript(tool_calls=[ToolCall('skill', {'name': 'other-analyze'}, '', False)])))
+        self.assertFalse(runner.skill_invoked(transcript(('ToolSearch', {'query': 'agent-braid:analyze'}))))
+        self.assertFalse(runner.skill_invoked(transcript()))
+
+    def test_existing_reports_are_not_rewritten(self):
+        status = self.pinned()
+        report = runner.report(self.home, status['runId'])
+        self.assertEqual(set(report), {'runId', 'labels', 'hosts', 'replayMatches', 'claim', 'executionAuthorization'})
+        run = store.RunStore(self.home, status['runId'])
+        self.assertEqual(set(json.loads((run.root / 'results.jsonl').read_text().splitlines()[0])), {
+            'schema', 'runId', 'rolloutId', 'attemptId', 'promptSet', 'promptSetSha256', 'hostVersion', 'model',
+            'repetition', 'keySource', 'credentialPresent', 'stop', 'refusal', 'startedAt', 'endedAt',
+            'durationSeconds', 'parsedAttempts', 'transcriptSha256', 'rewardSha256', 'label',
+            'executionAuthorization'})  # the SPEC-071 result record SPEC-078 and SPEC-079 reports read
+        self.assertNotIn('skillInvoked', (run.root / 'results.jsonl').read_text())
+
+
 if __name__ == '__main__':
     unittest.main()
