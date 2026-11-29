@@ -1,0 +1,39 @@
+{
+ "schema": "braid-lightning-pilot-arms/v0.1",
+ "decision": "OD-21 (a), T001 2026-11-29",
+ "arms": [
+  {
+   "id": "shipped",
+   "build": "shipped"
+  },
+  {
+   "id": "variant",
+   "build": "variant"
+  },
+  {
+   "id": "shipped-aa",
+   "build": "shipped"
+  }
+ ],
+ "variant": {
+  "transform": "remove-first-example",
+  "canonicalSkill": "integrations/agent-braid/skills/agent-braid-analyze/SKILL.md",
+  "packagedSkill": "skills/analyze/SKILL.md",
+  "removedLines": [
+   56,
+   89
+  ],
+  "removedSha256": "bf2d317c6648baba1ea67173e380da660d7c1f793ab90029a9205f40ae6cf207"
+ },
+ "digests": {
+  "canonicalSha256": "c1c9c5e8a5bd9b3dc18cbfd12d220541f3e40559065860c4dcdc14978310fa41",
+  "variantCanonicalSha256": "1e9f03bd75be5743afa441f0cd9587a45f0144aad04b7ecc1c48d301428edeb1",
+  "packagedSha256": "24829e6626b0601f05f750046f49c050e0ff054161fc87f30e76c6b2dcf03ee0",
+  "variantPackagedSha256": "08675eae5d70f7eb15080214afe927c1b682f22e1ad0b56a3b8d43d4d487194f"
+ },
+ "releasable": {
+  "shipped": true,
+  "variant": false,
+  "shipped-aa": true
+ }
+}

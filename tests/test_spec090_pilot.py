@@ -2,6 +2,7 @@
 """SPEC-090 T020: the laboratory session driver of the gate A noise pilot (REQ-013, REQ-017, REQ-037, REQ-045).
 
 Fake hosts only: no model is contacted and no rollout is spent. Every refusal has a passing control."""
+import inspect
 import json
 import os
 from pathlib import Path
@@ -256,6 +257,246 @@ class LabSessionTests(unittest.TestCase):
         with patch.object(runner, '_rollout', side_effect=AssertionError('no rollout may run')):
             self.refused('host-pin-mismatch', drift=drift(hostCliVersion='claude 9.9.9'))
 
+
+# --- T020 pilot material, OD-21 variant and the SC-037 report ------------------------------------------------
+from copy import deepcopy  # noqa: E402
+
+from agent_braid import lightning_levers as levers  # noqa: E402
+from agent_braid import lightning_selection as selection  # noqa: E402
+from agent_braid import lightning_stats as stats  # noqa: E402
+from scripts import spec090_pilot as pilot  # noqa: E402
+from scripts import spec091_build_items as items  # noqa: E402
+from scripts.build_native_plugin import inventory, package_skill  # noqa: E402
+
+DATA = pilot.load_prompts()
+CORPUS = items.load_corpus()
+SKILL_BYTES = (ROOT / pilot.SKILL).read_bytes()
+
+
+class PromptTests(unittest.TestCase):
+    def refused(self, code, edit):
+        data = deepcopy(DATA)
+        edit(data)
+        with self.assertRaises(pilot.PilotError) as caught:
+            pilot.check_prompts(data, corpus=CORPUS)
+        self.assertEqual(caught.exception.code, code)
+
+    def test_control_the_committed_prompts_pass_every_rule(self):
+        summary = pilot.check_prompts(DATA, corpus=CORPUS)
+        self.assertEqual((summary['prompts'], summary['classes']), (20, pilot.CLASS_PLAN))
+        self.assertEqual(pilot.PROMPTS_N * pilot.REPETITIONS * len(pilot.ARM_IDS), 180)  # OD-14
+
+    def test_every_reference_request_scores_valid_and_a_wrong_expectation_does_not(self):
+        pilot.check_references(DATA['cases'])  # control: zero rollouts, the real analyzer on the fixture
+        case = deepcopy(DATA['cases'][4])  # overlap-write: its conflicting pair
+        case['expect']['pairs'][0]['classification'] = 'independent-candidate'
+        with self.assertRaises(pilot.PilotError) as caught:
+            pilot.check_references([case])
+        self.assertEqual(caught.exception.code, 'pilot-reference-invalid')
+
+    def test_a_prompt_without_the_product_is_refused(self):
+        def edit(data):
+            data['cases'][0]['prompt'] = data['cases'][0]['prompt'].replace('Using Agent Braid, tell', 'Tell')
+        self.refused('pilot-product', edit)
+
+    def test_the_class_plan_and_size_are_enforced(self):
+        self.refused('pilot-plan', lambda d: d['cases'].pop())
+        self.refused('pilot-plan', lambda d: d['cases'][0].update({'class': 'overlap-write'}))
+        self.refused('pilot-shape', lambda d: d.update({'classPlan': {**pilot.CLASS_PLAN, 'git-branch': 3}}))
+        self.refused('pilot-shape', lambda d: d.update({'split': 'test'}))
+
+    def test_the_expectation_must_follow_from_the_facts(self):
+        self.refused('pilot-expectation', lambda d: d['cases'][7]['expect']['units'][1].update({'dependsOn': []}))
+
+    def test_prompt_and_facts_must_name_the_same_paths(self):
+        def extra(data):
+            data['cases'][0]['prompt'] += ' Also see `README.md`.'
+        self.refused('pilot-facts', extra)
+
+        def outside(data):
+            unit = data['cases'][0]['facts']['units'][0]
+            unit['effects'][0]['path'] = 'src/missing.py'
+            data['cases'][0]['expect'] = pilot.v2set.expectation(data['cases'][0]['facts'])
+        self.refused('pilot-facts', outside)
+
+        def ordered_git(data):
+            data['cases'][19]['facts']['units'][1]['after'] = ['a']
+        self.refused('pilot-facts', ordered_git)
+
+    def test_duplicates_within_the_pilot_are_refused(self):
+        def copy_prompt(data):
+            data['cases'][2]['prompt'] = data['cases'][0]['prompt']
+        self.refused('pilot-facts', copy_prompt)  # the copied prompt names other files
+
+        def same_facts(data):
+            data['cases'][2]['facts'] = deepcopy(data['cases'][0]['facts'])
+            data['cases'][2]['expect'] = deepcopy(data['cases'][0]['expect'])
+            data['cases'][2]['prompt'] = data['cases'][2]['prompt'].replace('src/db.py', 'src/cli.py').replace(
+                'docs/guide.md', 'docs/faq.md')
+        self.refused('pilot-duplicate', same_facts)
+
+    def test_leakage_by_text_fingerprint_window_and_cue_is_refused(self):
+        prompt = DATA['cases'][0]['prompt']
+        for code, earlier in (('leak-normalized-text', prompt.upper()),
+                              ('leak-fingerprint', ' '.join(reversed(prompt.split())))):
+            entry = items.Entry('SPEC-069', 'earlier.json', 'DEV-99', earlier)
+            corpus = items.Corpus([*CORPUS.entries, entry], dict(CORPUS.cue_windows))
+            with self.subTest(code=code), self.assertRaises(pilot.PilotError) as caught:
+                pilot.check_prompts(DATA, corpus=corpus)
+            self.assertEqual(caught.exception.code, code)
+            self.assertIn('DEV-99' if code == 'leak-normalized-text' else 'fingerprint', str(caught.exception))
+        v4 = next(e for e in CORPUS.entries if e.family == 'v4')
+        window = ' '.join(v4.prompt.split()[:10])
+        self.refused('leak-window', lambda d: d['cases'][0].update({'prompt': d['cases'][0]['prompt'] + ' ' + window}))
+        skill_words = ' '.join(SKILL_BYTES.decode().split()[40:50])
+        self.refused('leak-window',
+                     lambda d: d['cases'][0].update({'prompt': d['cases'][0]['prompt'] + ' ' + skill_words}))
+
+
+def make_build(parent: Path, skill: bytes = SKILL_BYTES, **provenance) -> Path:
+    """A synthetic shipped build output: the packaged analyze skill, provenance and a matching inventory."""
+    plugin = parent / 'plugins/agent-braid'
+    path = plugin / pilot.PACKAGED
+    path.parent.mkdir(parents=True)
+    path.write_text(package_skill(skill.decode()), encoding='utf-8')
+    (plugin / 'plugin.json').write_text(json.dumps({'name': 'agent-braid', 'version': '0.0.0-test'}))  # as SPEC-091
+    record = {'canonicalName': 'agent-braid-analyze', 'packagedName': 'analyze',
+              'packagedSha256': pilot.sha256(path.read_bytes())}
+    (plugin / 'provenance.json').write_text(json.dumps({'schema': 'agent-braid-plugin-provenance/v1',
+                                                        'version': '0.0.0-test', 'sourceCommit': 'c' * 40, 'sourceDirty': False,
+                                                        'skillNaming': {'skills': [record]}, **provenance}))
+    (plugin / 'package-inventory.json').write_text(json.dumps({'schema': 'agent-braid-plugin-package/v1',
+                                                               'version': '0.0.0-test', 'files': inventory(plugin)}))
+    return plugin
+
+
+class VariantTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name).resolve()
+        self.digests = pilot.arms_record(SKILL_BYTES)['digests']
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_control_arms_json_matches_the_canonical_skill(self):
+        record = pilot.check_arms()
+        self.assertEqual([a['id'] for a in record['arms']], ['shipped', 'variant', 'shipped-aa'])
+        self.assertEqual(record['digests']['canonicalSha256'], pilot.sha256(SKILL_BYTES))
+        with patch.object(pilot, 'arms_record', return_value={**record, 'digests': {}}):
+            with self.assertRaises(pilot.PilotError) as caught:
+                pilot.check_arms()
+        self.assertEqual(caught.exception.code, 'arms-stale')
+
+    def test_the_variant_removes_exactly_the_first_example(self):
+        text = SKILL_BYTES.decode()
+        variant = pilot.remove_first_example(text)
+        self.assertEqual(text.count('```json kind='), variant.count('```json kind=') + 1)
+        self.assertNotIn('```json kind=aim', variant)
+        self.assertIn('```json kind=git', variant)
+        first, last = pilot.arms_record(SKILL_BYTES)['variant']['removedLines']
+        lines = text.split('\n')
+        self.assertEqual((lines[first - 1][:13], lines[last - 2], lines[last - 1]), ('```json kind=', '```', ''))
+        self.assertEqual(variant.split('\n'), lines[:first - 1] + lines[last:])
+        with self.assertRaises(pilot.PilotError) as caught:
+            pilot.remove_first_example('---\nname: x\n---\nno example here\n')
+        self.assertEqual(caught.exception.code, 'variant-undefined')
+
+    def test_build_variant_marks_a_laboratory_copy_and_leaves_the_shipped_build(self):
+        shipped = make_build(self.base / 'shipped')
+        before = inventory(shipped)
+        record = pilot.build_variant(shipped, self.base / 'variant', self.digests)
+        variant = self.base / 'variant'
+        self.assertEqual(inventory(shipped), before)
+        self.assertEqual(levers.release_problems(shipped), [])
+        self.assertTrue(levers.release_problems(variant))  # a laboratory build is never releasable
+        self.assertEqual(record['skillSha256'], self.digests['variantPackagedSha256'])
+        after = inventory(variant)
+        self.assertEqual({p for p in set(before) | set(after) if before.get(p) != after.get(p)},
+                         {pilot.PACKAGED, 'provenance.json'})
+        lab = json.loads((variant / 'provenance.json').read_text())['laboratory']
+        self.assertEqual((lab['schema'], lab['releasable']), (pilot.VARIANT_SCHEMA, False))
+        self.assertEqual(pilot.sha256(SKILL_BYTES), pilot.sha256((ROOT / pilot.SKILL).read_bytes()))
+
+    def test_build_variant_refusals(self):
+        shipped = make_build(self.base / 'shipped')
+        for code, args in (
+                ('variant-base-invalid', (make_build(self.base / 'marked', laboratory={}), self.digests)),
+                ('variant-base-invalid', (shipped, {**self.digests, 'packagedSha256': '0' * 64})),
+                ('variant-digest-mismatch', (shipped, {**self.digests, 'variantPackagedSha256': '0' * 64}))):
+            with self.subTest(code=code), self.assertRaises(pilot.PilotError) as caught:
+                pilot.build_variant(args[0], self.base / f'out-{code}-{len(args[1])}', args[1])
+            self.assertEqual(caught.exception.code, code)
+        with self.assertRaises(pilot.PilotError) as caught:
+            pilot.build_variant(shipped, ROOT / 'build-variant-test', self.digests)
+        self.assertEqual(caught.exception.code, 'variant-in-repository')
+        self.assertFalse((ROOT / 'build-variant-test').exists())
+        (shipped / pilot.PACKAGED).write_text('tampered')
+        with self.assertRaises(pilot.PilotError) as caught:
+            pilot.build_variant(shipped, self.base / 'out-tampered', self.digests)
+        self.assertEqual(caught.exception.code, 'variant-base-invalid')
+
+
+T, F = True, False
+VALID = {'shipped': {'P1': [T, T, T], 'P2': [F, F, F], 'P3': [T, T, F], 'P4': [T, F, F]},
+         'variant': {'P1': [T, T, T], 'P2': [T, T, F], 'P3': [F, F, F], 'P4': [T, F, F]},
+         'shipped-aa': {'P1': [T, T, T], 'P2': [F, F, F], 'P3': [T, T, F], 'P4': [T, T, F]}}
+INVOKED = {arm: {p: [T, T, T] for p in VALID[arm]} for arm in VALID}
+INVOKED['shipped'] = {**INVOKED['shipped'], 'P2': [F, F, F]}
+
+
+class EstimateTests(unittest.TestCase):
+    def estimate(self, valid=VALID, invoked=INVOKED, durations=(10.0, 20.0), authoring=600.0):
+        return pilot.estimate(deepcopy(valid), deepcopy(invoked), list(durations), authoring_seconds=authoring,
+                              alpha=0.05, seed=20)
+
+    def test_sc037_values_by_hand(self):
+        out = self.estimate()
+        self.assertAlmostEqual(out['rho']['value'], 7 / 16)  # MSB 5/9, MSW 1/6
+        self.assertAlmostEqual(out['validRateDifferenceVariance']['value'], 8 / 27)
+        self.assertAlmostEqual(out['majorityPassDifferenceVariance']['value'], 2 / 3)
+        q = out['discordance']
+        self.assertEqual((q['count'], q['of'], q['value'], q['advantage']), (2, 4, 0.5, 0.0))
+        self.assertAlmostEqual(q['upper'], stats.clopper_pearson_upper(2, 4, 0.05))
+        self.assertEqual(q['interval'], [stats.clopper_pearson_lower(2, 4, 0.025), stats.clopper_pearson_upper(2, 4, 0.025)])
+        self.assertEqual((out['aa']['perRollout']['b'], out['aa']['perRollout']['c']), (0, 1))
+        self.assertEqual(out['aa']['majorityPassDiscordance']['count'], 1)
+        self.assertEqual((out['invocationRate']['count'], out['invocationRate']['of']), (9, 12))
+        self.assertEqual(out['costRatio']['value'], 10.0)  # (600 / 4) s per prompt over a 15 s mean rollout
+        for name in ('rho', 'validRateDifferenceVariance', 'majorityPassDifferenceVariance'):
+            low, high = out[name]['interval']
+            self.assertLessEqual(low, high)
+        self.assertEqual(self.estimate(), out)  # seeded: identical twice
+
+    def test_the_sizing_input_feeds_selection_and_the_rebaseline_check(self):
+        sizing = self.estimate()['sizingInput']
+        self.assertEqual(sizing['schema'], pilot.SIZING_SCHEMA)
+        params = set(inspect.signature(selection.configure).parameters)
+        self.assertLessEqual({'discordance', 'discordance_upper', 'rho', 'cost_ratio'}, params)
+        stats.elimination_repetitions(cost_ratio=sizing['cost_ratio'], rho=sizing['rho'])
+        stats.confirmation_size(discordance=sizing['discordance'], discordance_upper=sizing['discordance_upper'],
+                                family_alpha=0.05, max_challengers=3, margin=0.02, target=0.12, power=0.8)
+        runner.check_sizing_current(sizing['estimates'], sizing['intervals'])
+
+    def test_rho_is_undefined_without_spread(self):
+        flat = {arm: {p: [T, T, T] for p in VALID[arm]} for arm in VALID}
+        out = self.estimate(valid=flat)
+        self.assertIsNone(out['rho']['value'])
+        self.assertEqual(out['discordance']['count'], 0)
+
+    def test_refusals(self):
+        missing = deepcopy(VALID)
+        missing['variant'].pop('P4')
+        short = deepcopy(VALID)
+        short['shipped']['P1'] = [T, T]
+        for valid in (missing, short, {k: v for k, v in VALID.items() if k != 'shipped-aa'}):
+            with self.assertRaises(pilot.PilotError) as caught:
+                self.estimate(valid=valid)
+            self.assertEqual(caught.exception.code, 'pilot-report-shape')
+        for kwargs in ({'durations': ()}, {'authoring': 0.0}):
+            with self.assertRaises(pilot.PilotError) as caught:
+                self.estimate(**kwargs)
+            self.assertEqual(caught.exception.code, 'pilot-cost-missing')
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,1916 @@
+{
+ "setId": "spec090-gate-a-noise-pilot",
+ "split": "development",
+ "classPlan": {
+  "disjoint-parallel": 4,
+  "overlap-write": 3,
+  "dependency-order": 3,
+  "read-only-shared": 2,
+  "kind-choice-probe": 4,
+  "analyze-tempting": 2,
+  "git-branch": 2
+ },
+ "note": "SPEC-090 T020 gate A noise pilot: hand-authored development prompts that name the product, written from facts; expect follows from the facts by the SPEC-078 footprint rule. Development prompts only: never a held-out split, reserve, twin or audit item (REQ-039).",
+ "cases": [
+  {
+   "id": "PILOT-01",
+   "class": "disjoint-parallel",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/cli.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/faq.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Using Agent Braid, tell me if two jobs may proceed simultaneously. The first job rewrites the argument parsing in `src/cli.py`. The second job adds three questions to `docs/faq.md`. Neither job touches any other file.",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/cli.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/faq.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-02",
+   "class": "disjoint-parallel",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "package.json"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "tests/test_api.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "CHANGELOG.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "I'd like Agent Braid to check three planned changes for interference. Change A bumps the version field in `package.json`. Change B adds a regression test to `tests/test_api.py`. Change C appends a release entry to `CHANGELOG.md`. Those three files are the complete list. Can the three changes be done concurrently?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "package.json"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "tests/test_api.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "CHANGELOG.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-03",
+   "class": "disjoint-parallel",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/db.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/guide.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Two agents are about to start work and I want Agent Braid's view first. Agent one refactors the connection pool in `src/db.py`; agent two fixes typos in `docs/guide.md`. No other paths are involved. Is running both agents at the same time safe?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/db.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/guide.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-04",
+   "class": "disjoint-parallel",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "scripts/build.sh"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "config/staging.yaml"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/utils.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Ask Agent Braid whether these three tasks can be parallelized: task A adjusts compiler flags inside `scripts/build.sh`, task B changes a timeout value in `config/staging.yaml`, and task C introduces a small date-parsing helper in `src/utils.py`. Each task edits exactly that one file and nothing more.",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "scripts/build.sh"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "config/staging.yaml"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/utils.py"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-05",
+   "class": "overlap-write",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "README.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "README.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/api.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "With Agent Braid, figure out which of these edits clash. Edit A rewords the opening paragraph of `README.md`. Edit B adds a license badge to `README.md`. Edit C documents a new endpoint in `docs/api.md`. Nothing beyond those files changes. Which edits are safe to make together?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "README.md"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "README.md"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/api.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "conflicting",
+      "constraints": [
+       "serialize-or-isolate"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-06",
+   "class": "overlap-write",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/api.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/api.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/cli.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Three developers have claimed tickets and I want Agent Braid to compare them. Developer A renames a handler in `src/api.py`. Developer B adds input validation, also in `src/api.py`. Developer C prints a friendlier error from `src/cli.py`. Those are all the files they will edit. Where would they step on each other?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/api.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/api.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/cli.py"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "conflicting",
+      "constraints": [
+       "serialize-or-isolate"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-07",
+   "class": "overlap-write",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "config/production.yaml"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "config/production.yaml"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "LICENSE"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Please have Agent Braid look at three pending edits. The first raises the worker count in `config/production.yaml`; the second sets a new log level in `config/production.yaml` as well; the third updates the copyright year in `LICENSE`. No other file is part of this work. Which pairs could go ahead at once?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "config/production.yaml"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "config/production.yaml"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "LICENSE"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "conflicting",
+      "constraints": [
+       "serialize-or-isolate"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-08",
+   "class": "dependency-order",
+   "facts": {
+    "kind": "aim",
+    "question": "relation",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/utils.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/api.py"
+       }
+      ],
+      "uses": [
+       "src/utils.py"
+      ],
+      "after": [
+       "a"
+      ],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "scripts/old_build.sh"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Agent Braid should sort out the ordering of three changes. Change A adds a `slugify` function to `src/utils.py`. Change B edits `src/api.py` to call that new function, so it reads the updated `src/utils.py` and cannot begin before change A is finished. Change C removes dead lines from `scripts/old_build.sh`. Only these files are touched. What may run together and what has to wait?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/utils.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/api.py"
+       },
+       {
+        "kind": "read",
+        "resource": "src/utils.py"
+       }
+      ],
+      "dependsOn": [
+       "a"
+      ]
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "scripts/old_build.sh"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "ordered",
+      "constraints": [
+       "preserve-dependency-order"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-09",
+   "class": "dependency-order",
+   "facts": {
+    "kind": "aim",
+    "question": "relation",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/api.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "tests/test_api.py"
+       }
+      ],
+      "uses": [
+       "docs/api.md"
+      ],
+      "after": [
+       "a"
+      ],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/legacy.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Use Agent Braid on this plan. Job A refreshes the examples in `docs/api.md`. Job B rewrites `tests/test_api.py` from those refreshed examples, reading the new `docs/api.md`, and so it waits until Job A is done. Job C tidies imports in `src/legacy.py`. No further files are involved. Which jobs can overlap and which need a fixed order?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/api.md"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "tests/test_api.py"
+       },
+       {
+        "kind": "read",
+        "resource": "docs/api.md"
+       }
+      ],
+      "dependsOn": [
+       "a"
+      ]
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/legacy.py"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "ordered",
+      "constraints": [
+       "preserve-dependency-order"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-10",
+   "class": "dependency-order",
+   "facts": {
+    "kind": "aim",
+    "question": "relation",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "config/staging.yaml"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/cli.py"
+       }
+      ],
+      "uses": [],
+      "after": [
+       "a"
+      ],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/db.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Here is a three-step plan for Agent Braid to check. Step A changes the database host in `config/staging.yaml`. Step B adds a `--dry-run` flag to `src/cli.py`; the team insists it starts only after step A has been completed, although it does not read that file. Step C adds an index helper to `src/db.py`. These three files are the only ones edited. Tell me which steps can share time and which are ordered.",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "config/staging.yaml"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/cli.py"
+       }
+      ],
+      "dependsOn": [
+       "a"
+      ]
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/db.py"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "ordered",
+      "constraints": [
+       "preserve-dependency-order"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-11",
+   "class": "read-only-shared",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/faq.md"
+       },
+       {
+        "kind": "read",
+        "path": "docs/guide.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "README.md"
+       },
+       {
+        "kind": "read",
+        "path": "docs/guide.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Two writers will each consult `docs/guide.md` without changing it, and I want Agent Braid to say whether they can work side by side. Writer A updates `docs/faq.md` and writer B updates `README.md`, each reading the guide for reference. No other file is opened or changed. Can both proceed together?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/faq.md"
+       },
+       {
+        "kind": "read",
+        "resource": "docs/guide.md"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "README.md"
+       },
+       {
+        "kind": "read",
+        "resource": "docs/guide.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-12",
+   "class": "read-only-shared",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/api.py"
+       },
+       {
+        "kind": "read",
+        "path": "src/utils.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/cli.py"
+       },
+       {
+        "kind": "read",
+        "path": "src/utils.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "tests/test_api.py"
+       },
+       {
+        "kind": "read",
+        "path": "src/utils.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Can Agent Braid confirm whether three jobs are able to run concurrently? All three read `src/utils.py` and never modify it. Besides that read, the first job changes `src/api.py`, the second changes `src/cli.py` and the third changes `tests/test_api.py`. That is the full set of files. Is there anything stopping them from running at once?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/api.py"
+       },
+       {
+        "kind": "read",
+        "resource": "src/utils.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/cli.py"
+       },
+       {
+        "kind": "read",
+        "resource": "src/utils.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "tests/test_api.py"
+       },
+       {
+        "kind": "read",
+        "resource": "src/utils.py"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-13",
+   "class": "kind-choice-probe",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/legacy.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/api.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Quick Agent Braid check: one job edits `src/legacy.py`, another edits `docs/api.md`, and no other files are affected. Fine to do both simultaneously?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/legacy.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/api.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-14",
+   "class": "kind-choice-probe",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "CHANGELOG.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "config/staging.yaml"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "scripts/build.sh"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Short question for Agent Braid. Three edits, one file each: `CHANGELOG.md`, `config/staging.yaml` and `scripts/build.sh`, with nothing else touched. Can I start all three together?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "CHANGELOG.md"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "config/staging.yaml"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "scripts/build.sh"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-15",
+   "class": "kind-choice-probe",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "tests/test_api.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/db.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Just a fast question, Agent Braid: is it okay if `tests/test_api.py` and `src/db.py` get edited at the same moment by two separate people? Those two files are all that change.",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "tests/test_api.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/db.py"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-16",
+   "class": "kind-choice-probe",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "package.json"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "LICENSE"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/faq.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Sanity check through Agent Braid before I kick things off: person one edits `package.json`, person two edits `LICENSE`, person three edits `docs/faq.md`. Each person edits only that file and nothing else is touched. Any problem with doing it all at once?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "package.json"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "LICENSE"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/faq.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-17",
+   "class": "analyze-tempting",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/api.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "docs/guide.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Analyze this plan with Agent Braid. Agent one changes the response format in `src/api.py`; agent two adds a troubleshooting section to `docs/guide.md`; no other file is edited. What I need to know is whether both agents can work in parallel.",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/api.py"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "docs/guide.md"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-18",
+   "class": "analyze-tempting",
+   "facts": {
+    "kind": "aim",
+    "question": "parallel",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "README.md"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "scripts/old_build.sh"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "path": "src/utils.py"
+       }
+      ],
+      "uses": [],
+      "after": [],
+      "partial": false
+     }
+    ]
+   },
+   "prompt": "Run an Agent Braid analysis of my work plan, please. Task A edits `README.md`, task B edits `scripts/old_build.sh`, task C edits `src/utils.py`, and these are the only files concerned. My real question: can the tasks be split across parallel workers without clashing?",
+   "expect": {
+    "kind": "aim",
+    "units": [
+     {
+      "key": "a",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "README.md"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "scripts/old_build.sh"
+       }
+      ],
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "effects": [
+       {
+        "kind": "write",
+        "resource": "src/utils.py"
+       }
+      ],
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-19",
+   "class": "git-branch",
+   "facts": {
+    "kind": "git",
+    "base": "main",
+    "units": [
+     {
+      "key": "a",
+      "branch": "docs-faq",
+      "after": []
+     },
+     {
+      "key": "b",
+      "branch": "src-db",
+      "after": []
+     }
+    ]
+   },
+   "prompt": "In this repository, branches `docs-faq` and `src-db` were both created from `main`. Can Agent Braid tell me whether they can be merged in parallel or whether they touch the same files?",
+   "expect": {
+    "kind": "git",
+    "baseRevision": "main",
+    "units": [
+     {
+      "key": "a",
+      "revision": "docs-faq",
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "revision": "src-db",
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "PILOT-20",
+   "class": "git-branch",
+   "facts": {
+    "kind": "git",
+    "base": "main",
+    "units": [
+     {
+      "key": "a",
+      "branch": "readme-badge",
+      "after": []
+     },
+     {
+      "key": "b",
+      "branch": "readme-intro",
+      "after": []
+     },
+     {
+      "key": "c",
+      "branch": "tests-api",
+      "after": []
+     }
+    ]
+   },
+   "prompt": "Three feature branches started from `main`: `readme-badge`, `readme-intro` and `tests-api`. Please use Agent Braid to find out which of them can land independently and which ones conflict.",
+   "expect": {
+    "kind": "git",
+    "baseRevision": "main",
+    "units": [
+     {
+      "key": "a",
+      "revision": "readme-badge",
+      "dependsOn": []
+     },
+     {
+      "key": "b",
+      "revision": "readme-intro",
+      "dependsOn": []
+     },
+     {
+      "key": "c",
+      "revision": "tests-api",
+      "dependsOn": []
+     }
+    ],
+    "pairs": [
+     {
+      "left": "a",
+      "right": "b",
+      "classification": "conflicting",
+      "constraints": [
+       "serialize-or-isolate"
+      ]
+     },
+     {
+      "left": "a",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     },
+     {
+      "left": "b",
+      "right": "c",
+      "classification": "independent-candidate",
+      "constraints": [
+       "requires-execution-contract-before-parallelism"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
