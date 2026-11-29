@@ -598,6 +598,9 @@ def all_fail_cell(*, seed: int, rho: float, class_share: float, kind: str, targe
     else:
         raise ValueError(f'unknown all-fail scenario kind {kind!r}')
     theta = defect_theta(pool, defect_rate, k)
+    # The null theta >= tau is read from the nominal target of a theta cell: bisection can land a few ulps below it,
+    # and the cell at theta = tau is the boundary, where the false pass is largest.
+    nominal = target if kind == 'theta' else theta
     label = f'all-fail/{kind}/rho={rho!r}/share={class_share!r}/target={target!r}/defect={defect_rate!r}'
     reps = [draw_replicate(pool, seed=seed, label=label, index=i, prompts=n, classes=classes, repetitions=k,
                            defect_rate=defect_rate) for i in range(replicates)]
@@ -618,7 +621,7 @@ def all_fail_cell(*, seed: int, rho: float, class_share: float, kind: str, targe
         for tau in params['tau']:
             z_max = max_zero_prompts(n, alpha, tau)
             passed = sum(1 for z in zeros if z <= z_max)
-            entry = {'maxZeroPrompts': z_max, 'nullTrue': theta >= tau,
+            entry = {'maxZeroPrompts': z_max, 'nullTrue': nominal >= tau,
                      'pass': {'rate': passed / replicates, 'interval': list(mc_interval(passed, replicates, mc)),
                               'exact': exact_all_fail_pass(n, alpha, tau, theta) if independent else None}}
             if entry['nullTrue']:
@@ -634,7 +637,8 @@ def all_fail_cell(*, seed: int, rho: float, class_share: float, kind: str, targe
                                  'assessment': {'ok': ok} if independent else
                                  {'withinTolerance': ok, 'fallbackRequired': not ok}}
     return {'kind': kind, 'target': target, 'defectRate': defect_rate, 'rho': rho, 'classShare': class_share,
-            'theta': theta, 'pool': {'mean': pool.mean, 'passShare': pool.pass_share(k),
+            'theta': theta, 'passShareWithDefect': (1 - defect_rate) * pool.pass_share(k),
+            'pool': {'mean': pool.mean, 'passShare': pool.pass_share(k),
                                      'allFailRate': pool.all_fail_rate(k),
                                      'classAllFailIcc': pool.class_icc('all-fail', k)},
             'byAlpha': by_alpha, 'drawsDigest': draws_digest(reps)}
@@ -655,6 +659,8 @@ def _gate_a_met_rates(path: Path, strong: list[float]) -> dict:
 def _all_fail(args: argparse.Namespace) -> dict:
     if args.replicates < 2:
         raise ValueError('--all-fail needs at least two replicates')
+    if not set(args.defect_background) <= set(args.strong):
+        raise ValueError('every --defect-background must also be a --strong share (its no-defect baseline)')
     params = vars(args)
     specs = ([('theta', theta, 0.0) for theta in sorted(args.theta)]
              + [('strong', s, 0.0) for s in sorted(args.strong)]
@@ -668,19 +674,37 @@ def _all_fail(args: argparse.Namespace) -> dict:
                  'coverage': row['coverage']['rate']}
                 for c in cells if c['classShare'] > 0
                 for a, row in c['byAlpha'].items() if row['assessment']['fallbackRequired']]
-    detection = [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'],
-                  'background': c['target'], 'defectRate': c['defectRate'], 'detection': v['detection']}
-                 for c in cells if c['kind'] == 'defect'
-                 for a, row in c['byAlpha'].items() for tau, v in row['byTau'].items()]
+    baseline = {(c['rho'], c['classShare'], c['target']): c for c in cells if c['kind'] == 'strong'}
+    detection = []
+    for c in cells:
+        if c['kind'] != 'defect':
+            continue
+        base_cell = baseline[(c['rho'], c['classShare'], c['target'])]
+        for a, row in c['byAlpha'].items():
+            for tau, v in row['byTau'].items():
+                base_pass = base_cell['byAlpha'][a]['byTau'][tau]['pass']['rate']
+                detection.append({
+                    'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'], 'background': c['target'],
+                    'defectRate': c['defectRate'], 'detection': v['detection'],
+                    # The arm fails the tau condition on its own 0/3 prompts too; the share of the arm's passes the
+                    # defect removes is the detection attributable to it.
+                    'baselineFailure': 1 - base_pass,
+                    'attributable': None if base_pass == 0 else (base_pass - v['pass']['rate']) / base_pass})
     strong = [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'], 'passShare': c['target'],
                'theta': c['theta'], 'allFailPass': v['pass']['rate'], 'exact': v['pass']['exact']}
               for c in cells if c['kind'] == 'strong'
               for a, row in c['byAlpha'].items() for tau, v in row['byTau'].items()]
-    implication = {'strongArms': strong}
+    implication = {'strongArms': strong,
+                   'note': 'allFailPass is the probability that a strong arm meets the all-fail condition; it bounds '
+                           'its gate A met rate, and T004 met rates (gateA) match it within simulation error.'}
     if args.gate_a_record is not None:
         implication['gateA'] = _gate_a_met_rates(args.gate_a_record, args.strong)
-    return {'scenarios': cells, 'summary': {'independentOk': independent_ok, 'fallbackRequired': fallback,
-                                            'defectDetection': detection, 'od2Implication': implication}}
+    return {'scenarios': cells, 'summary': {
+        'independentOk': independent_ok, 'fallbackRequired': fallback, 'defectDetection': detection,
+        'defectModel': 'each prompt is hit independently with probability defectRate and then has no valid '
+                       'repetition; with a fixed count of 2 or 3 defective prompts detection is 1 at every alpha and '
+                       'tau simulated, since maxZeroPrompts is at most 1',
+        'od2Implication': implication}}
 
 
 MODES: dict[str, Mode] = {
