@@ -287,7 +287,8 @@ class RunStore:
 
 
     def append_journal(self, entry: dict) -> None:
-        """Append one algorithm journal entry (start, optimizer call, evaluation or stop); exact keys per kind."""
+        """Append one algorithm journal entry (start, optimizer call, evaluation, selection or stop); exact keys per
+        kind."""
         try:
             _journal_entry(entry)
         except (LightningSchemaError, TypeError, KeyError) as exc:
@@ -500,6 +501,18 @@ def _journal_entry(entry):
     elif kind == 'stop':
         if set(entry) != {'kind', 'reason', 'refusal'}:
             raise KeyError('stop keys')
+    elif kind == 'selection':
+        # SPEC-090 REQ-016, REQ-019: the paired selection that chose an optimizer run's candidate. A completed one
+        # carries its inputs, decision and journal hashes; a refused one its refusal code and no hash.
+        if set(entry) != {'kind', 'inputsSha256', 'decisionSha256', 'journalSha256', 'refused'}:
+            raise KeyError('selection keys')
+        refused = entry['refused']
+        if refused is None:
+            for key in ('inputsSha256', 'decisionSha256', 'journalSha256'):
+                _digest(entry[key], f'journal.{key}')
+        elif not isinstance(refused, str) or not refused or any(entry[k] is not None for k in
+                                                                ('inputsSha256', 'decisionSha256', 'journalSha256')):
+            raise KeyError('selection refusal')
     else:
         raise KeyError('kind')
     return entry

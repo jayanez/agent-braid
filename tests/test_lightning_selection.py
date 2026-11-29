@@ -860,6 +860,14 @@ class OptimizerSelectionTests(unittest.TestCase):
         summary = algo.run(runs.home, runs.config, run_id='r')
         self.assertIsNone(summary['bestSha256'])
         self.assertEqual((summary['stop'], summary['refusal']), ('refused', 'selection-elimination-slice-too-small'))
+        # The refusal is bound in the journal: a replay without the selection diverges although no selection
+        # evaluation was left unused.
+        from agent_braid import lightning_algorithm as algorithm
+        def refuse(*_args):
+            raise AssertionError('replay must not call the optimizer or the evaluator')
+        plain = OptimizerRuns(self, 'gepa', home=runs.home)
+        replayed = algorithm.replay(runs.home, 'r', plain.algorithm(transport=refuse, evaluator=refuse), runs.config)
+        self.assertTrue(replayed['diverged'])
 
     def test_every_candidate_count_is_checked_before_any_rollout(self):
         """Halving's elimination capacity grows as candidates fall: a slice that serves 10 may not serve 3."""
@@ -882,6 +890,54 @@ class OptimizerSelectionTests(unittest.TestCase):
                                             runs.config)
                 self.assertFalse(replayed['selectionsMatch'])
                 self.assertTrue(replayed['diverged'])
+
+    def test_the_run_journal_binds_the_selection(self):
+        """Same evaluations, other selection parameters: replay diverges and resume refuses (mutation control)."""
+        from agent_braid import lightning_algorithm as algorithm
+        from agent_braid import lightning_store as store_mod
+        def refuse(*_args):
+            raise AssertionError('replay must not call the optimizer or the evaluator')
+        for kind in ('gepa', 'apo'):
+            with self.subTest(kind=kind):
+                runs = OptimizerRuns(self, kind, selection=optimizer_selection())
+                summary = runs.run(run_id=kind)
+                entries = [e for e in store_mod.RunStore(runs.home, kind).read_journal() if e['kind'] == 'selection']
+                self.assertEqual(entries, [{'kind': 'selection', 'refused': None,
+                                            'inputsSha256': summary['selection']['inputsSha256'][7:],
+                                            'decisionSha256': summary['selection']['decisionSha256'][7:],
+                                            'journalSha256': summary['selection']['journalSha256'][7:]}])
+                other = OptimizerRuns(self, kind, selection=optimizer_selection(power=0.79), home=runs.home)
+                replayed = algorithm.replay(runs.home, kind, other.algorithm(transport=refuse, evaluator=refuse),
+                                            runs.config)
+                self.assertTrue(replayed['diverged'])          # the evaluations alone would have matched
+                same = algorithm.replay(runs.home, kind, runs.algorithm(transport=refuse, evaluator=refuse),
+                                        runs.config)
+                self.assertFalse(same['diverged'])
+                resumed = other.algorithm(transport=refuse, evaluator=refuse).run(runs.home, runs.config,
+                                                                                 run_id=kind, resume=True)
+                self.assertEqual((resumed['refusal'], resumed['bestSha256']), ('resume-diverged', None))
+                again = runs.algorithm(transport=refuse, evaluator=refuse).run(runs.home, runs.config, run_id=kind,
+                                                                               resume=True)
+                self.assertEqual(again['bestSha256'], summary['bestSha256'])
+                entries = [e for e in store_mod.RunStore(runs.home, kind).read_journal() if e['kind'] == 'selection']
+                self.assertEqual(len(entries), 1)              # a resume never records a second selection
+
+    def test_a_resumable_stop_records_no_selection_until_the_resume(self):
+        from agent_braid import lightning_runner as runner
+        from agent_braid import lightning_store as store_mod
+        from tests import lightning_fakes as fakes
+        runs = OptimizerRuns(self, 'gepa', selection=optimizer_selection())
+        inner = fakes.results(slice_vectors)
+        def quota(body, case_ids, reps):
+            if case_ids[0].startswith('C'):
+                raise runner.RunnerError('quota', 'weekly-stop')
+            return inner(body, case_ids, reps)
+        runs.algorithm(evaluator=quota).run(runs.home, runs.config, run_id='cut')
+        def kinds():
+            return [e['kind'] for e in store_mod.RunStore(runs.home, 'cut').read_journal()]
+        self.assertNotIn('selection', kinds())
+        runs.algorithm(transport=lambda _t: '').run(runs.home, runs.config, run_id='cut', resume=True)
+        self.assertEqual(kinds().count('selection'), 1)
 
     def test_the_run_budget_must_hold_the_selection_cap(self):
         from agent_braid import lightning_config as config_mod

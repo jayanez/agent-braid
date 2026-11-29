@@ -78,5 +78,23 @@ class StoreTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(st.StoreError):
                 self.store.append_journal({**start, 'models': bad})
 
+    def test_journal_selection_entries_are_strict(self):
+        """SPEC-090 REQ-019: a completed selection carries three 64-hex hashes, a refused one its code and none."""
+        done = {'kind': 'selection', 'inputsSha256': 'a' * 64, 'decisionSha256': 'b' * 64, 'journalSha256': 'c' * 64,
+                'refused': None}
+        refused = {'kind': 'selection', 'inputsSha256': None, 'decisionSha256': None, 'journalSha256': None,
+                   'refused': 'elimination-slice-too-small'}
+        self.store.append_journal(done)
+        self.store.append_journal(refused)
+        self.assertEqual(self.store.read_journal(), [done, refused])
+        bad = [{k: v for k, v in done.items() if k != 'journalSha256'}, {**done, 'extra': 1},
+               {**done, 'inputsSha256': 'sha256:' + 'a' * 64}, {**done, 'decisionSha256': 'B' * 64},
+               {**done, 'journalSha256': None}, {**refused, 'decisionSha256': 'b' * 64}, {**refused, 'refused': ''},
+               {**refused, 'refused': 3}]
+        for entry in bad:
+            with self.subTest(entry=entry), self.assertRaises(st.StoreError):
+                self.store.append_journal(entry)
+
+
 if __name__ == '__main__':
     unittest.main()

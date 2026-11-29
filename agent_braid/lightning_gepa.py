@@ -191,9 +191,10 @@ class GEPA(Algorithm):
             chosen = selection_mod.session_selection(
                 session, self.selection, (seed_record.sha256, seed_body), generated,
                 seeds={'rngSeed': self.rng_seed}, blocking_stops=(*QUOTA_STOPS, 'replay-diverged'),
+                resumable_stops=QUOTA_STOPS,
                 frozen={'seedCandidate': f'sha256:{seed_record.sha256}', 'optimizerTemplate': f'sha256:{template}'})
             best, full, extra = chosen['selected'], None, {'selection': chosen}
-        if selection_mod.replay_left_entries(session):
+        if selection_mod.replay_left_entries(session, selecting=self.selection is not None):
             session.stop = 'replay-diverged'   # the replay took other choices than the run (unused journal entries)
         return {'algorithm': self.name, 'runId': run_id, 'seedSha256': seed_record.sha256, 'bestSha256': best,
                 'bestFull': full, 'seedFull': score(self.seed_vectors),

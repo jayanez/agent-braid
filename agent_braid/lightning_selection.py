@@ -820,37 +820,69 @@ def optimizer_selection(configuration: Mapping, incumbent: tuple[str, str], cand
                                 [sha for sha, _ in candidates], evaluate, seeds=seeds, frozen=frozen)
     decision = replay_selection(journal)['decision']
     return {'selected': decision['selected'], 'replaced': decision['replaced'],
+            'inputsSha256': inputs_sha256(journal['configuration'], journal['incumbent'], journal['challengers'],
+                                          journal['seeds'], journal['frozen']),
             'decisionSha256': journal['decisionSha256'], 'journalSha256': journal_sha256(journal),
             'journal': journal}
 
 
+def _hex(digest: str | None) -> str | None:
+    return None if digest is None else digest.removeprefix('sha256:')
+
+
 def session_selection(session, configuration: Mapping, incumbent: tuple[str, str],
                       candidates: Sequence[tuple[str, str]], *, seeds: Mapping[str, int], frozen: Mapping[str, str],
-                      blocking_stops: Sequence[str]) -> dict:
+                      blocking_stops: Sequence[str], resumable_stops: Sequence[str]) -> dict:
     """``optimizer_selection`` at the end of an optimizer run, within the run's session.
 
     As for APO's final evaluation, any search stop (no improvement, the optimizer-call or rollout cap) still allows
     the selection's evaluations within budget, while a ``blocking_stops`` stop (quota, diverged replay) or a refusal
     leaves no selection. A selection that cannot run, or a run with no candidate that stopped that way, selects
     nothing and is refused at run level (``session.refusal``); it never falls back to the optimizer's own ranking.
+
+    Every outcome except a resumable stop (``resumable_stops``, after which a resume finishes the selection) and a
+    run without candidates is bound in the run's journal as a ``selection`` entry: its inputs, decision and journal
+    hashes, or its refusal. A replay or resume whose recomputed entry differs from the recorded one, for example
+    with the same evaluations under other selection parameters, diverges.
     """
     if session.refusal is not None or session.stop in blocking_stops:
-        return {'selected': None, 'replaced': False, 'refused': 'run-stopped', 'candidates': len(candidates)}
-    if not candidates:
+        result = {'selected': None, 'replaced': False, 'refused': 'run-stopped', 'candidates': len(candidates)}
+    elif not candidates:
         return {'selected': incumbent[0], 'replaced': False, 'refused': None, 'candidates': 0}
-    stop, session.stop = session.stop, None
-    try:
-        result = optimizer_selection(configuration, incumbent, candidates, session.evaluate, seeds=seeds,
-                                     frozen=frozen)
-        result.update(refused=None, candidates=len(candidates))
-    except (SelectionError, stats.SizingError) as error:
-        result = {'selected': None, 'replaced': False, 'refused': error.code, 'candidates': len(candidates)}
-        if session.stop is None and session.refusal is None:
-            session.stop, session.refusal = 'refused', f'selection-{error.code}'
-    session.stop = session.stop or stop
+    else:
+        stop, session.stop = session.stop, None
+        try:
+            result = optimizer_selection(configuration, incumbent, candidates, session.evaluate, seeds=seeds,
+                                         frozen=frozen)
+            result.update(refused=None, candidates=len(candidates))
+        except (SelectionError, stats.SizingError) as error:
+            result = {'selected': None, 'replaced': False, 'refused': error.code, 'candidates': len(candidates)}
+            if session.stop is None and session.refusal is None:
+                session.stop, session.refusal = 'refused', f'selection-{error.code}'
+        session.stop = session.stop or stop
+    if session.stop in resumable_stops:
+        return result
+    entry = {'kind': 'selection', 'inputsSha256': _hex(result.get('inputsSha256')),
+             'decisionSha256': _hex(result.get('decisionSha256')), 'journalSha256': _hex(result.get('journalSha256')),
+             'refused': result['refused']}
+    recorded = [e for e in session.store.read_journal() if e['kind'] == 'selection']
+    if session.replay:
+        if recorded[-1:] != [entry]:
+            session.stop = 'replay-diverged'
+    elif recorded:
+        if recorded[-1] != entry:
+            session.stop, session.refusal = 'refused', 'resume-diverged'
+            result = {**result, 'selected': None, 'replaced': False}
+    else:
+        session.store.append_journal(entry)
     return result
 
 
-def replay_left_entries(session) -> bool:
-    """On replay, whether journaled calls or evaluations were left unused: the replayed run took other choices."""
-    return bool(session.replay and session.position < len(session.journal))
+def replay_left_entries(session, *, selecting: bool) -> bool:
+    """On replay, whether the replay took other choices than the run: journaled calls or evaluations left unused, or,
+    for a run replayed without a selection, a journaled selection."""
+    if not session.replay:
+        return False
+    if session.position < len(session.journal):
+        return True
+    return not selecting and any(e['kind'] == 'selection' for e in session.store.read_journal())
