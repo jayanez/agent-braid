@@ -235,6 +235,7 @@ class Replicate:
     counts: tuple[int, ...]        # valid repetitions per prompt
     class_of: tuple[int, ...]      # class index per prompt
     class_means: tuple[float, ...]  # latent class mean m per class
+    defective: tuple[bool, ...] = ()  # prompts hit by a deterministic defect (always 0 valid), when simulated
 
 
 def replicate_rng(seed: int, label: str, index: int) -> random.Random:
@@ -271,12 +272,29 @@ def draw_counts(probabilities: list[float], repetitions: int, rng: random.Random
 
 
 def draw_replicate(pool: Pool, *, seed: int, label: str, index: int, prompts: int, classes: int,
-                   repetitions: int = 3) -> Replicate:
-    """One seeded replicate of a split: ``prompts`` prompts in ``classes`` classes, ``repetitions`` each (3, R3)."""
+                   repetitions: int = 3, defect_rate: float = 0.0) -> Replicate:
+    """One seeded replicate of a split: ``prompts`` prompts in ``classes`` classes, ``repetitions`` each (3, R3).
+
+    ``defect_rate`` d > 0 adds a deterministic defect: each prompt is independently hit with probability d (from
+    its own stream, so the pool draws are unchanged) and a hit prompt has no valid repetition, whatever its p.
+    """
+    d = _real('defect_rate', defect_rate)
+    if not 0.0 <= d < 1.0:
+        raise ValueError(f'defect_rate must be in [0, 1), got {defect_rate!r}')
     rng = replicate_rng(seed, label, index)
     probabilities, class_of, means = draw_probabilities(pool, prompts, classes, rng)
-    return Replicate(tuple(probabilities), tuple(draw_counts(probabilities, repetitions, rng)), tuple(class_of),
-                     tuple(means))
+    counts = draw_counts(probabilities, repetitions, rng)
+    defective = [False] * prompts
+    if d > 0:
+        hits = random.Random(f'spec090/{seed}/{label}/{index}/defect')
+        defective = [hits.random() < d for _ in range(prompts)]
+        counts = [0 if bad else c for c, bad in zip(counts, defective)]
+    return Replicate(tuple(probabilities), tuple(counts), tuple(class_of), tuple(means), tuple(defective))
+
+
+def defect_theta(pool: Pool, defect_rate: float, repetitions: int = 3) -> float:
+    """All-fail rate of a pool with a deterministic defect at rate d: d + (1 - d) theta."""
+    return defect_rate + (1 - defect_rate) * pool.all_fail_rate(repetitions)
 
 
 def draws_digest(replicates: list[Replicate]) -> str:
@@ -284,7 +302,8 @@ def draws_digest(replicates: list[Replicate]) -> str:
     decision reads. The latent p and class means are left out because ``random.betavariate`` goes through libm
     (log, exp), whose last bits differ across platforms (macOS and Linux disagree), while the counts drawn from
     them agree."""
-    payload = json.dumps([[r.counts, r.class_of] for r in replicates], separators=(',', ':'))
+    payload = json.dumps([[r.counts, r.class_of] + ([r.defective] if any(r.defective) else []) for r in replicates],
+                         separators=(',', ':'))
     return 'sha256:' + hashlib.sha256(payload.encode()).hexdigest()
 
 
@@ -551,6 +570,143 @@ def _gate_a(args: argparse.Namespace) -> dict:
                                             'conjunctiveNull': conjunctive}}
 
 
+# --- all-fail bound (T005) ----------------------------------------------------------------------------------------
+
+
+def exact_all_fail_coverage(prompts: int, alpha: float, theta: float) -> float:
+    """P(upper bound >= theta) when the 0/3 count is Binomial(prompts, theta): independent prompts."""
+    below = [z for z in range(prompts + 1) if stats.all_fail_upper_bound(z, prompts, alpha) < theta]
+    return 1.0 if not below else 1.0 - stats.binom_cdf(max(below), prompts, theta)
+
+
+def exact_all_fail_pass(prompts: int, alpha: float, tau: float, theta: float) -> float:
+    """P(upper bound <= tau): the probability that the all-fail condition holds, independent prompts."""
+    z_max = max_zero_prompts(prompts, alpha, tau)
+    return 0.0 if z_max < 0 else stats.binom_cdf(z_max, prompts, theta)
+
+
+def all_fail_cell(*, seed: int, rho: float, class_share: float, kind: str, target: float, defect_rate: float,
+                  params: dict, replicates: int) -> dict:
+    """One scenario. ``theta``: a pool whose all-fail rate is ``target``; ``strong``: a pool whose passing share is
+    ``target`` (the arms whose gate A met rate T004 found low); ``defect``: a strong pool of passing share
+    ``target`` plus a deterministic defect at ``defect_rate``. Every OD-1 alpha and OD-2 tau on the same draws."""
+    n, k, classes = params['prompts'], params['repetitions'], params['classes']
+    if kind == 'theta':
+        pool = pool_for_all_fail_rate(target, rho=rho, class_share=class_share, repetitions=k)
+    elif kind in ('strong', 'defect'):
+        pool = pool_for_pass_share(target, rho=rho, class_share=class_share, repetitions=k)
+    else:
+        raise ValueError(f'unknown all-fail scenario kind {kind!r}')
+    theta = defect_theta(pool, defect_rate, k)
+    # The null theta >= tau is read from the nominal target of a theta cell: bisection can land a few ulps below it,
+    # and the cell at theta = tau is the boundary, where the false pass is largest.
+    nominal = target if kind == 'theta' else theta
+    label = f'all-fail/{kind}/rho={rho!r}/share={class_share!r}/target={target!r}/defect={defect_rate!r}'
+    reps = [draw_replicate(pool, seed=seed, label=label, index=i, prompts=n, classes=classes, repetitions=k,
+                           defect_rate=defect_rate) for i in range(replicates)]
+    zeros = [sum(1 for c in r.counts if c == 0) for r in reps]
+    independent = class_share == 0
+    mc = params['mc_alpha']
+    by_alpha = {}
+    for alpha in params['alpha']:
+        upper = [stats.all_fail_upper_bound(z, n, alpha) for z in range(n + 1)]
+        covered = sum(1 for z in zeros if upper[z] >= theta)
+        coverage = assess_rate(covered, replicates, limit=1 - alpha if independent else 1 - alpha - params['tolerance'],
+                               upper=False, mc_alpha=mc)
+        coverage['exact'] = exact_all_fail_coverage(n, alpha, theta) if independent else None
+        ok = not coverage['shownOutside'] if independent else coverage['within']
+        if independent:
+            ok = ok and coverage['exact'] >= 1 - alpha
+        by_tau = {}
+        for tau in params['tau']:
+            z_max = max_zero_prompts(n, alpha, tau)
+            passed = sum(1 for z in zeros if z <= z_max)
+            entry = {'maxZeroPrompts': z_max, 'nullTrue': nominal >= tau,
+                     'pass': {'rate': passed / replicates, 'interval': list(mc_interval(passed, replicates, mc)),
+                              'exact': exact_all_fail_pass(n, alpha, tau, theta) if independent else None}}
+            if entry['nullTrue']:
+                limit = alpha if independent else alpha + params['tolerance']
+                entry['falsePass'] = assess_rate(passed, replicates, limit=limit, upper=True, mc_alpha=mc)
+                good = (not entry['falsePass']['shownOutside'] and entry['pass']['exact'] <= alpha) if independent \
+                    else entry['falsePass']['within']
+                ok = ok and good
+            if kind == 'defect':
+                entry['detection'] = 1 - passed / replicates
+            by_tau[_key(tau)] = entry
+        by_alpha[_key(alpha)] = {'coverage': coverage, 'byTau': by_tau,
+                                 'assessment': {'ok': ok} if independent else
+                                 {'withinTolerance': ok, 'fallbackRequired': not ok}}
+    return {'kind': kind, 'target': target, 'defectRate': defect_rate, 'rho': rho, 'classShare': class_share,
+            'theta': theta, 'passShareWithDefect': (1 - defect_rate) * pool.pass_share(k),
+            'pool': {'mean': pool.mean, 'passShare': pool.pass_share(k),
+                                     'allFailRate': pool.all_fail_rate(k),
+                                     'classAllFailIcc': pool.class_icc('all-fail', k)},
+            'byAlpha': by_alpha, 'drawsDigest': draws_digest(reps)}
+
+
+def _gate_a_met_rates(path: Path, strong: list[float]) -> dict:
+    """T004's conjunctive met rates at the strong passing shares, copied from its committed record."""
+    data = path.read_bytes()
+    record = json.loads(data)
+    rows = [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'], 'passShare': c['target'],
+             'met': v['met']}
+            for c in record['results']['gate-a']['scenarios']
+            if c['truth'] == 'alternative' and c['target'] in strong
+            for a, row in c['byAlpha'].items() for tau, v in row['conjunctive'].items()]
+    return {'path': _display_path(path), 'sha256': 'sha256:' + hashlib.sha256(data).hexdigest(), 'met': rows}
+
+
+def _all_fail(args: argparse.Namespace) -> dict:
+    if args.replicates < 2:
+        raise ValueError('--all-fail needs at least two replicates')
+    if not set(args.defect_background) <= set(args.strong):
+        raise ValueError('every --defect-background must also be a --strong share (its no-defect baseline)')
+    params = vars(args)
+    specs = ([('theta', theta, 0.0) for theta in sorted(args.theta)]
+             + [('strong', s, 0.0) for s in sorted(args.strong)]
+             + [('defect', b, d) for b in sorted(args.defect_background) for d in sorted(args.defect_rate)])
+    cells = [all_fail_cell(seed=args.seed, rho=rho, class_share=share, kind=kind, target=target, defect_rate=d,
+                           params=params, replicates=args.replicates)
+             for rho in args.rho for share in args.class_share for kind, target, d in specs]
+    independent_ok = {_key(a): all(c['byAlpha'][_key(a)]['assessment']['ok'] for c in cells if c['classShare'] == 0)
+                      for a in args.alpha}
+    fallback = [{'alpha': a, 'kind': c['kind'], 'target': c['target'], 'rho': c['rho'], 'classShare': c['classShare'],
+                 'coverage': row['coverage']['rate']}
+                for c in cells if c['classShare'] > 0
+                for a, row in c['byAlpha'].items() if row['assessment']['fallbackRequired']]
+    baseline = {(c['rho'], c['classShare'], c['target']): c for c in cells if c['kind'] == 'strong'}
+    detection = []
+    for c in cells:
+        if c['kind'] != 'defect':
+            continue
+        base_cell = baseline[(c['rho'], c['classShare'], c['target'])]
+        for a, row in c['byAlpha'].items():
+            for tau, v in row['byTau'].items():
+                base_pass = base_cell['byAlpha'][a]['byTau'][tau]['pass']['rate']
+                detection.append({
+                    'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'], 'background': c['target'],
+                    'defectRate': c['defectRate'], 'detection': v['detection'],
+                    # The arm fails the tau condition on its own 0/3 prompts too; the share of the arm's passes the
+                    # defect removes is the detection attributable to it.
+                    'baselineFailure': 1 - base_pass,
+                    'attributable': None if base_pass == 0 else (base_pass - v['pass']['rate']) / base_pass})
+    strong = [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'], 'passShare': c['target'],
+               'theta': c['theta'], 'allFailPass': v['pass']['rate'], 'exact': v['pass']['exact']}
+              for c in cells if c['kind'] == 'strong'
+              for a, row in c['byAlpha'].items() for tau, v in row['byTau'].items()]
+    implication = {'strongArms': strong,
+                   'note': 'allFailPass is the probability that a strong arm meets the all-fail condition; it bounds '
+                           'its gate A met rate, and T004 met rates (gateA) match it within simulation error.'}
+    if args.gate_a_record is not None:
+        implication['gateA'] = _gate_a_met_rates(args.gate_a_record, args.strong)
+    return {'scenarios': cells, 'summary': {
+        'independentOk': independent_ok, 'fallbackRequired': fallback, 'defectDetection': detection,
+        'defectModel': 'each prompt is hit independently with probability defectRate and then has no valid '
+                       'repetition; with a fixed count of 2 or 3 defective prompts detection is 1 at every alpha and '
+                       'tau simulated, since maxZeroPrompts is at most 1',
+        'od2Implication': implication}}
+
+
 MODES: dict[str, Mode] = {
     'check': Mode('check the pool model against seeded draws',
                   ('seed', 'replicates', 'prompts', 'classes', 'pass_share'), _check),
@@ -558,6 +714,10 @@ MODES: dict[str, Mode] = {
                    ('seed', 'replicates', 'prompts', 'classes', 'threshold', 'alpha', 'tau', 'alternative',
                     'tolerance', 'null_rho'), _gate_a,
                    default_params='specs/090-lightning-evaluation-v2/evidence/sim-gate-a-params.json'),
+    'all-fail': Mode('T005: all-fail bound coverage per OD-2 tau, independent and clustered, and defect detection',
+                     ('seed', 'replicates', 'prompts', 'classes', 'alpha', 'tau', 'theta', 'tolerance', 'strong',
+                      'defect_rate', 'defect_background'), _all_fail,
+                     default_params='specs/090-lightning-evaluation-v2/evidence/sim-all-fail-params.json'),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -574,6 +734,12 @@ def _share(text: str) -> float:
     if not 0.0 <= value < 1.0:
         raise argparse.ArgumentTypeError(f'must be in [0, 1), got {text}')
     return value
+
+
+def _repo_path(text: str) -> Path:
+    """A path; a relative one is read from the repository root, so a committed parameters file works anywhere."""
+    path = Path(text)
+    return path if path.is_absolute() else ROOT / path
 
 
 def _half_unit(text: str) -> float:
@@ -617,6 +783,12 @@ def build_parser() -> argparse.ArgumentParser:
     gates.add_argument('--tau', type=_unit, nargs='+', help='all-fail thresholds to simulate (OD-2 options)')
     gates.add_argument('--alternative', type=_unit, nargs='+', help='passing shares for power')
     gates.add_argument('--tolerance', type=_unit, help='OD-15 tolerance under clustering')
+    gates.add_argument('--theta', type=_unit, nargs='+', help='all-fail rates of the coverage grid')
+    gates.add_argument('--strong', type=_unit, nargs='+', help='passing shares of strong arms (OD-2 implication)')
+    gates.add_argument('--defect-rate', type=_unit, nargs='+', help='rates of a deterministic all-fail defect')
+    gates.add_argument('--defect-background', type=_unit, nargs='+',
+                       help='passing shares of the arms the defect is added to')
+    gates.add_argument('--gate-a-record', type=_repo_path, help='committed T004 record whose met rates are cited')
     gates.add_argument('--null-rho', type=_unit, nargs='+',
                        help='within-prompt correlations of the conjunctive worst-case null pools (low all-fail rate)')
     return parser
@@ -688,7 +860,8 @@ def main(argv: list[str] | None = None) -> int:
         result = mode.run(args)
     except ValueError as error:
         parser.error(str(error))
-    parameters = {k: v for k, v in sorted(vars(args).items()) if k not in _NOT_PARAMS | {'seed'}}
+    parameters = {k: _display_path(v) if isinstance(v, Path) else v
+                  for k, v in sorted(vars(args).items()) if k not in _NOT_PARAMS | {'seed'}}
     record = {'schema': SCHEMA, 'mode': args.mode, 'seed': args.seed, 'python': platform.python_version(),
               'platform': platform.system().lower() + '-' + platform.machine().lower(),
               'code': _code_state(),

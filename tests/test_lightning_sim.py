@@ -322,6 +322,11 @@ class GoldenDrawTests(unittest.TestCase):
         c = sim.Replicate((0.5, 0.7), (2, 2), (0, 1), (0.6, 0.6))
         self.assertEqual(sim.draws_digest([a]), sim.draws_digest([b]))
         self.assertNotEqual(sim.draws_digest([a]), sim.draws_digest([c]))
+        hit = sim.Replicate((0.5, 0.7), (0, 2), (0, 1), (0.6, 0.6), (True, False))
+        miss = sim.Replicate((0.5, 0.7), (0, 2), (0, 1), (0.6, 0.6), (False, False))
+        self.assertNotEqual(sim.draws_digest([hit]), sim.draws_digest([miss]))
+        self.assertEqual(sim.draws_digest([miss]), sim.draws_digest([sim.Replicate((0.5, 0.7), (0, 2), (0, 1),
+                                                                                    (0.6, 0.6))]))
 
 
 class MajorityTests(unittest.TestCase):
@@ -695,6 +700,224 @@ class GateAEvidenceTests(unittest.TestCase):
                 replayed = sim.gate_a_cell(seed=record['seed'], rho=cell['rho'], class_share=cell['classShare'],
                                            truth=cell['truth'], target=cell['target'], params=params,
                                            replicates=params['replicates'])
+                assert_replays(self, replayed, cell)
+
+
+ALL_FAIL_PARAMS = {'seed': 5, 'replicates': 200, 'prompts': 100, 'classes': 7, 'alpha': [0.05, 0.025, 0.1],
+                   'tau': [0.04, 0.05], 'theta': [0.01, 0.04, 0.08], 'tolerance': 0.01, 'rho': [0.41],
+                   'class_share': [0, 0.5], 'strong': [0.95], 'defect_rate': [0.02, 0.03],
+                   'defect_background': [0.95]}
+
+
+def all_fail_argv(**overrides):
+    values = dict(ALL_FAIL_PARAMS, **overrides)
+    argv = ['--all-fail']
+    for key, value in values.items():
+        if value is None:
+            continue
+        argv.append('--' + key.replace('_', '-'))
+        argv += [str(v) for v in value] if isinstance(value, list) else [str(value)]
+    return argv
+
+
+class AllFailExactTests(unittest.TestCase):
+    def test_exact_coverage_matches_a_direct_sum(self):
+        for alpha in (0.05, 0.025, 0.1):
+            for theta in (0.005, 0.02, 0.0295, 0.05, 0.1):
+                ub = [stats.all_fail_upper_bound(z, 100, alpha) for z in range(101)]
+                direct = math.fsum(math.comb(100, z) * theta ** z * (1 - theta) ** (100 - z)
+                                   for z in range(101) if ub[z] >= theta)
+                with self.subTest(alpha=alpha, theta=theta):
+                    exact = sim.exact_all_fail_coverage(100, alpha, theta)
+                    self.assertAlmostEqual(exact, direct, places=12)
+                    self.assertGreaterEqual(exact, 1 - alpha - 1e-12)
+
+    def test_exact_pass_probability(self):
+        # tau 0.04 at alpha 0.05 passes only with no 0/3 prompt: (1 - theta)^100.
+        self.assertAlmostEqual(sim.exact_all_fail_pass(100, 0.05, 0.04, 0.02), 0.98 ** 100, places=12)
+        self.assertAlmostEqual(sim.exact_all_fail_pass(100, 0.05, 0.05, 0.02),
+                               stats.binom_cdf(1, 100, 0.02), places=12)
+        self.assertEqual(sim.exact_all_fail_pass(100, 0.05, 0.02, 0.01), 0.0)
+        # At theta = tau the pass probability is the type I error and stays at or below alpha.
+        for alpha in (0.05, 0.025, 0.1):
+            for tau in (0.04, 0.05):
+                self.assertLessEqual(sim.exact_all_fail_pass(100, alpha, tau, tau), alpha)
+
+
+class DefectTests(unittest.TestCase):
+    def test_defect_prompts_are_all_fail_and_seeded(self):
+        pool = sim.Pool(mean=0.99, rho=0.41)
+        a = sim.draw_replicate(pool, seed=1, label='d', index=0, prompts=100, classes=7, defect_rate=0.3)
+        b = sim.draw_replicate(pool, seed=1, label='d', index=0, prompts=100, classes=7, defect_rate=0.3)
+        clean = sim.draw_replicate(pool, seed=1, label='d', index=0, prompts=100, classes=7)
+        self.assertEqual(a, b)
+        self.assertEqual(len(a.defective), 100)
+        self.assertTrue(10 < sum(a.defective) < 50)
+        for c, bad in zip(a.counts, a.defective):
+            if bad:
+                self.assertEqual(c, 0)
+        self.assertEqual(clean.defective, (False,) * 100)
+        self.assertNotEqual(sim.draws_digest([a]), sim.draws_digest([clean]))
+
+    def test_defect_rate_is_validated(self):
+        pool = sim.Pool(mean=0.9, rho=0.41)
+        for rate in (-0.1, 1.0, float('nan')):
+            with self.subTest(rate=rate), self.assertRaises(ValueError):
+                sim.draw_replicate(pool, seed=1, label='d', index=0, prompts=10, classes=2, defect_rate=rate)
+
+    def test_defect_theta(self):
+        pool = sim.pool_for_pass_share(0.95, rho=0.41)
+        self.assertAlmostEqual(sim.defect_theta(pool, 0.02, 3), 0.02 + 0.98 * pool.all_fail_rate(3), places=12)
+
+
+class AllFailModeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(all_fail_argv())
+        cls.record = json.loads(out.getvalue())
+        cls.result = cls.record['results']['all-fail']
+
+    def cells(self, kind):
+        return [c for c in self.result['scenarios'] if c['kind'] == kind]
+
+    def test_record_shape(self):
+        self.assertEqual(self.record['mode'], 'all-fail')
+        self.assertRegex(self.record['platform'], r'^[a-z0-9_]+-[a-z0-9_]+$')
+        self.assertEqual(len(self.cells('theta')), 3 * 2)
+        self.assertEqual(len(self.cells('strong')), 1 * 2)
+        self.assertEqual(len(self.cells('defect')), 2 * 1 * 2)
+        for cell in self.result['scenarios']:
+            self.assertRegex(cell['drawsDigest'], r'^sha256:[0-9a-f]{64}$')
+            self.assertEqual(sorted(cell['byAlpha']), ['0.025', '0.05', '0.1'])
+
+    def test_independent_cells_agree_with_their_exact_values(self):
+        n = ALL_FAIL_PARAMS['replicates']
+        def close(rate, exact):
+            return abs(rate - exact) <= 5 * math.sqrt(exact * (1 - exact) / n) + 1 / n
+        for cell in self.result['scenarios']:
+            if cell['classShare'] != 0:
+                continue
+            for row in cell['byAlpha'].values():
+                self.assertTrue(close(row['coverage']['rate'], row['coverage']['exact']))
+                for tau in row['byTau'].values():
+                    self.assertTrue(close(tau['pass']['rate'], tau['pass']['exact']))
+
+    def test_boundary_cell_is_a_null(self):
+        cell = next(c for c in self.cells('theta') if c['target'] == 0.04 and c['classShare'] == 0)
+        entry = cell['byAlpha']['0.05']['byTau']['0.04']
+        self.assertTrue(entry['nullTrue'])
+        self.assertIn('falsePass', entry)
+
+    def test_assessments(self):
+        for cell in self.result['scenarios']:
+            for row in cell['byAlpha'].values():
+                self.assertIn('withinTolerance' if cell['classShare'] > 0 else 'ok', row['assessment'])
+                for key, tau in row['byTau'].items():
+                    nominal = cell['target'] if cell['kind'] == 'theta' else cell['theta']
+                    self.assertEqual(tau['nullTrue'], nominal >= float(key))
+                    self.assertEqual('falsePass' in tau, tau['nullTrue'])
+
+    def test_clustering_lowers_coverage_at_small_theta(self):
+        def coverage(share):
+            return next(c for c in self.cells('theta') if c['target'] == 0.04 and c['classShare'] == share
+                        )['byAlpha']['0.05']['coverage']['rate']
+        self.assertLess(coverage(0.5), coverage(0))
+
+    def test_defect_detection_is_one_minus_pass(self):
+        for cell in self.cells('defect'):
+            for row in cell['byAlpha'].values():
+                for tau in row['byTau'].values():
+                    self.assertAlmostEqual(tau['detection'], 1 - tau['pass']['rate'], places=12)
+
+    def test_defect_detection_carries_its_baseline(self):
+        for row in self.result['summary']['defectDetection']:
+            self.assertLessEqual(row['baselineFailure'], row['detection'] + 0.05)
+            if row['attributable'] is not None:
+                self.assertLessEqual(row['attributable'], 1 + 1e-12)
+                expected = (row['detection'] - row['baselineFailure']) / (1 - row['baselineFailure'])
+                self.assertAlmostEqual(row['attributable'], expected, places=9)
+
+    def test_defect_background_needs_a_baseline(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            sim.main(all_fail_argv(defect_background=[0.9]))
+
+    def test_od2_implication_reports_strong_arms_per_tau(self):
+        rows = self.result['summary']['od2Implication']['strongArms']
+        self.assertEqual({r['tau'] for r in rows}, {'0.04', '0.05'})
+        for r in rows:
+            self.assertIn('allFailPass', r)
+        pairs = {}
+        for r in rows:
+            pairs.setdefault((r['alpha'], r['rho'], r['classShare'], r['passShare']), {})[r['tau']] = r['allFailPass']
+        for values in pairs.values():
+            self.assertLessEqual(values['0.04'], values['0.05'] + 1e-12)
+
+    def test_deterministic(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(all_fail_argv())
+        self.assertEqual(json.loads(out.getvalue())['results'], self.record['results'])
+
+    def test_required_options(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        empty = Path(tmp.name) / 'empty.json'
+        empty.write_text('{}')
+        for drop in ('alpha', 'tau', 'theta', 'tolerance', 'strong', 'defect_rate', 'defect_background', 'classes'):
+            argv = all_fail_argv(**{drop: None}) + ['--params', str(empty)]
+            with self.subTest(drop=drop), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                sim.main(argv)
+
+
+class AllFailEvidenceTests(unittest.TestCase):
+    PATH = Path(__file__).resolve().parents[1] / 'specs/090-lightning-evaluation-v2/evidence/sim-all-fail.json'
+    PARAMS = PATH.with_name('sim-all-fail-params.json')
+
+    def test_committed_summary_follows_its_cells(self):
+        result = json.loads(self.PATH.read_text())['results']['all-fail']
+        cells, summary = result['scenarios'], result['summary']
+        for alpha, ok in summary['independentOk'].items():
+            self.assertEqual(ok, all(c['byAlpha'][alpha]['assessment']['ok'] for c in cells if c['classShare'] == 0))
+        flagged = {(f['alpha'], f['kind'], f['target'], f['rho'], f['classShare']) for f in summary['fallbackRequired']}
+        expected = {(a, c['kind'], c['target'], c['rho'], c['classShare']) for c in cells if c['classShare'] > 0
+                    for a, row in c['byAlpha'].items() if row['assessment']['fallbackRequired']}
+        self.assertEqual(flagged, expected)
+        boundary = [c for c in cells if c['kind'] == 'theta' and c['target'] in (0.04, 0.05)]
+        for c in boundary:
+            self.assertTrue(c['byAlpha']['0.05']['byTau'][repr(c['target'])]['nullTrue'])
+
+    def test_committed_record_matches_its_parameters(self):
+        record = json.loads(self.PATH.read_text())
+        params = json.loads(self.PARAMS.read_text())
+        self.assertEqual(record['mode'], 'all-fail')
+        self.assertEqual(record['seed'], params['seed'])
+        self.assertRegex(record['code']['commit'], r'^[0-9a-f]{40}$')
+        self.assertFalse(record['code']['dirty'])
+        self.assertEqual(record['params']['path'], 'specs/090-lightning-evaluation-v2/evidence/sim-all-fail-params.json')
+        self.assertEqual(record['params']['sha256'], 'sha256:' + __import__('hashlib').sha256(
+            self.PARAMS.read_bytes()).hexdigest())
+        for key, value in params.items():
+            if key != 'seed':
+                self.assertEqual(record['parameters'][key], value, key)
+
+    def test_committed_cells_replay(self):
+        record = json.loads(self.PATH.read_text())
+        params = record['parameters']
+        cells = record['results']['all-fail']['scenarios']
+        picks = [next(c for c in cells if c['kind'] == 'theta' and c['classShare'] == 0),
+                 next(c for c in cells if c['kind'] == 'theta' and c['classShare'] > 0),
+                 next(c for c in cells if c['kind'] == 'theta' and c['target'] == 0.075 and c['classShare'] == 0),
+                 next(c for c in cells if c['kind'] == 'theta' and c['target'] == 0.04 and c['classShare'] == 0.5),
+                 next(c for c in cells if c['kind'] == 'defect')]
+        for cell in picks:
+            with self.subTest(kind=cell['kind'], share=cell['classShare'], target=cell['target']):
+                replayed = sim.all_fail_cell(seed=record['seed'], rho=cell['rho'], class_share=cell['classShare'],
+                                             kind=cell['kind'], target=cell['target'],
+                                             defect_rate=cell['defectRate'], params=params,
+                                             replicates=params['replicates'])
                 assert_replays(self, replayed, cell)
 
 
