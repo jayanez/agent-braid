@@ -2,7 +2,7 @@
 
 **Milestone:** provisional, BL.2c — Lightning tool-level kind-choice fix (OD-15).
 **Template:** spec-kit feature specification.
-**Status:** draft. Nothing is implemented or run, and nothing here authorizes a rollout.
+**Status:** approved at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)); OD-26 (b) with an owner checkpoint after T008 and T009. Nothing is run, and nothing here authorizes a rollout.
 **Decision record:** [ADR 0046](../../docs/adr/0046-lightning-evaluation-design.md) (Proposed).
 
 ## Purpose and scope
@@ -12,7 +12,7 @@ On SPEC-079's v4 held-out set, where no prompt names the product, the model call
 ([diagnosis](../079-kind-choice-tool-fix/evidence/t008-diagnosis-and-strategy-review.md)). Seven things
 changed between v3 and v4, so the cause is not isolated. Whether Agent Braid is to be invoked at all when
 the user does not name it was not decided anywhere in the repository. The owner stated on 2026-11-27
-(OD-B1, not yet committed; T001 records it) that items are labelled before measurement and scored by label.
+(OD-B1, committed at T001 on 2026-11-29) that items are labelled before measurement and scored by label.
 
 This specification defines gate B of ADR 0046 and the work it needs: labelled items, a laboratory with
 competing tools and co-installed skills, architecture levers measured as arms, an optimizer target beyond
@@ -63,9 +63,9 @@ Constitution clause zero and Articles 9, 12, 13, 14, 19, 20, 21 and 23;
   in the prompt, for example repository state), `tool-beneficial` (the product gives a verified, auditable
   artifact the prose answer does not) or `tool-unnecessary`, before data are collected. Recall is required
   on the first two labels; not invoking is required on the third. The decision was stated in a planning
-  session; T001 commits its dated record.
-- **Strategy approval (2026-11-28).** As SPEC-090; T001 records it.
-- Every numeric parameter and the hook wording are open (Owner decisions). None is filled in.
+  session; committed at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
+- **Strategy approval (2026-11-28).** As SPEC-090; recorded at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
+- Numeric parameters were decided at T001 on 2026-11-29; the hook wording (OD-4), OD-11 and OD-13 stay open.
 
 ## Requirements and acceptance scenarios
 
@@ -488,7 +488,7 @@ repository: the SPEC-079 T008 report with its invocation block, and the diagnosi
 ## Owner decisions (open)
 
 Open questions: OD-1 to OD-28. Each has options, a recommendation and its evidence, or says plainly that no
-evidence exists; none is decided. The 0.81 figure below is the ANOVA ICC of per-prompt pass counts on v4.
+evidence exists; T001 on 2026-11-29 decided all but OD-4, OD-11 and OD-13, which are deferred ([record](evidence/t001-owner-decisions.md)). The 0.81 figure below is the ANOVA ICC of per-prompt pass counts on v4.
 
 - **OD-1 — Spent v4 prompts as development material.** Options: (a) no reuse, as the SPEC-079 protocol
   says "v4 is not reused for a second arm"; (b) reuse, labelled, as development material for the pilots
@@ -675,5 +675,5 @@ A null, negative or invalidated result is a valid completion when recorded. Pass
 
 ## Open questions
 
-- OD-1 to OD-28 above; owner: the founder.
+- OD-4, OD-11 and OD-13 (deferred at T001), and the OD-26 checkpoint after T008 and T009; owner: the founder.
 - Whether each real run (T008, T009, T018, T012, T019, T023, T021, T015, T016) happens; owner: the founder.

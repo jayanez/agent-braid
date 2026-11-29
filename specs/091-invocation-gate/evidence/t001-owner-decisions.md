@@ -1,0 +1,108 @@
+# SPEC-091 T001 owner review (2026-11-29)
+
+The owner reviewed this specification and ADR 0046 through AskUserQuestion prompts in
+the orchestrator session of 2026-11-29. Each judgement question was put with its
+evidence from `spec.md`, the trade-off, how to undo it and a recommendation; the
+remaining decisions were accepted as a block after the owner asked for, and received,
+a recommendation.
+
+## Dated records
+
+- **OD-B1 — Item labels (owner, 2026-11-27).** Items are labelled `tool-necessary`
+  (the needed fact is not in the prompt, for example repository state),
+  `tool-beneficial` (the product gives a verified, auditable artifact the prose
+  answer does not) or `tool-unnecessary`, before data are collected. Recall is
+  required on the first two labels; not invoking is required on the third. Stated
+  by the owner in a planning session on 2026-11-27; committed here.
+- **Strategy approval (2026-11-28).** As SPEC-090: separate gate A and gate B,
+  architecture levers before text optimization for invocation, paired selection with
+  a separate confirmation slice; Thompson Sampling not adopted.
+
+## Deviations from the approved plan
+
+The owner approved all eight, each with the reason stated in `tasks.md` T001:
+
+1. The development factorial estimates three of the seven v3→v4 differences and does
+   not isolate the change.
+2. The 2×2 is sized in items (OD-7, OD-8), not "about 200 rollouts per cell and
+   metric", because rollouts of one item are correlated.
+3. The recall power figure is 156 recall-labelled items per arm unpaired, not
+   rollouts.
+4. Two noise pilots replace one.
+5. The 2×2 is a development precondition, followed by a separate gate B held-out,
+   with lever screening and, where needed, a selection run.
+6. The tripwire applies to SPEC-090 and SPEC-091 splits only, and Gate 0 gains
+   rollouts on the twin.
+7. OD-26 reopens whether unprompted invocation is required at all.
+8. Same-build certification (REQ-038), the labelled gate B audit set (REQ-042) and
+   the decisive cell (REQ-044) are additions.
+
+### Process deviations (2026-11-29)
+
+Approved with the wave plan of 2026-11-29 and recorded here:
+
+- **Concurrency and merges.** Up to three concurrent nested tracks, each in its own
+  worktree, one PR per task; the orchestrator reviews each PR independently and
+  merges on green, instead of owner approval of each merge. No two tracks write the
+  same file. Every freeze review and every rollout-spending run still needs the
+  owner's own yes (REQ-045).
+- **Order.** No SPEC-091 code task started before this record.
+
+## OD-26 and the checkpoint
+
+**OD-26 = (b), unprompted invocation is a requirement, with an owner checkpoint.**
+The owner authorizes, as the goal for now, only the first stage: the code those runs
+need and, after their freezes and the owner's yes for each, the noise pilot (T008,
+180 rollouts) and the development factorial (T009, 200 rollouts). After T008 and
+T009 report, and before T018 or any other rollout-spending task, the owner decides
+again between (a) explicit-only, with every remaining task recorded as skipped by
+that decision, and continuing (b). Recommended by the orchestrator, who explained
+the trade-off (the spec itself gives no recommendation).
+
+## Decisions
+
+"Recommended" means the option recommended in `spec.md`. "Revisit after pilot" means
+the value is recorded now and re-read with the T008/T009 data before the T011
+freeze; any change is a new dated record. "Deferred" means not decided; the tasks it
+blocks wait.
+
+| OD | Decision | How decided |
+| --- | --- | --- |
+| OD-1 | Option (c): read the spent v4 traces descriptively only; no new rollout on v4 prompts. | Block; recommended |
+| OD-2 | The item author, an Opus agent (model chosen by the owner at T001), and the owner label independently from the written rubric; the owner adjudicates; κ and every disagreement recorded. | Owner, judgement question; recommended |
+| OD-3 | Option (ii): R_min = 0.6, F_max = 0.10, fixed now and not moved by the 2×2 results. | Block; recommended |
+| OD-4 | Deferred. Not needed before T005; the owner writes the final hook text, option (b) recommended. | Deferred |
+| OD-5 | `Read`, `Grep`, `Glob` plus a pinned set of public co-installed skills; `Bash` off. The concrete skill list and digests are proposed in the T003 PR for the owner's approval. | Owner, judgement question; recommended |
+| OD-6 | Development factorial 25 items × 1 per cell (200 rollouts), split (i), reported as descriptive. | Block; recommended |
+| OD-7 | 156 recall-labelled items per 2×2 cell, reduced to the paired size once T008 reports the discordance. Revisit after pilot. | Block; recommended |
+| OD-8 | Option (b): 60 `tool-unnecessary` items, margin 0.10; at least one quarter near-misses. | Block; recommended |
+| OD-9 | Paired criterion margin 0.10 with OD-8 (b), at OD-19 α 0.05. | Block; recommended |
+| OD-10 | Amend ADR 0038 before `_meta` or server instructions ship; laboratory builds may measure first. | Block; recommended |
+| OD-11 | Deferred. Not needed before T005; recommended: laboratory only until gate B passes, then opt-in. | Deferred |
+| OD-12 | Option (a): document the existing plugin skill `/agent-braid:analyze` as the explicit entry; no new surface. | Block; recommended |
+| OD-13 | Deferred. Blocks only T016 (optional contrast). | Deferred |
+| OD-14 | Target kinds: skill description and server instructions. | Block; recommended |
+| OD-15 | A new BL milestone shared with SPEC-090 OD-10. | Block; recommended |
+| OD-16 | Skip the `paths` lever unless the development factorial points to file-type triggers. | Block; recommended |
+| OD-17 | Option (d): majority call for recall, any call for the false-positive metric, exact bounds; (b) reported. | Block; recommended |
+| OD-18 | η = ±0.20 only with OD-7 = 300; at the recorded OD-7 = 156, H2 is declared inconclusive before the run. Revisit after pilot. | Block; recommended |
+| OD-19 | Family-wise α 0.05 with Holm within each family. Revisit after pilot. | Block; recommended |
+| OD-20 | Option (a): the decisive cell; T013/T019 only if it misses the OD-3 bounds. | Block; recommended |
+| OD-21 | Cohen's κ ≥ 0.6; both metrics also reported on the agreed-only subset. | Block; recommended |
+| OD-22 | Tripwire twin 20 × 1, margin 0.10. | Block; recommended |
+| OD-23 | Noise pilot of 20 items, all recall-labelled (180 rollouts). | Block; recommended |
+| OD-24 | Lever screening 60 + 60 items. | Block; recommended |
+| OD-25 | Held-out 150 + 60 items; audit set 90 items, split (i). | Block; recommended |
+| OD-26 | (b) with the checkpoint above. | Owner, product decision |
+| OD-27 | Option (a): the shipped build and the use-case-first skill-description overlay, as a laboratory build; digests frozen in the pilot freeze. | Owner, judgement question; recommended |
+| OD-28 | δ_B = 0.02, Δ_B = δ_B + 0.10. | Block; recommended |
+
+## Status
+
+ADR 0046 stays Proposed: the owner approved this specification for implementation and did not
+accept or reject the ADR at this review.
+
+T001 is complete. This record approves the specification for implementation of the
+first stage; it is not acceptance of the implementation, not authorization of any
+rollout, and not support for any hypothesis. Each run still needs its freeze on a
+`develop` commit and a dated owner-yes line in `evidence/owner-yes.md`.
