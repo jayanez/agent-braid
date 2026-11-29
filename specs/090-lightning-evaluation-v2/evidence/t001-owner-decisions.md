@@ -122,3 +122,14 @@ accuracy and rollout cost. Facts shown:
 Consequence recorded with the decision: at the recorded OD-3 values the confirmation power is
 below the planned 80 %, so the slice sizes are re-derived from the pilot (T019) under OD-3 and
 OD-4 before the T016 freeze.
+
+## Addendum (2026-11-29): reading of SC-024 after T014
+
+T014 (#1812) implemented the paired selection as the choice of the run's returned candidate
+and asked whether SC-024 ("when its survivors are chosen, then the choice comes from the
+paired selection module") applies every round. The owner was shown three readings: end of
+run only; every round by paired elimination without a per-round test; every round with a
+replacement test per round (multiplicity across rounds). The owner chose "every round, no
+per-round test" (recommended): each GEPA or APO round chooses its survivors by the paired
+elimination of OD-11 on the synchronized slice, and the replacement test runs once, at the
+end of the run. A follow-up PR of the selection track implements it.
