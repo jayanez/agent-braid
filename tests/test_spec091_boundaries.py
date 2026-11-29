@@ -132,9 +132,34 @@ class LeverBoundaryTests(_Temp):
     """REQ-023 / REQ-043: the SPEC-079 bound files stay byte-identical through every lever build."""
 
     def test_spec079_bound_files_match_the_v4_freeze(self):
+        # The SPEC-079 dated re-freeze (2026-11-29) lets the analyze skill hold its frozen digest or the one amended
+        # digest (SPEC-080 T014 front matter); every other bound file holds its frozen digest only.
         record = freeze.load(ROOT)
+        accepted = freeze.accepted(record)
+        self.assertEqual(accepted[freeze.SKILL], {record["files"][freeze.SKILL],
+                                                  "c1c9c5e8a5bd9b3dc18cbfd12d220541f3e40559065860c4dcdc14978310fa41"})
+        self.assertEqual(record["files"][freeze.SKILL],
+                         "8fb7c5cd75004b85a7064c69abc718c15ee50db580c648d3c06e80721409002f")
+        for path in freeze.BOUND:
+            if path != freeze.SKILL:
+                self.assertEqual(accepted[path], {record["files"][path]}, path)
         for path in ("agent_braid/tooling_mcp.py", freeze.SKILL):
-            self.assertEqual(record["files"][path], freeze.sha256(ROOT, path), path)
+            self.assertIn(freeze.sha256(ROOT, path), accepted[path], path)
+
+    def test_mutation_control_any_other_bytes_of_a_bound_file_fail_the_freeze(self):
+        paths = (*freeze.BOUND, *freeze.RECORDS, *freeze.frozen_paths(ROOT), freeze.FREEZE)
+        for path in freeze.BOUND:  # includes agent_braid/tooling_mcp.py and the analyze skill
+            with self.subTest(path), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                for copied in paths:
+                    (root / copied).parent.mkdir(parents=True, exist_ok=True)
+                    (root / copied).write_bytes((ROOT / copied).read_bytes())
+                self.assertEqual(freeze.check_freeze(root)["commit"], freeze.load(ROOT)["commit"])
+                with (root / path).open("ab") as handle:
+                    handle.write(b"\n")
+                self.assertNotIn(freeze.sha256(root, path), freeze.accepted(freeze.load(root))[path])
+                with self.assertRaisesRegex(freeze.FreezeError, "differs from the v4 freeze"):
+                    freeze.check_freeze(root)
 
     def test_every_lever_build_leaves_the_repository_files_unchanged(self):
         watched = [CANONICAL_SKILL, TOOLING_MCP, ROOT / "agent_braid/plugin_mcp.py", ADR_0038]

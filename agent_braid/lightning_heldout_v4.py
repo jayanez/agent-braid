@@ -6,6 +6,8 @@ protocol, the split, its builder, Gate 0, the scorer, the OD-1 analysis, the mea
 skill by sha256 at develop ``FREEZE_COMMIT``, and pins the closed SPEC-069 and SPEC-078 freeze records. A
 ``v4-test`` run refuses before anything else unless that freeze holds at that commit; the plugin it measures is
 built from that commit (OD-D). The analysis and reference requests are the v2 ones (``lightning_heldout_v2``).
+A dated owner amendment (``spec079_freeze.AMENDMENTS``) may move one bound file to exactly one new digest; the
+freeze record and its anchor stay as merged.
 """
 from __future__ import annotations
 
@@ -54,8 +56,8 @@ def check_freeze(root: Path, prompt_set: str) -> str:
     if prompt_set not in PROMPT_FILES:
         raise FreezeError('Unknown v4 prompt set', 'config-enum')
     record = load_freeze(root)
-    for path, digest in record['files'].items():
-        if not (root / path).is_file() or sha256(root / path) != digest:
+    for path, digests in _freeze_script().accepted(record).items():  # the frozen digest or a dated amendment's
+        if not (root / path).is_file() or sha256(root / path) not in digests:
             code = ('skill-hash-mismatch' if path == SKILL else 'holdout-hash-mismatch'
                     if path == PROMPT_FILES['v4-test'] else 'protocol-hash-mismatch')
             raise FreezeError(f'{path} differs from the v4 freeze', code)
@@ -65,9 +67,20 @@ def check_freeze(root: Path, prompt_set: str) -> str:
     return record['files'][PROMPT_FILES['v4-test']]
 
 
+def skill_digests(root: Path) -> frozenset[str]:
+    """Every digest the checkout's analyze skill may hold: the frozen one, then each dated amendment's."""
+    return _freeze_script().accepted(load_freeze(root))[SKILL]
+
+
+def measured_skill_sha256(root: Path) -> str:
+    """The skill a v4 arm measures: the plugin is built from FREEZE_COMMIT (OD-D), which carries the frozen bytes."""
+    return load_freeze(root)['files'][SKILL]
+
+
 def check_skill(root: Path, skill_bytes: bytes) -> None:
-    """The v4 arm measures exactly the frozen analyze skill."""
-    if hashlib.sha256(skill_bytes).hexdigest() != load_freeze(root)['files'][SKILL]:
+    """The checkout's analyze skill is the frozen one or a dated amendment of it; the v4 arm itself measures the
+    plugin built from FREEZE_COMMIT, so it sees the frozen bytes."""
+    if hashlib.sha256(skill_bytes).hexdigest() not in skill_digests(root):
         raise FreezeError('The packaged skill differs from the frozen v4 skill', 'skill-hash-mismatch')
 
 

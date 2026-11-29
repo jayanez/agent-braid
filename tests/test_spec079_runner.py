@@ -4,6 +4,7 @@ the v4 freeze holds at develop 331a384e.
 
 Fake hosts only; no model is contacted, no plugin is built and no quota is spent.
 """
+import hashlib
 import json
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ from unittest.mock import patch
 
 from agent_braid import lightning_config as config
 from agent_braid import lightning_heldout_v4 as v4
+from agent_braid.lightning_heldout_v2 import FreezeError
 from agent_braid import lightning_runner as runner
 from agent_braid import lightning_schema as schema
 from scripts import spec079_freeze as freeze
@@ -140,6 +142,21 @@ class FreezeGateTests(V4Root):
     def test_the_anchor_is_the_merged_record(self):
         self.assertEqual(freeze.sha256(ROOT, v4.FREEZE), v4.FREEZE_SHA256)
 
+    def test_the_skill_check_accepts_the_frozen_and_the_amended_bytes_only(self):
+        """2026-11-29 re-freeze: the checkout skill may hold the frozen or the amended digest, nothing else."""
+        from tests.test_spec079_boundaries import _frozen_skill
+        current = (ROOT / v4.SKILL).read_bytes()
+        for skill in (current, _frozen_skill(current)):
+            v4.check_skill(self.root, skill)
+        with self.assertRaises(FreezeError) as caught:
+            v4.check_skill(self.root, current + b'\n')
+        self.assertEqual(caught.exception.code, 'skill-hash-mismatch')
+        with patch.object(freeze, 'AMENDMENTS', ()):  # mutation control: without the amendment the run refuses
+            with self.assertRaises(runner.RunnerError) as caught:
+                self.run_fake(self.root)
+            self.assertEqual(caught.exception.code, 'skill-hash-mismatch')
+            self.assertFalse(self.home.exists())
+
     def test_the_plan_refuses_a_broken_freeze_too(self):
         self.edit(v4.PROMPT_FILES['v4-test'])
         cfg = config.build({'rollout': {'repetitions': 3, 'hosts': ['claude-code']}, 'budget': {'maxRollouts': 300}})
@@ -177,6 +194,28 @@ class RunnerTests(V4Root):
             self.run_fake()
         self.assertEqual(caught.exception.code, 'test-already-scored')
         self.assertEqual(self.run_fake(run_id=status['runId'], resume=True)['runId'], status['runId'])
+
+    def test_the_amended_skill_is_the_same_arm_scored_once(self):
+        """2026-11-29 re-freeze: a run on the frozen skill bytes and one on the amended bytes are the same pinned
+        arm, so the second is refused, and both record the frozen digest the pinned build measures."""
+        from tests.test_spec079_boundaries import _frozen_skill
+        for fixture in ('lightning-fake-hosts', 'spec069-fake-hosts'):
+            shutil.copytree(ROOT / 'tests/fixtures' / fixture, self.root / 'tests/fixtures' / fixture)
+        path = self.root / v4.SKILL
+        amended = path.read_bytes()
+        frozen = v4.measured_skill_sha256(self.root)
+        for first, second in ((_frozen_skill(amended), amended), (amended, _frozen_skill(amended))):
+            with self.subTest(first=hashlib.sha256(first).hexdigest()[:8]):
+                shutil.rmtree(self.home, ignore_errors=True)
+                path.write_bytes(first)
+                status = self.run_fake(self.root)
+                self.assertEqual(status['hosts']['claude-code']['rollouts'], 300)
+                self.assertEqual(runner.v2_test_runs(self.home, frozen, v4.TEST_MARKER), [status['runId']])
+                path.write_bytes(second)
+                with self.assertRaises(runner.RunnerError) as caught:
+                    self.run_fake(self.root)
+                self.assertEqual(caught.exception.code, 'test-already-scored')
+        path.write_bytes(amended)
 
     def test_a_real_run_builds_the_plugin_from_the_pinned_commit(self):
         """OD-D: the measured plugin is the freeze commit, not whatever the checkout holds."""

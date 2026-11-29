@@ -1091,9 +1091,12 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
             raise RunnerError(f'The {prompt_set} arm is the plugin and skill of the freeze commit only (SPEC-079 OD-D)',
                               'skill-hash-mismatch')
         if prompt_set in TEST_SETS and not resume:
-            sha = hashlib.sha256((root / held.SKILL).read_bytes() if skill_text is None
-                                 else skill_text.encode()).hexdigest()
-            if v2_test_runs(home, sha, TEST_SETS[prompt_set]):
+            if prompt_set in PINNED:  # one pinned arm, whichever digest a dated amendment lets the checkout hold
+                shas = sorted(_v2(held.skill_digests, root))
+            else:
+                shas = [hashlib.sha256((root / held.SKILL).read_bytes() if skill_text is None
+                                       else skill_text.encode()).hexdigest()]
+            if any(v2_test_runs(home, sha, TEST_SETS[prompt_set]) for sha in shas):
                 raise RunnerError(f'This candidate already ran on {prompt_set}; the test split is scored once per arm',
                                   'test-already-scored')
     from scripts import spec069_fixture_workspace as fixture
@@ -1172,6 +1175,8 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
         candidate_sha = hashlib.sha256(candidate).hexdigest()
         if prompt_set in HELDOUT and skill_text is None:
             _v2(HELDOUT[prompt_set].check_skill, root, candidate)  # an A0 run measures the frozen skill bytes
+        if prompt_set in PINNED:  # the pinned build carries the frozen skill, not an amended checkout copy
+            candidate_sha = _v2(PINNED[prompt_set].measured_skill_sha256, root)
         count = completed
         for host_name in work['hosts']:
             binary = _fake_binary(root, host_name) if fake_hosts else _host_binary(host_name)
