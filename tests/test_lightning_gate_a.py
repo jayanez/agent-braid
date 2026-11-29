@@ -3,6 +3,7 @@
 
 No host, no rollout: outcomes are given per (prompt, repetition), as the runner's slot ledger records them.
 """
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -12,12 +13,26 @@ from unittest.mock import patch
 from agent_braid import lightning_gate_a as gate_a
 from agent_braid import lightning_redact as redact
 from agent_braid import lightning_runner as runner
+from tests.test_lightning_drift import drift_value
 from tests.test_lightning_runner import RunGateFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_ID = 'gate-a-run-1'
 # The T001 values (OD-1, OD-2, OD-13), given here as the frozen protocol would give them.
-BLOCK = {'schema': gate_a.PROTOCOL_SCHEMA, 'alpha': 0.05, 'tau': 0.04, 'splitSize': 100}
+# The frozen reserve in its per-class draw order (OD-8: 5 prompts), and the OD-18 (a) safeguard record.
+DRIFT = drift_value()
+DRIFT_PROTOCOL = runner.DriftProtocol.parse(DRIFT)
+SNAPSHOT = DRIFT['model'] + '-20261101'  # the model the split's slots reported
+SPLIT_LEDGER = [{'event': 'slot', 'session': 1, 'key': 'arm|p000|1|0', 'valid': True, 'serverModel': SNAPSHOT}]
+RESERVE_TEXT = {rid: f'Reserve prompt {rid} naming Agent Braid.'.encode() for rid in ('r0', 'r1', 'r2', 'r3', 'r4')}
+RESERVE = [(rid, cls, hashlib.sha256(RESERVE_TEXT[rid]).hexdigest())
+           for rid, cls in (('r0', 'c0'), ('r1', 'c1'), ('r2', 'c0'), ('r3', 'c2'), ('r4', 'c0'))]
+SAFEGUARD_PATH = 'specs/090-lightning-evaluation-v2/evidence/od18-validity-review.md'
+SAFEGUARD_TEXT = '# OD-18 (a) outcome-blind validity review\n\nEvery split and reserve prompt reviewed.\n'
+SAFEGUARD = {'option': 'a', 'path': SAFEGUARD_PATH,
+             'sha256': hashlib.sha256(SAFEGUARD_TEXT.encode()).hexdigest()}
+BLOCK = {'schema': gate_a.PROTOCOL_SCHEMA, 'alpha': 0.05, 'tau': 0.04, 'splitSize': 100, 'reserveSize': 5,
+         'replacementCap': 3, 'reserveSha256': gate_a.reserve_sha256(RESERVE), 'safeguard': SAFEGUARD}
 
 
 def protocol(**override):
@@ -36,10 +51,35 @@ CLOSE = {'hold': [{'event': 'close', 'action': 'hold'}], 'invalidate': [{'event'
          'cleared': [{'event': 'close', 'action': 'hold'}, {'event': 'rebaseline'}]}
 
 
-def score(proto, prompts, outcomes, reviews, *, run=None, ledger=(), slots=(), events=(), redactor=REDACTOR):
-    """Gate A over a session ledger that the runner's drift verdict reads as clean unless one is given."""
-    return gate_a.analyse(proto, RECORD, run or run_record(), prompts, outcomes, reviews, ledger=list(ledger),
-                          slots=list(slots), redactor=redactor, events=events)
+SAFE = tempfile.TemporaryDirectory()  # a checkout holding the OD-18 safeguard record
+SAFE_ROOT = Path(SAFE.name)
+
+
+def setUpModule():
+    (SAFE_ROOT / SAFEGUARD_PATH).parent.mkdir(parents=True, exist_ok=True)
+    (SAFE_ROOT / SAFEGUARD_PATH).write_text(SAFEGUARD_TEXT)
+
+
+def tearDownModule():
+    SAFE.cleanup()
+
+
+def check(rid, root=None, **override):
+    """The pre-run check of one reserve prompt, on the split's host, version and reported model unless overridden."""
+    kwargs = {'prompt_id': rid, 'prompt_bytes': RESERVE_TEXT.get(rid, b''), 'drift': DRIFT_PROTOCOL,
+              'ledger': SPLIT_LEDGER, 'host': 'claude-code', 'version': DRIFT['hostCliVersion'], 'model': SNAPSHOT}
+    return gate_a.check_replacement(root or SAFE_ROOT, protocol(), RESERVE, **{**kwargs, **override})
+
+
+def score(proto, prompts, outcomes, reviews, *, run=None, ledger=(), slots=(), events=(), redactor=REDACTOR,
+          reserve=RESERVE, reserve_outcomes=None, checks=None, root=None):
+    """Gate A over a session ledger that the runner's drift verdict reads as clean unless one is given; each reserve
+    prompt that ran gets its replacement check unless ``checks`` is given."""
+    reserve_outcomes = reserve_outcomes or {}
+    checks = [check(rid) for rid in reserve_outcomes] if checks is None else checks
+    return gate_a.analyse(root or SAFE_ROOT, proto, RECORD, run or run_record(), prompts, outcomes, reviews,
+                          ledger=list(ledger), slots=list(slots), redactor=redactor, events=events, reserve=reserve,
+                          reserve_outcomes=reserve_outcomes, replacement_checks=checks)
 
 
 def split(passing: int, zero: int, n: int = 100, classes: int = 4, fail_valid: int = 1):
@@ -260,7 +300,10 @@ class ProtocolTests(unittest.TestCase):
     def test_parse_and_refusals(self):
         self.assertEqual((protocol().alpha, protocol().tau, protocol().splitSize), (0.05, 0.04, 100))
         for override in ({'alpha': 0.5}, {'alpha': True}, {'tau': 0}, {'tau': 1.5}, {'splitSize': 0},
-                         {'splitSize': 10.0}, {'schema': 'other'}, {'extra': 1}):
+                         {'splitSize': 10.0}, {'schema': 'other'}, {'extra': 1}, {'reserveSize': 0},
+                         {'replacementCap': -1}, {'replacementCap': 6}, {'reserveSha256': 'x'},
+                         {'safeguard': {**SAFEGUARD, 'option': 'c'}}, {'safeguard': {**SAFEGUARD, 'path': '/abs'}},
+                         {'safeguard': {**SAFEGUARD, 'sha256': None}}, {'safeguard': None}):
             with self.subTest(override=override):
                 self.assertEqual(code_of(self, protocol, **override), 'protocol-invalid')
 
@@ -321,6 +364,159 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(report['runId'], RUN_ID)
         self.assertEqual(code_of(self, score, protocol(), {}, {}, [], run={**run_record(), 'runId': ''}),
                          'out-of-scope')
+
+def label(pid, value='instrument'):
+    return gate_a.review_record(pid, value, 'redacted transcript', redactor=REDACTOR)
+
+
+def with_instrument(*zero_ids):
+    """A split at 3/3 except the given prompts at 0/3, each reviewed `instrument`."""
+    prompts, outcomes = split(100, 0)
+    for pid in zero_ids:
+        outcomes[pid] = {1: False, 2: False, 3: False}
+    return prompts, outcomes, [label(pid) for pid in zero_ids]
+
+
+def ran(valid):
+    return {rep: rep <= valid for rep in (1, 2, 3)}
+
+
+class ReserveTests(unittest.TestCase):
+    """SPEC-090 T010 (REQ-005; SC-007, SC-008, SC-055, SC-056); OD-8 reserve 5, cap 3; OD-18 (a)."""
+
+    def test_instrument_counts_as_zero_and_reserve_results_are_report_only(self):  # SC-007
+        # p000 and p004 (class c0) at 0/3, both `instrument`: the verdict still counts both as 0/3 and stays
+        # missed, although dropping them would leave 98/98 passing; the reserve results appear in the report only.
+        prompts, outcomes, reviews = with_instrument('p000', 'p004')
+        report = score(protocol(), prompts, outcomes, reviews, reserve_outcomes={'r0': ran(3), 'r2': ran(3)})
+        self.assertEqual((report['verdict'], report['passing'], report['zeroPrompts']),
+                         ('missed', 98, ['p000', 'p004']))
+        self.assertEqual(report['reasons'], ['allFailUpperBound'])
+        self.assertEqual([(r['replaces'], r['reserve'], r['pass']) for r in report['replacements']],
+                         [('p000', 'r0', True), ('p004', 'r2', True)])
+        self.assertEqual((report['replacementCount'], report['replacementCap']), (2, 3))
+        self.assertNotIn('r0', report['perPrompt'])
+        # the reserve outcome moves no bound and no class (both reserve prompts at 0/3 and unreviewed now)
+        same = score(protocol(), prompts, outcomes, reviews, reserve_outcomes={'r0': ran(0), 'r2': ran(0)})
+        for key in ('passing', 'passingShareLowerBound', 'allFailUpperBound', 'conditions'):
+            self.assertEqual(same[key], report[key])
+
+    def test_next_reserve_prompt_of_the_same_class_in_draw_order(self):  # SC-055
+        prompts, outcomes, reviews = with_instrument('p001')  # class c1
+        report = score(protocol(), prompts, outcomes, reviews)
+        self.assertEqual(report['verdict'], 'held')  # the drawn reserve prompt has not run yet
+        self.assertEqual(report['reasons'], ['unfilled-slot:r1#1', 'unfilled-slot:r1#2', 'unfilled-slot:r1#3'])
+        self.assertEqual([(r['replaces'], r['reserve'], r['class']) for r in report['replacements']],
+                         [('p001', 'r1', 'c1')])
+        # a reserve prompt that is itself `instrument` is replaced by the next one of its class and counts
+        prompts, outcomes, reviews = with_instrument('p000')
+        report = score(protocol(), prompts, outcomes, reviews + [label('r0')],
+                       reserve_outcomes={'r0': ran(0), 'r2': ran(2)})
+        self.assertEqual([(r['replaces'], r['reserve']) for r in report['replacements']],
+                         [('p000', 'r0'), ('r0', 'r2')])
+        self.assertEqual(report['replacementCount'], 2)
+        self.assertEqual(report['verdict'], 'missed')  # p000 still counts 0/3 (one 0/3 fails tau 0.04)
+        # an unreviewed 0/3 reserve prompt holds the verdict like any 0/3 prompt
+        held = score(protocol(), prompts, outcomes, reviews, reserve_outcomes={'r0': ran(0)})
+        self.assertEqual(held['reasons'], ['unreviewed-zero-prompt:r0'])
+        # a reserve prompt that was not drawn never runs
+        self.assertEqual(code_of(self, score, protocol(), prompts, outcomes, reviews,
+                                 reserve_outcomes={'r0': ran(3), 'r4': ran(3)}), 'outcome-invalid')
+
+    def test_a_class_without_reserve_left_is_reported(self):
+        prompts, outcomes, reviews = with_instrument('p002')  # class c2: r3 only
+        report = score(protocol(), prompts, outcomes, reviews + [label('r3')], reserve_outcomes={'r3': ran(0)})
+        self.assertEqual(report['reserveUnavailable'], ['r3'])
+        self.assertEqual(report['verdict'], 'missed')
+        prompts, outcomes, reviews = with_instrument('p003')  # class c3 has no reserve prompt
+        report = score(protocol(), prompts, outcomes, reviews)
+        self.assertEqual((report['reserveUnavailable'], report['replacements'], report['verdict']),
+                         (['p003'], [], 'missed'))
+
+    def test_cap_exceeded_invalidates(self):  # SC-008
+        ids = ('p000', 'p001', 'p002', 'p004')  # four `instrument` findings above the cap of three
+        prompts, outcomes, reviews = with_instrument(*ids)
+        report = score(protocol(), prompts, outcomes, reviews)
+        self.assertEqual((report['verdict'], report['reasons']), ('invalidated', ['replacement-cap-exceeded']))
+        self.assertEqual(report['replacementCount'], 4)
+        self.assertEqual(len(report['replacements']), 3)  # no reserve prompt is drawn above the cap
+        prompts, outcomes, reviews = with_instrument(*ids[:3])
+        control = score(protocol(), prompts, outcomes, reviews,
+                        reserve_outcomes={'r0': ran(3), 'r1': ran(3), 'r3': ran(3)})
+        self.assertEqual(control['verdict'], 'missed')  # three findings stay within the cap
+        # a replaced reserve prompt counts toward the cap
+        prompts, outcomes, reviews = with_instrument('p000', 'p001', 'p002')
+        report = score(protocol(), prompts, outcomes, reviews + [label('r0')],
+                       reserve_outcomes={'r0': ran(0), 'r1': ran(3), 'r3': ran(3)})
+        self.assertEqual((report['verdict'], report['replacementCount']), ('invalidated', 4))
+
+    def test_a_pin_change_before_the_reserve_run_invalidates(self):  # SC-008, SC-055
+        self.assertEqual(check('r1')['pin'], 'same')  # control: the split's host, version and reported model
+        changes = {'version': DRIFT['hostCliVersion'] + 'x', 'model': DRIFT['model'] + '-20261215',
+                   'host': 'opencode'}  # a new dated snapshot of the pinned model is a model change
+        for key, value in [*changes.items(), ('version', None), ('model', None), ('model', 'claude-sonnet-5-5')]:
+            with self.subTest(**{key: value}):
+                self.assertEqual(check('r1', **{key: value})['pin'], 'changed')
+        prompts, outcomes, reviews = with_instrument('p001')
+        report = score(protocol(), prompts, outcomes, reviews, reserve_outcomes={'r1': ran(3)},
+                       checks=[check('r1', model=DRIFT['model'] + '-20261215')])
+        self.assertEqual((report['verdict'], report['reasons']), ('invalidated', ['reserve-pin-changed']))
+        self.assertEqual(report['replacementChecks'][0]['pin'], 'changed')
+        self.assertEqual(code_of(self, check, 'r1', ledger=[]), 'split-model-unknown')
+
+    def test_the_reserve_runs_on_its_frozen_bytes(self):  # SC-055
+        self.assertEqual(code_of(self, check, 'r1', prompt_bytes=RESERVE_TEXT['r1'] + b' edited'), 'reserve-mismatch')
+        self.assertEqual(code_of(self, check, 'p000'), 'reserve-mismatch')
+        prompts, outcomes, reviews = with_instrument('p001')
+        for checks in ([], [check('r1'), check('r1')], [{**check('r1'), 'promptSha256': '0' * 64}],
+                       [{**check('r1'), 'pin': 'unknown'}]):
+            with self.subTest(checks=len(checks)):
+                self.assertEqual(code_of(self, score, protocol(), prompts, outcomes, reviews,
+                                         reserve_outcomes={'r1': ran(3)}, checks=checks), 'replacement-unchecked')
+
+    def test_replacement_needs_the_safeguard_record(self):  # SC-056
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(gate_a.GateAError) as caught:
+                check('r1', root=root)
+            self.assertEqual(caught.exception.code, 'safeguard-record-missing')
+            self.assertIn(SAFEGUARD_PATH, str(caught.exception))
+            prompts, outcomes, reviews = with_instrument('p001')  # analyse refuses a drawn replacement too
+            self.assertEqual(code_of(self, score, protocol(), prompts, outcomes, reviews, root=root),
+                             'safeguard-record-missing')
+            self.assertEqual(score(protocol(), *split(100, 0), [], root=root)['verdict'], 'met')  # nothing drawn
+            (root / SAFEGUARD_PATH).parent.mkdir(parents=True)
+            (root / SAFEGUARD_PATH).write_text(SAFEGUARD_TEXT + 'edited\n')
+            self.assertEqual(code_of(self, check, 'r1', root=root), 'safeguard-record-missing')
+            outside = Path(tmp).parent / 'od18-outside.md'  # a symbolic link out of the checkout is refused
+            outside.write_text(SAFEGUARD_TEXT)
+            try:
+                (root / SAFEGUARD_PATH).unlink()
+                (root / SAFEGUARD_PATH).symlink_to(outside)
+                self.assertEqual(code_of(self, check, 'r1', root=root), 'safeguard-record-missing')
+                (root / SAFEGUARD_PATH).unlink()
+                (root / SAFEGUARD_PATH).write_text(SAFEGUARD_TEXT)  # control
+                self.assertEqual(check('r1', root=root)['pin'], 'same')
+            finally:
+                outside.unlink()
+
+    def test_cap_zero_draws_nothing_and_one_finding_invalidates(self):
+        zero_cap = protocol(replacementCap=0)
+        prompts, outcomes, reviews = with_instrument('p001')
+        report = score(zero_cap, prompts, outcomes, reviews)
+        self.assertEqual((report['verdict'], report['replacements'], report['replacementCount']),
+                         ('invalidated', [], 1))
+
+    def test_the_reserve_is_the_frozen_one(self):
+        prompts, outcomes, reviews = with_instrument('p001')
+        digest = RESERVE[4][2]
+        for reserve in (RESERVE[:4], list(reversed(RESERVE)), RESERVE[:4] + [('r4', 'c1', digest)],
+                        RESERVE[:4] + [('p000', 'c0', digest)], RESERVE[:4] + [('r4', 'c0', '0' * 64)],
+                        [(rid, cls) for rid, cls, _ in RESERVE]):
+            with self.subTest(reserve=reserve):
+                self.assertEqual(code_of(self, score, protocol(), prompts, outcomes, reviews, reserve=reserve),
+                                 'reserve-mismatch')
+        self.assertEqual(score(protocol(), *split(100, 0), [], reserve=RESERVE)['verdict'], 'met')  # control
 
 
 if __name__ == '__main__':
