@@ -24,6 +24,17 @@ from agent_braid import lightning_runner as runner
 from scripts import spec069_native_runs as driver
 
 GATE_B = 'spec091-gate-b'
+# The list the owner approved on 2026-11-29 (OD-5), as pinned in #1807.
+APPROVED_PINS = [(name, 'https://github.com/obra/superpowers', '22f0b463e7a5e579904dd6211a520321035526f7',
+                  f'skills/{name}', sha) for name, sha in (
+    ('dispatching-parallel-agents', 'ee683f5c24609b9e9eab11fa650e0836a10b5482ae85b472a44e0be888c6cb36'),
+    ('using-git-worktrees', '871e23db2b900da8ae7558adcb0354af65e48c576848c43ea6dcdc440d380821'),
+    ('writing-plans', '6a58469e7fe9159368037165081a6267023921c75f785b35246cf848f8a9b709'),
+    ('finishing-a-development-branch', '28387215e84a9b30a30799156916f9a751f8cd0ddaca9f7166724d0514a1c3b7'),
+)]
+# The sha256 of the gate B profile record (OD-5 tools and every field of the pinned skills) the owner approved; any
+# change to what is measured needs a new approval (OD-5).
+APPROVED_PROFILE_SHA256 = 'f1d3f45c067cc2c4bf76955a731e9f5025ee9669d6a463e92d918a94eb566f3a'
 SPEC069_DEFAULT_DIGEST = '90ed543eadafc51134a024aa9fd608b108550a44a81e97448364d3f271f7b871'
 # The SPEC-069 lists as they were before T003; the existing profile must not move (REQ-022).
 SPEC069_BUILTIN = ['ToolSearch', 'Skill']
@@ -243,7 +254,7 @@ class LabTests(unittest.TestCase):
             self.assertIn('specs', [d['path'].rsplit('/', 1)[-1] for d in host['probe']['deniedPaths']])
             self.assertEqual(host['competitorToolCalls'], 0)
             self.assertEqual(evidence['task'], 'SPEC-091 T003 gate B laboratory')
-            self.assertIsNone(evidence['labApproval'])
+            self.assertEqual(evidence['labApproval'], hosts.GATE_B_APPROVAL)
             # the host environment as built is gated too: a route variable that reached it stops the run
             built = driver.build_host_env
             with patch.object(driver, 'build_host_env',
@@ -262,8 +273,16 @@ class LabTests(unittest.TestCase):
         self.assertEqual(json.loads(lab.canonical_bytes()), record)
         self.assertEqual(lab.sha256, hashlib.sha256(lab.canonical_bytes()).hexdigest())
         self.assertNotIn('approval', record)  # the approval is not part of what is measured
-        self.assertIsNone(lab.approval)  # pending the owner's approval of the skill list (OD-5)
         self.assertEqual(copy.deepcopy(record), hosts.lab_profile(GATE_B).record())
+
+    def test_owner_approved_exactly_the_pinned_list(self):  # OD-5, owner answer of 2026-11-29
+        lab = hosts.lab_profile(GATE_B)
+        self.assertRegex(lab.approval, r'^2026-11-29 owner approved OD-5: ')
+        self.assertIn('22f0b463e7a5e579904dd6211a520321035526f7', lab.approval)
+        self.assertIn('"Las 4 propuestas (Recomendado)"', lab.approval)
+        # the approval covers these four pins only: changing one needs a new approval, not an edit of this list
+        self.assertEqual([(s.name, s.source, s.commit, s.path, s.sha256) for s in lab.skills], APPROVED_PINS)
+        self.assertEqual(lab.sha256, APPROVED_PROFILE_SHA256)  # tools and skill records as approved, `competes` included
 
 
 if __name__ == '__main__':

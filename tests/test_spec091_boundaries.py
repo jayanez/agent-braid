@@ -101,8 +101,11 @@ class BoundaryTests(unittest.TestCase):
             self.assertIn('T007', str(error))
             fx.write_protocol()
             fx.yes(fx.line(task='T008', run_id=RUN_ID))
-            # both present: the run is still refused while the co-installed skill list awaits the owner (OD-5)
-            self.assertEqual(refusal(self, lab_args(fx), root=fx.root).code, 'lab-unapproved')
+            # both present: a list without the owner's approval is still refused (OD-5)
+            with patch.object(hosts, 'GATE_B_APPROVAL', None):
+                self.assertEqual(refusal(self, lab_args(fx), root=fx.root).code, 'lab-unapproved')
+            # approved (2026-11-29): only the drift session is missing
+            self.assertEqual(refusal(self, lab_args(fx), root=fx.root).code, 'drift-session-required')
             for weakened in ({'no_os_sandbox': True}, {'real_home': Path('/tmp/h')}):
                 with self.subTest(weakened=sorted(weakened)):
                     self.assertEqual(refusal(self, lab_args(fx, **weakened), root=fx.root).code,
@@ -116,8 +119,7 @@ class BoundaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fx = RunGateFixture(Path(tmp), 'SPEC-091', ('T007',))
             fx.yes(fx.line(task='T008', run_id=RUN_ID))
-            with patch.object(hosts, 'GATE_B_APPROVAL', '2026-11-29 owner'):
-                error = refusal(self, lab_args(fx), {'HOME': '/x'}, root=fx.root)
+            error = refusal(self, lab_args(fx), {'HOME': '/x'}, root=fx.root)  # the recorded approval
             self.assertEqual(error.code, 'drift-session-required')
             self.assertIn(RUN_ID, str(error))  # the gate and the approval held: only the drift session is missing
 
