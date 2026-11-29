@@ -141,7 +141,7 @@ class LabSessionTests(unittest.TestCase):
         self.refused('config-enum', drift=drift(kind='held-out'))
 
     def test_parallel_above_one_is_refused(self):
-        self.refused('config-range', config=lab_config(parallel=2))
+        self.refused('parallel-not-adopted', config=lab_config(parallel=2))
 
     def test_unknown_case_or_prompt_file_is_refused(self):
         self.blocks = BLOCKS + [('GHOST-01', 1)]
