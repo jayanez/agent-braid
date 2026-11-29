@@ -1,0 +1,15 @@
+{
+  "schema": "spec091-item-plan/v1",
+  "setId": "spec091-noise-pilot",
+  "purpose": "noise-pilot",
+  "labels": {
+    "tool-necessary": {
+      "repo-state": 10
+    },
+    "tool-beneficial": {
+      "audit-record": 10
+    },
+    "tool-unnecessary": {}
+  },
+  "nearMiss": 0
+}
