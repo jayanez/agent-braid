@@ -242,7 +242,7 @@
               "limits": "Unit tests of the gate B laboratory profile at HEAD 40c582d2 (#1807 merged in 0737c729, pinned list approved by the owner as OD-5 in #1809, fbdf4904); `quick` was not run for this sync, CI of #1807 covered it. The profile ran with a fake gate B run only; no real rollout was run.",
               "outcome": "passed: 8 tests OK",
               "path": "tests/test_spec091_lab.py",
-              "sha256": "b31261f2e94a5ae11978fa1bc9859045f3772f7f35aeef3b508362f65959d6db"
+              "sha256": "1312e4e67776af1dc424d3e3f4eb59058961d13cad32ef6ff39bbe448e56a89b"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",
@@ -646,7 +646,7 @@
               "limits": "Unit tests of the gate B laboratory profile at HEAD 40c582d2 (#1807 merged in 0737c729, pinned list approved by the owner as OD-5 in #1809, fbdf4904); `quick` was not run for this sync, CI of #1807 covered it. The profile ran with a fake gate B run only; no real rollout was run.",
               "outcome": "passed: 8 tests OK",
               "path": "tests/test_spec091_lab.py",
-              "sha256": "b31261f2e94a5ae11978fa1bc9859045f3772f7f35aeef3b508362f65959d6db"
+              "sha256": "1312e4e67776af1dc424d3e3f4eb59058961d13cad32ef6ff39bbe448e56a89b"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",
