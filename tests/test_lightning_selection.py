@@ -956,5 +956,191 @@ class OptimizerSelectionTests(unittest.TestCase):
         self.assertEqual(summary['bestSha256'], summary['seedSha256'])
 
 
+
+# --- T011: audit set (REQ-012, REQ-027, REQ-036) ------------------------------------------------------------------
+
+AUDIT_SIZE = 128   # OD-5 as recorded at T001; the module takes it as a parameter
+
+
+def audit_items(count=AUDIT_SIZE):
+    return [sel.Item(f'A{i}', f'audit prompt number {i}', f'fp-A{i}') for i in range(count)]
+
+
+def audit(count=AUDIT_SIZE):
+    rows = audit_items(count)
+    return sel.freeze_audit(rows, size=count, sha256=sel.slice_digest(rows))
+
+
+def audited_journal(scorer=None, arms='abcd', **overrides):
+    configuration = journal_configuration(**{'audit_guard': audit().guard(), 'challengers': len(arms), **overrides})
+    return sel.journal_selection(configuration, 'inc', list(arms), scorer or varied_scorer(), seeds=SEEDS,
+                                 frozen=FROZEN)
+
+
+class AuditTests(unittest.TestCase):
+    def test_audit_never_selected(self):
+        """SC-016: no audit item identifier, fingerprint or text appears in any selection input or result."""
+        journal = audited_journal()
+        text = json.dumps(journal)
+        for item in audit().items:
+            for value in (f'"{item.id}"', item.fingerprint, item.text):
+                self.assertNotIn(value, text)
+        scored_ids = {i for call in journal['results'] for i in call['items']}
+        self.assertFalse(scored_ids & {i.id for i in audit().items})
+        self.assertEqual(sel.replay_selection(journal)['sha256'], journal['decisionSha256'])
+
+    def test_selection_rejects_audit_items(self):
+        """SC-032: a selection given an audit item, by identifier, fingerprint or normalized text, is refused."""
+        guard = audit().guard()
+        fresh = sel.Item('x0', 'a prompt in neither slice', 'fp-x0')
+        shared = {'id': dataclasses.replace(fresh, id='A3'),
+                  'fingerprint': dataclasses.replace(fresh, fingerprint='fp-A3'),
+                  'text': dataclasses.replace(fresh, text='AUDIT prompt, number 3.')}
+        for key, item in shared.items():
+            for slot in ('elimination_items', 'confirmation_items'):
+                values = ({'elimination_items': [item] + items('e', 399, start=1)} if slot == 'elimination_items'
+                          else {'confirmation_items': [item] + items('c', 251, start=1)})
+                with self.subTest(key=key, slot=slot), self.assertRaises(sel.SelectionError) as caught:
+                    sel.configure(**journal_configuration(audit_guard=guard, **values))
+                self.assertEqual(caught.exception.code, 'audit-item-in-selection')
+        sel.configure(**journal_configuration(audit_guard=guard))      # control: disjoint slices pass
+        with self.assertRaises(sel.SelectionError):
+            sel.configure(**journal_configuration(audit_guard=['abc']))
+
+    def test_audit_once_per_winner(self):
+        """SC-041: a second scoring of the same winner, or an audit result passed to a choice, is refused."""
+        journal = audited_journal()
+        ledger = sel.AuditLedger()
+        scorer = varied_scorer()
+        report = sel.score_audit(audit(), journal, scorer, alpha=0.05, ledger=ledger)
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(audit(), journal, scorer, alpha=0.05, ledger=ledger)
+        self.assertEqual(caught.exception.code, 'audit-already-scored')
+        stored = sel.AuditLedger([report.to_dict()])                   # also across processes, from stored reports
+        with self.assertRaises(sel.SelectionError):
+            sel.score_audit(audit(), journal, scorer, alpha=0.05, ledger=stored)
+        for passed in (report, report.to_dict()):
+            with self.subTest(form=type(passed).__name__):
+                with self.assertRaises(sel.SelectionError) as caught:
+                    sel.journal_selection(journal_configuration(), 'inc', list('abcd'), varied_scorer(),
+                                          seeds=SEEDS, frozen={**FROZEN, 'audit': passed})
+                self.assertEqual(caught.exception.code, 'audit-result-input')
+                with self.assertRaises(sel.SelectionError) as caught:
+                    sel.journal_selection({**journal_configuration(), 'target': passed}, 'inc', list('abcd'),
+                                          varied_scorer(), seeds=SEEDS, frozen=FROZEN)
+                self.assertEqual(caught.exception.code, 'audit-result-input')
+                with self.assertRaises(sel.SelectionError) as caught:
+                    sel.configure(**journal_configuration(discordance=passed))
+                self.assertEqual(caught.exception.code, 'audit-result-input')
+
+    def test_the_report_scores_the_winner_and_its_incumbent_with_exact_intervals(self):
+        journal = audited_journal()
+        decision = sel.replay_selection(journal)['decision']
+        self.assertTrue(decision['replaced'])
+        scorer = FakeScorer({'inc': lambda i: 1 if int(i[1:]) % 2 else 2, decision['selected']: 3})
+        report = sel.score_audit(audit(), journal, scorer, alpha=0.05, ledger=sel.AuditLedger()).to_dict()
+        self.assertEqual(scorer.calls, [((decision['selected'], 'inc'), tuple(i.id for i in audit().items), 3)])
+        self.assertEqual((report['selected'], report['incumbent'], report['prompts']),
+                         (decision['selected'], 'inc', 128))
+        winner, incumbent = report['arms'][decision['selected']], report['arms']['inc']
+        self.assertEqual((winner['passing'], incumbent['passing']), (128, 64))
+        self.assertEqual(incumbent['interval'], [stats.clopper_pearson_lower(64, 128, 0.025),
+                                                 stats.clopper_pearson_upper(64, 128, 0.025)])
+        self.assertEqual(winner['interval'][1], 1.0)
+        self.assertEqual(report['journalSha256'], sel.journal_sha256(journal))
+        self.assertEqual(report['rollouts'], 2 * 128 * 3)
+
+    def test_a_kept_incumbent_is_scored_alone(self):
+        journal = audited_journal(scorer=FakeScorer({}, default=1), arms='a')
+        report = sel.score_audit(audit(), journal, FakeScorer({}), alpha=0.05, ledger=sel.AuditLedger()).to_dict()
+        self.assertEqual((report['selected'], report['incumbent'], list(report['arms'])), ('inc', None, ['inc']))
+        self.assertEqual(report['rollouts'], 128 * 3)
+
+    def test_freeze_and_disjointness_checks(self):
+        rows = audit_items()
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.freeze_audit(rows[:64], size=AUDIT_SIZE, sha256=sel.slice_digest(rows[:64]))
+        self.assertEqual(caught.exception.code, 'audit-size')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.freeze_audit(rows, size=AUDIT_SIZE, sha256=sel.slice_digest(rows[::-1]))
+        self.assertEqual(caught.exception.code, 'audit-not-frozen')
+        with self.assertRaises(sel.SelectionError) as caught:
+            duplicated = rows[:-1] + [dataclasses.replace(rows[0], id='A-new')]
+            sel.freeze_audit(duplicated, size=AUDIT_SIZE, sha256=sel.slice_digest(duplicated))
+        self.assertEqual(caught.exception.code, 'duplicate-item')
+        frozen = audit()
+        sel.check_disjoint_from_audit(frozen, development=items('d', 10), heldOut=items('h', 100))
+        for name, overlap in (('development', [rows[5]]), ('heldOut', [dataclasses.replace(rows[6], id='h0')]),
+                              ('reserve', [sel.Item('r0', 'Audit prompt number 7', 'fp-r0')])):
+            with self.subTest(name=name), self.assertRaises(sel.SelectionError) as caught:
+                sel.check_disjoint_from_audit(frozen, **{name: overlap})
+            self.assertEqual(caught.exception.code, 'audit-overlap')
+        # Only a selection configured with this audit's guard is scored: an unguarded one, which could have read
+        # audit items, is refused, and so is one guarded by another audit set.
+        leaky = sel.journal_selection(journal_configuration(elimination_items=items('e', 399) + [rows[0]]),
+                                      'inc', list('abcd'), varied_scorer(), seeds=SEEDS, frozen=FROZEN)
+        other = audit(64)
+        for journal in (leaky, audited_journal(arms='abcd', audit_guard=other.guard())):
+            with self.assertRaises(sel.SelectionError) as caught:
+                sel.score_audit(frozen, journal, varied_scorer(), alpha=0.05, ledger=sel.AuditLedger())
+            self.assertEqual(caught.exception.code, 'audit-guard')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.freeze_audit([], size=0, sha256=sel.slice_digest([]))
+        self.assertEqual(caught.exception.code, 'audit-size')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.AuditSet(tuple(rows), 'sha256:' + '0' * 64)     # a hand-built set cannot carry another identity
+        self.assertEqual(caught.exception.code, 'audit-not-frozen')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.configure(**journal_configuration(audit_guard=[]))
+        self.assertEqual(caught.exception.code, 'audit-guard')
+
+
+    def test_an_arm_is_scored_once_per_audit_set_whatever_its_role(self):
+        ledger = sel.AuditLedger()
+        frozen = audit()
+        kept = audited_journal(scorer=FakeScorer({}, default=1), arms='a')            # inc kept
+        sel.score_audit(frozen, kept, FakeScorer({}), alpha=0.05, ledger=ledger)
+        replaced = audited_journal()                                                    # a winner replaces inc
+        winner = sel.replay_selection(replaced)['decision']['selected']
+        scorer = FakeScorer({})
+        report = sel.score_audit(frozen, replaced, scorer, alpha=0.05, ledger=ledger).to_dict()
+        self.assertEqual([arms for arms, _, _ in scorer.calls], [(winner,)])           # inc is not scored again
+        self.assertTrue(report['incumbentScoredEarlier'])
+        self.assertEqual(list(report['arms']), [winner])
+        # The same items reordered and refrozen are the same audit set.
+        rows = audit_items()[::-1]
+        reordered = sel.freeze_audit(rows, size=AUDIT_SIZE, sha256=sel.slice_digest(rows))
+        self.assertEqual(reordered.identity, frozen.identity)
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(reordered, replaced, FakeScorer({}), alpha=0.05, ledger=ledger)
+        self.assertEqual(caught.exception.code, 'audit-already-scored')
+
+    def test_a_failed_scoring_still_counts(self):
+        """The reservation is recorded before any rollout: an attempt that fails after scoring is not repeated."""
+        ledger = sel.AuditLedger()
+        def broken(arms, items_, repetitions):
+            return {arm: {i.id: [True] for i in items_} for arm in arms}
+        journal = audited_journal()
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(audit(), journal, broken, alpha=0.05, ledger=ledger)
+        self.assertEqual(caught.exception.code, 'evaluation-shape')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.score_audit(audit(), journal, varied_scorer(), alpha=0.05, ledger=sel.AuditLedger(ledger.records))
+        self.assertEqual(caught.exception.code, 'audit-already-scored')
+        with self.assertRaises(sel.SelectionError) as caught:
+            sel.AuditLedger([{'schema': sel.AUDIT_REPORT_SCHEMA}])
+        self.assertEqual(caught.exception.code, 'audit-ledger')
+
+    def test_the_interval_has_the_od5_width(self):
+        """At 109 of 128 passing, the exact 95 % interval is about 0.78 to 0.91 (OD-5 evidence)."""
+        journal = audited_journal()
+        winner = sel.replay_selection(journal)['decision']['selected']
+        scorer = FakeScorer({winner: lambda i: 3 if int(i[1:]) < 109 else 0, 'inc': 0})
+        arm = sel.score_audit(audit(), journal, scorer, alpha=0.05, ledger=sel.AuditLedger()).to_dict()['arms'][winner]
+        self.assertEqual(arm['passing'], 109)
+        self.assertAlmostEqual(arm['interval'][0], 0.7779, places=4)
+        self.assertAlmostEqual(arm['interval'][1], 0.9082, places=4)
+
+
 if __name__ == '__main__':
     unittest.main()

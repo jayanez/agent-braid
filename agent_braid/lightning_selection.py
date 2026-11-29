@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-090 paired, synchronized selection (T006, T007; REQ-008 to REQ-011, REQ-016, REQ-031, REQ-034, REQ-035,
-REQ-041).
+"""SPEC-090 paired, synchronized selection (T006, T007, T011, T014; REQ-008 to REQ-012, REQ-016, REQ-019, REQ-027,
+REQ-031, REQ-034 to REQ-036, REQ-041).
 
 A selection compares challengers with an incumbent in two stages on two frozen, disjoint slices of prompts:
 
@@ -231,7 +231,7 @@ def configure(*, rule: str, test: str, challengers: int, elimination_items: Sequ
               discordance_upper: float, family_alpha: float, power: float, margin: float, target: float,
               max_candidates: int, max_challengers: int, cost_ratio: float, rho: float, cap: int,
               gamma: float | None = None, race_alpha: float | None = None,
-              race_batch: int | None = None) -> SelectionConfig:
+              race_batch: int | None = None, audit_guard: Sequence[str] | None = None) -> SelectionConfig:
     """Validate a selection before any rollout and size it (REQ-009, REQ-031, REQ-034, REQ-041).
 
     ``discordance`` and ``discordance_upper`` are the gate A noise pilot's point estimate and exact upper bound of the
@@ -240,8 +240,10 @@ def configure(*, rule: str, test: str, challengers: int, elimination_items: Sequ
     ``rho`` the pilot's cost ratio and within-prompt correlation. ``confirmation_sha256`` is the digest the
     confirmation slice was frozen under before elimination. Refusals carry a code; sizing refusals are
     ``lightning_stats.SizingError`` and name the needed size. There is no fallback: a refused configuration is
-    resolved by the owner (a smaller pool, a larger Delta or no selection, OD-4).
+    resolved by the owner (a smaller pool, a larger Delta or no selection, OD-4). ``audit_guard`` (``AuditSet.guard``)
+    refuses any slice item that is an audit item (REQ-027); an audit report among the arguments is refused (REQ-036).
     """
+    _refuse_audit_reports(dict(locals()))
     if rule not in RULES:
         raise SelectionError('unknown-rule', f'elimination rule must be one of {RULES}, got {rule!r}')
     if test not in TESTS:
@@ -270,6 +272,8 @@ def configure(*, rule: str, test: str, challengers: int, elimination_items: Sequ
         raise SelectionError('racing-options-unused', f'race_alpha and race_batch apply to racing only, not {rule!r}')
     elimination_items, confirmation_items = tuple(elimination_items), tuple(confirmation_items)
     _check_slices(elimination_items, confirmation_items)
+    if audit_guard is not None:
+        _check_audit_guard(audit_guard, (elimination_items, confirmation_items))
     digest = slice_digest(confirmation_items)
     if confirmation_sha256 != digest:
         raise SelectionError('confirmation-not-frozen',
@@ -693,6 +697,7 @@ def journal_selection(configuration: Mapping, incumbent: str, challengers: Seque
     ``evaluate`` returns is checked and recorded in call order; the journal carries the decision hash, which binds
     the decision to the configuration, arms, seeds and frozen hashes. The journal is replayed before it is returned.
     """
+    _refuse_audit_reports([configuration, seeds, frozen])
     seeds, frozen = _seeds(seeds), _frozen(frozen)
     challengers = list(challengers)
     serialized = _serialized_configuration(configuration)
@@ -886,3 +891,187 @@ def replay_left_entries(session, *, selecting: bool) -> bool:
     if session.position < len(session.journal):
         return True
     return not selecting and any(e['kind'] == 'selection' for e in session.store.read_journal())
+
+
+# --- audit set (T011; REQ-012, REQ-027, REQ-036) ------------------------------------------------------------------
+#
+# The audit set is frozen by sha256 at the OD-5 size and disjoint, by identifier, fingerprint and normalized text,
+# from every selection slice, development set, held-out split, reserve and twin. Selection never reads it: a
+# selection is configured with the audit's guard, a set of hashes of its keys (never the items), and refuses a slice
+# item that matches one. The audit scores each selection's chosen candidate (and its incumbent when replaced) once,
+# with exact 1 - alpha intervals (OD-1), and its report can never enter a selection, a journal or a run's choice.
+
+AUDIT_REPORT_SCHEMA = 'spec090-audit-report/v1'
+_HEX64 = re.compile(r'[0-9a-f]{64}')
+
+
+def _item_keys(items: Sequence[Item]) -> set[str]:
+    keys = set()
+    for item in items:
+        keys |= {f'id:{item.id}', f'fingerprint:{item.fingerprint}', f'text:{normalized_text(item.text)}'}
+    return keys
+
+
+def _key_hash(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class AuditSet:
+    """A frozen audit set. Construction checks the digest, so a set cannot carry another set's identity."""
+
+    items: tuple[Item, ...]
+    digest: str
+
+    def __post_init__(self):
+        if not self.items or any(not isinstance(i, Item) for i in self.items):
+            raise SelectionError('audit-size', 'an audit set holds at least one Item')
+        if slice_digest(self.items) != self.digest:
+            raise SelectionError('audit-not-frozen', 'the audit digest does not match its items')
+
+    def guard(self) -> list[str]:
+        """Hashes of every audit item's identifier, fingerprint and normalized text; a selection is configured with
+        these, never with the items."""
+        return sorted(_key_hash(key) for key in _item_keys(self.items))
+
+    @property
+    def identity(self) -> str:
+        """Order-independent identity of the audit items (the digest of the guard), by which scorings are counted:
+        reordering or refreezing the same items does not give a fresh audit set."""
+        return _digest(self.guard())
+
+
+def freeze_audit(items: Sequence[Item], *, size: int, sha256: str) -> AuditSet:
+    """The audit set at the OD-5 ``size``, checked against the digest it was frozen under (REQ-012)."""
+    items = tuple(items)
+    if any(not isinstance(i, Item) for i in items):
+        raise ValueError('audit items must be Item')
+    if isinstance(size, bool) or not isinstance(size, int) or size < 1 or len(items) != size:
+        raise SelectionError('audit-size', f'the audit set holds {len(items)} items, OD-5 requires {size!r}')
+    for key in ('id', 'fingerprint', 'text'):
+        values = [normalized_text(i.text) if key == 'text' else getattr(i, key) for i in items]
+        if len(set(values)) != len(values):
+            raise SelectionError('duplicate-item', f'the audit set repeats an item {key}')
+    if sha256 != slice_digest(items):
+        raise SelectionError('audit-not-frozen', f'the audit digest differs from the frozen {sha256!r}')
+    return AuditSet(items, sha256)
+
+
+def check_disjoint_from_audit(audit: AuditSet, **sets: Sequence[Item]) -> None:
+    """The freeze check (REQ-012, REQ-027): refuse any named set (selection slices, development sets, held-out splits)
+    sharing an identifier, fingerprint or normalized text with the audit set. The reserve and twin leakage check of
+    SC-029 (normalized word windows) is the freeze script's, not this function's."""
+    audit_keys = _item_keys(audit.items)
+    for name, items in sets.items():
+        shared = _item_keys(items) & audit_keys
+        if shared:
+            raise SelectionError('audit-overlap', f'{name} shares {len(shared)} key(s) with the audit set')
+
+
+def _check_audit_guard(guard, slices: Sequence[Sequence[Item]]) -> None:
+    if (not isinstance(guard, (list, tuple)) or not guard
+            or any(not isinstance(h, str) or not _HEX64.fullmatch(h) for h in guard)):
+        raise SelectionError('audit-guard', 'the audit guard must be a non-empty list of 64-hex hashes')
+    hashes = set(guard)
+    for items in slices:
+        for item in items:
+            if any(_key_hash(key) in hashes for key in _item_keys([item])):
+                raise SelectionError('audit-item-in-selection', f'selection item {item.id!r} is an audit item')
+
+
+def _refuse_audit_reports(value, depth: int = 0) -> None:
+    """REQ-036: an audit report never enters a selection, its journal or a choice between runs."""
+    if isinstance(value, AuditReport) or (isinstance(value, Mapping) and value.get('schema') == AUDIT_REPORT_SCHEMA):
+        raise SelectionError('audit-result-input', 'an audit result cannot be an input to a choice')
+    if depth > 8:
+        return
+    if isinstance(value, Mapping):
+        for inner in value.values():
+            _refuse_audit_reports(inner, depth + 1)
+    elif isinstance(value, (list, tuple)):
+        for inner in value:
+            _refuse_audit_reports(inner, depth + 1)
+
+
+@dataclass(frozen=True)
+class AuditReport:
+    """One audit scoring: majority-pass counts and exact two-sided 1 - alpha intervals per scored arm."""
+
+    value: Mapping
+
+    def to_dict(self) -> dict:
+        return json.loads(_canonical(dict(self.value)))
+
+
+AUDIT_RESERVATION_SCHEMA = 'spec090-audit-reservation/v1'
+_LEDGER_KEYS = {AUDIT_REPORT_SCHEMA: {'auditIdentity', 'arms'}, AUDIT_RESERVATION_SCHEMA: {'auditIdentity', 'arms'}}
+
+
+class AuditLedger:
+    """The audit scorings made or attempted so far, from stored records (reports and reservations).
+
+    An arm is scored at most once per audit set, as a winner or as an incumbent; a reservation is recorded before
+    any rollout, so an attempt that fails after spending rollouts still counts. The caller persists ``records``.
+    """
+
+    def __init__(self, records: Sequence[Mapping] = ()):
+        self.records: list[dict] = []
+        for record in records:
+            self._add(record)
+
+    def _add(self, record: Mapping) -> None:
+        keys = _LEDGER_KEYS.get(record.get('schema')) if isinstance(record, Mapping) else None
+        if (keys is None or not keys <= set(record) or not isinstance(record['auditIdentity'], str)
+                or not isinstance(record['arms'], (list, Mapping))):
+            raise SelectionError('audit-ledger', 'the ledger holds audit reports and reservations only')
+        self.records.append(dict(record))
+
+    def scored(self, audit: AuditSet) -> set[str]:
+        """Every arm already scored, or reserved for scoring, on this audit set."""
+        return {arm for r in self.records if r['auditIdentity'] == audit.identity for arm in r['arms']}
+
+
+def score_audit(audit: AuditSet, journal: Mapping, evaluate: Evaluate, *, alpha: float,
+                ledger: AuditLedger) -> AuditReport:
+    """Score a selection's chosen candidate on the audit set, once, and its incumbent when it replaced one, unless
+    that incumbent was already scored (REQ-012, REQ-036).
+
+    The decision comes from replaying ``journal``, so only a recorded selection's choice is scored. That selection
+    must have been configured with this audit set's guard (REQ-027), and its slices must not share a key with the
+    audit set. An arm already scored or reserved on this audit set (as winner or incumbent) is not scored again; the
+    chosen candidate already scored is refused. ``alpha`` is the OD-1 level of the exact two-sided Clopper-Pearson
+    intervals on each arm's majority-pass share.
+    """
+    alpha = _unit('alpha', alpha)
+    if alpha >= 0.5:
+        raise ValueError(f'alpha must lie in (0, 0.5), got {alpha!r}')
+    if not isinstance(audit, AuditSet):
+        raise ValueError('audit must be an AuditSet')
+    decision = replay_selection(journal)['decision']
+    configuration = _configuration_arguments(journal['configuration'])
+    if configuration.get('audit_guard') != audit.guard():
+        raise SelectionError('audit-guard', 'the selection was not configured with this audit set\'s guard')
+    check_disjoint_from_audit(audit, elimination=configuration['elimination_items'],
+                              confirmation=configuration['confirmation_items'])
+    selected, incumbent = decision['selected'], decision['incumbent']
+    done = ledger.scored(audit)
+    if selected in done:
+        raise SelectionError('audit-already-scored', f'{selected!r} was already scored on this audit set')
+    arms = [selected] + ([incumbent] if decision['replaced'] and incumbent not in done else [])
+    ledger._add({'schema': AUDIT_RESERVATION_SCHEMA, 'auditIdentity': audit.identity, 'arms': arms,
+                 'journalSha256': journal_sha256(journal)})
+    counts = _valid_counts(evaluate, arms, audit.items, CONFIRMATION_REPETITIONS)
+    n = len(audit.items)
+    arms_report = {}
+    for arm in arms:
+        passing = sum(1 for k in counts[arm] if 2 * k > CONFIRMATION_REPETITIONS)
+        arms_report[arm] = {'passing': passing, 'share': passing / n,
+                            'interval': [stats.clopper_pearson_lower(passing, n, alpha / 2),
+                                         stats.clopper_pearson_upper(passing, n, alpha / 2)]}
+    report = {'schema': AUDIT_REPORT_SCHEMA, 'auditSha256': audit.digest, 'auditIdentity': audit.identity,
+              'journalSha256': journal_sha256(journal), 'selected': selected,
+              'incumbent': incumbent if decision['replaced'] else None,
+              'incumbentScoredEarlier': bool(decision['replaced'] and incumbent in done), 'prompts': n,
+              'alpha': alpha, 'arms': arms_report, 'rollouts': len(arms) * n * CONFIRMATION_REPETITIONS}
+    ledger._add(report)
+    return AuditReport(report)
