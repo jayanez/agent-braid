@@ -180,6 +180,7 @@ def run_arm(home, config: dict, *, seed_run: str, run_id: str | None = None, res
     ``models`` pins the host model per host for every candidate sub-run and for the optimizer host; by default
     Claude Code is pinned to :data:`DEFAULT_MODEL`.
     """
+    runner_mod.check_parallel(config)  # SPEC-090 REQ-018: before any store, build or optimizer call
     name = config['algorithm']['name']
     if name not in ALGORITHMS:
         raise runner_mod.RunnerError('Only apo and gepa run as optimization arms', 'config-enum')

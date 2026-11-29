@@ -116,6 +116,20 @@ class ArmTests(Base):
         self.assertEqual(summary['models'], {'claude-code': 'claude-opus-5-5'})
         self.assertEqual(host.call_args.kwargs['model'], 'claude-opus-5-5')
 
+    def test_parallel_above_one_refuses_before_any_store_build_or_optimizer_call(self):
+        """SPEC-090 REQ-018 / SC-023 (T015): an arm refuses parallel 2 at its start (no OD-6 adoption)."""
+        for name in ('gepa', 'apo'):
+            cfg = profile(name)
+            cfg['rollout']['parallel'] = 2
+            with self.subTest(arm=name), \
+                    mock.patch.object(runner, 'OptimizerChannel', side_effect=AssertionError('no optimizer call')), \
+                    mock.patch.object(runner, 'checkout_root', side_effect=AssertionError('nothing before')):
+                with self.assertRaises(runner.RunnerError) as caught:
+                    arm.run_arm(self.home, cfg, seed_run='seed', run_id=f'{name}-p2', fake_hosts=True,
+                                environ=CLEAN_ENV)
+                self.assertEqual(caught.exception.code, 'parallel-not-adopted')
+        self.assertFalse((self.home / 'lightning').exists())  # no store
+
     def test_seed_run_must_cover_every_development_case(self):
         cfg = profile('baseline')
         runner.run(self.home, cfg, run_id='short', fake_hosts=True, environ=CLEAN_ENV, case_ids=['DEV-01'])

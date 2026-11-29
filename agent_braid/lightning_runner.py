@@ -292,8 +292,10 @@ OD6_RECORD = 'specs/090-lightning-evaluation-v2/evidence/t001-owner-decisions.md
 
 
 def check_parallel(config: dict) -> None:
-    """SC-023: a configuration with ``parallel`` above the OD-6 adoption is refused before the run starts."""
-    value = config['rollout']['parallel']
+    """SC-023: a configuration with ``parallel`` above the OD-6 adoption is refused before the run starts. An absent
+    value is the configuration default, 1; the other checks of the run refuse a malformed configuration."""
+    rollout = config.get('rollout') if isinstance(config, dict) else None
+    value = rollout.get('parallel', 1) if isinstance(rollout, dict) else 1
     if value > OD6_ADOPTED_PARALLEL:
         raise RunnerError(f'parallel {value} needs a recorded OD-6 adoption (SPEC-090 REQ-018); {OD6_RECORD} keeps '
                           f'{OD6_ADOPTED_PARALLEL}', 'parallel-not-adopted')
@@ -1071,6 +1073,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     profile on the same host binary and model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota
     stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure or a rollout with no
     server-reported model stops the session with the slot unfilled, so a later session fills it (REQ-037)."""
+    check_parallel(config)  # SPEC-090 REQ-018: before anything else, as in run()
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
     if gate is None:
@@ -1090,7 +1093,6 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
             raise RunnerError(f'The {gate.spec} {gate.task} pilot is a development run', 'drift-protocol-invalid')
     if drift.host != 'claude-code':  # OpenCode reports no server model, which REQ-013 records per rollout
         raise RunnerError('A laboratory session runs on claude-code', 'config-enum')
-    check_parallel(config)
     try:
         lab_profile = lab_hosts.lab_profile(laboratory) if laboratory is not None else None
     except lab_hosts.LabError as exc:
