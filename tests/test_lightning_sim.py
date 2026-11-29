@@ -14,6 +14,7 @@ import math
 import random
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from fractions import Fraction
 from pathlib import Path
@@ -1193,9 +1194,9 @@ class GateBModelTests(unittest.TestCase):
         model = sim.gate_b_model(rho=0.52, correlation=0.9, class_share=0.5, recall=recall, unnecessary=fp)
         self.assertAlmostEqual(sim.gate_b_icc(model), 0.52, places=6)
         for k, cell in enumerate(sim.gate_b.CELLS):
-            rate = sim._normal_mean(lambda z: sim._majority(sim._PHI.cdf(model.recall[k] + model.scale * z)))
+            rate = sim._normal_mean(lambda z: sim._majority(sim._PHI.cdf(model.recall[k] + model.recall_scale * z)))
             self.assertAlmostEqual(rate, recall[cell], places=9)
-            rate = sim._normal_mean(lambda z: sim._any_call(sim._PHI.cdf(model.unnecessary[k] + model.scale * z)))
+            rate = sim._normal_mean(lambda z: sim._any_call(sim._PHI.cdf(model.unnecessary[k] + model.unnecessary_scale * z)))
             self.assertAlmostEqual(rate, fp[cell], places=9)
         truth = sim.gate_b_truth(recall)
         self.assertAlmostEqual(truth['interaction'], 0.2)
@@ -1229,11 +1230,31 @@ class GateBModelTests(unittest.TestCase):
 
 
 class GateBAnalysisTests(unittest.TestCase):
-    def test_gauss_hermite_integrates_moments(self):
-        nodes, weights = sim._GH
-        root = math.sqrt(math.pi)
-        for power, expected in ((0, root), (2, root / 2), (4, 3 * root / 4), (10, 945 * root / 32)):
-            self.assertAlmostEqual(sum(w * x ** power for x, w in zip(nodes, weights)), expected, places=9)
+    def test_laplace_gradient_is_exact(self):
+        """The analytic gradient of the Laplace log-likelihood agrees with central differences, including the
+        log sigma component at a large item spread (the regime of rho 0.81)."""
+        patterns = {0: 84, 1: 3, 2: 3, 4: 3, 5: 4, 6: 7, 7: 4, 8: 8, 9: 1, 10: 2, 11: 3, 12: 1, 13: 3, 14: 3, 15: 27}
+        for theta in ([-0.1, 0.5, 0.6, 0.1, 1.5], [-2.05, 0.21, 0.004, -0.14, 1.25], [0.3, -0.2, 0.1, 0.0, -1.0]):
+            _, grad = sim._laplace(theta, patterns)
+            for a in range(5):
+                up, down = list(theta), list(theta)
+                up[a] += 1e-6
+                down[a] -= 1e-6
+                numeric = (sim._laplace(up, patterns)[0] - sim._laplace(down, patterns)[0]) / 2e-6
+                with self.subTest(theta=theta, component=a):
+                    self.assertAlmostEqual(grad[a], numeric, delta=1e-4 * max(1.0, abs(numeric)))
+
+    def test_pattern_mode_is_the_root_for_every_pattern(self):
+        """The safeguarded Newton finds h'(u) = 0 even for the three-call patterns at a large sigma, where a plain
+        Newton step from 0 overshoots."""
+        linear = [-2.2, -1.9, -2.0, -2.1]
+        for sigma in (0.3, 3.5, 20.0):
+            for pattern in range(16):
+                ys = [(pattern >> k) & 1 for k in range(4)]
+                u = sim._pattern_mode(linear, ys, sigma)
+                slope = -u / sigma ** 2 + sum(y - sim._sigmoid_softplus(e + u)[0] for e, y in zip(linear, ys))
+                with self.subTest(sigma=sigma, pattern=pattern):
+                    self.assertAlmostEqual(slope, 0.0, delta=1e-9)
 
     def test_logistic_mixed_recovers_known_parameters(self):
         rng = random.Random(4)
@@ -1249,8 +1270,24 @@ class GateBAnalysisTests(unittest.TestCase):
         fit = sim.logistic_mixed(patterns)
         for estimate, se, value in zip(fit['beta'], fit['se'], truth):
             self.assertLess(abs(estimate - value), 4 * se)
-        self.assertLess(abs(fit['sigma'] - sigma), 0.15)
+        self.assertLess(abs(fit['sigma'] - sigma), 0.25)       # Laplace (glmer's default) shrinks sigma slightly
         self.assertIsNone(sim.logistic_mixed({0: 50}))          # all non-calls: no finite estimate
+
+    def test_holm_is_applied_to_each_analysis(self):
+        params = gate_b_params()
+        draws = {'recall': [[1, 2, 2, 3]] * 30 + [[1, 1, 1, 1]] * 30, 'unnecessary': [[0, 1, 0, 0]] * 60}
+        with mock.patch.object(sim.stats, 'holm_reject', wraps=sim.stats.holm_reject) as holm:
+            sim.gate_b_analyse(draws, params)
+        self.assertEqual(holm.call_count, len(sim.GATE_B_ANALYSES))
+        for call in holm.call_args_list:
+            self.assertEqual((len(call.args[0]), call.args[1]), (2, params['family_alpha']))
+
+    def test_a_failed_mixed_fit_does_not_reject(self):
+        params = gate_b_params()
+        draws = {'recall': [[0, 0, 0, 0]] * 60, 'unnecessary': [[0, 0, 0, 0]] * 60}   # no call at all
+        result = sim.gate_b_analyse(draws, params)
+        self.assertTrue(result['fitFailed'])
+        self.assertEqual(result['analyses']['logistic-mixed'], {'description': False, 'hook': False})
 
     def test_sign_flip_matches_brute_force(self):
         for values in ([1, 2, -1, 0, 2], [0, 0], [-2, -1, 1], [2, 2, 2, 1, -1, 0, 1]):
@@ -1297,6 +1334,16 @@ class SimGateBTests(unittest.TestCase):
                 if cell['scenario'] == 'additive':
                     self.assertGreater(row['description']['rate'], 0.5)
         self.assertIn(self.result['summary']['pick'], sim.GATE_B_ANALYSES)
+
+    def test_factorial_journal_replay(self):
+        """REQ-018: the shipped factorial analysis replays every cell's journal identically and agrees with the
+        simulated exact McNemar analysis."""
+        summary = self.result['summary']['factorialReplay']
+        self.assertEqual(summary['cells'], len(self.result['scenarios']))
+        self.assertTrue(summary['allIdentical'])
+        self.assertTrue(summary['allMatchSimulation'])
+        for cell in self.result['scenarios']:
+            self.assertEqual(cell['factorialReplay']['status'], 'complete')
 
     def test_met_at_the_boundary_is_a_type_one_error(self):
         boundary = [b for b in self.result['bounds'] if b['recall'] == 0.6 or b['falsePositive'] == 0.1]

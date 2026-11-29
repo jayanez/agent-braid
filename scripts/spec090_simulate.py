@@ -1285,19 +1285,34 @@ def _sigmoid_softplus(eta: float) -> tuple[float, float]:
 
 
 def _pattern_mode(linear: list[float], ys: list[int], sigma: float) -> float:
-    """The mode of an item's random intercept u given its outcome pattern: the maximum of the concave
-    h(u) = sum_j [y_j (eta_j + u) - log(1 + e^(eta_j + u))] - u^2 / (2 sigma^2), by Newton."""
-    u = 0.0
-    for _ in range(100):
-        gradient, curvature = -u / sigma ** 2, -1 / sigma ** 2
+    """The mode of an item's random intercept u given its outcome pattern: the root of the strictly decreasing
+    h'(u) = sum_j [y_j - sigmoid(eta_j + u)] - u / sigma^2, by Newton safeguarded with a bracket (a plain Newton step
+    overshoots where the curvature is tiny)."""
+    def slope_curvature(u):
+        slope, curvature = -u / sigma ** 2, -1 / sigma ** 2
         for eta, y in zip(linear, ys):
             p, _ = _sigmoid_softplus(eta + u)
-            gradient += y - p
+            slope += y - p
             curvature -= p * (1 - p)
-        step = gradient / curvature
-        u -= step
-        if abs(step) < 1e-13:
-            break
+        return slope, curvature
+    lo, hi = -1.0, 1.0
+    while slope_curvature(lo)[0] < 0:
+        lo *= 2
+    while slope_curvature(hi)[0] > 0:
+        hi *= 2
+    u = 0.0 if lo < 0.0 < hi else (lo + hi) / 2
+    for _ in range(200):
+        slope, curvature = slope_curvature(u)
+        if slope > 0:
+            lo = u
+        else:
+            hi = u
+        candidate = u - slope / curvature
+        if not lo < candidate < hi:
+            candidate = (lo + hi) / 2               # bisection when Newton leaves the bracket
+        if abs(candidate - u) < 1e-13 or hi - lo < 1e-13:
+            return candidate
+        u = candidate
     return u
 
 
@@ -1729,10 +1744,14 @@ def _gate_b(args: argparse.Namespace) -> dict:
                                  replicates=args.test_replicates)
               for rho in args.rho for share in args.class_share for r, f in
               _bound_grid(args)]
+    # The larger item counts (OD-18: eta 0.20 needs OD-7 = 300) serve the interaction's TOST, whose size and power
+    # the null and interaction scenarios give; every scenario runs at the OD-7 size.
+    sizes = {s: args.recall_items if s in ('null', 'interaction') else [min(args.recall_items)]
+             for s in args.gate_b_scenario}
     cells = [gate_b_cell(seed=args.seed, rho=rho, correlation=c, class_share=share, scenario=s, recall_items=n,
                          params=params, replicates=args.replicates)
              for rho in args.rho for c in args.correlation for share in args.class_share
-             for s in args.gate_b_scenario for n in args.recall_items]
+             for s in args.gate_b_scenario for n in sizes[s]]
     return {'bounds': bounds, 'scenarios': cells, 'summary': gate_b_summary(cells, bounds, params)}
 
 
