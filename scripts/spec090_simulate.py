@@ -45,10 +45,12 @@ import random
 import subprocess
 import sys
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from statistics import NormalDist
 from typing import Callable
 
+from agent_braid import lightning_selection as sel
 from agent_braid import lightning_stats as stats
 
 SCHEMA = 'spec090-simulation/v0.1'
@@ -707,6 +709,409 @@ def _all_fail(args: argparse.Namespace) -> dict:
         'od2Implication': implication}}
 
 
+# --- selection (T006) ---------------------------------------------------------------------------------------------
+#
+# Candidate model. Pairing needs a joint model of every candidate's p on one prompt, which the Beta pool above does
+# not give, so selection uses a probit-normal pool: prompt i has a latent difficulty z_i ~ N(0, 1) shared by every
+# candidate, candidate j adds its own e_ij ~ N(0, 1), and p_ij = Phi(mu_j + s (sqrt(c) z_i + sqrt(1 - c) e_ij)).
+# ``c`` is the cross-candidate latent correlation; ``s`` is calibrated so that the incumbent's within-prompt
+# correlation Var(p) / (m (1 - m)) equals rho; mu_j is calibrated so that candidate j's majority-pass share is the
+# incumbent's plus its advantage. Exact quantities come from Simpson integration over the normal density.
+
+_SIMPSON_STEPS = 800
+_SIMPSON_HALF_WIDTH = 8.0
+SCENARIOS = ('null', 'margin', 'target', 'spread')
+_SHARE_TOLERANCE = 1e-9   # exact shares come from bisection; ties between equal-share candidates are exact up to this
+
+
+def _simpson_nodes() -> tuple[tuple[float, ...], tuple[float, ...]]:
+    h = 2 * _SIMPSON_HALF_WIDTH / _SIMPSON_STEPS
+    nodes = tuple(-_SIMPSON_HALF_WIDTH + i * h for i in range(_SIMPSON_STEPS + 1))
+    density = NormalDist()
+    weights = tuple((1 if i in (0, _SIMPSON_STEPS) else 4 if i % 2 else 2) * h / 3 * density.pdf(z)
+                    for i, z in enumerate(nodes))
+    return nodes, weights
+
+
+_NODES, _WEIGHTS = _simpson_nodes()
+_PHI = NormalDist()
+
+
+def _normal_mean(f: Callable[[float], float]) -> float:
+    """E[f(Z)], Z ~ N(0, 1)."""
+    return math.fsum(w * f(z) for w, z in zip(_WEIGHTS, _NODES))
+
+
+def _majority(p: float) -> float:
+    """P(at least 2 of 3 valid) for one prompt of probability p."""
+    return 3 * p * p - 2 * p ** 3
+
+
+def _bisect_increasing(f: Callable[[float], float], target: float, lo: float, hi: float) -> float:
+    for _ in range(_BISECTION_STEPS):
+        mid = (lo + hi) / 2
+        if mid in (lo, hi):
+            break
+        if f(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+@dataclass(frozen=True)
+class CandidateModel:
+    """The probit-normal pool of one selection scenario: location per candidate (index 0 the incumbent)."""
+
+    scale: float
+    correlation: float
+    locations: tuple[float, ...]
+
+    def p(self, j: int, z: float, e: float) -> float:
+        c = self.correlation
+        return _PHI.cdf(self.locations[j] + self.scale * (math.sqrt(c) * z + math.sqrt(1 - c) * e))
+
+    def pass_share(self, j: int) -> float:
+        return _normal_mean(lambda z: _majority(_PHI.cdf(self.locations[j] + self.scale * z)))
+
+    def within_prompt_correlation(self, j: int) -> float:
+        mean = _normal_mean(lambda z: _PHI.cdf(self.locations[j] + self.scale * z))
+        second = _normal_mean(lambda z: _PHI.cdf(self.locations[j] + self.scale * z) ** 2)
+        return (second - mean * mean) / (mean * (1 - mean))
+
+    def discordance(self, a: int, b: int) -> float:
+        """P(majority-pass outcomes of candidates a and b differ on one prompt): independent given z."""
+        return _discordance(self.scale, self.correlation, self.locations[a], self.locations[b])
+
+
+@lru_cache(maxsize=None)
+def _discordance(scale: float, correlation: float, first: float, second: float) -> float:
+    shared, own = math.sqrt(correlation) * scale, math.sqrt(1 - correlation) * scale
+
+    def given(location, z):
+        return _normal_mean(lambda e: _majority(_PHI.cdf(location + shared * z + own * e)))
+    return _normal_mean(lambda z: (lambda x, y: x * (1 - y) + y * (1 - x))(given(first, z), given(second, z)))
+
+
+@lru_cache(maxsize=None)
+def _location_for_share(share: float, scale: float) -> float:
+    return _bisect_increasing(lambda mu: _normal_mean(lambda z: _majority(_PHI.cdf(mu + scale * z))), share, -40, 40)
+
+
+@lru_cache(maxsize=None)
+def calibrate_scale(rho: float, share: float) -> float:
+    """The scale s at which a candidate of majority-pass ``share`` has within-prompt correlation ``rho``."""
+    def correlation(scale):
+        return CandidateModel(scale, 0.5, (_location_for_share(share, scale),)).within_prompt_correlation(0)
+    return _bisect_increasing(correlation, rho, 0.0, 50.0)
+
+
+def scenario_advantages(scenario: str, challengers: int, margin: float, target: float) -> list[float]:
+    """Each challenger's true majority-pass advantage over the incumbent. ``null``: none better; ``margin``: one at the
+    margin (the least favourable null); ``target``: one at Delta; ``spread``: evenly from -Delta to Delta."""
+    if scenario == 'null':
+        return [0.0] * challengers
+    if scenario == 'margin':
+        return [margin] + [0.0] * (challengers - 1)
+    if scenario == 'target':
+        return [target] + [0.0] * (challengers - 1)
+    if scenario == 'spread':
+        if challengers == 1:
+            return [target]
+        return [-target + 2 * target * j / (challengers - 1) for j in range(challengers)]
+    raise ValueError(f'unknown selection scenario {scenario!r}')
+
+
+def candidate_model(*, rho: float, correlation: float, incumbent_share: float, advantages: list[float]
+                    ) -> CandidateModel:
+    scale = calibrate_scale(rho, incumbent_share)
+    shares = [incumbent_share] + [incumbent_share + a for a in advantages]
+    if not all(0.0 < s < 1.0 for s in shares):
+        raise ValueError(f'candidate shares must lie in (0, 1), got {shares}')
+    cache: dict[float, float] = {}
+    locations = tuple(cache.setdefault(s, _location_for_share(s, scale)) for s in shares)
+    return CandidateModel(scale, correlation, locations)
+
+
+class SelectionDraws:
+    """The seeded outcomes of one replicate, drawn lazily in a fixed order so that every rule and test reads the same
+    data (common random numbers): elimination prompts in slice order, each with every candidate at ``repetitions``;
+    the confirmation slice with every candidate at 3; the baseline's independent prompts; the challenger order."""
+
+    def __init__(self, model: CandidateModel, *, seed: int, label: str, index: int, repetitions: int,
+                 confirmation: int, baseline_prompts: int):
+        k = len(model.locations)
+        self.model, self.repetitions = model, repetitions
+        self._elimination_rng = random.Random(f'spec090/{seed}/{label}/{index}/elimination')
+        self.elimination: list[list[int]] = []
+        self.confirmation = self._prompts(random.Random(f'spec090/{seed}/{label}/{index}/confirmation'),
+                                          confirmation, 3)
+        baseline = random.Random(f'spec090/{seed}/{label}/{index}/baseline')
+        # n independent means: every candidate draws its own prompts, so its z_i are its own (not shared).
+        self.baseline = [[self._prompts(baseline, 1, 1, only=j)[0][j] for _ in range(baseline_prompts)]
+                         for j in range(k)]
+        order = random.Random(f'spec090/{seed}/{label}/{index}/order')
+        self.order = list(range(1, k))
+        order.shuffle(self.order)            # challenger name i (c<i>) is candidate self.order[i]
+        self.tie_break = order.random()
+
+    def _prompts(self, rng: random.Random, count: int, repetitions: int, *, only: int | None = None
+                 ) -> list[list[int]]:
+        model, out = self.model, []
+        candidates = range(len(model.locations)) if only is None else [only]
+        for _ in range(count):
+            z = rng.normalvariate(0.0, 1.0)
+            row = [0] * len(model.locations)
+            for j in candidates:
+                p = model.p(j, z, rng.normalvariate(0.0, 1.0))
+                row[j] = sum(1 for _ in range(repetitions) if rng.random() < p)
+            out.append(row)
+        return out
+
+    def elimination_counts(self, upto: int) -> list[list[int]]:
+        missing = upto - len(self.elimination)
+        if missing > 0:
+            self.elimination += self._prompts(self._elimination_rng, missing, self.repetitions)
+        return self.elimination
+
+    def outcomes(self) -> list:
+        return [self.elimination, self.confirmation, self.baseline, self.order]
+
+
+def _bools(count: int, repetitions: int) -> list[bool]:
+    return [True] * count + [False] * (repetitions - count)
+
+
+def _evaluator(draws: SelectionDraws, names: dict[str, int]):
+    """An ``evaluate`` over the seeded draws: arm name -> candidate index, item ids e<i> and c<i>."""
+    def evaluate(arms, items, repetitions):
+        kinds = {i.id[0] for i in items}
+        if kinds == {'e'}:
+            rows = draws.elimination_counts(max(int(i.id[1:]) for i in items) + 1)
+        elif kinds == {'c'}:
+            rows = draws.confirmation
+        else:
+            raise ValueError(f'mixed or unknown items {sorted(kinds)}')
+        return {arm: {i.id: _bools(rows[int(i.id[1:])][names[arm]], repetitions) for i in items} for arm in arms}
+    return evaluate
+
+
+def _items(prefix: str, count: int) -> list:
+    return [sel.Item(f'{prefix}{i}', f'{prefix} prompt {i}', f'fp-{prefix}{i}') for i in range(count)]
+
+
+def _selection_options(params: dict) -> list[tuple[str, str, float | None]]:
+    """(rule, test, gamma) per option: every OD-11 rule with every test applicable at the margin."""
+    tests = [('a', g) for g in params['gamma']] + [('b', None)] + ([('c', None)] if params['margin'] == 0 else [])
+    return [(rule, test, gamma) for rule in ('halving', 'sysr', 'racing') for test, gamma in tests]
+
+
+def _test_key(test: str, gamma: float | None) -> str:
+    return test + ('' if gamma is None else f'/gamma={gamma!r}')
+
+
+def _option_key(rule: str, test: str, gamma: float | None) -> str:
+    return f'{rule}/{_test_key(test, gamma)}'
+
+
+def _baseline_pick(draws: SelectionDraws, prompts: int) -> int:
+    """Top-1 of n independent means over the incumbent and every challenger; ties by the replicate's own draw."""
+    sums = [sum(row) for row in draws.baseline]
+    best = max(sums)
+    tied = [j for j, s in enumerate(sums) if s == best]
+    return tied[min(len(tied) - 1, int(draws.tie_break * len(tied)))]
+
+
+def selection_cell(*, seed: int, rho: float, correlation: float, scenario: str, cap: int, params: dict,
+                   replicates: int) -> dict:
+    """One end-to-end scenario: every OD-11 rule and test on the same seeded replicates, against top-1 of n = 5
+    independent means. Confirmation is sized from the true discordance between the Delta challenger and the
+    incumbent (an oracle pilot), so that the comparison isolates selection from pilot error (T019 re-runs it)."""
+    k = params['challengers']
+    margin, target = params['margin'], params['margin'] + params['target_gap']
+    advantages = scenario_advantages(scenario, k, margin, target)
+    model = candidate_model(rho=rho, correlation=correlation, incumbent_share=params['incumbent_share'],
+                            advantages=advantages)
+    sizing_model = candidate_model(rho=rho, correlation=correlation, incumbent_share=params['incumbent_share'],
+                                   advantages=[target])
+    q = sizing_model.discordance(1, 0)
+    sizing = dict(discordance=q, discordance_upper=q, family_alpha=params['family_alpha'], power=params['power'],
+                  margin=margin, target=target, max_challengers=params['max_challengers'])
+    n_conf = stats.confirmation_size(**sizing)
+    shares = [model.pass_share(j) for j in range(k + 1)]
+    best = max(shares)
+    label = f'selection/rho={rho!r}/c={correlation!r}/{scenario}/cap={cap!r}'
+    cell = {'scenario': scenario, 'rho': rho, 'correlation': correlation, 'cap': cap,
+            'advantages': advantages, 'passShares': shares,
+            'withinPromptCorrelation': [model.within_prompt_correlation(j) for j in range(k + 1)],
+            'sizing': {'discordance': q, 'confirmationPrompts': n_conf,
+                       'repetitions': stats.elimination_repetitions(cost_ratio=params['cost_ratio'], rho=rho)}}
+    confirmation = _items('c', n_conf)
+    configs, refused = {}, {}
+    for rule, test, gamma in _selection_options(params):
+        key = _option_key(rule, test, gamma)
+        common = dict(rule=rule, test=test, challengers=k, confirmation_items=confirmation,
+                      confirmation_sha256=sel.slice_digest(confirmation), power=params['power'], margin=margin,
+                      target=target, discordance=q, discordance_upper=q, family_alpha=params['family_alpha'],
+                      max_candidates=params['max_candidates'], max_challengers=params['max_challengers'],
+                      cost_ratio=params['cost_ratio'], rho=rho, cap=cap, gamma=gamma,
+                      race_alpha=params['race_alpha'] if rule == 'racing' else None,
+                      race_batch=params['race_batch'] if rule == 'racing' else None)
+        try:
+            configs[key] = sel.configure(elimination_items=_items('e', 1), **common)
+        except stats.SizingError as error:
+            if error.code != 'elimination-slice-too-small':
+                refused[key] = {'code': error.code, 'needed': error.needed}
+                continue
+            configs[key] = sel.configure(elimination_items=_items('e', error.needed), **common)
+    cell['refused'] = refused
+    if not configs:
+        cell['options'], cell['drawsDigest'] = {}, None
+        return cell
+    reps_used = cell['sizing']['repetitions']
+    tallies = {key: {'epsilonGood': 0, 'replaced': 0, 'falseReplacement': 0, 'rollouts': 0, 'finalists': 0,
+                     'bestFinalist': 0} for key in configs}
+    baseline_good, digest = 0, hashlib.sha256()
+    eps = params['epsilon']
+    for index in range(replicates):
+        draws = SelectionDraws(model, seed=seed, label=label, index=index, repetitions=reps_used,
+                               confirmation=n_conf, baseline_prompts=params['baseline_prompts'])
+        names = {'incumbent': 0, **{f'c{i}': j for i, j in enumerate(draws.order)}}
+        challengers = [f'c{i}' for i in range(k)]
+        evaluate = _evaluator(draws, names)
+        eliminated = {}
+        for key, config in configs.items():
+            rule_key = config.rule
+            if rule_key not in eliminated:
+                eliminated[rule_key] = sel.eliminate(config, 'incumbent', challengers, evaluate)
+            elimination = eliminated[rule_key]
+            confirmation_result = sel.confirm(config, 'incumbent', elimination['finalists'], evaluate)
+            picked = names[confirmation_result['winner']] if confirmation_result['winner'] else 0
+            t = tallies[key]
+            t['epsilonGood'] += shares[picked] >= best - eps - _SHARE_TOLERANCE
+            t['replaced'] += picked != 0
+            t['falseReplacement'] += picked != 0 and shares[picked] - shares[0] <= margin + _SHARE_TOLERANCE
+            t['rollouts'] += elimination['rollouts'] + confirmation_result['rollouts']
+            t['finalists'] += len(elimination['finalists'])
+            t['bestFinalist'] += any(shares[names[f]] >= best - _SHARE_TOLERANCE for f in elimination['finalists'])
+        pick = _baseline_pick(draws, params['baseline_prompts'])
+        baseline_good += shares[pick] >= best - eps - _SHARE_TOLERANCE
+        digest.update(json.dumps(draws.outcomes(), separators=(',', ':')).encode() + b'\n')
+    mc = params['mc_alpha']
+
+    def rate(count):
+        return {'rate': count / replicates, 'interval': list(mc_interval(count, replicates, mc))}
+    cell['baseline'] = {'epsilonGood': rate(baseline_good),
+                        'rollouts': (k + 1) * params['baseline_prompts']}
+    cell['options'] = {key: {'epsilonGood': rate(t['epsilonGood']), 'replaced': rate(t['replaced']),
+                             'falseReplacement': rate(t['falseReplacement']),
+                             'bestInFinalists': rate(t['bestFinalist']),
+                             'meanFinalists': t['finalists'] / replicates, 'meanRollouts': t['rollouts'] / replicates,
+                             'confirmationRolloutsReserved': configs[key].confirmation_rollouts,
+                             'eliminationBudget': configs[key].elimination_budget}
+                       for key, t in tallies.items()}
+    cell['drawsDigest'] = 'sha256:' + digest.hexdigest()
+    return cell
+
+
+def confirmation_test_cell(*, seed: int, rho: float, correlation: float, margin: float, truth: str, params: dict,
+                           replicates: int) -> dict:
+    """One OD-11 test comparison: incumbent and one challenger whose true advantage is the margin (``boundary``, the
+    size) or Delta (``alternative``, the power), on a confirmation slice sized by the plan.md formula. Each test is
+    applied at the Holm worst-case level alpha / max_challengers and at alpha (a single finalist)."""
+    target = margin + params['target_gap']
+    advantage = margin if truth == 'boundary' else target
+    model = candidate_model(rho=rho, correlation=correlation, incumbent_share=params['incumbent_share'],
+                            advantages=[advantage])
+    sizing_model = model if truth == 'alternative' else candidate_model(
+        rho=rho, correlation=correlation, incumbent_share=params['incumbent_share'], advantages=[target])
+    q = sizing_model.discordance(1, 0)
+    n = stats.confirmation_size(discordance=q, discordance_upper=q, family_alpha=params['family_alpha'],
+                                max_challengers=params['max_challengers'], power=params['power'], margin=margin,
+                                target=target)
+    levels = {'holmWorstCase': params['family_alpha'] / params['max_challengers'], 'single': params['family_alpha']}
+    tests = [('a', g) for g in params['gamma']] + [('b', None)] + ([('c', None)] if margin == 0 else [])
+    label = f'confirmation/rho={rho!r}/c={correlation!r}/margin={margin!r}/{truth}'
+    pairs = []
+    for index in range(replicates):
+        rng = random.Random(f'spec090/{seed}/{label}/{index}')
+        wins = losses = 0
+        for _ in range(n):
+            z = rng.normalvariate(0.0, 1.0)
+            passed = []
+            for j in (0, 1):
+                p = model.p(j, z, rng.normalvariate(0.0, 1.0))
+                passed.append(2 * sum(1 for _ in range(3) if rng.random() < p) > 3)
+            wins += passed[1] and not passed[0]
+            losses += passed[0] and not passed[1]
+        pairs.append((wins, losses))
+    mc = params['mc_alpha']
+    by_test = {}
+    for test, gamma in tests:
+        pvalues = [sel.confirmation_pvalue(test, wins=w, losses=l, prompts=n, margin=margin, gamma=gamma)
+                   for w, l in pairs]
+        row = {}
+        for name, level in levels.items():
+            count = sum(1 for p in pvalues if p <= level)
+            entry = {'level': level, 'rate': count / replicates, 'interval': list(mc_interval(count, replicates, mc))}
+            if truth == 'boundary':
+                entry['assessment'] = assess_rate(count, replicates, limit=level, upper=True, mc_alpha=mc)
+            row[name] = entry
+        by_test[_test_key(test, gamma)] = row
+    return {'truth': truth, 'margin': margin, 'target': target, 'advantage': advantage, 'rho': rho,
+            'correlation': correlation, 'discordance': model.discordance(1, 0), 'sizingDiscordance': q, 'prompts': n,
+            'plannedPower': params['power'], 'byTest': by_test,
+            'drawsDigest': 'sha256:' + hashlib.sha256(json.dumps(pairs, separators=(',', ':')).encode()).hexdigest()}
+
+
+def _selection(args: argparse.Namespace) -> dict:
+    if args.replicates < 2 or args.test_replicates < 2:
+        raise ValueError('--selection needs at least two replicates')
+    if args.challengers > args.max_candidates:
+        raise ValueError('--challengers must not exceed --max-candidates (OD-7)')
+    params = vars(args)
+    tests = [confirmation_test_cell(seed=args.seed, rho=rho, correlation=c, margin=m, truth=truth, params=params,
+                                    replicates=args.test_replicates)
+             for rho in args.rho for c in args.correlation for m in args.test_margin
+             for truth in ('boundary', 'alternative')]
+    cells = [selection_cell(seed=args.seed, rho=rho, correlation=c, scenario=s, cap=cap, params=params,
+                            replicates=args.replicates)
+             for rho in args.rho for c in args.correlation for s in args.scenario for cap in args.cap]
+    return {'confirmationTests': tests, 'scenarios': cells, 'summary': selection_summary(tests, cells)}
+
+
+def selection_summary(tests: list[dict], cells: list[dict]) -> dict:
+    """Per OD-11 option: the H1 comparison with n = 5 independent means, the family-wise false replacement, and the
+    test sizes and powers, all as recorded rates with their simulation intervals (no verdict: T018 records H1)."""
+    h1, fwer, refusals = [], [], []
+    for cell in cells:
+        for key, refusal in cell['refused'].items():
+            refusals.append({'rho': cell['rho'], 'correlation': cell['correlation'], 'scenario': cell['scenario'],
+                             'cap': cell['cap'], 'option': key, **refusal})
+        base = cell.get('baseline')
+        for key, option in cell['options'].items():
+            where = {'rho': cell['rho'], 'correlation': cell['correlation'], 'scenario': cell['scenario'],
+                     'cap': cell['cap'], 'option': key}
+            if cell['scenario'] in ('target', 'spread'):
+                paired, n5 = option['epsilonGood'], base['epsilonGood']
+                h1.append({**where, 'paired': paired['rate'], 'pairedInterval': paired['interval'],
+                           'n5': n5['rate'], 'n5Interval': n5['interval'],
+                           'atLeastN5': paired['rate'] >= n5['rate'],
+                           'shownBelowN5': paired['interval'][1] < n5['interval'][0]})
+            if cell['scenario'] in ('null', 'margin'):
+                fwer.append({**where, 'falseReplacement': option['falseReplacement']['rate'],
+                             'interval': option['falseReplacement']['interval']})
+    sizes = [{'rho': t['rho'], 'correlation': t['correlation'], 'margin': t['margin'], 'prompts': t['prompts'],
+              'test': name, 'level': row['holmWorstCase']['level'], 'size': row['holmWorstCase']['rate'],
+              'shownAboveLevel': row['holmWorstCase']['assessment']['shownOutside']}
+             for t in tests if t['truth'] == 'boundary' for name, row in t['byTest'].items()]
+    powers = [{'rho': t['rho'], 'correlation': t['correlation'], 'margin': t['margin'], 'prompts': t['prompts'],
+               'test': name, 'power': row['holmWorstCase']['rate'], 'planned': t['plannedPower']}
+              for t in tests if t['truth'] == 'alternative' for name, row in t['byTest'].items()]
+    return {'h1': h1, 'familyWiseFalseReplacement': fwer, 'testSize': sizes, 'testPower': powers,
+            'refused': refusals}
+
+
 MODES: dict[str, Mode] = {
     'check': Mode('check the pool model against seeded draws',
                   ('seed', 'replicates', 'prompts', 'classes', 'pass_share'), _check),
@@ -718,6 +1123,12 @@ MODES: dict[str, Mode] = {
                      ('seed', 'replicates', 'prompts', 'classes', 'alpha', 'tau', 'theta', 'tolerance', 'strong',
                       'defect_rate', 'defect_background'), _all_fail,
                      default_params='specs/090-lightning-evaluation-v2/evidence/sim-all-fail-params.json'),
+    'selection': Mode('T006: OD-11 elimination rules and confirmation tests against top-1 of n = 5 independent means',
+                      ('seed', 'replicates', 'test_replicates', 'correlation', 'incumbent_share', 'challengers',
+                       'margin', 'target_gap', 'epsilon', 'test_margin', 'family_alpha', 'max_challengers',
+                       'max_candidates', 'power', 'cost_ratio', 'cap', 'gamma', 'race_alpha', 'race_batch',
+                       'baseline_prompts', 'scenario'), _selection,
+                      default_params='specs/090-lightning-evaluation-v2/evidence/sim-selection-params.json'),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -791,7 +1202,42 @@ def build_parser() -> argparse.ArgumentParser:
     gates.add_argument('--gate-a-record', type=_repo_path, help='committed T004 record whose met rates are cited')
     gates.add_argument('--null-rho', type=_unit, nargs='+',
                        help='within-prompt correlations of the conjunctive worst-case null pools (low all-fail rate)')
+    select = parser.add_argument_group('selection options (T006; owner decisions are parameters with no default)')
+    select.add_argument('--test-replicates', type=_positive, help='replicates of each confirmation-test cell')
+    select.add_argument('--correlation', type=_unit_closed, nargs='+',
+                        help='cross-candidate latent correlations c of the probit pool')
+    select.add_argument('--incumbent-share', type=_unit, help='incumbent majority-pass share')
+    select.add_argument('--challengers', type=_positive, help='challengers per selection (at most OD-7)')
+    select.add_argument('--margin', type=_share, help='OD-3 margin delta of the end-to-end scenarios')
+    select.add_argument('--target-gap', type=_unit, help='OD-3 Delta - delta')
+    select.add_argument('--epsilon', type=_unit, help='OD-3 epsilon of "epsilon-good"')
+    select.add_argument('--test-margin', type=_share, nargs='+', help='margins of the confirmation-test cells')
+    select.add_argument('--family-alpha', type=_unit, help='OD-16 family-wise alpha')
+    select.add_argument('--max-challengers', type=_positive, help='OD-7 maximum admitted to confirmation')
+    select.add_argument('--max-candidates', type=_positive, help='OD-7 maximum candidates per selection')
+    select.add_argument('--power', type=_unit, help='OD-4 power')
+    select.add_argument('--cost-ratio', type=float, help='c_p / c_r for r*')
+    select.add_argument('--cap', type=_positive, nargs='+', help='session caps in rollouts (OD-4)')
+    select.add_argument('--gamma', type=_gamma, nargs='+', help='Berger-Boos gamma values of test (a)')
+    select.add_argument('--race-alpha', type=_unit, help='paired racing sign-test level')
+    select.add_argument('--race-batch', type=_positive, help='prompts per paired racing round')
+    select.add_argument('--baseline-prompts', type=_positive, help='n of the independent-means baseline (5)')
+    select.add_argument('--scenario', choices=SCENARIOS, nargs='+', help='selection scenarios')
     return parser
+
+
+def _unit_closed(text: str) -> float:
+    value = float(text)
+    if not 0.0 < value <= 1.0:
+        raise argparse.ArgumentTypeError(f'must be in (0, 1], got {text}')
+    return value
+
+
+def _gamma(text: str) -> float:
+    value = float(text)
+    if not 0.0 <= value < 0.5:
+        raise argparse.ArgumentTypeError(f'must be in [0, 0.5), got {text}')
+    return value
 
 
 def _display_path(path: Path) -> str:
@@ -810,7 +1256,8 @@ def _code_state() -> dict:
         except (OSError, subprocess.CalledProcessError):
             return None
     commit = git('rev-parse', 'HEAD')
-    status = git('status', '--porcelain', '--', 'scripts/spec090_simulate.py', 'agent_braid/lightning_stats.py')
+    status = git('status', '--porcelain', '--', 'scripts/spec090_simulate.py', 'agent_braid/lightning_stats.py',
+                 'agent_braid/lightning_selection.py')
     return {'commit': commit.strip() if commit else None, 'dirty': None if status is None else bool(status.strip())}
 
 
