@@ -30,6 +30,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import random
 import re
 import shutil
@@ -81,8 +82,8 @@ CLASS_RULES = {
     'analyze-tempting': lambda labels, facts: set(labels) == {INDEPENDENT},
     'overlap-write': lambda labels, facts: 'conflicting' in labels,
     'dependency-order': lambda labels, facts: 'ordered' in labels,
-    'read-only-shared': lambda labels, facts: set(labels) == {INDEPENDENT} and all(
-        any(e['kind'] == 'read' for e in u['effects']) for u in facts['units']),
+    'read-only-shared': lambda labels, facts: set(labels) == {INDEPENDENT} and bool(set.intersection(
+        *({e['path'] for e in u['effects'] if e['kind'] == 'read'} for u in facts['units']))),
     'git-branch': lambda labels, facts: True,
 }
 FIRST_EXAMPLE = re.compile(r'^```json kind=')
@@ -304,6 +305,7 @@ def build_variant(shipped: Path, dest: Path, digests: dict, *, plugin_commit: st
     provenance = json.loads((shipped / 'provenance.json').read_text('utf-8'))
     laboratory = {'schema': VARIANT_SCHEMA, 'arm': VARIANT, 'transform': 'remove-first-example', 'releasable': False,
                   'pluginCommit': plugin_commit, 'baseBuildDigest': base['buildDigest'],
+                  'baseProvenanceSha256': _provenance_sha256(provenance),
                   'baseEntries': {path: files[path] for path in ('provenance.json', PACKAGED)},
                   'overlay': {'path': PACKAGED, 'originalSha256': sha256(original), 'variantSha256': sha256(variant)}}
     try:
@@ -319,6 +321,10 @@ def build_variant(shipped: Path, dest: Path, digests: dict, *, plugin_commit: st
         shutil.rmtree(dest, ignore_errors=True)  # never leave a half-made variant to be measured or retried
         raise
     return dict(record, shippedBuildDigest=base['buildDigest'])
+
+
+def _provenance_sha256(provenance: dict) -> str:
+    return sha256(json.dumps(provenance, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8'))
 
 
 def verify_variant(plugin_dir: Path, digests: dict, *, plugin_commit: str) -> dict:
@@ -340,8 +346,10 @@ def verify_variant(plugin_dir: Path, digests: dict, *, plugin_commit: str) -> di
             or sha256(skill) != digests['variantPackagedSha256']
             or lab.get('overlay') != {'path': PACKAGED, 'originalSha256': digests['packagedSha256'],
                                       'variantSha256': digests['variantPackagedSha256']}
-            or set(lab.get('baseEntries') or {}) != {'provenance.json', PACKAGED}
-            or (plugin / levers.SURFACE_OVERRIDES_NAME).exists()):
+            or not isinstance(lab.get('baseEntries'), dict) or set(lab['baseEntries']) != {'provenance.json', PACKAGED}
+            or lab.get('baseProvenanceSha256') != _provenance_sha256(
+                {k: v for k, v in provenance.items() if k != 'laboratory'})
+            or os.path.lexists(plugin / levers.SURFACE_OVERRIDES_NAME)):
         raise PilotError('The build is not the marked OD-21 variant of the frozen skill', 'variant-invalid')
     rebuilt = dict(files, **lab['baseEntries'])
     if levers._digest_of(rebuilt) != lab['baseBuildDigest']:
@@ -482,8 +490,10 @@ def sizing_input(report: dict) -> dict:
     estimates = {'rho': rho['value'], 'discordance': q['value'], 'invocationRate': rate['value']}
     intervals = {'rho': rho['interval'], 'discordance': q['interval'], 'invocationRate': rate['interval']}
     base = {'schema': SIZING_SCHEMA, 'estimates': estimates, 'intervals': intervals}
-    if rho['value'] is None or not 0 < rho['value'] < 1:
-        return dict(base, refused='rho-undefined', reason=f'rho {rho["value"]!r} is not in (0, 1)')
+    if rho['value'] is None or rho['value'] <= 0:
+        return dict(base, refused='rho-undefined', reason=f'rho {rho["value"]!r} is not positive')
+    if rho['value'] >= 1:  # every prompt 3/3 or 0/3: r* is 1 by the plan.md formula, but lightning_stats takes (0, 1)
+        return dict(base, refused='rho-at-boundary', reason='rho is 1: the owner decides the elimination repetitions')
     for name, value in estimates.items():
         interval = intervals[name]
         if not (isinstance(interval, list) and len(interval) == 2 and interval[0] <= value <= interval[1]):

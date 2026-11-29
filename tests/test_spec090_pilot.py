@@ -467,6 +467,25 @@ class VariantTests(unittest.TestCase):
         self.refused('variant-invalid', pilot.verify_variant, make_build(self.base / 'plain'), self.digests,
                      plugin_commit=COMMIT)
 
+    def test_verify_variant_refuses_a_changed_provenance_or_malformed_mark(self):
+        variant = self.base / 'variant'
+        self.build(make_build(self.base / 'shipped'))
+        path = variant / 'provenance.json'
+        original = json.loads(path.read_text())
+
+        def write(value):
+            path.write_text(json.dumps(value))
+            package = json.loads((variant / 'package-inventory.json').read_text())
+            (variant / 'package-inventory.json').write_text(json.dumps(dict(package, files=inventory(variant))))
+
+        for changed in (dict(original, version='9.9.9'),
+                        dict(original, laboratory=dict(original['laboratory'],
+                                                       baseEntries=list(original['laboratory']['baseEntries'])))):
+            write(changed)
+            self.refused('variant-invalid', pilot.verify_variant, variant, self.digests, plugin_commit=COMMIT)
+        write(original)
+        pilot.verify_variant(variant, self.digests, plugin_commit=COMMIT)  # control
+
     def test_build_variant_refusals(self):
         shipped = make_build(self.base / 'shipped')
         self.refused('variant-base-invalid', self.build, make_build(self.base / 'marked', laboratory={}), 'o1')
@@ -548,6 +567,9 @@ class EstimateTests(unittest.TestCase):
         self.assertLess(out['rho']['value'], 0)
         self.assertEqual(out['sizingInput']['refused'], 'rho-undefined')
         self.assertIsNone(self.estimate()['sizingInput']['refused'])  # control
+        consistent = {arm: {p: [T, T, T] if i % 2 else [F, F, F] for i, p in enumerate(VALID[arm])} for arm in VALID}
+        out = self.estimate(valid=consistent)
+        self.assertEqual((out['rho']['value'], out['sizingInput']['refused']), (1.0, 'rho-at-boundary'))
 
     def test_refusals(self):
         missing = deepcopy(VALID)

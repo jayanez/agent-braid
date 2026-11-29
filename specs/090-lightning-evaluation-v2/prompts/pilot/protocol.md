@@ -69,7 +69,9 @@ All two-sided intervals at α = 0.05 (OD-1); bootstrap intervals resample prompt
 - **c_p/c_r:** measured authoring and freezing seconds per prompt over the mean measured rollout seconds.
 - **Sizing input** (schema `braid-lightning-sizing-input/v0.1`): `discordance`, `discordance_upper`, `rho`,
   `cost_ratio` as `lightning_selection.configure` takes them, `shippedArmInvocationRate`, and the estimates with their
-  intervals for `lightning_runner.check_sizing_current`. When ρ is undefined or outside (0, 1), or an estimate has
+  intervals for `lightning_runner.check_sizing_current`. When ρ is undefined or not positive (`rho-undefined`), is 1
+  (`rho-at-boundary`: every prompt 3/3 or 0/3; r* would be 1, but `lightning_stats` takes ρ in (0, 1), so the owner
+  decides), or an estimate has
   no interval that holds it, the sizing input is refused with its reason.
 
 Any outcome is a valid outcome. If the pilot fails or is unavailable, T019 does not run and no default size is
