@@ -9,17 +9,77 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import shutil
+import statistics
 import tempfile
 import unittest
 from pathlib import Path
 
+from agent_braid import lightning_gate_b as gate_b
+from agent_braid import lightning_levers as levers
+from agent_braid import lightning_stats as stats
 from scripts import spec091_build_items as items_mod
+from tests.test_lightning_gate_b import items as gate_items, record_of, rollout
+from tests.test_lightning_runner import RunGateFixture
+from tests.test_spec091_items import RECALL_PLAN, SetBuilder
 
 ROOT = Path(__file__).resolve().parents[1]
 PILOT_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/noise-pilot"
+PROTOCOL = ROOT / "specs/091-invocation-gate/evaluation-protocol.md"
+RUN_ID = "gate-b-noise-pilot-1"
+COMMIT = "0" * 40
+SHIPPED, OVERLAY = (arm.digest for arm in levers.pilot_arms(COMMIT, "claude-code", "claude-sonnet-5-5"))
+BLOCK = {"schema": gate_b.PILOT_PROTOCOL_SCHEMA, "alpha": 0.05, "outcomeRule": "d", "bootstrapSeed": 91008,
+         "bootstrapResamples": 400, "scheduleSeed": 7, "itemSet": "specs/091-invocation-gate/prompts/pilots/noise-pilot",
+         "itemVersion": 1, "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64,
+         "arms": {"shipped": SHIPPED, "shipped-repeat": SHIPPED, "overlay": OVERLAY},
+         "builds": {"shipped": "sha256:" + "3" * 64, "shipped-repeat": "sha256:" + "3" * 64,
+                    "overlay": "sha256:" + "4" * 64}}
+# Calls out of 3 per item and pilot arm, 20 recall-labelled items: n000-n009 tool-necessary, b000-b009 beneficial.
+CALLS = {"shipped": [3, 3, 2, 2, 1, 0, 0, 3, 1, 2, 0, 3, 2, 1, 0, 3, 3, 0, 1, 2],
+         "shipped-repeat": [3, 2, 2, 1, 1, 0, 1, 3, 1, 2, 0, 3, 3, 1, 0, 3, 2, 0, 1, 2],
+         "overlay": [3, 3, 3, 2, 2, 1, 0, 3, 2, 2, 1, 3, 2, 2, 0, 3, 3, 1, 1, 3]}
 
 
-class PilotTests(unittest.TestCase):
+def pilot_protocol(**override):
+    return gate_b.NoisePilotProtocol.parse({**BLOCK, **override})
+
+
+def pilot_run(**override):
+    value = {"specification": "SPEC-091", "task": "T008", "runId": RUN_ID, "protocolSha256": "a" * 64,
+             "promptSet": "spec091-noise-pilot",
+             "arms": {"shipped": "d" * 64, "shipped-repeat": "d" * 64, "overlay": "e" * 64}}
+    return {**value, **override}
+
+
+def pilot_rollouts(calls=CALLS, skip=(), unlisted=()):
+    ids = sorted(gate_items(necessary=10, beneficial=10))
+    return {arm: [rollout(iid, rep, rep <= counts[n], tool=(arm, iid, rep) not in unlisted)
+                  for n, iid in enumerate(ids) for rep in (1, 2, 3) if (arm, iid, rep) not in skip]
+            for arm, counts in calls.items()}
+
+
+def report(proto=None, calls=CALLS, skip=(), events=(), run=None, unlisted=()):
+    run = run or pilot_run()
+    return gate_b.noise_pilot(proto or pilot_protocol(), record_of(run), run, gate_items(necessary=10, beneficial=10),
+                              pilot_rollouts(calls, skip, unlisted), ledger=[], slots=[], events=events)
+
+
+def anova_icc(arms: list[list[int]], k: int = 3) -> float:
+    """ICC(1) from one-way ANOVA over items within each arm, on the 0/1 rollout values themselves."""
+    ssb = ssw = dfb = dfw = 0.0
+    for counts in arms:
+        values = [[1] * c + [0] * (k - c) for c in counts]
+        grand = statistics.fmean(v for row in values for v in row)
+        ssb += sum(k * (statistics.fmean(row) - grand) ** 2 for row in values)
+        ssw += sum((v - statistics.fmean(row)) ** 2 for row in values for v in row)
+        dfb, dfw = dfb + len(values) - 1, dfw + len(values) * (k - 1)
+    msb, msw = ssb / dfb, ssw / dfw
+    return (msb - msw) / (msb + (k - 1) * msw)
+
+
+class PilotPlanTests(unittest.TestCase):
     def test_plan_fixes_the_od23_counts_before_any_item(self):  # REQ-028, OD-23
         plan = items_mod.load_plan(PILOT_SET)
         self.assertEqual((plan["setId"], plan["purpose"], plan["nearMiss"]), ("spec091-noise-pilot", "noise-pilot", 0))
@@ -71,6 +131,229 @@ class PilotItemTests(unittest.TestCase):
         self.assertEqual(self.labels["rubricSha256"], items_mod.sha256_file(items_mod.RUBRIC))
         self.assertEqual(self.labels["itemsSha256"], items_mod.sha256_file(PILOT_SET / "v1/items.json"))
         self.assertFalse((PILOT_SET / "v1/FREEZE.json").exists())
+
+
+def outcomes(arm: str, calls=CALLS) -> list[int]:
+    return [int(c >= 2) for c in calls[arm]]  # OD-17 (d): majority call on recall-labelled items
+
+
+class PilotTests(unittest.TestCase):
+    """SC-013 and SC-037: the noise pilot report and its SPEC-090 sizing inputs (synthetic rollouts, no host), and
+    the refusal of a run whose items differ from the pilot freeze."""
+
+    def test_noise_report_format(self):  # SC-013, REQ-012
+        value = report()
+        self.assertEqual((value["schema"], value["status"], value["reasons"]), (gate_b.PILOT_SCHEMA, "complete", []))
+        shipped, repeat, overlay = (outcomes(a) for a in gate_b.PILOT_ARMS)
+        for arm, outcome in zip(gate_b.PILOT_ARMS, (shipped, repeat, overlay)):
+            recall = value["arms"][arm]["recall"]
+            calls = sum(outcome)
+            self.assertEqual((recall["items"], recall["calls"]), (20, calls))
+            self.assertAlmostEqual(recall["interval"][0], stats.clopper_pearson_lower(calls, 20, 0.025))
+            self.assertAlmostEqual(recall["interval"][1], stats.clopper_pearson_upper(calls, 20, 0.025))
+            rate = value["arms"][arm]["rolloutCallRate"]
+            self.assertAlmostEqual(rate["rate"], sum(CALLS[arm]) / 60)
+            self.assertLessEqual(rate["interval"][0], rate["rate"])
+            self.assertGreaterEqual(rate["interval"][1], rate["rate"])
+            self.assertAlmostEqual(value["arms"][arm]["withinItemCorrelation"]["estimate"], anova_icc([CALLS[arm]]))
+        rho = value["withinItemCorrelation"]
+        self.assertAlmostEqual(rho["estimate"], anova_icc(list(CALLS.values())))
+        self.assertLess(rho["interval"][0], rho["estimate"])
+        self.assertLess(rho["estimate"], rho["interval"][1])
+        for name, (x, y) in (("candidate", (overlay, shipped)), ("aa", (repeat, shipped))):
+            pair = value["pairs"][name]
+            diff = [a - b for a, b in zip(x, y)]
+            b, c = sum(d > 0 for d in diff), sum(d < 0 for d in diff)
+            self.assertEqual((pair["arm"], pair["against"]), gate_b.PILOT_PAIRS[name])
+            self.assertEqual((pair["armOnly"], pair["againstOnly"]), (b, c))
+            self.assertAlmostEqual(pair["discordance"]["estimate"], (b + c) / 20)
+            self.assertAlmostEqual(pair["discordance"]["interval"][1], stats.clopper_pearson_upper(b + c, 20, 0.025))
+            self.assertAlmostEqual(pair["discordance"]["upperBound"], stats.clopper_pearson_upper(b + c, 20, 0.05))
+            self.assertAlmostEqual(pair["pairedDifferenceVariance"]["estimate"], statistics.variance(diff))
+            self.assertAlmostEqual(pair["advantage"]["estimate"], (b - c) / 20)
+            self.assertIsNotNone(pair["advantage"]["interval"])
+            self.assertAlmostEqual(pair["mcnemarP"], stats.mcnemar_exact(b, c))
+            rate_diff = [(p - q) / 3 for p, q in zip(CALLS[pair["arm"]], CALLS[pair["against"]])]
+            self.assertAlmostEqual(pair["secondaryMeanRateDifferenceVariance"]["estimate"],
+                                   statistics.variance(rate_diff))
+        self.assertAlmostEqual(value["aaDrift"]["recallDifference"]["estimate"], (sum(repeat) - sum(shipped)) / 20)
+        self.assertEqual(value["arms"]["overlay"]["buildDigest"], BLOCK["builds"]["overlay"])
+        self.assertEqual(value["scoredItemsSha256"], gate_b.pilot_items_sha256(gate_items(necessary=10, beneficial=10)))
+
+        self.assertAlmostEqual(value["aaDrift"]["rolloutCallRateDifference"]["estimate"],
+                               (sum(CALLS["shipped-repeat"]) - sum(CALLS["shipped"])) / 60)
+        sizing = value["sizingInputs"]
+        self.assertEqual(sizing["format"], gate_b.SIZING_FORMAT)
+        self.assertEqual(sizing["discordance"], value["pairs"]["candidate"]["discordance"]["estimate"])
+        self.assertEqual(sizing["discordanceUpper"], value["pairs"]["candidate"]["discordance"]["upperBound"])
+        self.assertEqual(sizing["rho"], rho["estimate"])
+        self.assertEqual(sizing["sizingChecks"], {"rhoInOpenUnit": 0 < rho["estimate"] < 1,
+                                                  "discordancePositive": True})
+        # the inputs feed the SPEC-090 sizing functions unchanged (SPEC-090 SC-013 example levels)
+        size = stats.confirmation_size(discordance=sizing["discordance"], discordance_upper=sizing["discordanceUpper"],
+                                       family_alpha=0.05, max_challengers=3, power=0.8, margin=0.02, target=0.07)
+        self.assertGreater(size, 0)
+        self.assertGreaterEqual(stats.elimination_repetitions(cost_ratio=8, rho=sizing["rho"]), 1)
+        self.assertEqual(value["outcomeRule"], {"option": "d", "recall": "majority", "falsePositive": "any"})
+        self.assertEqual(report(), value)  # the seeded bootstrap is deterministic
+        other = report(pilot_protocol(bootstrapSeed=7))
+        self.assertNotEqual(other["withinItemCorrelation"]["interval"], rho["interval"])
+        self.assertEqual(other["sizingInputs"]["discordance"], sizing["discordance"])
+
+    def test_bootstrap_keeps_pairs_and_quantiles(self):
+        # identical A/A arms: a resample that keeps the item pairing across arms never sees a difference
+        same = {**CALLS, "shipped-repeat": CALLS["shipped"]}
+        value = report(calls=same)
+        self.assertEqual(value["pairs"]["aa"]["pairedDifferenceVariance"]["interval"], [0.0, 0.0])
+        self.assertEqual(value["aaDrift"]["rolloutCallRateDifference"]["interval"], [0.0, 0.0])
+        # the percentile interval of the shipped call rate, recomputed by hand from the same seeded item draws
+        import random
+        ids = sorted(gate_items(necessary=10, beneficial=10))
+        calls = dict(zip(ids, CALLS["shipped"]))
+        rng, draws = random.Random(BLOCK["bootstrapSeed"]), []
+        for _ in range(BLOCK["bootstrapResamples"]):
+            sample = [ids[rng.randrange(len(ids))] for _ in ids]
+            draws.append(sum(calls[i] for i in sample) / 60)
+        draws.sort()
+        low, high = draws[math.floor(0.025 * 399)], draws[math.ceil(0.975 * 399)]
+        self.assertEqual(report()["arms"]["shipped"]["rolloutCallRate"]["interval"], [low, high])
+
+    def test_report_holds_and_refuses(self):  # REQ-039 and the item unit; each with its passing control above
+        held = report(skip={("overlay", "n000", 2)})
+        self.assertEqual(held["status"], "held")
+        self.assertIn("overlay:unfilled-slot:n000#2", held["reasons"])
+        self.assertIsNone(held["sizingInputs"])
+        pending = report(unlisted={("shipped", "b003", 1)})  # an instrument event awaiting its re-run (REQ-039)
+        self.assertEqual(pending["status"], "held")
+        self.assertIn("shipped:instrument-rerun-pending:b003#1", pending["reasons"])
+        self.assertEqual(pending["instrumentEvents"], ["shipped:b003#1"])
+        self.assertEqual(report(events=["canary-hit"])["status"], "invalidated")
+        run = pilot_run()
+        with self.assertRaises(gate_b.GateBError) as caught:
+            gate_b.noise_pilot(pilot_protocol(), record_of(run), run, gate_items(necessary=10, unnecessary=10),
+                               pilot_rollouts(), ledger=[], slots=[])
+        self.assertEqual(caught.exception.code, "items-invalid")  # OD-23 split (i): recall-labelled items only
+        with self.assertRaises(gate_b.GateBError) as caught:
+            gate_b.noise_pilot(pilot_protocol(), record_of(run), run, gate_items(necessary=10, beneficial=9),
+                               pilot_rollouts(), ledger=[], slots=[])
+        self.assertEqual(caught.exception.code, "items-invalid")  # OD-23: 20 items
+        for arms in ({"shipped": "d" * 64, "shipped-repeat": "e" * 64, "overlay": "e" * 64},
+                     {"shipped": "d" * 64, "shipped-repeat": "d" * 64, "overlay": "d" * 64}):
+            bad = pilot_run(arms=arms)
+            with self.subTest(configs=arms), self.assertRaises(gate_b.GateBError) as caught:
+                gate_b.noise_pilot(pilot_protocol(), record_of(bad), bad, gate_items(necessary=10, beneficial=10),
+                                   pilot_rollouts(), ledger=[], slots=[])
+            self.assertEqual(caught.exception.code, "arms-invalid")
+        with self.assertRaises(gate_b.GateBError) as caught:
+            report(run=pilot_run(promptSet="spec091-dev-factorial"))
+        self.assertEqual(caught.exception.code, "out-of-scope")
+        for arms in ({"shipped": [], "overlay": []}, {**pilot_rollouts(), "alwaysLoad": []}):
+            with self.subTest(arms=sorted(arms)), self.assertRaises(gate_b.GateBError) as caught:
+                gate_b.noise_pilot(pilot_protocol(), record_of(run), run, gate_items(necessary=10, beneficial=10),
+                                   arms, ledger=[], slots=[])
+            self.assertEqual(caught.exception.code, "arms-invalid")
+        with self.assertRaises(gate_b.GateBError) as caught:
+            report(run=pilot_run(task="T018"))
+        self.assertEqual(caught.exception.code, "out-of-scope")
+
+    def test_pilot_block_parse(self):
+        self.assertEqual(pilot_protocol().alpha, 0.05)
+        for override in ({"schema": "x"}, {"alpha": 0.5}, {"outcomeRule": "b"}, {"bootstrapSeed": True},
+                         {"bootstrapResamples": 10}, {"bootstrapResamples": 10 ** 6}, {"scheduleSeed": -1},
+                         {"itemVersion": 0}, {"itemsSha256": "x"}, {"itemSet": "/abs/path"},
+                         {"itemSet": "specs/091-invocation-gate/prompts/pilots/../x"}, {"itemSet": "specs/other"},
+                         {"builds": {**BLOCK["builds"], "shipped-repeat": "sha256:" + "4" * 64}},
+                         {"builds": {**BLOCK["builds"], "overlay": "x"}},
+                         {"arms": {"shipped": SHIPPED, "overlay": OVERLAY}},
+                         {"arms": {**BLOCK["arms"], "shipped-repeat": OVERLAY}},
+                         {"arms": {**BLOCK["arms"], "overlay": SHIPPED}}, {"extra": 1}):
+            with self.subTest(override=override), self.assertRaises(gate_b.GateBError) as caught:
+                pilot_protocol(**override)
+            self.assertEqual(caught.exception.code, "protocol-invalid")
+        self.assertNotEqual(pilot_protocol().sha256, pilot_protocol(bootstrapSeed=1).sha256)
+    def test_pilot_freeze_required(self):  # SC-037, REQ-035
+        with tempfile.TemporaryDirectory() as tmp:
+            built = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+            built.write_labels()
+            built.freeze(items_mod.load_corpus())
+            fx = RunGateFixture(Path(tmp), "SPEC-091", ("T007",))
+            target = fx.root / BLOCK["itemSet"]
+            shutil.copytree(built.set_dir, target)
+            items_sha = hashlib.sha256((target / "v1/items.json").read_bytes()).hexdigest()
+            block = {**BLOCK, "itemsSha256": items_sha, "labelFreezeSha256": items_mod.verify(target, 1)}
+            fx.write_protocol([r["sha256"] for r in fx.records] + [gate_b.NoisePilotProtocol.parse(block).sha256])
+            fx.write_freeze(noisePilot=block)
+            fx.yes(fx.line(task="T008", run_id=RUN_ID))
+            loaded, record, pilot_items = gate_b.load_pilot(fx.root, fx.gate("T008"), RUN_ID)
+            self.assertEqual(loaded, gate_b.NoisePilotProtocol.parse(block))
+            self.assertEqual(record["protocolSha256"], fx.protocol_sha)
+            self.assertEqual(set(pilot_items), {i["id"] for i in built.items})
+            self.assertTrue(all(item["label"] in gate_b.RECALL_LABELS for item in pilot_items.values()))
+
+            def code():
+                with self.assertRaises((gate_b.GateBError, Exception)) as caught:
+                    gate_b.load_pilot(fx.root, fx.gate("T008"), RUN_ID)
+                return getattr(caught.exception, "code", None)
+
+            items_path = target / "v1/items.json"
+            original = items_path.read_bytes()
+            items_path.write_bytes(original.replace(b"Placeholder 1 ", b"Placeholder 1  "))
+            self.assertEqual(code(), "pilot-items-mismatch")  # the item file differs from its pilot freeze
+            items_path.write_bytes(original)
+            labels_path = target / "v1/labels.json"
+            kept = labels_path.read_bytes()
+            labels_path.write_bytes(kept + b"\n")
+            self.assertEqual(code(), "pilot-items-mismatch")  # the label freeze no longer holds
+            labels_path.write_bytes(kept)
+            # a consistent label freeze of the same items with other labels is a different pilot freeze
+            owner = built.intended()
+            first = sorted(owner)[0]
+            owner[first] = items_mod.BEN if owner[first] == items_mod.NEC else items_mod.NEC
+            built.write_labels(owner=owner)
+            saved = {name: (target / name).read_bytes() for name in ("v1/labels.json", "v1/FREEZE.json",
+                                                                       "label-attempts.json")}
+            (built.set_dir / "v1/FREEZE.json").unlink()
+            built.freeze(items_mod.load_corpus())
+            for name in saved:
+                shutil.copy(built.set_dir / name, target / name)
+            self.assertNotEqual(items_mod.verify(target, 1), block["labelFreezeSha256"])
+            self.assertEqual(code(), "pilot-items-mismatch")
+            for name, raw in saved.items():
+                (target / name).write_bytes(raw)
+            fx.write_freeze(noisePilot={**block, "bootstrapSeed": 1})  # a block edited after the freeze
+            self.assertEqual(code(), "protocol-not-frozen")
+            fx.write_freeze()
+            self.assertEqual(code(), "protocol-not-frozen")
+            fx.write_freeze(noisePilot=block)
+            fx.yes()
+            self.assertEqual(code(), "owner-yes-missing")
+            fx.yes(fx.line(task="T008", run_id=RUN_ID))
+            self.assertEqual(gate_b.load_pilot(fx.root, fx.gate("T008"), RUN_ID)[0], loaded)  # control
+            with self.assertRaises(gate_b.GateBError) as caught:
+                gate_b.load_pilot(fx.root, fx.gate("T015"), RUN_ID)
+            self.assertEqual(caught.exception.code, "out-of-scope")
+
+    def test_pilot_arms_are_od27(self):  # OD-27 (a): the shipped build twice (A/A) and the description overlay
+        shipped, overlay = levers.pilot_arms(COMMIT, "claude-code", "claude-sonnet-5-5")
+        self.assertEqual((shipped.levers, overlay.levers), (frozenset(), frozenset({"descriptionOverlay"})))
+        self.assertEqual(gate_b.PILOT_ARMS, ("shipped", "shipped-repeat", "overlay"))
+        self.assertEqual(gate_b.PILOT_PAIRS, {"candidate": ("overlay", "shipped"), "aa": ("shipped-repeat", "shipped")})
+
+    def test_protocol_section_is_a_draft(self):  # REQ-035: nothing here is frozen
+        text = PROTOCOL.read_text("utf-8")
+        section = text.split("### Gate B noise pilot (T008)")[1].split("\n### ")[0]
+        for needle in ("Not frozen", "prompts/pilots/noise-pilot", "180", "shipped-repeat", "overlay",
+                       gate_b.PILOT_PROTOCOL_SCHEMA, gate_b.SIZING_FORMAT, "OD-17 (d)", "OD-23", "OD-27"):
+            self.assertIn(needle, section)
+        draft = json.loads(section.split("```json\n")[1].split("\n```")[0])
+        block = {**draft, "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64, "builds": BLOCK["builds"]}
+        self.assertEqual(gate_b.NoisePilotProtocol.parse(block).alpha, 0.05)
+        self.assertEqual((draft["itemsSha256"], draft["labelFreezeSha256"], draft["builds"]), (None, None, None))
+        definitions = json.loads(section.split("```json\n")[2].split("\n```")[0])
+        shipped, overlay = levers.pilot_arms(definitions["pluginCommit"], definitions["host"], definitions["model"])
+        self.assertEqual(definitions["arms"], {"shipped": [], "shipped-repeat": [], "overlay": ["descriptionOverlay"]})
+        self.assertEqual(draft["arms"], {"shipped": shipped.digest, "shipped-repeat": shipped.digest,
+                                         "overlay": overlay.digest})
 
 
 if __name__ == "__main__":
