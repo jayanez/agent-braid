@@ -7,24 +7,51 @@
   (`agent_braid/harness_journal.py`, `at` times, attempt start and end), observation
   records (`agent_braid/harness_observation.py`, tool events and loss counts),
   SPEC-049 evaluation and registry records (`agent_braid/harness_evaluation.py`,
-  candidate hash, profile id). Harbor trials (SPEC-084) reach the converter only
-  after ATIF ingestion into these records.
+  candidate hash, profile identity). Harbor trials (SPEC-084) reach the converter only
+  after ATIF ingestion into these records. Not every required field exists in these
+  records today (spec, Risks; T002 finding S86-006): observation events have no
+  recorded times, the candidate hash is bound only through a SPEC-049 registration or
+  evaluation, a reconciled end is a reconciliation time, and the profile identity is
+  `profileSha256`. The mapping contract (T005) names, per span attribute, its verified
+  source record and the conformance-gap behavior when the source is absent.
 - **Output.** OTLP JSON (`resourceSpans`) with `schemaUrl` from the pin, resource
   `service.name = agent-braid` and `service.version`, and nothing else from the host.
-  Trace and span ids are derived from record hashes, so a repeat conversion gives the
-  same bytes and a re-export deduplicates.
+  Trace and span ids are derived from record hashes, so a repeat conversion of the same
+  source bytes under the same mapping version, pin and serializer metadata gives the
+  same bytes, and a re-export carries the same ids. Whether a re-derivation under a new
+  pin keeps or changes the ids, and how a receiver sees the old and new representation,
+  is fixed in the mapping contract (T005) and tested (T010).
+- **Closed values.** The allowlist controls values as well as keys: span names, resource
+  fields, `gen_ai.tool.name` (allowlist or `other`), `error.type` and the host
+  attribute of OD-3 take values from closed lists in the mapping contract; every other
+  allowed value is a hash, a count or a recorded time.
 - **Store (OD-1).** A private store beside the SPEC-047 store, not inside it: 0700
   directory, 0600 files, no links, no repository ancestor, size cap fixed in the
   contract, 30 UTC-day retention, explicit purge. Standard library only.
 - **Export (OD-5).** A separate command drains local span files to an OTLP/HTTP JSON
   endpoint the operator names (loopback only in v0.1). No redirects, bounded body,
-  pending batch kept on failure. `OTEL_*` variables are ignored.
+  pending batch kept on failure. `OTEL_*` variables are ignored. Loopback means a
+  literal `127.0.0.1` or `[::1]` host (REQ-014); host names (including `localhost`)
+  and IPv4-mapped IPv6 addresses are refused without name resolution, and no proxy
+  is used.
 - **SPEC-047 mapping.** A table in the mapping contract maps store operations and
   outcomes to span attributes and daily cells to metric semantics (`calls` to a
   counter, `duration` bins to explicit-bucket histogram bounds). The store and batch
-  v4 do not change.
+  v4 do not change. The "join by UTC day and operation" of REQ-007 is a vocabulary
+  correspondence and a comparison of separately aggregated daily series; no cell is
+  attributed to a span and no span to a cell. SPEC-047 interface outcomes (`ok`,
+  `refused`, `error` and the others) stay distinct from attempt outcome classes and
+  span status. The mapping contract fixes the UTC-day basis of a span and the handling
+  of operations with no counterpart.
+- **Dispatch.** The `trace` group is dispatched outside the SPEC-047 `observe` wrapper
+  that `agent_braid/cli.py` applies to every harness subcommand, so no `harness-trace`
+  operation is recorded and the closed vocabulary (`HARNESS_OPERATIONS`) is unchanged.
 - **Audit.** `telemetry_audit.py` and the plugin `telemetry-audit` skill gain a
-  read-only span section.
+  read-only span section that reads bounded summary metadata (file counts per UTC
+  day, drop counts, export state) from the private span store. The current
+  `telemetry audit-logs` route calls `Store().report()`, which on an existing store
+  takes a lock and commits the SPEC-047 retention deletes; whether that route may
+  change is an open owner question of T002 (finding S86-005).
 
 ## Constitutional check
 
@@ -47,6 +74,7 @@ consent decision (OD-1, OD-7).
   `agent_braid/harness_otel_store.py` (private store, retention, purge),
   `agent_braid/harness_otel_export.py` (OTLP/HTTP JSON export).
 - Changed: `agent_braid/harness_cli.py` (a `trace` subcommand group),
+  `agent_braid/cli.py` (dispatch of the `trace` group outside the SPEC-047 wrapper),
   `agent_braid/telemetry_audit.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`.
 - Unchanged by rule: `agent_braid/tooling_telemetry.py`,
@@ -64,7 +92,9 @@ consent decision (OD-1, OD-7).
 1. **P0 review.** T001 owner review, T002 Codex review, T003 ADR draft.
 2. **P1 contract.** T004 pin, T005 mapping contract with the allowlist.
 3. **P2 implementation.** T006 converter, T007 store and consent, T008 export,
-   T009 audit, T010 tests with mutation controls, T011 noninterference.
+   T009 audit, T010 tests with mutation controls, T011 noninterference. P2 starts
+   only after T002 is triaged, the T003 ADR draft and the T005 contract exist, and the
+   owner has recorded an authorization of code (spec, Status).
 4. **P3 measurement and decision.** T012 H1 fixture check, T013 loopback receipt,
    T014 docs, T015 adoption decision.
 

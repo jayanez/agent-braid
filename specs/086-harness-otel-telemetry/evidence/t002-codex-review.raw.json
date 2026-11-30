@@ -1,0 +1,187 @@
+{
+  "commit": "a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e",
+  "reviewer": "Codex (GPT-6, exact model ID unavailable)",
+  "verdict": "findings",
+  "findings": [
+    {
+      "id": "S86-001",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/spec.md",
+      "line": 90,
+      "claim": "SC-006 does not establish that the explicit offline derivation command is the sole span writer.",
+      "evidence": "An ordinary harness command that writes spans when a local flag is set can pass SC-006 and procedure_006 while violating OD-2. The existing `--telemetry local` flag already has a SPEC-047 meaning. Name the sole derivation command and its explicit consent action, then assert that all other harness commands and the skill leave the span store unchanged even with that flag and `OTEL_*` set.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-002",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/spec.md",
+      "line": 125,
+      "claim": "SC-010 can pass without exercising a span-write fault because OD-2 moves all span writes outside ordinary harness commands.",
+      "evidence": "Injecting a full disk while an ordinary harness command runs leaves its output and exit unchanged because it never reaches the span writer. Procedure_010 also omits record integrity. Run the fault cases through explicit derivation, compare original records and ordinary command results, and count known losses in the derivation result even when the store is unavailable. Define the overhead baseline and report the measurement. The open limit can stay open because REQ-009 sets no threshold.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-003",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/spec.md",
+      "line": 104,
+      "claim": "REQ-007 leaves a day-and-operation aggregate comparison open to being implemented as per-span attribution.",
+      "evidence": "`tooling_telemetry.py:316` records daily interface counts and duration buckets, and `Store.report()` combines local and imported totals. Two same-day `harness-compare` calls can have different interface outcomes while an offline attempt record identifies neither call. A successful comparison command can also report an incorrect attempt. Define the mapping as vocabulary correspondence and comparison of independently aggregated series, specify the UTC-day basis and handling of unmatched operations, and keep `ok`, `refused`, `error`, and other interface outcomes separate from attempt outcomes and span status.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-004",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/plan.md",
+      "line": 49,
+      "claim": "The planned `harness trace` entry point lacks a dispatch rule that preserves the closed SPEC-047 vocabulary.",
+      "evidence": "`agent_braid/cli.py:217` wraps every harness subcommand in SPEC-047 observation and derives its operation name from the subcommand. With the existing group-level local consent flag, a new `trace` group would attempt to record `harness-trace`, which is absent from `HARNESS_OPERATIONS`. Explicitly bypass the aggregate wrapper for the trace group and exercise that route in SC-008 with SPEC-047 consent enabled. Hold input cells and batch identity fixed for the byte comparison because independent v4 exports generate fresh batch IDs.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-005",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/plan.md",
+      "line": 26,
+      "claim": "The planned audit extension inherits a mutating aggregate-store read and leaves the new span-store read outside the documented audit boundary.",
+      "evidence": "`tooling_telemetry_cli.py:31` calls `Store().report()` before `telemetry_audit.audit()`. That report enters `_connect(create=False)`, which can create a lock and commit expiry deletes. Extending only `telemetry_audit.py` leaves SC-011 failing when an expired cell exists. Route the command through a genuinely read-only aggregate reader, explicitly scope the separate span read to bounded summary metadata from the canonical private store, and exercise the real CLI against both stores with pre/post state and socket assertions.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-006",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/spec.md",
+      "line": 282,
+      "claim": "The current converter inputs do not supply all timestamps and identity fields that REQ-003 and SC-004 assume.",
+      "evidence": "A closed journal provides start and terminal `at` values, but an open attempt has no end and a reconciliation time is not the observed execution end. Observation events have no guaranteed tool start/end pair, and `observedAt` is the record time. Evaluation registrations and reports have no evaluation-run time pair. Journal and observation records carry `manifestSha256`, so `gen_ai.agent.version` needs a hash-verified manifest or evaluation binding. Registrations carry `profileSha256`, and the SPEC-049 registry profile has no separate profile ID. Name the verified inputs and the identity representation, then define gap and emission behavior for each absent field in SC-004 and T012.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-007",
+      "severity": "low",
+      "file": "specs/086-harness-otel-telemetry/validation-plan.md",
+      "line": 12,
+      "claim": "Procedure_004 can pass while the converter omits timed tool children or the evaluation parent.",
+      "evidence": "A converter that emits only attempt spans can return the expected candidate hashes, untimed counts, and repeatable bytes and satisfy the listed pass conditions. Include a fixture with a valid timed event and a bound evaluation and assert exact span counts, recorded times, and parent IDs. Use a synthetic timed fixture if the committed source fixtures contain only untimed events.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-008",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/plan.md",
+      "line": 14,
+      "claim": "The plan treats stable span identity as proof of byte-identical conversion and deduplication across mapping revisions.",
+      "evidence": "Re-deriving an unchanged record under a new pin changes the file's required pin or mapping metadata even if its IDs stay fixed. A receiver can retain the old representation, accept both, or suppress the new representation under the same IDs. Scope byte identity to fixed source bytes, mapping, pin, and serializer metadata. Define whether re-derivation under a new pin is suppressed or yields a separately identified representation, then test that transition and acceptance of known legacy, unknown, and mismatched pin/version pairs.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-009",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/spec.md",
+      "line": 77,
+      "claim": "SC-005 does not test whether private values can survive in allowed fields or structural span strings.",
+      "evidence": "A serializer can drop every unknown key while passing a repository-qualified tool value through `gen_ai.tool.name`, host data through a permitted resource field, or a message through a span name or `error.type`. OD-3's host attribute also needs a closed value definition to satisfy OD-4. Specify fixed or validated values for resource fields, span names and error types, and require `other` for every tool outside the reviewed value list. Seed canaries into allowed value positions and directly exercise the serializer with a disallowed field that reaches its guard so removing the guard changes the result.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-010",
+      "severity": "high",
+      "file": "specs/086-harness-otel-telemetry/spec.md",
+      "line": 97,
+      "claim": "REQ-006 promises exactly-once delivery on retry without a receiver acknowledgement and deduplication contract.",
+      "evidence": "A listener can accept and store a POST and drop the connection before the exporter receives success. Keeping the batch and retrying can deliver the same spans twice. Stable IDs allow deduplication but do not make the receiver perform it. State retry semantics for ambiguous delivery and scope any duplicate-prevention claim to the local sender or a receiver with an explicit idempotency contract. Test a listener that receives the body and withholds acknowledgement, and record duplicate-ID counts or an assertion result without recording span values.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-011",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/validation-plan.md",
+      "line": 23,
+      "claim": "Procedure_015 cannot distinguish policy refusal from a failed connection and has no observable request-size boundary.",
+      "evidence": "A non-loopback address with no listener produces an export failure whether the exporter refuses it before dialing or attempts to connect. REQ-014 can narrow REQ-006's operator-named endpoint, but the permitted syntax and effects need explicit rules. Specify literal `127.0.0.1` and `[::1]`, reject hostnames and mapped IPv6 without resolving them, and prevent proxy routing. Use a resolver and transport spy for denied destinations, test at the body cap and above it, and assert that the redirect destination receives no request. The redirecting origin may receive the initial POST.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-012",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/spec.md",
+      "line": 113,
+      "claim": "SC-009 can pass without preserving the six SPEC-082 infrastructure subclasses or distinguishing SPEC-083 missing-outcome cases.",
+      "evidence": "One generic infrastructure-error fixture can pass even if all subclasses collapse into one `error.type`. SPEC-083 groups ungraded, not attempted, and interrupted under missing, while the current SPEC-049 report separately contains `not-completed`, `not-attempted`, and `ungraded` with reason `unobserved`. Require an explicit source-to-span table and fixtures for `setup`, `provider`, `quota-stop`, `runtime-crash`, `verifier-crash`, and `config-drift`, each with its own closed error type. Specify how recorded ungraded, recorded failure, and absent outcomes map, preserve the attempt/trial distinction on reruns, and exclude scores and regression verdicts.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-013",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/tasks.md",
+      "line": 89,
+      "claim": "T015 can record adoption against stale track criteria and before the planned export receipt exists.",
+      "evidence": "The registry is `watch`, and only T015 names it as an update target, consistent with OD-7. Its `nextDecision` calls for a monthly radar review of convention and privacy stability, and its scope describes ingress. T015 can record an egress adoption using a proposed ADR and T012 alone because procedure_012 checks ADR presence and T015 does not depend on T013. Reconcile the old gate and ingress scope in T003, then require the ADR disposition, relevant completed verification including T013, and a registry entry that records the bounded decision in T015.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-014",
+      "severity": "low",
+      "file": "specs/086-harness-otel-telemetry/validation-plan.md",
+      "line": 21,
+      "claim": "Procedure_013 names prohibited effects without giving either effect a failing control at the command boundary.",
+      "evidence": "A source search and normal conversion tests can pass if host configuration is written through a helper or a host OTLP document is accepted through the ordinary input reader. Use an isolated fake host configuration and a valid host OTLP input, assert that the configuration stays unchanged and the input is refused without a store write, and exercise a write and an input-acceptance mutation to show that both assertions fail.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-015",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/tasks.md",
+      "line": 56,
+      "claim": "The audit task does not own the command-result change required by REQ-013.",
+      "evidence": "`telemetry_audit.audit()` currently returns no `executionAuthorization`, and `_run_audit` returns a text-only refusal on invalid input at `tooling_telemetry_cli.py:35`. Procedure_014 can catch `true`, missing, and non-boolean values on results it inspects, but it can pass on success samples while refusal results still omit the field. Trace T009 to SC-014 and specify the structured result contract for successes and refusals across conversion, store, export, and audit.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-016",
+      "severity": "low",
+      "file": "specs/086-harness-otel-telemetry/validation-plan.md",
+      "line": 24,
+      "claim": "Procedure_016 does not exercise dashboard or score inputs and can miss a promotion or grant side effect outside the inspected records.",
+      "evidence": "A command that consults a score only when supplied, or delegates a grant without changing the inspected local files, can pass the span-only fixture while returning `executionAuthorization: false`. Exercise dashboard and score inputs at the supported input boundary and assert rejection if unsupported. Snapshot the affected records and fail on any promotion or grant API call or mutation. This tests an effect boundary beyond the score and verdict fields excluded by REQ-008.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-017",
+      "severity": "medium",
+      "file": "specs/086-harness-otel-telemetry/tasks.md",
+      "line": 42,
+      "claim": "The task dependencies permit implementation before the independent review, mapping review, and owner authorization required by the spec.",
+      "evidence": "T004 can follow T001, T005 can follow T004, and T006 can start while T002 is untriaged and T003 has no ADR draft. T001 explicitly authorizes no code, and no later task dependency requires a recorded code authorization. Gate code tasks on completed T002 triage, the reviewed mapping and ADR prerequisites, and the owner's explicit authorization.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-018",
+      "severity": "low",
+      "file": "specs/086-harness-otel-telemetry/assurance.json",
+      "line": 160,
+      "claim": "The SC-001 evidence state disagrees with the completed T001 task and does not establish the stated disposition of the spec.",
+      "evidence": "T001 is checked and cites the 2026-11-24 record, but SC-001 has no obtained evidence and the validation plan says no procedure has obtained evidence. The record settles OD-1 through OD-8 and does not explicitly record the spec disposition required by SC-001. Bind the record to the scope it actually covers and record the disposition for the reviewed candidate, or keep that part of SC-001 open.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-019",
+      "severity": "low",
+      "file": "specs/086-harness-otel-telemetry/tasks.md",
+      "line": 36,
+      "claim": "Several task-to-procedure links conflate work-product verification with later acceptance evidence.",
+      "evidence": "T005 traces SC-005, SC-008, and SC-009 but lists only procedure_004. T012 traces SC-004 and SC-005 but lists only procedure_012, whose pass condition requires the later T015 decision. Reading that procedure as T012's completion check creates a circular evidence dependency even though the declared task graph is acyclic. Link the relevant checks explicitly and distinguish contract review and H1 evidence production from the later end-to-end acceptance procedures.",
+      "confidence": "high"
+    },
+    {
+      "id": "S86-020",
+      "severity": "info",
+      "file": "specs/086-harness-otel-telemetry/validation-plan.md",
+      "line": 7,
+      "claim": "The requirement, scenario, and procedure identifiers resolve, and the declared task dependency graph is acyclic.",
+      "evidence": "The local reference checker returned zero errors and warnings. The scenario-to-procedure pairs match between assurance and validation, and REQ-001 correctly splits SC-001/procedure_001 to T001 and SC-002/procedure_002 to T002. The authority snapshot matched the pinned checkout. OpenTelemetry convention claims were not verified externally. This model review grants no approval.",
+      "confidence": "high"
+    }
+  ]
+}

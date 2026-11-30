@@ -85,7 +85,10 @@ attribute of the conventions is emitted in v0.1.
 **REQ-005 Local first, with SPEC-047 consent.** Emission is off by default and needs
 an explicit local mode chosen by the operator. Skills never enable it. Spans go to a
 private store outside any repository (0700 directory, 0600 files, no links), bounded
-in size, with 30 UTC-day retention and an explicit purge.
+in size, with 30 UTC-day retention and an explicit purge. Under OD-2 the explicit
+mode is the operator running the offline derivation command of the `harness trace`
+group; no other harness command writes spans, including one run with the SPEC-047
+`--telemetry local` flag or with `OTEL_*` variables set.
 
 - **SC-006:** Given default settings, `OTEL_*` variables, a skill invocation and the
   explicit mode, when a harness command runs under each, then spans are written only
@@ -93,7 +96,8 @@ in size, with 30 UTC-day retention and an explicit purge.
   bounds.
 
 **REQ-006 Opt-in OTLP export.** Export is a separate command that reads local span
-files and sends OTLP/HTTP JSON to an endpoint the operator names. It never runs during
+files and sends OTLP/HTTP JSON to an endpoint the operator names, within the loopback
+limit of REQ-014 (OD-5). It never runs during
 a harness run. A failed export keeps the batch for retry; a re-export does not
 duplicate spans.
 
@@ -181,7 +185,8 @@ dashboard or a score into a promotion or a grant.
 Operational and quality constraints, each with its source:
 
 - Deterministic: repeat conversion is byte-identical (REQ-003).
-- Ids derive from record hashes, so a re-export deduplicates (plan, Approach; T006).
+- Ids derive from record hashes, so a repeat conversion of the same records under the
+  same mapping version and pin gives the same ids and bytes (plan, Approach; T006).
 - Offline derivation: no code on the harness hot path; the converter reads no file,
   network or clock (OD-2; plan, Approach; T006).
 - Pinned: every span file carries the convention pin and the mapping version
@@ -279,8 +284,16 @@ Risks and assumptions: each entry below names the REQ or task it affects.
   (REQ-008).
 - Risk: Conformance gaps (no provider in offline fixture runs) may make backends drop
   spans (REQ-003, T012).
-- Assumption: Harness records keep their current fields, including attempt start and
-  end times and the candidate hash (REQ-003, T006).
+- Assumption: Harness records keep their current fields (REQ-003, T006). As read on
+  2026-11-30 (T002, finding S86-006): SPEC-048 journal records carry an `at` time for
+  the start and for the terminal or `reconciled` record (a reconciliation time, not
+  an observed end; an open attempt has no end); observation events carry `seq` and
+  `kind` but no recorded time, and `observedAt` is the record time; journal and
+  observation records carry `manifestSha256`, not the candidate hash, which only a
+  SPEC-049 registration or evaluation binds; the SPEC-049 profile identity is
+  `profileSha256`, with no separate profile id. Each missing required attribute is a
+  conformance gap under REQ-003, fixed per field in the mapping contract (T005) and
+  counted by T012.
 - Assumption: The OTel GenAI conventions stay readable at the pinned revision
   (REQ-002, T004).
 - Assumption: The SPEC-047 store, batch v4 and consent rules stay as merged (REQ-007).
@@ -307,7 +320,11 @@ T015 adoption or "not adopted" record is written. Passing checks are not approva
   founder, who decided on 2026-11-24 to name them when the code and its tests are
   ready (T015).
 - REQ-009 overhead: whether an overhead limit applies and its value; the requirement
-  only says overhead is measured. Owner: the founder (T011).
+  only says overhead is measured. Owner: the founder, who decided on 2026-11-30 the
+  order (decision 11 of
+  [FOUNDER_DECISIONS_20261130.md](../../docs/development/FOUNDER_DECISIONS_20261130.md)):
+  T011 measures first, then the owner decides whether a limit applies and its value,
+  before the T015 adoption decision. No limit is set until then.
 
 ## Dependencies
 
