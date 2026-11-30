@@ -66,6 +66,14 @@ Each source names its predecessor, so the chain is
 | 2026-11-30 | 11 | SPEC-086 REQ-009: measure first (T011), then decide the overhead limit | SPEC-086 | same |
 | 2026-11-30 | 12 | SPEC-050 OQ-3: the 2026-11-24 review meets the first half of D5; delta review pending | SPEC-050 | same |
 | 2026-11-30 | 13 | SPEC-082 T003: authority hash lines for four new schemas in the 22 `current`-mode assurance records | SPEC-082 and the 22 specs | same |
+| 2026-11-30 | 14 | SPEC-084 OD-1: ADR 0045 amended with A1 to A3 and Accepted; A4 not adopted | SPEC-084, ADR 0045 | same |
+| 2026-11-30 | 15 | SPEC-084 OQ-1: gate order T003, T006, T005, T004, T007 | SPEC-084 | same |
+| 2026-11-30 | 16 | SPEC-084 OQ-2: one container trial is one D2 unit, bound to the credential's account; account field in the SPEC-065 re-qualification PR | SPEC-084 | same |
+| 2026-11-30 | 17 | SPEC-084 OQ-3: 3 trials per side; tie or missing outcome is `inconclusive` and blocks promotion | SPEC-084 | same |
+| 2026-11-30 | 18 | SPEC-084 OQ-4: only an owner-signed record clears a shadow block | SPEC-084 | same |
+| 2026-11-30 | 19 | SPEC-084 OQ-5: effort and tools folded into the SPEC-065 re-qualification; unmatched shadow is `blocked` | SPEC-084, SPEC-065 | same |
+| 2026-11-30 | 20 | SPEC-084 OQ-6: only a SPEC-065 containment run adopts SPEC-050 §13 | SPEC-084, SPEC-050 | same |
+| 2026-11-30 | 21 | SPEC-084 OQ-7: one owner go per task (config hash, scope, maximum runs) | SPEC-084 | same |
 
 The 2026-11-08 record also points to program decisions L1–L5 in the
 [BL program](../../specs/070-braid-lightning-foundations/program.md).

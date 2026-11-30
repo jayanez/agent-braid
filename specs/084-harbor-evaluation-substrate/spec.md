@@ -72,7 +72,10 @@ version and digest. A job that names a tag without a digest refuses.
 
 **REQ-004 Cost gate.** Cash spend stays at EUR 0. Quota is read before and after
 each trial batch, and the SPEC-049 D2 stop conditions apply (stale or missing
-reading, weekly window above 80 %, extra usage enabled).
+reading, weekly window above 80 %, extra usage enabled). Each container trial is one
+D2 unit (owner, OQ-2, 2026-11-30): a reading before and after each trial, bound to the
+subscription account whose credential the container uses; a reading for another or an
+unnamed account stops.
 
 - **SC-004:** Given a quota reading that is stale, missing or over a cap, when a
   batch is about to start, then it does not start and the stop is recorded; no route
@@ -137,15 +140,21 @@ promotion.
 host under ADR 0035 containment, with the same tasks, candidate hash, model and
 effort. The agreement rule is registered before any data: before the first trial on
 either side that contributes to the comparison; earlier container runs do not
-contribute. A disagreement blocks promotion until an explanation is recorded. The
-explanation record is dated and names the candidate hash, the affected tasks, the rule
-hash and both result records, with its rationale.
+contribute. The rule runs 3 trials per task per side (owner, OQ-3, 2026-11-30); a tie
+or a missing outcome makes the task `inconclusive`, which blocks promotion like a
+disagreement. A comparison whose task, model or effort cannot be matched on the native
+side is recorded as `blocked`, not as agreement (owner, OQ-5). A disagreement,
+`inconclusive` or `blocked` outcome blocks promotion until an explanation is recorded.
+The explanation record is dated, signed by the owner, and names the candidate hash, the
+affected tasks, the rule hash and both result records, with its rationale; no agent
+writes it (owner, OQ-4).
 
 - **SC-009:** Given container and shadow outcomes on the registered subset, when the
   agreement rule is applied, then agreement or disagreement is recorded per task; a
-  disagreement sets a promotion block that only a recorded explanation clears; a
-  record that does not name the block's candidate, tasks, rule hash and result records
-  does not clear it.
+  disagreement, an `inconclusive` task (a tie or a missing outcome over 3 trials per
+  side) or a `blocked` comparison sets a promotion block that only an owner-signed
+  explanation record clears; a record that is not owner-signed, or does not name the
+  block's candidate, tasks, rule hash and result records, does not clear it.
 
 **REQ-010 Negative controls.** Blocked network, missing credential and stale image
 each fail closed with a distinct infra-error reason, never as an agent failure. Each
@@ -157,7 +166,9 @@ data.
   and is excluded from the agent-failure count.
 
 **REQ-011 No authority.** Every substrate record carries `executionAuthorization:
-false`. Each real job needs an owner go recorded before it starts.
+false`. Each real job needs an owner go recorded before it starts. One go covers one
+task and names its config hash, its scope and the maximum number of runs (owner, OQ-7,
+2026-11-30); a launch outside it refuses.
 
 - **SC-011:** Given any substrate record, when it is inspected, then
   `executionAuthorization` is exactly false, no SPEC-085 pointer or SPEC-049 registry
@@ -167,7 +178,9 @@ false`. Each real job needs an owner go recorded before it starts.
 ## Owner decisions open
 
 - **OD-1 ADR 0045.** Accept as proposed, amend, or reject. Recommended: accept after
-  the T002 review findings are triaged; acceptance authorizes no job.
+  the T002 review findings are triaged; acceptance authorizes no job. Decided
+  2026-11-30: amended with A1 to A3 and accepted (`evidence/t001-owner-review-part2.md`);
+  OD-2 to OD-6 were decided on 2026-11-24 (`evidence/t001-owner-review.md`).
 - **OD-2 Container runtime.** (a) Docker Desktop, (b) Podman, (c) Colima. Recommended:
   use the runtime already installed if any; otherwise Podman (Apache-2.0, no licence
   fee). Install only in an isolated environment after the owner's go.

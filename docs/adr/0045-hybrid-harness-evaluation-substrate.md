@@ -1,14 +1,18 @@
 # ADR 0045: Hybrid harness evaluation substrate (Harbor containers plus a macOS shadow)
 
-- **Status:** Proposed — (2026-11-22). Not accepted, and it implements, installs and runs
-  nothing. The owner chose this direction on 2026-11-22 (F2 in the
-  [harnessing benchmark](../strategy/HARNESSING_BENCHMARK.md)). The founder accepts or
-  rejects it in the SPEC-084 T001 review.
+- **Status:** Accepted — on 2026-11-30, amended, by the founder in the SPEC-084 T001
+  review, after the T002 triage
+  (`specs/084-harbor-evaluation-substrate/evidence/review/t002-codex.json`), with
+  amendments A1 to A3 (answer "Enmendar A1-A3 y aceptar (Recomendado)";
+  [record](../../specs/084-harbor-evaluation-substrate/evidence/t001-owner-review-part2.md)).
+  Proposed on 2026-11-22; the owner chose this direction then (F2 in the
+  [harnessing benchmark](../strategy/HARNESSING_BENCHMARK.md)). Acceptance authorizes
+  no install, job or execution (decision 5).
 - **Date:** 2026-11-22
 - **Deciders:** Juan Antonio Yáñez García (founder)
 - **Constitutional articles:** 0, 4–7, 12–15, 19, 20, 24
 - **Specification:** [SPEC-084](../../specs/084-harbor-evaluation-substrate/spec.md)
-- **Relation to ADR 0035:** narrows the role of [ADR 0035](0035-native-claude-laboratory-containment.md). Its mechanism stays as accepted, but it is no longer the only way to run native evaluation. It becomes the macOS fidelity shadow.
+- **Relation to ADR 0035:** narrows the role of [ADR 0035](0035-native-claude-laboratory-containment.md). Its mechanism and admission rules stay as accepted; it is no longer the primary way to run harness evaluation and becomes the macOS fidelity shadow.
 
 ## Context
 
@@ -32,13 +36,15 @@ Harbor already runs claude-code, codex, opencode and pi as black-box adapters. I
 offers per-phase network policies, `-k` attempts and ATIF trajectories. Terminal-Bench
 2.0 runs on it with at least 5 trials per pair and task QA.
 
-## Decision (proposed)
+## Decision
 
 1. **Primary substrate.** Agent Braid runs cross-host harness evaluations as Harbor
    jobs. Each job uses one container per trial, a pinned agent version and image
    digest, a recorded resource configuration, and a network policy per phase. The
-   policies are: install public, run on an allowlist limited to the provider API, and
-   the verifier offline.
+   policies are: install public; the agent run limited to the provider API host or,
+   when a host-side proxy holds the credential, to that proxy alone, whose upstream is
+   limited to the provider API host; any further host that authentication needs is
+   denied until a recorded owner decision names it; the verifier offline.
 2. **Agent Braid keeps its own layer.** Registration, the statistics of SPEC-083 and
    SPEC-049, the promotion pointers of SPEC-085, and human promotion all stay in
    Agent Braid. Harbor's default metric (a mean, with missing rewards counted as 0) is
@@ -49,15 +55,24 @@ offers per-phase network policies, `-k` attempts and ATIF trajectories. Terminal
    statistical power. A disagreement between the shadow and the container results
    blocks promotion until it is explained.
 4. **Gates before first use.** SPEC-084 must establish each of these before Harbor is
-   used:
-   - subscription authentication inside containers works with no secret copied into
-     an image;
-   - Docker or Podman is available on the operator machine;
-   - cash spend stays at EUR 0 and quota stops are respected;
-   - the image and agent versions are pinned by digest.
+   used for any job:
+   - subscription authentication inside containers works with no secret in any image,
+     layer, exported config, log, trajectory, or container or proxy state retained
+     after the run;
+   - the container runtime on the operator machine is pinned by version, and Harbor,
+     each agent adapter and each image are pinned by exact version and digest;
+   - cash spend stays at EUR 0 and the SPEC-049 D2 quota stops are respected;
+   - the per-phase network policy is enforced, shown by evidence from the pinned
+     runtime with a positive control.
 
-   If any gate fails, the substrate is recorded as infeasible, and evaluation stays
-   on the current laboratory path.
+   If any gate fails, or its evidence is missing or inconclusive, the substrate is
+   recorded as infeasible, and evaluation stays on the current laboratory path.
+5. **No authority.** Accepting this ADR selects the evaluation architecture only. It
+   authorizes no install, credential use, gate run, job, shadow or native session, and
+   no promotion or pointer move; each activity needs the owner's own recorded go, and
+   every substrate record carries `executionAuthorization: false`. The shadow runs only
+   under ADR 0035's admission rules (a current SPEC-065 issuance and the per-session
+   checks), which this ADR does not relax.
 
 ## Alternatives considered
 
@@ -91,7 +106,7 @@ offers per-phase network policies, `-k` attempts and ATIF trajectories. Terminal
 ## Validation
 
 SPEC-084 plans:
-- the four feasibility gates above;
+- the four feasibility gates above (credential, runtime and pinning, cost, network policy);
 - one reproducible job, rerun from its exported config;
 - a shadow/container agreement check on a registered subset;
 - negative controls: blocked network, a missing credential, a stale image.
