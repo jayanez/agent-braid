@@ -12,7 +12,8 @@ keeps `executionAuthorization` false.
 - [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1 to OD-7 and name the authorized tasks.
   Dependencies: none. Target files: `spec.md`, `plan.md`, a new dated owner record.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
-  obtained: that record (2026-11-30). OD-1 to OD-5 took the recommended option, with
+  obtained: that record (2026-11-30). OD-1 to OD-7 reviewed: OD-1, OD-2, OD-3, OD-4
+  and OD-5 took the recommended option, with
   OD-2, OD-3 and OD-5 provisional until T004; OD-6 and OD-7 deferred; OQ-1 open.
   Authorized: T003 only; T004 needs its own owner yes.
 - [x] T002 (REQ-001 / SC-001): Run the Codex review of this spec on the merged candidate; record raw output and triage.
@@ -20,10 +21,11 @@ keeps `executionAuthorization` false.
   review, not human review. Dependencies: this PR merged. Target files:
   `review/codex-t002-20261130.md` (packet). Verification: procedure_001. Planned
   evidence: `evidence/t002-codex-review.json` and its raw output; obtained: both
-  (owner run 2026-11-30 on `a8a3d7be`, raw sha256 `7c5f8e67…`). 22 findings: 16
-  confirmed and fixed in this spec's documents, 1 confirmed with no change (S81-022),
-  5 confirmed and waiting for an owner decision (S81-008, S81-014, S81-018, S81-019,
-  S81-020; `ownerQuestions` in the record), 0 rejected.
+  (owner run 2026-11-30 on `a8a3d7be`, raw sha256 `7c5f8e67…`). 22 findings: 13
+  confirmed and fixed in this spec's documents, 2 confirmed and partly fixed (S81-003,
+  S81-015), 1 confirmed with no change (S81-022), 6 confirmed and waiting for an
+  owner decision (S81-008, S81-011, S81-014, S81-018, S81-019, S81-020;
+  `ownerQuestions` in the record), 0 rejected.
 
 ## Phase P1 — observation
 
@@ -79,11 +81,12 @@ keeps `executionAuthorization` false.
   fixed roots; only the owner named in T005 writes the entry, and no MCP entry is
   written in the OD-3 fallback. Dependencies: T005, T006, OD-3. Target files:
   `scripts/build_native_plugin.py`, `agent_braid/tooling_install.py`, tests.
-  Verification: procedure_005. Planned evidence: `evidence/t007.json`; obtained: none.
+  Verification: procedure_005, procedure_008 (route-boundary behaviour). Planned
+  evidence: `evidence/t007.json`; obtained: none.
 - [ ] T008 (REQ-005 / SC-006 REQ-009 / SC-010): Add the `pi` installer profile and Pi to the host lists; add Pi to the harness host registry as unqualified, offline only.
-  Receipt-owned edits only; a modified owned entry makes install and update refuse
-  with `changed_digest`, and uninstall keeps it as a reported residual (SPEC-042
-  behaviour). OpenCode is already in the registry (SPEC-080 T006); Pi enters as T005
+  Receipt-owned edits only; a modified owned entry refuses with a stable code
+  (SC-006 as written; its per-operation reading is owner question OQ-T002-6 of the
+  T002 triage). OpenCode is already in the registry (SPEC-080 T006); Pi enters as T005
   specifies, keeping the Claude and Codex gate set and existing `v0.2` profile reads.
   The exact host lists in `tooling_install.py` (asset metadata check) and
   `scripts/reproduce_native_plugin.py` (provenance hosts) move with `hosts.json`.

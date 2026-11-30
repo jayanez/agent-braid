@@ -4,7 +4,7 @@
 owner decision of 2026-11-22 in the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md)).
 
 **Status:** draft, documentation only; owner review of 2026-11-30 recorded (T001),
-OD-6, OD-7 and OQ-1 still open; Codex review triaged (T002, five findings wait for an
+OD-6, OD-7 and OQ-1 still open; Codex review triaged (T002, six findings wait for an
 owner decision); nothing implemented, observed, installed or
 published. Every Pi and ThinkRail fact below comes from vendor documentation read
 once on 2026-11-22 and is unverified until REQ-002 observes it.
@@ -27,7 +27,9 @@ In scope:
 - a Pi package (`package.json` declaring `skills`, and `extensions` only if OD-4
   says so) that carries the skills the baseline artifact ships to the other hosts:
   the seven existing skills, plus the SPEC-080 `harness` skill once SPEC-080
-  packages it (its T005), not merely when its source has merged;
+  packages it (its T005), not merely when its source has merged (T002 triage,
+  S81-015; the Assumption below still says "merged" until the next reviewed
+  assurance update);
 - registration of the unchanged `agent-braid-plugin/v0.2` MCP server in Pi's
   `mcp.json`, only if REQ-002 shows that Pi core reads it;
 - a `pi` installer profile, a plugin build target, a read-only diagnosis module and

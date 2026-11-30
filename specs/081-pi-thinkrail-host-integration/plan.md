@@ -56,11 +56,12 @@ No MUST conflict found. No SHOULD deviation recorded.
 - `agent_braid/tooling_install.py`: a `pi` entry in `_PROFILES` and its
   configuration reader, receipt-owned edits of Pi's `mcp.json` (REQ-004, OD-5).
   `Selection.server()` builds the legacy `tooling serve` command with fixed roots;
-  REQ-004 registration uses the bundled launcher's `plugin serve` instead, as the
-  Codex and Claude MCP configuration does. T005 names the single owner of the Pi
+  registration under REQ-004 uses the bundled launcher's `plugin serve` instead, as
+  the Codex and Claude MCP configuration does. T005 names the single owner of the Pi
   entry (package or installer) and what the receipt profile writes in each OD-3
-  branch. The exact host list of the asset metadata check (`hosts.json`) moves with
-  `hosts.json`.
+  branch. The asset metadata check in `tooling_install.py` requires
+  `hosts == ["codex", "claude", "opencode"]` exactly, so it must change together with
+  `integrations/agent-braid/hosts.json`.
 - `agent_braid/tooling_cli.py`, `agent_braid/plugin_cli.py`: `--host` choices. In
   `plugin_cli.py`, `legacy` accepts `codex`, `claude` and `opencode` while `doctor`
   accepts only `opencode`; T008 states which commands accept `pi`.
