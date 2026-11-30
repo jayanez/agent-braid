@@ -52,6 +52,7 @@ options, consequences and a recommendation. Each answer quotes the option select
 | 10 | SPEC-083 T008 | "Aprobar esa línea (Recomendado)" | The founder approves adding one dated cross-reference line to the frozen SPEC-049 protocol `specs/049-harness-evaluation-learning/evaluation-protocol.md`. Text approved (shown to the owner in Spanish): «2026-11-30: la distinción entre evaluaciones de capacidad y de regresión y la regla de decisión de regresión se especifican en SPEC-083; ningún valor congelado de este protocolo cambia.» The SPEC-083 track adds it in English: "2026-11-30: the distinction between capability and regression evaluations and the regression decision rule are specified in SPEC-083; no frozen value of this protocol changes." The frozen-section hashes must not change and that line must be the only change to the file. This record only approves; it does not edit the protocol. |
 | 11 | SPEC-086 REQ-009 overhead limit | "Medir primero, decidir después (Recomendado)" | No limit is set now; T011 measures and brings the number; the owner then decides whether a limit applies and its value, before the T015 adoption decision. The question stays open with that order fixed. |
 | 12 | SPEC-050 OQ-3 | "Sí, cumple la primera mitad (Recomendado)" | The 2026-11-24 review (GPT-6 through Codex; 2 findings, both confirmed and fixed) meets the first half of D5 as amended on 2026-11-26. The delta review after the native evidence stays pending; T012 stays open (delta review, D6 usability observation after alpha.10, portfolio approval OQ-4). |
+| 13 | SPEC-082 T003: authority snapshot lines for the four new schemas | "Sí, los 22 ficheros (Recomendado)" | `schemas/` is an authority folder, so the four new SPEC-082 schema files stale every `current`-mode assurance record. The SPEC-082 T003 pull request may add the four authority hash lines to each of the 22 `current`-mode `assurance.json` files (SPEC-047, 051 to 053, 057 to 059, 068, 076, 077 and 080 to 091), as #1383 did for the SPEC-075 schema, and nothing else in them: no evidence hash, stage or review field. This includes SPEC-090 and SPEC-091; the Braid Lightning orchestrator was told beforehand. No `historical`-mode record is touched. |
 
 Spec texts (the open-question sections of SPEC-048, SPEC-050, SPEC-065, SPEC-083 and
 SPEC-086) are synced to these answers at the close of the wave, not by this record.
@@ -65,7 +66,7 @@ SPEC-086) are synced to these answers at the close of the wave, not by this reco
   needs the owner's yes at that step.
 - Local validation stays as decided on 2026-11-07 (decision 8): merges are serialized, at
   most one local `quick` profile runs at a time, and no local `pr` profile.
-- No track edits a SPEC-065 environment-hash input, frozen evidence, or a file under
+- Apart from decision 13, no track edits a SPEC-065 environment-hash input, frozen evidence, or a file under
   `specs/090-*` or `specs/091-*`.
 - The SPEC-087 sites in the Lightning modules (its T005) wait until the Braid Lightning
   orchestrator confirms that no frozen SPEC-090 or SPEC-091 run binds those files.
