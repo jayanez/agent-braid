@@ -171,10 +171,12 @@ def check_counts_with_request(text: str, values: dict, store: Path, secrets: lis
             raise SkillCheckError(f"{argv[0]} lacks --telemetry local although the request asks for it")
         run_harness(argv)
         made[f"harness-{argv[0]}"] += 1
-    if call_counts(store) != made:
-        raise SkillCheckError(f"harness counts {dict(call_counts(store))} differ from the calls made {dict(made)}")
-    if stored_leaks(store, secrets):
-        raise SkillCheckError(f"the store holds {stored_leaks(store, secrets)}")
+    counted = call_counts(store)
+    if counted != made:
+        raise SkillCheckError(f"harness counts {dict(counted)} differ from the calls made {dict(made)}")
+    leaks = stored_leaks(store, secrets)
+    if leaks:
+        raise SkillCheckError(f"the store holds {leaks}")
     return made
 
 
@@ -183,13 +185,10 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
 
     def setUp(self):
         self.text = SKILL.read_text(encoding="utf-8")
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name).resolve()
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.root = str(root)
         self.store = root / "metrics"
-        lookup = patch.object(telemetry, "default_directory", return_value=self.store)
-        lookup.start()
-        self.addCleanup(lookup.stop)
+        self.enterContext(patch.object(telemetry, "default_directory", return_value=self.store))
         spec_dir = root / "private-spec-dir"
         spec_dir.mkdir()
         self.hash = "ab" * 32
@@ -213,9 +212,9 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
 
     def test_with_a_request_counts_rise_by_the_calls_made_and_store_nothing_identifying(self):
         made = check_counts_with_request(self.text, self.values, self.store, self.secrets)
-        self.assertEqual(sum(made.values()), 9)
+        self.assertEqual(sum(made.values()), len(READ_COMMANDS) + 1)
         self.assertEqual(set(made), {f"harness-{name}" for name in READ_COMMANDS})
-        self.assertTrue(set(made) <= set(telemetry.HARNESS_OPERATIONS))
+        self.assertLessEqual(set(made), set(telemetry.HARNESS_OPERATIONS))
         metrics = {row["metric"] for row in telemetry.Store(self.store).report()["rows"]}
         self.assertEqual(metrics, {"calls", "duration"})
 
@@ -247,7 +246,7 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
         (self.store / "planted").write_bytes(self.hash.encode())
         self.assertEqual(stored_leaks(self.store, self.secrets), [self.hash])
         (self.store / "planted").write_bytes(self.values["<record>"].encode())
-        self.assertIn(self.secrets[0], stored_leaks(self.store, self.secrets))
+        self.assertIn(self.root, stored_leaks(self.store, self.secrets))
 
 
 class HarnessSkillTests(unittest.TestCase):
