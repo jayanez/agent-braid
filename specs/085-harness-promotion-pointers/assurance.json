@@ -289,7 +289,7 @@
           "when": "it is applied under a filesystem monitor"
         }
       ],
-      "text": "A label grants nothing. Moving any label writes only the pointer journal. It begins no T013 transaction, activates nothing and changes no host file."
+      "text": "A label grants nothing. The only effects of moving any label are the pointer journal, the save's .lock file and temporary file, and the owner script's branch, commit, push and pull request. It begins no SPEC-049 T013 transaction, activates nothing and changes no host file (amended 2026-11-30, owner, see evidence/owner-decisions-20261130.md)."
     },
     {
       "id": "REQ-010",

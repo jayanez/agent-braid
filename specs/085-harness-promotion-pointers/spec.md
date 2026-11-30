@@ -132,8 +132,10 @@ can write a record.
   the three labels and any divergence, and no skill instruction invokes a write
   (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
-**REQ-009 A label grants nothing.** Moving any label writes only the pointer journal.
-It begins no T013 transaction, activates nothing and changes no host file.
+**REQ-009 A label grants nothing.** The only effects of moving any label are the
+pointer journal, the save's `.lock` file and temporary file, and the owner script's
+branch, commit, push and pull request. It begins no SPEC-049 T013 transaction,
+activates nothing and changes no host file (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 - **SC-009:** Given a move to `adopted`, when it is applied under a filesystem
   monitor, then the only effects are the pointer journal, the save's `.lock` file and

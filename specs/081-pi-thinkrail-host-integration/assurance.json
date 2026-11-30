@@ -268,7 +268,7 @@
           "when": "its skills, setup text and any extension are inspected"
         }
       ],
-      "text": "No added authority on a host without permissions. Pi has no permission layer by design. The package, its documentation and setup state that Agent Braid adds no execution authority, that execution still needs an operator grant, and that isolation is the operator's responsibility (for example ThinkRail worktrees or a container)."
+      "text": "No added authority on a host without permissions. Pi has no permission layer by design. Pi-only material (the Pi package's own files and the Pi section of `docs/tooling/INSTALL.md`) and `docs/tooling/NATIVE_PLUGINS.md` state that Agent Braid adds no execution authority, that execution still needs an operator grant, and that isolation is the operator's responsibility (for example ThinkRail worktrees or a container); the shared setup skill stays unchanged (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`)."
     },
     {
       "id": "REQ-008",
@@ -328,7 +328,7 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits.",
           "test_file": "specs/081-pi-thinkrail-host-integration/validation-plan.md",
           "test_name": "procedure_004",
-          "then": "they are byte-identical, except added entries in inventory and provenance.",
+          "then": "they are byte-identical, except added entries in inventory and provenance, including Pi's added host entry in `integrations/agent-braid/hosts.json` and the digests it changes (wheel, provenance, inventory) (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).",
           "when": "the files read by Codex, Claude Code and OpenCode are compared"
         }
       ],
