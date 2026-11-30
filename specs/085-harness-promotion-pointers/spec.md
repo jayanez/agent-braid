@@ -4,7 +4,8 @@
 the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md) (2026-11-22).
 
 **Status:** draft. Documentation only; nothing is implemented, moved or published by
-this specification's first PR. The harness stays experimental under SPEC-050 D7.
+this specification's first PR. The owner answered the T002 questions and OC-1 on
+2026-11-30 (`evidence/owner-decisions-20261130.md`). The harness stays experimental under SPEC-050 D7.
 
 ## Purpose and scope
 
@@ -99,13 +100,18 @@ repository. A missing acknowledgement, a stale hash or a wrong count refuses the
   acknowledgement, with a stale summary hash or with a wrong hard-regression count
   refuses.
 
-**REQ-006 Evidence gate for `adopted`.** Moving `adopted` requires, in addition to
-REQ-005, that `candidate` currently points to the target hash and that a T013 human
-decision `approved` exists for that hash on every axis in its scope.
+**REQ-006 Evidence gate for `adopted`.** Moving `adopted` requires, in addition
+to REQ-005, that `candidate` currently points to the target hash and one SPEC-049 T013
+decision `approved`, recorded in the registry of the same scope, whose profile
+candidate hash and scope equal the target and the pointer scope, whose regression map
+covers the required stratum set named in the move's evidence, and none of whose cited
+evidence is revoked (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
-- **SC-006:** Given a target with all axes approved, one axis pending, one rejected,
-  or a target not currently at `candidate`, when `adopted` is moved, then only the
-  first case is accepted.
+- **SC-006:** Given a target with an approved SPEC-049 T013 decision of the same
+  scope covering every required stratum, a decision that is pending, rejected, of
+  another scope or candidate, or missing a required stratum, a decision with revoked
+  cited evidence, or a target not currently at `candidate`, when `adopted` is moved,
+  then only the first case is accepted (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 **REQ-007 Rollback is a repoint.** Rollback moves a label to a hash it pointed to
 before, with its own record and reason. History is never deleted. A target whose cited
@@ -121,15 +127,19 @@ divergence when `adopted` differs from the T013 active profile's candidate. Neit
 can write a record.
 
 - **SC-008:** Given a journal and a registry, when the CLI view runs under a write
-  monitor, then it writes nothing, its output lists the three labels and any
-  divergence, and no skill instruction invokes a write.
+  monitor, then with telemetry off it writes nothing, with `--telemetry local` it
+  writes only the user-local telemetry store outside the repository, its output lists
+  the three labels and any divergence, and no skill instruction invokes a write
+  (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 **REQ-009 A label grants nothing.** Moving any label writes only the pointer journal.
 It begins no T013 transaction, activates nothing and changes no host file.
 
 - **SC-009:** Given a move to `adopted`, when it is applied under a filesystem
-  monitor, then only the pointer journal changes and every output has
-  `executionAuthorization` exactly `false`.
+  monitor, then the only effects are the pointer journal, the save's `.lock` file and
+  temporary file, and the owner script's branch, commit, push and pull request, and
+  every output has `executionAuthorization` exactly `false` (amended 2026-11-30,
+  owner, see `evidence/owner-decisions-20261130.md`).
 
 ## Requirements: exclusions and privacy
 
@@ -264,16 +274,10 @@ or no-release record is written. Passing checks are not approval.
 
 - OD-7 Release: which alpha carries the code, if approved. Owner: the founder, who
   decided on 2026-11-24 to decide when the code is finished (T012).
-- T002 owner questions, from the Codex review of 2026-11-30 (owner: the founder;
-  options and recommendations in [the T002 triage](evidence/t002-codex-review.json),
-  section `ownerQuestions`): a merge-time check for two move pull requests from the
-  same base (S85-001); the axes and approvals the `adopted` gate requires from a SPEC-049 T013
-  decision (S85-002); the authoritative corpus reference and how an existing pointer
-  shows that its evidence is stale (S85-004); which hard-regression count the owner
-  types (S85-008); the telemetry boundary of the read view (S85-010); the full effect
-  list of a move, including whether the owner script performs the Git and
-  pull-request operations itself (S85-012); how the script reads the typed count
-  (S85-009).
+- The T002 owner questions OQ-1 to OQ-7 and confirmation OC-1 were answered on
+  2026-11-30 ([the 2026-11-30 owner record](evidence/owner-decisions-20261130.md)). Follow-up outside this spec: SPEC-083 REQ-006 is to
+  write the registered n plus 10 instead of "15 trials" and name the summary field
+  the owner types.
 
 ## Dependencies
 

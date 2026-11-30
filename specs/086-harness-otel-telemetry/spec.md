@@ -6,7 +6,8 @@ the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md) (2026-11
 **Status:** draft, documentation-only. Nothing is implemented, installed, exported or
 published by this specification's first PR. Code waits for owner approval. The T001
 owner review is recorded (2026-11-24, [record](evidence/t001-owner-review.md)); it
-authorizes no code.
+authorizes no code. The owner answered the T002 questions on 2026-11-30 and recorded
+the spec's SC-001 disposition as "amended" ([record](evidence/owner-decisions-20261130.md)).
 
 ## Purpose and scope
 
@@ -82,10 +83,14 @@ attribute of the conventions is emitted in v0.1.
   unknown attributes, when converted, then none appears in the output bytes, each
   drop is counted, and removing the allowlist check makes the test fail.
 
-**REQ-005 Local first, with SPEC-047 consent.** Emission is off by default and needs
-an explicit local mode chosen by the operator. Skills never enable it. Spans go to a
+**REQ-005 Local first, explicit derivation consent.** Emission is off by default and
+needs an explicit local mode chosen by the operator. Under OD-2 that mode, and its
+consent, is the operator running the offline derivation command; no other harness
+command writes spans, including one run with the SPEC-047 `--telemetry local` flag or
+with `OTEL_*` variables set. Skills never enable it. Spans go to a
 private store outside any repository (0700 directory, 0600 files, no links), bounded
-in size, with 30 UTC-day retention and an explicit purge.
+in size, with 30 UTC-day retention and an explicit purge (amended 2026-11-30, owner,
+see `evidence/owner-decisions-20261130.md`).
 
 - **SC-006:** Given default settings, `OTEL_*` variables, a skill invocation and the
   explicit mode, when a harness command runs under each, then spans are written only
@@ -93,13 +98,17 @@ in size, with 30 UTC-day retention and an explicit purge.
   bounds.
 
 **REQ-006 Opt-in OTLP export.** Export is a separate command that reads local span
-files and sends OTLP/HTTP JSON to an endpoint the operator names. It never runs during
-a harness run. A failed export keeps the batch for retry; a re-export does not
-duplicate spans.
+files and sends OTLP/HTTP JSON to an endpoint the operator names, within the loopback
+limit of REQ-014 (OD-5). It never runs during a harness run. A failed export or a
+missing acknowledgement keeps the batch pending for retry; a retry carries the same
+span ids, a batch is never resent after a success response, and a receiver may see a
+duplicate and drop it by id (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 - **SC-007:** Given a loopback test listener, when export runs with and without the
   explicit command, then spans arrive only with it, a refused or unreachable endpoint
-  leaves the batch pending, and a retry delivers each span once.
+  or a withheld acknowledgement leaves the batch pending, a retry carries the same span
+  ids, and no batch is resent after a success response (amended 2026-11-30, owner, see
+  `evidence/owner-decisions-20261130.md`).
 
 **REQ-007 SPEC-047 compatibility.** The store, batch v4, vocabulary and consent stay
 unchanged. The contract documents how SPEC-047 operations and outcomes (for example
@@ -189,8 +198,9 @@ Operational and quality constraints, each with its source:
   (REQ-002).
 - Private and bounded store: 0700 directory, 0600 files, no links, bounded size, 30
   UTC-day retention and explicit purge (REQ-005).
-- Retry without duplicates: a failed export keeps the batch and a re-export delivers
-  each span once (REQ-006).
+- Retry with stable ids: a failed or unacknowledged export keeps the batch pending, a
+  retry carries the same span ids and no batch is resent after a success response; a
+  receiver may deduplicate by id (REQ-006).
 - Noninterference: a span-write fault never changes harness records, output or exit
   codes; overhead is measured and losses are counted (REQ-009). The overhead limit is
   an open question.

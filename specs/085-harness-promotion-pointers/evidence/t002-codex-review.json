@@ -204,7 +204,13 @@
         "(b) No new check: the owner resolves conflicts by rerunning the script, and the risk is recorded in Risks.",
         "(c) A process rule: at most one open move pull request per scope."
       ],
-      "recommendation": "(a). It turns the OD-2 review into a check the merge cannot skip and needs no keys; (b) relies on the owner noticing a silent re-chain; (c) is not enforced."
+      "recommendation": "(a). It turns the OD-2 review into a check the merge cannot skip and needs no keys; (b) relies on the owner noticing a silent re-chain; (c) is not enforced.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Check de CI obligatorio (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-2",
@@ -215,7 +221,13 @@
         "(b) Separate per-axis T007-style approval records (continuity and coordination) cited by hash next to the T013 decision.",
         "(c) The T013 decision alone, with whatever strata it contains."
       ],
-      "recommendation": "(a). It keeps OD-1 (T013 unchanged) and closes the scope, required-strata and revocation gaps; (b) adds a new record kind; (c) admits a continuity-only report, the failure the reviewer describes. (a) and (b) change REQ-006/SC-006 text and assurance.json."
+      "recommendation": "(a). It keeps OD-1 (T013 unchanged) and closes the scope, required-strata and revocation gaps; (b) adds a new record kind; (c) admits a continuity-only report, the failure the reviewer describes. (a) and (b) change REQ-006/SC-006 text and assurance.json.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Una decisión T013 que cubra estratos (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-3",
@@ -225,7 +237,13 @@
         "(a) The script reads the corpus hash from the SPEC-082 corpus record in the reviewed repository, never from the caller; the view shows each pointer's evidence as fresh or stale against the current `adopted` and corpus hashes; nothing moves automatically.",
         "(b) The owner supplies the corpus hash, checked only in pull-request review; the view shows no staleness."
       ],
-      "recommendation": "(a). Otherwise the freshness check depends on a value the mover chooses, and the view presents a historical pointer as current; the view stays read-only."
+      "recommendation": "(a). Otherwise the freshness check depends on a value the mover chooses, and the view presents a historical pointer as current; the view stays read-only.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Hash del repo y cuenta final (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-4",
@@ -236,7 +254,13 @@
         "(b) The count of hard flags at the initial n trials.",
         "(c) Both counts, typed separately."
       ],
-      "recommendation": "(a), with SPEC-083 asked to name the field, say whether hard flags are confirmed, and write n + 10 instead of 15. The confirmation trials exist to remove false flags, and one bound field stops a later summary from changing what was acknowledged."
+      "recommendation": "(a), with SPEC-083 asked to name the field, say whether hard flags are confirmed, and write n + 10 instead of 15. The confirmation trials exist to remove false flags, and one bound field stops a later summary from changing what was acknowledged.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Hash del repo y cuenta final (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-5",
@@ -246,7 +270,13 @@
         "(a) Telemetry off (the default) writes nothing; `--telemetry local` may write only the user-local telemetry store outside the repository, and SC-008 says so.",
         "(b) The pointer view refuses `--telemetry local`."
       ],
-      "recommendation": "(a). It keeps the CLI's existing opt-in convention and writes no pointer data. It needs an SC-008 text change mirrored in assurance.json."
+      "recommendation": "(a). It keeps the CLI's existing opt-in convention and writes no pointer data. It needs an SC-008 text change mirrored in assurance.json.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Aceptar las cinco (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-6",
@@ -256,7 +286,13 @@
         "(a) The script also creates a branch, commits the journal, pushes and opens the pull request; the effect list is the journal, its `.lock` file, the temporary file and those Git and pull-request effects, all checked by the monitor of procedure_009.",
         "(b) The script writes the journal (with its `.lock` file and temporary file) and prints the exact Git and gh commands for the owner; the effect list is those three files."
       ],
-      "recommendation": "(a). OD-3 asks for one owner-run command that prepares the pull request, and the owner prefers automated operations where the owner only decides and merges; the effect list stays explicit. Either answer changes SC-009 ('only the pointer journal changes') and its assurance.json mirror, because the lock and temporary file already fall outside that wording; procedure_009 lists them as a limit until then."
+      "recommendation": "(a). OD-3 asks for one owner-run command that prepares the pull request, and the owner prefers automated operations where the owner only decides and merges; the effect list stays explicit. Either answer changes SC-009 ('only the pointer journal changes') and its assurance.json mirror, because the lock and temporary file already fall outside that wording; procedure_009 lists them as a limit until then.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Hace Git y PR; solo terminal (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-7",
@@ -267,7 +303,13 @@
         "(b) From standard input as well, with the count still typed by the owner; the record and the pull request show the count, and the owner-merged pull request stays the authorization boundary.",
         "(c) Other, for example a one-time code shown with the summary that must be typed back."
       ],
-      "recommendation": "(a). The count exists as a read check that an agent cannot fill in ahead (T001 record), and (b) lets any process pipe it in; refusing headless runs costs nothing because the owner runs the move by design (OD-3). Interaction with OQ-6: under OQ-6 (a) the script still runs in the owner's terminal and the Git and pull-request steps need no further input, so (a) here does not block it; if the owner wants moves started from automation, (b) is needed and the read check becomes weaker."
+      "recommendation": "(a). The count exists as a read check that an agent cannot fill in ahead (T001 record), and (b) lets any process pipe it in; refusing headless runs costs nothing because the owner runs the move by design (OD-3). Interaction with OQ-6: under OQ-6 (a) the script still runs in the owner's terminal and the Git and pull-request steps need no further input, so (a) here does not block it; if the owner wants moves started from automation, (b) is needed and the read check becomes weaker.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Hace Git y PR; solo terminal (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     }
   ],
   "ownerConfirmations": [
@@ -276,7 +318,13 @@
       "finding": "S85-017",
       "item": "Divergence rule of the read view (plan.md, Read path): `adopted` and the candidate hash of the SPEC-049 T013 active decision's profile are compared as two nullable hashes; equal values, including both empty, are aligned; any other pair, including one empty side, is a divergence.",
       "why": "REQ-008 did not define the empty cases; this rule is the reading that reports every mismatch and stays read-only, but it decides what the owner sees as a divergence, so the owner should confirm it.",
-      "recommendation": "Confirm as written."
+      "recommendation": "Confirm as written.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Aceptar las cinco (Recomendado)",
+        "record": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md"
+      }
     }
   ],
   "followUps": [

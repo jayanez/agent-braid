@@ -65,11 +65,46 @@ options, consequences and a recommendation. Each answer quotes the option select
 Spec texts (the open-question sections of SPEC-048, SPEC-050, SPEC-065, SPEC-083 and
 SPEC-086) are synced to these answers at the close of the wave, not by this record.
 
+## Fourth round, same day
+
+Later the same day the owner answered the owner questions and confirmations of the
+SPEC-081, SPEC-085 and SPEC-086 T002 Codex triages, through guided questions with
+options, consequences and a recommendation; every answer was the recommended option.
+Some questions were asked together, so one label answers several rows; "Aceptar las
+cinco (Recomendado)" was one combined question covering SPEC-085 OQ-5 and OC-1 and
+SPEC-086 OQ-4, OQ-5 and the loopback confirmation. Numbering continues after
+decisions 14 to 21 (SPEC-084) above. The spec texts are amended
+in the same change as this round.
+
+| # | Scope | Owner's answer | Recorded effect |
+|---|---|---|---|
+| 22 | SPEC-081 OQ-T002-1 (fallback without MCP) | "Esperar a la captura T004 (Recomendado)" | Wait for T004; only if Pi has no core MCP reader, T005 adds a Pi-only setup scenario before T007. [SPEC-081 record](../../specs/081-pi-thinkrail-host-integration/evidence/owner-decisions-20261130.md). |
+| 23 | SPEC-081 OQ-T002-2 (shared bytes under REQ-011) | "Solo la entrada de hosts.json (Recomendado)" | Pi's added `hosts.json` entry and the digests it changes are an allowed inventory change; the no-permission-layer notice goes only in Pi material and docs. Dated amendment of REQ-011 and SC-008. |
+| 24 | SPEC-081 OQ-T002-3 (ThinkRail in the registry) | "Decidir en la ADR de Pi (Recomendado)" | Decided in the OD-6 Pi surface ADR after T004; "ThinkRail is the Pi host" is tested by default. |
+| 25 | SPEC-081 OQ-T002-4 and OQ-1 (method for REQ-012) | "Método redactado (Recomendado)" | procedure_010 compares `tools/list` names and schemas against the previous release pinned by hash, both contract files by hash, and checks no npm publication without an OD-1 record (denied case as negative control); it joins the exit criteria. OQ-1 closed. |
+| 26 | SPEC-081 OQ-T002-5 (release gate) | "Filas obligatorias (Recomendado)" | T011 freezes mandatory rows bound to the candidate hash; T012 refuses release if one is unobserved. |
+| 27 | SPEC-081 OQ-T002-6 (SC-006 on uninstall) | "Enmendar SC-006 al comportamiento real (Recomendado)" | Dated amendment of SC-006: install and update refuse with `changed_digest`; uninstall keeps the entry and reports it as a residual. |
+| 28 | SPEC-085 OQ-1 (merge boundary) | "Check de CI obligatorio (Recomendado)" | A required CI check: base journal is a prefix, exactly one record appended chained to the base tip, gates re-evaluated on the base. [SPEC-085 record](../../specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md). |
+| 29 | SPEC-085 OQ-2 (approved on every axis) | "Una decisión T013 que cubra estratos (Recomendado)" | One approved SPEC-049 T013 decision in the same-scope registry, matching candidate and scope, covering a required set of strata, with no revoked evidence. REQ-006 and SC-006 amended. |
+| 30 | SPEC-085 OQ-3 (corpus hash) | "Hash del repo y cuenta final (Recomendado)" | The script reads the corpus hash from the SPEC-082 record in the repository; the view marks each pointer's evidence fresh or stale. |
+| 31 | SPEC-085 OQ-4 (typed count) | "Hash del repo y cuenta final (Recomendado)" | The owner types the hard-regression count that stands after confirmation, from one named field bound by the summary hash, initial count alongside. Follow-up outside this change: SPEC-083's "15 trials" to become n + 10. |
+| 32 | SPEC-085 OQ-6 (effect list of a move) | "Hace Git y PR; solo terminal (Recomendado)" | The owner script creates branch, commit, push and pull request, listed and monitored; SC-009 widens to those effects plus the save's lock and temporary file. |
+| 33 | SPEC-085 OQ-7 (reading the count) | "Hace Git y PR; solo terminal (Recomendado)" | The count is read from the controlling terminal; a non-interactive run is refused. |
+| 34 | SPEC-085 OQ-5 (telemetry boundary) | "Aceptar las cinco (Recomendado)" | Telemetry off: the view writes nothing; `--telemetry local`: only the user-local telemetry store. SC-008 amended. |
+| 35 | SPEC-085 OC-1 (divergence rule) | "Aceptar las cinco (Recomendado)" | Confirmed as written: equal hashes aligned, including both empty; any other pair divergent. |
+| 36 | SPEC-086 OQ-2 (delivery guarantee) | "Mismos ids, el receptor deduplica (Recomendado)" | Same ids on every retry, no resend after a success response, pending without an acknowledgement; a receiver may drop a duplicate by id. REQ-006 and SC-007 amended; a listener that withholds the acknowledgement is added. [SPEC-086 record](../../specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md). |
+| 37 | SPEC-086 OQ-1 (audit route) | "Cambio estrecho de esa ruta (Recomendado)" | A narrow change to the `telemetry audit-logs` route only: read-only read, structured refusal, `executionAuthorization: false` everywhere. |
+| 38 | SPEC-086 OQ-3 (unbound attempts) | "Hueco marcado, sin sustituto (Recomendado)" | A flagged conformance gap with no substitute, as OD-3 reads; H1 over bound records only. |
+| 39 | SPEC-086 OQ-6 (REQ-005 and REQ-006 texts) | "Enmendar ambos (Recomendado)" | Dated amendment of REQ-005 (retitled: the explicit derivation command is its consent, per OD-2) and REQ-006 (refers to REQ-014's loopback limit), with the `assurance.json` mirror. |
+| 40 | SPEC-086 OQ-4 (AT-2026-004) | "Aceptar las cinco (Recomendado)" | At T015, amend AT-2026-004's capability delta from ingest to egress, keeping OD-7. |
+| 41 | SPEC-086 OQ-5 (SC-001 disposition) | "Aceptar las cinco (Recomendado)" | SC-001 disposition recorded as "amended" with these answers. |
+| 42 | SPEC-086 loopback confirmation | "Aceptar las cinco (Recomendado)" | Export only to the literal addresses `127.0.0.1` or `[::1]`; `localhost`, other names, IPv4-mapped addresses, name resolution and proxies refused. |
+
 ## Limits that stay in force
 
 - Every real model or host run, every subscription-quota or laboratory step, every Codex
   run, and every freeze, seal, acceptance or release still needs the owner's own yes at
-  that step. Decisions 5 to 21 do not grant any of them.
+  that step. Decisions 5 to 42 do not grant any of them.
 - Decisions 7 and 8 do not authorize any job, session or re-qualification run; each still
   needs the owner's yes at that step.
 - Local validation stays as decided on 2026-11-07 (decision 8): merges are serialized, at
@@ -82,7 +117,7 @@ SPEC-086) are synced to these answers at the close of the wave, not by this reco
 
 ## Not decided here
 
-- SPEC-081 OD-6, OD-7 and OQ-1.
+- SPEC-081 OD-6 (which also decides ThinkRail's host identity) and OD-7.
 - HAR.1 acceptance; SPEC-048 OQ-1 to OQ-5 and its acceptance; SPEC-050 OQ-4 and its other open questions.
 - The `private-holdout` question of SPEC-082 (waits for the SPEC-082 track's T003
   report).

@@ -25,7 +25,8 @@ keeps `executionAuthorization` false.
   confirmed and fixed in this spec's documents, 2 confirmed and partly fixed (S81-003,
   S81-015), 1 confirmed with no change (S81-022), 6 confirmed and waiting for an
   owner decision (S81-008, S81-011, S81-014, S81-018, S81-019, S81-020;
-  `ownerQuestions` in the record), 0 rejected.
+  `ownerQuestions` in the record), 0 rejected. The owner answered all six and OQ-1
+  on 2026-11-30 with the recommended options (`evidence/owner-decisions-20261130.md`).
 
 ## Phase P1 — observation
 
@@ -73,7 +74,7 @@ keeps `executionAuthorization` false.
   until SPEC-080 T005 packages `harness`), not the skill sources present.
   Dependencies: T005, OD-1, OD-2, OD-4. Target files:
   `scripts/build_native_plugin.py`, plugin build tests. Verification:
-  procedure_004, procedure_010 (method not yet defined), then `quick`. Planned evidence: `evidence/t006.json`; obtained: none.
+  procedure_004, procedure_010, then `quick`. Planned evidence: `evidence/t006.json`; obtained: none.
 - [ ] T007 (REQ-004 / SC-005 REQ-010 / SC-011): Register the unchanged `agent-braid` server in Pi's `mcp.json` through the bundled launcher, or implement the OD-3 fallback.
   Explicit `workspaceId`, `reconnect-required` kept; differential test against the
   Codex and Claude results. Registration uses the bundled launcher's
@@ -84,9 +85,12 @@ keeps `executionAuthorization` false.
   Verification: procedure_005, procedure_008 (route-boundary behaviour). Planned
   evidence: `evidence/t007.json`; obtained: none.
 - [ ] T008 (REQ-005 / SC-006 REQ-009 / SC-010): Add the `pi` installer profile and Pi to the host lists; add Pi to the harness host registry as unqualified, offline only.
-  Receipt-owned edits only; a modified owned entry refuses with a stable code
-  (SC-006 as written; its per-operation reading is owner question OQ-T002-6 of the
-  T002 triage). OpenCode is already in the registry (SPEC-080 T006); Pi enters as T005
+  Receipt-owned edits only; install and update refuse a modified owned entry with
+  `changed_digest`, uninstall keeps it and reports it as a residual (SC-006 as
+  amended 2026-11-30). The registry refuses native sessions identified as Pi or as
+  ThinkRail before any launcher call (default until the OD-6 ADR decides ThinkRail's
+  host identity). Pi's `hosts.json` entry and the digests it changes are the only
+  shared-byte change (REQ-011 as amended). OpenCode is already in the registry (SPEC-080 T006); Pi enters as T005
   specifies, keeping the Claude and Codex gate set and existing `v0.2` profile reads.
   The exact host lists in `tooling_install.py` (asset metadata check) and
   `scripts/reproduce_native_plugin.py` (provenance hosts) move with `hosts.json`.
@@ -107,7 +111,10 @@ keeps `executionAuthorization` false.
   `agent_braid/plugin_cli.py`, `tests/test_plugin_pi.py`. Verification:
   procedure_007, then `quick`. Planned evidence: `evidence/t009.json`; obtained: none.
 - [ ] T010 (REQ-007 / SC-008 REQ-010 / SC-011): State in setup and docs that Pi has no permission layer and that Agent Braid adds no execution authority; check that no packaged text issues a grant.
-  Dependencies: T006, T007. Target files: setup skill text,
+  The limit goes only in Pi-only material (the Pi package's own files, the Pi section
+  of `docs/tooling/INSTALL.md`) and `docs/tooling/NATIVE_PLUGINS.md`; the shared
+  setup skill stays unchanged (SC-008 as amended 2026-11-30).
+  Dependencies: T006, T007. Target files: Pi package files,
   `docs/tooling/NATIVE_PLUGINS.md`, `docs/tooling/INSTALL.md`,
   `docs/tooling/HOSTS.md`, plugin tests. Verification: procedure_008. Planned
   evidence: `evidence/t010.json`; obtained: none.
@@ -116,10 +123,15 @@ keeps `executionAuthorization` false.
 
 - [ ] T011 (REQ-008 / SC-009): Run the native observation runbook on the built candidate in disposable Pi and ThinkRail profiles.
   Each row observed, contradicted or `unobserved`; a contradiction blocks release.
+  Before the run, T011 freezes, bound to the candidate artifact hash, the mandatory
+  rows (Pi package install and skill load, ThinkRail package install and skill
+  import, and the MCP or fallback route selected by OD-3) and the conditional rows.
   Dependencies: T006 to T010. Target files: `t011-runbook.md`,
   `evidence/native-observation.json`. Verification: procedure_009. Planned
   evidence: `evidence/native-observation.json`; obtained: none.
 - [ ] T012 (REQ-008 / SC-009): Record the owner release decision for the first alpha after alpha.10 that carries Pi (OD-7), or a no-go.
+  Refuses release when a mandatory row is unobserved or any row is contradicted; the
+  owner decision cites the same candidate hash as T011.
   Dependencies: T011, green CI on the release candidate. Target files:
   `release-acceptance.md`. Verification: procedure_009. Planned evidence:
   `evidence/release.json`; obtained: none.

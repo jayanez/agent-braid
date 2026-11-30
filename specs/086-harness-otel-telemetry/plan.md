@@ -18,9 +18,14 @@
   `service.name = agent-braid` and `service.version`, and nothing else from the host.
   Trace and span ids are derived from record hashes, so a repeat conversion of the same
   source bytes under the same mapping version, pin and serializer metadata gives the
-  same bytes, and a re-export carries the same ids. Re-export behavior on a lost
-  acknowledgement (duplicate or deduplicated delivery) is pending owner question OQ-2
-  of T002. Whether a re-derivation under a new
+  same bytes, and a re-export carries the same ids. On a lost acknowledgement the
+  batch stays pending and the retry carries the same ids; a batch is never resent after
+  a success response, and a receiver may see a duplicate and drop it by id (REQ-006 as
+  amended 2026-11-30, OQ-2). For an attempt that no SPEC-049 registration or
+  evaluation binds, `gen_ai.agent.version` and `gen_ai.agent.id` get a flagged
+  conformance gap and no substitute value, as OD-3 reads; H1 identity retention is
+  reported over bound records, with the unbound count beside it (OQ-3). Whether a
+  re-derivation under a new
   pin keeps or changes the ids, and how a receiver sees the old and new representation,
   is fixed in the mapping contract (T005) and tested (T010).
 - **Closed values.** The allowlist controls values as well as keys: span names, resource
@@ -35,7 +40,7 @@
   pending batch kept on failure. `OTEL_*` variables are ignored. Loopback means a
   literal `127.0.0.1` or `[::1]` host (REQ-014); host names (including `localhost`)
   and IPv4-mapped IPv6 addresses are refused without name resolution, and no proxy
-  is used. This literal reading awaits owner confirmation (T002 record).
+  is used. The owner confirmed this literal reading on 2026-11-30.
 - **SPEC-047 mapping.** A table in the mapping contract maps store operations and
   outcomes to span attributes and daily cells to metric semantics (`calls` to a
   counter, `duration` bins to explicit-bucket histogram bounds). The store and batch
@@ -51,14 +56,16 @@
   Under OD-2 the explicit mode of REQ-005 is the operator running the offline
   derivation command of the `trace` group; no other harness command writes spans,
   including one run with the SPEC-047 `--telemetry local` flag or with `OTEL_*`
-  variables set. Whether REQ-005 itself is amended to say so is owner question OQ-6
-  of T002.
+  variables set. REQ-005 says so as amended 2026-11-30 (OQ-6).
 - **Audit.** `telemetry_audit.py` and the plugin `telemetry-audit` skill gain a
   read-only span section that reads bounded summary metadata (file counts per UTC
   day, drop counts, export state) from the private span store. The current
   `telemetry audit-logs` route calls `Store().report()`, which on an existing store
-  takes a lock and commits the SPEC-047 retention deletes; whether that route may
-  change is an open owner question of T002 (finding S86-005).
+  takes a lock and commits the SPEC-047 retention deletes. The owner allowed on
+  2026-11-30 (OQ-1) a narrow change to that route only: a read-only aggregate read
+  without the retention pass, a structured refusal, and `executionAuthorization: false`
+  on every audit result. The SPEC-047 store, batch v4, vocabulary and consent stay
+  unchanged (REQ-007).
 
 ## Constitutional check
 
@@ -84,8 +91,9 @@ consent decision (OD-1, OD-7).
   `agent_braid/cli.py` (dispatch of the `trace` group outside the SPEC-047 wrapper),
   `agent_braid/telemetry_audit.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`.
+- Changed only in its `telemetry audit-logs` route (owner answer OQ-1, 2026-11-30):
+  `agent_braid/tooling_telemetry_cli.py`.
 - Unchanged by rule: `agent_braid/tooling_telemetry.py`,
-  `agent_braid/tooling_telemetry_cli.py`,
   `specs/047-local-technical-telemetry/data-contract.md`, and the SPEC-065 frozen
   harness files.
 - Tests: `tests/test_harness_otel.py`, `tests/test_harness_otel_store.py`,

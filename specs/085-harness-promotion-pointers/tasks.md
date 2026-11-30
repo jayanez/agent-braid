@@ -23,7 +23,10 @@ records the owner decisions. `executionAuthorization` is false throughout.
   plan and the spec's purpose and open questions; 10 confirmed, of which 7 wait for an
   owner decision (`ownerQuestions` OQ-1 to OQ-7, partly fixed where no decision was
   needed), 2 are info and 1 sits in the T001 record; none rejected; one rule awaits
-  owner confirmation (`ownerConfirmations` OC-1); no REQ or SC text changed.
+  owner confirmation (`ownerConfirmations` OC-1); no REQ or SC text changed. The
+  owner answered OQ-1 to OQ-7 and confirmed OC-1 on 2026-11-30 with the recommended
+  options (`evidence/owner-decisions-20261130.md`), which amended REQ-006, SC-006,
+  SC-008 and SC-009.
   Independent model review, not human review.
 
 ## Phase P1 — format and module (unpublished)
@@ -40,6 +43,9 @@ records the owner decisions. `executionAuthorization` is false throughout.
   `evidence/t004-module.json`; obtained: none.
 - [ ] T005 (REQ-005 / SC-005 REQ-006 / SC-006): Implement the evidence gates for `candidate` and `adopted` against SPEC-083 verdicts and T013 decisions.
   Dependencies: T004; SPEC-083 verdict format approved; T001 (OD-5).
+  The `adopted` gate follows REQ-006 as amended 2026-11-30 (same-scope decision,
+  required strata, no revoked evidence); the corpus hash is read from the SPEC-082
+  corpus record in the repository, never from the caller.
   Target files: `agent_braid/harness_pointers.py`, `tests/test_harness_pointers.py`.
   Verification: procedure_005 and procedure_006, then `quick`. Planned evidence:
   `evidence/t005-gates.json`; obtained: none.
@@ -56,14 +62,23 @@ records the owner decisions. `executionAuthorization` is false throughout.
 ## Phase P2 — surfaces
 
 - [ ] T008 (REQ-008 / SC-008): Extend `harness registry-status` with a read-only pointer view and divergence report.
+  The view marks each pointer's evidence fresh or stale against the current `adopted`
+  and corpus hashes; the divergence rule is as confirmed (OC-1); with `--telemetry
+  local` it writes only the user-local telemetry store (SC-008 as amended).
   Dependencies: T004. Target files: `agent_braid/harness_cli.py`,
   `tests/test_harness_cli.py`. Verification: procedure_008, then `quick`.
   Planned evidence: `evidence/t008-cli-view.json`; obtained: none.
 - [ ] T009 (REQ-003 / SC-003 REQ-005 / SC-005 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012 REQ-014 / SC-014 REQ-015 / SC-015): Add the owner-run move script outside the plugin launch (OD-3 (a)) or record the OD-3 alternative.
-  Dependencies: T005 T006 T008; T001 (OD-2, OD-3). Target files:
-  `scripts/har_pointer_move.py`, `tests/test_har_pointer_move.py`.
-  Verification: procedure_003 (output before the first write), procedure_005 (acknowledgement
-  prompt) and procedure_009. Planned evidence: `evidence/t009-script.json`;
+  Dependencies: T005 T006 T008; T001 (OD-2, OD-3). The script creates the branch,
+  commits the journal, pushes and opens the pull request; it reads the typed count
+  (the count standing after the SPEC-083 confirmation trials, initial count shown
+  alongside) only from the controlling terminal and refuses a non-interactive run.
+  It also adds the required CI check that the base journal is a prefix of the head
+  journal, exactly one record is appended chained to the base tip, and the gates are
+  re-evaluated against the base. Target files:
+  `scripts/har_pointer_move.py`, `tests/test_har_pointer_move.py`, the CI check.
+  Verification: procedure_003 (output before the first write), procedure_004 (merge
+  boundary check), procedure_005 (acknowledgement prompt) and procedure_009. Planned evidence: `evidence/t009-script.json`;
   obtained: none.
 - [ ] T010 (REQ-008 / SC-008 REQ-013 / SC-013): Add the pointer view to the SPEC-080 `harness` skill text; no write instruction.
   Dependencies: T008; SPEC-080 approved. Target files:
