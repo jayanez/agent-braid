@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HOSTS_JSON = ROOT / "integrations" / "agent-braid" / "hosts.json"
 BASELINE = ROOT / "specs" / "087-host-registry" / "evidence" / "t002-baseline.json"
 
-# Feature-owned tables (REQ-009): table -> (capability, whether its key order is observable).
+# Feature-owned tables (REQ-009): table -> (reader, capability, whether its key order is observable).
 TABLES = {
     "tooling_install._PROFILES": (lambda: tooling_install._PROFILES, "plugin-assets", True),
     "harness_components.HOST_SUPPORT": (lambda: harness_components.HOST_SUPPORT, "harness-inventory", True),
@@ -33,7 +33,9 @@ def table_problems(tables=TABLES):
     problems = []
     for name, (read, capability, ordered) in tables.items():
         keys, expected = tuple(read()), host_registry.stored(capability)
-        if (keys if ordered else set(keys)) != (expected if ordered else set(expected)):
+        if not ordered:
+            keys, expected = set(keys), set(expected)
+        if keys != expected:
             problems.append(name)
     return problems
 
@@ -53,20 +55,31 @@ class ReplacedSitesTest(unittest.TestCase):
         self.assertEqual(harness_components.HOSTS, ("claude", "codex", "opencode"))
         self.assertEqual(view_cli.HOSTS, ("claude", "codex"))
         self.assertEqual(harness_hosts.GATED_HOSTS, host_registry.stored("harness-gated"))
-        self.assertEqual(harness_components.HOSTS, host_registry.stored("harness-inventory"))
-        self.assertEqual(view_cli.HOSTS, host_registry.stored("viewer-hosts"))
+
+    def test_replaced_sites_read_the_registry(self):
+        # Procedure_002: each replaced site's source obtains its hosts from the registry, not a literal.
+        for path, needle in (("agent_braid/plugin_cli.py", "choices=host_registry.stored('plugin-assets')"),
+                             ("agent_braid/tooling_cli.py", 'choices=host_registry.stored("plugin-assets")'),
+                             ("agent_braid/tooling_install.py", 'list(host_registry.stored("plugin-assets"))'),
+                             ("scripts/reproduce_native_plugin.py", "list(stored('plugin-assets'))"),
+                             ("agent_braid/harness_components.py", 'HOSTS = host_registry.stored("harness-inventory")'),
+                             ("agent_braid/harness_components.py", 'GATED_HOSTS = host_registry.stored("harness-gated")'),
+                             ("agent_braid/view_cli.py", 'HOSTS = host_registry.stored("viewer-hosts")')):
+            with self.subTest(path=path, needle=needle):
+                self.assertIn(needle, (ROOT / path).read_text(encoding="utf-8"))
 
     def test_gate_set_excludes_opencode(self):
         # REQ-013: the gate query is claude-code and codex; opencode stays inventory only.
         self.assertNotIn("opencode", harness_hosts.GATED_HOSTS)
         self.assertIn("opencode", harness_components.HOSTS)
-        self.assertEqual(set(harness_components.GATED_HOST_SUPPORT), set(harness_hosts.GATED_HOSTS))
 
     def test_viewer_labels_are_viewer_vocabulary(self):
         # REQ-015: braid and other frame the viewer hosts and are not registry hosts.
         self.assertEqual(view_loom.HOSTS, ("braid", *host_registry.stored("viewer-hosts"), "other"))
         for label in ("braid", "other"):
             self.assertIsNone(host_registry.normalize(label))
+            for surface in host_registry.SURFACES:
+                self.assertIsNone(host_registry.from_spelling(surface, label))
 
 
 class FeatureTablesTest(unittest.TestCase):

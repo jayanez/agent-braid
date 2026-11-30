@@ -77,8 +77,8 @@ INVENTORY_FORMAT = "braid-harness-inventory/v0.1"
 STATES = ("implemented", "qualified", "enabled", "blocked", "excluded")
 CLASSES = ("C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8")
 EFFECTS = ("E0", "E1", "E2", "E3", "E4", "E5")
-HOSTS = host_registry.stored("harness-inventory")  # inventory ("claude", "codex", "opencode"); gates use GATED_HOSTS
-GATED_HOSTS = host_registry.stored("harness-gated")  # native qualification gate set ("claude", "codex"; OD-4)
+HOSTS = host_registry.stored("harness-inventory")  # inventory; gates use GATED_HOSTS
+GATED_HOSTS = host_registry.stored("harness-gated")  # native qualification gate set (OD-4)
 OPS = ("add", "inherit", "override", "delete")
 ROUTES = ("offline", "subscription")
 # Registry conventions (not observed host schemas): inert text under one root per class.

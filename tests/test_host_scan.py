@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts import host_scan
 
@@ -93,12 +94,13 @@ class ScanSourceTest(unittest.TestCase):
 class ClassifyTest(unittest.TestCase):
     # Plan sites T006 replaced with registry queries. Site 5 (held), 21 (SPEC-080 mutation control reads its
     # literal; pinned by tests/test_host_registry_sites.py), 26 and the T005 sites remain literal.
-    REPLACED = [2, 3, 4, 6, 22, 22, 25]
+    REPLACED = [(2, "tuple"), (3, "tuple"), (4, "list"), (6, "list"), (22, "tuple"), (22, "tuple"), (25, "tuple")]
+    # Site 22 has two replaced collections (HOSTS and GATED_HOSTS); site 4 keeps its _PROFILES dict.
 
     def test_tree_matches_the_plan(self):
         result = host_scan.classify(tree())
         self.assertEqual(result["unclassified"], [])
-        self.assertEqual([site.site for site in result["missing"]], self.REPLACED)
+        self.assertEqual([(site.site, site.kind) for site in result["missing"]], self.REPLACED)
         self.assertEqual(len(result["sites"]), 34 - len(self.REPLACED))
         self.assertEqual(len(result["exceptions"]), 34)  # 29 + 5 in scripts/spec080_heldout_runs.py
         self.assertIn(5, {site.site for _, site in result["sites"]})  # deferred: scripts/build_native_plugin.py
@@ -288,6 +290,12 @@ class CompareTest(unittest.TestCase):
         after["sites"] = [row for row in after["sites"] if row["site"] != 3]
         self.assertEqual(host_scan.compare(record(), after)["differences"], ["sites"])
 
+    def test_sites_replaced_only_in_the_earlier_record_are_reported(self):
+        before = record()
+        before["sites"] = [row for row in before["sites"] if row["site"] != 25]
+        before["replacedSites"] = ["25"]
+        self.assertEqual(host_scan.compare(before, record())["differences"], ["sites"])
+
     def test_missing_fixture_and_record_sections_are_reported(self):
         after = record()
         after["fixtures"] = [row for row in after["fixtures"] if row["id"] != "view-env-bogus"]
@@ -297,6 +305,43 @@ class CompareTest(unittest.TestCase):
         after["environment"]["python"] = "3.99.0"
         self.assertEqual(host_scan.compare(record(), after)["differences"], [
             "environment", "sites", "surfaces", "hostsJson", "fixture view-env-bogus: present in one record only"])
+
+
+class BaselineAfterModeTest(unittest.TestCase):
+    """The ``--replaced`` checks of ``baseline``, on the recorded tree with one or more sites removed."""
+
+    def _baseline(self, drop, replaced):
+        collections = [item for item in baseline_tree()
+                       if not any((item.path, item.kind) == pair for pair in drop)]
+        with mock.patch.object(host_scan, "_dirty", return_value=False), \
+                mock.patch.object(host_scan, "scan", return_value=collections), \
+                mock.patch.object(host_scan, "scan_outside", return_value=[]), \
+                mock.patch.object(host_scan, "run_fixtures", return_value=[]), \
+                mock.patch.object(host_scan, "_git", return_value="0" * 40):
+            return host_scan.baseline(ROOT, Path("/nonexistent"), frozenset(replaced))
+
+    VIEW = ("agent_braid/view_cli.py", "tuple")
+    PROFILES_LIST = ("agent_braid/tooling_install.py", "list")
+
+    def test_named_replacements_are_recorded(self):
+        value = self._baseline([self.VIEW, self.PROFILES_LIST], ["25", "4:list"])
+        self.assertEqual(value["replacedSites"], ["25", "4:list"])
+        self.assertNotIn(25, {row["site"] for row in value["sites"]})
+
+    def test_a_missing_site_not_named_fails(self):
+        with self.assertRaisesRegex(host_scan.ScanError, "plan sites not found: site 25"):
+            self._baseline([self.VIEW], [])
+
+    def test_a_token_naming_a_literal_collection_fails(self):
+        # "4" also names the _PROFILES dict, which is still literal; "26" names a site that is still literal.
+        for token in ("4", "26", "4:dict", "4:set", "99"):
+            with self.subTest(token=token), self.assertRaisesRegex(host_scan.ScanError, "still literal or unknown"):
+                self._baseline([self.PROFILES_LIST], ["4:list", token] if token != "4" else [token])
+
+    def test_a_malformed_token_fails(self):
+        for token in ("x", "2:", " 2", "2:lsit", "0"):
+            with self.subTest(token=token), self.assertRaisesRegex(host_scan.ScanError, "not N or N:kind"):
+                self._baseline([self.VIEW], ["25", token])
 
 
 class CommandLineTest(unittest.TestCase):

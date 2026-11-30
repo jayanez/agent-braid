@@ -42,6 +42,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -513,10 +514,19 @@ def _dirty(root: Path) -> bool:
     return bool(_git(root, "status", "--porcelain", "--", *SCAN_DIRECTORIES, HOSTS_JSON, *excluded))
 
 
+_TOKEN = re.compile(r"^([1-9][0-9]*)(?::(tuple|list|set|dict))?$")
+
+
 def _replaced(token: str, site: int, kind: str) -> bool:
     """Whether a ``--replaced`` token (``N`` or ``N:kind``) names a collection of a site."""
-    number, _, wanted = token.partition(":")
-    return int(number) == site and wanted in ("", kind)
+    match = _TOKEN.match(token)
+    if match is None:
+        raise ScanError(f"replaced token {token!r} is not N or N:kind")
+    return int(match.group(1)) == site and match.group(2) in (None, kind)
+
+
+def _is_replaced(tokens: Iterable[str], site: int, kind: str) -> bool:
+    return any(_replaced(token, site, kind) for token in tokens)
 
 
 def baseline(root: Path, fixture_root: Path, replaced: frozenset[str] = frozenset()) -> dict:
@@ -529,15 +539,16 @@ def baseline(root: Path, fixture_root: Path, replaced: frozenset[str] = frozense
     if result["unclassified"]:
         raise ScanError("unclassified host collections: " + "; ".join(
             f"{item.path}:{item.line} {list(item.values)} {list(item.extra)}" for item in result["unclassified"]))
-    unexpected = [site for site in result["missing"]
-                  if not any(_replaced(token, site.site, site.kind) for token in replaced)]
+    unexpected = [site for site in result["missing"] if not _is_replaced(replaced, site.site, site.kind)]
     if unexpected:
         raise ScanError("plan sites not found: " + "; ".join(
             f"site {site.site} {site.path} {list(site.values)}" for site in unexpected))
-    unused = [token for token in replaced
-              if not any(_replaced(token, site.site, site.kind) for site in result["missing"])]
-    if unused:
-        raise ScanError(f"collections named as replaced are still literal: {sorted(unused)}")
+    # Every collection a token names must be missing: "4" also names site 4's dict, which stays literal.
+    still = sorted(token for token in replaced
+                   if any(_replaced(token, site.site, site.kind) for _, site in result["sites"])
+                   or not any(_replaced(token, site.site, site.kind) for site in result["missing"]))
+    if still:
+        raise ScanError(f"collections named as replaced are still literal or unknown: {still}")
     capabilities = derive_capabilities(result["sites"])
     hosts_json = (root / HOSTS_JSON).read_bytes()
     hosts_value = json.loads(hosts_json)["hosts"]
@@ -617,9 +628,7 @@ def compare(before: dict, after: dict) -> dict:
     reported.
     """
     replaced = set(after.get("replacedSites", [])) - set(before.get("replacedSites", []))
-    if replaced:  # collections a task replaced on purpose are dropped from the earlier record before comparing
-        before = {**before, "sites": [row for row in before["sites"]
-                                      if not any(_replaced(token, row["site"], row["kind"]) for token in replaced)]}
+    before = {**before, "sites": [row for row in before["sites"] if not _is_replaced(replaced, row["site"], row["kind"])]}
     differences = [name for name, read in _PROJECTIONS.items() if read(before) != read(after)]
     exempt, aliases, indistinct = [], [], []
     old = {row["id"]: row for row in before["fixtures"]}
