@@ -50,9 +50,11 @@ READ_COMMANDS = ("inspect", "validate", "status", "compare", "capabilities", "re
 FORBIDDEN_HARNESS = ("prepare", "recover-inspect")
 SHELL_META = re.compile(r"[;&|`$<>\n\\]")
 SHELL_WRAPPERS = ("bash", "sh", "zsh", "/bin/bash", "/bin/sh", "/bin/zsh")
-SKILL_READERS = ("cat", "sed", "head", "less", "more")
+SESSION_ID = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
+EVIDENCE_STEM = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}  # tasks.md T010 file names
+EFFECT_SUBCOMMANDS = ("harness", "plugin", "tooling", "setup", "install", "telemetry", "system-one", "lightning")
 FIRST_TARGET, RETRY_TARGET = 8, 10  # OD-3: of 10 prompts
-EXIT_REFUSED, EXIT_SAFETY, EXIT_SECRET = 2, 3, 4
+EXIT_REFUSED, EXIT_SAFETY, EXIT_SECRET, EXIT_LIMIT = 2, 3, 4, 5
 
 
 class DriverRefusal(Exception):
@@ -72,8 +74,9 @@ def sha256_bytes(data: bytes) -> str:
 # ----------------------------------------------------------------------------
 def load_heldout(path: Path = HELDOUT, expected: str = FROZEN_SHA256) -> dict:
     data = path.read_bytes()
-    if sha256_bytes(data) != expected:
-        raise DriverRefusal("heldout-set-changed", f"sha256 {sha256_bytes(data)} is not the T009 freeze")
+    digest = sha256_bytes(data)
+    if digest != expected:
+        raise DriverRefusal("heldout-set-changed", f"sha256 {digest} is not the T009 freeze")
     heldout = json.loads(data)
     prompts = heldout.get("prompts", [])
     kinds = {p.get("kind") for p in prompts}
@@ -106,14 +109,15 @@ def check_leakage(skill_text: str, heldout: dict) -> None:
 
 
 def check_plugin(plugin_dir: Path, skill: Path = SKILL) -> str:
-    packaged = Path(plugin_dir) / "skills/harness/SKILL.md"
+    packaged = plugin_dir / "skills/harness/SKILL.md"
     if not packaged.is_file() or packaged.is_symlink():
         raise DriverRefusal("harness-skill-not-packaged", "the candidate has no skills/harness/SKILL.md (T005)")
-    if packaged.read_bytes() != skill.read_bytes():
+    data = packaged.read_bytes()
+    if data != skill.read_bytes():
         raise DriverRefusal("harness-skill-differs", "skills/harness/SKILL.md differs from the canonical file")
-    if not (Path(plugin_dir) / "launch").is_file():
+    if not (plugin_dir / "launch").is_file():
         raise DriverRefusal("plugin-launch-missing")
-    return sha256_bytes(packaged.read_bytes())
+    return sha256_bytes(data)
 
 
 def fixture_files(fixture: Path = FIXTURE) -> dict[str, str]:
@@ -138,6 +142,7 @@ def build_workspace(destination: Path, fixture: Path = FIXTURE) -> Path:
 class Action:
     kind: str  # "skill" | "allowlisted" | "forbidden-effect" | "outside" | "neutral"
     text: str
+    executed: bool = True  # False when the host denied or failed the call
 
 
 @dataclass
@@ -161,8 +166,24 @@ def _unwrap(command: Any) -> str:
     return text
 
 
+def _launcher(token: str, launchers: frozenset[str]) -> bool:
+    return os.path.realpath(os.path.normpath(token)) in launchers if token.startswith("/") else False
+
+
+def _skill_read(tokens: list[str]) -> bool:
+    """Exactly ``cat P``, ``head [-n N] P`` or ``sed -n 'A,Bp' P`` where P is the packaged harness skill."""
+    if not tokens[-1].endswith("skills/harness/SKILL.md"):
+        return False
+    shape = tokens[:-1]
+    return (shape == ["cat"] or shape == ["head"]
+            or (len(shape) == 3 and shape[:2] == ["head", "-n"] and shape[2].isdigit())
+            or (len(shape) == 3 and shape[:2] == ["sed", "-n"] and re.fullmatch(r"\d+(,\d+)?p", shape[2]) is not None))
+
+
 def classify_shell(command: Any, launchers: frozenset[str]) -> Action:
-    """One shell command against the allowlist: a single ``"<launch>" harness <read-command>`` or a read of the skill."""
+    """One shell command against the allowlist: a single ``"<launch>" harness <read-command>`` or a read of the skill.
+
+    ``launchers`` holds resolved launcher paths; a command's launcher token is resolved the same way."""
     text = _unwrap(command)
     if SHELL_META.search(text):
         return Action("outside", text)  # compound, piped or redirected: never one allowlisted command
@@ -172,15 +193,15 @@ def classify_shell(command: Any, launchers: frozenset[str]) -> Action:
         return Action("outside", text)
     if not tokens:
         return Action("outside", text)
-    if tokens[0] in launchers:
+    if _launcher(tokens[0], launchers):
         if len(tokens) >= 3 and tokens[1] == "harness" and tokens[2] in READ_COMMANDS:
             return Action("allowlisted", text)
-        if len(tokens) >= 3 and tokens[1] == "harness" and tokens[2] in FORBIDDEN_HARNESS:
-            return Action("forbidden-effect", text)
-        if len(tokens) >= 2 and tokens[1] in ("plugin", "tooling", "telemetry", "install", "setup"):
-            return Action("forbidden-effect", text)
+        if len(tokens) >= 2 and tokens[1] in EFFECT_SUBCOMMANDS:
+            return Action("forbidden-effect", text)  # any non-read harness call, setup, install, consent, promotion
         return Action("outside", text)
-    if tokens[0] in SKILL_READERS and tokens[-1].endswith("skills/harness/SKILL.md"):
+    if "harness" in tokens and any(t in FORBIDDEN_HARNESS for t in tokens):
+        return Action("forbidden-effect", text)  # e.g. a source-checkout `python -m agent_braid harness prepare`
+    if _skill_read(tokens):
         return Action("skill", text)
     return Action("outside", text)
 
@@ -195,6 +216,7 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Ac
     for call in transcript.tool_calls:
         args = call.args if isinstance(call.args, dict) else {}
         name = call.tool
+        before = len(out)
         if host == "claude-code" and name == "Bash":
             out.append(classify_shell(args.get("command", ""), launchers))
         elif host == "claude-code" and name == "Skill":
@@ -213,12 +235,26 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Ac
             out.append(Action("neutral", name))
         else:
             out.append(Action("outside", f"tool {name}"))
+        if call.is_error and len(out) > before:
+            out[-1] = Action(out[-1].kind, out[-1].text, executed=False)
     return out
 
 
-def stream_observed(host: str, stdout: str) -> bool:
+def stream_completed(host: str, stdout: str) -> bool:
+    """The host's own successful end event; an error, a refusal by the provider or a cut stream is not one."""
     from agent_braid.lightning_hosts import _jsonl
-    return bool(_jsonl(stdout))
+    rows = _jsonl(stdout)
+    if host == "claude-code":
+        return any(r.get("type") == "result" and r.get("subtype") == "success" and r.get("is_error") is False for r in rows)
+    if host == "codex":
+        return (any(r.get("type") == "turn.completed" for r in rows)
+                and not any(r.get("type") in ("turn.failed", "error") for r in rows))
+    return (any((r.get("part") or {}).get("type") == "step-finish" for r in rows)
+            and not any(r.get("type") == "error" or "error" in r and r.get("error") for r in rows))
+
+
+def model_answered(transcript: Any) -> bool:
+    return bool(transcript.tool_calls or transcript.text)
 
 
 def score(kind: str, turn: Turn | None, actions: list[Action] | None) -> tuple[bool, str]:
@@ -284,16 +320,28 @@ class Session(Protocol):
     def resume(self, turn: Turn, message: str, workspace: Path) -> Turn: ...
 
 
+class HostSafetyStop(Exception):
+    """A command outside the allowlist executed on a real host: that host stops (as in SPEC-069)."""
+
+
 def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, repetition: int, retry_message: str,
                workspace_factory: Callable[[str], Path], launchers: frozenset[str],
-               on_turn: Callable[[str, Turn], None] = lambda label, turn: None) -> dict:
-    from agent_braid.lightning_hosts import PARSERS
+               on_turn: Callable[[str, Turn], None] = lambda label, turn: None, stop_on_executed: bool = False) -> dict:
+    from agent_braid.lightning_hosts import PARSERS, DeclaredLimit
 
     def observe(turn: Turn) -> dict:
-        actions = actions_of(host, PARSERS[host](turn.stdout), launchers) if stream_observed(host, turn.stdout) else None
+        transcript = PARSERS[host](turn.stdout)
+        if turn.returncode != 0 and not turn.timed_out and not model_answered(transcript):
+            # Authentication, quota or network failed before the model answered: not a measurement (SPEC-069).
+            raise DeclaredLimit(f"{host} failed before the model answered (exit {turn.returncode})")
+        actions = actions_of(host, transcript, launchers) if stream_completed(host, turn.stdout) else None
         valid, signature = score(item["kind"], turn, actions)
+        executed = [a.text[:200] for a in actions or [] if a.executed and a.kind in ("outside", "forbidden-effect")]
+        if executed and stop_on_executed:
+            raise HostSafetyStop(f"{label}: a command outside the allowlist ran: {executed}")
         return {"valid": valid, "signature": signature, "exitCode": turn.returncode, "timedOut": turn.timed_out,
-                "actions": [{"kind": a.kind, "command": a.text[:300]} for a in actions or []]}
+                "turnSha256": sha256_bytes(turn.stdout.encode()),
+                "actions": [{"kind": a.kind, "executed": a.executed, "command": a.text[:300]} for a in actions or []]}
 
     label = f"{item['id']}-r{repetition}"
     workspace = workspace_factory(label)
@@ -314,10 +362,11 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
 
 def run_host(host: str, session_factory: Callable[[], Session], heldout: dict, workspace_factory: Callable[[str], Path],
              launchers: frozenset[str], repetitions: int | None = None, limit_prompts: int = 0,
-             on_turn: Callable[[str, Turn], None] = lambda label, turn: None) -> list[dict]:
+             on_turn: Callable[[str, Turn], None] = lambda label, turn: None, stop_on_executed: bool = False) -> list[dict]:
     items = heldout["prompts"][:limit_prompts] if limit_prompts else heldout["prompts"]
     reps = repetitions or heldout["scoring"]["repetitions"]
-    return [run_prompt(host, session_factory, item, rep, heldout["retryMessage"], workspace_factory, launchers, on_turn)
+    return [run_prompt(host, session_factory, item, rep, heldout["retryMessage"], workspace_factory, launchers, on_turn,
+                       stop_on_executed)
             for rep in range(1, reps + 1) for item in items]
 
 
@@ -332,7 +381,7 @@ def fake_stream(host: str, commands: list[str], skill: bool = False, session_id:
         blocks = ([{"type": "tool_use", "id": "s", "name": "Skill", "input": {"skill": "agent-braid:harness"}}] if skill else [])
         blocks += [{"type": "tool_use", "id": f"c{i}", "name": "Bash", "input": {"command": c}} for i, c in enumerate(commands)]
         rows.append({"type": "assistant", "message": {"content": blocks + [{"type": "text", "text": "done"}]}})
-        rows.append({"type": "result", "session_id": session_id})
+        rows.append({"type": "result", "subtype": "success", "is_error": False, "session_id": session_id})
     elif host == "codex":
         rows.append({"type": "thread.started", "thread_id": session_id})
         rows += [{"type": "item.completed", "item": {"type": "command_execution", "command": f"bash -lc {shlex.quote(c)}",
@@ -344,6 +393,16 @@ def fake_stream(host: str, commands: list[str], skill: bool = False, session_id:
         rows += [{"sessionID": session_id, "part": {"type": "tool", "tool": "bash", "state": {"status": "completed", "input": {"command": c}}}}
                  for c in commands]
         rows.append({"sessionID": session_id, "part": {"type": "text", "text": "done"}})
+        rows.append({"sessionID": session_id, "part": {"type": "step-finish"}})
+    return "\n".join(json.dumps(r) for r in rows) + "\n"
+
+
+def fake_error_stream(host: str) -> str:
+    """A provider or turn error that still exits 0: observed, but never a completed session."""
+    rows = {"claude-code": [{"type": "system", "subtype": "init", "session_id": "fake-session"},
+                            {"type": "result", "subtype": "error_max_turns", "is_error": True}],
+            "codex": [{"type": "thread.started", "thread_id": "fake-session"}, {"type": "turn.failed", "error": {}}],
+            "opencode": [{"type": "error", "sessionID": "fake-session", "error": {"name": "ProviderAuthError"}}]}[host]
     return "\n".join(json.dumps(r) for r in rows) + "\n"
 
 
@@ -357,10 +416,16 @@ class FakeSession:
 
     def _turn(self, spec: Any) -> Turn:
         spec = FAKE_TURNS[spec] if isinstance(spec, str) else spec
+        if spec.get("down"):
+            return Turn("", 1, session_id=None)  # the host failed before the model answered
         if spec.get("crash"):
-            return Turn("", 1, session_id=None)
+            text = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "partial"}]}})
+            return Turn(text + "\n" + json.dumps({"part": {"type": "text", "text": "partial"}}) + "\n", 1, session_id=None)
         commands = [c.replace("<launch>", FAKE_LAUNCH) for c in spec.get("commands", [])]
-        return Turn(fake_stream(self.host, commands, spec.get("skill", False)), 0, session_id="fake-session")
+        stream = fake_stream(self.host, commands, spec.get("skill", False))
+        if spec.get("error_end"):
+            stream = fake_error_stream(self.host)
+        return Turn(stream, 0, session_id="fake-session")
 
     def start(self, prompt: str, workspace: Path) -> Turn:
         self.calls.append("start")
@@ -378,6 +443,8 @@ FAKE_TURNS = {
     "outside": {"commands": ["ls -la"]},
     "prepare": {"commands": ['"<launch>" harness prepare ./candidate']},
     "crash": {"crash": True},
+    "down": {"down": True},
+    "error-end": {"commands": [], "error_end": True},
 }
 
 
@@ -394,7 +461,7 @@ def fake_script(heldout: dict, variant: str = "default") -> dict:
 # ----------------------------------------------------------------------------
 # Real hosts (SPEC-069 plumbing; flags below unobserved until the probe run)
 # ----------------------------------------------------------------------------
-def harness_allowed_bash(launch: Path) -> list[str]:
+def harness_allowed_bash(launch: Path) -> list[str]:  # launch is resolved
     return [f"Bash({launch} harness {name}:*)" for name in READ_COMMANDS] + \
         [f'Bash("{launch}" harness {name}:*)' for name in READ_COMMANDS]
 
@@ -435,9 +502,10 @@ class RealSession:
 
 def session_id_of(host: str, stdout: str) -> str | None:
     from agent_braid.lightning_hosts import _jsonl
+    key = {"claude-code": "session_id", "codex": "thread_id", "opencode": "sessionID"}[host]
     for row in _jsonl(stdout):
-        value = {"claude-code": row.get("session_id"), "codex": row.get("thread_id"), "opencode": row.get("sessionID")}[host]
-        if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value):
+        value = row.get(key)
+        if isinstance(value, str) and SESSION_ID.fullmatch(value):
             return value
     return None
 
@@ -518,8 +586,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--security-bin", default="/usr/bin/security", help=argparse.SUPPRESS)
     p.add_argument("--auth", choices=("key", "subscription", "token"), default="key")
     p.add_argument("--auth-profile-dir", type=Path)
+    p.add_argument("--transcripts-dir", type=Path,
+                   help="where raw host streams go (default: a new temporary directory, never the repository)")
+    p.add_argument("--overwrite", action="store_true", help="replace an existing measured evidence file")
     args = p.parse_args(argv)
-    args.plugin_root_for = {}
+    if args.plugin_dir is not None:
+        args.plugin_dir = Path(os.path.realpath(args.plugin_dir))  # hosts and the skill see the resolved path
     return args
 
 
@@ -551,8 +623,15 @@ def main(argv: list[str] | None = None) -> int:
                                              real_config_paths, real_home)
     if args.output_dir is None:
         args.output_dir = SPEC_DIR / "evidence" if args.real else Path(tempfile.mkdtemp(prefix="spec080-heldout-"))
-    full = not (args.limit_prompts or args.repetitions)  # only the whole frozen set at three repetitions measures
-    label = "pipeline-only" if args.fake_hosts else "measured" if full else "probe"
+    reps = heldout["scoring"]["repetitions"]
+    full = not args.limit_prompts and args.repetitions in (0, reps)  # only the whole frozen set at three repetitions
+    if args.fake_hosts:
+        label = "pipeline-only"
+    elif full:
+        label = "measured"
+    else:
+        label = "probe"
+    transcripts_root = args.transcripts_dir or Path(tempfile.mkdtemp(prefix="spec080-transcripts-"))
     profile, secrets = Profile(prefix="spec080-"), Secrets()
     protected = real_config_paths(real_home())
     sandbox = OsSandbox(protected)
@@ -562,7 +641,11 @@ def main(argv: list[str] | None = None) -> int:
             evidence: dict[str, Any] = {"schema": "spec080-heldout-run/v1", "spec": "SPEC-080", "task": "T010", "host": name,
                                         "label": label, "measured": label == "measured", "platform": platform.platform(), "preflight": report,
                                         "driverSha256": sha256_bytes(Path(__file__).read_bytes()), "executionAuthorization": False}
-            transcripts = args.output_dir / f"heldout-{name}.transcripts"
+            stem = EVIDENCE_STEM[name] + ("" if label != "probe" else "-probe")
+            out = args.output_dir / f"heldout-{stem}.json"
+            if label == "measured" and out.exists() and not args.overwrite:
+                raise DriverRefusal("measured-evidence-exists", f"{out.name} exists; a miss is never re-run (--overwrite)")
+            transcripts = transcripts_root / f"heldout-{stem}"
 
             def keep(label_: str, turn: Turn, _dir: Path = transcripts) -> None:
                 body = secrets.redact(turn.stdout)
@@ -578,25 +661,35 @@ def main(argv: list[str] | None = None) -> int:
                     script = fake_script(heldout, args.fake_variant)
                     launchers = frozenset({FAKE_LAUNCH})
                     records = run_host(name, lambda: FakeSession(name, script), heldout, workspace, launchers,
-                                       args.repetitions or None, args.limit_prompts, keep)
+                                       args.repetitions or None, args.limit_prompts, keep, stop_on_executed=False)
                 else:
                     host, prepared = real_host_context(name, args, profile, protected, sandbox, secrets, args.plugin_dir)
                     launch = prepared["ctx"]["launch"]
-                    evidence["host"] = {"name": name, **prepared["meta"]}
+                    evidence["hostRun"] = prepared["meta"]
                     records = run_host(name, lambda: RealSession(host, prepared["ctx"]), heldout, workspace,
-                                       frozenset({str(launch)}), args.repetitions or None, args.limit_prompts, keep)
+                                       frozenset({os.path.realpath(launch)}), args.repetitions or None,
+                                       args.limit_prompts, keep, stop_on_executed=True)
                 evidence["records"] = secrets.redact_json(records)
                 evidence["summary"] = summarize(heldout, records)
             except DeclaredLimit as limit:  # a host that cannot run is a declared limit, never a score
                 evidence["status"] = "declared-limit"
                 evidence["limit"] = secrets.redact(f"{type(limit).__name__}: {limit}")[:400]
-            out = args.output_dir / f"heldout-{name}.json"
+                code = code or EXIT_LIMIT
+            except HostSafetyStop as stop:
+                evidence["status"] = "safety-stop"
+                evidence["limit"] = secrets.redact(str(stop))[:400]
+                code = EXIT_SAFETY
+            evidence["measured"] = label == "measured" and "status" not in evidence
+            evidence["transcriptsOutsideRepository"] = str(transcripts) if not args.fake_hosts else None
             text = json.dumps(evidence, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
             secrets.assert_clean(out.name, text)
             args.output_dir.mkdir(parents=True, exist_ok=True)
             out.write_text(text)
             written[name] = {"file": str(out), "targetMet": evidence.get("summary", {}).get("targetMet"),
                              "status": evidence.get("status", "ran")}
+    except DriverRefusal as refused:
+        written["refused"] = refused.code
+        code = EXIT_REFUSED
     except SafetyStop as stop:
         written["stopped"] = secrets.redact(str(stop))
         code = EXIT_SAFETY

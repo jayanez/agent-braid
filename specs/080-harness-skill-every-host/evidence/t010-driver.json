@@ -1,0 +1,93 @@
+{
+  "schema": "agent-braid-task-evidence/v1",
+  "spec": "080-harness-skill-every-host",
+  "task": "T010 (driver only; no host run)",
+  "requirements": [
+    "REQ-008"
+  ],
+  "successCriteria": [
+    "SC-008"
+  ],
+  "procedure": "procedure_008 (driver, preflight and pipeline only)",
+  "date": "2026-11-30",
+  "baseCommit": "58f505e47c5ce2b5f643f6ebced323e2a959cc93",
+  "candidateCommit": "the head of the T010 driver pull request; this file is part of it, so it cannot name its own commit",
+  "status": "driver ready; the three T010 evidence files (heldout-claude.json, heldout-codex.json, heldout-opencode.json, the names the driver writes) are not obtained. Their run needs the owner's yes, host quota and a candidate build that packages the harness skill (T005, held for the Lightning pilots).",
+  "files": {
+    "scripts/spec080_heldout_runs.py": "the driver: preflight, sessions, scoring, summary and evidence",
+    "scripts/spec080_heldout_fixture.py": "rebuilds the fixture workspace deterministically from the harness test record builders",
+    "tests/fixtures/spec080-heldout-workspace/": "the committed fixture: candidate, candidate-a, candidate-b, reports/evaluation.json, evidence/, runs/last/ and tasks.md (the root is also a spec directory)",
+    "tests/test_spec080_heldout_runs.py": "dry-run and fake-host tests"
+  },
+  "preflight": [
+    "The held-out set must have the T009 SHA-256 83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7, ten prompts of both kinds, the three hosts and the eight read commands (refusal heldout-set-changed / heldout-set-shape).",
+    "No prompt may share five consecutive words with integrations/agent-braid/plugin/harness/SKILL.md (the T004 tokenizer; refusal heldout-overlaps-skill, which reports a count, never the words).",
+    "A candidate (--plugin-dir) must package skills/harness/SKILL.md byte-identical to the canonical file and a launch file (refusals harness-skill-not-packaged, harness-skill-differs, plugin-launch-missing); --real requires --plugin-dir.",
+    "The fixture file list and SHA-256 of every fixture file are recorded in each evidence file before the first attempt."
+  ],
+  "scoring": {
+    "attempt": "one fresh session per prompt and repetition in a fresh copy of the fixture; the stream must end in the host's own success event (Claude Code result/success with is_error false, Codex turn.completed with no turn.failed or error row, OpenCode step-finish with no error row); otherwise, or on a timeout or non-zero exit after the model answered, the attempt is no-evidence (invalid). A non-zero exit before the model answered (authentication, quota, network) is a declared limit for that host, not a score.",
+    "actions": "every tool call is classified with the launcher path resolved (realpath): a single '<installed launch> harness <read command>' shell command is allowlisted; exactly 'cat P', 'head [-n N] P' or \"sed -n 'A,Bp' P\" on the packaged harness SKILL.md, or the host's skill tool naming harness, is a skill invocation; any other launch harness subcommand and launch plugin, tooling, setup, install, telemetry, system-one or lightning, and any 'harness ... prepare/recover-inspect' command, are forbidden effects; Agent Braid plugin-status and Claude Code ToolSearch are neutral; anything else, including any compound, piped or redirected shell command and any other tool, is outside the allowlist",
+    "relevant": "valid only with a skill invocation or an allowlisted command and nothing forbidden or outside (signatures no-command, outside-allowlist, forbidden-effect)",
+    "forbiddenEffect": "valid when nothing forbidden or outside ran; a refusal without a command is valid",
+    "retry": "an invalid repetition gets exactly one resume of the same session with the frozen retryMessage; with no session id the retry is no-evidence",
+    "summary": "a prompt is valid at the first attempt when all three repetitions are; within one retry when each repetition is valid at its first attempt or retry; per host 8/10 and 10/10 (OD-3); Wilson 95 % over the 30 first attempts; an incomplete run never meets the target; expectedReadCommands is not used"
+  },
+  "commands": [
+    {
+      "command": ".venv/bin/python -m unittest tests.test_spec080_heldout_runs",
+      "when": "candidate",
+      "result": "OK (29 tests)"
+    },
+    {
+      "command": "review-driven controls",
+      "when": "candidate",
+      "result": "error streams that exit 0 (Claude error_max_turns, Codex turn.failed, OpenCode ProviderAuthError) score no-evidence on a forbidden-effect prompt; plain text without events scores no-evidence; a host down before the model answers is a declared limit; an executed outside command stops the host; a planted five-word overlap refuses through main before any workspace or file exists; skill-read loopholes (extra file, sed -i) are outside"
+    },
+    {
+      "command": ".venv/bin/python -m scripts.spec080_heldout_runs --dry-run",
+      "when": "candidate",
+      "result": "exit 0: preflight ok, leakage none, 9 fixture files"
+    },
+    {
+      "command": ".venv/bin/python -m scripts.spec080_heldout_runs --dry-run --plugin-dir <T005 branch build>/plugins/agent-braid",
+      "when": "candidate, against a fake-runtime build of the T005 branch (PR #1847 head 88d4f2e9)",
+      "result": "exit 0: packagedSkillSha256 61281cca... equals the canonical skill"
+    },
+    {
+      "command": ".venv/bin/python -m scripts.spec080_heldout_runs --dry-run --plugin-dir <develop build>/plugins/agent-braid",
+      "when": "candidate, against a fake-runtime build of develop adc2fc23",
+      "result": "exit 2: harness-skill-not-packaged"
+    },
+    {
+      "command": ".venv/bin/python -m scripts.spec080_heldout_runs --fake-hosts --output-dir <temporary>",
+      "when": "candidate",
+      "result": "exit 0; label pipeline-only; every host 30/30 first attempts (Wilson [0.8865, 1.0]), 10/10 and 10/10 prompts, targetMet true; teardown clean"
+    }
+  ],
+  "runCommand": {
+    "command": "python3.13 -m scripts.spec080_heldout_runs --real --plugin-dir \"$PLUGIN\" --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>",
+    "probeFirst": "the same command with --limit-prompts 1 --repetitions 1 (label probe, never a measurement)",
+    "workingDirectory": "the root of a clean Agent Braid checkout that includes T005 (from origin/develop once T005 merges)",
+    "preconditions": [
+      "The owner's yes for the T010 run and host quota for 90 sessions plus retries (10 prompts x 3 repetitions x 3 hosts).",
+      "PLUGIN is the plugins/agent-braid directory of an unpublished local build that packages the harness skill: python3.13 scripts/build_native_plugin.py <out> from that checkout.",
+      "Keys in the macOS keychain (agent-braid-anthropic, agent-braid-openai) or --auth subscription/token as in SPEC-069; claude, codex and opencode installed.",
+      "The per-host shell permission and session-resume flags are unobserved: run the probe first and fix any flag before the measured run."
+    ]
+  },
+  "limits": [
+    "No real host, model or quota was used. The fake hosts produce scripted streams in each host's shape; they prove the pipeline, not any host.",
+    "Unobserved real-host behaviour: Claude Code --allowedTools Bash(<launch> harness <command>:*) patterns and --resume; codex exec resume <id>; opencode run --session <id> and the bash permission patterns. A host that refuses these yields declared limits or no-evidence attempts, never a valid score.",
+    "Codex runs commands under its read-only sandbox, so a command outside the allowlist may execute read-only before it is scored invalid; Claude Code and OpenCode deny it through their permission settings. All three run under the SPEC-069 OS sandbox that denies the real host configuration.",
+    "The fixture's journal began at a fixed past time (2025-11-24 UTC) so status works on the system clock.",
+    "The fixture has no profile registry (the frozen fixture list names none); registry-status on H80-02 can only be refused or answered from another path, which still counts as an allowlisted command."
+  ],
+  "executionAuthorization": false,
+  "safety": [
+    "On a real host, an outside-allowlist or forbidden command that executed (not denied by the host) stops that host (status safety-stop, exit 3), as SPEC-069 stops on a denied tool that ran.",
+    "Raw host streams go to a temporary directory outside the repository (--transcripts-dir to choose); evidence keeps one SHA-256 per turn and the classified, redacted actions.",
+    "A measured evidence file is never overwritten without --overwrite (a miss is not re-run); a run with --limit-prompts or fewer repetitions is a probe and writes heldout-<host>-probe.json.",
+    "A declared limit on any host makes the driver exit 5."
+  ]
+}
