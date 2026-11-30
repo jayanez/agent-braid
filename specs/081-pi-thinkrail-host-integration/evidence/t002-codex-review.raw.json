@@ -1,0 +1,205 @@
+{
+  "commit": "a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e",
+  "reviewer": "Codex (GPT-6)",
+  "verdict": "findings",
+  "findings": [
+    {
+      "id": "S81-001",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/tasks.md",
+      "line": 28,
+      "claim": "T003 can start before T002 triage under the declared task dependencies.",
+      "evidence": "If the owner authorizes T003 in T001 while the Codex findings are still open, the task graph admits capture-script work even though plan.md:65 requires both reviews before P1. REQ-001 establishes the owner-review prerequisite, which T003 already names. Add T002 with completed triage to T003 and state both prerequisites in procedure_001.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-002",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/tasks.md",
+      "line": 35,
+      "claim": "T004 defines neither how to distinguish an absent MCP reader from an inconclusive probe nor which unobserved rows block design.",
+      "evidence": "If the probe uses the wrong config location or the fixture server fails to start, an empty tool list can be recorded as a missing reader and select OD-3. It can also be recorded as unobserved and still pass the declared dependency for T005. Give each row a probe, expected observable and status rule. Test Pi core and ThinkRail MCP discovery separately with a known-working fixture. Treat unsupported behaviour as observed only when the controls pass, and require amended contradictions and observed decision-critical inputs before T005. Leave unresolved branches blocked or explicitly deferred.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-003",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/plan.md",
+      "line": 8,
+      "claim": "The disposable-profile plan gives no enforceable isolation boundary for the separately operated ThinkRail GUI or its configuration import sources.",
+      "evidence": "An owner can launch the GUI from the normal desktop while the script gives only Pi a temporary HOME. The GUI could then access real configuration even if the Pi fixture is clean. Define an isolated profile or OS account with a disposable project and synthetic import sources for each run. Leave rows unobserved when isolation cannot be demonstrated. For SC-014, name the real roots to compare, record path additions, removals and content hashes privately, and use write denial or monitoring to cover writes that a before-and-after comparison would miss. Pi and ThinkRail profile behaviour was not verified externally.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-004",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/tasks.md",
+      "line": 26,
+      "claim": "T003 does not bind the owner's sign-in to the disposable environment that performs the capture.",
+      "evidence": "If the owner signs in from their normal terminal and the script constructs a fresh environment and HOME, the capture may have no usable authentication. Falling back to ambient credentials would bypass the isolation design. The Codex precedent explicitly reuses a dedicated sign-in location. Specify a supported sign-in handoff for the exact disposable profile, keep authentication stores outside captured output, and leave provider-dependent rows unobserved if the handoff cannot satisfy REQ-014. For dry run, allowlist exact prompt-free preflight commands and have the fake binary record argv and stdin so an accidental prompt invocation fails the test.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-005",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/validation-plan.md",
+      "line": 11,
+      "claim": "Procedure_002 can pass summary inspection while retaining credentials or exporting identifying metadata through other evidence fields.",
+      "evidence": "The precedent records an absolute binary path and preserves JSON key names. Copying those choices can expose a username or a dynamic key even after string values are stripped. A credential in private stderr would also violate SC-015 while a summary-only test passes. Define an allowlisted summary schema with logical path and command labels, verify session and raw-output destinations are outside the checkout, and scan raw capture files, release-bound repository material and any image used. Seed distinct canaries in command metadata, JSON keys, session values and stderr. Record checked scope and fail before committing evidence when a canary or secret escapes.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-006",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/tasks.md",
+      "line": 43,
+      "claim": "T005's verification creates an implicit dependency cycle with T006 and T007.",
+      "evidence": "T005 requires procedures 004 and 005, which call for a built Pi package and a stdio differential result. T006 and T007 supply those artifacts and both depend on T005. Since task completion requires obtained evidence, strict enforcement stalls the build. Give T005 a design check against the T004 matrix and an owner review receipt. Assign package and protocol verification to the tasks that produce those artifacts.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-007",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/spec.md",
+      "line": 88,
+      "claim": "SC-005 requests an argument that the unchanged `workspaces` contract rejects and leaves the parity comparison undefined.",
+      "evidence": "Passing `workspaceId` to `workspaces` returns `arguments-invalid` at `agent_braid/plugin_mcp.py:408`. Call `workspaces` with an empty object, then pass an explicit returned ID to `analyze-work`. Pin the fixture, workspace snapshot and baseline plugin build for all host routes. Name the exact projection to compare, such as the dereferenced `result.report`, with explicit allowances for host-specific envelope fields. Exercise registry mutation and reconnection so procedure_005 also verifies `reconnect-required`.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-008",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/spec.md",
+      "line": 193,
+      "claim": "The proposed skills-plus-CLI fallback has no acceptance branch and the pinned setup skill requires MCP to locate the launcher.",
+      "evidence": "If OD-3(a) is chosen, the shipped setup starts by calling `plugin-status` for the launcher path and later checks `workspaces` after reconnecting. SC-005 also requires a registered server, so it cannot show the fallback works. Define a Pi-only setup path that can locate the installed `launch` without MCP, name the supported read-only CLI commands, and test them with MCP absent. Give any selected bridge its own protocol checks and make the stop option end in a recorded no-go.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-009",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/plan.md",
+      "line": 46,
+      "claim": "The proposed receipt profile has no branch-specific server command or ownership rule reconciling T007 with T008.",
+      "evidence": "`tooling_install.Selection.server()` builds a legacy `tooling serve` command with fixed roots. Merely adding a `_PROFILES` entry would send Pi to that endpoint rather than the bundled `plugin serve` endpoint that enforces the required workspace and reconnect semantics. An unconditional T008 edit could also leave an MCP entry in the CLI-only branch. Assign a single owner for registration, require the bundled plugin command when registration is selected, and specify the receipt profile's supported effects in each fallback and scope.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-010",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/plan.md",
+      "line": 48,
+      "claim": "The host-list plan omits pinned validators and leaves the existing selector behaviours under-specified.",
+      "evidence": "Adding Pi to `hosts.json` without updating the exact list at `tooling_install.py:1276` makes asset provenance refuse. Adding Pi to provenance also trips the exact three-host assertion at `scripts/reproduce_native_plugin.py:155`. Name both checks. Specify which `plugin_cli.py` commands support Pi, since `doctor` and `legacy` have different host sets, and cover native installer explicit Pi, absent Pi, `all`, `auto`, deprecated `both` and dry run with fake binaries. The separate `tooling_hosts.py` session dispatch can remain outside this host inventory change.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-011",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/spec.md",
+      "line": 98,
+      "claim": "SC-006 leaves unclear whether uninstall must refuse on a modified owned entry or preserve and report it.",
+      "evidence": "For a receipt-owned server entry changed by the user, the existing install and update path returns `changed_digest` at `tooling_install.py:892`. Uninstall instead preserves that entry as a residual and can remove other unchanged owned files. A literal refusal test for all three operations would reject the SPEC-042 precedent. Specify expected outcomes per operation and test both the structured refusal and preservation of residual bytes, or explicitly document a Pi-specific lifecycle decision.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-012",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/plan.md",
+      "line": 53,
+      "claim": "The plan and T008 treat the OpenCode inventory work as pending and omit the compatibility work needed to add another inventory row.",
+      "evidence": "SPEC-080 T006 is complete and `harness_components.py:79` and `:95` already list OpenCode with no observed build and unqualified status. Appending Pi to `HOST_SUPPORT` while keeping the current profile format would make `parse_profile()` reject existing v0.2 profiles because `hostSupport` keys must match exactly. Rebase T008 on the existing inventory, preserve the native gate set and existing profile reads, and specify whether Pi lives in a separate inventory or a new profile format. The remaining SPEC-080 coordination concerns packaging and the release baseline.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-013",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/plan.md",
+      "line": 44,
+      "claim": "The proposed Pi manifest must have a separate package root to preserve the existing OpenCode manifest.",
+      "evidence": "The shared `plugins/agent-braid/package.json` is already OpenCode's manifest. `check_package_names()` requires exact equality to `opencode_package_json()`, so adding Pi's `skills` declaration there fails the existing contract check and changes an OpenCode input. Specify an additive Pi package root in T005 and include the original manifest and `opencode/index.js` in the byte comparison. The correct Pi installation locator remains a T004 observation.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-014",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/spec.md",
+      "line": 145,
+      "claim": "The same-source target-toggle comparison can pass despite integration-wide changes to bytes the existing hosts read.",
+      "evidence": "T008 changes `hosts.json`, which `build_support.py:37` embeds in the wheel installed into the shared runtime. Editing the common setup skill in T010 would also change both builds equally. Define the baseline and protected paths explicitly, covering marketplace and plugin manifests, MCP configs, OpenCode manifest and entry, skills, launcher and runtime. Record the unchanged runtime lock as a build input. Allowlist exact inventory and provenance additions and account for their derived digests. Then isolate Pi-specific changes or explicitly amend the byte guarantee for the shared changes the feature requires.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-015",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/spec.md",
+      "line": 75,
+      "claim": "The skill-count condition uses SPEC-080 merge status as a proxy for the selected artifact's packaged inventory.",
+      "evidence": "The pinned tree has eight skill sources under `integrations/agent-braid/`, including the merged `plugin/harness/SKILL.md`. The native builder and OpenCode entry still ship seven, and SPEC-080 T005 packaging is open. Treating the source merge as the trigger would make SC-004 demand an eighth skill that the baseline hosts do not ship. Pin the SPEC-080 packaging or release artifact selected for SPEC-081 and derive the exact packaged skill names and bytes from that baseline.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-016",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/spec.md",
+      "line": 103,
+      "claim": "The doctor promises findings whose discovery inputs, precedence and attribution are not established by the capture or its fixtures.",
+      "evidence": "A Claude skill file can exist without evidence that ThinkRail imported it, and a changed server entry does not identify which process changed it. The OpenCode doctor models observation-backed precedence and static collision checks. Its separate tooling doctor checks receipt-owned drift. Require T004 rows for observable Pi discovery, ThinkRail import and precedence, and controlled configurator before-and-after state. Define unknown results where the source is invisible, report missing or modified receipt-owned entries without assigning an actor absent evidence, and add separate fixtures for server collision, removal and rewrite. Vendor behaviour was not verified externally.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-017",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/validation-plan.md",
+      "line": 17,
+      "claim": "Procedure_008 can pass its text inspection while the integration mishandles approvals or omits `executionAuthorization` on an advisory result.",
+      "evidence": "A candidate can ship accurate setup text while a bridge or launcher treats a simulated ThinkRail approval as a grant. Define a behavioural test at each selected route boundary with no operator grant, exercise the applicable host approval and package or extension cases, and assert refusal with no execution. Assert that every in-scope advisory output carries boolean false at its contract-defined location and use missing and true values as negative controls. Retain the separate packaged-text and extension inspection for SC-008.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-018",
+      "severity": "medium",
+      "file": "specs/081-pi-thinkrail-host-integration/validation-plan.md",
+      "line": 15,
+      "claim": "Procedure_006 gives SC-010 no ThinkRail refusal test and the design does not specify how ThinkRail maps to the host inventory.",
+      "evidence": "A test of the Pi inventory row can pass even if a request identified as ThinkRail takes a different dispatch path. ADR 0044 says the registry covers each host the plugin installs into. Specify whether ThinkRail has its own row or aliases the Pi row, then submit both supported host identifiers or equivalent requests to the native admission boundary in fixtures. Assert refusal before any launcher call and retain the separate Harbor evaluation boundary.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-019",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/spec.md",
+      "line": 264,
+      "claim": "The verification exit omits mandatory SC-013 even though T006 requires its undefined procedure.",
+      "evidence": "The feature can claim its stated verification exit with procedures 001–009 and a T012 record while REQ-012 remains unverified. Conversely, T006 cannot complete its full verification with procedure_010 undefined. Keep OQ-1 with the owner, then make its resolution an explicit gate. Pin the comparison release, diff tool inventories and both contract surfaces, and test npm authorization at the publication boundary with a denied case and a candidate-bound channel record. Include procedure_010 in the exit criteria and require scenario-level evidence for the partial coverage currently noted in procedures 002, 006 and 008.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-020",
+      "severity": "high",
+      "file": "specs/081-pi-thinkrail-host-integration/validation-plan.md",
+      "line": 18,
+      "claim": "Procedure_009 allows required native observations to be unobserved and does not bind release eligibility to a complete row set for the exact candidate.",
+      "evidence": "If the ThinkRail install row is left unobserved, the remaining rows can satisfy the stated no-contradiction rule and reach T012 with no ThinkRail install evidence. Freeze the mandatory and conditional candidate rows in T011, bind them and the owner decision to the same artifact hash, and require T012 to reject missing or unobserved mandatory rows and every contradiction. Use each case as a release-gate negative control. The pinned build is alpha.9 and SPEC-080 targets alpha.10, so the proposed version ordering is consistent. Check the chosen version and predecessor against release records when T012 runs.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-021",
+      "severity": "info",
+      "file": "specs/081-pi-thinkrail-host-integration/tasks.md",
+      "line": 19,
+      "claim": "The T002 task lists a different packet filename from the supplied run instructions.",
+      "evidence": "The task points to `review/codex-spec-review.md`, while the supplied command reads `review/codex-t002-20261130.md`. Record the latter filename with the raw review and triage. The supplied packet postdates the pinned candidate, so this is a packet reference discrepancy.",
+      "confidence": "high"
+    },
+    {
+      "id": "S81-022",
+      "severity": "info",
+      "file": "specs/081-pi-thinkrail-host-integration/assurance.json",
+      "line": 146,
+      "claim": "The requirement and scenario IDs align across the review artifacts and the explicit task graph is acyclic.",
+      "evidence": "A local comparison matched all 15 requirement IDs across the spec, assurance and tasks, all 16 scenario IDs across those files and the validation plan, and every assurance scenario-to-procedure mapping against the validation table. Expanding the T011 dependency range still permits a topological order. The verification dependency in S81-006 is separate from the declared graph.",
+      "confidence": "high"
+    }
+  ]
+}
