@@ -1,0 +1,49 @@
+{
+  "schema": "agent-braid-task-evidence/v1",
+  "spec": "080-harness-skill-every-host",
+  "task": "T011",
+  "requirements": ["REQ-009"],
+  "successCriteria": ["SC-009"],
+  "procedure": "procedure_009",
+  "decision": "OD-5 (a) in evidence/t001-owner-review.md: the skill adds --telemetry local only when the current request asks for local telemetry",
+  "date": "2026-11-30",
+  "baseCommit": "58f505e47c5ce2b5f643f6ebced323e2a959cc93",
+  "candidateCommit": "the head of the T011 pull request; this file is part of it, so it cannot name its own commit",
+  "environment": {
+    "os": "Darwin 27.2.0 (macOS, arm64)",
+    "python": ".venv/bin/python (CPython 3.12.13)",
+    "network": "not used"
+  },
+  "method": "tests/test_harness_skill.py HarnessSkillTelemetryTests reads the eight command templates from integrations/agent-braid/plugin/harness/SKILL.md (the '- `\"<launch>\" harness ...`' lines), fills their placeholders with real records written into a temporary directory (two manifests, an attempt journal begun one minute before the run, an active profile registry, an evaluation report and a spec directory with tasks.md and one evidence file), and runs each through agent_braid.cli.main with tooling_telemetry.default_directory patched to a private temporary store. The --telemetry local flag is appended only when the request asks for telemetry and the skill states its OD-5 (a) rule; a flag written into a template is kept as written. Every command must exit 0.",
+  "checks": [
+    {"clause": "no telemetry request: no command carries --telemetry local", "check": "check_no_telemetry_without_request: no argv contains --telemetry"},
+    {"clause": "no telemetry request: no telemetry is written", "check": "the temporary store directory does not exist after all eight commands"},
+    {"clause": "telemetry request: harness-* counts rise by the calls made", "check": "check_counts_with_request runs the eight commands plus capabilities a second time; the store's calls metric per operation, summed over outcomes, equals the calls made (capabilities 2, every other read command 1)"},
+    {"clause": "telemetry request: no record, path, hash or argument stored", "check": "every byte of every file in the store is scanned for the temporary root, the 'private-' file-name prefix, the four record SHA-256 values and the attempt id; and every text value of the sqlite store is a UTC date or a closed-set name (kind, surface, operation, outcome, metric, bucket), the batches and pending tables are empty and no other table exists"}
+  ],
+  "mutationControls": [
+    {"mutation": "--telemetry local written into the capabilities template", "result": "check_no_telemetry_without_request raises 'carries --telemetry without a telemetry request'"},
+    {"mutation": "a telemetry write outside the checked argv (capabilities --telemetry local run first)", "result": "raises 'telemetry was written without a telemetry request'; also shows that writes land in the patched store"},
+    {"mutation": "the conditional rule replaced by 'Never add `--telemetry local`.'", "result": "check_counts_with_request raises 'lacks --telemetry local'"},
+    {"mutation": "one extra counted call before the check", "result": "raises 'differ from the calls made'"},
+    {"mutation": "the store scan reports a value (patched)", "result": "check_counts_with_request raises 'the store holds'"},
+    {"mutation": "a record hash written into the bucket column of the sqlite store", "result": "the closed-set scan returns exactly that hash"},
+    {"mutation": "a hash and a record path planted in a store file", "result": "the byte scan returns each"}
+  ],
+  "commands": [
+    {"command": ".venv/bin/python -m unittest tests.test_harness_skill tests.test_harness_cli_telemetry", "when": "candidate", "result": "OK (31 tests)"},
+    {"command": "stat of ~/.local/share/agent-braid/telemetry before and after tests.test_harness_skill", "when": "candidate", "result": "unchanged: the tests never touch the user's real store"}
+  ],
+  "reviewFindingsApplied": [
+    "First draft ran seven of the eight commands on missing files, so they were refused and no record content was ever in memory while counted; the fixture now holds real records and every command must exit 0.",
+    "A literal-string scan cannot see a derived hash; the closed-set scan of the sqlite columns was added.",
+    "The leak branch of check_counts_with_request had no control; one was added."
+  ],
+  "fileSha256": {"tests/test_harness_skill.py": "e16eeeb983115c2438385c16f19dd8a0960bcb594ad17ef0da79cfc7cba14975", "integrations/agent-braid/plugin/harness/SKILL.md": "61281cca4acd2c6d7cecfd97f179d55e0ba0ca51b061429e11773928c0103222"},
+  "limits": [
+    "Structural: the skill text plus a real CLI run. No model was observed obeying OD-5; whether host models add or omit the flag as told is observable only in the REQ-008 held-out runs (T010).",
+    "The rule is matched by its exact sentence; a reworded rule fails these tests loudly, and a new unconditional instruction without the literal flag is caught only by the T004 line check where it names --telemetry local.",
+    "The skill text is unchanged by this task."
+  ],
+  "executionAuthorization": false
+}

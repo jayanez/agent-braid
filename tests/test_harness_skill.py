@@ -9,13 +9,21 @@ import io
 import json
 import re
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from agent_braid import harness_cli
+from agent_braid import harness_journal as journal
 from agent_braid import tooling_telemetry as telemetry
 from agent_braid.cli import main
+from agent_braid.system_one import canonical
+import sqlite3
+from tests.test_harness_cli import active_registry
+from tests.test_harness_journal import reservation_for
+from tests.test_harness_lab import manifest_for
+from tests.test_harness_promotion import evaluated
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "integrations" / "agent-braid" / "plugin" / "harness" / "SKILL.md"
@@ -136,8 +144,31 @@ def skill_argv(text: str, values: dict, *, telemetry_requested: bool) -> list[li
 
 
 def run_harness(argv: list[str]) -> int:
-    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-        return main(["harness", *argv])
+    out = io.StringIO()
+    with redirect_stdout(out), redirect_stderr(io.StringIO()):
+        code = main(["harness", *argv])
+    if code != 0:
+        raise SkillCheckError(f"{argv[0]} exited {code}: {out.getvalue()[:200]}")
+    return code
+
+
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+_CLOSED_CELL_VALUES = (frozenset({"total", "delta", "imported"}) | frozenset(telemetry.OPERATIONS)
+                       | {op for ops in telemetry.OPERATIONS.values() for op in ops} | frozenset(telemetry.OUTCOMES)
+                       | frozenset(telemetry.BUCKETS) | {b for buckets in telemetry.BUCKETS.values() for b in buckets})
+
+
+def store_values_outside_closed_sets(store: Path) -> list:
+    """Every text value the store holds must be a date or a closed-set name: no path, hash or argument."""
+    with sqlite3.connect(store / "metrics.sqlite3") as db:
+        tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        outside = [f"table {name}" for name in tables - {"cells", "batches", "pending", "losses"}]
+        outside += [f"{name} row" for name in ("batches", "pending")
+                    for _ in db.execute(f"SELECT 1 FROM {name}")]  # noqa: S608 (fixed names)
+        for row in db.execute("SELECT kind, day, surface, operation, outcome, metric, bucket FROM cells"):
+            outside += [value for value in row if not (_DAY.match(value) or value in _CLOSED_CELL_VALUES)]
+        outside += [day for (day,) in db.execute("SELECT day FROM losses") if not _DAY.match(day)]
+    return outside
 
 
 def call_counts(store: Path) -> Counter:
@@ -174,14 +205,16 @@ def check_counts_with_request(text: str, values: dict, store: Path, secrets: lis
     counted = call_counts(store)
     if counted != made:
         raise SkillCheckError(f"harness counts {dict(counted)} differ from the calls made {dict(made)}")
-    leaks = stored_leaks(store, secrets)
+    leaks = stored_leaks(store, secrets) + store_values_outside_closed_sets(store)
     if leaks:
         raise SkillCheckError(f"the store holds {leaks}")
     return made
 
 
 class HarnessSkillTelemetryTests(unittest.TestCase):
-    """SC-009 with a temporary store; every read command runs as the skill writes it."""
+    """SC-009 with a temporary store; every read command runs as the skill writes it, on real records.
+
+    Structural: the skill text and a real CLI run, not a model obeying OD-5 (that is REQ-008's held-out run)."""
 
     def setUp(self):
         self.text = SKILL.read_text(encoding="utf-8")
@@ -189,17 +222,30 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
         self.root = str(root)
         self.store = root / "metrics"
         self.enterContext(patch.object(telemetry, "default_directory", return_value=self.store))
+        # Real records, so every command succeeds and has record content in memory while it is counted.
+        manifest, other = manifest_for(b"private-a\n"), manifest_for(b"private-b\n")
+        registry, (_, report) = active_registry(), evaluated()
+        journal_dir = root / "private-journal"
+        journal_dir.mkdir(mode=0o700)
+        started = int(time.time()) - 60  # `status` reads the system clock (the skill passes no --now)
+        journal.begin_attempt(journal_dir, manifest, attempt_id="private-attempt-7",
+                              reservation=reservation_for(manifest, at=started), now=started)
         spec_dir = root / "private-spec-dir"
-        spec_dir.mkdir()
-        self.hash = "ab" * 32
-        self.values = {"<record>": str(root / "private-record.json"),
-                       "<other-record>": str(root / "private-other.json"),
-                       "<journal>": str(root / "private-journal.json"),
-                       "<manifest>": str(root / "private-manifest.json"),
-                       "<registry>": str(root / "private-registry.json"),
-                       "<report>": str(root / "private-report.json"),
-                       "<spec-dir>": str(spec_dir), "<hash>": self.hash, "<id>": "private-attempt-7"}
-        self.secrets = [str(root), "private-", self.hash, "private-attempt-7"]
+        (spec_dir / "evidence").mkdir(parents=True)
+        (spec_dir / "tasks.md").write_text("- [x] T001 (REQ-001): Done.\n")
+        (spec_dir / "evidence" / "t001.json").write_bytes(canonical({"task": "T001", "executionAuthorization": False}))
+        files = {"<record>": ("private-record.json", manifest.canonical_bytes),
+                 "<other-record>": ("private-other.json", other.canonical_bytes),
+                 "<registry>": ("private-registry.json", registry.to_bytes()),
+                 "<report>": ("private-report.json", report.canonical_bytes)}
+        self.values = {key: str(root / name) for key, (name, _) in files.items()}
+        for key, (name, data) in files.items():
+            (root / name).write_bytes(data)
+        self.hash = manifest.sha256
+        self.values.update({"<journal>": str(journal_dir), "<manifest>": self.values["<record>"],
+                            "<spec-dir>": str(spec_dir), "<hash>": self.hash, "<id>": "private-attempt-7"})
+        self.secrets = [self.root, "private-", self.hash, other.sha256, registry.sha256, report.sha256,
+                        "private-attempt-7"]
 
     def test_the_skill_names_each_read_command_once_as_a_runnable_template(self):
         commands = skill_argv(self.text, self.values, telemetry_requested=False)
@@ -216,7 +262,9 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
         self.assertEqual(set(made), {f"harness-{name}" for name in READ_COMMANDS})
         self.assertLessEqual(set(made), set(telemetry.HARNESS_OPERATIONS))
         metrics = {row["metric"] for row in telemetry.Store(self.store).report()["rows"]}
-        self.assertEqual(metrics, {"calls", "duration"})
+        self.assertIn("calls", metrics)
+        self.assertLessEqual(metrics, set(telemetry.BUCKETS))
+        self.assertEqual(store_values_outside_closed_sets(self.store), [])
 
     # Mutation controls: each guard must catch its planted defect.
     def test_mutation_flag_written_into_a_template_is_caught(self):
@@ -240,6 +288,19 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
         run_harness(["capabilities", "--telemetry", "local"])  # one extra call the request did not make
         with self.assertRaisesRegex(SkillCheckError, "differ from the calls made"):
             check_counts_with_request(self.text, self.values, self.store, self.secrets)
+
+    def test_mutation_a_leaking_store_fails_the_request_check(self):
+        # A foreign file in the store makes the collector refuse, so the leak is planted in the scan's result.
+        with patch(f"{__name__}.store_values_outside_closed_sets", return_value=[self.hash]), \
+                self.assertRaisesRegex(SkillCheckError, "the store holds"):
+            check_counts_with_request(self.text, self.values, self.store, self.secrets)
+
+    def test_mutation_a_hash_in_a_store_column_is_detected(self):
+        run_harness(["capabilities", "--telemetry", "local"])
+        self.assertEqual(store_values_outside_closed_sets(self.store), [])
+        with sqlite3.connect(self.store / "metrics.sqlite3") as db:
+            db.execute("UPDATE cells SET bucket = ? WHERE metric = 'calls'", (self.hash,))
+        self.assertEqual(set(store_values_outside_closed_sets(self.store)), {self.hash})  # total and delta rows
 
     def test_mutation_an_argument_in_the_store_is_detected(self):
         self.store.mkdir()
