@@ -554,7 +554,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -572,7 +572,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -590,7 +590,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -608,7 +608,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -632,7 +632,7 @@
               "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
               "outcome": "passed: 50 tests OK",
               "path": "tests/test_lightning_runner.py",
-              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
+              "sha256": "a2c625b37960d8f150e11e3766cd9769509c59d24638299ac2787d4eab49565e"
             }
           ],
           "planned_evidence": "Test or procedure output, T008.",
@@ -711,7 +711,7 @@
               "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
               "outcome": "passed: 50 tests OK",
               "path": "tests/test_lightning_runner.py",
-              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
+              "sha256": "a2c625b37960d8f150e11e3766cd9769509c59d24638299ac2787d4eab49565e"
             }
           ],
           "planned_evidence": "Test or procedure output, T008.",
@@ -735,7 +735,7 @@
               "limits": "Unit tests of the runner refusal at develop 8a6cf46a (#1821 merged in aeb37b93); `quick` was not run for this sync, CI of the PR covered it. No rollout was run and no OD-6 adoption of concurrency is recorded.",
               "outcome": "passed: 50 tests OK",
               "path": "tests/test_lightning_runner.py",
-              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
+              "sha256": "a2c625b37960d8f150e11e3766cd9769509c59d24638299ac2787d4eab49565e"
             }
           ],
           "planned_evidence": "Test or procedure output, T015.",
@@ -799,7 +799,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -1151,7 +1151,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -1169,7 +1169,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -1187,7 +1187,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -1205,7 +1205,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -1223,7 +1223,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -1323,7 +1323,7 @@
               "limits": "Unit tests with fakes; no real rollout was run. Scenario test names in this file are the planned ones; the merged tests carry the SC numbers in comments.",
               "outcome": "passed: 49 tests OK",
               "path": "tests/test_lightning_drift.py",
-              "sha256": "4e0c43679518e4742a331336e357b415a660706ff592c666d65a8af044922f27"
+              "sha256": "5d4e3c0888a3833b4a6a74293a0018d85dada3fca407c693e64cbd66d08214c7"
             }
           ],
           "planned_evidence": "Test or procedure output, T012.",
@@ -1419,7 +1419,7 @@
               "limits": "Unit tests with fakes; no real rollout was run and none is authorized. `quick` was not run for this sync, CI of #1746 covered it.",
               "outcome": "passed: 50 tests OK",
               "path": "tests/test_lightning_runner.py",
-              "sha256": "a608c4dacaa3932ee995d319f585a6403887522fe195f7f4f0b92277a37f0298"
+              "sha256": "a2c625b37960d8f150e11e3766cd9769509c59d24638299ac2787d4eab49565e"
             }
           ],
           "planned_evidence": "Test or procedure output, T008.",

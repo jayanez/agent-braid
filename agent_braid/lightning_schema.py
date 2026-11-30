@@ -336,7 +336,7 @@ PROMPT_SETS = ('development', 'held-out', 'v2-feedback', 'v2-validation', 'v2-te
 LABELS = ('pipeline-only', 'host-run')
 BUDGET_STOPS = ('unit-cap', 'five-hour-headroom', 'weekly-stop', 'window-reset', 'window-reset-imminent')
 REFUSALS = ('route-unverified', 'credential-leak', 'canary-hit', 'rollout-timeout', 'hook-failed', 'host-failed',
-            'straggler-process')
+            'straggler-process', 'host-api-error')
 _RFC3339 = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
 _ATTEMPT_KEYS = {'kind', 'requestSha256', 'accepted', 'refusalSummary', 'request', 'report'}
 

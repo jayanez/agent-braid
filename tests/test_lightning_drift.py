@@ -489,6 +489,164 @@ class ResumeTests(SessionBase):
         self.assertEqual(runner.drift_verdict(self.entries(), order), None)
 
 
+class HostApiErrorTests(SessionBase):
+    """Claude Code's `<synthetic>` assistant message is a host API error, not a model change (SPEC-090 T020 pilot).
+    The ledger fixture has the exact shape of the stopped real pilot `spec090-pilot-1`: 2 arms x 90 blocks and 10 A/A
+    anchors per run (200 slots); session 1 recorded the 10 run-1 anchors and 96 scored slots on the pinned model, then
+    one scored slot whose server models were `<synthetic>,<pinned>`, and closed with `model-changed`."""
+
+    ARMS = ['shipped', 'variant']
+    BLOCKS = [(f'PILOT-{i:02d}', rep) for i in range(1, 31) for rep in (1, 2, 3)]
+
+    def drift(self, **override):
+        return protocol(kind='development', **override)
+
+    def order(self, drift):
+        return runner.schedule(drift, self.ARMS, self.BLOCKS, POOL, 'development')
+
+    def resume(self, executor, drift, env=ENV):
+        return runner.run_session(self.home, self.store(), drift, gate=GATE, slots=self.order(drift), perform=executor,
+                                  host='claude-code', version=VERSION, env=env, model=MODEL, quota_remaining=10 ** 6)
+
+    def stopped_pilot(self, drift, server=f'<synthetic>,{MODEL}'):
+        """Write session 1 of the stopped pilot; return the key of its last (synthetic) slot."""
+        found, order = self.store(), self.order(drift)
+        self.assertEqual(len(order), 200)
+
+        def put(event, **fields):
+            found.append_session({'schema': store.SESSION_SCHEMA, 'runId': found.run_id, 'event': event, **fields})
+        put('open', session=1, hostCliVersion=VERSION, model=MODEL, scheduleSha256=runner.schedule_sha256(order))
+        for slot in order[:106]:
+            put('slot', session=1, key=slot.key, valid=True, serverModel=MODEL)
+        put('slot', session=1, key=order[106].key, valid=False, serverModel=server)
+        put('close', session=1, stop='model-changed', withinSession=None, betweenSessions=None, action=None)
+        self.assertEqual([s.anchor for s in order[:10]] + [order[106].anchor], [1] * 10 + [0])
+        return order[106].key
+
+    def test_a_host_api_error_stop_leaves_the_slot_unfilled_and_resumes_without_a_rebaseline(self):
+        drift = self.drift()
+        first = Executor(stop_after=15, stop=runner.HOST_API_ERROR)
+        stopped = self.resume(first, drift)
+        self.assertEqual((stopped['stop'], stopped['verdict']), (runner.HOST_API_ERROR, 'held'))
+        self.assertEqual(len([e for e in self.entries() if e['event'] == 'slot']), 15)  # nothing recorded for it
+        resumed = self.resume(Executor(), drift)
+        self.assertEqual((resumed['session'], resumed['unfilled'], resumed['verdict']), (2, 0, None))
+        self.assertNotIn('void', {e['event'] for e in self.entries()})
+
+    def test_the_stopped_real_pilot_resumes_and_reruns_its_synthetic_slot(self):
+        drift = self.drift()
+        key = self.stopped_pilot(drift)
+        order = self.order(drift)
+        self.assertEqual(runner.drift_verdict(self.entries(), order), 'held')
+        executor = Executor()
+        resumed = self.resume(executor, drift)
+        entries = self.entries()
+        voids = [e for e in entries if e['event'] == 'void']
+        self.assertEqual(voids, [{'schema': store.SESSION_SCHEMA, 'runId': 'gate-a-run-1', 'event': 'void',
+                                  'session': 1, 'key': key, 'reason': 'host-api-error'}])
+        self.assertLess(entries.index(voids[0]), [e['event'] for e in entries].index('open', 1))  # before session 2
+        scored = [s for s in executor.calls if not s.anchor]
+        self.assertEqual(scored[0].key, key)  # the voided slot is the first unfilled one in frozen order
+        self.assertEqual(len(scored), 180 - 96)
+        self.assertEqual([s.anchor for s in executor.calls[:10]], [1] * 10)
+        self.assertFalse(resumed['betweenSessions']['excludesZero'])  # compared with session 1's run-1 anchors
+        self.assertEqual((resumed['session'], resumed['stop'], resumed['unfilled'], resumed['verdict']),
+                         (2, None, 0, None))
+        self.assertEqual(runner.filled_slots(entries)[key]['serverModel'], MODEL)
+        self.assertIsNone(runner.drift_verdict(entries, order))
+        self.assertEqual(code_of(self, self.resume, Executor(), drift), 'run-complete')
+        self.assertEqual(len([e for e in self.entries() if e['event'] == 'void']), 1)  # idempotent
+
+    def test_the_void_is_recorded_once_even_when_the_resume_is_refused(self):
+        drift = self.drift()
+        key = self.stopped_pilot(drift)
+        state = runner._history(self.entries(), drift)
+        self.assertTrue(state['changed'])  # as recorded: a model change
+        self.assertIn(key, state['filled'])
+        executor = Executor()
+        self.assertEqual(code_of(self, self.resume, executor, drift, env={}), 'host-auto-update-on')
+        self.assertEqual(executor.calls, [])
+        state = runner._history(self.entries(), drift)
+        self.assertEqual((state['changed'], key in state['filled'], state['sessions']), (False, False, 1))
+        self.assertEqual(len(runner.filled_slots(self.entries())), 96)
+        self.assertEqual(runner.void_host_api_errors(self.store(), self.entries(), drift), self.entries())
+        self.assertEqual(len([e for e in self.entries() if e['event'] == 'void']), 1)
+
+    def test_a_rebaseline_is_not_needed_after_a_voided_host_api_error(self):
+        drift = self.drift()
+        self.stopped_pilot(drift)
+        self.assertEqual(code_of(self, runner.rebaseline, self.store(), drift, gate=GATE, slots=self.order(drift),
+                                 perform=Executor(), twin=lambda: 'twin-run-1', host='claude-code', version=VERSION,
+                                 env=ENV, model=MODEL), 'rebaseline-not-needed')
+        self.assertEqual(len([e for e in self.entries() if e['event'] == 'void']), 1)
+
+    def test_a_genuine_model_change_still_stops_and_requires_a_rebaseline(self):
+        drift = self.drift()
+        stopped = self.resume(Executor(model_from=14), drift)
+        self.assertEqual(stopped['stop'], 'model-changed')
+        self.assertEqual(code_of(self, self.resume, Executor(), drift), 'rebaseline-required')
+        self.assertNotIn('void', {e['event'] for e in self.entries()})
+
+    def test_a_void_never_clears_a_later_genuine_model_change(self):
+        drift = self.drift()
+        key = self.stopped_pilot(drift)
+        second = self.resume(Executor(model_from=20), drift)  # session 2 re-runs the voided slot, then the model moves
+        self.assertEqual((second['session'], second['stop']), (2, 'model-changed'))
+        self.assertEqual(runner.filled_slots(self.entries())[key]['session'], 2)
+        executor = Executor()
+        self.assertEqual(code_of(self, self.resume, executor, drift), 'rebaseline-required')
+        self.assertEqual((executor.calls, [e['key'] for e in self.entries() if e['event'] == 'void']), ([], [key]))
+
+    def test_a_host_change_beside_a_void_still_requires_a_rebaseline(self):
+        drift = self.drift()
+        self.stopped_pilot(drift)
+        self.resume(Executor(stop_after=15, stop='host-changed'), drift)
+        self.assertEqual(code_of(self, self.resume, Executor(), drift), 'rebaseline-required')
+
+    def test_a_synthetic_entry_beside_another_model_is_still_a_model_change(self):
+        drift = self.drift()
+        self.stopped_pilot(drift, server='<synthetic>,other-model')
+        executor = Executor()
+        self.assertEqual(code_of(self, self.resume, executor, drift), 'rebaseline-required')
+        self.assertEqual(executor.calls, [])
+        self.assertNotIn('void', {e['event'] for e in self.entries()})
+
+    def test_a_synthetic_only_slot_is_a_host_api_error(self):
+        drift = self.drift()
+        key = self.stopped_pilot(drift, server='<synthetic>')
+        resumed = self.resume(Executor(), drift)
+        self.assertEqual(resumed['unfilled'], 0)
+        self.assertEqual([e['key'] for e in self.entries() if e['event'] == 'void'], [key])
+
+    def test_a_frozen_split_is_never_voided(self):  # REQ-037 g stands for held-out and audit runs
+        for kind in runner.FROZEN_KINDS:
+            with self.subTest(kind=kind):
+                self.tearDown()
+                self.setUp()
+                drift = protocol(kind=kind)
+                self.stopped_pilot(drift)
+                self.assertEqual(code_of(self, self.resume, Executor(), drift), 'resume-host-changed')
+                self.assertNotIn('void', {e['event'] for e in self.entries()})
+                self.assertEqual(runner.drift_verdict(self.entries(), self.order(drift)), 'invalidated')
+
+    def test_a_voided_anchor_does_not_complete_a_baseline(self):
+        drift = self.drift()
+        found, order = self.store(), self.order(drift)
+        put = lambda event, **fields: found.append_session(  # noqa: E731
+            {'schema': store.SESSION_SCHEMA, 'runId': found.run_id, 'event': event, **fields})
+        put('open', session=1, hostCliVersion=VERSION, model=MODEL, scheduleSha256=runner.schedule_sha256(order))
+        for slot in order[:9]:
+            put('slot', session=1, key=slot.key, valid=True, serverModel=MODEL)
+        put('slot', session=1, key=order[9].key, valid=False, serverModel=f'<synthetic>,{MODEL}')
+        put('close', session=1, stop='model-changed', withinSession=None, betweenSessions=None, action=None)
+        self.assertIsNotNone(runner._history(self.entries(), drift)['baseline'])  # as recorded
+        executor = Executor()
+        resumed = self.resume(executor, drift)
+        self.assertIsNone(resumed['betweenSessions'])  # no complete baseline left to compare with
+        self.assertEqual((resumed['unfilled'], resumed['verdict']), (0, None))
+        self.assertEqual(len([s for s in executor.calls if s.anchor == 1]), 10)
+
+
 class SizingTests(unittest.TestCase):
     """SC-058: a pilot estimate outside its recorded interval after a re-baseline refuses the next freeze."""
 
@@ -524,6 +682,15 @@ class StoreTests(SessionBase):
             with self.subTest(key=key):
                 with self.assertRaises(store.StoreError):
                     found.append_session({**slot, 'key': key})
+        void = {'schema': store.SESSION_SCHEMA, 'runId': 'gate-a-run-1', 'event': 'void', 'session': 1,
+                'key': 'incumbent|HELD-001|1|0', 'reason': 'host-api-error'}
+        found.append_session(void)  # control
+        for bad in ({**void, 'reason': 'model-changed'}, {**void, 'key': 'a|b|1'}, {**void, 'session': 0},
+                    {k: v for k, v in void.items() if k != 'reason'}, {**void, 'serverModel': None}):
+            with self.subTest(bad=sorted(bad.items(), key=str)):
+                with self.assertRaises(store.StoreError):
+                    found.append_session(bad)
+        self.assertEqual(found.read_sessions(), [good, slot, void])
 
 
 class RunGuardTests(unittest.TestCase):

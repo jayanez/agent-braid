@@ -332,7 +332,8 @@ class RunStore:
         return self._read_lines(GATE_B, _gate_b_entry)
 
     def append_session(self, entry: dict) -> None:
-        """Append one drift ledger event of this run (open, slot, close, spent or rebaseline); exact keys per event."""
+        """Append one drift ledger event of this run (open, slot, close, void, spent or rebaseline); exact keys per
+        event. A `void` event takes back an earlier session's slot that was a host API error (SPEC-090 T020)."""
         try:
             _session_entry(entry)
         except (LightningSchemaError, TypeError, KeyError, ValueError) as exc:
@@ -450,6 +451,7 @@ _SESSION_KEYS = {
     'open': {'session', 'hostCliVersion', 'model', 'scheduleSha256'},
     'slot': {'session', 'key', 'valid', 'serverModel'},
     'close': {'session', 'stop', 'withinSession', 'betweenSessions', 'action'},
+    'void': {'session', 'key', 'reason'},  # an earlier slot that was a host API error: unfilled, re-run on resume
     'spent': {'protocolSha256', 'task', 'reason'},
     'rebaseline': {'hostCliVersion', 'model', 'twinRunId', 'anchors', 'aa'},
 }
@@ -481,6 +483,10 @@ def _session_entry(entry):
         _drift_value(entry['betweenSessions'])
         if entry['action'] not in (None, 'hold', 'invalidate'):
             raise KeyError('session action')
+    elif event == 'void':
+        _slot_key(entry['key'])
+        if entry['reason'] != 'host-api-error':
+            raise KeyError('session void reason')
     elif event == 'spent':
         _digest(entry['protocolSha256'], 'session.protocolSha256')
         if not isinstance(entry['task'], str) or not re.fullmatch(r'T\d{3}', entry['task']) \

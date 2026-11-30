@@ -83,6 +83,20 @@ class GateBSessionTests(unittest.TestCase):
         spec069 = config.build({'rollout': {'repetitions': 1, 'hosts': ['claude-code']}})
         self.assertNotEqual(manifest['configDigest'], config.digest(spec069))
 
+    def test_a_synthetic_host_message_stops_a_gate_b_session_as_a_host_api_error(self):
+        # the gate B laboratory shares the SPEC-090 session path: no model change, the slot is re-run on resume
+        synthetic = '{"type": "assistant", "message": {"model": "<synthetic>", "content": []}}'
+        parse, calls = runner.PARSERS['claude-code'], []
+
+        def parser(stdout):
+            calls.append(1)
+            return parse(stdout + '\n' + synthetic if len(calls) == 3 else stdout)
+        with patch.dict(runner.PARSERS, {'claude-code': parser}):
+            first = self.session()
+        self.assertEqual((first['refusal'], first['session']['stop']), (None, runner.HOST_API_ERROR))
+        second = self.session()
+        self.assertEqual((second['session']['session'], second['session']['unfilled']), (2, 0))
+
     def test_profile_and_configuration_must_agree(self):
         spec069 = config.build({'rollout': {'repetitions': 1, 'hosts': ['claude-code']}})
         self.refused('lab-record-mismatch', config=spec069)  # gate B session, SPEC-069 configuration

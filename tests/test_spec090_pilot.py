@@ -182,6 +182,62 @@ class LabSessionTests(unittest.TestCase):
         second = self.session()  # no re-baseline needed: no host or model changed
         self.assertEqual((second['session']['session'], second['session']['unfilled']), (2, 0))
 
+    def test_a_synthetic_host_message_is_a_host_api_error_that_a_later_session_reruns(self):
+        # Claude Code's own "<synthetic>" assistant message (an API error) once stopped the real pilot as a model change
+        synthetic = json.dumps({'type': 'assistant', 'message': {'model': '<synthetic>', 'role': 'assistant',
+                                'content': [{'type': 'text', 'text': 'API Error: 529 Overloaded'}]}})
+        parse, calls = runner.PARSERS['claude-code'], []
+
+        def parser(stdout):
+            calls.append(1)
+            return parse(stdout + '\n' + synthetic if len(calls) == 4 else stdout)
+        with patch.dict(runner.PARSERS, {'claude-code': parser}):
+            first = self.session()
+        self.assertEqual((first['session']['stop'], first['refusal']), (runner.HOST_API_ERROR, None))
+        self.assertEqual(first['session']['verdict'], 'held')
+        results = [r.value for r in self.store().read('result')]
+        self.assertEqual([r['refusal'] for r in results].count(runner.HOST_API_ERROR), 1)
+        refused = next(r for r in results if r['refusal'] == runner.HOST_API_ERROR)
+        self.assertEqual(refused['model'], FAKE_MODEL)
+        self.assertEqual({m['serverModel'] for m in self.store().read_meta()}, {FAKE_MODEL})
+        entries = self.store().read_sessions()
+        self.assertEqual(len([e for e in entries if e['event'] == 'slot']), 3)  # the refused slot is not recorded
+        self.assertEqual(entries[-1]['stop'], runner.HOST_API_ERROR)
+        second = self.session()  # no re-baseline: no model changed
+        self.assertEqual((second['session']['session'], second['session']['unfilled'], second['session']['verdict']),
+                         (2, 0, None))
+        last = {r.value['rolloutId']: r.value for r in self.store().read('result')}
+        self.assertIsNone(last[refused['rolloutId']]['refusal'])  # the re-run filled the slot
+
+    def test_a_usage_limit_the_host_reports_in_a_synthetic_message_is_a_quota_stop(self):
+        synthetic = json.dumps({'type': 'assistant', 'message': {'model': '<synthetic>', 'role': 'assistant',
+                                'content': [{'type': 'text', 'text': "You've hit your 5-hour limit"}]}})
+        parse, calls = runner.PARSERS['claude-code'], []
+
+        def parser(stdout):
+            calls.append(1)
+            return parse(stdout + '\n' + synthetic if len(calls) == 4 else stdout)
+        with patch.dict(runner.PARSERS, {'claude-code': parser}):
+            status = self.session()
+        self.assertEqual((status['session']['stop'], status['refusal']), ('five-hour-headroom', None))
+        self.assertEqual([r.value['stop'] for r in self.store().read('result')].count('five-hour-headroom'), 1)
+
+    def test_a_timed_out_synthetic_rollout_is_a_host_api_error_not_a_repetition(self):
+        synthetic = json.dumps({'type': 'assistant', 'message': {'model': '<synthetic>', 'content': []}})
+        parse, calls, real = runner.PARSERS['claude-code'], [], runner.run_process
+
+        def parser(stdout):
+            calls.append(1)
+            return parse(stdout + '\n' + synthetic if len(calls) == 4 else stdout)
+
+        def timed_out(*args, **kwargs):
+            done = real(*args, **kwargs)
+            done.timed_out = len(calls) == 3  # the fourth rollout (parsed next) timed out
+            return done
+        with patch.dict(runner.PARSERS, {'claude-code': parser}), patch.object(runner, 'run_process', timed_out):
+            status = self.session()
+        self.assertEqual(status['session']['stop'], runner.HOST_API_ERROR)
+
     def test_a_quota_stop_behind_a_timeout_is_a_session_stop(self):
         patcher, calls = self.outcome(refusal='rollout-timeout', quotaHint='quota-five-hour')
         with patcher:

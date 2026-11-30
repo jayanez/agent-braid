@@ -291,6 +291,14 @@ class Transcript:
     # as ``<plugin>:<skill>``); None when the host emitted no init event or no such list (SPEC-091 REQ-039).
     init_tools: list[str] | None = None
     init_skills: list[str] | None = None
+    # Claude Code assistant messages whose model is SYNTHETIC_MODEL: placeholders the host injects itself (an API
+    # error it gave up on, an interruption). They never name a server model, so they are counted here, not in models.
+    synthetic_messages: int = 0
+    synthetic_text: str = ""  # their text (an "API Error: ..." line, a usage limit), also part of ``text``
+
+
+# The model id Claude Code writes on an assistant message it made up locally instead of receiving from the API.
+SYNTHETIC_MODEL = "<synthetic>"
 
 
 def _jsonl(text: str) -> list[dict]:
@@ -316,7 +324,7 @@ def _flatten(content: Any) -> str:
 def parse_claude(stdout: str) -> Transcript:
     out, pending = Transcript(), {}
     for row in _jsonl(stdout):
-        if row.get("type") == "system" and row.get("model"):
+        if row.get("type") == "system" and row.get("model") and row["model"] != SYNTHETIC_MODEL:
             out.models.append(row["model"])
         if row.get("type") == "system" and isinstance(row.get("apiKeySource"), str):
             out.key_source = row["apiKeySource"]
@@ -326,7 +334,11 @@ def parse_claude(stdout: str) -> Transcript:
                     setattr(out, attr, [str(name) for name in row[key] if isinstance(name, str)])
         message = row.get("message") or {}
         if row.get("type") == "assistant":
-            if message.get("model"):
+            if message.get("model") == SYNTHETIC_MODEL:
+                out.synthetic_messages += 1
+                out.synthetic_text += _flatten([b for b in message.get("content") or []
+                                                if isinstance(b, dict) and b.get("type") == "text"])
+            elif message.get("model"):
                 out.models.append(message["model"])
             for block in message.get("content") or []:
                 if block.get("type") == "tool_use":
