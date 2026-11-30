@@ -26,7 +26,7 @@ records the owner decisions. `executionAuthorization` is false throughout.
   owner confirmation (`ownerConfirmations` OC-1); no REQ or SC text changed. The
   owner answered OQ-1 to OQ-7 and confirmed OC-1 on 2026-11-30 with the recommended
   options (`evidence/owner-decisions-20261130.md`), which amended REQ-006, SC-006,
-  SC-008 and SC-009.
+  SC-008, REQ-009 and SC-009.
   Independent model review, not human review.
 
 ## Phase P1 — format and module (unpublished)
