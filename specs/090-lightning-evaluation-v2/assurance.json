@@ -1042,9 +1042,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_sim",
               "limits": "Unit test of the harness and agreement checks; the gate A numbers are in evidence/sim-gate-a.json. Simulation results hold under the stated models only.",
-              "outcome": "passed: 93 tests OK (file as of T006, #1810)",
+              "outcome": "passed: 122 tests OK (file as of SPEC-091 T007)",
               "path": "tests/test_lightning_sim.py",
-              "sha256": "0bcbd70ac577df1d90e5b5167a70af3b3ac56e3e7e724543cd7d7031f147518e"
+              "sha256": "c83acafc4868178f9fae4a1b8ed4af14bdd72bd99d4b94e9d26eed1b2c88e186"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",
