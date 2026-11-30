@@ -1306,6 +1306,17 @@ class GateBAnalysisTests(unittest.TestCase):
             self.assertEqual(sim.factorial_replay(draws, result, params)['exactFieldsSha256'],
                              replay['exactFieldsSha256'])
 
+    def test_logistic_mixed_stops_where_the_value_rounds(self):
+        """A replicate of the rho 0.41 null whose fit, at its optimum, gains less per step than the value's rounding:
+        it converges on the Newton decrement whatever the order of the patterns (summation order once decided it), to
+        the same estimates."""
+        patterns = {8: 9, 9: 5, 11: 6, 14: 5, 15: 16, 0: 68, 4: 5, 1: 8, 12: 2, 2: 7, 10: 5, 7: 2, 5: 5, 6: 6, 3: 4,
+                    13: 3}
+        fits = [sim.logistic_mixed(patterns), sim.logistic_mixed(dict(sorted(patterns.items())))]
+        self.assertTrue(all(fit is not None for fit in fits))
+        for a, b in zip(fits[0]['beta'] + fits[0]['se'], fits[1]['beta'] + fits[1]['se']):
+            self.assertAlmostEqual(a, b, delta=1e-8)   # the polishing Newton step
+
     def test_holm_is_applied_to_each_analysis(self):
         params = gate_b_params()
         draws = {'recall': [[1, 2, 2, 3]] * 30 + [[1, 1, 1, 1]] * 30, 'unnecessary': [[0, 1, 0, 0]] * 60}
@@ -1577,8 +1588,8 @@ class GateBEvidenceTests(unittest.TestCase):
                 self.assertEqual(self.record['parameters'][key], value, key)
 
     def test_committed_summary_follows_its_cells(self):
-        self.assertEqual(sim.gate_b_summary(self.result['scenarios'], self.result['bounds'],
-                                            self.record['parameters']), self.result['summary'])
+        assert_replays(self, sim.gate_b_summary(self.result['scenarios'], self.result['bounds'],
+                                                self.record['parameters']), self.result['summary'], 'summary')
 
     def test_committed_cells_replay(self):
         params, seed = self.record['parameters'], self.record['seed']

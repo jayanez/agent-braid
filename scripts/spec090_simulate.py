@@ -1382,10 +1382,15 @@ def _solve(matrix: list[list[float]], vector: list[float]) -> list[float] | None
 _LOG_SIGMA_BOUNDS = (-8.0, 4.0)
 
 
+_NEWTON_DECREMENT = 1e-9
+
+
 def logistic_mixed(patterns: Mapping[int, int], *, iterations: int = 200) -> dict | None:
     """Maximum-likelihood fit, under the Laplace approximation, of the effect-coded logistic model with an item random
     intercept, by damped Newton (Levenberg-Marquardt) with log sigma kept within ``_LOG_SIGMA_BOUNDS`` and the
-    convergence test on the gradient projected onto that bound. Returns the estimates and Wald standard errors from
+    convergence test on the gradient projected onto that bound, or on the Newton decrement: once the predicted gain
+    g' (-H)^-1 g / 2 is below 1e-9 log-likelihood units, further steps are lost in the rounding of the value (about
+    1e-12 here) and would be rejected until the damping runs off. Returns the estimates and Wald standard errors from
     the observed information, or None when it does not converge, the information is not positive definite, or the
     estimates run off (separation): the analysis then does not reject, and the failure is counted."""
     n = sum(patterns.values())
@@ -1399,7 +1404,19 @@ def logistic_mixed(patterns: Mapping[int, int], *, iterations: int = 200) -> dic
         blocked = (theta[4] <= low + 1e-12 and gradient[4] < 0) or (theta[4] >= high - 1e-12 and gradient[4] > 0)
         return [0.0 if k == 4 and blocked else g for k, g in enumerate(gradient)]
     for _ in range(iterations):
-        if max(abs(g) for g in projected(grad)) < 1e-7:
+        gradient = projected(grad)
+        if max(abs(g) for g in gradient) < 1e-7:
+            break
+        newton = _solve([[-h for h in row] for row in hess], gradient)
+        if newton is not None and 0 <= math.fsum(g * d for g, d in zip(gradient, newton)) / 2 < _NEWTON_DECREMENT:
+            # one undamped Newton step: quadratic convergence takes any such iterate to the same optimum within
+            # about 1e-10, so the estimates do not depend on which iterate a platform's rounding stopped at
+            polished = [t + d for t, d in zip(theta, newton)]
+            polished[4] = min(max(polished[4], low), high)
+            polished_value, polished_grad = _laplace(polished, patterns)
+            if math.isfinite(polished_value):
+                theta, value, grad = polished, polished_value, polished_grad
+                hess = _laplace_hessian(theta, patterns)
             break
         step = _solve([[-h + (damping if i == j else 0.0) for j, h in enumerate(row)] for i, row in enumerate(hess)],
                       grad)
