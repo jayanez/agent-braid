@@ -18,7 +18,9 @@ from pathlib import Path
 
 from agent_braid import lightning_gate_b as gate_b
 from agent_braid import lightning_levers as levers
+from agent_braid import lightning_runner as runner
 from agent_braid import lightning_stats as stats
+from scripts import spec090_pilot
 from scripts import spec091_build_items as items_mod
 from tests.test_lightning_gate_b import items as gate_items, record_of, rollout
 from tests.test_lightning_runner import RunGateFixture
@@ -192,23 +194,31 @@ class PilotTests(unittest.TestCase):
 
         self.assertAlmostEqual(value["aaDrift"]["rolloutCallRateDifference"]["estimate"],
                                (sum(CALLS["shipped-repeat"]) - sum(CALLS["shipped"])) / 60)
-        sizing = value["sizingInputs"]
-        self.assertEqual(sizing["format"], gate_b.SIZING_FORMAT)
+        sizing = value["sizingInput"]  # SPEC-090's format, REQ-012 (b)
+        self.assertEqual(sizing["schema"], spec090_pilot.SIZING_SCHEMA)
+        self.assertIsNone(sizing["refused"])
         self.assertEqual(sizing["discordance"], value["pairs"]["candidate"]["discordance"]["estimate"])
-        self.assertEqual(sizing["discordanceUpper"], value["pairs"]["candidate"]["discordance"]["upperBound"])
-        self.assertEqual(sizing["rho"], rho["estimate"])
-        self.assertEqual(sizing["sizingChecks"], {"rhoInOpenUnit": 0 < rho["estimate"] < 1,
-                                                  "discordancePositive": True})
-        # the inputs feed the SPEC-090 sizing functions unchanged (SPEC-090 SC-013 example levels)
-        size = stats.confirmation_size(discordance=sizing["discordance"], discordance_upper=sizing["discordanceUpper"],
+        self.assertEqual(sizing["discordance_upper"], value["pairs"]["candidate"]["discordance"]["upperBound"])
+        self.assertEqual(sizing["rho"], value["arms"]["shipped"]["withinItemCorrelation"]["estimate"])
+        self.assertEqual(sizing["shippedArmInvocationRate"], sum(CALLS["shipped"]) / 60)
+        self.assertIsNone(sizing["cost_ratio"])  # REQ-012 does not measure c_p/c_r for gate B
+        self.assertEqual(sizing["intervals"]["rho"], value["arms"]["shipped"]["withinItemCorrelation"]["interval"])
+        self.assertEqual(sizing["intervals"]["discordance"], value["pairs"]["candidate"]["discordance"]["interval"])
+        self.assertEqual(sizing["intervals"]["invocationRate"], value["invocationRate"]["interval"])
+        invocation = value["invocationRate"]
+        self.assertEqual((invocation["count"], invocation["of"]), (sum(CALLS["shipped"]), 60))
+        self.assertAlmostEqual(invocation["interval"][1], stats.clopper_pearson_upper(sum(CALLS["shipped"]), 60, 0.025))
+        # the same checks SPEC-090's consumers apply: sizing and the re-baseline re-read
+        size = stats.confirmation_size(discordance=sizing["discordance"], discordance_upper=sizing["discordance_upper"],
                                        family_alpha=0.05, max_challengers=3, power=0.8, margin=0.02, target=0.07)
         self.assertGreater(size, 0)
         self.assertGreaterEqual(stats.elimination_repetitions(cost_ratio=8, rho=sizing["rho"]), 1)
+        runner.check_sizing_current(sizing["estimates"], sizing["intervals"])
         self.assertEqual(value["outcomeRule"], {"option": "d", "recall": "majority", "falsePositive": "any"})
         self.assertEqual(report(), value)  # the seeded bootstrap is deterministic
         other = report(pilot_protocol(bootstrapSeed=7))
         self.assertNotEqual(other["withinItemCorrelation"]["interval"], rho["interval"])
-        self.assertEqual(other["sizingInputs"]["discordance"], sizing["discordance"])
+        self.assertEqual(other["sizingInput"]["discordance"], sizing["discordance"])
 
     def test_bootstrap_keeps_pairs_and_quantiles(self):
         # identical A/A arms: a resample that keeps the item pairing across arms never sees a difference
@@ -232,7 +242,11 @@ class PilotTests(unittest.TestCase):
         held = report(skip={("overlay", "n000", 2)})
         self.assertEqual(held["status"], "held")
         self.assertIn("overlay:unfilled-slot:n000#2", held["reasons"])
-        self.assertIsNone(held["sizingInputs"])
+        self.assertEqual(held["sizingInput"]["refused"], "pilot-held")  # as SPEC-090 T020's run report
+        self.assertEqual(report(events=["canary-hit"])["sizingInput"]["refused"], "pilot-invalidated")
+        # a pilot whose shipped arm gives no within-item correlation is refused by SPEC-090's own rule
+        flat = report(calls={arm: [3] * 20 for arm in CALLS})
+        self.assertEqual(flat["sizingInput"]["refused"], "rho-undefined")
         pending = report(unlisted={("shipped", "b003", 1)})  # an instrument event awaiting its re-run (REQ-039)
         self.assertEqual(pending["status"], "held")
         self.assertIn("shipped:instrument-rerun-pending:b003#1", pending["reasons"])
@@ -353,7 +367,7 @@ class PilotTests(unittest.TestCase):
         text = PROTOCOL.read_text("utf-8")
         section = text.split("### Gate B noise pilot (T008)")[1].split("\n### ")[0]
         for needle in ("Not frozen", "prompts/pilots/noise-pilot", "180", "shipped-repeat", "overlay",
-                       gate_b.PILOT_PROTOCOL_SCHEMA, gate_b.SIZING_FORMAT, "OD-17 (d)", "OD-23", "OD-27"):
+                       gate_b.PILOT_PROTOCOL_SCHEMA, spec090_pilot.SIZING_SCHEMA, "OD-17 (d)", "OD-23", "OD-27"):
             self.assertIn(needle, section)
         draft = json.loads(section.split("```json\n")[1].split("\n```")[0])
         block = {**draft, "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64, "builds": BLOCK["builds"]}

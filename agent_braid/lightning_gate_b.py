@@ -27,7 +27,7 @@ Three analyses share that per-item outcome:
   rollouts is unavailable, and the factorial reduces to the preregistered description-only comparison (REQ-013 f, g).
 - `noise_pilot` (T008, REQ-012): the descriptive noise pilot on recall-labelled items, with the shipped build twice
   (A/A) and the description overlay (OD-27 (a)): recall, call rates, within-item correlation, paired-difference
-  variances, discordance and A/A drift, plus the SPEC-090 sizing inputs. Its levels come from the frozen `noisePilot`
+  variances, discordance and A/A drift, plus the SPEC-090 sizing input. Its levels come from the frozen `noisePilot`
   block, and `load_pilot` refuses a run whose item file or label freeze differs from its pilot freeze (REQ-035).
 
 Every level, bound and margin is read from the `gateB` block of the frozen protocol, never defaulted. Recall and the
@@ -622,10 +622,6 @@ def factorial(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
 PILOT_TASK = 'T008'
 PILOT_SCHEMA = 'braid-lightning-gate-b-noise-pilot/v0.1'
 PILOT_PROTOCOL_SCHEMA = 'braid-lightning-gate-b-noise-pilot-protocol/v0.1'
-# The SPEC-090 sizing inputs, defined here first (SPEC-090 T020 has not landed): the names
-# `lightning_stats.confirmation_size` (discordance, discordance_upper) and `elimination_repetitions` (rho) take, in item
-# units (REQ-012 (b)).
-SIZING_FORMAT = 'spec090-sizing-inputs/v0.1'
 PILOT_PROMPT_SET = 'spec091-noise-pilot'  # the plan's setId
 PILOT_ITEMS = 20  # OD-23: 20 items, all recall-labelled
 PILOT_DIRECTORY = 'specs/091-invocation-gate/prompts/pilots'
@@ -847,14 +843,17 @@ def noise_pilot(protocol: NoisePilotProtocol, record: dict, run: dict, items: Ma
     candidate pair, overlay against shipped, and the A/A pair, shipped-repeat against shipped): the discordance with
     its exact interval and exact one-sided upper bound, the counts of items only one arm calls, the variance of the
     paired per-item difference in the item outcome (and, as the OD-17 (b) secondary, in the item mean call rate) and
-    the exact McNemar p-value. Bootstrap intervals resample items with the frozen seed. `sizingInputs` carries the
-    candidate discordance, its upper bound and the pooled correlation under the `lightning_stats` names; it is null
-    unless the run is complete. Recall-labelled items only (OD-23 split (i)).
+    the exact McNemar p-value. Bootstrap intervals resample items with the frozen seed. `invocationRate` is the
+    shipped arm's rollout call rate with its exact interval over rollouts and a clustered (item bootstrap) interval,
+    as in SPEC-090 T020. `sizingInput` is SPEC-090's own sizing input (`spec090_pilot.sizing_input`, REQ-012 (b)): the
+    shipped arm's correlation, the candidate discordance with its exact upper bound and the invocation rate, or a
+    refusal with its reason when they cannot size a slice, and `pilot-held` or `pilot-invalidated` as SPEC-090's run
+    report gives for an incomplete or drifted pilot; the cost ratio c_p/c_r is null because REQ-012 does not measure
+    it, so a gate B consumer (T019) needs one from elsewhere. Recall-labelled items only (OD-23 split (i)).
 
     The pooled correlation centres each arm on its own mean and counts the shipped build twice (shipped and
     shipped-repeat); the paired-difference variances are sample variances (n - 1); SPEC-090 sizing derives its own
-    sigma_m^2 = discordance - target^2 from the discordance. `sizingChecks` says whether rho lies in (0, 1) and the
-    discordance is positive, as those functions require; when not, the consumer (T019, the OD-7 revisit) refuses.
+    sigma_m^2 = discordance - target^2 from the discordance.
     `items` should come from `load_pilot`, which binds the files to the pilot freeze (SC-037); the report carries the
     digest of the mapping actually scored."""
     if not isinstance(protocol, NoisePilotProtocol):
@@ -913,20 +912,23 @@ def noise_pilot(protocol: NoisePilotProtocol, record: dict, run: dict, items: Ma
     aa = pairs['aa']
     drift = {'discordance': aa['discordance'], 'mcnemarP': aa['mcnemarP'],
              'recallDifference': aa['advantage'], 'rolloutCallRateDifference': estimate('aaRate')}
-    rho = point.get('rho')
-    q = pairs['candidate']['discordance']['estimate']
     complete = status == 'complete' and n == len(checked)
-    candidate = pairs['candidate']
-    sizing = None if not complete else {
-        'format': SIZING_FORMAT, 'unit': 'item', 'outcomeRule': protocol.outcomeRule,
-        'pair': {'arm': candidate['arm'], 'against': candidate['against']},
-        'discordance': candidate['discordance']['estimate'], 'discordanceUpper': candidate['discordance']['upperBound'],
-        'discordanceUpperAlpha': alpha, 'rho': point['rho'], 'rhoInterval': spread['rho']['interval'],
-        'pairedDifferenceVariance': {key: pairs[key]['pairedDifferenceVariance']['estimate'] for key in PILOT_PAIRS},
-        'aaDiscordance': aa['discordance']['estimate'],
-        'recall': {name: summary[name]['recall']['share'] for name in PILOT_ARMS},
-        'rolloutCallRate': {name: summary[name]['rolloutCallRate']['rate'] for name in PILOT_ARMS},
-        'sizingChecks': {'rhoInOpenUnit': rho is not None and 0 < rho < 1, 'discordancePositive': bool(q)}}
+    candidate, shipped = pairs['candidate'], summary['shipped']
+    shipped_calls = sum(calls['shipped'].values())
+    invocation = {'value': shipped_calls / (n * REPETITIONS) if n else None, 'count': shipped_calls,
+                  'of': n * REPETITIONS, 'interval': _two_sided(shipped_calls, n * REPETITIONS, alpha) if n else None,
+                  'clusteredInterval': shipped['rolloutCallRate']['interval'], 'arm': 'shipped',
+                  'signal': 'the rollout called analyze-work; a missing result counts as no call'}
+    from scripts import spec090_pilot  # SPEC-090's sizing input, read only (REQ-012 (b))
+    sizing = spec090_pilot.sizing_input({
+        'rho': {'value': shipped['withinItemCorrelation']['estimate'],
+                'interval': shipped['withinItemCorrelation']['interval']},
+        'discordance': {'value': candidate['discordance']['estimate'], 'interval': candidate['discordance']['interval'],
+                        'upper': candidate['discordance']['upperBound']},
+        'invocationRate': invocation, 'costRatio': {'value': None}})
+    if not complete:  # as SPEC-090 T020's run report: no size from an incomplete, held or invalidated pilot
+        sizing = dict(sizing, refused=f'pilot-{status}' if status != 'complete' else 'pilot-incomplete',
+                      reason=f'the run is {status}: no size from an incomplete or drifted pilot')
     return {'schema': PILOT_SCHEMA, 'specification': SPECIFICATION, 'task': PILOT_TASK, 'runId': run['runId'],
             'protocolSha256': run['protocolSha256'], 'noisePilotBlockSha256': protocol.sha256,
             'promptSet': run['promptSet'], 'items': protocol.itemSet, 'itemsSha256': protocol.itemsSha256,
@@ -938,4 +940,5 @@ def noise_pilot(protocol: NoisePilotProtocol, record: dict, run: dict, items: Ma
                             **{metric: RULE_NAMES[count] for metric, count in protocol.thresholds.items()}},
             'status': status, 'reasons': reasons, 'instrumentEvents': instrument, 'scoredItems': n,
             'arms': summary, 'withinItemCorrelation': estimate('rho'), 'pairs': pairs, 'aaDrift': drift,
-            'sizingInputs': sizing, 'descriptive': True, 'promotion': 'none', 'executionAuthorization': False}
+            'invocationRate': invocation, 'sizingInput': sizing, 'descriptive': True, 'promotion': 'none',
+            'executionAuthorization': False}

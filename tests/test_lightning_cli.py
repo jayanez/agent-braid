@@ -175,7 +175,8 @@ BL2_ALLOWED = {'plugin_registry', 'harness_host_claude',  # SPEC-070/071 runner 
                'view_loom', 'trace_adapter',  # SPEC-074 REQ-006: Loom parser and host transcript reader
                'system_one_shadow',  # SPEC-074 REQ-006/007: episode validation and read-only day-file read
                'spec079_freeze',  # SPEC-079: the v4 freeze definition and boundary check a v4-test run applies
-               'spec091_build_items'}  # SPEC-091 T008: the label-freeze check a noise pilot run applies
+               'spec091_build_items',  # SPEC-091 T008: the label-freeze check a noise pilot run applies
+               'spec090_pilot'}  # SPEC-091 T008: the SPEC-090 sizing input the gate B pilot report emits
 BL2_FORBIDDEN_NAMES = {'decide', 'begin', 'execute', 'recover', 'harness_promotion',
                        'import_module', '__import__'}  # no dynamic import around the static checks
 BL2_FORBIDDEN_MODULES = ('agent_braid.harness_promotion', 'agent_braid.harness_auto_promotion',
