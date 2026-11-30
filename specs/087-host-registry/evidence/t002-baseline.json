@@ -2,7 +2,12 @@
   "schema": "agent-braid-host-scan-baseline/v1",
   "commit": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
   "dirty": false,
-  "python": "3.12.13",
+  "scanSha256": "6ed169f9e4bcb05a68a01cc71e27ccfd6c1e7d80cea2c88813a1eab49b5b158e",
+  "environment": {
+    "python": "3.12.13",
+    "platform": "darwin-arm64",
+    "fixtureRoot": "/private/var/folders/81/gs00m_mx6wv4746w6ttwb7240000gp/T/agent-braid-host-scan"
+  },
   "scan": {
     "directories": [
       "agent_braid",
@@ -441,6 +446,10 @@
         "claude",
         "codex"
       ],
+      "extra": [
+        "'braid'",
+        "'other'"
+      ],
       "site": 26,
       "capability": "viewer-hosts",
       "ordered": true
@@ -721,6 +730,10 @@
           "values": [
             "codex",
             "opencode"
+          ],
+          "extra": [
+            "'readerPackageVersion'",
+            "'claudeCode'"
           ]
         }
       ]
@@ -826,6 +839,38 @@
       ]
     }
   },
+  "outsideDefinition": [
+    {
+      "path": "agent_braid/harness_hosts.py",
+      "line": 42,
+      "kind": "dict",
+      "context": "_ITEMS",
+      "values": [
+        "claude",
+        "codex"
+      ]
+    },
+    {
+      "path": "agent_braid/tooling_model_identity.py",
+      "line": 317,
+      "kind": "dict",
+      "context": "_validate_identity_only:host",
+      "values": [
+        "codex",
+        "claude-code"
+      ]
+    },
+    {
+      "path": "scripts/reproduce_native_plugin.py",
+      "line": 204,
+      "kind": "list",
+      "context": "run",
+      "values": [
+        "codex",
+        "claude"
+      ]
+    }
+  ],
   "capabilities": {
     "plugin-assets": {
       "members": [
@@ -1071,6 +1116,7 @@
         "$ROOT/legacy-codex"
       ],
       "exit": 0,
+      "group": "plugin-legacy",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "75b041844451e6aaf4c3a534480c1c74d0db08c9d924a3deb5aa5dc858f8c68c",
@@ -1093,6 +1139,7 @@
         "$ROOT/legacy-claude"
       ],
       "exit": 0,
+      "group": "plugin-legacy",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "75b041844451e6aaf4c3a534480c1c74d0db08c9d924a3deb5aa5dc858f8c68c",
@@ -1115,6 +1162,7 @@
         "$ROOT/legacy-opencode"
       ],
       "exit": 0,
+      "group": "plugin-legacy",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "75b041844451e6aaf4c3a534480c1c74d0db08c9d924a3deb5aa5dc858f8c68c",
@@ -1137,6 +1185,7 @@
         "$ROOT/legacy-claude"
       ],
       "exit": 2,
+      "group": "plugin-legacy",
       "argparseText": true,
       "aliasOf": "plugin-legacy-claude",
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1159,6 +1208,7 @@
         "$ROOT/legacy-bogus"
       ],
       "exit": 2,
+      "group": "plugin-legacy",
       "argparseText": true,
       "aliasOf": null,
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1176,6 +1226,7 @@
         "--help"
       ],
       "exit": 0,
+      "group": "plugin-legacy",
       "argparseText": true,
       "aliasOf": null,
       "stdoutSha256": "7163cee29bfd7b0188324d2291e790659e91a4b1763a252140d489cd14933ff9",
@@ -1204,6 +1255,7 @@
         "$ROOT/dest-codex"
       ],
       "exit": 0,
+      "group": "tooling-configure",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "d4d7b6d2ca49b3737acdd8919f7f44767bca2e2103921375cba563dff8726937",
@@ -1232,6 +1284,7 @@
         "$ROOT/dest-claude"
       ],
       "exit": 0,
+      "group": "tooling-configure",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "e646c156cb4261c3f42dc1d0d883b117a399f0d1d20420cb0d99d3502522385d",
@@ -1260,6 +1313,7 @@
         "$ROOT/dest-opencode"
       ],
       "exit": 0,
+      "group": "tooling-configure",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "83af04db4efd73922a0cb3f42f1f7f0d7dada6f8198a377a5dc3432a6edfab0e",
@@ -1288,6 +1342,7 @@
         "$ROOT/dest-claude"
       ],
       "exit": 2,
+      "group": "tooling-configure",
       "argparseText": true,
       "aliasOf": "tooling-configure-claude",
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1316,6 +1371,7 @@
         "$ROOT/dest-bogus"
       ],
       "exit": 2,
+      "group": "tooling-configure",
       "argparseText": true,
       "aliasOf": null,
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1333,6 +1389,7 @@
         "--help"
       ],
       "exit": 0,
+      "group": "tooling-configure",
       "argparseText": true,
       "aliasOf": null,
       "stdoutSha256": "31d09384d30cec526b9b6210cce01c9e673a2c7f71211f84aacc96a7db94e11e",
@@ -1355,6 +1412,7 @@
         "$ROOT/view"
       ],
       "exit": 0,
+      "group": "view-env",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "cb2964f2a7afe241bdf3a5343e40303e072b9d34fad982612d6d37e9eb81f875",
@@ -1377,6 +1435,7 @@
         "$ROOT/view"
       ],
       "exit": 2,
+      "group": "view-env",
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1399,6 +1458,7 @@
         "$ROOT/view"
       ],
       "exit": 2,
+      "group": "view-env",
       "argparseText": true,
       "aliasOf": "view-env-claude",
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1421,6 +1481,7 @@
         "$ROOT/view"
       ],
       "exit": 2,
+      "group": "view-env",
       "argparseText": true,
       "aliasOf": null,
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1443,6 +1504,7 @@
         "$ROOT/view"
       ],
       "exit": 2,
+      "group": "view-env",
       "argparseText": true,
       "aliasOf": null,
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1460,6 +1522,7 @@
         "--help"
       ],
       "exit": 0,
+      "group": "view-env",
       "argparseText": true,
       "aliasOf": null,
       "stdoutSha256": "66242953e1f1791fc9fda7b745f152df027ba42598e9fca1efc86a676397006d",
@@ -1468,18 +1531,87 @@
       "stderr": ""
     },
     {
-      "id": "lightning-config-hosts",
+      "id": "lightning-config-claude-code",
       "surface": "lightning",
       "command": [
         "python",
         "-c",
-        "import json\nfrom agent_braid import lightning_config as c\nprint(json.dumps(c.defaults()['optimizer'], sort_keys=True))\nprint(json.dumps(c.defaults()['rollout']['hosts']))\nfor host in ('claude-code', 'claude', 'opencode', 'codex', 'bogus'):\n    value = c.defaults(); value['optimizer']['host'] = host\n    try:\n        c.validate(value); print(host, 'accepted')\n    except c.ConfigError as exc:\n        print(host, 'refused', exc.code, exc)\n"
+        "from agent_braid import lightning_config as c\nvalue = c.defaults(); value['optimizer']['host'] = 'claude-code'\ntry:\n    c.validate(value); print('optimizer', 'claude-code', 'accepted')\nexcept c.ConfigError as exc:\n    print('optimizer', 'claude-code', 'refused', exc.code, exc)\nvalue = c.defaults(); value['rollout']['hosts'] = ['claude-code']\ntry:\n    c.validate(value); print('rollout', 'claude-code', 'accepted')\nexcept c.ConfigError as exc:\n    print('rollout', 'claude-code', 'refused', exc.code, exc)\n"
       ],
       "exit": 0,
+      "group": "lightning-config",
       "argparseText": false,
       "aliasOf": null,
-      "stdoutSha256": "054311c87a73cf22b8613270e5eaddbb7af18148a7cdac6846e501f2b81e5df9",
-      "stdout": "{\"host\": \"claude-code\", \"route\": \"subscription\"}\n[\"claude-code\", \"opencode\"]\nclaude-code accepted\nclaude refused config-enum optimizer.host must be one of claude-code, opencode\nopencode accepted\ncodex refused config-enum optimizer.host must be one of claude-code, opencode\nbogus refused config-enum optimizer.host must be one of claude-code, opencode\n",
+      "stdoutSha256": "bc69ab58b1863a7833ae8421a73abb4ecbb268a1344d202407c36752ecf2eb29",
+      "stdout": "optimizer claude-code accepted\nrollout claude-code accepted\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "lightning-config-opencode",
+      "surface": "lightning",
+      "command": [
+        "python",
+        "-c",
+        "from agent_braid import lightning_config as c\nvalue = c.defaults(); value['optimizer']['host'] = 'opencode'\ntry:\n    c.validate(value); print('optimizer', 'opencode', 'accepted')\nexcept c.ConfigError as exc:\n    print('optimizer', 'opencode', 'refused', exc.code, exc)\nvalue = c.defaults(); value['rollout']['hosts'] = ['opencode']\ntry:\n    c.validate(value); print('rollout', 'opencode', 'accepted')\nexcept c.ConfigError as exc:\n    print('rollout', 'opencode', 'refused', exc.code, exc)\n"
+      ],
+      "exit": 0,
+      "group": "lightning-config",
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "1681babaa2f49053c95c44796a0c1e4413e4a734dd4ce61651a8a09dd66506a2",
+      "stdout": "optimizer opencode accepted\nrollout opencode accepted\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "lightning-config-claude",
+      "surface": "lightning",
+      "command": [
+        "python",
+        "-c",
+        "from agent_braid import lightning_config as c\nvalue = c.defaults(); value['optimizer']['host'] = 'claude'\ntry:\n    c.validate(value); print('optimizer', 'claude', 'accepted')\nexcept c.ConfigError as exc:\n    print('optimizer', 'claude', 'refused', exc.code, exc)\nvalue = c.defaults(); value['rollout']['hosts'] = ['claude']\ntry:\n    c.validate(value); print('rollout', 'claude', 'accepted')\nexcept c.ConfigError as exc:\n    print('rollout', 'claude', 'refused', exc.code, exc)\n"
+      ],
+      "exit": 0,
+      "group": "lightning-config",
+      "argparseText": false,
+      "aliasOf": "lightning-config-claude-code",
+      "stdoutSha256": "a90680090afbf365f2d3f7944701ae085eeb939f491a6753c9a5b0afdd057187",
+      "stdout": "optimizer claude refused config-enum optimizer.host must be one of claude-code, opencode\nrollout claude refused config-enum rollout.hosts entries must be among claude-code, opencode\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "lightning-config-codex",
+      "surface": "lightning",
+      "command": [
+        "python",
+        "-c",
+        "from agent_braid import lightning_config as c\nvalue = c.defaults(); value['optimizer']['host'] = 'codex'\ntry:\n    c.validate(value); print('optimizer', 'codex', 'accepted')\nexcept c.ConfigError as exc:\n    print('optimizer', 'codex', 'refused', exc.code, exc)\nvalue = c.defaults(); value['rollout']['hosts'] = ['codex']\ntry:\n    c.validate(value); print('rollout', 'codex', 'accepted')\nexcept c.ConfigError as exc:\n    print('rollout', 'codex', 'refused', exc.code, exc)\n"
+      ],
+      "exit": 0,
+      "group": "lightning-config",
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "7a363690a2a72724d4cfeed71b718ea1e54933b511e889d35b1752fc6a283c51",
+      "stdout": "optimizer codex refused config-enum optimizer.host must be one of claude-code, opencode\nrollout codex refused config-enum rollout.hosts entries must be among claude-code, opencode\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "lightning-config-bogus",
+      "surface": "lightning",
+      "command": [
+        "python",
+        "-c",
+        "from agent_braid import lightning_config as c\nvalue = c.defaults(); value['optimizer']['host'] = 'bogus'\ntry:\n    c.validate(value); print('optimizer', 'bogus', 'accepted')\nexcept c.ConfigError as exc:\n    print('optimizer', 'bogus', 'refused', exc.code, exc)\nvalue = c.defaults(); value['rollout']['hosts'] = ['bogus']\ntry:\n    c.validate(value); print('rollout', 'bogus', 'accepted')\nexcept c.ConfigError as exc:\n    print('rollout', 'bogus', 'refused', exc.code, exc)\n"
+      ],
+      "exit": 0,
+      "group": "lightning-config",
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "0c60d3944fd7a91ecce590af538c6baf964428ea88df5e45840ef91803d438ba",
+      "stdout": "optimizer bogus refused config-enum optimizer.host must be one of claude-code, opencode\nrollout bogus refused config-enum rollout.hosts entries must be among claude-code, opencode\n",
       "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stderr": ""
     },
@@ -1492,6 +1624,7 @@
         "from agent_braid import tooling_host_events as e\nfor host in ('codex', 'claude', 'claude-code', 'opencode', 'bogus'):\n    try:\n        e.parse_host_events(host, b'', version='1.0.0')\n        print(host, 'parsed')\n    except e.HostEventError as exc:\n        print(host, 'refused', exc)\n"
       ],
       "exit": 0,
+      "group": null,
       "argparseText": false,
       "aliasOf": null,
       "stdoutSha256": "b5a4c55da0ca7d911e04728e30c3866b7801d0c5f2961258a4b8d93d7e768f01",
@@ -1500,26 +1633,79 @@
       "stderr": ""
     },
     {
-      "id": "module-host-tables",
+      "id": "tooling-measurement-tables",
+      "surface": "tooling",
+      "command": [
+        "python",
+        "-c",
+        "import json\nfrom agent_braid import tooling_evaluation, tooling_hosts, tooling_human_audit, tooling_interface_observer, tooling_subscription, tooling_subscription_estimate\ndef keys(value):\n    return sorted(value) if isinstance(value, (set, frozenset)) else list(value)\nprint(json.dumps({name: keys(eval(name)) for name in ('tooling_hosts._SUPPORTED_HOSTS', 'tooling_evaluation.HOSTS', 'tooling_human_audit.HOSTS', 'tooling_subscription._AUTH', 'tooling_subscription_estimate._HOSTS', 'tooling_interface_observer._ORIGINS')}, indent=1))\n"
+      ],
+      "exit": 0,
+      "group": null,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "313a0a874ff91b9d4738c49dbe00ecc515b5ffc494ccb39c32a4b1adfa3934ae",
+      "stdout": "{\n \"tooling_hosts._SUPPORTED_HOSTS\": [\n  \"claude-code\",\n  \"codex\"\n ],\n \"tooling_evaluation.HOSTS\": [\n  \"codex\",\n  \"claude-code\"\n ],\n \"tooling_human_audit.HOSTS\": [\n  \"codex\",\n  \"claude-code\"\n ],\n \"tooling_subscription._AUTH\": [\n  \"codex\",\n  \"claude-code\"\n ],\n \"tooling_subscription_estimate._HOSTS\": [\n  \"claude-code\",\n  \"codex\"\n ],\n \"tooling_interface_observer._ORIGINS\": [\n  \"codex\",\n  \"claude-code\"\n ]\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "lightning-tables",
+      "surface": "lightning",
+      "command": [
+        "python",
+        "-c",
+        "import json\nfrom agent_braid import lightning_config, lightning_hosts, lightning_runner, lightning_schema\ndef keys(value):\n    return sorted(value) if isinstance(value, (set, frozenset)) else list(value)\nprint(json.dumps({name: keys(eval(name)) for name in ('lightning_config.HOSTS', 'lightning_schema.HOSTS', 'lightning_runner.CREDENTIALS', 'lightning_hosts.META_TOOLS', 'lightning_hosts.PARSERS')}, indent=1))\n"
+      ],
+      "exit": 0,
+      "group": null,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "c181eba278ff15045b4524eb3de2e50ff6922236466d7d79a636cb0dd19319ee",
+      "stdout": "{\n \"lightning_config.HOSTS\": [\n  \"claude-code\",\n  \"opencode\"\n ],\n \"lightning_schema.HOSTS\": [\n  \"claude-code\",\n  \"opencode\"\n ],\n \"lightning_runner.CREDENTIALS\": [\n  \"claude-code\",\n  \"opencode\"\n ],\n \"lightning_hosts.META_TOOLS\": [\n  \"claude-code\",\n  \"codex\",\n  \"opencode\"\n ],\n \"lightning_hosts.PARSERS\": [\n  \"claude-code\",\n  \"opencode\",\n  \"codex\"\n ]\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "harness-tables",
       "surface": "harness",
       "command": [
         "python",
         "-c",
-        "import json\nfrom agent_braid import harness_components as c, harness_hosts as h, harness_hooks as k, view_cli as v, view_loom as l\nfrom agent_braid import tooling_evaluation as te, tooling_human_audit as ta, lightning_schema as ls\nprint(json.dumps({'harness_components.HOSTS': c.HOSTS, 'harness_components.GATED_HOSTS': c.GATED_HOSTS,\n    'harness_components.HOST_SUPPORT': c.HOST_SUPPORT, 'harness_hosts.GATED_HOSTS': h.GATED_HOSTS,\n    'harness_hooks._MODELED': sorted(k._MODELED), 'view_cli.HOSTS': v.HOSTS, 'view_loom.HOSTS': l.HOSTS,\n    'tooling_evaluation.HOSTS': te.HOSTS, 'tooling_human_audit.HOSTS': ta.HOSTS, 'lightning_schema.HOSTS': ls.HOSTS}))\n"
+        "import json\nfrom agent_braid import harness_components, harness_hooks, harness_hosts\ndef keys(value):\n    return sorted(value) if isinstance(value, (set, frozenset)) else list(value)\nprint(json.dumps({name: keys(eval(name)) for name in ('harness_components.HOSTS', 'harness_components.GATED_HOSTS', 'harness_components.HOST_SUPPORT', 'harness_hosts.GATED_HOSTS', 'harness_hooks._MODELED')}, indent=1))\n"
       ],
       "exit": 0,
+      "group": null,
       "argparseText": false,
       "aliasOf": null,
-      "stdoutSha256": "ef305aaa88fe02b37cf83d787c5189047f3bf7fe859d9d2778010df9cad27e39",
-      "stdout": "{\"harness_components.HOSTS\": [\"claude\", \"codex\", \"opencode\"], \"harness_components.GATED_HOSTS\": [\"claude\", \"codex\"], \"harness_components.HOST_SUPPORT\": {\"claude\": {\"observedBuild\": \"2.1.292\", \"qualification\": \"unqualified\"}, \"codex\": {\"observedBuild\": null, \"qualification\": \"unqualified\"}, \"opencode\": {\"observedBuild\": null, \"qualification\": \"unqualified\"}}, \"harness_hosts.GATED_HOSTS\": [\"claude\", \"codex\"], \"harness_hooks._MODELED\": [\"claude\", \"codex\"], \"view_cli.HOSTS\": [\"claude\", \"codex\"], \"view_loom.HOSTS\": [\"braid\", \"claude\", \"codex\", \"other\"], \"tooling_evaluation.HOSTS\": [\"codex\", \"claude-code\"], \"tooling_human_audit.HOSTS\": [\"codex\", \"claude-code\"], \"lightning_schema.HOSTS\": [\"claude-code\", \"opencode\"]}\n",
+      "stdoutSha256": "e869ac0c1496d88aa3978266fbd40138e0c2a4e1686bf46a356c237616a3a57e",
+      "stdout": "{\n \"harness_components.HOSTS\": [\n  \"claude\",\n  \"codex\",\n  \"opencode\"\n ],\n \"harness_components.GATED_HOSTS\": [\n  \"claude\",\n  \"codex\"\n ],\n \"harness_components.HOST_SUPPORT\": [\n  \"claude\",\n  \"codex\",\n  \"opencode\"\n ],\n \"harness_hosts.GATED_HOSTS\": [\n  \"claude\",\n  \"codex\"\n ],\n \"harness_hooks._MODELED\": [\n  \"claude\",\n  \"codex\"\n ]\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "viewer-tables",
+      "surface": "viewer",
+      "command": [
+        "python",
+        "-c",
+        "import json\nfrom agent_braid import view_cli, view_loom\ndef keys(value):\n    return sorted(value) if isinstance(value, (set, frozenset)) else list(value)\nprint(json.dumps({name: keys(eval(name)) for name in ('view_cli.HOSTS', 'view_loom.HOSTS')}, indent=1))\n"
+      ],
+      "exit": 0,
+      "group": null,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "0f25da9799a42304c2f6bfd86d2bb2f3bb5111fc2db9d3aeed2e28bad7652f69",
+      "stdout": "{\n \"view_cli.HOSTS\": [\n  \"claude\",\n  \"codex\"\n ],\n \"view_loom.HOSTS\": [\n  \"braid\",\n  \"claude\",\n  \"codex\",\n  \"other\"\n ]\n}\n",
       "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stderr": ""
     }
   ],
   "limits": [
     "Structural scan of literal collections in agent_braid/ and scripts/; dynamically built lists are not seen.",
+    "outsideDefinition lists host constants in dictionary values and nested pairs for review; they do not fail.",
     "Equality with this record shows preserved behavior at one commit, not that the memberships are right.",
-    "Fixture digests computed over paths repeat only on the same machine and fixture root.",
+    "Fixture digests computed over paths repeat only with the same platform, Python and fixture root.",
     "No host was run; nothing here is qualification, observation or authorization."
   ],
   "comparison": {
@@ -1528,6 +1714,7 @@
     "identical": true,
     "differences": [],
     "argparseExempt": [],
-    "aliasAccepted": []
+    "aliasAccepted": [],
+    "aliasIndistinct": []
   }
 }
