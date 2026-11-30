@@ -677,6 +677,13 @@
               "outcome": "passed: 73 tests OK",
               "path": "tests/test_lightning_selection.py",
               "sha256": "39703373db612393c06795d9df9492f3bece5e817811637921bdb643bbca2f65"
+            },
+            {
+              "command": "python3.13 -m scripts.spec090_simulate --replay",
+              "limits": "Committed simulation record (the T007 record the T020 pilot freeze hashes, REQ-017). Journals are recorded on simulated draws of the T006 candidate model, not on rollouts; the committed sample journal is replayed from its recorded bytes by tests/test_lightning_sim.py ReplayEvidenceTests.",
+              "outcome": "committed record (seed 20261202, 5 replicates per cell, 48 cells): 2400 journals (1800 selection, 600 elimination-only), each replayed twice and after a JSON round trip; 2400 identical, 2400 equal to the decision of select run directly",
+              "path": "specs/090-lightning-evaluation-v2/evidence/sim-replay.json",
+              "sha256": "d0e52e11b72af3321eb1f9835e1683f7b0501775187315b9617e6723f7c1d055"
             }
           ],
           "planned_evidence": "Test or procedure output, T007.",
@@ -1042,9 +1049,9 @@
             {
               "command": "python3.13 -m unittest tests.test_lightning_sim",
               "limits": "Unit test of the harness and agreement checks; the gate A numbers are in evidence/sim-gate-a.json. Simulation results hold under the stated models only.",
-              "outcome": "passed: 122 tests OK (file as of SPEC-091 T007)",
+              "outcome": "passed: 132 tests OK (file as of SPEC-090 T007 replay record)",
               "path": "tests/test_lightning_sim.py",
-              "sha256": "c83acafc4868178f9fae4a1b8ed4af14bdd72bd99d4b94e9d26eed1b2c88e186"
+              "sha256": "0df34127ed21af3900204b8f0879b093b1abbf0279f90218eaaeb23ec494bf36"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",
