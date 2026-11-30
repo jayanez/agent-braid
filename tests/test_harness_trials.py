@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import types
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -351,32 +352,37 @@ class MutationControlTests(unittest.TestCase):
 
 # --- T015 negative controls: a synthetic job around the OD-5 threshold -----------------
 
-TASKS, TRIALS_PER_TASK = 5, 4  # 20 registered trials; OD-5 allows 2 infra-error trials
 FAULTS = {"setup": dict(setup_completed=False), "config-drift": dict(observed=S.config(modelId="other")),
           "quota-stop": dict(quota_stop=True), "provider": dict(provider_error=True),
           "runtime-crash": dict(runtime_crash=True), "verifier-crash": dict(verdict=None)}
 
 
-def build_job(failing: dict, recovered=(), quota_after=None):
-    """Run a synthetic job through the rule, the register and the validator.
+def build_job(infra_errors: dict, recovered=(), quota_stop_at=None, sizes=(4, 4, 4, 4, 4), module=trials):
+    """Run a synthetic job through the rule, the register, the validator and ``module.summarize``.
 
-    ``failing`` maps a trial index to the subclass injected into all three attempts;
-    ``recovered`` lists trials whose first attempt fails with a provider error and whose
-    rerun passes; with ``quota_after`` set, that trial stops on quota and later trials
-    are not attempted. Even trials pass, odd ones fail, unless injected.
+    Task i holds ``sizes[i]`` trials (20 by default). ``infra_errors`` maps a trial index to
+    the subclass injected into all three attempts; ``recovered`` lists trials whose first
+    attempt fails with a provider error and whose rerun passes; the trial at
+    ``quota_stop_at`` stops on quota and later trials are not attempted. Even trials pass,
+    odd ones fail, unless injected. Returns (records, summary).
     """
+    total = sum(sizes)
+    asked = set(infra_errors) | set(recovered)
+    assert not set(infra_errors) & set(recovered) and all(0 <= i < total for i in asked)
+    assert quota_stop_at is None or not {i for i in asked if i >= quota_stop_at}
     register = trials.RunRegister(nonce=(f"{i:032x}" for i in range(1, 10_000)).__next__)
+    owners = [f"task-{t}" for t, size in enumerate(sizes) for _ in range(size)]
     requested = S.config()
     records, tasks = [], {}
-    for index in range(TASKS * TRIALS_PER_TASK):
-        trial_id, task = f"trial-{index:02d}", f"task-{index // TRIALS_PER_TASK}"
+    for index, task in enumerate(owners):
+        trial_id = f"trial-{index:02d}"
         tasks.setdefault(task, []).append(trial_id)
-        if quota_after is not None and index > quota_after:
+        if quota_stop_at is not None and index > quota_stop_at:
             plan = []
-        elif index == quota_after:
+        elif index == quota_stop_at:
             plan = [FAULTS["quota-stop"]]
-        elif index in failing:
-            plan = [FAULTS[failing[index]]] * trials.MAX_ATTEMPTS
+        elif index in infra_errors:
+            plan = [FAULTS[infra_errors[index]]] * trials.MAX_ATTEMPTS
         elif index in recovered:
             plan = [FAULTS["provider"], {}]
         else:
@@ -394,10 +400,9 @@ def build_job(failing: dict, recovered=(), quota_after=None):
         outcome, subclass = trials.trial_outcome(attempts)
         record = trial(trialId=trial_id, taskRef={"taskId": task}, attempts=attempts, outcome=outcome,
                        infraSubclass=subclass)
-        trials.validate_trial(record)
         register.accept(record)
         records.append(record)
-    return records, tasks
+    return records, module.summarize(records, tasks)
 
 
 def violations(summary, records):
@@ -417,28 +422,39 @@ def violations(summary, records):
     return found
 
 
-def scored_as(records, outcome):
-    """Negative control: the SPEC-049 T014 mistake, an infra error scored as ``outcome``, summed naively."""
-    relabelled = [{**r, "outcome": outcome, "infraSubclass": NA} if r["outcome"] == "infra-error" else r
-                  for r in records]
-    counts = {k: sum(r["outcome"] == k for r in relabelled) for k in ("pass", "fail", "infra-error", "not-attempted")}
-    scored = counts["pass"] + counts["fail"]
-    return relabelled, {"counts": counts, "agentDenominator": scored, "passRate": [counts["pass"], scored],
-                        "passRateBounds": [[counts["pass"], scored], [counts["pass"], scored]],
-                        "infraRate": [0, len(records)]}
+TALLY = 'counts.update(t["outcome"] for t in records.values())'
+WRONG_TALLIES = {  # the SPEC-049 T014 mistake and its relatives, as variants of the module's tally
+    "as fail": 'counts.update("fail" if t["outcome"] == "infra-error" else t["outcome"] for t in records.values())',
+    "as pass": 'counts.update("pass" if t["outcome"] == "infra-error" else t["outcome"] for t in records.values())',
+    "as zero": 'counts.update(t["outcome"] for t in records.values() if t["outcome"] != "infra-error")',
+}
+
+
+def variant(replacement):
+    """harness_trials with its tally line replaced."""
+    source = Path(trials.__file__).read_text()
+    assert source.count(TALLY) == 1
+    name = trials.__name__ + "_variant"
+    module = types.ModuleType(name)
+    module.__file__, module.__package__ = trials.__file__, trials.__package__
+    sys.modules[name] = module
+    try:
+        exec(compile(source.replace(TALLY, replacement), trials.__file__, "exec"), module.__dict__)
+    finally:
+        del sys.modules[name]
+    return module
 
 
 class InfraThresholdControlTests(unittest.TestCase):
     """SC-009 / procedure_009 (T015): under, at and over the OD-5 threshold."""
 
-    def summary(self, *args, **kwargs):
-        records, tasks = build_job(*args, **kwargs)
-        summary = trials.summarize(records, tasks)
+    def checked(self, *args, **kwargs):
+        records, summary = build_job(*args, **kwargs)
         self.assertEqual(violations(summary, records), [])
-        return records, tasks, summary
+        return records, summary
 
     def test_under_threshold(self):
-        _, _, summary = self.summary({5: "runtime-crash"}, recovered=(2,))
+        _, summary = self.checked({5: "runtime-crash"}, recovered=(2,))
         self.assertEqual(summary["counts"], {"pass": 10, "fail": 9, "infra-error": 1, "not-attempted": 0})
         self.assertEqual(summary["infraRate"], [1, 20])
         self.assertEqual(summary["passRate"], [10, 19])
@@ -446,48 +462,57 @@ class InfraThresholdControlTests(unittest.TestCase):
         self.assertEqual(summary["state"], "complete")
 
     def test_at_threshold(self):
-        _, _, summary = self.summary({1: "setup", 6: "verifier-crash"})
+        _, summary = self.checked({1: "setup", 6: "verifier-crash"})
         self.assertEqual(summary["infraRate"], [2, 20])  # exactly 10 %: not over
         self.assertEqual(summary["infraBySubclass"], {"setup": 1, "verifier-crash": 1})
         self.assertEqual(summary["state"], "complete")
 
     def test_over_threshold(self):
-        _, _, summary = self.summary({1: "setup", 6: "provider", 11: "config-drift"})
+        _, summary = self.checked({1: "setup", 6: "provider", 11: "config-drift"})
         self.assertEqual(summary["infraRate"], [3, 20])
-        self.assertEqual(summary["tasksLostAllTrials"], [])
+        self.assertEqual(summary["tasksLostAllTrials"], [])  # the threshold alone makes it invalid
         self.assertEqual(summary["state"], "invalid")
         self.assertEqual(summary["passRate"], [9, 17])  # trial 6 would have passed; it counts nowhere
 
-    def test_task_losing_all_trials_under_threshold(self):
-        # 20 % infra, all in task-1; the lost task alone already makes the job invalid.
-        _, _, summary = self.summary({4: "provider", 5: "provider", 6: "provider", 7: "provider"})
-        self.assertEqual(summary["tasksLostAllTrials"], ["task-1"])
+    def test_task_losing_all_trials_at_threshold(self):
+        # Ten tasks of two trials: task-0 loses both (2 of 20, exactly 10 %), so only the lost task decides.
+        _, summary = self.checked({0: "provider", 1: "provider"}, sizes=(2,) * 10)
+        self.assertEqual(summary["infraRate"], [2, 20])
+        self.assertEqual(summary["tasksLostAllTrials"], ["task-0"])
         self.assertEqual(summary["state"], "invalid")
 
     def test_rerun_then_pass_counts_once(self):
-        records, _, summary = self.summary({}, recovered=(0, 2, 4))
+        records, summary = self.checked({}, recovered=(0, 2, 4))
         self.assertEqual(summary["counts"]["pass"], 10)
         self.assertEqual(summary["counts"]["infra-error"], 0)
         self.assertEqual([len(r["attempts"]) for r in records[:5]], [2, 1, 2, 1, 2])
 
-    def test_quota_stop(self):
-        _, _, under = self.summary({}, quota_after=17)
-        self.assertEqual(under["counts"]["not-attempted"], 2)
-        self.assertEqual(under["infraBySubclass"], {"quota-stop": 1})
-        self.assertEqual(under["state"], "stopped")
-        _, _, over = self.summary({1: "provider", 6: "provider"}, quota_after=17)
-        self.assertEqual(over["infraRate"], [3, 20])
-        self.assertEqual(over["state"], "invalid")
+    def test_quota_stop_under_threshold(self):
+        _, summary = self.checked({}, quota_stop_at=17)
+        self.assertEqual(summary["counts"]["not-attempted"], 2)
+        self.assertEqual(summary["infraBySubclass"], {"quota-stop": 1})
+        self.assertEqual(summary["state"], "stopped")
+
+    def test_threshold_divides_by_registered_trials(self):
+        # 2 infra of 20 registered is 10 %; of the 18 attempted it would be over.
+        _, summary = self.checked({1: "provider"}, quota_stop_at=17)
+        self.assertEqual(summary["infraRate"], [2, 20])
+        self.assertEqual(summary["counts"]["not-attempted"], 2)
+        self.assertEqual(summary["state"], "stopped")
+
+    def test_quota_stop_over_threshold(self):
+        _, summary = self.checked({1: "provider", 6: "provider"}, quota_stop_at=17)
+        self.assertEqual(summary["infraRate"], [3, 20])
+        self.assertEqual(summary["state"], "invalid")
 
     def test_wrong_accounting_is_caught(self):
-        """Negative control: an infra error scored as a fail or a pass is caught twice over."""
-        records, tasks = build_job({1: "setup", 6: "provider", 11: "config-drift"})
-        for outcome, violation in (("fail", "infra-in-agent-denominator"), ("pass", "infra-not-counted-apart")):
-            relabelled, naive = scored_as(records, outcome)
-            self.assertIn(violation, violations(naive, records))  # the check notices the naive sum
-            with self.assertRaises(trials.CorpusError) as refused:  # and summarize refuses the records
-                trials.summarize(relabelled, tasks)
-            self.assertEqual(refused.exception.code, "outcome-mismatch")
+        """Negative control: summarize variants that count infra errors as a fail, a pass or zero."""
+        for name, replacement in WRONG_TALLIES.items():
+            with self.subTest(name):
+                records, summary = build_job({1: "setup", 6: "provider", 11: "config-drift"},
+                                             module=variant(replacement))
+                self.assertIn("infra-not-counted-apart", violations(summary, records))
+                self.assertNotEqual(summary["state"], "invalid")  # the invalid job would pass unseen
 
 
 if __name__ == "__main__":
