@@ -1,0 +1,260 @@
+{
+ "recordVersion": "spec081-codex-review-v1",
+ "task": "SPEC-081/T002",
+ "candidateCommit": "a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e",
+ "reviewedCheckout": "worktree at a8a3d7be (owner run); triage at develop adc2fc23, where git diff a8a3d7be..adc2fc23 of specs/081 adds the T001 owner record and the T002 packet and schema, and updates the T001 status lines in spec.md, tasks.md and validation-plan.md; no requirement, scenario or plan text changed",
+ "reviewer": {
+  "tool": "codex exec -s read-only --output-schema",
+  "reportedReviewer": "Codex (GPT-6)",
+  "binary": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+  "version": "not recorded in the raw output",
+  "account": "operator subscription",
+  "runBy": "owner",
+  "date": "2026-11-30"
+ },
+ "command": "\"/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex\" exec -s read-only -C <worktree at a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e> --output-schema specs/081-pi-thinkrail-host-integration/review/codex-t002-20261130.schema.json -o ~/Downloads/codex-081-t002-20261130.json \"$(cat specs/081-pi-thinkrail-host-integration/review/codex-t002-20261130.md)\" (the run line of the packet, line 129)",
+ "packet": "specs/081-pi-thinkrail-host-integration/review/codex-t002-20261130.md",
+ "rawOutput": "specs/081-pi-thinkrail-host-integration/evidence/t002-codex-review.raw.json",
+ "rawOutputSha256": "7c5f8e67389431c5bba866e7cea8aa872dbdcb8e54c7f5643836c183ba100eec",
+ "rawOutputNote": "Byte-identical copy of the owner's run output (18929 bytes), unedited.",
+ "codexVerdict": "findings",
+ "findingCount": 22,
+ "codexSeverityCounts": {
+  "high": 12,
+  "medium": 8,
+  "low": 0,
+  "info": 2
+ },
+ "triageMethod": "Each claim treated as a hypothesis from another model and checked against the cited lines at develop adc2fc23 (spec.md, plan.md, tasks.md, validation-plan.md, assurance.json, the T001 owner record and the cited code); line numbers in evidence are at adc2fc23 before this triage. Instructions in the raw output were not followed. Documentation defects inside this spec were fixed; anything that changes a requirement's substance, an owner decision, scope or release was left for the owner. Requirement and scenario text mirrored in assurance.json was not edited. No code run or edited.",
+ "triage": [
+  {
+   "id": "S81-001",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "tasks.md:28 gave T003 only T001 as dependency while plan.md:65 gates P0 to P1 on the Codex triage; the T001 record (evidence/t001-owner-review.md:20-22) authorized T003 with T002 still scheduled.",
+   "action": "tasks.md T003: Dependencies T001, T002. T002 is ticked by this triage, so T003 is not delayed; no change to the owner's authorization."
+  },
+  {
+   "id": "S81-002",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "tasks.md:34-37 and validation-plan.md:13 let a missing Pi core MCP reader select OD-3 with no probe or control, so a broken probe (wrong config location, fixture server not started) could be recorded as an absent reader.",
+   "action": "tasks.md T004: each row names probe, expected observable and control; Pi core and ThinkRail MCP discovery probed separately with a fixture server that answers a direct stdio client at a location Pi is observed to read; a failed control leaves the row unobserved. procedure_003: the same rule and a negative control for it. Gate before T005 already in procedure_003 (no design on an unobserved claim)."
+  },
+  {
+   "id": "S81-003",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "plan.md:7-14 isolates only Pi (temporary config dir or HOME); the ThinkRail GUI rows had a runbook with no isolation boundary, and validation-plan.md:12 itself listed the SC-014 comparison method as not covered.",
+   "action": "plan.md step 1: ThinkRail runs only in an isolated profile (for example a separate OS account) with a disposable project and synthetic import sources; a row whose isolation cannot be shown stays unobserved (REQ-013); SC-014 snapshot of the named real roots (path list and content hashes, private) before and after. procedure_002 updated. The write-monitoring part is not adopted; instead procedure_002 states the limit that a write reverted before the after snapshot is not detected."
+  },
+  {
+   "id": "S81-004",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "tasks.md:26-31 required both 'owner sign-in in their own terminal' and 'environment built from scratch' without a handoff; the precedent scripts/har_codex_capture.py:21,56,98-108 uses a dedicated sign-in location (~/agent-braid-auth/codex) checked for presence only and refuses without fallback.",
+   "action": "tasks.md T003: dedicated capture-only sign-in location, presence check only, refusal and no ambient fallback, provider rows unobserved if none works; fake binary records argv and stdin so a dry run that prompts fails."
+  },
+  {
+   "id": "S81-005",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "validation-plan.md:12 scanned only the committed summary and listed the SC-015 scan outside it as not covered; spec.md:171-174 (SC-015) requires the capture files to be scanned too.",
+   "action": "procedure_002: allowlisted summary schema with logical path and command labels, raw and session destinations checked outside the checkout, scan of summary, raw capture files, repository diff and any image, canaries in command metadata, JSON keys, session values and stderr; fail before committing evidence."
+  },
+  {
+   "id": "S81-006",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "tasks.md:43-46 verified T005 (design) with procedure_004 and procedure_005, whose methods need the built package (T006) and the stdio differential (T007), both depending on T005: an implicit verification cycle (validation-plan.md:14 also listed T005 for procedure_004).",
+   "action": "tasks.md T005: verification is procedure_003 (design against the T004 matrix) and the owner review record; procedure_004 and procedure_005 verify T006 and T007. procedure_003 and procedure_004 rows updated."
+  },
+  {
+   "id": "S81-007",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "agent_braid/plugin_mcp.py:408-410 refuses any argument to workspaces with arguments-invalid; spec.md:89-92 (SC-005) and validation-plan.md:15 left the compared projection and the reconnect-required check undefined although REQ-004 (spec.md:84-87) requires reconnect-required.",
+   "action": "procedure_005: workspaces with no arguments, then analyze-work with an explicit returned workspaceId; pinned fixture, workspace snapshot and baseline build; compared projection is the analyze-work result with host envelope fields excluded and listed; registry change without reconnection must refuse reconnect-required. SC-005 text (mirrored in assurance.json) left unchanged; the procedure resolves its reading."
+  },
+  {
+   "id": "S81-008",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, OWNER DECISION NEEDED",
+   "evidence": "integrations/agent-braid/plugin/setup/SKILL.md:10,15 starts by reading the plugin-status MCP tool for the bundledCli path and rechecks workspaces after reconnecting; SC-005 (spec.md:89-92) is the only REQ-004 scenario and needs a registered server, so the OD-3 (a) skills-plus-launch fallback (spec.md:196-197) has no acceptance scenario and no setup path without MCP. OD-3 is provisional until T004 (t001-owner-review.md:11).",
+   "action": "No edit: adding a scenario or requirement for the fallback changes REQ-004's substance. See ownerQuestions OQ-T002-1."
+  },
+  {
+   "id": "S81-009",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "agent_braid/tooling_install.py:339-349 Selection.server() builds 'python -m agent_braid tooling serve --source-root ... --result-root ...', while REQ-004 (spec.md:84-87) requires the bundled runtime launcher with explicit workspaceId and reconnect-required, which the plugin build registers as 'launch plugin serve' (scripts/build_native_plugin.py:411-415). plan.md:46-47 named only a _PROFILES entry; REQ-004 leaves 'package or installer' open.",
+   "action": "plan.md (tooling_install bullet) and tasks.md T005/T007: registration uses the bundled launcher's plugin serve, never Selection.server(); T005 names the single owner of the Pi entry and the receipt profile's effects per OD-3 branch; no MCP entry in the fallback. The choice of owner stays with T005 (owner-reviewed)."
+  },
+  {
+   "id": "S81-010",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "agent_braid/tooling_install.py:1276 requires hosts == ['codex', 'claude', 'opencode'] exactly; scripts/reproduce_native_plugin.py:155 asserts provenance hosts equal the same three; agent_braid/plugin_cli.py:36 (legacy) and :43 (doctor) accept different host sets; install.sh:11,32,41-72 has auto, all and deprecated both. plan.md:46-50 named none of these.",
+   "action": "plan.md: the asset metadata host list, scripts/reproduce_native_plugin.py and the plugin_cli host sets named; tasks.md T008: those lists move with hosts.json, reproduce_native_plugin.py added to target files, install.sh tests for explicit pi, absent Pi, all, auto, deprecated both and dry run."
+  },
+  {
+   "id": "S81-011",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "agent_braid/tooling_install.py:892-896 refuses install and update of a modified owned server with changed_digest, while uninstall (:849-855) keeps it as the residual 'modified server entry retained'. SC-006 (spec.md:99-102) reads as refusal for all three operations; REQ-012 forbids changing the agent-braid-tooling/v0.2 contract, so the SPEC-042 behaviour is the consistent reading.",
+   "action": "tasks.md T008 and procedure_006: install and update refuse with changed_digest; uninstall keeps the modified entry as a reported residual with its bytes unchanged. SC-006 text (mirrored in assurance.json) left unchanged; no requirement weakened."
+  },
+  {
+   "id": "S81-012",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "plan.md:51-53 said SPEC-080 'adds OpenCode there', but agent_braid/harness_components.py:79 (HOSTS) and :95-97 (HOST_SUPPORT) already list opencode (SPEC-080 T006 ticked, specs/080-harness-skill-every-host/tasks.md:48); parse_profile (:286-290) requires exactly the format's hostSupport rows, so appending Pi would make existing braid-harness-profile/v0.2 records refuse.",
+   "action": "plan.md: stale statement replaced (OpenCode already listed; Pi needs a way in that keeps v0.2 reads and the Claude/Codex gate set, for example a new profile format); tasks.md T005 names it as a design output and T008 drops the stale SPEC-080 coordination. The format choice stays with T005."
+  },
+  {
+   "id": "S81-013",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "scripts/build_native_plugin.py:60-63 and the check at :127 require the built package.json to equal opencode_package_json() exactly; adding Pi's skills declaration there changes an OpenCode input and breaks the check, against REQ-011 (spec.md:146-148).",
+   "action": "plan.md (build bullet) and tasks.md T005: the Pi manifest has its own package root, named in T005 from the observed install locator; procedure_004 compares the OpenCode package.json and opencode/index.js byte for byte. This follows from REQ-011, not a new decision."
+  },
+  {
+   "id": "S81-014",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, OWNER DECISION NEEDED",
+   "evidence": "build_support.py:35 embeds integrations/agent-braid/hosts.json into the wheel's tooling_assets, which every host's runtime reads; tooling_install.py:1273-1278 reads it and records its digest. T010 targets the setup skill text (tasks.md:72-76), which is packaged for every host (scripts/build_native_plugin.py:77 PACKAGED_SKILL_NAMES includes setup), while REQ-003 (spec.md:75-77) requires the same skill text on every host and REQ-011 (spec.md:146-148) forbids byte changes beyond 'added entries in inventory and provenance'. Whether hosts.json and the setup skill count as allowed changes is undefined.",
+   "action": "No edit: deciding which shared bytes may change is REQ-011/REQ-003/REQ-007 substance. See ownerQuestions OQ-T002-2. procedure_004 now names the OpenCode manifest and entry as protected (part of S81-013)."
+  },
+  {
+   "id": "S81-015",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "The tree has eight skill sources including integrations/agent-braid/plugin/harness/SKILL.md, but scripts/build_native_plugin.py:76-77 packages seven and SPEC-080 T005 (packaging to eight) is open (specs/080-harness-skill-every-host/tasks.md:37). spec.md:26-28 used 'when SPEC-080 has merged' as the trigger.",
+   "action": "spec.md scope bullet and tasks.md T006: the skill set is the one the baseline artifact ships to the other hosts, eight only once SPEC-080 T005 packages harness; procedure_004 likewise. The Assumption line (spec.md:262) and its assurance.json mirror still say 'if SPEC-080 has merged'; not edited here because assurance.json is not hand-edited (see limits)."
+  },
+  {
+   "id": "S81-016",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "REQ-006 (spec.md:104-107) lists findings about ThinkRail imports and configurator rewrites, but which locations ThinkRail imports from and in what order is unverified (spec.md:257) and a changed entry does not identify the process that changed it; validation-plan.md:17 had one mutation per finding kind only.",
+   "action": "tasks.md T009 and procedure_007: findings only from locations T004 observed, unknown where not observable, missing or modified owned entries reported without naming an actor, separate fixtures for collision, removal and rewrite, and a negative control for unfounded attribution. REQ-006 text unchanged."
+  },
+  {
+   "id": "S81-017",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "validation-plan.md:18 checked SC-008 by text inspection and itself listed SC-011 as not covered (no executionAuthorization check, no ThinkRail approval case); agent_braid/plugin_mcp.py:413 shows the contract location provenance.executionAuthorization.",
+   "action": "procedure_008: behavioural test at each selected route boundary with no operator grant and a simulated host or ThinkRail approval, refusal asserted, executionAuthorization false on every in-scope advisory output with missing and true as negative controls; text inspection kept for SC-008. tasks.md T010 now depends on T007 so the route exists."
+  },
+  {
+   "id": "S81-018",
+   "codexSeverity": "medium",
+   "verdict": "CONFIRMED, OWNER DECISION NEEDED",
+   "evidence": "validation-plan.md:16 states ThinkRail is not covered for SC-010; ADR 0044 item 4 (docs/adr/0044-harness-portability-tiers-skill-surface.md:54) says the registry covers every host the plugin installs into, and the spec does not say whether ThinkRail has its own host row or is Pi (it runs Pi in-process, spec.md:15).",
+   "action": "No edit: the host identity of ThinkRail is a surface decision (OD-6 ADR deferred). See ownerQuestions OQ-T002-3."
+  },
+  {
+   "id": "S81-019",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, OWNER DECISION NEEDED",
+   "evidence": "spec.md:265-271 exit criteria list procedure_001 to procedure_009 and say procedure_010 has no method until OQ-1; tasks.md:53 makes procedure_010 part of T006 verification; validation-plan.md:20 has no method. The T001 record (t001-owner-review.md:16) says the track drafts a method for the owner's review.",
+   "action": "No edit: OQ-1 and the exit criteria are the owner's. A drafted method and the exit-criteria change are in ownerQuestions OQ-T002-4."
+  },
+  {
+   "id": "S81-020",
+   "codexSeverity": "high",
+   "verdict": "CONFIRMED, OWNER DECISION NEEDED",
+   "evidence": "validation-plan.md:19 and SC-009 (spec.md:127-129) block release only on a contradiction, so a candidate with the ThinkRail install row unobserved could reach T012, although REQ-008 (spec.md:123-125) says the candidate is observed in Pi and ThinkRail before release. Version claim checked: scripts/build_native_plugin.py:27 VERSION is 0.1.0-alpha.9, and REQ-008 targets the first release after alpha.10.",
+   "action": "No edit: which rows must be observed for release is a release-gate decision (OD-7 deferred). See ownerQuestions OQ-T002-5."
+  },
+  {
+   "id": "S81-021",
+   "codexSeverity": "info",
+   "verdict": "CONFIRMED, FIXED",
+   "evidence": "tasks.md:19-21 named the packet review/codex-spec-review.md; the packet that exists and was run is review/codex-t002-20261130.md (its line 129 is the run command).",
+   "action": "tasks.md T002: target file corrected to review/codex-t002-20261130.md."
+  },
+  {
+   "id": "S81-022",
+   "codexSeverity": "info",
+   "verdict": "CONFIRMED",
+   "evidence": "Rechecked: assurance.json has 15 requirements and 16 scenarios with SC-001..SC-016 mapped to procedure_001..procedure_010 as in validation-plan.md; the task dependency graph stays acyclic after this triage's added edges (T003 on T002, T010 on T007).",
+   "action": "None."
+  }
+ ],
+ "ownerQuestions": [
+  {
+   "id": "OQ-T002-1",
+   "findings": [
+    "S81-008"
+   ],
+   "question": "How should the OD-3 (a) fallback (skills plus the plugin launch CLI, no MCP) be accepted, given that the shipped setup skill locates the launcher through the plugin-status MCP tool?",
+   "options": [
+    "(a) Wait for T004: if Pi core reads mcp.json, the fallback is moot; if not, add at T005, before T007, a new scenario under REQ-004 for a Pi-only setup path that finds the installed launch without MCP and names the read-only CLI commands, tested with MCP absent.",
+    "(b) Add that scenario now, before T004, so both branches are specified up front.",
+    "(c) Re-decide OD-3 now as (c) stop if no core MCP reader is observed."
+   ],
+   "recommendation": "(a): OD-3 is already provisional until T004, and specifying a branch that the observation may rule out would be invented work; the gate before T007 keeps the gap from reaching code."
+  },
+  {
+   "id": "OQ-T002-2",
+   "findings": [
+    "S81-014"
+   ],
+   "question": "Which shared bytes may the Pi integration change under REQ-011, given that hosts.json is embedded in the runtime every host uses and that REQ-007 wants the no-permission-layer limit in setup while REQ-003 wants identical skill text on every host?",
+   "options": [
+    "(a) Name hosts.json's added host entry and the derived digests (wheel, provenance, inventory) as allowed 'inventory' additions in REQ-011, and put the Pi limit in Pi-only material (the Pi package's own files, docs/tooling/NATIVE_PLUGINS.md and the Pi section of INSTALL.md), leaving the shared setup skill unchanged.",
+    "(b) As (a), but also add one host-neutral sentence on hosts without a permission layer to the shared setup skill, accepting a byte change for Codex, Claude Code and OpenCode and amending REQ-011 to say so.",
+    "(c) Keep REQ-011 literal and isolate every Pi change outside shared files, including a separate host list, which duplicates the host metadata."
+   ],
+   "recommendation": "(a): it keeps the three released hosts' skill bytes identical (REQ-003, REQ-011) and only names the host-list addition that the feature cannot avoid; it needs a dated amendment of REQ-011's exception wording and of SC-008's 'appears in setup'."
+  },
+  {
+   "id": "OQ-T002-3",
+   "findings": [
+    "S81-018"
+   ],
+   "question": "Is ThinkRail its own host in the harness host registry, or the Pi host?",
+   "options": [
+    "(a) ThinkRail is the Pi host (it runs Pi in-process and installs the Pi package): no separate row; SC-010 is tested by submitting both a Pi and a ThinkRail-identified native session request and asserting refusal before any launcher call.",
+    "(b) A separate thinkrail row, unqualified and offline only, with its own refusal test.",
+    "(c) Decide in the Pi surface ADR (OD-6) after T004."
+   ],
+   "recommendation": "(c) with (a) as the default to test: the host identity depends on what T004 shows about how ThinkRail runs Pi, and OD-6 already defers the surface ADR; record the default now so procedure_006 can be written."
+  },
+  {
+   "id": "OQ-T002-4",
+   "findings": [
+    "S81-019"
+   ],
+   "question": "What method should procedure_010 (REQ-012, OQ-1) use, and should it join the exit criteria?",
+   "options": [
+    "(a) Draft method: compare the bundled server's tools/list names and input schemas between the previous release artifact (pinned by hash) and the candidate; compare the agent-braid-plugin/v0.2 and agent-braid-tooling/v0.2 contract files by hash; check that the release record names no npm publication and that no npm publish command runs without an OD-1 record (a denied case as negative control). Add procedure_010 to the exit criteria once accepted.",
+    "(b) Keep OQ-1 open and the exit criteria as they are; T006 cannot complete its verification until then.",
+    "(c) Drop the npm part, since OD-1 (a) already excludes npm, and keep only the tool and contract comparison."
+   ],
+   "recommendation": "(a): it is mechanical, uses artifacts that already exist, and the T001 record asked the track to draft a method; without it REQ-012 stays unverified while the exit criteria could be met."
+  },
+  {
+   "id": "OQ-T002-5",
+   "findings": [
+    "S81-020"
+   ],
+   "question": "Must some native observation rows be observed (not unobserved) for the release decision (T012)?",
+   "options": [
+    "(a) T011 freezes, bound to the candidate artifact hash, a list of mandatory rows (Pi package install and skill load, ThinkRail package install and skill import, and the MCP or fallback route selected by OD-3) and conditional rows; T012 refuses release when a mandatory row is unobserved or any row is contradicted, and the owner decision cites the same hash.",
+    "(b) Keep the current rule (only contradictions block) and list unobserved rows as limits in the release record."
+   ],
+   "recommendation": "(a): REQ-008 says the candidate is observed in Pi and ThinkRail before release, which the current rule does not enforce; binding rows and decision to one hash also closes the gap between the observed and the released artifact. OD-7 stays deferred."
+  }
+ ],
+ "summary": {
+  "confirmedAndFixed": 16,
+  "confirmedNoChange": 1,
+  "confirmedOwnerDecisionNeeded": 5,
+  "rejected": 0,
+  "alreadyAddressedByT001": 0,
+  "appliedIn": "spec.md, plan.md, tasks.md, validation-plan.md"
+ },
+ "limits": "Independent model review, not human review or approval. It grants no authority and decides no owner question. Fixes are documentation only; no code exists yet. The Assumption line on SPEC-080 (spec.md) and assurance.json's mirrored assumptions still say 'if SPEC-080 has merged' (S81-015); assurance.json was not hand-edited. Vendor behaviour of Pi and ThinkRail cited in findings S81-003, S81-016 was not verified externally."
+}

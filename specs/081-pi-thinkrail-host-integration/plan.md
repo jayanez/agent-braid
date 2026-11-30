@@ -11,7 +11,14 @@ Observe first, then design, then build, as SPEC-068 did for OpenCode.
    summary with SHA-256 hashes. Raw output stays under
    `~/agent-braid-private/pi-capture/<stamp>/` (mode 0700). A `--dry-run` mode checks
    the binary, version and sign-in without sending a prompt. ThinkRail is a GUI; rows
-   the script cannot drive get a short owner runbook or stay `unobserved`.
+   the script cannot drive get a short owner runbook or stay `unobserved`. The
+   runbook runs ThinkRail only in an isolated profile (for example a separate
+   operating-system account) with a disposable project and synthetic Claude and
+   Codex skill sources to import; a ThinkRail row whose isolation cannot be shown
+   stays `unobserved` (REQ-013). For SC-014 the script snapshots the owner's real
+   Pi, ThinkRail and Gentle AI configuration roots and the skill roots ThinkRail
+   imports from (path list and content hashes, kept private) before and after the
+   run and reports any addition, removal or change.
 2. **Design.** Amend the spec from the observed rows (SC-003). Draft the Pi surface
    ADR (OD-6) and a surface contract under `contracts/`.
 3. **Build.** Add the Pi package target to the shared `plugin-dist` artifact, the
@@ -43,14 +50,31 @@ No MUST conflict found. No SHOULD deviation recorded.
   in tests, as #1421).
 - `scripts/build_native_plugin.py`: Pi package target (`package.json` with `skills`,
   and `extensions` only under OD-4), check of packaged names and byte identity.
+  The existing `plugins/agent-braid/package.json` is OpenCode's manifest and must
+  equal `opencode_package_json()` (`check_package_names`), so the Pi manifest needs
+  its own package root, named in T005 from the observed install locator (REQ-011).
 - `agent_braid/tooling_install.py`: a `pi` entry in `_PROFILES` and its
   configuration reader, receipt-owned edits of Pi's `mcp.json` (REQ-004, OD-5).
-- `agent_braid/tooling_cli.py`, `agent_braid/plugin_cli.py`: `--host` choices.
+  `Selection.server()` builds the legacy `tooling serve` command with fixed roots;
+  REQ-004 registration uses the bundled launcher's `plugin serve` instead, as the
+  Codex and Claude MCP configuration does. T005 names the single owner of the Pi
+  entry (package or installer) and what the receipt profile writes in each OD-3
+  branch. The exact host list of the asset metadata check (`hosts.json`) moves with
+  `hosts.json`.
+- `agent_braid/tooling_cli.py`, `agent_braid/plugin_cli.py`: `--host` choices. In
+  `plugin_cli.py`, `legacy` accepts `codex`, `claude` and `opencode` while `doctor`
+  accepts only `opencode`; T008 states which commands accept `pi`.
+- `scripts/reproduce_native_plugin.py`: its provenance host assertion lists the
+  three current hosts exactly and moves with `hosts.json`.
 - `agent_braid/plugin_pi.py` (new): read-only diagnosis, as `plugin_opencode.py`.
 - `install.sh` and `integrations/agent-braid/hosts.json`: host selection.
 - `agent_braid/harness_hosts.py`, `agent_braid/harness_components.py`
   (`HOSTS`, `HOST_SUPPORT`) and `agent_braid/harness_lifecycle.py`: Pi as
-  unqualified, offline only. Coordinated with SPEC-080, which adds OpenCode there.
+  unqualified, offline only. OpenCode is already listed there (SPEC-080 T006).
+  `parse_profile` accepts a `braid-harness-profile/v0.2` record only with exactly
+  the current `hostSupport` rows, so T005 states how Pi enters (for example a new
+  profile format) without making existing `v0.2` records refuse; the native gate
+  set stays Claude and Codex.
 - `agent_braid/tooling_hosts.py` is the session dispatch adapter, not a host list.
   It stays unchanged because native Pi sessions are out of scope.
 - `docs/tooling/NATIVE_PLUGINS.md`, `docs/tooling/INSTALL.md`,
