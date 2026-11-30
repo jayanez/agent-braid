@@ -49,6 +49,8 @@ class FreezeTests(unittest.TestCase):
         shutil.copytree(ROOT / pilot_run.SPEC, self.root / pilot_run.SPEC)
         for pilot in pilot_run.PILOTS.values():
             (self.root / pilot.freeze_path).unlink(missing_ok=True)
+        # the pilot sections as drafted before the T008/T009 freeze, so the freeze itself stays under test
+        shutil.copyfile(ROOT / 'tests/fixtures/spec091-evaluation-protocol-draft.md', self.root / pilot_run.PROTOCOL)
 
     def freeze(self, **kwargs):
         kwargs = {'plugin_commit': COMMIT, 'host_cli_version': CLI, 'model': MODEL, 'write': True, **kwargs}
@@ -58,6 +60,11 @@ class FreezeTests(unittest.TestCase):
     def yes(self, value, *tasks):
         lines = [value['yesLines'][task].replace(value['yesLines'][task][2:12], '2026-11-29') for task in tasks]
         (self.root / pilot_run.SPEC / 'evidence/owner-yes.md').write_text('\n'.join(lines) + '\n')
+
+    def test_the_fixture_is_the_pre_freeze_draft(self):  # guards the fixture the freeze tests run on
+        text = (ROOT / 'tests/fixtures/spec091-evaluation-protocol-draft.md').read_text('utf-8')
+        self.assertEqual(sorted(pilot_run._DRAFT_STATUS.findall(text)), sorted(pilot_run.PILOTS))
+        self.assertTrue(all(text.count(marker) == 1 for marker in pilot_run._DRAFT_BLOCK.values()))
 
     def test_dry_run_writes_nothing(self):
         before = (self.root / pilot_run.PROTOCOL).read_bytes()

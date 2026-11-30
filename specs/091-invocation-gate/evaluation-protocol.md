@@ -32,9 +32,7 @@ held-out set or its twin.
 
 ### Gate B noise pilot (T008)
 
-Not frozen: this section is a draft for the T008 pilot freeze. The freeze binds this section, the items, the label
-freeze and the builds by sha256 on a `develop` commit, and the run waits for the owner's yes line (REQ-035, REQ-045).
-Values marked "draft" below are re-pinned at that freeze.
+Frozen on 2026-11-30 for the T008 pilot (REQ-035): the values below are pinned by sha256; the run still needs the owner's dated yes line naming the frozen protocol sha256 (REQ-045).
 
 Fresh development prompts that do not name the product, in the gate B laboratory, at the [OD-23] size;
 the two [OD-27] arms (the shipped build and one named lever build) and an A/A pair of the shipped build.
@@ -77,8 +75,7 @@ sizes and the [OD-22] twin size and margin; gate A has its own pilot (SPEC-090 R
   its own. A held or invalidated run gives `sizingInput` refused as `pilot-held` or `pilot-invalidated`, as
   SPEC-090 T020's run report does.
 
-The `noisePilot` block of the freeze record (draft; the two sha256 fields and `builds` are bound at the freeze, and
-the freeze record's block hash must appear in this file):
+The `noisePilot` block of the freeze record (frozen; its sha256 is listed below and the freeze record `specs/091-invocation-gate/prompts/pilots/noise-pilot/FREEZE.json` carries it):
 
 ```json
 {
@@ -90,24 +87,26 @@ the freeze record's block hash must appear in this file):
   "scheduleSeed": 91009,
   "itemSet": "specs/091-invocation-gate/prompts/pilots/noise-pilot",
   "itemVersion": 1,
-  "itemsSha256": null,
-  "labelFreezeSha256": null,
+  "itemsSha256": "8e4f633ac73ebcd598e00faf5f28b6489a1b38d72dbb629e5be7965b3dc08157",
+  "labelFreezeSha256": "73340ebb93646f4434f95e4ba052d89fa536ca741667afa9d7ab8c36c97103c3",
   "arms": {
-    "shipped": "sha256:f9379548df19204523d2a3533a31877421b75a40cf7dc6bfe4b2a73ad625dbd0",
-    "shipped-repeat": "sha256:f9379548df19204523d2a3533a31877421b75a40cf7dc6bfe4b2a73ad625dbd0",
-    "overlay": "sha256:e178c9a1fd0e2cafcb4b1a3c4ef15555e510273bdbc0c9274ea6142d3760a1b8"
+    "shipped": "sha256:2e937c8c55195066bd355ecb76ab61b950ec0349a7be5cea0f52d30e8084d59e",
+    "shipped-repeat": "sha256:2e937c8c55195066bd355ecb76ab61b950ec0349a7be5cea0f52d30e8084d59e",
+    "overlay": "sha256:207fb1f88a03740d07245bc37f8aaf1a1d78f28b856a66041a9023c1ddd18013"
   },
-  "builds": null
+  "builds": {
+    "shipped": "sha256:fc99dbde9ba03fcb73d9ec8a4437e14eb6e5b97569549578461f46539c71337d",
+    "shipped-repeat": "sha256:fc99dbde9ba03fcb73d9ec8a4437e14eb6e5b97569549578461f46539c71337d",
+    "overlay": "sha256:d60473291500f67e82fe8d162c810b15b3320c23b6f2f6de1f80dafdda513ad4"
+  }
 }
 ```
 
-Arm definitions behind the draft digests (draft: the plugin commit is `develop` at drafting time and becomes the
-freeze commit; the model is proposed, since no SPEC-091 decision names the pinned model, and is the one earlier
-gate runs used):
+Arm definition behind the frozen digests (the plugin commit is the `develop` commit the freeze builds):
 
 ```json
 {
-  "pluginCommit": "490681aee5f58284173121482f944ad28283191a",
+  "pluginCommit": "cc855c699df451e87cf2677fb1f19e2d716dcf62",
   "host": "claude-code",
   "model": "claude-sonnet-5-5",
   "arms": {
@@ -120,11 +119,19 @@ gate runs used):
 }
 ```
 
+Frozen values:
+
+- `noisePilot` block sha256: `0777021a58b2307436fb1931ff61e293bf0729adca5894e5216bb259f8e4fcd6`
+- Plugin commit `cc855c699df451e87cf2677fb1f19e2d716dcf62`, host `claude-code`, host CLI `2.1.311 (Claude Code)` (auto-update off), model `claude-sonnet-5-5`
+- Item file sha256: `8e4f633ac73ebcd598e00faf5f28b6489a1b38d72dbb629e5be7965b3dc08157`; label freeze sha256: `73340ebb93646f4434f95e4ba052d89fa536ca741667afa9d7ab8c36c97103c3`
+- Drift block sha256: `4892658a46c52528708a32edc63d200743aa0a04b44c25600ae77a8a3ff66eda` (SPEC-090 controls: 10 development anchor prompts x 1 repetition x 2 runs per session, alpha 0.05, action `hold`, seed = `scheduleSeed`)
+- Drift block: `{"action": "hold", "allocation": "uniform", "alpha": 0.05, "anchorPrompts": 10, "anchorRepetitions": 1, "anchorRuns": 2, "autoUpdate": false, "host": "claude-code", "hostCliVersion": "2.1.311 (Claude Code)", "kind": "development", "model": "claude-sonnet-5-5", "schema": "braid-lightning-drift/v0.1", "seed": 91009}`
+- T007 simulation record `specs/091-invocation-gate/evidence/sim-gate-b.json` sha256: `3c5aad37ff58da5115ba101bff01138094cfc5474ba08ddf982b784a5eab43d0`
+- This freeze closes the REQ-046 change window ([T001 addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-26-futility-rule-and-checkpoint-packet-preregistered)): the futility floor 0.5, alpha 0.05 unadjusted, the cells and arms read and the counting rules stay as the addendum fixes them, and no T008, T009, T018 or T012 result changes them.
+
 ### Development factorial (T009, H3)
 
-Not frozen: this section is a draft for the T009 pilot freeze. The freeze binds this section, the items, the label
-freeze, the cells file and the build by sha256 on a `develop` commit, and the run waits for the owner's yes line
-(REQ-035, REQ-045). Values marked "draft" below are re-pinned at that freeze.
+Frozen on 2026-11-30 for the T009 pilot (REQ-035): the values below are pinned by sha256; the run still needs the owner's dated yes line naming the frozen protocol sha256 (REQ-045).
 
 2³ cells: product name (present, absent) × form (directive, question) × completeness sentence (present,
 absent); [OD-6] prompts per cell, fresh except as [OD-1] allows. Per-cell invocation rates with exact
@@ -181,8 +188,7 @@ does not isolate the v3 to v4 change.
   likely would. The comparison is made on a complete run only. It is descriptive and changes no threshold: the laboratories differ (gate B
   adds Read, Grep, Glob and the pinned skills), the prompts differ, and T020 runs 3 repetitions where this runs 1.
 
-The `devFactorial` block of the freeze record (draft; the three sha256 fields and `build` are bound at the freeze,
-and the freeze record's block hash must appear in this file):
+The `devFactorial` block of the freeze record (frozen; its sha256 is listed below and the freeze record `specs/091-invocation-gate/prompts/pilots/dev-factorial/FREEZE.json` carries it):
 
 ```json
 {
@@ -191,26 +197,34 @@ and the freeze record's block hash must appear in this file):
   "scheduleSeed": 91019,
   "itemSet": "specs/091-invocation-gate/prompts/pilots/dev-factorial",
   "itemVersion": 1,
-  "itemsSha256": null,
-  "labelFreezeSha256": null,
-  "cellsSha256": null,
-  "arm": "sha256:4f47f1d2e5b3feecd6e2ce4fb9d62f40f8c9075cbf1bcb19a27cde8b749ffc60",
-  "build": null,
+  "itemsSha256": "52444b684947e150b56d95b7420b2e0f7e02c4351dfabc4c54d6ec47bd9894b6",
+  "labelFreezeSha256": "fff648e689a734e1f0f5f7b2e235e7ac8a139bdcb63d508bbbd8c11c650e3d39",
+  "cellsSha256": "7d3d91c19e677eeb3cbfc2ff6e693d07547485f37d6c70f68e1d7db119fc57f8",
+  "arm": "sha256:2e937c8c55195066bd355ecb76ab61b950ec0349a7be5cea0f52d30e8084d59e",
+  "build": "sha256:fc99dbde9ba03fcb73d9ec8a4437e14eb6e5b97569549578461f46539c71337d",
   "od9Margin": 0.1
 }
 ```
 
-Arm definition behind the draft digest (draft: the plugin commit is `develop` at drafting time and becomes the
-freeze commit; the model is proposed, as for T008):
+Arm definition behind the frozen digests (the plugin commit is the `develop` commit the freeze builds):
 
 ```json
 {
-  "pluginCommit": "8d35690f510558574895ae637ef6c52a4a965b7f",
+  "pluginCommit": "cc855c699df451e87cf2677fb1f19e2d716dcf62",
   "host": "claude-code",
   "model": "claude-sonnet-5-5",
   "levers": []
 }
 ```
+
+Frozen values:
+
+- `devFactorial` block sha256: `311c58b5b07294d51e5b25f5dda0f80ba7121e2a74b88b109d5d9f9a274916f8`
+- Plugin commit `cc855c699df451e87cf2677fb1f19e2d716dcf62`, host `claude-code`, host CLI `2.1.311 (Claude Code)` (auto-update off), model `claude-sonnet-5-5`
+- Item file sha256: `52444b684947e150b56d95b7420b2e0f7e02c4351dfabc4c54d6ec47bd9894b6`; label freeze sha256: `fff648e689a734e1f0f5f7b2e235e7ac8a139bdcb63d508bbbd8c11c650e3d39`; cells file sha256: `7d3d91c19e677eeb3cbfc2ff6e693d07547485f37d6c70f68e1d7db119fc57f8`
+- Drift block sha256: `afbbb54b82ca032ff8928f7f341c98d8c25cb6eae76208de2354e58e84725890` (SPEC-090 controls: 10 development anchor prompts x 1 repetition x 2 runs per session, alpha 0.05, action `hold`, seed = `scheduleSeed`)
+- Drift block: `{"action": "hold", "allocation": "uniform", "alpha": 0.05, "anchorPrompts": 10, "anchorRepetitions": 1, "anchorRuns": 2, "autoUpdate": false, "host": "claude-code", "hostCliVersion": "2.1.311 (Claude Code)", "kind": "development", "model": "claude-sonnet-5-5", "schema": "braid-lightning-drift/v0.1", "seed": 91019}`
+- T007 simulation record `specs/091-invocation-gate/evidence/sim-gate-b.json` sha256: `3c5aad37ff58da5115ba101bff01138094cfc5474ba08ddf982b784a5eab43d0`
 
 ### Lever screening (T018, H1)
 
