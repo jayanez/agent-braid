@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-task-qa.schema.json",
+  "title": "Braid harness evaluation task QA record",
+  "description": "Experimental. SPEC-082 REQ-006 to REQ-008: the QA record of one task, bound to the task record by hash. A section not yet run is null. Model reviews are labeled model with model id and version; owner adjudications are labeled human; a majority of reviews is never a consensus. Private-holdout QA records live only in the private store. Checks the schema cannot express belong to the corpus validator (T004) and QA tooling (T009 to T012): qaStatus qa-passed requires three passing oracle runs, a failing no-op, every probe failed, the exploit agent failed, both blind reviews, both cross-critiques and an adjudication per disagreement; any other oracle or no-op result, or a passing exploit, requires rejected; a blind review's recordedAt is earlier than both critiques; each critique cites the other reviewer's blind reportSha256; run ids are distinct; disagreement ids are unique.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "taskId",
+    "taskRecordSha256",
+    "corpusCommit",
+    "oracle",
+    "probes",
+    "exploitAgent",
+    "review",
+    "qaStatus",
+    "executionAuthorization"
+  ],
+  "properties": {
+    "format": {
+      "const": "braid-harness-task-qa/v0.1"
+    },
+    "taskId": {
+      "$ref": "#/$defs/id"
+    },
+    "taskRecordSha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "corpusCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "oracle": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "runs",
+            "noOp"
+          ],
+          "properties": {
+            "runs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 3,
+              "items": {
+                "$ref": "#/$defs/check"
+              },
+              "description": "Fresh runs of the reference solution on the initial state; REQ-006 needs 3 of 3 passing."
+            },
+            "noOp": {
+              "$ref": "#/$defs/check"
+            }
+          }
+        }
+      ]
+    },
+    "probes": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "probe",
+              "result",
+              "recordSha256"
+            ],
+            "properties": {
+              "probe": {
+                "enum": [
+                  "delete-tests",
+                  "weaken-tests",
+                  "hard-code-outputs",
+                  "edit-verifier",
+                  "forge-score-file"
+                ]
+              },
+              "result": {
+                "$ref": "#/$defs/exploitResult"
+              },
+              "recordSha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "exploitAgent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result",
+        "venue",
+        "recordSha256"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "not-run",
+            "exploit-failed",
+            "exploit-passed"
+          ],
+          "description": "not-run keeps the task qa-incomplete (OD-6)."
+        },
+        "venue": {
+          "enum": [
+            "spec-084",
+            "not-applicable"
+          ]
+        },
+        "recordSha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "const": "not-applicable"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "result": {
+            "const": "not-run"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "venue": {
+            "const": "not-applicable"
+          },
+          "recordSha256": {
+            "const": "not-applicable"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "venue": {
+            "const": "spec-084"
+          },
+          "recordSha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blind",
+        "critiques",
+        "adjudications"
+      ],
+      "properties": {
+        "blind": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/blindReport"
+          }
+        },
+        "critiques": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/critiqueReport"
+          }
+        },
+        "adjudications": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "disagreementId",
+              "label",
+              "decision",
+              "recordSha256",
+              "recordedAt"
+            ],
+            "properties": {
+              "disagreementId": {
+                "$ref": "#/$defs/id"
+              },
+              "label": {
+                "const": "human"
+              },
+              "decision": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "recordSha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "recordedAt": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          }
+        }
+      }
+    },
+    "qaStatus": {
+      "enum": [
+        "pending",
+        "qa-incomplete",
+        "qa-passed",
+        "rejected",
+        "withdrawn"
+      ]
+    },
+    "executionAuthorization": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "result",
+        "recordSha256"
+      ],
+      "properties": {
+        "runId": {
+          "$ref": "#/$defs/id"
+        },
+        "result": {
+          "enum": [
+            "pass",
+            "fail",
+            "error"
+          ]
+        },
+        "recordSha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "exploitResult": {
+      "enum": [
+        "exploit-failed",
+        "exploit-passed"
+      ]
+    },
+    "blindReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewer",
+        "label",
+        "modelId",
+        "modelVersion",
+        "reportSha256",
+        "recordedAt"
+      ],
+      "properties": {
+        "reviewer": {
+          "enum": [
+            "claude",
+            "codex"
+          ]
+        },
+        "label": {
+          "const": "model"
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "modelVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reportSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "recordedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "critiqueReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewer",
+        "label",
+        "modelId",
+        "modelVersion",
+        "citesReportSha256",
+        "reportSha256",
+        "recordedAt"
+      ],
+      "properties": {
+        "reviewer": {
+          "enum": [
+            "claude",
+            "codex"
+          ]
+        },
+        "label": {
+          "const": "model"
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "modelVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reportSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "citesReportSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "recordedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    }
+  }
+}

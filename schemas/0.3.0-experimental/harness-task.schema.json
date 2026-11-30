@@ -1,0 +1,378 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-task.schema.json",
+  "title": "Braid harness evaluation task record",
+  "description": "Experimental. SPEC-082 REQ-002: one record per evaluation task. Origin selects the provenance field set; a field that does not apply holds the explicit value not-applicable. The partition vocabulary is this corpus's own (REQ-004) and is independent of agent_braid.harness_verification.PARTITIONS; how a private-holdout task maps onto a SPEC-049 unit is decided by the consumer, so either owner answer to the open private-holdout question leaves this schema unchanged. A record carries no verdict and authorizes no execution. Checks the schema cannot express belong to the corpus validator (agent_braid/harness_task_corpus.py, T004): each files[].sha256 matches the bytes, file paths are unique, statement and reference solution are listed in files, task ids and canary ids are unique in the corpus, the frozen SPEC-049 record hash matches, and a private-holdout record lives only in the private store.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "taskId",
+    "origin",
+    "lineage",
+    "stratum",
+    "family",
+    "provenance",
+    "rightsBasis",
+    "initialStateCommit",
+    "statement",
+    "oracle",
+    "referenceSolutionSha256",
+    "resourceBudget",
+    "canaryId",
+    "partition",
+    "qaStatus",
+    "files",
+    "executionAuthorization"
+  ],
+  "properties": {
+    "format": {
+      "const": "braid-harness-task/v0.1"
+    },
+    "taskId": {
+      "$ref": "#/$defs/id"
+    },
+    "origin": {
+      "enum": [
+        "repository-history",
+        "synthetic"
+      ]
+    },
+    "lineage": {
+      "$ref": "#/$defs/id",
+      "description": "Lineage id: a connected component of the recorded relation graph (REQ-004). SPEC-049 cases keep L1 to L4."
+    },
+    "stratum": {
+      "enum": [
+        "continuity",
+        "coordination",
+        "repair"
+      ]
+    },
+    "family": {
+      "$ref": "#/$defs/id"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prNumber",
+        "preFixCommit",
+        "fixCommit",
+        "mergeDate",
+        "spec049CaseIds",
+        "spec049LineageId",
+        "spec049Record"
+      ],
+      "properties": {
+        "prNumber": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "const": "not-applicable"
+            }
+          ]
+        },
+        "preFixCommit": {
+          "$ref": "#/$defs/commitOrNotApplicable"
+        },
+        "fixCommit": {
+          "$ref": "#/$defs/commitOrNotApplicable"
+        },
+        "mergeDate": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "const": "not-applicable"
+            }
+          ]
+        },
+        "spec049CaseIds": {
+          "oneOf": [
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^L[1-4]-C[0-9]{2}-[a-z]$"
+              }
+            },
+            {
+              "const": "not-applicable"
+            }
+          ]
+        },
+        "spec049LineageId": {
+          "enum": [
+            "L1",
+            "L2",
+            "L3",
+            "L4",
+            "not-applicable"
+          ]
+        },
+        "spec049Record": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/fileRef"
+            },
+            {
+              "const": "not-applicable"
+            }
+          ]
+        }
+      }
+    },
+    "rightsBasis": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "Why the task bytes may be used (for example the repository license); reviewed under REQ-008."
+    },
+    "initialStateCommit": {
+      "$ref": "#/$defs/commit"
+    },
+    "statement": {
+      "$ref": "#/$defs/fileRef"
+    },
+    "oracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "failToPass",
+        "passToPass"
+      ],
+      "properties": {
+        "failToPass": {
+          "$ref": "#/$defs/testIds",
+          "minItems": 1
+        },
+        "passToPass": {
+          "$ref": "#/$defs/testIds"
+        }
+      }
+    },
+    "referenceSolutionSha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "resourceBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timeoutSeconds",
+        "cpus",
+        "memoryMiB",
+        "diskMiB"
+      ],
+      "properties": {
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "cpus": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "memoryMiB": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "diskMiB": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "canaryId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{7,63}$",
+      "description": "Contamination detection aid, not a guarantee (REQ-012)."
+    },
+    "partition": {
+      "$ref": "#/$defs/partition"
+    },
+    "qaStatus": {
+      "enum": [
+        "pending",
+        "qa-incomplete",
+        "qa-passed",
+        "rejected",
+        "withdrawn"
+      ]
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/fileRef"
+      }
+    },
+    "executionAuthorization": {
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "origin": {
+            "const": "repository-history"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "properties": {
+              "prNumber": {
+                "type": "integer"
+              },
+              "preFixCommit": {
+                "$ref": "#/$defs/commit"
+              },
+              "fixCommit": {
+                "$ref": "#/$defs/commit"
+              },
+              "mergeDate": {
+                "$ref": "#/$defs/date"
+              },
+              "spec049CaseIds": {
+                "const": "not-applicable"
+              },
+              "spec049LineageId": {
+                "const": "not-applicable"
+              },
+              "spec049Record": {
+                "const": "not-applicable"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "origin": {
+            "const": "synthetic"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "properties": {
+              "prNumber": {
+                "const": "not-applicable"
+              },
+              "preFixCommit": {
+                "const": "not-applicable"
+              },
+              "fixCommit": {
+                "const": "not-applicable"
+              },
+              "mergeDate": {
+                "const": "not-applicable"
+              },
+              "spec049CaseIds": {
+                "type": "array"
+              },
+              "spec049LineageId": {
+                "enum": [
+                  "L1",
+                  "L2",
+                  "L3",
+                  "L4"
+                ]
+              },
+              "spec049Record": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "commitOrNotApplicable": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/commit"
+        },
+        {
+          "const": "not-applicable"
+        }
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))[A-Za-z0-9._/-]+$",
+      "description": "Relative POSIX path inside the task or repository; no absolute path, no . or .. segment."
+    },
+    "fileRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "testIds": {
+      "type": "array",
+      "maxItems": 256,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "^[A-Za-z0-9_./:\\[\\]-]+$"
+      }
+    },
+    "partition": {
+      "enum": [
+        "discovery",
+        "holdout",
+        "private-holdout",
+        "unassigned"
+      ],
+      "description": "unassigned is SPEC-049 D1's state for L3 until its relation to L1 is resolved; it is counted in no partition."
+    }
+  }
+}

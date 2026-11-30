@@ -1,0 +1,48 @@
+{
+  "candidateBinding": "Current source/input hashes; no frozen implementation commit claimed",
+  "disposition": "Completed for the four schemas and their structural tests; the semantic checks each schema description assigns to T004 (corpus validator) and T014 (trial validator) are pending",
+  "executedChecks": [
+    {
+      "command": ".venv-speckit/bin/python -m unittest tests.test_harness_task_schemas",
+      "exitCode": 0,
+      "scope": "Focused module run, Python 3.13.11 (also passes on Python 3.9.6).",
+      "testsRun": 39
+    },
+    {
+      "command": "python3 scripts/validate_contracts.py",
+      "exitCode": 0,
+      "scope": "Every schema under schemas/ passes Draft202012Validator.check_schema, the four new ones included."
+    },
+    {
+      "command": "in-test mutation controls (tests.test_harness_task_schemas, assertGuarded)",
+      "exitCode": 0,
+      "scope": "Each guarded negative case removes or loosens its schema guard and checks the broken record then validates: unknown keys at record, provenance, file, configuration, attempt and private-holdout level; closed origin, partition, QA status, edge relation, l3Status, probe-label and adjudication-label vocabularies; origin-specific provenance (both if/then branches); sha256 and commit patterns; relative-path pattern; failToPass minItems; seed minimum; oracle runs maxItems; exploit-agent venue and record (then and else); blind reviews cite nothing and critiques must cite; infra subclass follows outcome (then and else); attempt count follows outcome (then and else) and maxItems 3; scored attempts need observation, elapsed time and result; nonce pattern; executionAuthorization const false in all four schemas."
+    }
+  ],
+  "executionAuthorization": false,
+  "inputs": {
+    "agent_braid/harness_verification.py": "fe8fd34a4d87d4247e8cc696a5f4ef288853c3dbf3daa52d2a7bdf41eadfb3fd",
+    "specs/049-harness-evaluation-learning/case-roster.md": "6a1e55f896fb77a1bbc42dc402eef1abc5d3f56e7a4b1dbcfd152c8c93e6a4e0",
+    "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261125.md": "95a4643a7aeef4001cd37dd99e2a5894e4c28da87d24f1047782eec25e877e46",
+    "specs/082-harness-task-qa-infra-controls/evidence/t001-owner-review.md": "7786da71b0ea354e098ba21102b93e64d33d105a2275b4d576c8ea59dce31703",
+    "specs/082-harness-task-qa-infra-controls/plan.md": "2feba5f5fc690e3fe6a75a59c4c80800ee9a5b640d6a0ea8a0e6420d1ba23db8",
+    "specs/082-harness-task-qa-infra-controls/spec.md": "5111e801701b2f39936766a4e5496b06d066d4dc7040514fa699c5605ad238a3"
+  },
+  "limits": "Structural JSON Schema checks on synthetic records only; no task, corpus, QA run or trial exists. A schema cannot check hashes against bytes, uniqueness across records, lineage components, SPEC-049 D1 rules, timestamp order, the REQ-009 accounting or run-id register provenance; each schema description names those checks and the validator that owns them (T004, T014). rightsBasis, modelId, modelVersion, reasoningEffort, hostVersion, agentVersion and networkPolicy are bounded strings, not closed vocabularies, because the spec fixes no list. The partition vocabulary is the corpus's own; agent_braid.harness_verification is read, not changed, because adding private-holdout there is an open owner question. Pre-PR reviews are Claude subagents, not independent or human review.",
+  "method": "Actual offline unittest execution",
+  "outcome": "Four versioned experimental schemas: braid-harness-task/v0.1 (REQ-002: closed origin, stratum, partition and QA status; provenance field set selected by origin with explicit not-applicable; unknown keys refuse; no verdict field), braid-harness-corpus-manifest/v0.1 (REQ-004, REQ-005, REQ-013: seeded stratified-by-lineage assignment with proportions, SPEC-049 l3Status and l4Qualifies, lineages, relation edges with evidence, public tasks by id and record hash; the private-holdout split only as salted commitments, counts by stratum and QA status, lineage count and use count, so a private task cannot be listed by id), braid-harness-task-qa/v0.1 (REQ-006 to REQ-008: oracle runs and no-op, five probe kinds, exploit agent with OD-6 venue, blind model reviews, cross-critiques citing a report hash, human adjudications) and braid-harness-trial-record/v0.1 (REQ-009 to REQ-011: pinned requested configuration, up to three attempts each with run id, workspace id, register nonce, start state and observed configuration; closed outcome and infra-error subclass vocabularies; infra-error carries a subclass and pass or fail never does; a private task is referenced only by salted commitment). Every record carries executionAuthorization false.",
+  "outputs": {
+    "schemas/0.3.0-experimental/harness-corpus-manifest.schema.json": "eec75e1efd2a9774a90085090e6fa27aef41b0dd487c74c79f4704f4abaef4a4",
+    "schemas/0.3.0-experimental/harness-task-qa.schema.json": "c610ac50d288887966445ff2d92702bb10a618faa4466238e735fc4017c4ddda",
+    "schemas/0.3.0-experimental/harness-task.schema.json": "7cec8939aa02e46cee3f9bfb9ad62f5b62c2eeeca00180195e9d15e4855442a3",
+    "schemas/0.3.0-experimental/harness-trial-record.schema.json": "1b26539b4890aa1cc613cae52a47cb5dc3f03a3d7bf701e66b65b72d1443bf25",
+    "tests/test_harness_task_schemas.py": "5cfd117dfc88f92d56034e5d13a81955834ff50331938e3f51e100b7ee912f46"
+  },
+  "pending": [
+    "Owner decision: may private-holdout be added to agent_braid.harness_verification.PARTITIONS? The schemas do not depend on the answer.",
+    "T004 corpus validator and T014 trial validator: the semantic checks listed in each schema description",
+    "Stable pr-profile result recorded in the pull request"
+  ],
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T003"
+}
