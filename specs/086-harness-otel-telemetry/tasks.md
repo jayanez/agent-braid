@@ -12,14 +12,22 @@ Every result keeps `executionAuthorization: false`.
   Planned evidence: `evidence/t001-owner-review.md`; obtained: that record
   (2026-11-24). Every decision took the recommended option; content capture and
   `gen_ai.evaluation.*` events are noted as future paths only.
-- [ ] T002 (REQ-001 / SC-002): Run the Codex review of this spec on the merged candidate; record raw output and triage.
+- [x] T002 (REQ-001 / SC-002): Run the Codex review of this spec on the merged candidate; record raw output and triage.
   Each finding is confirmed, fixed or rejected with a reason. Independent model
   review, not human review. Dependencies: this PR merged. Target files:
   `specs/086-harness-otel-telemetry/review/`. Verification: procedure_002.
-  Planned evidence: `evidence/t002-codex-review.json`; obtained: none.
+  Planned evidence: `evidence/t002-codex-review.json`; obtained: that record and its
+  raw output `evidence/t002-codex-review.raw.json` (2026-11-30, candidate `a8a3d7be`,
+  raw sha256 `d7d5050b…`). Twenty findings (S86-001 to S86-020): 13 fixed in the spec,
+  plan, tasks and validation plan; 6 confirmed with an owner decision needed (S86-005,
+  S86-006, S86-010, S86-013, S86-015, S86-018); 1 info confirmation; none rejected.
+  Six owner questions (OQ-1 to OQ-6) and one owner confirmation (the literal loopback
+  reading) are pending in the record.
 - [ ] T003 (REQ-011 / SC-012): Draft the ADR for the OTel output contract and the export path (Proposed).
-  Covers the store location, the egress path and the AT-2026-004 move (OD-7).
-  Dependencies: T001. Target files: `docs/adr/` (new ADR). Verification:
+  Covers the store location, the egress path and the AT-2026-004 move (OD-7). Reconciles
+  the track's current `nextDecision` (a monthly radar review of convention and privacy
+  stability) and its ingest-scoped capability delta with the egress path of this spec
+  (T002 finding S86-013). Dependencies: T001. Target files: `docs/adr/` (new ADR). Verification:
   procedure_012. Planned evidence: `evidence/t003-adr-draft.md`; obtained: none.
 
 ## Phase P1 — contract
@@ -31,32 +39,52 @@ Every result keeps `executionAuthorization: false`.
   obtained: none.
 - [ ] T005 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-007 / SC-008 REQ-008 / SC-009): Write the mapping contract `agent-braid-otel-genai/v0.1`.
   Span model, attribute allowlist, closed values (OD-3), outcome and `error.type`
-  classes, conformance gaps, and the SPEC-047 mapping table. Dependencies: T004,
-  SPEC-082 infrastructure-error classes. Target files:
+  classes, conformance gaps, and the SPEC-047 mapping table. It also fixes, from the
+  T002 triage: per span attribute, the verified source record and the gap behavior
+  when it is absent (S86-006); closed values for span names, resource fields, tool
+  names, `error.type` and the OD-3 host attribute (S86-009); a source-to-span table
+  for the five SPEC-049 report outcomes, the missing outcomes of SPEC-083 and the six
+  SPEC-082 infrastructure-error subclasses, each with its own closed `error.type`
+  (S86-012); the UTC-day basis and unmatched operations of the SPEC-047 comparison
+  (S86-003); and whether ids change under a new pin or mapping version (S86-008).
+  Dependencies: T002, T004, SPEC-082 infrastructure-error classes. Target files:
   `specs/086-harness-otel-telemetry/contracts/otel-genai-mapping.md`. Verification:
-  procedure_004. Planned evidence: `evidence/t005-contract-review.md`;
-  obtained: none.
+  contract review against the inputs of procedure_004, procedure_005, procedure_008
+  and procedure_009 (the procedures themselves run in T010). Planned evidence:
+  `evidence/t005-contract-review.md`; obtained: none.
 
 ## Phase P2 — implementation (unreleased)
 
 - [ ] T006 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-008 / SC-009 REQ-013 / SC-014): Implement the pure converter and the allowlist serializer.
   No file, network or clock access inside the converter; ids derived from record
-  hashes. Dependencies: T005. Target files: `agent_braid/harness_otel.py`.
+  hashes. Dependencies: T003, T005 and a recorded owner authorization of code (spec,
+  Status). Target files: `agent_braid/harness_otel.py`.
   Verification: procedure_004, procedure_014. Planned evidence: `evidence/t006.json`;
   obtained: none.
 - [ ] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `harness trace` commands.
-  Off by default; `OTEL_*` ignored; skills cannot enable it. Dependencies: T006,
-  OD-1. Target files: `agent_braid/harness_otel_store.py`,
-  `agent_braid/harness_cli.py`. Verification: procedure_006. Planned evidence:
+  Off by default; `OTEL_*` ignored; skills cannot enable it. Under OD-2 the explicit
+  mode is the operator running the derivation command; no other harness command
+  writes spans, including with `--telemetry local` or `OTEL_*` set; the `trace` group
+  bypasses the SPEC-047 `observe` wrapper (plan, Dispatch).
+  Dependencies: T006, OD-1. Target files: `agent_braid/harness_otel_store.py`,
+  `agent_braid/harness_cli.py`, `agent_braid/cli.py`. Verification: procedure_006. Planned evidence:
   `evidence/t007.json`; obtained: none.
 - [ ] T008 (REQ-006 / SC-007 REQ-014 / SC-015): Implement the opt-in OTLP/HTTP JSON export with pending-batch retry and deduplication.
-  Loopback only under OD-5; no redirects; bounded body. Dependencies: T007, OD-5.
+  Loopback only under OD-5 (literal `127.0.0.1` or `[::1]`, no name resolution, no
+  proxy); no redirects; bounded body. Retry semantics for a delivery whose
+  acknowledgement is lost wait for the owner answer to T002 finding S86-010.
+  Dependencies: T007, OD-5.
   Target files: `agent_braid/harness_otel_export.py`. Verification: procedure_007,
   procedure_015. Planned evidence: `evidence/t008.json`; obtained: none.
-- [ ] T009 (REQ-010 / SC-011): Extend `telemetry audit-logs` and the `telemetry-audit` skill with a read-only span section.
-  Dependencies: T007. Target files: `agent_braid/telemetry_audit.py`,
+- [ ] T009 (REQ-010 / SC-011 REQ-013 / SC-014): Extend `telemetry audit-logs` and the `telemetry-audit` skill with a read-only span section.
+  Every audit result, success or refusal, is structured and keeps
+  `executionAuthorization: false`; today `audit()` returns no such field and an
+  invalid input gets a text-only refusal (T002 finding S86-015). Whether the
+  `audit-logs` route in `agent_braid/tooling_telemetry_cli.py` may change for this
+  waits for the owner answer to T002 findings S86-005 and S86-015. Dependencies: T007.
+  Target files: `agent_braid/telemetry_audit.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`. Verification:
-  procedure_011. Planned evidence: `evidence/t009.json`; obtained: none.
+  procedure_011, procedure_014. Planned evidence: `evidence/t009.json`; obtained: none.
 - [ ] T010 (REQ-002 / SC-003 REQ-003 / SC-004 REQ-004 / SC-005 REQ-005 / SC-006 REQ-006 / SC-007 REQ-007 / SC-008 REQ-008 / SC-009 REQ-010 / SC-011 REQ-012 / SC-013 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Tests with one mutation control per guard.
   Guards: pin check, allowlist, no invented times, consent, `OTEL_*` refusal,
   loopback limit, store isolation, host exporter and host ingest absence,
@@ -67,7 +95,10 @@ Every result keeps `executionAuthorization: false`.
   procedure_011, procedure_013 to procedure_016, then `quick`. Planned evidence: `evidence/t010.json`;
   obtained: none.
 - [ ] T011 (REQ-009 / SC-010): Inject write faults and measure overhead against the emission-off run.
-  Dependencies: T007. Target files: `tests/test_harness_otel_store.py`.
+  Faults are injected into the span writes of the derivation command, the only span
+  writer under OD-2. The measured overhead is reported; the owner decides whether a
+  limit applies and its value after this measurement and before T015 (decision 11 of
+  `docs/development/FOUNDER_DECISIONS_20261130.md`). Dependencies: T007. Target files: `tests/test_harness_otel_store.py`.
   Verification: procedure_010. Planned evidence: `evidence/t011-noninterference.json`;
   obtained: none.
 
@@ -76,7 +107,8 @@ Every result keeps `executionAuthorization: false`.
 - [ ] T012 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-011 / SC-012): Run the H1 fixture check on committed SPEC-048/049 records.
   Report identity retention, outcome-class retention, redaction and conformance-gap
   rates. A miss is a negative result, not tuned away. Dependencies: T010. Target
-  files: none. Verification: procedure_012. Planned evidence:
+  files: none. Verification: procedure_004 and procedure_005 on the fixture set; the
+  H1 report is an input of procedure_012, which completes only with T015. Planned evidence:
   `evidence/t012-h1-fixtures.json`; obtained: none.
 - [ ] T013 (REQ-006 / SC-007 REQ-014 / SC-015): Record a loopback OTLP receipt with a standard-library listener (attribute names only, never values).
   Dependencies: T008. Target files: none. Verification: procedure_007,
@@ -87,6 +119,8 @@ Every result keeps `executionAuthorization: false`.
   `docs/tooling/HARNESSING.md`. Verification: procedure_006. Planned evidence:
   `evidence/t014-docs.md`; obtained: none.
 - [ ] T015 (REQ-011 / SC-012): Record the adoption decision: ADR outcome, T012 result, owner decision and release (OD-8), or "not adopted".
-  Update AT-2026-004 only after the decision. Dependencies: T003, T012. Target
+  Update AT-2026-004 only after the decision, with the ADR disposition and the bounded
+  decision recorded in the entry. Dependencies: T003, T011 (and the owner's overhead
+  decision that follows it), T012, T013. Target
   files: `research/adoption/2026-09-initial-triage.json`. Verification:
   procedure_012. Planned evidence: `evidence/t015-adoption.json`; obtained: none.
