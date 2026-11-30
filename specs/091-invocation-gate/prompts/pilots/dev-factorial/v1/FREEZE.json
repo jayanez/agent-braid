@@ -1,0 +1,77 @@
+{
+  "schema": "spec091-label-freeze/v1",
+  "setId": "spec091-dev-factorial",
+  "purpose": "dev-factorial",
+  "version": 1,
+  "files": {
+    "plan.json": "a0c62a03b76976c653382878e0bafe1b383727bbcd7dc93782a207ced4766302",
+    "v1/items.json": "52444b684947e150b56d95b7420b2e0f7e02c4351dfabc4c54d6ec47bd9894b6",
+    "v1/labels.json": "5b022b214b8189b6962a4b44e84f2aae5e7049b7ad4dd69c57806431dd483897",
+    "v1/factorial.json": "2e58fb47db3b079d3f08c0d3edf7fa68ff0363791083834f921ebbc112c50089",
+    "v1/cells.json": "7d3d91c19e677eeb3cbfc2ff6e693d07547485f37d6c70f68e1d7db119fc57f8",
+    "v1/owner-advice.json": "b77baee71845d2e8a12a03dc09247dc80d27f6d20f70f47585db58cded980080",
+    "v1/owner-advice-es.json": "2e92c928009a849683270bdbf1dceafb72f18b1f2aeabb2a92191b73558820a7"
+  },
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "previous": null,
+  "threshold": 0.6,
+  "kappa": {
+    "overall": 1.0,
+    "pairs": {
+      "tool-beneficial|tool-necessary": 1.0
+    }
+  },
+  "counts": {
+    "tool-necessary": {
+      "repo-state": 13
+    },
+    "tool-beneficial": {
+      "audit-record": 12
+    },
+    "tool-unnecessary": {}
+  },
+  "nearMiss": 0,
+  "agreedOnly": {
+    "items": [
+      "DF-01",
+      "DF-02",
+      "DF-03",
+      "DF-04",
+      "DF-05",
+      "DF-06",
+      "DF-07",
+      "DF-08",
+      "DF-09",
+      "DF-10",
+      "DF-11",
+      "DF-12",
+      "DF-13",
+      "DF-14",
+      "DF-15",
+      "DF-16",
+      "DF-17",
+      "DF-18",
+      "DF-19",
+      "DF-20",
+      "DF-21",
+      "DF-22",
+      "DF-23",
+      "DF-24",
+      "DF-25"
+    ],
+    "counts": {
+      "tool-beneficial": 12,
+      "tool-necessary": 13
+    }
+  },
+  "disagreements": 0,
+  "ownerGuidance": {
+    "adviceSha256": "b77baee71845d2e8a12a03dc09247dc80d27f6d20f70f47585db58cded980080",
+    "advisorModel": "claude-opus-5-5",
+    "ownerFollowedAdvisor": 25
+  },
+  "attempts": {
+    "count": 1,
+    "sha256": "298daf4f171d32f295b165fdeaac8194ab742654485ecfcc8669268aea66b6e6"
+  }
+}
