@@ -10,8 +10,10 @@ this specification's first PR. The harness stays experimental under SPEC-050 D7.
 
 The SPEC-049 T013 profile registry (`agent_braid/harness_promotion.py`) binds human
 promotion decisions to exact candidate hashes, but there is no pointer model.
-Promoting and rolling back are not single, auditable operations, and no record says
-which candidate is the current reference for the next regression gate. This
+SPEC-049 T013 journals each profile transaction and rollback, but it has no
+separately managed labels, its rollback can only restore the newest prior usable
+profile, and no record says which candidate is the current reference for the next
+regression gate. This
 specification adds three protected labels, `experimental`, `candidate` and
 `adopted`. Each points to one immutable harness candidate hash. Only the owner moves
 a label. Every move is an append-only record with a reason and evidence references.
@@ -262,6 +264,14 @@ or no-release record is written. Passing checks are not approval.
 
 - OD-7 Release: which alpha carries the code, if approved. Owner: the founder, who
   decided on 2026-11-24 to decide when the code is finished (T012).
+- T002 owner questions, from the Codex review of 2026-11-30 (owner: the founder;
+  options and recommendations in [the T002 triage](evidence/t002-codex-review.json),
+  section `ownerQuestions`): a merge-time check for two move pull requests from the
+  same base (S85-001); the axes and approvals the `adopted` gate requires from a SPEC-049 T013
+  decision (S85-002); the authoritative corpus reference and how an existing pointer
+  shows that its evidence is stale (S85-004); which hard-regression count the owner
+  types (S85-008); the telemetry boundary of the read view (S85-010); whether the owner
+  script performs the Git and pull-request operations itself (S85-012).
 
 ## Dependencies
 
