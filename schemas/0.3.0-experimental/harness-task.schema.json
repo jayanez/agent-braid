@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-task.schema.json",
   "title": "Braid harness evaluation task record",
-  "description": "Experimental. SPEC-082 REQ-002: one record per evaluation task. Origin selects the provenance field set; a field that does not apply holds the explicit value not-applicable. The partition vocabulary is this corpus's own (REQ-004) and is independent of agent_braid.harness_verification.PARTITIONS; how a private-holdout task maps onto a SPEC-049 unit is decided by the consumer, so either owner answer to the open private-holdout question leaves this schema unchanged. A record carries no verdict and authorizes no execution. Checks the schema cannot express belong to the corpus validator (agent_braid/harness_task_corpus.py, T004): each files[].sha256 matches the bytes, file paths are unique, statement and reference solution are listed in files, task ids and canary ids are unique in the corpus, the frozen SPEC-049 record hash matches, and a private-holdout record lives only in the private store.",
+  "description": "Experimental. SPEC-082 REQ-002: one record per evaluation task. Origin selects the provenance field set; a field that does not apply holds the explicit value not-applicable. The partition vocabulary is this corpus's own (REQ-004) and is independent of agent_braid.harness_verification.PARTITIONS; how a private-holdout task maps onto a SPEC-049 unit is decided by the consumer, so either owner answer to the open private-holdout question leaves this schema unchanged. A record carries no verdict and authorizes no execution. Checks the schema cannot express belong to the corpus validator (agent_braid/harness_task_corpus.py, T004): each files[].sha256 matches the bytes, file paths are unique, statement and reference solution are listed in files, task ids and canary ids are unique in the corpus, the frozen SPEC-049 record hash matches, a synthetic record's case ids all start with its spec049LineageId, and a private-holdout record lives only in the private store.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -54,81 +54,7 @@
     },
     "provenance": {
       "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "prNumber",
-        "preFixCommit",
-        "fixCommit",
-        "mergeDate",
-        "spec049CaseIds",
-        "spec049LineageId",
-        "spec049Record"
-      ],
-      "properties": {
-        "prNumber": {
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "const": "not-applicable"
-            }
-          ]
-        },
-        "preFixCommit": {
-          "$ref": "#/$defs/commitOrNotApplicable"
-        },
-        "fixCommit": {
-          "$ref": "#/$defs/commitOrNotApplicable"
-        },
-        "mergeDate": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/date"
-            },
-            {
-              "const": "not-applicable"
-            }
-          ]
-        },
-        "spec049CaseIds": {
-          "oneOf": [
-            {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 16,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "pattern": "^L[1-4]-C[0-9]{2}-[a-z]$"
-              }
-            },
-            {
-              "const": "not-applicable"
-            }
-          ]
-        },
-        "spec049LineageId": {
-          "enum": [
-            "L1",
-            "L2",
-            "L3",
-            "L4",
-            "not-applicable"
-          ]
-        },
-        "spec049Record": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/fileRef"
-            },
-            {
-              "const": "not-applicable"
-            }
-          ]
-        }
-      }
+      "description": "Field set selected by origin: historyProvenance for repository-history, syntheticProvenance for synthetic."
     },
     "rightsBasis": {
       "type": "string",
@@ -221,89 +147,30 @@
       "const": false
     }
   },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "origin": {
-            "const": "repository-history"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "provenance": {
-            "properties": {
-              "prNumber": {
-                "type": "integer"
-              },
-              "preFixCommit": {
-                "$ref": "#/$defs/commit"
-              },
-              "fixCommit": {
-                "$ref": "#/$defs/commit"
-              },
-              "mergeDate": {
-                "$ref": "#/$defs/date"
-              },
-              "spec049CaseIds": {
-                "const": "not-applicable"
-              },
-              "spec049LineageId": {
-                "const": "not-applicable"
-              },
-              "spec049Record": {
-                "const": "not-applicable"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "origin": {
-            "const": "synthetic"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "provenance": {
-            "properties": {
-              "prNumber": {
-                "const": "not-applicable"
-              },
-              "preFixCommit": {
-                "const": "not-applicable"
-              },
-              "fixCommit": {
-                "const": "not-applicable"
-              },
-              "mergeDate": {
-                "const": "not-applicable"
-              },
-              "spec049CaseIds": {
-                "type": "array"
-              },
-              "spec049LineageId": {
-                "enum": [
-                  "L1",
-                  "L2",
-                  "L3",
-                  "L4"
-                ]
-              },
-              "spec049Record": {
-                "type": "object"
-              }
-            }
-          }
-        }
+  "if": {
+    "required": [
+      "origin"
+    ],
+    "properties": {
+      "origin": {
+        "const": "repository-history"
       }
     }
-  ],
+  },
+  "then": {
+    "properties": {
+      "provenance": {
+        "$ref": "#/$defs/historyProvenance"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "provenance": {
+        "$ref": "#/$defs/syntheticProvenance"
+      }
+    }
+  },
   "$defs": {
     "id": {
       "type": "string",
@@ -316,16 +183,6 @@
     "commit": {
       "type": "string",
       "pattern": "^[0-9a-f]{40}$"
-    },
-    "commitOrNotApplicable": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/commit"
-        },
-        {
-          "const": "not-applicable"
-        }
-      ]
     },
     "date": {
       "type": "string",
@@ -373,6 +230,89 @@
         "unassigned"
       ],
       "description": "unassigned is SPEC-049 D1's state for L3 until its relation to L1 is resolved; it is counted in no partition."
+    },
+    "historyProvenance": {
+      "additionalProperties": false,
+      "required": [
+        "prNumber",
+        "preFixCommit",
+        "fixCommit",
+        "mergeDate",
+        "spec049CaseIds",
+        "spec049LineageId",
+        "spec049Record"
+      ],
+      "properties": {
+        "prNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "preFixCommit": {
+          "$ref": "#/$defs/commit"
+        },
+        "fixCommit": {
+          "$ref": "#/$defs/commit"
+        },
+        "mergeDate": {
+          "$ref": "#/$defs/date"
+        },
+        "spec049CaseIds": {
+          "const": "not-applicable"
+        },
+        "spec049LineageId": {
+          "const": "not-applicable"
+        },
+        "spec049Record": {
+          "const": "not-applicable"
+        }
+      }
+    },
+    "syntheticProvenance": {
+      "additionalProperties": false,
+      "required": [
+        "prNumber",
+        "preFixCommit",
+        "fixCommit",
+        "mergeDate",
+        "spec049CaseIds",
+        "spec049LineageId",
+        "spec049Record"
+      ],
+      "properties": {
+        "prNumber": {
+          "const": "not-applicable"
+        },
+        "preFixCommit": {
+          "const": "not-applicable"
+        },
+        "fixCommit": {
+          "const": "not-applicable"
+        },
+        "mergeDate": {
+          "const": "not-applicable"
+        },
+        "spec049CaseIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^L[1-4]-C[0-9]{2}-[a-z]$"
+          }
+        },
+        "spec049LineageId": {
+          "enum": [
+            "L1",
+            "L2",
+            "L3",
+            "L4"
+          ]
+        },
+        "spec049Record": {
+          "$ref": "#/$defs/fileRef"
+        }
+      }
     }
   }
 }

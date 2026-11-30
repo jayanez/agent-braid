@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-trial-record.schema.json",
   "title": "Braid harness evaluation trial record",
-  "description": "Experimental. SPEC-082 REQ-009 to REQ-011: one registered trial with up to three attempts (the first and two reruns, OD-5). The requested configuration is pinned once per trial; each attempt records what was observed, its run id, workspace id and the nonce the run-id register issued, and its start state. An infra error is never a pass or a fail; a trial is not-attempted only with no attempt. SPEC-084 produces these records; SPEC-082 validates them. Checks the schema cannot express belong to the trial validator (agent_braid/harness_trials.py, T014): attempt numbers are 1, 2, 3 in order; only the last attempt may be other than infra-error; the trial outcome is its first attempt that is not an infra error, or infra-error with the last attempt's subclass when every attempt is; an observed value differing from the request makes the attempt config-drift; elapsed time over the requested timeout is a fail; run ids are unregistered and unique, and the nonce was issued to this trial and run id; classificationRuleSha256 equals the frozen rule; a not-attempted trial is valid only in a stopped or invalid job.",
+  "description": "Experimental. SPEC-082 REQ-009 to REQ-011: one registered trial with up to three attempts (the first and two reruns, OD-5). The requested configuration is pinned once per trial; each attempt records what was observed, its run id, workspace id and the nonce the run-id register issued, and its start state. An infra error is never a pass or a fail; a trial is not-attempted only with no attempt. SPEC-084 produces these records; SPEC-082 validates them. Checks the schema cannot express belong to the trial validator (agent_braid/harness_trials.py, T014): attempt numbers are 1, 2, 3 in order; only the last attempt may be other than infra-error; the trial outcome is its first attempt that is not an infra error, or infra-error with the last attempt's subclass when every attempt is; an observed value differing from the request makes the attempt config-drift; elapsed time over the requested timeout is a fail; run ids are unregistered and unique, and the nonce was issued to this trial and run id; classificationRuleSha256 equals the frozen rule; a not-attempted trial is valid only in a stopped or invalid job; an attempt whose start state is not clean is classified by the frozen rule (setup).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -90,7 +90,10 @@
           "outcome": {
             "const": "not-attempted"
           }
-        }
+        },
+        "required": [
+          "outcome"
+        ]
       },
       "then": {
         "properties": {
@@ -146,7 +149,10 @@
           "outcome": {
             "const": "infra-error"
           }
-        }
+        },
+        "required": [
+          "outcome"
+        ]
       },
       "then": {
         "properties": {
@@ -302,25 +308,18 @@
           "description": "null only for an infra error that stopped the attempt before the configuration was observed."
         },
         "elapsedSeconds": {
-          "oneOf": [
-            {
-              "type": "number",
-              "minimum": 0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
         },
         "resultSha256": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/sha256"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
         },
         "outcome": {
           "enum": [
@@ -346,7 +345,10 @@
                   "fail"
                 ]
               }
-            }
+            },
+            "required": [
+              "outcome"
+            ]
           },
           "then": {
             "properties": {
@@ -358,6 +360,20 @@
               },
               "resultSha256": {
                 "type": "string"
+              },
+              "startState": {
+                "properties": {
+                  "workspaceNeverUsed": {
+                    "const": true
+                  },
+                  "hostCacheEmpty": {
+                    "const": true
+                  },
+                  "sessionCacheEmpty": {
+                    "const": true
+                  }
+                },
+                "description": "REQ-011: a scored attempt started in a never-used workspace with empty host and session caches; any other start can only end as an infra error."
               }
             }
           }

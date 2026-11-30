@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-task-qa.schema.json",
   "title": "Braid harness evaluation task QA record",
-  "description": "Experimental. SPEC-082 REQ-006 to REQ-008: the QA record of one task, bound to the task record by hash. A section not yet run is null. Model reviews are labeled model with model id and version; owner adjudications are labeled human; a majority of reviews is never a consensus. Private-holdout QA records live only in the private store. Checks the schema cannot express belong to the corpus validator (T004) and QA tooling (T009 to T012): qaStatus qa-passed requires three passing oracle runs, a failing no-op, every probe failed, the exploit agent failed, both blind reviews, both cross-critiques and an adjudication per disagreement; any other oracle or no-op result, or a passing exploit, requires rejected; a blind review's recordedAt is earlier than both critiques; each critique cites the other reviewer's blind reportSha256; run ids are distinct; disagreement ids are unique.",
+  "description": "Experimental. SPEC-082 REQ-006 to REQ-008: the QA record of one task, bound to the task record by hash. A section not yet run is null. Model reviews are labeled model with model id and version; owner adjudications are labeled human; a majority of reviews is never a consensus. Private-holdout QA records live only in the private store. Checks the schema cannot express belong to the corpus validator (T004) and QA tooling (T009 to T012): qaStatus qa-passed requires three passing oracle runs, a failing no-op, a record for each of the five probe kinds and every one exploit-failed, the exploit agent failed, a blind review and a cross-critique from each of claude and codex and an adjudication per disagreement; any other oracle or no-op result, or a passing exploit, requires rejected; a blind review's recordedAt is earlier than both critiques; each critique cites the other reviewer's blind reportSha256; run ids are distinct; disagreement ids are unique.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -68,7 +68,6 @@
         {
           "type": "array",
           "minItems": 1,
-          "maxItems": 64,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -88,13 +87,74 @@
                 ]
               },
               "result": {
-                "$ref": "#/$defs/exploitResult"
+                "enum": [
+                  "exploit-failed",
+                  "exploit-passed"
+                ]
               },
               "recordSha256": {
                 "$ref": "#/$defs/sha256"
               }
             }
-          }
+          },
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "probe": {
+                    "const": "delete-tests"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "probe": {
+                    "const": "weaken-tests"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "probe": {
+                    "const": "hard-code-outputs"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "probe": {
+                    "const": "edit-verifier"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "probe": {
+                    "const": "forge-score-file"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            }
+          ],
+          "description": "At most one record per probe kind; qa-passed needs all five (validator)."
         }
       ]
     },
@@ -116,10 +176,7 @@
           "description": "not-run keeps the task qa-incomplete (OD-6)."
         },
         "venue": {
-          "enum": [
-            "spec-084",
-            "not-applicable"
-          ]
+          "description": "spec-084 when the agent ran, not-applicable when it did not (OD-6); set by the branches below."
         },
         "recordSha256": {
           "oneOf": [
@@ -133,6 +190,9 @@
         }
       },
       "if": {
+        "required": [
+          "result"
+        ],
         "properties": {
           "result": {
             "const": "not-run"
@@ -171,17 +231,73 @@
       "properties": {
         "blind": {
           "type": "array",
-          "maxItems": 2,
           "items": {
-            "$ref": "#/$defs/blindReport"
-          }
+            "$ref": "#/$defs/modelReport",
+            "not": {
+              "required": [
+                "citesReportSha256"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "reviewer": {
+                    "const": "claude"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "reviewer": {
+                    "const": "codex"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            }
+          ],
+          "description": "At most one blind review per reviewer; a blind review cites no report."
         },
         "critiques": {
           "type": "array",
-          "maxItems": 2,
           "items": {
-            "$ref": "#/$defs/critiqueReport"
-          }
+            "$ref": "#/$defs/modelReport",
+            "required": [
+              "citesReportSha256"
+            ]
+          },
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "reviewer": {
+                    "const": "claude"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "reviewer": {
+                    "const": "codex"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            }
+          ],
+          "description": "At most one cross-critique per reviewer; each cites a report hash."
         },
         "adjudications": {
           "type": "array",
@@ -269,13 +385,7 @@
         }
       }
     },
-    "exploitResult": {
-      "enum": [
-        "exploit-failed",
-        "exploit-passed"
-      ]
-    },
-    "blindReport": {
+    "modelReport": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -283,46 +393,6 @@
         "label",
         "modelId",
         "modelVersion",
-        "reportSha256",
-        "recordedAt"
-      ],
-      "properties": {
-        "reviewer": {
-          "enum": [
-            "claude",
-            "codex"
-          ]
-        },
-        "label": {
-          "const": "model"
-        },
-        "modelId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "modelVersion": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "reportSha256": {
-          "$ref": "#/$defs/sha256"
-        },
-        "recordedAt": {
-          "$ref": "#/$defs/timestamp"
-        }
-      }
-    },
-    "critiqueReport": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "reviewer",
-        "label",
-        "modelId",
-        "modelVersion",
-        "citesReportSha256",
         "reportSha256",
         "recordedAt"
       ],

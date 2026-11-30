@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-corpus-manifest.schema.json",
   "title": "Braid harness evaluation corpus manifest (public)",
-  "description": "Experimental. SPEC-082 REQ-004, REQ-005, REQ-013: the public manifest of a task corpus. Public tasks, their lineages and relation edges are listed by id; the private-holdout split appears only as salted commitments (SHA-256 over the per-corpus secret salt followed by the file bytes), counts and strata, and a use count. No private task id, statement, plain hash or salt is representable here. Partitions are assigned per lineage by a seeded, stratified rule recorded before any candidate outcome. The partition vocabulary is this corpus's own and is independent of agent_braid.harness_verification.PARTITIONS. Checks the schema cannot express belong to the corpus validator (agent_braid/harness_task_corpus.py, T004): each task's lineage and partition equal its lineage entry's; lineages recomputed as connected components of the edges equal the listed lineages; L1 is never split; a lineage containing L3 is unassigned while spec049.l3Status is unresolved; L4 is held out only if spec049.l4Qualifies; recordSha256 matches each task record; counts equal the listed tasks and commitments; proportions sum to 100; no assignment is later than the first outcome record; a frozen manifest is referenced by hash only.",
+  "description": "Experimental. SPEC-082 REQ-004, REQ-005, REQ-013: the public manifest of a task corpus. Public tasks, their lineages and relation edges are listed by id; the private-holdout split appears only as salted commitments (SHA-256 over the per-corpus secret salt followed by the file bytes), counts and strata, and a use count. No field is meant for a private task id, statement, plain hash or salt: the task and lineage partition fields cannot say private-holdout, and the remaining free fields (edge ids and evidence, lineage task ids, commitments) are covered by the corpus validator's REQ-005 scan. Partitions are assigned per lineage by a seeded, stratified rule recorded before any candidate outcome. The partition vocabulary is this corpus's own and is independent of agent_braid.harness_verification.PARTITIONS. Checks the schema cannot express belong to the corpus validator (agent_braid/harness_task_corpus.py, T004): every edge endpoint and lineage task id is a listed public task; each task's lineage and partition equal its lineage entry's; lineages recomputed as connected components of the edges equal the listed lineages; L1 is never split; a lineage containing L3 is unassigned while spec049.l3Status is unresolved; L4 is held out only if spec049.l4Qualifies; recordSha256 matches each task record; counts equal the listed tasks and the private store's tasks and files; proportions sum to 100; no assignment is later than the first outcome record; the REQ-005 scan finds no plain identity hash, private task id or long private line anywhere in the public tree; a frozen manifest is referenced by hash only.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -116,11 +116,7 @@
             "$ref": "#/$defs/id"
           },
           "partition": {
-            "enum": [
-              "discovery",
-              "holdout",
-              "unassigned"
-            ]
+            "$ref": "#/$defs/publicPartition"
           },
           "spec049Lineages": {
             "type": "array",
@@ -208,11 +204,7 @@
             "$ref": "#/$defs/stratum"
           },
           "partition": {
-            "enum": [
-              "discovery",
-              "holdout",
-              "unassigned"
-            ]
+            "$ref": "#/$defs/publicPartition"
           },
           "qaStatus": {
             "$ref": "#/$defs/qaStatus"
@@ -243,11 +235,10 @@
         "commitments": {
           "type": "array",
           "maxItems": 4096,
-          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/sha256"
           },
-          "description": "Salted commitments of every private file; the salt stays in the private store."
+          "description": "One salted commitment per private task file; identical bytes give identical commitments, so repeats are allowed. The salt stays in the private store."
         },
         "lineageCount": {
           "$ref": "#/$defs/count"
@@ -348,6 +339,14 @@
         "rejected",
         "withdrawn"
       ]
+    },
+    "publicPartition": {
+      "enum": [
+        "discovery",
+        "holdout",
+        "unassigned"
+      ],
+      "description": "private-holdout is absent on purpose: private tasks and lineages appear only in privateHoldout (REQ-005)."
     }
   }
 }
