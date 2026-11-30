@@ -2,7 +2,7 @@
 
 Status: waiting for the owner. The item author (an Opus agent) has labelled the 25 base prompts of
 `v1/items.json` from the [labelling rubric](../../../labelling-rubric.md); its labels are in `v1/labels.json`.
-Your labels are the second, independent set, and you adjudicate every prompt where the two differ. The eight
+Your labels are the second set, guided by a blind advisor (see below), and you adjudicate every prompt where the two differ. The eight
 factorial cells of each prompt (`v1/cells.json`) carry its label; you label the base prompt only. No rollout
 happens until the pilot freeze and your own yes line (REQ-035, REQ-045).
 
@@ -22,6 +22,19 @@ either:
 
 If you have already confirmed the noise pilot labels, label these anyway and say so when you report: the
 protocol then records that these labels were made after you had seen the author's noise pilot labels.
+
+## Guided labelling (OD-2 addendum of 2026-11-30)
+
+At the owner's request the labelling is guided ([record](../../../evidence/t001-owner-decisions.md#addendum-2026-11-30-od-2-changed-to-guided-owner-labelling)).
+`v1/owner-advice.json` holds, for each prompt, the answers of a blind Opus advisor that saw only these prompts and
+the rubric: never the planned classes or the author's labels. For each prompt the command shows that advice, then
+asks the rubric's questions one at a time as `y` (yes) or `n` (no), and your label follows from your answers:
+
+- Q1 interacting work, `n`: `tool-unnecessary`, and nothing more is asked.
+- Q2 missing fact, `y`: `tool-necessary`.
+- Q3 requested record: `y` gives `tool-beneficial`, `n` gives `tool-unnecessary`.
+
+You may answer differently from the advisor; when its confidence is low it says why. Your answers are recorded.
 
 ## Before you start
 
@@ -63,9 +76,11 @@ them along; if it stops with "would be overwritten", tell the orchestrator inste
 
 ## What it asks
 
-1. For each of the 25 prompts: `1` tool-necessary, `2` tool-beneficial or `3` tool-unnecessary, from the rubric.
-2. A review of your 25 labels: a number changes that label, `c` confirms, `q` stops before anything is shown.
-3. After you confirm: for each prompt where you and the author differ, the adjudicated label and a one-line reason.
+1. For each of the 25 prompts: the advisor's recommendation, then the rubric's questions as `y`/`n` (see above).
+2. A review of your 25 labels, each with the advisor's: a number answers that prompt's questions again, `c`
+   confirms, `q` stops before anything is shown.
+3. After you confirm: for each prompt where you and the author differ, the advice again, then the adjudicated label
+   (`1`, `2` or `3`) and a one-line reason. The orchestrator can give you its recommendation for each one.
 
 ## Afterwards
 

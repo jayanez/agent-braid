@@ -753,6 +753,163 @@ class OwnerLabelTests(unittest.TestCase):
             s.freeze(self.corpus)
         self.assertEqual(caught.exception.code, "counts-mismatch")
 
+    ANSWERS = {NEC: {"scope": True, "missingFact": True, "artifact": None},
+               BEN: {"scope": True, "missingFact": False, "artifact": True},
+               UNN: {"scope": False, "missingFact": None, "artifact": None}}
+    KEYS = {NEC: ["y", "y"], BEN: ["y", "n", "y"], UNN: ["n"]}
+
+    def write_advice(self, s: SetBuilder, labels: dict, seed=7, **override) -> dict:
+        """A synthetic advisor's advice: each label with the rubric answers that give it."""
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        advice = {}
+        for item_id, label in labels.items():
+            answers = self.ANSWERS[label]
+            advice[items_mod.item_ref(seed, item_id)] = {
+                **answers, **{k + "Why": None if v is None else f"synthetic reason {k}" for k, v in answers.items()},
+                "label": label, "confidence": "high", "doubt": None}
+        doc = {"schema": items_mod.ADVICE_SCHEMA, "setId": record["setId"], "version": 1,
+               "packetSha256": record["owner"]["packetSha256"], "rubricSha256": record["rubricSha256"],
+               "advisor": {"model": "claude-opus-5-5", "inputs": "blind packet and rubric"}, "advice": advice,
+               **override}
+        s.write_json(s.set_dir / "v1" / items_mod.ADVICE_FILE, doc)
+        return doc
+
+    def test_rubric_label_follows_the_question_order(self):
+        for label, answers in self.ANSWERS.items():
+            self.assertEqual(items_mod.rubric_label(answers), label)
+        self.assertEqual(items_mod.rubric_label({"scope": True, "missingFact": False, "artifact": False}), UNN)
+        for bad in ({"scope": True, "missingFact": None, "artifact": None},       # stopped too early
+                    {"scope": True, "missingFact": True, "artifact": False},       # answered past the stop
+                    {"scope": False, "missingFact": False, "artifact": None},
+                    {"scope": "yes", "missingFact": True, "artifact": None},
+                    {"scope": True, "missingFact": True}, None):
+            self.assertIsNone(items_mod.rubric_label(bad))
+
+    def test_guided_labelling_shows_advice_records_answers_and_freezes(self):
+        """OD-2 addendum (2026-11-30): with owner-advice.json the owner answers the rubric's questions after seeing
+        the advisor's recommendation; the label follows from the answers, and the freeze reports the guidance."""
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        order, intended = self.packet_order(s), s.intended()
+        advisor = {**intended, order[2]: NEC if intended[order[2]] == BEN else BEN}
+        self.write_advice(s, advisor)
+        keys = [k for i in order for k in self.KEYS[intended[i]]]
+        # 'x' is asked again, 'r' shows the rubric; then a slip on prompt 5 is corrected at the review
+        slip = list(keys)
+        first5 = sum(len(self.KEYS[intended[i]]) for i in order[:4])
+        slip[first5:first5 + len(self.KEYS[intended[order[4]]])] = ["n"]
+        answers = ["x", "r"] + slip + ["5"] + self.KEYS[intended[order[4]]] + ["c"]
+        result, text, left = self.run_label(s, answers)
+        self.assertEqual((left, result["disagreements"]), ([], 0))
+        before = text.split(items_mod.REVEAL_MARK)[0]
+        self.assertEqual(before.count("Advisor (a blind Opus agent"), len(order) + 1)
+        self.assertIn(f"(advisor: {advisor[order[2]]})", before)
+        for leak in ("GBT-", "repo-state", "audit-record", "author label"):
+            self.assertNotIn(leak, before)
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        guided = record["owner"]["guided"]
+        self.assertEqual(guided["answers"], {items_mod.item_ref(7, i): self.ANSWERS[intended[i]] for i in order})
+        self.assertEqual(guided["advisorModel"], "claude-opus-5-5")
+        value = s.freeze(self.corpus)
+        self.assertEqual(value["ownerGuidance"]["ownerFollowedAdvisor"], len(order) - 1)
+        self.assertIn("v1/" + items_mod.ADVICE_FILE, value["files"])
+        items_mod.verify(s.set_dir, 1)
+        # the advice is bound: changing it after the freeze is refused
+        doc = json.loads((s.set_dir / "v1" / items_mod.ADVICE_FILE).read_text("utf-8"))
+        doc["advisor"]["inputs"] = "changed"
+        s.write_json(s.set_dir / "v1" / items_mod.ADVICE_FILE, doc)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            items_mod.verify(s.set_dir, 1)
+        self.assertEqual(caught.exception.code, "label-hash-mismatch")
+
+    def test_guided_stop_mid_questions_saves_nothing_for_that_prompt(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        order, intended = self.packet_order(s), s.intended()
+        self.write_advice(s, intended)
+        keys = [k for i in order for k in self.KEYS[intended[i]]]
+        first = len(self.KEYS[intended[order[0]]])
+        result, _, _ = self.run_label(s, keys[:first] + ["y", "q"])
+        self.assertEqual(result["owner"], 1)
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(set(record["owner"]["guided"]["answers"]), set(record["owner"]["labels"]))
+        _, _, left = self.run_label(s, keys[first:] + ["c"])
+        self.assertEqual(left, [])
+        s.freeze(self.corpus)
+        items_mod.verify(s.set_dir, 1)
+
+    def test_guided_disagreement_shows_the_advice_again(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        order, intended = self.packet_order(s), s.intended()
+        author = {**intended, order[0]: NEC if intended[order[0]] == BEN else BEN}
+        self.pending(s, author=author)
+        self.write_advice(s, intended)
+        keys = [k for i in order for k in self.KEYS[intended[i]]]
+        digit = {NEC: "1", BEN: "2"}
+        _, text, left = self.run_label(s, keys + ["c", digit[intended[order[0]]], "advisor and I agree"])
+        self.assertEqual(left, [])
+        after = text.split(items_mod.REVEAL_MARK)[1]
+        self.assertIn("[disagreement 1/1]", after)
+        self.assertIn("Advisor (a blind Opus agent", after)
+
+    def test_guidance_mismatches_are_refused(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        order, intended = self.packet_order(s), s.intended()
+        # an unguided labelling already under way does not become guided halfway
+        self.pending(s)
+        digit = {NEC: "1", BEN: "2"}
+        self.run_label(s, [digit[intended[i]] for i in order[:3]] + ["q"])
+        self.write_advice(s, intended)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "guided-mismatch")
+        # a complete unguided record beside an advice file is refused at the freeze
+        s.write_labels()
+        with self.assertRaises(items_mod.ItemError) as caught:
+            s.freeze(self.corpus)
+        self.assertEqual(caught.exception.code, "guided-mismatch")
+        # advice whose label does not follow from its answers, or that advises another packet
+        self.pending(s)
+        doc = self.write_advice(s, intended)
+        ref = next(iter(doc["advice"]))
+        doc["advice"][ref]["label"] = UNN
+        s.write_json(s.set_dir / "v1" / items_mod.ADVICE_FILE, doc)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "schema")
+        doc = self.write_advice(s, intended)
+        del doc["advice"][ref]["doubt"]  # a null field left out is refused, not shown as a crash later
+        s.write_json(s.set_dir / "v1" / items_mod.ADVICE_FILE, doc)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "schema")
+        self.write_advice(s, intended, packetSha256="0" * 64)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "advice-mismatch")
+        # an owner label that does not follow from the owner's recorded answers
+        self.pending(s)
+        self.write_advice(s, intended)
+        self.run_label(s, [k for i in order for k in self.KEYS[intended[i]]] + ["c"])
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        ref = items_mod.item_ref(7, order[0])
+        record["owner"]["guided"]["answers"][ref] = self.ANSWERS[UNN]
+        s.write_json(s.set_dir / "v1" / "labels.json", record)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            s.freeze(self.corpus)
+        self.assertEqual(caught.exception.code, "guided-mismatch")
+
+    def test_pilot_advice_covers_each_blind_packet(self):
+        """The committed pilot advice advises exactly its packet's prompts under the labels' rubric."""
+        for name in ("noise-pilot", "dev-factorial"):
+            set_dir = items_mod.ROOT / "specs/091-invocation-gate/prompts/pilots" / name
+            record = json.loads((set_dir / "v1" / "labels.json").read_text("utf-8"))
+            packet = json.loads((set_dir / "v1" / "owner-packet.json").read_text("utf-8"))
+            loaded = items_mod.load_advice(set_dir, record["setId"], record["owner"]["packetSha256"],
+                                           record["rubricSha256"], {e["ref"] for e in packet["items"]})
+            self.assertIsNotNone(loaded)
+            self.assertIn("opus", loaded[0]["advisor"]["model"])
+
     def test_rubric_section_is_verbatim(self):
         section = items_mod._rubric_section(items_mod.RUBRIC)
         self.assertTrue(section.startswith("## The three labels (OD-B1)"))

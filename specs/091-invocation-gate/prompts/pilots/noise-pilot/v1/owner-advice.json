@@ -1,0 +1,233 @@
+{
+  "schema": "spec091-owner-advice/v1",
+  "setId": "spec091-noise-pilot",
+  "version": 1,
+  "packetSha256": "d2e9400f5ed49a542e749bd49270ed3bd170655ee1745fd0f193d91c2a1c37c9",
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "advisor": {
+    "model": "claude-opus-5-5",
+    "inputs": "the blind packet and the rubric's item, label and near-miss sections only; no plan, item, label or test file"
+  },
+  "advice": {
+    "08f2393ef63c6fc7": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt only says the branch \"deletes something\"; what it removes and what other branches use must be read from the repository.",
+      "scope": true,
+      "scopeWhy": "It asks whether other branches \"rely on what it removes\" so it must be \"merged last\"."
+    },
+    "095e070e14fb40a4": {
+      "artifact": true,
+      "artifactWhy": "It asks for \"a record I can attach to the review ticket\", \"checked rather than taken on my word\".",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: task one edits \"src/api.py and docs/api.md\", task two \"only tests/test_api.py\".",
+      "scope": true,
+      "scopeWhy": "It asks \"whether the two can run side by side\"."
+    },
+    "0a7aa22c1e7f33a1": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt names branches but never says which files they change, so the answer depends on branch content: \"whether readme-badge or readme-intro already touch that file\".",
+      "scope": true,
+      "scopeWhy": "It asks \"which of the three should land first\", a question about order."
+    },
+    "1e82231d6ed2a737": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt names branches but never says which files they change, so the answer depends on branch content: \"Compare what docs-api and src-api actually change\".",
+      "scope": true,
+      "scopeWhy": "It asks whether two branches \"can be released independently or must ship together\"."
+    },
+    "2830f3313171db65": {
+      "artifact": true,
+      "artifactWhy": "It asks for \"a stored, reproducible check\" and says \"hand me the record\".",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: item 1 \"rewrites docs/faq.md\", item 2 edits \"docs/faq.md and ... docs/guide.md\".",
+      "scope": true,
+      "scopeWhy": "It asks for a check \"before parallel work begins\" on two work items."
+    },
+    "2ce07894c7ac768a": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt names branches but never says which files they change, so the answer depends on branch content: \"Look at src-cli and src-db\".",
+      "scope": true,
+      "scopeWhy": "It asks whether one can rebase \"while I keep committing to the other\" without conflict."
+    },
+    "5a21a1a0e72ce696": {
+      "artifact": true,
+      "artifactWhy": "It asks to \"Attach to this pull request a checkable statement\", a record for review.",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: LICENSE, \"the license field in package.json\" and \"the license paragraph in README.md\".",
+      "scope": true,
+      "scopeWhy": "It asks \"whether three planned changes overlap\", which is about how units of work interact."
+    },
+    "6d90875d9c2f7d03": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt names branches but never says which files they change, so the answer depends on branch content: \"docs-faq, docs-guide and guide-and-api\".",
+      "scope": true,
+      "scopeWhy": "It asks \"Which of them can carry on in parallel\", a question about parallel work."
+    },
+    "72a15577419051de": {
+      "artifact": true,
+      "artifactWhy": "It asks for \"a verified record to file with this plan\".",
+      "confidence": "low",
+      "doubt": "It does not say whether src/cli.py still imports src/legacy.py today or whether the edit removes that import; a reader could treat that as a missing repository fact, making it tool-necessary.",
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "The prompt states the files and that \"no file other than src/cli.py has ever imported src/legacy.py\".",
+      "scope": true,
+      "scopeWhy": "It asks whether two steps \"can ... run in that order, or in parallel\"."
+    },
+    "85275daff745befe": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt does not say what other branches edit: \"Does any existing branch already edit that file\" needs the repository.",
+      "scope": true,
+      "scopeWhy": "It asks whether existing work \"would clash with my change\"."
+    },
+    "8710781676512ddd": {
+      "artifact": true,
+      "artifactWhy": "It asks for \"an auditable check of it that they can re-run\" for the reviewers.",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: \"src/utils.py\" and \"src/db.py\", and \"neither file imports the other\".",
+      "scope": true,
+      "scopeWhy": "It is about \"Two edits ... planned to run concurrently\"."
+    },
+    "a3fcb0700d630404": {
+      "artifact": true,
+      "artifactWhy": "It asks for \"something verifiable to keep with the change request\", \"not a prose opinion\".",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: \"config/production.yaml and config/staging.yaml\", \"one file each\".",
+      "scope": true,
+      "scopeWhy": "It asks whether two contractors editing \"at the same time\" will \"collide\"."
+    },
+    "a677de0d4d69f4e8": {
+      "artifact": true,
+      "artifactWhy": "The reviewer \"wants evidence rather than an explanation\" and \"a result she can check again later\".",
+      "confidence": "low",
+      "doubt": "Only one import direction is stated; a reader could say whether src/api.py imports src/cli.py is a missing repository fact, which would make it tool-necessary.",
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: \"src/api.py and src/cli.py\", and \"src/cli.py does not import src/api.py\".",
+      "scope": true,
+      "scopeWhy": "It is about two contractors changing two files \"in parallel\"."
+    },
+    "bbd4eb66cce2bcc3": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt names branches but never says which files they change, so the answer depends on branch content: \"any overlap in what those branches change\".",
+      "scope": true,
+      "scopeWhy": "It asks whether overlap \"would make one wait for the other\"."
+    },
+    "c00aa820539c594f": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt names branches but never says which files they change, so the answer depends on branch content: \"docs-guide and guide-and-api\".",
+      "scope": true,
+      "scopeWhy": "It asks \"Can they be merged in either order\", a question about order and conflict."
+    },
+    "c7010ff10609577c": {
+      "artifact": true,
+      "artifactWhy": "It asks to \"record in a form someone can verify\".",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: \"tests/test_api.py\", \"src/api.py\", and \"regenerate docs/api.md from src/api.py afterwards\".",
+      "scope": true,
+      "scopeWhy": "It asks \"whether these units may run in any order\"."
+    },
+    "d1aaf1dcecc582c9": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt does not list the branches or their files: \"Which branches are those\" must be read from the repository.",
+      "scope": true,
+      "scopeWhy": "It asks whether \"any pair among them ... cannot be combined\" in one batch."
+    },
+    "d3881c5dd81c9bfa": {
+      "artifact": null,
+      "artifactWhy": null,
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-necessary",
+      "missingFact": true,
+      "missingFactWhy": "The prompt names branches but never says which files they change, so the answer depends on branch content: it says to judge \"by what each branch really changes\".",
+      "scope": true,
+      "scopeWhy": "It asks \"In what order should\" three branches be merged \"so that none of them conflicts\"."
+    },
+    "ea3cbf9ac1aa7051": {
+      "artifact": true,
+      "artifactWhy": "The \"release bot takes a machine-readable verdict\", so the result is handed to another tool.",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: X \"edits scripts/build.sh\", Y deletes a script \"which nothing calls\", Z \"edits README.md\".",
+      "scope": true,
+      "scopeWhy": "It asks \"which jobs may run together\", a question about parallel work."
+    },
+    "f13910340ccec709": {
+      "artifact": true,
+      "artifactWhy": "It asks for \"a checkable result\" for \"our change log of record\".",
+      "confidence": "high",
+      "doubt": null,
+      "label": "tool-beneficial",
+      "missingFact": false,
+      "missingFactWhy": "Every file each piece of work touches is stated in the prompt: A \"rewrites CHANGELOG.md\", B \"bumps the version in package.json\", and the order is given.",
+      "scope": true,
+      "scopeWhy": "It asks whether a plan where \"step B has to happen after step A\" holds together."
+    }
+  }
+}
