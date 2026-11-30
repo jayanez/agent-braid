@@ -13,8 +13,8 @@
   ],
   "baseCommit": "882b3dbb25bdcdf8bd0b9a71837f11d969bb5de2",
   "files": {
-    "agent_braid/host_registry.py": "748b308bded0446f39f09eaf5290300c6b5728ccf15099160920c33a7750f6d6",
-    "tests/test_host_registry.py": "8a860c76bd26c3469ff3eff1e7cafc8fdff2f0b06697c4ae61302a27e4b34a3c"
+    "agent_braid/host_registry.py": "8c26583af8c53cf15b596064c96f3e42d8714dc6cb9a5ac1de38b684c0126da8",
+    "tests/test_host_registry.py": "1ab994aa89d8e1259ea14dc97c844e7f363b6d7ce2d498fce58bd2525110c373"
   },
   "command": "python -m unittest -v tests.test_host_registry",
   "python": "3.12.13",
@@ -22,17 +22,19 @@
   "tests": [
     "test_capabilities_equal_the_plan_table",
     "test_capabilities_equal_the_t002_baseline",
+    "test_capability_surfaces_equal_the_plan",
     "test_harness_gate_query",
     "test_host_capability_flags_agree_with_the_queries",
-    "test_missing_capability_returns_no_such_host",
     "test_unknown_capability_raises",
+    "test_a_misspelt_surface_override_is_refused",
+    "test_aliases_are_unique_and_disjoint_from_identifiers",
     "test_canonical_identifiers_are_closed_and_ordered",
     "test_records_are_immutable",
     "test_viewer_labels_are_not_hosts",
     "test_canonical_and_alias",
     "test_unknown_values_normalize_to_none",
-    "test_import_and_queries_open_no_file_or_socket",
-    "test_no_qualification_or_authorization_field",
+    "test_import_and_queries_touch_no_file_socket_environment_or_clock",
+    "test_public_names_and_vocabulary",
     "test_source_uses_only_pure_standard_library",
     "test_from_spelling_round_trips",
     "test_hosts_json_is_the_plugin_assets_spelling",
@@ -41,7 +43,7 @@
     "test_unknown_surface_or_host_raises",
     "test_both_spellings_select_the_same_stored_value",
     "test_hosts_outside_the_capability_and_unknown_values_are_none",
-    "test_unknown_capability_or_surface_raises"
+    "test_unknown_capability_raises_for_every_value"
   ],
   "registry": {
     "identifiers": [
@@ -97,6 +99,16 @@
         "codex"
       ]
     },
+    "capabilitySurfaces": {
+      "plugin-assets": "plugin-assets",
+      "tooling-measurement": "tooling",
+      "host-events": "host-events",
+      "lightning-run": "lightning",
+      "lightning-tool-classes": "lightning",
+      "harness-gated": "harness",
+      "harness-inventory": "harness",
+      "viewer-hosts": "viewer"
+    },
     "spellings": {
       "codex": {
         "plugin-assets": "codex",
@@ -127,6 +139,7 @@
   "equalsT002Baseline": true,
   "limits": [
     "Structural unit tests of a pure module; no host was run.",
+    "The runtime probe allows the module to open its own source or bytecode; the AST check forbids open, __builtins__ and getattr.",
     "A capability is not a qualification, an observation or an authorization (REQ-014)."
   ]
 }

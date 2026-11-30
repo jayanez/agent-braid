@@ -4,18 +4,18 @@
 Each host has a canonical identifier, the input aliases that normalize to it, the spelling each surface
 stores for it and the capabilities it has. A capability is the set of hosts one existing feature serves,
 as an ordered tuple: its order is the order the sites that observe order have today (plan, membership
-table). The registry describes; it is not a qualification, an install observation or an authorization
-to run anything, and it reads no environment, file, network, clock or credential.
+table), and it belongs to one surface, whose stored spelling it uses. The registry describes; it is not
+a qualification, an install observation or an authorization to run anything, and it reads no
+environment, file, network, clock or credential.
 
     normalize("claude")                       -> "claude-code"
     hosts_with("harness-gated")               -> ("claude-code", "codex")
     spelling("claude-code", "viewer")         -> "claude"
-    stored("viewer-hosts", "viewer")          -> ("claude", "codex")
+    stored("viewer-hosts")                    -> ("claude", "codex")
     from_spelling("host-events", "claude")    -> "claude-code"
-    stored_input("claude-code", "viewer-hosts", "viewer") -> "claude"
+    stored_input("claude-code", "viewer-hosts") -> "claude"
 
 Unknown hosts, surfaces and capabilities raise ``ValueError``; consumers keep their own refusal text.
-How a host is added: ``docs/tooling/HOSTS.md``.
 """
 
 from __future__ import annotations
@@ -38,9 +38,20 @@ CAPABILITIES = MappingProxyType({
     "harness-inventory": ("claude-code", "codex", "opencode"),
     "viewer-hosts": ("claude-code", "codex"),
 })
+# Capability -> the surface whose stored spelling its sites write and read (plan, spelling table).
+CAPABILITY_SURFACES = MappingProxyType({
+    "plugin-assets": "plugin-assets",
+    "tooling-measurement": "tooling",
+    "host-events": "host-events",
+    "lightning-run": "lightning",
+    "lightning-tool-classes": "lightning",
+    "harness-gated": "harness",
+    "harness-inventory": "harness",
+    "viewer-hosts": "viewer",
+})
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Host:
     """One supported host: canonical identifier, input aliases, stored spelling by surface, capabilities."""
 
@@ -50,20 +61,25 @@ class Host:
     capabilities: frozenset[str]
 
 
-def _host(identifier: str, aliases: tuple[str, ...] = (), **spellings: str) -> Host:
-    stored = {surface: spellings.get(surface.replace("-", "_"), identifier) for surface in SURFACES}
+def _host(identifier: str, aliases: tuple[str, ...] = (), spellings: Mapping[str, str] | None = None) -> Host:
+    """A host record; every surface stores the canonical identifier except those named in ``spellings``."""
+    overrides = dict(spellings or {})
+    if set(overrides) - set(SURFACES):
+        raise ValueError(f"unknown surface: {sorted(set(overrides) - set(SURFACES))!r}")
+    stored = {surface: overrides.get(surface, identifier) for surface in SURFACES}
     capabilities = frozenset(name for name, members in CAPABILITIES.items() if identifier in members)
     return Host(identifier, aliases, MappingProxyType(stored), capabilities)
 
 
-# Stored spelling (REQ-005): every surface stores the canonical identifier except where named here.
+# Stored spelling (REQ-005): only Claude Code is stored differently, as "claude" on four surfaces.
 HOSTS = (
     _host("codex"),
-    _host("claude-code", ("claude",), plugin_assets="claude", harness="claude", viewer="claude", host_events="claude"),
+    _host("claude-code", ("claude",),
+          {"plugin-assets": "claude", "harness": "claude", "viewer": "claude", "host-events": "claude"}),
     _host("opencode"),
 )
-_BY_ID = MappingProxyType({host.id: host for host in HOSTS})
-_ALIASES = MappingProxyType({alias: host.id for host in HOSTS for alias in host.aliases})
+_BY_ID = MappingProxyType({item.id: item for item in HOSTS})
+_ALIASES = MappingProxyType({alias: item.id for item in HOSTS for alias in item.aliases})
 
 
 def normalize(value: object) -> str | None:
@@ -74,6 +90,7 @@ def normalize(value: object) -> str | None:
 
 
 def host(identifier: str) -> Host:
+    """The record of a canonical identifier; an alias or anything else raises ``ValueError``."""
     try:
         return _BY_ID[identifier]
     except (KeyError, TypeError):
@@ -99,25 +116,26 @@ def spelling(identifier: str, surface: str) -> str:
     return host(identifier).spellings[_surface(surface)]
 
 
-def stored(capability: str, surface: str) -> tuple[str, ...]:
-    """The stored spellings of the hosts having ``capability``, in its order."""
-    _surface(surface)
-    return tuple(spelling(identifier, surface) for identifier in hosts_with(capability))
+def stored(capability: str) -> tuple[str, ...]:
+    """The stored spellings of the hosts having ``capability``, in its order, on its surface."""
+    members = hosts_with(capability)
+    return tuple(spelling(identifier, CAPABILITY_SURFACES[capability]) for identifier in members)
 
 
 def from_spelling(surface: str, value: object) -> str | None:
     """The canonical identifier whose stored spelling on ``surface`` is ``value``; ``None`` when none is."""
-    _surface(surface)
-    return next((item.id for item in HOSTS if item.spellings[surface] == value), None)
+    valid = _surface(surface)
+    return next((item.id for item in HOSTS if item.spellings[valid] == value), None)
 
 
-def stored_input(value: object, capability: str, surface: str) -> str | None:
-    """Normalize a host input for a surface that has ``capability``: its stored spelling, else ``None``.
+def stored_input(value: object, capability: str) -> str | None:
+    """A host input for a site of ``capability``, as that capability's stored spelling, else ``None``.
 
-    Both spellings of a host the capability includes select it (REQ-004); a host outside the capability,
-    an unknown value or a non-string give ``None``, so the caller keeps its own refusal.
+    Both spellings of a member select it (REQ-004). A host outside the capability, an unknown value or a
+    non-string gives ``None``, so the caller keeps its own refusal; an unknown capability raises.
     """
+    members = hosts_with(capability)
     identifier = normalize(value)
-    if identifier is None or identifier not in hosts_with(capability):
+    if identifier not in members:
         return None
-    return spelling(identifier, surface)
+    return spelling(identifier, CAPABILITY_SURFACES[capability])
