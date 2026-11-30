@@ -28,8 +28,8 @@ Owner-decision values (OD-1 alpha, OD-2 tau, OD-13 split size, OD-15 tolerance) 
 
     python -m scripts.spec090_simulate --check --seed 1 --replicates 500 --prompts 100 --classes 7 --pass-share 0.8
 
-Modes are registered in ``MODES``; T004 (``--gate-a``), T005 (``--all-fail``), T006 (``--selection``), SPEC-091
-T007 (``--gate-b``) and T019 (``--all --pilot``) add entries and options without changing the pool or draws. Option
+Modes are registered in ``MODES``; T004 (``--gate-a``), T005 (``--all-fail``), T006 (``--selection``), T007
+(``--replay``), SPEC-091 T007 (``--gate-b``) and T019 (``--all --pilot``) add entries and options without changing the pool or draws. Option
 values may come from a JSON ``--params`` file (command-line options win), and a mode may name a committed default
 parameters file, so a verification command such as ``--gate-a`` needs no other argument. A record nests each mode's
 output under ``results[<mode>]``, so a combined run keeps every mode's output apart.
@@ -923,11 +923,26 @@ def _baseline_pick(draws: SelectionDraws, prompts: int) -> int:
     return tied[min(len(tied) - 1, int(draws.tie_break * len(tied)))]
 
 
-def selection_cell(*, seed: int, rho: float, correlation: float, scenario: str, cap: int, params: dict,
-                   replicates: int) -> dict:
-    """One end-to-end scenario: every OD-11 rule and test on the same seeded replicates, against top-1 of n = 5
-    independent means. Confirmation is sized from the true discordance between the Delta challenger and the
-    incumbent (an oracle pilot), so that the comparison isolates selection from pilot error (T019 re-runs it)."""
+@dataclass(frozen=True)
+class SelectionSetup:
+    """One scenario's candidate model, confirmation sizing and OD-11 configurations: ``arguments`` holds each
+    option's ``configure`` arguments (what a decision journal records), ``configs`` the configured options and
+    ``refused`` the options whose configuration was refused, by option key."""
+
+    model: CandidateModel
+    advantages: list[float]
+    discordance: float
+    confirmation_prompts: int
+    repetitions: int
+    arguments: dict
+    configs: dict
+    refused: dict
+
+
+def selection_setup(*, rho: float, correlation: float, scenario: str, cap: int, params: dict) -> SelectionSetup:
+    """The candidate model of one scenario and every OD-11 option configured on it. Confirmation is sized from the
+    true discordance between the Delta challenger and the incumbent (an oracle pilot); an option refused only for a
+    too-small elimination slice is configured again on the slice size the refusal names."""
     k = params['challengers']
     margin, target = params['margin'], params['margin'] + params['target_gap']
     advantages = scenario_advantages(scenario, k, margin, target)
@@ -936,19 +951,11 @@ def selection_cell(*, seed: int, rho: float, correlation: float, scenario: str, 
     sizing_model = candidate_model(rho=rho, correlation=correlation, incumbent_share=params['incumbent_share'],
                                    advantages=[target])
     q = sizing_model.discordance(1, 0)
-    sizing = dict(discordance=q, discordance_upper=q, family_alpha=params['family_alpha'], power=params['power'],
-                  margin=margin, target=target, max_challengers=params['max_challengers'])
-    n_conf = stats.confirmation_size(**sizing)
-    shares = [model.pass_share(j) for j in range(k + 1)]
-    best = max(shares)
-    label = f'selection/rho={rho!r}/c={correlation!r}/{scenario}/cap={cap!r}'
-    cell = {'scenario': scenario, 'rho': rho, 'correlation': correlation, 'cap': cap,
-            'advantages': advantages, 'passShares': shares,
-            'withinPromptCorrelation': [model.within_prompt_correlation(j) for j in range(k + 1)],
-            'sizing': {'discordance': q, 'confirmationPrompts': n_conf,
-                       'repetitions': stats.elimination_repetitions(cost_ratio=params['cost_ratio'], rho=rho)}}
+    n_conf = stats.confirmation_size(discordance=q, discordance_upper=q, family_alpha=params['family_alpha'],
+                                     power=params['power'], margin=margin, target=target,
+                                     max_challengers=params['max_challengers'])
     confirmation = _items('c', n_conf)
-    configs, refused = {}, {}
+    arguments, configs, refused = {}, {}, {}
     for rule, test, gamma in _selection_options(params):
         key = _option_key(rule, test, gamma)
         common = dict(rule=rule, test=test, challengers=k, confirmation_items=confirmation,
@@ -959,17 +966,41 @@ def selection_cell(*, seed: int, rho: float, correlation: float, scenario: str, 
                       race_alpha=params['race_alpha'] if rule == 'racing' else None,
                       race_batch=params['race_batch'] if rule == 'racing' else None)
         try:
-            configs[key] = sel.configure(elimination_items=_items('e', 1), **common)
+            arguments[key] = dict(common, elimination_items=_items('e', 1))
+            configs[key] = sel.configure(**arguments[key])
         except stats.SizingError as error:
             if error.code != 'elimination-slice-too-small':
+                del arguments[key]
                 refused[key] = {'code': error.code, 'needed': error.needed}
                 continue
-            configs[key] = sel.configure(elimination_items=_items('e', error.needed), **common)
-    cell['refused'] = refused
+            arguments[key] = dict(common, elimination_items=_items('e', error.needed))
+            configs[key] = sel.configure(**arguments[key])
+    return SelectionSetup(model, advantages, q, n_conf,
+                          stats.elimination_repetitions(cost_ratio=params['cost_ratio'], rho=rho),
+                          arguments, configs, refused)
+
+
+def selection_cell(*, seed: int, rho: float, correlation: float, scenario: str, cap: int, params: dict,
+                   replicates: int) -> dict:
+    """One end-to-end scenario: every OD-11 rule and test on the same seeded replicates, against top-1 of n = 5
+    independent means. Confirmation is sized from the true discordance between the Delta challenger and the
+    incumbent (an oracle pilot), so that the comparison isolates selection from pilot error (T019 re-runs it)."""
+    k, margin = params['challengers'], params['margin']
+    setup = selection_setup(rho=rho, correlation=correlation, scenario=scenario, cap=cap, params=params)
+    model, configs, n_conf = setup.model, setup.configs, setup.confirmation_prompts
+    shares = [model.pass_share(j) for j in range(k + 1)]
+    best = max(shares)
+    label = f'selection/rho={rho!r}/c={correlation!r}/{scenario}/cap={cap!r}'
+    cell = {'scenario': scenario, 'rho': rho, 'correlation': correlation, 'cap': cap,
+            'advantages': setup.advantages, 'passShares': shares,
+            'withinPromptCorrelation': [model.within_prompt_correlation(j) for j in range(k + 1)],
+            'sizing': {'discordance': setup.discordance, 'confirmationPrompts': n_conf,
+                       'repetitions': setup.repetitions},
+            'refused': setup.refused}
     if not configs:
         cell['options'], cell['drawsDigest'] = {}, None
         return cell
-    reps_used = cell['sizing']['repetitions']
+    reps_used = setup.repetitions
     tallies = {key: {'epsilonGood': 0, 'replaced': 0, 'falseReplacement': 0, 'rollouts': 0, 'finalists': 0,
                      'bestFinalist': 0} for key in configs}
     baseline_good, digest = 0, hashlib.sha256()
@@ -1117,6 +1148,108 @@ def selection_summary(tests: list[dict], cells: list[dict]) -> dict:
               for level in sorted(row)]
     return {'h1': h1, 'familyWiseFalseReplacement': fwer, 'testSize': sizes, 'testPower': powers,
             'refused': refusals}
+
+
+# --- decision journal replay (T007; REQ-016) ----------------------------------------------------------------------
+#
+# Each replicate draws candidate outcomes from the T006 candidate model (its own seed and labels) and records one
+# journal per OD-11 option (a selection: elimination,
+# confirmation and the replacement decision) and one per rule (an elimination alone, as an optimizer round records),
+# through the shipped `lightning_selection.journal_selection`. Each journal is then replayed by the shipped
+# `replay_selection` twice and once more after a JSON round trip; every replay must give the same decision and the
+# recorded decision hash (SC-021), and the recorded decision must equal `select` run directly on the same draws.
+# `replay_selection` refuses a journal whose recomputed decision hash differs, so a broken replay aborts the run
+# (no record is written) rather than being counted; the tallies count byte-identical decisions across the three
+# replays and agreement with the direct run.
+
+
+def _decision_bytes(decision: Mapping) -> bytes:  # canonical JSON of a decision or a journal
+    return json.dumps(decision, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+
+
+def journal_replay(journal: Mapping, direct: Mapping) -> dict:
+    """Replay one recorded journal twice and after a JSON round trip; compare decisions, hashes and the direct run."""
+    first, second = sel.replay_selection(journal), sel.replay_selection(journal)
+    again = sel.replay_selection(json.loads(json.dumps(journal)))
+    decisions = {_decision_bytes(r['decision']) for r in (first, second, again)}
+    return {'identical': len(decisions) == 1 and first['sha256'] == second['sha256'] == again['sha256']
+                         == journal['decisionSha256'],
+            'matchesDirect': decisions == {_decision_bytes(direct)}}
+
+
+def replay_cell(*, seed: int, rho: float, correlation: float, scenario: str, cap: int, params: dict,
+                replicates: int) -> dict:
+    """Journals of every configured OD-11 option and rule on one scenario's seeded replicates, each replayed."""
+    k = params['challengers']
+    setup = selection_setup(rho=rho, correlation=correlation, scenario=scenario, cap=cap, params=params)
+    label = f'replay/rho={rho!r}/c={correlation!r}/{scenario}/cap={cap!r}'
+    frozen = {'scenario': 'sha256:' + hashlib.sha256(label.encode()).hexdigest()}
+    challengers = [f'c{i}' for i in range(k)]
+    options = {key: {'journals': 0, 'identical': 0, 'matchesDirect': 0, 'replaced': 0} for key in setup.configs}
+    rules = {}
+    for key, arguments in setup.arguments.items():
+        rules.setdefault(arguments['rule'], key)   # an elimination journal per rule, on its first option's slice
+    eliminations = {rule: {'journals': 0, 'identical': 0, 'matchesDirect': 0} for rule in rules}
+    digest, sample = hashlib.sha256(), None
+    for index in range(replicates):
+        draws = SelectionDraws(setup.model, seed=seed, label=label, index=index, repetitions=setup.repetitions,
+                               confirmation=setup.confirmation_prompts, baseline_prompts=1)
+        names = {'incumbent': 0, **{f'c{i}': j for i, j in enumerate(draws.order)}}
+        evaluate = _evaluator(draws, names)
+        seeds = {'simulation': seed, 'replicate': index}
+        runs = [(key, 'incumbent', True) for key in setup.configs] + [(key, None, False) for key in rules.values()]
+        for key, incumbent, confirm in runs:
+            arguments, config = setup.arguments[key], setup.configs[key]
+            journal = sel.journal_selection(arguments, incumbent, challengers, evaluate, seeds=seeds, frozen=frozen,
+                                            confirm=confirm)
+            if confirm:
+                direct = sel.select(config, incumbent, challengers, evaluate)
+                tally = options[key]
+                tally['replaced'] += direct['replaced']
+            else:
+                direct = {'rule': config.rule, 'incumbent': None,
+                          'elimination': sel.eliminate(config, None, challengers, evaluate)}
+                tally = eliminations[config.rule]
+            outcome = journal_replay(journal, direct)
+            tally['journals'] += 1
+            tally['identical'] += outcome['identical']
+            tally['matchesDirect'] += outcome['matchesDirect']
+            journal_sha = sel.journal_sha256(journal)
+            digest.update(f'{journal_sha} {journal["decisionSha256"]}\n'.encode())
+            size = len(_decision_bytes(journal))
+            if sample is None or size < sample['size']:
+                sample = {'size': size, 'journal': journal}
+    return {'scenario': scenario, 'rho': rho, 'correlation': correlation, 'cap': cap,
+            'refused': setup.refused, 'options': options, 'eliminations': eliminations,
+            'journalsDigest': 'sha256:' + digest.hexdigest() if setup.configs else None,
+            'sampleJournal': sample}
+
+
+def replay_summary(cells: list[dict]) -> dict:
+    """Totals over every cell: journals recorded, replayed identically and equal to the direct decision."""
+    tallies = [t for c in cells for group in ('options', 'eliminations') for t in c[group].values()]
+    journals = sum(t['journals'] for t in tallies)
+    identical = sum(t['identical'] for t in tallies)
+    direct = sum(t['matchesDirect'] for t in tallies)
+    return {'journals': journals, 'selectionJournals': sum(t['journals'] for c in cells for t in c['options'].values()),
+            'eliminationJournals': sum(t['journals'] for c in cells for t in c['eliminations'].values()),
+            'replayedIdentically': identical, 'matchingDirect': direct,
+            'allIdentical': journals > 0 and identical == journals, 'allMatchDirect': journals > 0 and direct == journals}
+
+
+def _replay(args: argparse.Namespace) -> dict:
+    if args.challengers > args.max_candidates:
+        raise ValueError('--challengers must not exceed --max-candidates (OD-7)')
+    params = vars(args)
+    cells = [replay_cell(seed=args.seed, rho=rho, correlation=c, scenario=s, cap=cap, params=params,
+                         replicates=args.replicates)
+             for rho in args.rho for c in args.correlation for s in args.scenario for cap in args.cap]
+    samples = [(cell.pop('sampleJournal'), cell) for cell in cells]
+    sample = min(((s, c) for s, c in samples if s is not None), key=lambda t: t[0]['size'], default=None)
+    recorded = None if sample is None else {
+        'cell': {key: sample[1][key] for key in ('scenario', 'rho', 'correlation', 'cap')},
+        'journal': sample[0]['journal'], 'journalSha256': sel.journal_sha256(sample[0]['journal'])}
+    return {'scenarios': cells, 'summary': replay_summary(cells), 'sampleJournal': recorded}
 
 
 # --- gate B (SPEC-091 T007) ---------------------------------------------------------------------------------------
@@ -1860,6 +1993,11 @@ MODES: dict[str, Mode] = {
                        'max_candidates', 'power', 'cost_ratio', 'cap', 'gamma', 'race_alpha', 'race_batch',
                        'baseline_prompts', 'scenario'), _selection,
                       default_params='specs/090-lightning-evaluation-v2/evidence/sim-selection-params.json'),
+    'replay': Mode('T007: decision journals of every OD-11 option on the T006 candidate model, each replayed (REQ-016)',
+                   ('seed', 'replicates', 'correlation', 'incumbent_share', 'challengers', 'margin', 'target_gap',
+                    'family_alpha', 'max_challengers', 'max_candidates', 'power', 'cost_ratio', 'cap', 'gamma',
+                    'race_alpha', 'race_batch', 'scenario'), _replay,
+                   default_params='specs/090-lightning-evaluation-v2/evidence/sim-replay-params.json'),
     'gate-b': Mode('SPEC-091 T007: gate B bound coverage and the 2x2 candidate analyses with known effects',
                    ('seed', 'replicates', 'test_replicates', 'correlation', 'classes', 'recall_base', 'effect',
                     'fp_base', 'fp_margin', 'eta', 'gate_b_alpha', 'family_alpha', 'recall_items',
@@ -1939,7 +2077,7 @@ def build_parser() -> argparse.ArgumentParser:
     gates.add_argument('--gate-a-record', type=_repo_path, help='committed T004 record whose met rates are cited')
     gates.add_argument('--null-rho', type=_unit, nargs='+',
                        help='within-prompt correlations of the conjunctive worst-case null pools (low all-fail rate)')
-    select = parser.add_argument_group('selection options (T006; owner decisions are parameters with no default)')
+    select = parser.add_argument_group('selection options (T006 and T007; owner decisions are parameters with no default)')
     select.add_argument('--test-replicates', type=_positive, help='replicates of each confirmation-test cell')
     select.add_argument('--correlation', type=_unit_closed, nargs='+',
                         help='cross-candidate latent correlations c of the probit pool')

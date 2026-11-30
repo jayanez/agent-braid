@@ -37,11 +37,11 @@ FREEZE = f'{pilot.PILOT}/FREEZE.json'
 OWNER_YES = f'{pilot.SPEC}/evidence/owner-yes.md'
 GATE = runner.RunGate('SPEC-090', 'T020', FREEZE)
 PILOT_SCHEMA = 'braid-lightning-pilot-freeze/v0.1'
-# The T004 to T006 simulation records. T007 (decision journal and replay) has no recorded evidence file yet: the
-# freeze refuses until one is named with --simulation-record T007=<path> (REQ-017).
+# The T004 to T007 simulation records (REQ-017); --simulation-record TASK=<path> names another file for a task.
 SIMULATION_RECORDS = {'T004': f'{pilot.SPEC}/evidence/sim-gate-a.json',
                       'T005': f'{pilot.SPEC}/evidence/sim-all-fail.json',
-                      'T006': f'{pilot.SPEC}/evidence/sim-selection.json'}
+                      'T006': f'{pilot.SPEC}/evidence/sim-selection.json',
+                      'T007': f'{pilot.SPEC}/evidence/sim-replay.json'}
 ANCHORS = 10            # OD-20: 10 development prompts x 1 repetition x 2 runs per session
 ALPHA = 0.05            # OD-1 and OD-19
 ACTION = 'hold'         # OD-19: hold and re-baseline

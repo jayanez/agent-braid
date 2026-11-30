@@ -32,7 +32,14 @@ python3.13 -m scripts.spec090_pilot_run rehearse --run-id rehearsal-1
 
 This runs the whole pilot on fake hosts: the 3 arms, 20 prompts, 3 repetitions and anchors. No model is contacted.
 The output must show `"unfilled": 0`, `"stop": null` and `"refusal": null`. Rehearsal run ids start with
-`rehearsal-`; the real run refuses them, so a rehearsal can never fill a real run's slots.
+`rehearsal-`; the real run refuses them, so a rehearsal can never fill a real run's slots. The rehearsal applies the
+real run's paid-route check, so it refuses with `paid-route-refused` in a shell that sets a provider route variable
+(a Claude Code session sets `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL`, for example). Run it from a plain terminal,
+or with the named variables removed for that one command:
+
+```bash
+env -u ANTHROPIC_API_KEY -u ANTHROPIC_BASE_URL python3.13 -m scripts.spec090_pilot_run rehearse --run-id rehearsal-1
+```
 
 ## 2. Pilot freeze (no quota; REQ-039)
 
@@ -41,9 +48,11 @@ Decisions for the owner first:
 - the model pin (v4 used `claude-sonnet-5-5`);
 - that "shipped" means the `develop` build at the freeze, not the last published release (OD-17 (a); see
   `protocol.md`);
-- the measured authoring and freezing time of the 20 prompts, in seconds (c_p);
-- which file is the T007 simulation record. T007 merged without an evidence file, so the freeze refuses until one is
-  named.
+- the measured authoring and freezing time of the 20 prompts, in seconds (c_p).
+
+The T004 to T007 simulation records are fixed files the freeze hashes without a decision: `evidence/sim-gate-a.json`,
+`evidence/sim-all-fail.json`, `evidence/sim-selection.json` and `evidence/sim-replay.json` (the T007 decision journal
+replay). `--simulation-record TASK=<path>` names another file for a task, if the owner ever needs one.
 
 Precondition: `claude` is installed at the version the run will use, and stays there until the last resume. The run
 sets `DISABLE_AUTOUPDATER=1` for its own rollouts, but an interactive Claude Code session on this machine can still
@@ -55,10 +64,10 @@ on a new branch:
 git switch -c spec090-t020-pilot-freeze origin/develop && claude --version
 ```
 
-Then, with the decided model, the time and the T007 record:
+Then, with the decided model and time:
 
 ```bash
-python3.13 -m scripts.spec090_pilot_run freeze --plugin-commit "$(git rev-parse origin/develop)" --host-cli-version "$(claude --version | head -n 1)" --model claude-sonnet-5-5 --authoring-seconds <seconds> --simulation-record T007=<path>
+python3.13 -m scripts.spec090_pilot_run freeze --plugin-commit "$(git rev-parse origin/develop)" --host-cli-version "$(claude --version | head -n 1)" --model claude-sonnet-5-5 --authoring-seconds <seconds>
 ```
 
 It checks the prompts (zero rollouts), the references, the OD-21 digests and the analyze skill at the plugin commit.
