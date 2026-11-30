@@ -20,9 +20,9 @@
   through a separately reviewed shadow workload bridge that is not a SPEC-065 hash
   input (as `agent_braid/harness_t014_native.py` was for SPEC-049 T014); the frozen
   launch path is unchanged. That path passes no effort (SPEC-065 accepted limit,
-  T012-07), and the launches qualified so far used read-only tools. Where task,
-  candidate, model or effort cannot be matched and observed on both sides, the
-  comparison is recorded as blocked, not as agreement. The subset and rule are
+  T012-07), and the launches qualified so far used read-only tools. How the shadow
+  matches the container's task, model and effort waits for the owner's answer to OQ-5
+  of the T002 triage (`evidence/review/t002-codex.json`). The subset and rule are
   registered before the first contributing trial on either side.
 
 ## Constitution check
@@ -54,6 +54,8 @@ No MUST conflict found.
 - Frozen, untouched: `agent_braid/harness_containment_macos.py`,
   `agent_braid/harness_lab.py`, `agent_braid/harness_host_claude.py`,
   `agent_braid/harness_transport_claude.py` and the SPEC-065 launchers.
+- Placeholder: a shadow workload bridge outside the SPEC-065 hash inputs; its name and
+  shape depend on the owner's answer to OQ-5 of the T002 triage.
 - Documentation at the end: `docs/tooling/HARNESSING.md`; ADR 0045 status.
 
 ## Phases

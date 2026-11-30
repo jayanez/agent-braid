@@ -24,7 +24,7 @@ recorded. `executionAuthorization` stays false throughout.
   `review/codex-t002-20261130.md` pinned at `a8a3d7be`, raw sha256 `5ff5b7f6…`).
   25 findings (16 high, 8 medium, 1 info): 15 fixed in spec, plan, tasks and
   validation plan; 10 confirmed (one info; nine need an owner decision, listed under
-  `ownerQuestions`, five of them with a partial documentation fix); none rejected.
+  `ownerQuestions`, six of them with a partial documentation fix); none rejected.
   ADR 0045 is not edited: the record's `adr0045` section proposes amendments. OD-1
   stays pending with the owner, so T001 stays open.
 
@@ -107,7 +107,8 @@ recorded. `executionAuthorization` stays false throughout.
   2026-11-17 issuance lapses on 2026-12-17; one re-qualification is planned when T012
   is ready (decision 8 of `docs/development/FOUNDER_DECISIONS_20261130.md`).
   Target files: a separately reviewed shadow workload bridge outside the SPEC-065 hash
-  inputs (plan); the frozen launch path is unchanged. Verification: procedure_013.
+  inputs (a placeholder in the plan; its name and shape depend on the owner's answer to
+  OQ-5 of the T002 triage); the frozen launch path is unchanged. Verification: procedure_013.
   Planned evidence: `evidence/t013-shadow.json`; obtained: none.
 
 ## Phase P5 — report

@@ -104,7 +104,7 @@ needs is denied until a recorded owner decision names it.
 
 - **SC-006:** Given a trial whose agent tries a host outside the allowlist and a
   verifier that tries any network, when the trial runs, then both connections are
-  denied and logged, a permitted connection in the same phase succeeds against a
+  denied and logged, a permitted connection in the install and agent phases succeeds against a
   reachable control endpoint, and the denial is recorded per phase; missing or
   inconclusive enforcement evidence fails the gate.
 
@@ -153,8 +153,8 @@ reason code is carried with the SPEC-082 infra-error subclass fixed for it befor
 data.
 
 - **SC-010:** Given each control injected into one trial, when the trial runs, then
-  it ends as an infra error with the expected reason code and is excluded from the
-  agent-failure count.
+  it ends as an infra error with the expected reason code and its SPEC-082 subclass
+  and is excluded from the agent-failure count.
 
 **REQ-011 No authority.** Every substrate record carries `executionAuthorization:
 false`. Each real job needs an owner go recorded before it starts.

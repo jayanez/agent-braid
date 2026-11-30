@@ -35,7 +35,7 @@
   "fixed": 15,
   "confirmed": 10,
   "confirmedNeedingOwnerDecision": 9,
-  "confirmedWithPartialDocumentationFix": 5,
+  "confirmedWithPartialDocumentationFix": 6,
   "rejected": 0,
   "appliedIn": "spec.md, plan.md, tasks.md, validation-plan.md",
   "rejectedNote": "No finding was rejected outright. The remedy proposed in S84-022 (require OD-1 before P1) is not adopted, because the owner's decision 7 of 2026-11-30, made after the pinned commit, deliberately starts T003 before OD-1."
@@ -108,7 +108,7 @@
   },
   {
    "id": "S84-009",
-   "codexSeverity": "high",
+   "codexSeverity": "medium",
    "verdict": "fixed",
    "evidence": "spec.md:84 ('no cached result is reused') has no observable test; validation-plan.md:18 names the hazard but no method. specs/082-harness-task-qa-infra-controls/spec.md:186-197 (SPEC-082 REQ-011) defines provenance-based reuse detection (register nonce, fresh workspace, empty caches) and accepts byte-identical independent results. spec.md:130 ('no pointer or registry write') could be read to forbid the SPEC-082 run register.",
    "changed": "spec.md REQ-005 adopts SPEC-082 REQ-011 freshness; SC-005 refuses a result carrying an earlier trial's nonce and accepts byte-identical independent scores; SC-011 names the SPEC-085 pointer and SPEC-049 registry and says the SPEC-082 run register is not such a registry. procedure_010 aligned."
@@ -182,7 +182,7 @@
    "codexSeverity": "high",
    "verdict": "confirmed",
    "evidence": "plan.md:16-17 runs the shadow 'through the existing SPEC-065 launch path, unchanged'. agent_braid/harness_host_claude.py:166-178 (build_plan) passes no effort, and specs/065-native-claude-containment/spec.md:526 accepts 'no effort claim'. The qualified driver runs a fixed read-only workload (agent_braid/harness_hosts_native.py:250, :259). spec.md:110-112 (REQ-009) requires the same tasks, model and effort. SPEC-049 T014 needed a separate workload bridge (agent_braid/harness_t014_native.py:1-5) that is not a SPEC-065 hash input.",
-   "changed": "plan.md: the shadow runs through a separately reviewed workload bridge outside the SPEC-065 hash inputs, the frozen path stays unchanged, and an unmatched or unobserved task, candidate, model or effort records the comparison as blocked, not as agreement. tasks.md T013 target files aligned. How to obtain effort and write-capable tasks natively is the owner's (OQ-5).",
+   "changed": "plan.md: the shadow runs through a separately reviewed workload bridge outside the SPEC-065 hash inputs (listed as a placeholder in the affected files), the frozen path stays unchanged, and how task, model and effort are matched waits for OQ-5; no outcome for an unmatched comparison is set in the spec. tasks.md T013 target files aligned. How to obtain effort and write-capable tasks natively is the owner's (OQ-5).",
    "ownerDecisionNeeded": "OQ-5 shadow fidelity: effort and tools",
    "partialDocumentationFix": true,
    "bearsOnAdr0045": "amend"
@@ -304,7 +304,8 @@
     "(b) Keep the native path as is: run the container at the CLI's default effort with the same pinned Claude Code version, label effort as default-unobserved on both sides, and restrict the subset to tasks the native profile can run; the claim is narrowed accordingly.",
     "(c) Drop the shadow and label all results container-only (requires amending ADR 0045 decision 3)."
    ],
-   "recommendation": "(a). A re-qualification window is already scheduled, so adding effort and tools costs no extra window; (b) weakens REQ-009 and the fidelity claim; (c) removes the reason for the hybrid design. Undo: (b) stays available if the re-qualification fails."
+   "recommendation": "(a). A re-qualification window is already scheduled, so adding effort and tools costs no extra window; (b) weakens REQ-009 and the fidelity claim; (c) removes the reason for the hybrid design. Undo: (b) stays available if the re-qualification fails.",
+   "consequence": "Option (a) and ADR amendment A4 introduce a new 'blocked' outcome (task, candidate, model or effort not matched and observed on both sides, recorded as blocked rather than as agreement); SC-009 and procedure_013 would then gain it. Option (b) is incompatible with 'observed on both sides', because effort stays unobserved natively. Until OQ-5 is answered the spec sets no outcome for an unmatched comparison."
   },
   {
    "id": "OQ-6",
@@ -344,7 +345,13 @@
     "(b) Accept as written.",
     "(c) Reject or hold until T003 and the provider-terms check report."
    ],
-   "recommendation": "(a); see adr0045.overallRecommendation. Decide OD-1 before T004, the first credential use."
+   "recommendation": "(a); see adr0045.overallRecommendation. Decide OD-1 before T004, the first credential use.",
+   "specLevelAdditionsToConfirm": [
+    "SC-006: 'missing or inconclusive enforcement evidence fails the gate' (fail-closed rule added by this triage, S84-007).",
+    "SC-002: 'a required surface that cannot be scanned fails the gate' (fail-closed rule added by this triage, S84-004).",
+    "A1 applies the missing-or-inconclusive rule to every gate, while the spec states it only for the network (SC-006) and credential (SC-002) gates; accepting A1 extends it to the runtime and pinning and the cost gates.",
+    "T012's `inconclusive` state (and its promotion consequence) extends the OD-4 rule decided on 2026-11-24 (evidence/t001-owner-review.md), which defined only 'the same per-task majority outcome'; its values are OQ-3."
+   ]
   }
  ],
  "adr0045": {
@@ -390,7 +397,7 @@
    {
     "id": "S84-018",
     "argues": "amend (reject only if no fidelity route exists)",
-    "why": "Decision 3 promises a fidelity check that the current native path cannot deliver for effort and write-capable tasks.",
+    "why": "Decision 3 promises a fidelity check that the current native path cannot deliver for effort and write-capable tasks; the outcome for an unmatched comparison depends on OQ-5.",
     "amendment": "A4"
    },
    {
@@ -415,6 +422,7 @@
   "amendments": {
    "A1": {
     "replaces": "Decision 4 (lines 51-60) and the first Validation bullet (line 94)",
+    "note": "A1 applies the missing-or-inconclusive rule to every gate; the spec states it only for the network (SC-006) and credential (SC-002) gates. The owner confirms these spec-level fail-closed rules with OD-1 (see OQ-8).",
     "text": "4. **Gates before first use.** SPEC-084 must establish each of these before Harbor is used for any job:\n   - subscription authentication inside containers works with no secret in any image, layer, exported config, log, trajectory, or container or proxy state retained after the run;\n   - the container runtime on the operator machine is pinned by version, and Harbor, each agent adapter and each image are pinned by exact version and digest;\n   - cash spend stays at EUR 0 and the SPEC-049 D2 quota stops are respected;\n   - the per-phase network policy is enforced, shown by evidence from the pinned runtime with a positive control.\n\n   If any gate fails, or its evidence is missing or inconclusive, the substrate is recorded as infeasible, and evaluation stays on the current laboratory path.\n\nValidation bullet: \"the four feasibility gates above (credential, runtime and pinning, cost, network policy);\""
    },
    "A2": {
@@ -427,6 +435,7 @@
    },
    "A4": {
     "replaces": "Decision 3, last sentence (lines 49-50)",
+    "note": "A proposal that goes beyond the spec as it stands: the 'blocked' outcome exists in neither SC-009 nor procedure_013 and depends on the answer to OQ-5 (option (a)); it is incompatible with OQ-5 option (b).",
     "text": "The shadow compares like with like: the same task, candidate, model and effort, observed on both sides; where the native route cannot establish this, the comparison is recorded as blocked, not as agreement. The subset and the agreement rule, including ties, infrastructure errors and missing outcomes, are registered before the first contributing trial on either side. A disagreement blocks promotion until a dated record that names the candidate, the tasks, the rule and both results explains it. [Treatment of an inconclusive comparison and the record's signer per the owner's answers to OQ-3 and OQ-4.]"
    },
    "A5": {
