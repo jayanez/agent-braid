@@ -55,7 +55,8 @@ def load_schema(name: str) -> dict:
 
 def _is_type(value: Any, name: str) -> bool:
     if name == "integer":
-        return type(value) is int
+        # JSON Schema 2020-12: a number with a zero fractional part is an integer.
+        return type(value) is int or (type(value) is float and value.is_integer())
     if name == "number":
         return type(value) in (int, float)
     return type(value) is _TYPES[name]
@@ -131,8 +132,7 @@ def check(value: Any, schema: Mapping, root: Mapping, pointer: str = "") -> None
         _require(not _matches(value, schema["not"], root, pointer), "schema-not", pointer)
     if "if" in schema:
         branch = "then" if _matches(value, schema["if"], root, pointer) else "else"
-        if branch in schema:
-            check(value, schema[branch], root, pointer)
+        check(value, schema.get(branch, {}), root, pointer)
 
 
 def check_schema(value: Any, name: str) -> None:
@@ -147,10 +147,13 @@ def file_sha256(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def validate_task(record: Any, files: Mapping[str, bytes] | None = None) -> None:
+def validate_task(record: Any, files: Mapping[str, bytes] | None = None,
+                  sources: Mapping[str, bytes] | None = None) -> None:
     """Refuse a task record that breaks the schema or the record-level rules.
 
     ``files`` maps each listed path to its bytes; when given, every hash must match.
+    ``sources`` maps repository paths to bytes; when given, a synthetic task's frozen
+    SPEC-049 record must be there with the recorded hash.
     """
     check_schema(record, TASK_SCHEMA)
     listed = record["files"]
@@ -167,6 +170,11 @@ def validate_task(record: Any, files: Mapping[str, bytes] | None = None) -> None
         prefix = provenance["spec049LineageId"] + "-"
         for index, case in enumerate(provenance["spec049CaseIds"]):
             _require(case.startswith(prefix), "case-lineage-mismatch", f"/provenance/spec049CaseIds/{index}")
+        if sources is not None:
+            source = sources.get(provenance["spec049Record"]["path"])
+            _require(source is not None, "spec049-record-missing", "/provenance/spec049Record/path")
+            _require(file_sha256(source) == provenance["spec049Record"]["sha256"], "spec049-record-hash",
+                     "/provenance/spec049Record/sha256")
     if files is not None:
         _require(set(files) == set(paths), "files-mismatch", "/files")
         for index, entry in enumerate(listed):
@@ -198,12 +206,14 @@ def components(task_ids: Iterable[str], edges: Iterable[Mapping]) -> list[frozen
 
 
 def validate_manifest(manifest: Any, records: Mapping[str, bytes] | None = None,
-                      first_outcome_at: str | None = None, previous: Any = None) -> None:
+                      first_outcome_at: str | None = None, previous: Any = None,
+                      sources: Mapping[str, bytes] | None = None) -> None:
     """Refuse a public manifest that breaks the schema, REQ-004 lineage rules or SPEC-049 D1.
 
     ``records`` maps each task's recordPath to its bytes; ``first_outcome_at`` is the
     earliest QA or trial outcome time (UTC, the schema's timestamp form) or None when no
-    outcome exists; ``previous`` is the last manifest before this one.
+    outcome exists; ``previous`` is the last manifest before this one; ``sources`` is
+    passed to ``validate_task`` for each record.
     """
     check_schema(manifest, MANIFEST_SCHEMA)
     tasks, lineages = manifest["tasks"], manifest["lineages"]
@@ -213,7 +223,7 @@ def validate_manifest(manifest: Any, records: Mapping[str, bytes] | None = None,
     proportions = manifest["assignment"]["proportions"]
     _require(sum(proportions.values()) == 100, "proportions-not-100", "/assignment/proportions")
 
-    owner: dict[str, int] = {}
+    owner: dict[str, Mapping] = {}
     names = [lineage["lineageId"] for lineage in lineages]
     for li, lineage in enumerate(lineages):
         _require(lineage["lineageId"] not in names[:li], "duplicate-lineage", f"/lineages/{li}/lineageId")
@@ -221,10 +231,10 @@ def validate_manifest(manifest: Any, records: Mapping[str, bytes] | None = None,
             pointer = f"/lineages/{li}/taskIds/{ti}"
             _require(task_id in ids, "unknown-task", pointer)
             _require(task_id not in owner, "task-in-two-lineages", pointer)
-            owner[task_id] = li
+            owner[task_id] = lineage
     for index, task in enumerate(tasks):
         _require(task["taskId"] in owner, "task-without-lineage", f"/tasks/{index}/taskId")
-        lineage = lineages[owner[task["taskId"]]]
+        lineage = owner[task["taskId"]]
         _require(task["lineage"] == lineage["lineageId"], "lineage-mismatch", f"/tasks/{index}/lineage")
         _require(task["partition"] == lineage["partition"], "lineage-crosses-partitions",
                  f"/tasks/{index}/partition")
@@ -238,75 +248,105 @@ def validate_manifest(manifest: Any, records: Mapping[str, bytes] | None = None,
     _check_spec049(manifest)
     _check_private_counts(manifest["privateHoldout"])
     if records is not None:
-        for index, task in enumerate(tasks):
-            _check_record(task, records.get(task["recordPath"]), lineages[owner[task["taskId"]]], index)
-    assigned = manifest["assignment"]["assignedAt"]
-    if first_outcome_at is not None:
-        # The schema's fixed-width UTC form orders correctly as text.
-        _require(assigned < first_outcome_at, "assigned-after-outcome", "/assignment/assignedAt")
-    if previous is not None and first_outcome_at is not None:
-        check_schema(previous, MANIFEST_SCHEMA)
-        before = {t["taskId"]: t["partition"] for t in previous["tasks"]}
-        for index, task in enumerate(tasks):
-            _require(before.get(task["taskId"], task["partition"]) == task["partition"],
-                     "partition-after-outcome", f"/tasks/{index}/partition")
-        _require(previous["assignment"] == manifest["assignment"], "partition-after-outcome", "/assignment")
+        _check_records(manifest, records, owner, sources)
+    _check_frozen_assignment(manifest, first_outcome_at, previous)
 
 
-def _check_record(entry: Mapping, data: bytes | None, lineage: Mapping, index: int) -> None:
-    """The task record behind a manifest entry: bytes, identity and lineage agree."""
+def _check_records(manifest: Mapping, records: Mapping[str, bytes], owner: Mapping, sources) -> None:
+    """The task records behind the manifest: bytes, identity, canaries and SPEC-049 labels."""
+    canaries: list[str] = []
+    held: dict[str, set[str]] = {}
+    for index, entry in enumerate(manifest["tasks"]):
+        record = _check_record(entry, records.get(entry["recordPath"]), owner[entry["taskId"]], index, sources)
+        _require(record["canaryId"] not in canaries, "duplicate-canary", f"/tasks/{index}/recordPath")
+        canaries.append(record["canaryId"])
+        if record["origin"] == "synthetic":
+            held.setdefault(entry["lineage"], set()).add(record["provenance"]["spec049LineageId"])
+    for index, lineage in enumerate(manifest["lineages"]):
+        _require(set(lineage["spec049Lineages"]) <= held.get(lineage["lineageId"], set()),
+                 "spec049-label-unbacked", f"/lineages/{index}/spec049Lineages")
+
+
+def _check_record(entry: Mapping, data: bytes | None, lineage: Mapping, index: int, sources) -> dict:
+    """The task record behind one manifest entry; returns the parsed record."""
     pointer = f"/tasks/{index}"
-    _require(data is not None, "record-missing", pointer + "/recordPath")
-    _require(file_sha256(data) == entry["recordSha256"], "hash-mismatch", pointer + "/recordSha256")
+    _require(data is not None, "record-missing", f"{pointer}/recordPath")
+    _require(file_sha256(data) == entry["recordSha256"], "hash-mismatch", f"{pointer}/recordSha256")
     try:
         record = json.loads(data)
     except ValueError:
-        raise CorpusError("record-not-json", pointer + "/recordPath") from None
+        raise CorpusError("record-not-json", f"{pointer}/recordPath") from None
     try:
-        validate_task(record)
+        validate_task(record, sources=sources)
     except CorpusError:
-        raise CorpusError("record-invalid", pointer + "/recordPath") from None
+        raise CorpusError("record-invalid", f"{pointer}/recordPath") from None
     for key in ("taskId", "lineage", "stratum", "partition", "qaStatus"):
         _require(record[key] == entry[key], "record-disagrees", f"{pointer}/{key}")
     if record["origin"] == "synthetic":
         _require(record["provenance"]["spec049LineageId"] in lineage["spec049Lineages"],
-                 "spec049-lineage-undeclared", pointer + "/lineage")
+                 "spec049-lineage-undeclared", f"{pointer}/lineage")
+    return record
+
+
+def _check_frozen_assignment(manifest: Mapping, first_outcome_at: str | None, previous: Any) -> None:
+    """REQ-004: partitions are assigned before any outcome and never change after one."""
+    if first_outcome_at is None:
+        return
+    # The schema's fixed-width UTC form orders correctly as text.
+    _require(manifest["assignment"]["assignedAt"] < first_outcome_at, "assigned-after-outcome",
+             "/assignment/assignedAt")
+    if previous is None:
+        return
+    check_schema(previous, MANIFEST_SCHEMA)
+    before = {t["taskId"]: t["partition"] for t in previous["tasks"]}
+    _require(set(before) == {t["taskId"] for t in manifest["tasks"]}, "partition-after-outcome", "/tasks")
+    for index, task in enumerate(manifest["tasks"]):
+        _require(before[task["taskId"]] == task["partition"], "partition-after-outcome", f"/tasks/{index}/partition")
+    _require(previous["assignment"] == manifest["assignment"], "partition-after-outcome", "/assignment")
+    split = {k: v for k, v in manifest["privateHoldout"].items() if k != "useCount"}
+    _require(split == {k: v for k, v in previous["privateHoldout"].items() if k != "useCount"},
+             "partition-after-outcome", "/privateHoldout")
 
 
 def _check_spec049(manifest: Mapping) -> None:
     """SPEC-049 D1: L1 never split; L3 unassigned until resolved; L4 held out only if it qualifies."""
     status, qualifies = manifest["spec049"]["l3Status"], manifest["spec049"]["l4Qualifies"]
-    holding = {name: [i for i, lineage in enumerate(manifest["lineages"]) if name in lineage["spec049Lineages"]]
-               for name in ("L1", "L2", "L3", "L4")}
-    for name, indices in holding.items():
-        _require(len(indices) <= 1, "spec049-lineage-split", f"/lineages/{indices[-1] if indices else 0}")
     lineages = manifest["lineages"]
+    holding = {name: [i for i, lineage in enumerate(lineages) if name in lineage["spec049Lineages"]]
+               for name in ("L1", "L2", "L3", "L4")}
+    for indices in holding.values():
+        _require(len(indices) <= 1, "spec049-lineage-split", f"/lineages/{max(indices, default=0)}")
     if holding["L3"]:
         index = holding["L3"][0]
-        l3 = lineages[index]
-        pointer = f"/lineages/{index}"
+        l3, pointer = lineages[index], f"/lineages/{index}"
+        joined = "L1" in l3["spec049Lineages"]
         if status == "unresolved":
-            _require(l3["partition"] == "unassigned", "l3-assigned-while-unresolved", pointer + "/partition")
-            _require("L1" not in l3["spec049Lineages"], "l3-merged-while-unresolved", pointer)
+            _require(l3["partition"] == "unassigned", "l3-assigned-while-unresolved", f"{pointer}/partition")
+            _require(not joined, "l3-merged-while-unresolved", pointer)
         elif status == "joins-L1":
-            _require("L1" in l3["spec049Lineages"], "l3-not-joined", pointer)
+            _require(joined, "l3-not-joined", pointer)
         else:
-            _require("L1" not in l3["spec049Lineages"], "l3-not-alone", pointer)
+            _require(not joined, "l3-not-alone", pointer)
     for index, lineage in enumerate(lineages):
         if lineage["partition"] == "unassigned":
             _require("L3" in lineage["spec049Lineages"] and status == "unresolved", "unassigned-lineage",
                      f"/lineages/{index}/partition")
-    if holding["L4"] and lineages[holding["L4"][0]]["partition"] == "holdout":
-        _require(qualifies, "l4-held-out-unqualified", f"/lineages/{holding['L4'][0]}/partition")
+    if holding["L4"]:
+        index = holding["L4"][0]
+        if lineages[index]["partition"] == "holdout":
+            _require(qualifies, "l4-held-out-unqualified", f"/lineages/{index}/partition")
 
 
 def _check_private_counts(private: Mapping) -> None:
-    by_stratum, by_status = sum(private["countsByStratum"].values()), sum(private["countsByQaStatus"].values())
+    by_stratum = sum(private["countsByStratum"].values())
+    by_status = sum(private["countsByQaStatus"].values())
     _require(by_stratum == by_status, "private-counts-disagree", "/privateHoldout/countsByQaStatus")
     _require((by_stratum == 0) == (private["lineageCount"] == 0), "private-lineage-count",
              "/privateHoldout/lineageCount")
     _require(private["lineageCount"] <= by_stratum, "private-lineage-count", "/privateHoldout/lineageCount")
     _require((by_stratum == 0) == (not private["commitments"]), "private-commitments", "/privateHoldout/commitments")
+    # Every private task has at least one file, so at least one commitment.
+    _require(len(private["commitments"]) >= by_stratum, "private-commitments", "/privateHoldout/commitments")
 
 
 # --- REQ-005 private split ---------------------------------------------------------------
@@ -318,10 +358,29 @@ def commitment(salt: bytes, data: bytes) -> str:
     return sha256(salt + data).hexdigest()
 
 
-def check_private_commitments(manifest: Mapping, salt: bytes, private_files: Iterable[bytes]) -> None:
-    """The manifest's commitments are exactly the salted commitments of the private files."""
-    expected = sorted(commitment(salt, data) for data in private_files)
-    _require(sorted(manifest["privateHoldout"]["commitments"]) == expected, "commitments-mismatch",
+def check_private_store(manifest: Mapping, salt: bytes, private: Iterable[tuple[Mapping, Mapping[str, bytes]]],
+                        sources: Mapping[str, bytes] | None = None) -> None:
+    """The public receipts match the private store: each (record, files) pair is a valid
+    private-holdout task, and the counts, lineage count and salted commitments agree."""
+    pairs = list(private)
+    by_stratum = {k: 0 for k in manifest["privateHoldout"]["countsByStratum"]}
+    by_status = {k: 0 for k in manifest["privateHoldout"]["countsByQaStatus"]}
+    expected, lineages = [], set()
+    for index, (record, files) in enumerate(pairs):
+        try:
+            validate_task(record, files, sources)
+        except CorpusError:
+            raise CorpusError("private-task-invalid", f"/privateHoldout/{index}") from None
+        _require(record["partition"] == "private-holdout", "private-task-partition", f"/privateHoldout/{index}")
+        by_stratum[record["stratum"]] += 1
+        by_status[record["qaStatus"]] += 1
+        lineages.add(record["lineage"])
+        expected.extend(commitment(salt, data) for data in files.values())
+    receipts = manifest["privateHoldout"]
+    _require(receipts["countsByStratum"] == by_stratum, "private-counts-mismatch", "/privateHoldout/countsByStratum")
+    _require(receipts["countsByQaStatus"] == by_status, "private-counts-mismatch", "/privateHoldout/countsByQaStatus")
+    _require(receipts["lineageCount"] == len(lineages), "private-counts-mismatch", "/privateHoldout/lineageCount")
+    _require(sorted(receipts["commitments"]) == sorted(expected), "commitments-mismatch",
              "/privateHoldout/commitments")
 
 
@@ -335,15 +394,17 @@ def private_markers(private_ids: Iterable[str], private_files: Mapping[str, byte
     """What must never appear in public bytes (REQ-005).
 
     Private task ids, the plain SHA-256 of every private file, and every private-file line
-    of at least 40 characters that does not occur in the public tree at the corpus commit.
+    of at least 40 characters that does not occur anywhere in the public tree at the corpus
+    commit (inside a longer public line counts as occurring).
     """
-    public_lines = {line.strip() for blob in public_text for line in blob.splitlines()}
+    public = list(public_text)
     markers = {i.encode() for i in private_ids}
     for data in private_files.values():
         markers.add(file_sha256(data).encode())
-        for line in data.splitlines():
-            line = line.strip()
-            if len(line) >= MIN_PRIVATE_LINE and line not in public_lines:
+        for raw in data.splitlines():
+            line = raw.strip()
+            long_enough = len(line.decode("utf-8", "replace")) >= MIN_PRIVATE_LINE
+            if long_enough and not any(line in blob for blob in public):
                 markers.add(line)
     return markers
 
