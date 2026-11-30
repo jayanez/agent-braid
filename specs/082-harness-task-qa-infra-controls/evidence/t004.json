@@ -1,0 +1,48 @@
+{
+  "candidateBinding": "Current source/input hashes; no frozen implementation commit claimed",
+  "disposition": "Completed for the corpus validator with a mutation control per guard; the real manifest (T006), the private store (T007) and the Git-history scan of procedure_005 (T007) are pending",
+  "executedChecks": [
+    {
+      "command": ".venv-speckit/bin/python -m unittest tests.test_harness_task_corpus",
+      "exitCode": 0,
+      "scope": "Python 3.13.11; also passes on Python 3.9.6 (jsonschema 4.25.1). 125 cases over a synthetic corpus with five public tasks (three repository-history, SPEC-049 L1 and L3 synthetic), a private store of two tasks and a frozen SPEC-049 source: complete inputs pass, and each guard refuses with its exact reason code and JSON Pointer.",
+      "testsRun": 6
+    },
+    {
+      "command": "tests.test_harness_task_corpus InterpreterAgreementTests",
+      "exitCode": 0,
+      "scope": "The stdlib schema interpreter accepts exactly what jsonschema Draft 2020-12 accepts on every T003 complete record, named broken record and generated probe of the four schemas (about 37,800 records), with no subsampling."
+    },
+    {
+      "command": "tests.test_harness_task_corpus MutationControlTests (tests/harness_guard_mutants.py)",
+      "exitCode": 0,
+      "scope": "procedure_002/004/005 negative control: each of the module's 109 guards is mutated (every _require condition forced true; every if test and comprehension filter replaced by False and, separately, negated) and some case fails on every mutant; the unmutated module passes every case; the guard count is pinned."
+    }
+  ],
+  "executionAuthorization": false,
+  "inputs": {
+    "schemas/0.3.0-experimental/harness-corpus-manifest.schema.json": "282629d33f792989e73f104e1099e9b139bc7a87e0cbefe529a333a3df967abc",
+    "schemas/0.3.0-experimental/harness-task-qa.schema.json": "70d1743730919d6e10b1c2d43b19b399071c8946b01602c7cbc6426f186b7b6c",
+    "schemas/0.3.0-experimental/harness-task.schema.json": "c9379598aa7444aa5c961197809796876e53f6001779448f4bd9dd0424b8e182",
+    "schemas/0.3.0-experimental/harness-trial-record.schema.json": "40378ddd677025931767b3041bf2563fc9221e8f55e241da4808cc07e8fc9e43",
+    "specs/049-harness-evaluation-learning/case-roster.md": "6a1e55f896fb77a1bbc42dc402eef1abc5d3f56e7a4b1dbcfd152c8c93e6a4e0",
+    "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261125.md": "95a4643a7aeef4001cd37dd99e2a5894e4c28da87d24f1047782eec25e877e46",
+    "specs/082-harness-task-qa-infra-controls/spec.md": "5111e801701b2f39936766a4e5496b06d066d4dc7040514fa699c5605ad238a3",
+    "tests/test_harness_task_schemas.py": "5e1b41bb906236826d39a89c4f95408de8fa0a6ea585bea538c7466c18f81f6f"
+  },
+  "limits": "Synthetic records only; no real corpus, manifest or private store exists yet. Interpretation recorded for the SPEC-049 D1 rules: while l3Status is unresolved, the lineage holding L3 is unassigned and must not also hold L1 (an unresolved L3 is kept apart, not merged); joins-L1 requires L3 inside L1's lineage, stands-alone requires it outside. Without task records (an assignment made before tasks are built) the SPEC-049 labels are the manifest's own claims; with records, every label must be backed by a synthetic record of that lineage. The REQ-005 scan checks byte markers (private task ids, plain SHA-256 of private files in lower and upper case, private lines of at least 40 characters not occurring in the public baseline at the corpus commit); it cannot detect paraphrase, and the caller must pass the baseline, never the tree being scanned. The schema interpreter supports only the keywords the four schemas use and refuses any other. The SPEC-049 record hash is checked only when the caller passes the repository sources. Pre-PR reviews are Claude subagents, not independent or human review.",
+  "method": "Actual offline unittest execution",
+  "outcome": "agent_braid/harness_task_corpus.py validates task records (schema shape through a stdlib interpreter of the schema keyword subset; unique file paths; statement and reference solution listed; synthetic case ids within their SPEC-049 lineage; file hashes; the frozen SPEC-049 source hash) and the public manifest (unique tasks and lineages; proportions sum to 100; every lineage task and edge endpoint a listed public task; task lineage and partition equal to its lineage's; lineages equal the connected components of the recorded edges; SPEC-049 D1: L1 never split, L3 unassigned and apart from L1 while unresolved, joined or alone as resolved, unassigned only for unresolved L3, L4 held out only if it qualifies; record bytes, identity fields and unique canaries; SPEC-049 labels backed by records; no assignment at or after the first outcome, and after an outcome no change to the public task set, any partition, the assignment or the private split except its use count). REQ-005: salted commitments with a salt of at least 16 bytes, the private store's tasks, counts, lineage count and commitments checked against the public receipts, the use count, and the private-byte scan. Every refusal carries a reason code and JSON Pointer and echoes no record content. executionAuthorization false.",
+  "outputs": {
+    "agent_braid/harness_task_corpus.py": "585ec9404a2a6a96a23f046d9c0c692a1a6c13915864274dd9507d7a419abca8",
+    "tests/harness_guard_mutants.py": "9c59f890969eb3f2df6bbe168f650db15659bcc97daa153a8b5f3a24045d7709",
+    "tests/test_harness_task_corpus.py": "8838da10bca68512b4d567ffc94a9bbc1c6a209f5d8a098e0b148fd400e0f306"
+  },
+  "pending": [
+    "T006 real manifest validated against the frozen assignment",
+    "T007 private store and the Git-history scan of procedure_005",
+    "Stable pr-profile result recorded in the pull request"
+  ],
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T004"
+}
