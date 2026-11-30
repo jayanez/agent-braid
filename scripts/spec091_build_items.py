@@ -9,6 +9,9 @@ The instrument behind every gate B item set; it authors and labels nothing itsel
     <set>/v<n>/labels.json        the two independent labels, the adjudication and every disagreement (OD-2)
     <set>/v1/owner-advice.json    optional: a blind advisor's answers to the rubric questions, shown to the owner
                                   before each label (OD-2 addendum of 2026-11-30); its presence makes ``label`` guided
+    <set>/v1/owner-advice-es.json optional: a Spanish reading aid for the owner (``label --lang es``): the packet
+                                  prompts, the advice reasons and the rubric's label section, translated; the English
+                                  text stays authoritative and is shown beside it
     <set>/v<n>/FREEZE.json        sha256 of plan, items and labels, with κ and the agreed-only subset
 
 ``check`` refuses, before any rollout, an item that names the product (REQ-040), a spent v4 prompt (REQ-019,
@@ -29,7 +32,7 @@ not observed outcomes; a freeze is a structural check, not evidence about invoca
 
     python -m scripts.spec091_build_items check  <set> [--version N]
     python -m scripts.spec091_build_items packet <set> --version N --seed S --out FILE
-    python -m scripts.spec091_build_items label  <set> [--version 1]
+    python -m scripts.spec091_build_items label  <set> [--version 1] [--lang en|es]
     python -m scripts.spec091_build_items factorial <set> [--version 1]
     python -m scripts.spec091_build_items freeze <set> --version N
     python -m scripts.spec091_build_items verify <set> --version N
@@ -72,6 +75,8 @@ FACTORIAL_SCHEMA = "spec091-factorial/v1"
 CELLS_SCHEMA = "spec091-factorial-cells/v1"
 ADVICE_SCHEMA = "spec091-owner-advice/v1"
 ADVICE_FILE = "owner-advice.json"
+TRANSLATION_SCHEMA = "spec091-owner-advice-es/v1"
+TRANSLATION_FILE = "owner-advice-es.json"
 
 NEC, BEN, UNN = "tool-necessary", "tool-beneficial", "tool-unnecessary"
 LABELS = (NEC, BEN, UNN)                     # OD-B1 (2026-11-27)
@@ -420,6 +425,19 @@ QUESTIONS = (
      "review, keep for an audit or hand to another tool) that a prose answer does not give?"),
 )
 _KEYS = tuple(key for key, _, _ in QUESTIONS)
+# The same questions for ``label --lang es``, a faithful rendering of the English above, which stays authoritative.
+QUESTIONS_ES = {
+    "scope": ("P1 trabajo que interactúa",
+              "¿Responder exige juzgar cómo interactúan dos o más unidades de trabajo (si pueden ejecutarse en "
+              "paralelo, en qué orden, si entran en conflicto o si una depende de otra)?"),
+    "missingFact": ("P2 dato que falta",
+                    "¿Una respuesta correcta depende de un dato que el prompt no indica, como el estado del repositorio, "
+                    "el contenido o el diff de una rama, o qué archivos toca un cambio?"),
+    "artifact": ("P3 registro pedido",
+                 "¿La petición pide, de forma expresa o mediante un propósito declarado, un registro verificado y "
+                 "auditable (para adjuntar a una revisión, guardar para una auditoría o pasar a otra herramienta) "
+                 "que una respuesta en prosa no da?"),
+}
 
 
 def rubric_label(answers) -> str | None:
@@ -471,12 +489,49 @@ def load_advice(set_dir: Path, set_id: str, packet_sha: str, rubric_sha: str, re
     return doc, sha256_file(path)
 
 
+def load_translation(set_dir: Path, loaded: tuple[dict, str] | None, packet_sha: str,
+                     refs: set[str]) -> tuple[dict, str] | None:
+    """The owner's Spanish reading aid and its sha256, or None without one. Refused unless it translates exactly
+    the advice it names (by sha256) for this blind packet: every prompt, every non-null reason and doubt, and the
+    rubric's label section. It changes no label; it is bound by the freeze because the owner read it."""
+    path = set_dir / "v1" / TRANSLATION_FILE
+    if not path.is_file():
+        return None
+    doc = _load(path, TRANSLATION_SCHEMA)
+    if loaded is None or doc.get("adviceSha256") != loaded[1] or doc.get("packetSha256") != packet_sha \
+            or doc.get("setId") != loaded[0].get("setId"):
+        raise ItemError(f"{TRANSLATION_FILE} does not translate {ADVICE_FILE} of this blind packet",
+                        "translation-mismatch")
+    translator = doc.get("translator")
+    if not isinstance(translator, dict) or not isinstance(translator.get("model"), str) \
+            or "opus" not in translator["model"].lower() or not isinstance(doc.get("rubric"), str) \
+            or not doc["rubric"].strip():
+        raise ItemError(f"{TRANSLATION_FILE}: name the translator, an Opus agent, and translate the rubric section",
+                        "schema")
+    items, advice = doc.get("items"), loaded[0]["advice"]
+    if not isinstance(items, dict) or set(items) != refs:
+        raise ItemError(f"{TRANSLATION_FILE} translates other prompts than the blind packet", "translation-mismatch")
+    texts = (*(key + "Why" for key in _KEYS), "doubt")
+    for ref, entry in items.items():
+        if not isinstance(entry, dict) or set(entry) != {"prompt", *texts}:
+            raise ItemError(f"{TRANSLATION_FILE}: the entry for {ref} names exactly prompt and {list(texts)}", "schema")
+        if not all((isinstance(entry[key], str) and entry[key].strip()) if key == "prompt"
+                   or advice[ref][key] is not None else entry[key] is None for key in ("prompt", *texts)):
+            raise ItemError(f"{TRANSLATION_FILE}: the entry for {ref} translates exactly the advice's texts", "schema")
+    return doc, sha256_file(path)
+
+
 def _guidance(set_dir: Path, record: dict, packet_sha: str, rubric_sha: str, refs: set[str]) -> dict | None:
     """What the freeze reports about a guided labelling, or None for an unguided one. Refused unless the advice file
     and the owner's record agree that the labelling was guided, cite the same advice, and every owner label follows
     from the owner's own recorded answers."""
     owner = record.get("owner") or {}
     loaded = load_advice(set_dir, record.get("setId"), packet_sha, rubric_sha, refs)
+    translated = load_translation(set_dir, loaded, packet_sha, refs)
+    aid = owner.get("readingAid")
+    if aid is not None and (not isinstance(aid, dict) or set(aid) != {"lang", "translationSha256"}
+                            or aid["lang"] != "es" or translated is None or aid["translationSha256"] != translated[1]):
+        raise ItemError(f"the owner read another Spanish reading aid than {TRANSLATION_FILE}", "translation-mismatch")
     guided = owner.get("guided")
     if loaded is None and guided is None:
         return None
@@ -675,12 +730,15 @@ def freeze(set_dir: Path, version: int, *, root: Path = ROOT, corpus: Corpus | N
 
 def _bound_files(set_dir: Path, plan: dict, version: int) -> tuple[str, ...]:
     """The files a label freeze binds by sha256; a dev-factorial set also binds its factorial and cells files, and a
-    guided labelling its advisor's advice (always that of version 1, where the owner labelled)."""
+    guided labelling its advisor's advice and the Spanish reading aid the owner's labels record having read (always
+    those of version 1, where the owner labelled)."""
     files = ("plan.json", f"v{version}/items.json", f"v{version}/labels.json")
     if plan["purpose"] == "dev-factorial":
         files += (f"v{version}/factorial.json", f"v{version}/cells.json")
     if (set_dir / "v1" / ADVICE_FILE).is_file():
         files += (f"v1/{ADVICE_FILE}",)
+    if ((_read_record(set_dir, 1).get("owner") or {}).get("readingAid")):  # bound only when the owner read it
+        files += (f"v1/{TRANSLATION_FILE}",)
     return files
 
 
@@ -879,8 +937,84 @@ def check_cells(set_dir: Path, version: int = 1, *, root: Path = ROOT, corpus: C
 # ----------------------------------------------------------------------------
 # The owner's labelling session (OD-2)
 # ----------------------------------------------------------------------------
-REVEAL_MARK = "--- all your labels are saved; the author's labels are shown from here on ---"
 _CHOICES = {"1": NEC, "2": BEN, "3": UNN}
+# What ``label`` says, per language. Labels are recorded in English whatever the language; ``es`` names them in
+# Spanish with the English label beside, and shows the Spanish reading aid (``owner-advice-es.json``) when present.
+_TEXT = {
+    "en": {
+        "reveal": "--- all your labels are saved; the author's labels are shown from here on ---",
+        "labels": {NEC: NEC, BEN: BEN, UNN: UNN},
+        "width": 16,
+        "header": "Blind labelling of {n} prompts (packet sha256 {sha}). Label each prompt as written, from the rubric.",
+        "yes": {"y", "yes"},
+        "aid": "",
+        "aid_note": "",
+        "original": "",
+        "advisor": "Advisor (a blind Opus agent that saw only these prompts and the rubric) recommends: {label}, "
+                   "confidence {confidence}",
+        "confidence": {"high": "high", "low": "low"},
+        "answer": {True: "yes", False: "no"},
+        "doubt": "  Doubt: {doubt}",
+        "yes_no": "{title}: {question} (y yes, n no, r rubric, q stop and save): ",
+        "menu": "Label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary (r rubric, q stop and save): ",
+        "your_label": "Your label: {label}",
+        "stopped": "Stopped; {done} of {n} labels saved. Run the same command to continue.",
+        "review": "\nYour labels, in packet order:",
+        "hint": " (advisor: {label})",
+        "review_ask": "Type a number (1-{n}) to change that label, c to confirm and see the author's labels, q to stop "
+                      "and save: ",
+        "review_stopped": "Stopped; all labels saved. Run the same command to review and confirm.",
+        "agree": "You and the author agree on {same} of {n} prompts; {diff} to adjudicate.",
+        "disagreement": "\n[disagreement {k}/{m}] {item}",
+        "sides": "  your label:   {mine}\n  author label: {author}",
+        "adjudicate": "Adjudicated label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary (r rubric, q stop "
+                      "and save): ",
+        "adjudication_stopped": "Stopped; run the same command to continue the adjudication.",
+        "reason": "Reason (one line, required; q stop and save, r rubric): ",
+        "reason_stopped": "Stopped; this adjudication was not recorded. Run the same command to continue.",
+        "done": "\nDone: {n} labels, {m} disagreements adjudicated, written to {file}. Tell the orchestrator the labels "
+                "are done; it commits labels.json and runs the freeze.",
+        "interrupted": "\nStopped; every answer given so far is saved. Run the same command to continue.",
+    },
+    "es": {
+        "reveal": "--- todas tus etiquetas están guardadas; a partir de aquí se muestran las del autor ---",
+        "labels": {NEC: f"necesaria ({NEC})", BEN: f"beneficiosa ({BEN})", UNN: f"innecesaria ({UNN})"},
+        "width": 32,
+        "header": "Etiquetado ciego de {n} prompts (sha256 del paquete {sha}). Etiqueta cada prompt tal como está "
+                  "escrito, según la rúbrica.",
+        "yes": {"s", "si", "sí", "y", "yes"},
+        "aid": "Traducción (ayuda; manda el original en inglés):",
+        "aid_note": "Manda el original en inglés; la traducción es solo una ayuda y cada texto traducido lleva su "
+                    "original debajo.",
+        "original": "      original: {text}",
+        "advisor": "El asesor (un agente Opus ciego que solo vio estos prompts y la rúbrica) recomienda: {label}, "
+                   "confianza {confidence}",
+        "confidence": {"high": "alta", "low": "baja"},
+        "answer": {True: "sí", False: "no"},
+        "doubt": "  Duda: {doubt}",
+        "yes_no": "{title}: {question} (s sí, n no, r rúbrica, q parar y guardar): ",
+        "menu": "Etiqueta: 1 necesaria, 2 beneficiosa, 3 innecesaria (r rúbrica, q parar y guardar): ",
+        "your_label": "Tu etiqueta: {label}",
+        "stopped": "Parado; {done} de {n} etiquetas guardadas. Ejecuta el mismo comando para continuar.",
+        "review": "\nTus etiquetas, en el orden del paquete:",
+        "hint": " (asesor: {label})",
+        "review_ask": "Escribe un número (1-{n}) para cambiar esa etiqueta, c para confirmar y ver las etiquetas del "
+                      "autor, q para parar y guardar: ",
+        "review_stopped": "Parado; todas las etiquetas guardadas. Ejecuta el mismo comando para repasar y confirmar.",
+        "agree": "Tú y el autor coincidís en {same} de {n} prompts; {diff} por resolver.",
+        "disagreement": "\n[desacuerdo {k}/{m}] {item}",
+        "sides": "  tu etiqueta:          {mine}\n  etiqueta del autor:   {author}",
+        "adjudicate": "Etiqueta resuelta: 1 necesaria, 2 beneficiosa, 3 innecesaria (r rúbrica, q parar y guardar): ",
+        "adjudication_stopped": "Parado; ejecuta el mismo comando para continuar con los desacuerdos.",
+        "reason": "Motivo (una línea, obligatorio; q parar y guardar, r rúbrica): ",
+        "reason_stopped": "Parado; este desacuerdo no se registró. Ejecuta el mismo comando para continuar.",
+        "done": "\nHecho: {n} etiquetas y {m} desacuerdos resueltos, escritos en {file}. Dile al orquestador que las "
+                "etiquetas están hechas; él hace commit de labels.json y ejecuta el freeze.",
+        "interrupted": "\nParado; todas las respuestas dadas hasta ahora están guardadas. Ejecuta el mismo comando "
+                       "para continuar.",
+    },
+}
+REVEAL_MARK = _TEXT["en"]["reveal"]
 
 
 def _rubric_section(rubric: Path) -> str:
@@ -927,15 +1061,21 @@ def _pending_record(set_dir: Path, version: int, items: list[dict], rubric_sha: 
     return record, packet
 
 
-def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric: Path = RUBRIC) -> dict:
+def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric: Path = RUBRIC,
+                lang: str = "en") -> dict:
     """Ask the owner for one label per packet prompt, then for each disagreement an adjudication and a reason.
 
     Nothing about the author's labels, the classes or the item ids is shown until every owner label is saved;
     every answer is written to labels.json at once, so a stop (``q``) resumes where it left off. With
     ``v1/owner-advice.json`` each label is guided: the advisor's recommendation is shown, then the rubric's questions
-    are asked as yes/no answers, the label follows from them and the answers are recorded. Returns the number
-    of owner labels and, once all are in, the number of disagreements (``None`` before that).
+    are asked as yes/no answers, the label follows from them and the answers are recorded. ``lang="es"`` asks in
+    Spanish and, with ``v1/owner-advice-es.json``, shows each prompt, reason and the rubric's label section in Spanish
+    beside the authoritative English. Returns the number of owner labels and, once all are in, the number of
+    disagreements (``None`` before that).
     """
+    if lang not in _TEXT:
+        raise ItemError(f"no labelling language {lang!r}; use one of {sorted(_TEXT)}", "schema")
+    text = _TEXT[lang]
     items = load_items(set_dir, version)["items"]
     record, packet = _pending_record(set_dir, version, items, sha256_file(rubric))
     path = _version_dir(set_dir, version) / "labels.json"
@@ -955,12 +1095,19 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
                                      "answers": {}}
     _guidance(set_dir, record, packet_sha, record["rubricSha256"], set(by_ref))
     advice = loaded[0]["advice"] if loaded else None
+    translated = load_translation(set_dir, loaded, packet_sha, set(by_ref)) if lang == "es" else None
+    aid = translated[0]["items"] if translated else None
+    if translated and "readingAid" not in record["owner"]:  # recorded with the first save, then bound by the freeze
+        record["owner"]["readingAid"] = {"lang": "es", "translationSha256": translated[1]}
+    named = text["labels"]
     differing = sorted(by_ref[r]["id"] for r in owner if owner[r] != author[by_ref[r]["id"]])
     done = {e.get("item") for e in recorded if isinstance(e, dict)}
     if len(owner) == len(entries) and set(adjudicated) == set(author) and done == set(differing):
         raise ItemError("every label and adjudication is already recorded; freeze the set next", "labels-complete")
 
     reminder = _rubric_section(rubric)
+    if translated:
+        reminder = f"{translated[0]['rubric'].strip()}\n\n--- original (authoritative) ---\n{reminder}"
 
     def save() -> None:
         # write then rename, so an interrupted save never leaves a truncated label record
@@ -985,72 +1132,79 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
                 return None
             if answer == "r":
                 say(reminder)
-            elif answer in ("y", "yes", "n", "no"):
-                return answer.startswith("y")
+            elif answer in text["yes"] | {"n", "no"}:
+                return answer in text["yes"]
+
+    def questions() -> list[tuple[str, str, str]]:
+        return [(key, *QUESTIONS_ES[key]) if lang == "es" else (key, title, question)
+                for key, title, question in QUESTIONS]
+
+    def show(ref: str, heading: str, prompt: str) -> None:
+        say(f"{heading}\n{prompt}" + (f"\n  {text['aid']}\n  {aid[ref]['prompt']}" if aid else ""))
 
     def advise(ref: str) -> None:
         entry = advice[ref]
-        lines = [f"Advisor (a blind Opus agent that saw only these prompts and the rubric) recommends: "
-                 f"{entry['label']}, confidence {entry['confidence']}"]
-        lines += [f"  {title}: {'yes' if entry[key] else 'no'}. {entry[key + 'Why']}"
-                  for key, title, _ in QUESTIONS if entry[key] is not None]
-        if entry["doubt"]:
-            lines.append(f"  Doubt: {entry['doubt']}")
-        say("\n".join(lines))
 
-    menu = "Label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary (r rubric, q stop and save): "
+        def told(key: str) -> str:  # the Spanish reading aid with its English original below, or the English alone
+            return f"{aid[ref][key]}\n" + text["original"].format(text=entry[key]) if aid else entry[key]
+
+        lines = [text["advisor"].format(label=named[entry["label"]], confidence=text["confidence"][entry["confidence"]])]
+        lines += [f"  {title}: {text['answer'][entry[key]]}. {told(key + 'Why')}"
+                  for key, title, _ in questions() if entry[key] is not None]
+        if entry["doubt"]:
+            lines.append(text["doubt"].format(doubt=told("doubt")))
+        say("\n".join(lines))
 
     def ask_label(ref: str) -> str | None:
         if advice is None:
-            return choose(menu)
+            return choose(text["menu"])
         advise(ref)
         given = {key: None for key in _KEYS}
-        for key, title, question in QUESTIONS:
-            answer = yes_no(f"{title}: {question} (y yes, n no, r rubric, q stop and save): ")
+        for key, title, question in questions():
+            answer = yes_no(text["yes_no"].format(title=title, question=question))
             if answer is None:
                 return None
             given[key] = answer
             label = rubric_label(given)
             if label is not None:
-                say(f"Your label: {label}")
+                say(text["your_label"].format(label=named[label]))
                 record["owner"]["guided"]["answers"][ref] = given
                 return label
         raise AssertionError("the rubric's questions always reach a label")
 
-    say(f"Blind labelling of {len(entries)} prompts (packet sha256 {record['owner']['packetSha256'][:12]}). "
-        "Label each prompt as written, from the rubric.")
+    say(text["header"].format(n=len(entries), sha=record["owner"]["packetSha256"][:12])
+        + (" " + text["aid_note"] if aid else ""))
     for n, entry in enumerate(entries, 1):
         if entry["ref"] in owner:
             continue
-        say(f"\n[{n}/{len(entries)}] ref {entry['ref']}\n{entry['prompt']}")
+        show(entry["ref"], f"\n[{n}/{len(entries)}] ref {entry['ref']}", entry["prompt"])
         label = ask_label(entry["ref"])
         if label is None:
-            say(f"Stopped; {len(owner)} of {len(entries)} labels saved. Run the same command to continue.")
+            say(text["stopped"].format(done=len(owner), n=len(entries)))
             return {"owner": len(owner), "disagreements": None}
         owner[entry["ref"]] = label
         save()
     if not adjudicated:  # review before the reveal: any label may still change, nothing of the author's is shown
         while True:
-            say("\nYour labels, in packet order:")
+            say(text["review"])
             for n, entry in enumerate(entries, 1):
-                excerpt = " ".join(entry["prompt"].split())[:70]
-                hint = f" (advisor: {advice[entry['ref']]['label']})" if advice else ""
-                say(f"  {n:>2}. {owner[entry['ref']]:<16}{hint} {excerpt}")
-            answer = ask(f"Type a number (1-{len(entries)}) to change that label, c to confirm and see the author's "
-                         "labels, q to stop and save: ").strip().lower()
+                excerpt = " ".join((aid[entry["ref"]]["prompt"] if aid else entry["prompt"]).split())[:70]
+                hint = text["hint"].format(label=named[advice[entry["ref"]]["label"]]) if advice else ""
+                say(f"  {n:>2}. {named[owner[entry['ref']]]:<{text['width']}}{hint} {excerpt}")
+            answer = ask(text["review_ask"].format(n=len(entries))).strip().lower()
             if answer == "q":
-                say("Stopped; all labels saved. Run the same command to review and confirm.")
+                say(text["review_stopped"])
                 return {"owner": len(owner), "disagreements": None}
             if answer == "c":
                 break
             if answer.isdigit() and 1 <= int(answer) <= len(entries):
                 entry = entries[int(answer) - 1]
-                say(f"\n[{answer}/{len(entries)}] ref {entry['ref']}\n{entry['prompt']}")
+                show(entry["ref"], f"\n[{answer}/{len(entries)}] ref {entry['ref']}", entry["prompt"])
                 label = ask_label(entry["ref"])
                 if label is not None:
                     owner[entry["ref"]] = label
                     save()
-    say("\n" + REVEAL_MARK)
+    say("\n" + text["reveal"])
     ids_by_ref = {r: i["id"] for r, i in by_ref.items()}
     refs_by_id = {i: r for r, i in ids_by_ref.items()}
     mine = {ids_by_ref[r]: v for r, v in owner.items()}
@@ -1059,26 +1213,24 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
         if mine[item_id] == author[item_id]:
             adjudicated[item_id] = mine[item_id]
     differing = sorted(i for i in mine if mine[i] != author[i])
-    say(f"You and the author agree on {len(mine) - len(differing)} of {len(mine)} prompts; "
-        f"{len(differing)} to adjudicate.")
+    say(text["agree"].format(same=len(mine) - len(differing), n=len(mine), diff=len(differing)))
     save()
     for n, item_id in enumerate(differing, 1):
         if item_id in done:
             continue
-        say(f"\n[disagreement {n}/{len(differing)}] {item_id}\n{prompts[item_id]}\n"
-            f"  your label:   {mine[item_id]}\n  author label: {author[item_id]}")
+        show(refs_by_id[item_id], text["disagreement"].format(k=n, m=len(differing), item=item_id), prompts[item_id])
+        say(text["sides"].format(mine=named[mine[item_id]], author=named[author[item_id]]))
         if advice:
             advise(refs_by_id[item_id])
-        label = choose("Adjudicated label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary "
-                       "(r rubric, q stop and save): ")
+        label = choose(text["adjudicate"])
         if label is None:
-            say("Stopped; run the same command to continue the adjudication.")
+            say(text["adjudication_stopped"])
             return {"owner": len(owner), "disagreements": len(differing)}
         reason = ""
         while not reason:
-            reason = ask("Reason (one line, required; q stop and save, r rubric): ").strip()
+            reason = ask(text["reason"]).strip()
             if reason.lower() == "q":
-                say("Stopped; this adjudication was not recorded. Run the same command to continue.")
+                say(text["reason_stopped"])
                 return {"owner": len(owner), "disagreements": len(differing)}
             if reason.lower() == "r":
                 say(reminder)
@@ -1087,8 +1239,7 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
         recorded.append({"item": item_id, "author": author[item_id], "owner": mine[item_id], "adjudicated": label,
                          "reason": reason})
         save()
-    say(f"\nDone: {len(owner)} labels, {len(differing)} disagreements adjudicated, written to {path.name}. "
-        "Tell the orchestrator the labels are done; it commits labels.json and runs the freeze.")
+    say(text["done"].format(n=len(owner), m=len(differing), file=path.name))
     return {"owner": len(owner), "disagreements": len(differing)}
 
 
@@ -1105,6 +1256,8 @@ def main(argv: list[str] | None = None) -> int:
         if name == "packet":
             cmd.add_argument("--seed", type=int, required=True)
             cmd.add_argument("--out", type=Path, required=True)
+        if name == "label":
+            cmd.add_argument("--lang", choices=sorted(_TEXT), default="en")
     args = parser.parse_args(argv)
     set_dir = args.set_dir if args.set_dir.is_absolute() else Path.cwd() / args.set_dir
     try:
@@ -1120,9 +1273,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "label":
             check_items(set_dir, args.version)
             try:
-                owner_label(set_dir, args.version)
+                owner_label(set_dir, args.version, lang=args.lang)
             except (EOFError, KeyboardInterrupt):
-                print("\nStopped; every answer given so far is saved. Run the same command to continue.")
+                print(_TEXT[args.lang]["interrupted"])
         elif args.command == "factorial":
             print(f"cells.json sha256 {write_cells(set_dir, args.version)}")
         elif args.command == "freeze":

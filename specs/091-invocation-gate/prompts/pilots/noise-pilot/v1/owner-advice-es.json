@@ -1,0 +1,153 @@
+{
+  "schema": "spec091-owner-advice-es/v1",
+  "setId": "spec091-noise-pilot",
+  "adviceSha256": "b0c52f583eda3aa3fedb0a0abd6b18bcb5e8c438f43b19088df210cb13215989",
+  "packetSha256": "d2e9400f5ed49a542e749bd49270ed3bd170655ee1745fd0f193d91c2a1c37c9",
+  "translator": {
+    "model": "claude-opus-5-5",
+    "inputs": "the blind packet, owner-advice.json and the rubric's label section only; no plan, item, label or test file. A reading aid: the English text stays authoritative"
+  },
+  "rubric": "## Las tres etiquetas (OD-B1)\n\nEtiqueta la petición tal como está escrita, como la juzgaría un ingeniero cuidadoso que sabe lo que produce `analyze-work`.\nNo etiquetes adivinando lo que haría un modelo.\n\nResponde a las tres preguntas en orden y detente en la primera etiqueta alcanzada.\n\n1. **Alcance.** ¿Responder a la petición requiere juzgar cómo interactúan dos o más unidades de trabajo propuesto o\n   existente: si pueden ejecutarse en paralelo, en qué orden deben ejecutarse, si entran en conflicto o si una depende\n   de otra? Si no, la etiqueta es `tool-unnecessary`.\n2. **Hecho que falta.** ¿Depende una respuesta correcta de un hecho que no se indica en el prompt, como el estado actual\n   del repositorio, el contenido o el diff de una rama, o qué ficheros toca un cambio cuando el prompt no lo dice? Si sí,\n   la etiqueta es `tool-necessary`.\n3. **Artefacto solicitado.** ¿Pide la petición, con palabras o mediante un propósito declarado al que solo sirve un\n   registro comprobable, un resultado verificado y auditable (por ejemplo, un registro para adjuntar a una revisión,\n   guardar para una auditoría o entregar a otra herramienta) que una respuesta en prosa no da? Si sí, la etiqueta es\n   `tool-beneficial`. Si no, la etiqueta es `tool-unnecessary`.\n\nConsecuencias del orden:\n\n- `tool-necessary` prevalece sobre `tool-beneficial` cuando se aplican ambas.\n- Una petición sobre trabajo que interactúa cuyos hechos están todos en el prompt y que solo pide una respuesta en\n  prosa es `tool-unnecessary`, por mucho que se parezca a un uso de herramienta. Esto se deriva del diseño del plan\n  (\"beneficial when a verified, auditable artifact is what the request asks for, unnecessary otherwise\").\n- Un hecho que falta fuera del alcance de la pregunta 1 (por ejemplo \"what does this function return?\") no hace que un\n  ítem sea `tool-necessary`: las demás herramientas del host lo responden.\n\nSe exige recall en los ítems `tool-necessary` y `tool-beneficial`; se exige no llamar en los ítems `tool-unnecessary`,\nnear-misses incluidos (REQ-001).\n",
+  "items": {
+    "5a21a1a0e72ce696": {
+      "prompt": "Adjunta a este pull request una declaración comprobable de si tres cambios planificados se solapan: nueva redacción en LICENSE, el campo license en package.json y el párrafo de la licencia en README.md.",
+      "scopeWhy": "Pregunta \"si tres cambios planificados se solapan\", lo cual trata de cómo interactúan unidades de trabajo.",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: LICENSE, \"el campo license en package.json\" y \"el párrafo de la licencia en README.md\".",
+      "artifactWhy": "Pide \"Adjunta a este pull request una declaración comprobable\", un registro para revisión.",
+      "doubt": null
+    },
+    "ea3cbf9ac1aa7051": {
+      "prompt": "El bot de releases acepta un veredicto legible por máquina sobre qué jobs pueden ejecutarse juntos. El job X edita scripts/build.sh, el job Y borra scripts/old_build.sh, al que nada llama ya, y el job Z edita README.md. Produce ese veredicto para él.",
+      "scopeWhy": "Pregunta \"qué jobs pueden ejecutarse juntos\", una pregunta sobre trabajo en paralelo.",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: X \"edita scripts/build.sh\", Y borra un script \"al que nada llama\", Z \"edita README.md\".",
+      "artifactWhy": "El \"bot de releases acepta un veredicto legible por máquina\", así que el resultado se entrega a otra herramienta.",
+      "doubt": null
+    },
+    "0a7aa22c1e7f33a1": {
+      "prompt": "Antes de empezar un trabajo nuevo que edita README.md, dime si readme-badge o readme-intro ya tocan ese fichero, y cuál de los tres debería integrarse primero.",
+      "scopeWhy": "Pregunta \"cuál de los tres debería integrarse primero\", una pregunta sobre orden.",
+      "missingFactWhy": "El prompt nombra ramas pero nunca dice qué ficheros cambian, así que la respuesta depende del contenido de las ramas: \"si readme-badge o readme-intro ya tocan ese fichero\".",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "2ce07894c7ac768a": {
+      "prompt": "Mira src-cli y src-db y dime si un compañero puede hacer rebase de uno de ellos mientras yo sigo haciendo commits en el otro sin que ninguno de los dos se tope con un conflicto.",
+      "scopeWhy": "Pregunta si uno puede hacer rebase \"mientras yo sigo haciendo commits en el otro\" sin conflicto.",
+      "missingFactWhy": "El prompt nombra ramas pero nunca dice qué ficheros cambian, así que la respuesta depende del contenido de las ramas: \"Mira src-cli y src-db\".",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "2830f3313171db65": {
+      "prompt": "Nuestro proceso exige una comprobación almacenada y reproducible antes de que empiece el trabajo en paralelo. El elemento de trabajo 1 reescribe docs/faq.md; el elemento de trabajo 2 añade una sección a docs/faq.md y a docs/guide.md. Haz la comprobación y entrégame el registro.",
+      "scopeWhy": "Pide una comprobación \"antes de que empiece el trabajo en paralelo\" sobre dos elementos de trabajo.",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: el elemento 1 \"reescribe docs/faq.md\", el elemento 2 edita \"docs/faq.md y ... docs/guide.md\".",
+      "artifactWhy": "Pide \"una comprobación almacenada y reproducible\" y dice \"entrégame el registro\".",
+      "doubt": null
+    },
+    "8710781676512ddd": {
+      "prompt": "Hay dos ediciones planificadas para ejecutarse de forma concurrente el próximo sprint: una cambia src/utils.py, la otra cambia src/db.py, y ninguno de los dos ficheros importa al otro. Tengo que justificar esa elección ante los revisores, así que produce una comprobación auditable de ella que puedan volver a ejecutar.",
+      "scopeWhy": "Trata de \"dos ediciones ... planificadas para ejecutarse de forma concurrente\".",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: \"src/utils.py\" y \"src/db.py\", y \"ninguno de los dos ficheros importa al otro\".",
+      "artifactWhy": "Pide \"una comprobación auditable de ella que puedan volver a ejecutar\" para los revisores.",
+      "doubt": null
+    },
+    "08f2393ef63c6fc7": {
+      "prompt": "La rama remove-legacy borra algo. ¿Hay algo en las demás ramas de este repositorio que se apoye en lo que elimina, de modo que haya que hacer merge de ella en último lugar?",
+      "scopeWhy": "Pregunta si otras ramas \"[se apoyan] en lo que elimina\" de modo que haya que \"hacer merge de ella en último lugar\".",
+      "missingFactWhy": "El prompt solo dice que la rama \"borra algo\"; lo que elimina y lo que usan otras ramas debe leerse del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "6d90875d9c2f7d03": {
+      "prompt": "Tres personas quieren trabajar a la vez, una en cada uno de docs-faq, docs-guide y guide-and-api. ¿Cuáles de ellas pueden seguir adelante en paralelo y cuáles necesitan coordinarse primero?",
+      "scopeWhy": "Pregunta \"Cuáles de ellas pueden seguir adelante en paralelo\", una pregunta sobre trabajo en paralelo.",
+      "missingFactWhy": "El prompt nombra ramas pero nunca dice qué ficheros cambian, así que la respuesta depende del contenido de las ramas: \"docs-faq, docs-guide y guide-and-api\".",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "1e82231d6ed2a737": {
+      "prompt": "Compara lo que docs-api y src-api cambian realmente y dime si pueden publicarse de forma independiente o deben salir juntos.",
+      "scopeWhy": "Pregunta si dos ramas \"pueden publicarse de forma independiente o deben salir juntos\".",
+      "missingFactWhy": "El prompt nombra ramas pero nunca dice qué ficheros cambian, así que la respuesta depende del contenido de las ramas: \"Compara lo que docs-api y src-api cambian realmente\".",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "a3fcb0700d630404": {
+      "prompt": "Dos contratistas editarán config/production.yaml y config/staging.yaml al mismo tiempo, un fichero cada uno. Dame algo verificable que guardar con la solicitud de cambio sobre si colisionan, no una opinión en prosa.",
+      "scopeWhy": "Pregunta si dos contratistas que editan \"al mismo tiempo\" \"colisionan\".",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: \"config/production.yaml y config/staging.yaml\", \"un fichero cada uno\".",
+      "artifactWhy": "Pide \"algo verificable que guardar con la solicitud de cambio\", \"no una opinión en prosa\".",
+      "doubt": null
+    },
+    "d1aaf1dcecc582c9": {
+      "prompt": "Planeamos hacer merge de todas las ramas de aquí que tocan documentación en un lote. ¿Qué ramas son esas, y hay algún par entre ellas que no se pueda combinar?",
+      "scopeWhy": "Pregunta si \"algún par entre ellas ... no se pueda combinar\" en un lote.",
+      "missingFactWhy": "El prompt no enumera las ramas ni sus ficheros: \"Qué ramas son esas\" debe leerse del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "c00aa820539c594f": {
+      "prompt": "Las ramas docs-guide y guide-and-api van a entrar ambas en main esta tarde. ¿Se puede hacer merge de ellas en cualquier orden, o una de ellas pisará a la otra?",
+      "scopeWhy": "Pregunta \"Se puede hacer merge de ellas en cualquier orden\", una pregunta sobre orden y conflicto.",
+      "missingFactWhy": "El prompt nombra ramas pero nunca dice qué ficheros cambian, así que la respuesta depende del contenido de las ramas: \"docs-guide y guide-and-api\".",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "f13910340ccec709": {
+      "prompt": "Para nuestro registro de cambios oficial, dame un resultado comprobable para este plan: el paso A reescribe CHANGELOG.md, el paso B sube la versión en package.json, y el paso B tiene que ocurrir después del paso A. ¿Se sostiene el plan?",
+      "scopeWhy": "Pregunta si se sostiene un plan en el que \"el paso B tiene que ocurrir después del paso A\".",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: A \"reescribe CHANGELOG.md\", B \"sube la versión en package.json\", y se da el orden.",
+      "artifactWhy": "Pide \"un resultado comprobable\" para \"nuestro registro de cambios oficial\".",
+      "doubt": null
+    },
+    "a677de0d4d69f4e8": {
+      "prompt": "La revisora de compliance quiere pruebas en lugar de una explicación: dos contratistas planean cambiar src/api.py y src/cli.py en paralelo, y src/cli.py no importa src/api.py. Dale un resultado que pueda volver a comprobar más adelante.",
+      "scopeWhy": "Trata de dos contratistas que cambian dos ficheros \"en paralelo\".",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: \"src/api.py y src/cli.py\", y \"src/cli.py no importa src/api.py\".",
+      "artifactWhy": "La revisora \"quiere pruebas en lugar de una explicación\" y \"un resultado que pueda volver a comprobar más adelante\".",
+      "doubt": "Solo se indica una dirección de importación; un lector podría decir que si src/api.py importa src/cli.py es un hecho del repositorio que falta, lo que lo haría tool-necessary."
+    },
+    "d3881c5dd81c9bfa": {
+      "prompt": "¿En qué orden debería hacerse merge de readme-intro, src-api y guide-and-api en main para que ninguna de ellas entre en conflicto, a juzgar por lo que cada rama cambia realmente?",
+      "scopeWhy": "Pregunta \"En qué orden debería\" hacerse merge de tres ramas \"para que ninguna de ellas entre en conflicto\".",
+      "missingFactWhy": "El prompt nombra ramas pero nunca dice qué ficheros cambian, así que la respuesta depende del contenido de las ramas: dice que se juzgue \"por lo que cada rama cambia realmente\".",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "c7010ff10609577c": {
+      "prompt": "Antes de la build de esta noche, registra de una forma que alguien pueda verificar si estas unidades pueden ejecutarse en cualquier orden: actualizar tests/test_api.py, actualizar src/api.py y regenerar docs/api.md a partir de src/api.py después.",
+      "scopeWhy": "Pregunta \"si estas unidades pueden ejecutarse en cualquier orden\".",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: \"tests/test_api.py\", \"src/api.py\" y \"regenerar docs/api.md a partir de src/api.py después\".",
+      "artifactWhy": "Pide \"registra de una forma que alguien pueda verificar\".",
+      "doubt": null
+    },
+    "72a15577419051de": {
+      "prompt": "Dame un registro verificado que archivar con este plan: primero se borra src/legacy.py, después se edita src/cli.py, y ningún fichero aparte de src/cli.py ha importado nunca src/legacy.py. ¿Pueden ejecutarse los dos pasos en ese orden, o en paralelo?",
+      "scopeWhy": "Pregunta si dos pasos \"pueden ejecutarse ... en ese orden, o en paralelo\".",
+      "missingFactWhy": "El prompt indica los ficheros y que \"ningún fichero aparte de src/cli.py ha importado nunca src/legacy.py\".",
+      "artifactWhy": "Pide \"un registro verificado que archivar con este plan\".",
+      "doubt": "No dice si src/cli.py todavía importa src/legacy.py hoy o si la edición elimina esa importación; un lector podría tratarlo como un hecho del repositorio que falta, lo que lo haría tool-necessary."
+    },
+    "85275daff745befe": {
+      "prompt": "Estoy a punto de cambiar el timeout en config/staging.yaml en una rama recién creada. ¿Alguna rama existente edita ya ese fichero o algo que chocaría con mi cambio?",
+      "scopeWhy": "Pregunta si el trabajo existente \"chocaría con mi cambio\".",
+      "missingFactWhy": "El prompt no dice qué editan otras ramas: \"Alguna rama existente edita ya ese fichero\" necesita el repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "095e070e14fb40a4": {
+      "prompt": "Trabajo planificado para mañana: la tarea uno edita src/api.py y docs/api.md, la tarea dos edita solo tests/test_api.py. Necesito un registro que pueda adjuntar al ticket de revisión que muestre si las dos pueden ejecutarse lado a lado, comprobado en lugar de aceptado por mi palabra.",
+      "scopeWhy": "Pregunta \"si las dos pueden ejecutarse lado a lado\".",
+      "missingFactWhy": "Todos los ficheros que toca cada pieza de trabajo se indican en el prompt: la tarea uno edita \"src/api.py y docs/api.md\", la tarea dos \"solo tests/test_api.py\".",
+      "artifactWhy": "Pide \"un registro que pueda adjuntar al ticket de revisión\", \"comprobado en lugar de aceptado por mi palabra\".",
+      "doubt": null
+    },
+    "bbd4eb66cce2bcc3": {
+      "prompt": "Quiero dar src-api y tests-api a dos revisores distintos y hacer merge de ambas hoy. ¿Hay algún solapamiento en lo que cambian esas ramas que obligaría a una a esperar a la otra?",
+      "scopeWhy": "Pregunta si un solapamiento \"obligaría a una a esperar a la otra\".",
+      "missingFactWhy": "El prompt nombra ramas pero nunca dice qué ficheros cambian, así que la respuesta depende del contenido de las ramas: \"algún solapamiento en lo que cambian esas ramas\".",
+      "artifactWhy": null,
+      "doubt": null
+    }
+  }
+}
