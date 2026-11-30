@@ -1,0 +1,1533 @@
+{
+  "schema": "agent-braid-host-scan-baseline/v1",
+  "commit": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
+  "dirty": false,
+  "python": "3.12.13",
+  "scan": {
+    "directories": [
+      "agent_braid",
+      "scripts"
+    ],
+    "hostValues": [
+      "claude",
+      "claude-code",
+      "codex",
+      "opencode"
+    ],
+    "collections": 63,
+    "files": 34,
+    "siteCollections": 34,
+    "exceptionCollections": 29,
+    "unclassified": 0
+  },
+  "sites": [
+    {
+      "path": "agent_braid/harness_components.py",
+      "line": 79,
+      "kind": "tuple",
+      "context": "HOSTS",
+      "values": [
+        "claude",
+        "codex",
+        "opencode"
+      ],
+      "site": 22,
+      "capability": "harness-inventory",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/harness_components.py",
+      "line": 80,
+      "kind": "tuple",
+      "context": "GATED_HOSTS",
+      "values": [
+        "claude",
+        "codex"
+      ],
+      "site": 22,
+      "capability": "harness-gated",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/harness_components.py",
+      "line": 95,
+      "kind": "dict",
+      "context": "HOST_SUPPORT",
+      "values": [
+        "claude",
+        "codex",
+        "opencode"
+      ],
+      "site": 23,
+      "capability": "harness-inventory",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/harness_hooks.py",
+      "line": 70,
+      "kind": "dict",
+      "context": "_MODELED",
+      "values": [
+        "claude",
+        "codex"
+      ],
+      "site": 24,
+      "capability": "harness-gated",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/harness_hosts.py",
+      "line": 36,
+      "kind": "tuple",
+      "context": "GATED_HOSTS",
+      "values": [
+        "claude",
+        "codex"
+      ],
+      "site": 21,
+      "capability": "harness-gated",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/lightning_config.py",
+      "line": 25,
+      "kind": "tuple",
+      "context": "HOSTS",
+      "values": [
+        "claude-code",
+        "opencode"
+      ],
+      "site": 16,
+      "capability": "lightning-run",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/lightning_export.py",
+      "line": 863,
+      "kind": "tuple",
+      "context": "load_terms_decision",
+      "values": [
+        "claude-code",
+        "opencode"
+      ],
+      "site": 18,
+      "capability": "lightning-run",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/lightning_hosts.py",
+      "line": 41,
+      "kind": "dict",
+      "context": "META_TOOLS",
+      "values": [
+        "claude-code",
+        "codex",
+        "opencode"
+      ],
+      "site": 20,
+      "capability": "lightning-tool-classes",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/lightning_hosts.py",
+      "line": 392,
+      "kind": "dict",
+      "context": "PARSERS",
+      "values": [
+        "claude-code",
+        "opencode",
+        "codex"
+      ],
+      "site": 20,
+      "capability": "lightning-tool-classes",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/lightning_runner.py",
+      "line": 58,
+      "kind": "dict",
+      "context": "CREDENTIALS",
+      "values": [
+        "claude-code",
+        "opencode"
+      ],
+      "site": 19,
+      "capability": "lightning-run",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/lightning_runner.py",
+      "line": 350,
+      "kind": "dict",
+      "context": "_fake_binary",
+      "values": [
+        "claude-code",
+        "opencode"
+      ],
+      "site": 19,
+      "capability": "lightning-run",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/lightning_runner.py",
+      "line": 354,
+      "kind": "dict",
+      "context": "_host_binary:found",
+      "values": [
+        "claude-code",
+        "opencode"
+      ],
+      "site": 19,
+      "capability": "lightning-run",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/lightning_schema.py",
+      "line": 37,
+      "kind": "tuple",
+      "context": "HOSTS",
+      "values": [
+        "claude-code",
+        "opencode"
+      ],
+      "site": 17,
+      "capability": "lightning-run",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/plugin_cli.py",
+      "line": 36,
+      "kind": "tuple",
+      "context": "add_parser:choices",
+      "values": [
+        "codex",
+        "claude",
+        "opencode"
+      ],
+      "site": 2,
+      "capability": "plugin-assets",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/tooling_cli.py",
+      "line": 37,
+      "kind": "tuple",
+      "context": "add_parser:choices",
+      "values": [
+        "codex",
+        "claude",
+        "opencode"
+      ],
+      "site": 3,
+      "capability": "plugin-assets",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/tooling_evaluation.py",
+      "line": 35,
+      "kind": "tuple",
+      "context": "HOSTS",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 8,
+      "capability": "tooling-measurement",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/tooling_host_events.py",
+      "line": 16,
+      "kind": "tuple",
+      "context": "Host",
+      "values": [
+        "codex",
+        "claude"
+      ],
+      "site": 14,
+      "capability": "host-events",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_host_events.py",
+      "line": 183,
+      "kind": "tuple",
+      "context": "parse_host_events",
+      "values": [
+        "codex",
+        "claude"
+      ],
+      "site": 14,
+      "capability": "host-events",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_hosts.py",
+      "line": 33,
+      "kind": "set",
+      "context": "_SUPPORTED_HOSTS",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 7,
+      "capability": "tooling-measurement",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_human_audit.py",
+      "line": 29,
+      "kind": "tuple",
+      "context": "HOSTS",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 9,
+      "capability": "tooling-measurement",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/tooling_incremental_usage.py",
+      "line": 25,
+      "kind": "tuple",
+      "context": "Host",
+      "values": [
+        "claude",
+        "codex"
+      ],
+      "site": 15,
+      "capability": "host-events",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_incremental_usage.py",
+      "line": 182,
+      "kind": "tuple",
+      "context": "__init__",
+      "values": [
+        "claude",
+        "codex"
+      ],
+      "site": 15,
+      "capability": "host-events",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_install.py",
+      "line": 728,
+      "kind": "dict",
+      "context": "_PROFILES",
+      "values": [
+        "codex",
+        "claude",
+        "opencode"
+      ],
+      "site": 4,
+      "capability": "plugin-assets",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_install.py",
+      "line": 1276,
+      "kind": "list",
+      "context": "asset_provenance",
+      "values": [
+        "codex",
+        "claude",
+        "opencode"
+      ],
+      "site": 4,
+      "capability": "plugin-assets",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/tooling_interface_observer.py",
+      "line": 28,
+      "kind": "dict",
+      "context": "_ORIGINS",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 12,
+      "capability": "tooling-measurement",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_model_identity.py",
+      "line": 93,
+      "kind": "dict",
+      "context": "validate_identity:expected_provider",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 13,
+      "capability": "tooling-measurement",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_model_identity.py",
+      "line": 94,
+      "kind": "dict",
+      "context": "validate_identity:expected_auth",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 13,
+      "capability": "tooling-measurement",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_model_identity.py",
+      "line": 110,
+      "kind": "dict",
+      "context": "validate_identity:approved_domains",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 13,
+      "capability": "tooling-measurement",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_subscription.py",
+      "line": 23,
+      "kind": "dict",
+      "context": "_AUTH",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 11,
+      "capability": "tooling-measurement",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/tooling_subscription_estimate.py",
+      "line": 28,
+      "kind": "set",
+      "context": "_HOSTS",
+      "values": [
+        "codex",
+        "claude-code"
+      ],
+      "site": 10,
+      "capability": "tooling-measurement",
+      "ordered": false
+    },
+    {
+      "path": "agent_braid/view_cli.py",
+      "line": 49,
+      "kind": "tuple",
+      "context": "HOSTS",
+      "values": [
+        "claude",
+        "codex"
+      ],
+      "site": 25,
+      "capability": "viewer-hosts",
+      "ordered": true
+    },
+    {
+      "path": "agent_braid/view_loom.py",
+      "line": 53,
+      "kind": "tuple",
+      "context": "HOSTS",
+      "values": [
+        "claude",
+        "codex"
+      ],
+      "site": 26,
+      "capability": "viewer-hosts",
+      "ordered": true
+    },
+    {
+      "path": "scripts/build_native_plugin.py",
+      "line": 433,
+      "kind": "list",
+      "context": "assemble",
+      "values": [
+        "codex",
+        "claude",
+        "opencode"
+      ],
+      "site": 5,
+      "capability": "plugin-assets",
+      "ordered": true
+    },
+    {
+      "path": "scripts/reproduce_native_plugin.py",
+      "line": 155,
+      "kind": "list",
+      "context": "run",
+      "values": [
+        "codex",
+        "claude",
+        "opencode"
+      ],
+      "site": 6,
+      "capability": "plugin-assets",
+      "ordered": true
+    }
+  ],
+  "exceptions": {
+    "scripts/spec069_native_runs.py": {
+      "reason": "SPEC-069 and SPEC-072 measurement driver: host-keyed tables and REQUIRED_HOSTS tied to recorded held-out evidence; SPEC-088 migrates what it touches.",
+      "collections": [
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 64,
+          "kind": "tuple",
+          "context": "HOSTS",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 79,
+          "kind": "dict",
+          "context": "host_binary",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 80,
+          "kind": "dict",
+          "context": "host_binary:configured",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 81,
+          "kind": "dict",
+          "context": "host_binary:candidate",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 87,
+          "kind": "dict",
+          "context": "KEY_SPECS",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 101,
+          "kind": "dict",
+          "context": "KEY_ACCOUNT",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 106,
+          "kind": "dict",
+          "context": "AUTH_SUBDIR",
+          "values": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 107,
+          "kind": "dict",
+          "context": "AUTH_FILE",
+          "values": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 108,
+          "kind": "dict",
+          "context": "AUTH_ENV",
+          "values": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 109,
+          "kind": "dict",
+          "context": "LOGIN_COMMAND",
+          "values": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 110,
+          "kind": "dict",
+          "context": "LOGIN_HINT",
+          "values": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 1000,
+          "kind": "dict",
+          "context": "run_host:result",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 1105,
+          "kind": "tuple",
+          "context": "parse_args:choices",
+          "values": [
+            "claude-code",
+            "codex"
+          ]
+        },
+        {
+          "path": "scripts/spec069_native_runs.py",
+          "line": 1106,
+          "kind": "tuple",
+          "context": "parse_args:choices",
+          "values": [
+            "claude-code",
+            "codex"
+          ]
+        }
+      ]
+    },
+    "scripts/spec069_scoring.py": {
+      "reason": "SPEC-069 and SPEC-072 measurement driver: host-keyed tables and REQUIRED_HOSTS tied to recorded held-out evidence; SPEC-088 migrates what it touches.",
+      "collections": [
+        {
+          "path": "scripts/spec069_scoring.py",
+          "line": 31,
+          "kind": "tuple",
+          "context": "REQUIRED_HOSTS",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        }
+      ]
+    },
+    "scripts/spec069_capture_t005_evidence.py": {
+      "reason": "SPEC-069 and SPEC-072 measurement driver: host-keyed tables and REQUIRED_HOSTS tied to recorded held-out evidence; SPEC-088 migrates what it touches.",
+      "collections": [
+        {
+          "path": "scripts/spec069_capture_t005_evidence.py",
+          "line": 69,
+          "kind": "tuple",
+          "context": "NATIVE_HOSTS",
+          "values": [
+            "claude-code",
+            "codex",
+            "opencode"
+          ]
+        }
+      ]
+    },
+    "scripts/spec069_host_probe.py": {
+      "reason": "SPEC-069 and SPEC-072 measurement driver: host-keyed tables and REQUIRED_HOSTS tied to recorded held-out evidence; SPEC-088 migrates what it touches.",
+      "collections": [
+        {
+          "path": "scripts/spec069_host_probe.py",
+          "line": 214,
+          "kind": "dict",
+          "context": "host_tool_matches",
+          "values": [
+            "claude-code",
+            "opencode",
+            "codex"
+          ]
+        },
+        {
+          "path": "scripts/spec069_host_probe.py",
+          "line": 280,
+          "kind": "tuple",
+          "context": "probe_host",
+          "values": [
+            "claude-code",
+            "opencode"
+          ]
+        }
+      ]
+    },
+    "scripts/run_m45_skills_acceptance.py": {
+      "reason": "Closed M4.5 acceptance checklist producer bound to recorded receipts.",
+      "collections": [
+        {
+          "path": "scripts/run_m45_skills_acceptance.py",
+          "line": 86,
+          "kind": "list",
+          "context": "native_capture_plan",
+          "values": [
+            "codex",
+            "claude-code"
+          ]
+        },
+        {
+          "path": "scripts/run_m45_skills_acceptance.py",
+          "line": 105,
+          "kind": "tuple",
+          "context": "native_capture_plan",
+          "values": [
+            "codex",
+            "claude-code"
+          ]
+        }
+      ]
+    },
+    "scripts/spec066_t030_receipt.py": {
+      "reason": "Receipt field names (claudeCode, codex, opencode), not a host collection.",
+      "collections": [
+        {
+          "path": "scripts/spec066_t030_receipt.py",
+          "line": 211,
+          "kind": "dict",
+          "context": "plugin_versions",
+          "values": [
+            "codex",
+            "opencode"
+          ]
+        }
+      ]
+    },
+    "scripts/spec_kit.py": {
+      "reason": "Spec Kit agent integrations (codex, claude assistants of the Spec Kit tooling), not Agent Braid hosts.",
+      "collections": [
+        {
+          "path": "scripts/spec_kit.py",
+          "line": 17,
+          "kind": "dict",
+          "context": "AGENTS",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        },
+        {
+          "path": "scripts/spec_kit.py",
+          "line": 82,
+          "kind": "dict",
+          "context": "render:base",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        },
+        {
+          "path": "scripts/spec_kit.py",
+          "line": 114,
+          "kind": "list",
+          "context": "generate:installed",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        }
+      ]
+    },
+    "scripts/test_spec_kit_integration.py": {
+      "reason": "Spec Kit agent integrations (codex, claude assistants of the Spec Kit tooling), not Agent Braid hosts.",
+      "collections": [
+        {
+          "path": "scripts/test_spec_kit_integration.py",
+          "line": 21,
+          "kind": "list",
+          "context": "test_solo_and_dual_regeneration",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        },
+        {
+          "path": "scripts/test_spec_kit_integration.py",
+          "line": 22,
+          "kind": "list",
+          "context": "test_solo_and_dual_regeneration",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        }
+      ]
+    },
+    "scripts/validate_spec_kit.py": {
+      "reason": "Spec Kit agent integrations (codex, claude assistants of the Spec Kit tooling), not Agent Braid hosts.",
+      "collections": [
+        {
+          "path": "scripts/validate_spec_kit.py",
+          "line": 553,
+          "kind": "set",
+          "context": "check",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        },
+        {
+          "path": "scripts/validate_spec_kit.py",
+          "line": 554,
+          "kind": "set",
+          "context": "check",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        }
+      ]
+    },
+    "scripts/validate_m0_closure.py": {
+      "reason": "Spec Kit agent integrations (codex, claude assistants of the Spec Kit tooling), not Agent Braid hosts.",
+      "collections": [
+        {
+          "path": "scripts/validate_m0_closure.py",
+          "line": 22,
+          "kind": "dict",
+          "context": "REPORTS",
+          "values": [
+            "codex",
+            "claude"
+          ]
+        }
+      ]
+    }
+  },
+  "capabilities": {
+    "plugin-assets": {
+      "members": [
+        "codex",
+        "claude-code",
+        "opencode"
+      ],
+      "storedSpelling": [
+        "codex",
+        "claude",
+        "opencode"
+      ],
+      "orderObservedAt": [
+        "agent_braid/plugin_cli.py:36",
+        "agent_braid/tooling_cli.py:37",
+        "agent_braid/tooling_install.py:1276",
+        "scripts/build_native_plugin.py:433",
+        "scripts/reproduce_native_plugin.py:155"
+      ],
+      "sites": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "tooling-measurement": {
+      "members": [
+        "codex",
+        "claude-code"
+      ],
+      "storedSpelling": [
+        "codex",
+        "claude-code"
+      ],
+      "orderObservedAt": [
+        "agent_braid/tooling_evaluation.py:35",
+        "agent_braid/tooling_human_audit.py:29"
+      ],
+      "sites": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "host-events": {
+      "members": [
+        "codex",
+        "claude-code"
+      ],
+      "storedSpelling": [
+        "codex",
+        "claude"
+      ],
+      "orderObservedAt": [],
+      "sites": [
+        14,
+        15
+      ]
+    },
+    "lightning-run": {
+      "members": [
+        "claude-code",
+        "opencode"
+      ],
+      "storedSpelling": [
+        "claude-code",
+        "opencode"
+      ],
+      "orderObservedAt": [
+        "agent_braid/lightning_config.py:25",
+        "agent_braid/lightning_schema.py:37"
+      ],
+      "sites": [
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "lightning-tool-classes": {
+      "members": [
+        "claude-code",
+        "codex",
+        "opencode"
+      ],
+      "storedSpelling": [
+        "claude-code",
+        "codex",
+        "opencode"
+      ],
+      "orderObservedAt": [],
+      "sites": [
+        20
+      ]
+    },
+    "harness-gated": {
+      "members": [
+        "claude-code",
+        "codex"
+      ],
+      "storedSpelling": [
+        "claude",
+        "codex"
+      ],
+      "orderObservedAt": [
+        "agent_braid/harness_components.py:80",
+        "agent_braid/harness_hosts.py:36"
+      ],
+      "sites": [
+        21,
+        22,
+        24
+      ]
+    },
+    "harness-inventory": {
+      "members": [
+        "claude-code",
+        "codex",
+        "opencode"
+      ],
+      "storedSpelling": [
+        "claude",
+        "codex",
+        "opencode"
+      ],
+      "orderObservedAt": [
+        "agent_braid/harness_components.py:79",
+        "agent_braid/harness_components.py:95"
+      ],
+      "sites": [
+        22,
+        23
+      ]
+    },
+    "viewer-hosts": {
+      "members": [
+        "claude-code",
+        "codex"
+      ],
+      "storedSpelling": [
+        "claude",
+        "codex"
+      ],
+      "orderObservedAt": [
+        "agent_braid/view_cli.py:49",
+        "agent_braid/view_loom.py:53"
+      ],
+      "sites": [
+        25,
+        26
+      ]
+    }
+  },
+  "surfaces": {
+    "plugin-assets": {
+      "capabilities": [
+        "plugin-assets"
+      ],
+      "storedSpelling": {
+        "codex": "codex",
+        "claude-code": "claude",
+        "opencode": "opencode"
+      }
+    },
+    "tooling": {
+      "capabilities": [
+        "tooling-measurement"
+      ],
+      "storedSpelling": {
+        "codex": "codex",
+        "claude-code": "claude-code"
+      }
+    },
+    "host-events": {
+      "capabilities": [
+        "host-events"
+      ],
+      "storedSpelling": {
+        "codex": "codex",
+        "claude-code": "claude"
+      }
+    },
+    "lightning": {
+      "capabilities": [
+        "lightning-run",
+        "lightning-tool-classes"
+      ],
+      "storedSpelling": {
+        "claude-code": "claude-code",
+        "opencode": "opencode",
+        "codex": "codex"
+      }
+    },
+    "harness": {
+      "capabilities": [
+        "harness-gated",
+        "harness-inventory"
+      ],
+      "storedSpelling": {
+        "claude-code": "claude",
+        "codex": "codex",
+        "opencode": "opencode"
+      }
+    },
+    "viewer": {
+      "capabilities": [
+        "viewer-hosts"
+      ],
+      "storedSpelling": {
+        "claude-code": "claude",
+        "codex": "codex"
+      }
+    }
+  },
+  "hostsJson": {
+    "path": "integrations/agent-braid/hosts.json",
+    "sha256": "6dba9d2fd6dc72775e321d7e71ef768e47259300b1b963df5fedda5ab84d105f",
+    "hosts": [
+      "codex",
+      "claude",
+      "opencode"
+    ]
+  },
+  "fixtures": [
+    {
+      "id": "plugin-legacy-codex",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "plugin",
+        "legacy",
+        "--host",
+        "codex",
+        "--home",
+        "$ROOT/home",
+        "--destination",
+        "$ROOT/legacy-codex"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "75b041844451e6aaf4c3a534480c1c74d0db08c9d924a3deb5aa5dc858f8c68c",
+      "stdout": "{\n  \"receipts\": [],\n  \"truncated\": false\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "plugin-legacy-claude",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "plugin",
+        "legacy",
+        "--host",
+        "claude",
+        "--home",
+        "$ROOT/home",
+        "--destination",
+        "$ROOT/legacy-claude"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "75b041844451e6aaf4c3a534480c1c74d0db08c9d924a3deb5aa5dc858f8c68c",
+      "stdout": "{\n  \"receipts\": [],\n  \"truncated\": false\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "plugin-legacy-opencode",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "plugin",
+        "legacy",
+        "--host",
+        "opencode",
+        "--home",
+        "$ROOT/home",
+        "--destination",
+        "$ROOT/legacy-opencode"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "75b041844451e6aaf4c3a534480c1c74d0db08c9d924a3deb5aa5dc858f8c68c",
+      "stdout": "{\n  \"receipts\": [],\n  \"truncated\": false\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "plugin-legacy-claude-code",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "plugin",
+        "legacy",
+        "--host",
+        "claude-code",
+        "--home",
+        "$ROOT/home",
+        "--destination",
+        "$ROOT/legacy-claude"
+      ],
+      "exit": 2,
+      "argparseText": true,
+      "aliasOf": "plugin-legacy-claude",
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "fd60f1f7e8b8f71a7d37744372c940594b636bbeb1368a3bf1a3a192e99fd8d4",
+      "stderr": "usage: agent-braid plugin legacy [-h] [--home HOME] [--plugin-root PLUGIN_ROOT] --host\n                                 {codex,claude,opencode} [--receipt RECEIPT]\n                                 [--destination DESTINATION] [--apply]\n                                 [--preview-digest PREVIEW_DIGEST] [--source-checkout-assets]\nagent-braid plugin legacy: error: argument --host: invalid choice: 'claude-code' (choose from codex, claude, opencode)\n"
+    },
+    {
+      "id": "plugin-legacy-bogus",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "plugin",
+        "legacy",
+        "--host",
+        "bogus",
+        "--home",
+        "$ROOT/home",
+        "--destination",
+        "$ROOT/legacy-bogus"
+      ],
+      "exit": 2,
+      "argparseText": true,
+      "aliasOf": null,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "9d7bc7c78425fe6f5b6d83dc395c04f5c1bce7564264a2cbead3dcbad06be9af",
+      "stderr": "usage: agent-braid plugin legacy [-h] [--home HOME] [--plugin-root PLUGIN_ROOT] --host\n                                 {codex,claude,opencode} [--receipt RECEIPT]\n                                 [--destination DESTINATION] [--apply]\n                                 [--preview-digest PREVIEW_DIGEST] [--source-checkout-assets]\nagent-braid plugin legacy: error: argument --host: invalid choice: 'bogus' (choose from codex, claude, opencode)\n"
+    },
+    {
+      "id": "plugin-legacy-help",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "plugin",
+        "legacy",
+        "--help"
+      ],
+      "exit": 0,
+      "argparseText": true,
+      "aliasOf": null,
+      "stdoutSha256": "7163cee29bfd7b0188324d2291e790659e91a4b1763a252140d489cd14933ff9",
+      "stdout": "usage: agent-braid plugin legacy [-h] [--home HOME] [--plugin-root PLUGIN_ROOT] --host\n                                 {codex,claude,opencode} [--receipt RECEIPT]\n                                 [--destination DESTINATION] [--apply]\n                                 [--preview-digest PREVIEW_DIGEST] [--source-checkout-assets]\n\noptions:\n  -h, --help            show this help message and exit\n  --home HOME           explicit private Agent Braid state root\n  --plugin-root PLUGIN_ROOT\n                        installed plugin root, supplied by its launcher\n  --host {codex,claude,opencode}\n  --receipt RECEIPT\n  --destination DESTINATION\n                        explicit alternate legacy host root\n  --apply\n  --preview-digest PREVIEW_DIGEST\n  --source-checkout-assets\n                        explicit development-only legacy asset lookup\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "tooling-configure-codex",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "tooling",
+        "configure",
+        "--host",
+        "codex",
+        "--scope",
+        "project",
+        "--source-root",
+        "$ROOT/src",
+        "--result-root",
+        "$ROOT/res",
+        "--executable",
+        "$ROOT/bin/python",
+        "--destination",
+        "$ROOT/dest-codex"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "d4d7b6d2ca49b3737acdd8919f7f44767bca2e2103921375cba563dff8726937",
+      "stdout": "{\n  \"bundleSha256\": null,\n  \"bundleVersion\": null,\n  \"changes\": [\n    {\n      \"afterSha256\": \"1ff4581e5d9866737706ac6866e6254781e506685283a4e7247ddba56dfaea41\",\n      \"beforeSha256\": null,\n      \"effect\": \"create\",\n      \"path\": \"$ROOT/dest-codex/config.toml\"\n    },\n    {\n      \"afterSha256\": \"f1c21c0966d8fc26d3eb5e7db74fe7f30e5a37fd3fbc953f378b491828b46c1a\",\n      \"beforeSha256\": null,\n      \"effect\": \"create\",\n      \"path\": \"$ROOT/dest-codex/receipts/agent-braid.json\"\n    }\n  ],\n  \"configPath\": \"$ROOT/dest-codex/config.toml\",\n  \"enabledTools\": [\n    \"analyze-work\",\n    \"analyze\",\n    \"prepare\"\n  ],\n  \"host\": \"codex\",\n  \"operation\": \"configure\",\n  \"previewDigest\": \"2826b53ce6789f7893f104c959b972f5a8ee3486cf2eb4a098112505046fa3c8\",\n  \"receipt\": \"$ROOT/dest-codex/receipts/agent-braid.json\",\n  \"residuals\": [],\n  \"runtimeEnabled\": false,\n  \"scope\": \"project\",\n  \"server\": {\n    \"args\": [\n      \"-m\",\n      \"agent_braid\",\n      \"tooling\",\n      \"serve\",\n      \"--source-root\",\n      \"$ROOT/src\",\n      \"--result-root\",\n      \"$ROOT/res\"\n    ],\n    \"command\": \"$ROOT/bin/python\"\n  },\n  \"serverName\": \"agent-braid\",\n  \"skillsPath\": \"$ROOT/dest-codex/skills\",\n  \"status\": \"preview\",\n  \"telemetry\": {\n    \"automaticUpload\": false,\n    \"mode\": \"off\",\n    \"purgeOnUninstall\": false,\n    \"retentionDays\": 30\n  }\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "tooling-configure-claude",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "tooling",
+        "configure",
+        "--host",
+        "claude",
+        "--scope",
+        "project",
+        "--source-root",
+        "$ROOT/src",
+        "--result-root",
+        "$ROOT/res",
+        "--executable",
+        "$ROOT/bin/python",
+        "--destination",
+        "$ROOT/dest-claude"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "e646c156cb4261c3f42dc1d0d883b117a399f0d1d20420cb0d99d3502522385d",
+      "stdout": "{\n  \"bundleSha256\": null,\n  \"bundleVersion\": null,\n  \"changes\": [\n    {\n      \"afterSha256\": \"424a33f889990aaf99a34d473f42d08d66743f5eca5324e00783265553e4b01f\",\n      \"beforeSha256\": null,\n      \"effect\": \"create\",\n      \"path\": \"$ROOT/dest-claude/config.json\"\n    },\n    {\n      \"afterSha256\": \"b9f836582bfe4552ca48d3ee3cb73e9d0aae31f17a25299315b460c322cb41e2\",\n      \"beforeSha256\": null,\n      \"effect\": \"create\",\n      \"path\": \"$ROOT/dest-claude/receipts/agent-braid.json\"\n    }\n  ],\n  \"configPath\": \"$ROOT/dest-claude/config.json\",\n  \"enabledTools\": [\n    \"analyze-work\",\n    \"analyze\",\n    \"prepare\"\n  ],\n  \"host\": \"claude\",\n  \"operation\": \"configure\",\n  \"previewDigest\": \"9a349d2ecca8d1b77c4b1bc3d0125840e94ad52a8f0197aa279884a9f53be2ba\",\n  \"receipt\": \"$ROOT/dest-claude/receipts/agent-braid.json\",\n  \"residuals\": [],\n  \"runtimeEnabled\": false,\n  \"scope\": \"project\",\n  \"server\": {\n    \"args\": [\n      \"-m\",\n      \"agent_braid\",\n      \"tooling\",\n      \"serve\",\n      \"--source-root\",\n      \"$ROOT/src\",\n      \"--result-root\",\n      \"$ROOT/res\"\n    ],\n    \"command\": \"$ROOT/bin/python\"\n  },\n  \"serverName\": \"agent-braid\",\n  \"skillsPath\": \"$ROOT/dest-claude/skills\",\n  \"status\": \"preview\",\n  \"telemetry\": {\n    \"automaticUpload\": false,\n    \"mode\": \"off\",\n    \"purgeOnUninstall\": false,\n    \"retentionDays\": 30\n  }\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "tooling-configure-opencode",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "tooling",
+        "configure",
+        "--host",
+        "opencode",
+        "--scope",
+        "project",
+        "--source-root",
+        "$ROOT/src",
+        "--result-root",
+        "$ROOT/res",
+        "--executable",
+        "$ROOT/bin/python",
+        "--destination",
+        "$ROOT/dest-opencode"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "83af04db4efd73922a0cb3f42f1f7f0d7dada6f8198a377a5dc3432a6edfab0e",
+      "stdout": "{\n  \"bundleSha256\": null,\n  \"bundleVersion\": null,\n  \"changes\": [\n    {\n      \"afterSha256\": \"9498480e992f51bf6382982309d15a89484c2b01c108cec7b1b3955df170c1ff\",\n      \"beforeSha256\": null,\n      \"effect\": \"create\",\n      \"path\": \"$ROOT/dest-opencode/opencode.json\"\n    },\n    {\n      \"afterSha256\": \"3f19804b69a10f0d3a456c754260f013cdbc629a3082697d7730be823670a1b4\",\n      \"beforeSha256\": null,\n      \"effect\": \"create\",\n      \"path\": \"$ROOT/dest-opencode/receipts/agent-braid.json\"\n    }\n  ],\n  \"configPath\": \"$ROOT/dest-opencode/opencode.json\",\n  \"enabledTools\": [\n    \"analyze-work\",\n    \"analyze\",\n    \"prepare\"\n  ],\n  \"host\": \"opencode\",\n  \"operation\": \"configure\",\n  \"previewDigest\": \"48a67d3e0a78b7620eb9f26c743b6b0a6ae63f98f00374e5ebe43311f3367cab\",\n  \"receipt\": \"$ROOT/dest-opencode/receipts/agent-braid.json\",\n  \"residuals\": [],\n  \"runtimeEnabled\": false,\n  \"scope\": \"project\",\n  \"server\": {\n    \"args\": [\n      \"-m\",\n      \"agent_braid\",\n      \"tooling\",\n      \"serve\",\n      \"--source-root\",\n      \"$ROOT/src\",\n      \"--result-root\",\n      \"$ROOT/res\"\n    ],\n    \"command\": \"$ROOT/bin/python\"\n  },\n  \"serverName\": \"agent-braid\",\n  \"skillsPath\": \"$ROOT/dest-opencode/skills\",\n  \"status\": \"preview\",\n  \"telemetry\": {\n    \"automaticUpload\": false,\n    \"mode\": \"off\",\n    \"purgeOnUninstall\": false,\n    \"retentionDays\": 30\n  }\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "tooling-configure-claude-code",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "tooling",
+        "configure",
+        "--host",
+        "claude-code",
+        "--scope",
+        "project",
+        "--source-root",
+        "$ROOT/src",
+        "--result-root",
+        "$ROOT/res",
+        "--executable",
+        "$ROOT/bin/python",
+        "--destination",
+        "$ROOT/dest-claude"
+      ],
+      "exit": 2,
+      "argparseText": true,
+      "aliasOf": "tooling-configure-claude",
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "e3f8b22369c1426a8911379585f84aabf08595fa5d73a1b5ee33cdd34d6d7ff0",
+      "stderr": "usage: agent-braid tooling configure [-h] --host {codex,claude,opencode} --scope {user,project}\n                                     --source-root SOURCE_ROOT --result-root RESULT_ROOT\n                                     [--name NAME] [--grant-store GRANT_STORE] [--enable-runtime]\n                                     [--telemetry {off,local}] [--executable EXECUTABLE]\n                                     [--destination DESTINATION] [--receipt RECEIPT]\n                                     [--source-checkout-assets] [--apply]\n                                     [--preview-digest PREVIEW_DIGEST]\nagent-braid tooling configure: error: argument --host: invalid choice: 'claude-code' (choose from codex, claude, opencode)\n"
+    },
+    {
+      "id": "tooling-configure-bogus",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "tooling",
+        "configure",
+        "--host",
+        "bogus",
+        "--scope",
+        "project",
+        "--source-root",
+        "$ROOT/src",
+        "--result-root",
+        "$ROOT/res",
+        "--executable",
+        "$ROOT/bin/python",
+        "--destination",
+        "$ROOT/dest-bogus"
+      ],
+      "exit": 2,
+      "argparseText": true,
+      "aliasOf": null,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "f503e2e1a3a36ac68f3d3c3ecc6b8d977e1cca056186afa1f46609eec8ffdb5d",
+      "stderr": "usage: agent-braid tooling configure [-h] --host {codex,claude,opencode} --scope {user,project}\n                                     --source-root SOURCE_ROOT --result-root RESULT_ROOT\n                                     [--name NAME] [--grant-store GRANT_STORE] [--enable-runtime]\n                                     [--telemetry {off,local}] [--executable EXECUTABLE]\n                                     [--destination DESTINATION] [--receipt RECEIPT]\n                                     [--source-checkout-assets] [--apply]\n                                     [--preview-digest PREVIEW_DIGEST]\nagent-braid tooling configure: error: argument --host: invalid choice: 'bogus' (choose from codex, claude, opencode)\n"
+    },
+    {
+      "id": "tooling-configure-help",
+      "surface": "plugin-assets",
+      "command": [
+        "agent-braid",
+        "tooling",
+        "configure",
+        "--help"
+      ],
+      "exit": 0,
+      "argparseText": true,
+      "aliasOf": null,
+      "stdoutSha256": "31d09384d30cec526b9b6210cce01c9e673a2c7f71211f84aacc96a7db94e11e",
+      "stdout": "usage: agent-braid tooling configure [-h] --host {codex,claude,opencode} --scope {user,project}\n                                     --source-root SOURCE_ROOT --result-root RESULT_ROOT\n                                     [--name NAME] [--grant-store GRANT_STORE] [--enable-runtime]\n                                     [--telemetry {off,local}] [--executable EXECUTABLE]\n                                     [--destination DESTINATION] [--receipt RECEIPT]\n                                     [--source-checkout-assets] [--apply]\n                                     [--preview-digest PREVIEW_DIGEST]\n\noptions:\n  -h, --help            show this help message and exit\n  --host {codex,claude,opencode}\n  --scope {user,project}\n  --source-root SOURCE_ROOT\n  --result-root RESULT_ROOT\n  --name NAME\n  --grant-store GRANT_STORE\n  --enable-runtime\n  --telemetry {off,local}\n                        explicit server-local telemetry; default off\n  --executable EXECUTABLE\n  --destination DESTINATION\n                        explicit alternate config/skills/receipt root\n  --receipt RECEIPT\n  --source-checkout-assets\n                        explicit source-development assets instead of installed resources\n  --apply\n  --preview-digest PREVIEW_DIGEST\n                        exact digest from the selected preview; required for apply\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "view-env-claude",
+      "surface": "viewer",
+      "command": [
+        "agent-braid",
+        "view",
+        "env",
+        "--host",
+        "claude",
+        "--port",
+        "8765",
+        "--runtime-dir",
+        "$ROOT/view"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "cb2964f2a7afe241bdf3a5343e40303e072b9d34fad982612d6d37e9eb81f875",
+      "stdout": "# Agent Braid activity viewer: observational Claude Code hooks.\n# This command writes nothing. Merge the \"hooks\" object below into your user-level Claude Code\n# settings (~/.claude/settings.json) yourself; never into repository settings.\n# The viewer only observes: it answers every hook with an empty body and never takes part in a decision.\n# Use it only while the viewer is running: with it stopped, another process on that port would receive\n# the payloads. Start `agent-braid view serve` first and pass its port with --port.\n# Hooks send full payloads to the loopback port; the viewer then drops every field it does not need.\n# Each hook reads the token from its owner-only file at every call: $ROOT/view/view-ingest-token\n# The token is never printed, never stored in settings and needs no environment variable, so hooks\n# also work in the desktop app and IDE launches. A previous `export AGENT_BRAID_VIEW_TOKEN=...` line in\n# your shell profile is no longer used and can be removed.\n{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"$PYTHON -I -c 'import sys,urllib.request as u;t=open(sys.argv[1]).read().strip();u.build_opener(u.ProxyHandler({})).open(u.Request(sys.argv[2],sys.stdin.buffer.read(),{\\\"Authorization\\\":\\\"Bearer \\\"+t,\\\"Content-Type\\\":\\\"application/json\\\"}),timeout=4).read()' $ROOT/view/view-ingest-token http://127.0.0.1:8765/hook/claude >/dev/null 2>&1 || true\",\n            \"timeout\": 5,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"$PYTHON -I -c 'import sys,urllib.request as u;t=open(sys.argv[1]).read().strip();u.build_opener(u.ProxyHandler({})).open(u.Request(sys.argv[2],sys.stdin.buffer.read(),{\\\"Authorization\\\":\\\"Bearer \\\"+t,\\\"Content-Type\\\":\\\"application/json\\\"}),timeout=4).read()' $ROOT/view/view-ingest-token http://127.0.0.1:8765/hook/claude >/dev/null 2>&1 || true\",\n            \"timeout\": 5,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"$PYTHON -I -c 'import sys,urllib.request as u;t=open(sys.argv[1]).read().strip();u.build_opener(u.ProxyHandler({})).open(u.Request(sys.argv[2],sys.stdin.buffer.read(),{\\\"Authorization\\\":\\\"Bearer \\\"+t,\\\"Content-Type\\\":\\\"application/json\\\"}),timeout=4).read()' $ROOT/view/view-ingest-token http://127.0.0.1:8765/hook/claude >/dev/null 2>&1 || true\",\n            \"timeout\": 5,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"SubagentStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"$PYTHON -I -c 'import sys,urllib.request as u;t=open(sys.argv[1]).read().strip();u.build_opener(u.ProxyHandler({})).open(u.Request(sys.argv[2],sys.stdin.buffer.read(),{\\\"Authorization\\\":\\\"Bearer \\\"+t,\\\"Content-Type\\\":\\\"application/json\\\"}),timeout=4).read()' $ROOT/view/view-ingest-token http://127.0.0.1:8765/hook/claude >/dev/null 2>&1 || true\",\n            \"timeout\": 5,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"SubagentStop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"$PYTHON -I -c 'import sys,urllib.request as u;t=open(sys.argv[1]).read().strip();u.build_opener(u.ProxyHandler({})).open(u.Request(sys.argv[2],sys.stdin.buffer.read(),{\\\"Authorization\\\":\\\"Bearer \\\"+t,\\\"Content-Type\\\":\\\"application/json\\\"}),timeout=4).read()' $ROOT/view/view-ingest-token http://127.0.0.1:8765/hook/claude >/dev/null 2>&1 || true\",\n            \"timeout\": 5,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "view-env-codex",
+      "surface": "viewer",
+      "command": [
+        "agent-braid",
+        "view",
+        "env",
+        "--host",
+        "codex",
+        "--port",
+        "8765",
+        "--runtime-dir",
+        "$ROOT/view"
+      ],
+      "exit": 2,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "2688744f0efc9c9aa12d9c0cdb1b6228b9ced5710e5326e38555f534e7e903b7",
+      "stderr": "view env: host codex is not available yet; live sessions for it are planned in VIS.1e\n"
+    },
+    {
+      "id": "view-env-claude-code",
+      "surface": "viewer",
+      "command": [
+        "agent-braid",
+        "view",
+        "env",
+        "--host",
+        "claude-code",
+        "--port",
+        "8765",
+        "--runtime-dir",
+        "$ROOT/view"
+      ],
+      "exit": 2,
+      "argparseText": true,
+      "aliasOf": "view-env-claude",
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "f215184ee9b70c8280a11bbb6905fa4c7b478840ca270201f066bd71add07c35",
+      "stderr": "usage: agent-braid view env [-h] --host {claude,codex} [--port PORT] [--runtime-dir DIR]\nagent-braid view env: error: argument --host: invalid choice: 'claude-code' (choose from claude, codex)\n"
+    },
+    {
+      "id": "view-env-opencode",
+      "surface": "viewer",
+      "command": [
+        "agent-braid",
+        "view",
+        "env",
+        "--host",
+        "opencode",
+        "--port",
+        "8765",
+        "--runtime-dir",
+        "$ROOT/view"
+      ],
+      "exit": 2,
+      "argparseText": true,
+      "aliasOf": null,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "5d105456ad0a8178c11636e221ab7bdbac61db677d875765544a16e8d92fa22c",
+      "stderr": "usage: agent-braid view env [-h] --host {claude,codex} [--port PORT] [--runtime-dir DIR]\nagent-braid view env: error: argument --host: invalid choice: 'opencode' (choose from claude, codex)\n"
+    },
+    {
+      "id": "view-env-bogus",
+      "surface": "viewer",
+      "command": [
+        "agent-braid",
+        "view",
+        "env",
+        "--host",
+        "bogus",
+        "--port",
+        "8765",
+        "--runtime-dir",
+        "$ROOT/view"
+      ],
+      "exit": 2,
+      "argparseText": true,
+      "aliasOf": null,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "",
+      "stderrSha256": "e1328104ee16694f48c62c99b25e19e499a714f6b017060a57c4860eefe33374",
+      "stderr": "usage: agent-braid view env [-h] --host {claude,codex} [--port PORT] [--runtime-dir DIR]\nagent-braid view env: error: argument --host: invalid choice: 'bogus' (choose from claude, codex)\n"
+    },
+    {
+      "id": "view-env-help",
+      "surface": "viewer",
+      "command": [
+        "agent-braid",
+        "view",
+        "env",
+        "--help"
+      ],
+      "exit": 0,
+      "argparseText": true,
+      "aliasOf": null,
+      "stdoutSha256": "66242953e1f1791fc9fda7b745f152df027ba42598e9fca1efc86a676397006d",
+      "stdout": "usage: agent-braid view env [-h] --host {claude,codex} [--port PORT] [--runtime-dir DIR]\n\noptions:\n  -h, --help            show this help message and exit\n  --host {claude,codex}\n  --port PORT           the port printed by `view serve` (default: a placeholder)\n  --runtime-dir DIR     as for `serve`\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "lightning-config-hosts",
+      "surface": "lightning",
+      "command": [
+        "python",
+        "-c",
+        "import json\nfrom agent_braid import lightning_config as c\nprint(json.dumps(c.defaults()['optimizer'], sort_keys=True))\nprint(json.dumps(c.defaults()['rollout']['hosts']))\nfor host in ('claude-code', 'claude', 'opencode', 'codex', 'bogus'):\n    value = c.defaults(); value['optimizer']['host'] = host\n    try:\n        c.validate(value); print(host, 'accepted')\n    except c.ConfigError as exc:\n        print(host, 'refused', exc.code, exc)\n"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "054311c87a73cf22b8613270e5eaddbb7af18148a7cdac6846e501f2b81e5df9",
+      "stdout": "{\"host\": \"claude-code\", \"route\": \"subscription\"}\n[\"claude-code\", \"opencode\"]\nclaude-code accepted\nclaude refused config-enum optimizer.host must be one of claude-code, opencode\nopencode accepted\ncodex refused config-enum optimizer.host must be one of claude-code, opencode\nbogus refused config-enum optimizer.host must be one of claude-code, opencode\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "host-events-hosts",
+      "surface": "host-events",
+      "command": [
+        "python",
+        "-c",
+        "from agent_braid import tooling_host_events as e\nfor host in ('codex', 'claude', 'claude-code', 'opencode', 'bogus'):\n    try:\n        e.parse_host_events(host, b'', version='1.0.0')\n        print(host, 'parsed')\n    except e.HostEventError as exc:\n        print(host, 'refused', exc)\n"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "b5a4c55da0ca7d911e04728e30c3866b7801d0c5f2961258a4b8d93d7e768f01",
+      "stdout": "codex refused empty stream\nclaude refused Claude Code before 2.1.286 is refused: --bare isolation is not comparable\nclaude-code refused unsupported host\nopencode refused unsupported host\nbogus refused unsupported host\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    },
+    {
+      "id": "module-host-tables",
+      "surface": "harness",
+      "command": [
+        "python",
+        "-c",
+        "import json\nfrom agent_braid import harness_components as c, harness_hosts as h, harness_hooks as k, view_cli as v, view_loom as l\nfrom agent_braid import tooling_evaluation as te, tooling_human_audit as ta, lightning_schema as ls\nprint(json.dumps({'harness_components.HOSTS': c.HOSTS, 'harness_components.GATED_HOSTS': c.GATED_HOSTS,\n    'harness_components.HOST_SUPPORT': c.HOST_SUPPORT, 'harness_hosts.GATED_HOSTS': h.GATED_HOSTS,\n    'harness_hooks._MODELED': sorted(k._MODELED), 'view_cli.HOSTS': v.HOSTS, 'view_loom.HOSTS': l.HOSTS,\n    'tooling_evaluation.HOSTS': te.HOSTS, 'tooling_human_audit.HOSTS': ta.HOSTS, 'lightning_schema.HOSTS': ls.HOSTS}))\n"
+      ],
+      "exit": 0,
+      "argparseText": false,
+      "aliasOf": null,
+      "stdoutSha256": "ef305aaa88fe02b37cf83d787c5189047f3bf7fe859d9d2778010df9cad27e39",
+      "stdout": "{\"harness_components.HOSTS\": [\"claude\", \"codex\", \"opencode\"], \"harness_components.GATED_HOSTS\": [\"claude\", \"codex\"], \"harness_components.HOST_SUPPORT\": {\"claude\": {\"observedBuild\": \"2.1.292\", \"qualification\": \"unqualified\"}, \"codex\": {\"observedBuild\": null, \"qualification\": \"unqualified\"}, \"opencode\": {\"observedBuild\": null, \"qualification\": \"unqualified\"}}, \"harness_hosts.GATED_HOSTS\": [\"claude\", \"codex\"], \"harness_hooks._MODELED\": [\"claude\", \"codex\"], \"view_cli.HOSTS\": [\"claude\", \"codex\"], \"view_loom.HOSTS\": [\"braid\", \"claude\", \"codex\", \"other\"], \"tooling_evaluation.HOSTS\": [\"codex\", \"claude-code\"], \"tooling_human_audit.HOSTS\": [\"codex\", \"claude-code\"], \"lightning_schema.HOSTS\": [\"claude-code\", \"opencode\"]}\n",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": ""
+    }
+  ],
+  "limits": [
+    "Structural scan of literal collections in agent_braid/ and scripts/; dynamically built lists are not seen.",
+    "Equality with this record shows preserved behavior at one commit, not that the memberships are right.",
+    "Fixture digests computed over paths repeat only on the same machine and fixture root.",
+    "No host was run; nothing here is qualification, observation or authorization."
+  ],
+  "comparison": {
+    "before": "2a524884b6c15fc92d093f3104007c6b52a89f56",
+    "after": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
+    "identical": true,
+    "differences": [],
+    "argparseExempt": [],
+    "aliasAccepted": []
+  }
+}
