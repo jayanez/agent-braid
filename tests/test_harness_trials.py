@@ -349,6 +349,146 @@ class MutationControlTests(unittest.TestCase):
         self.assertEqual(left, [])
         self.assertEqual(sites, GUARD_SITES)
 
+# --- T015 negative controls: a synthetic job around the OD-5 threshold -----------------
+
+TASKS, TRIALS_PER_TASK = 5, 4  # 20 registered trials; OD-5 allows 2 infra-error trials
+FAULTS = {"setup": dict(setup_completed=False), "config-drift": dict(observed=S.config(modelId="other")),
+          "quota-stop": dict(quota_stop=True), "provider": dict(provider_error=True),
+          "runtime-crash": dict(runtime_crash=True), "verifier-crash": dict(verdict=None)}
+
+
+def build_job(failing: dict, recovered=(), quota_after=None):
+    """Run a synthetic job through the rule, the register and the validator.
+
+    ``failing`` maps a trial index to the subclass injected into all three attempts;
+    ``recovered`` lists trials whose first attempt fails with a provider error and whose
+    rerun passes; with ``quota_after`` set, that trial stops on quota and later trials
+    are not attempted. Even trials pass, odd ones fail, unless injected.
+    """
+    register = trials.RunRegister(nonce=(f"{i:032x}" for i in range(1, 10_000)).__next__)
+    requested = S.config()
+    records, tasks = [], {}
+    for index in range(TASKS * TRIALS_PER_TASK):
+        trial_id, task = f"trial-{index:02d}", f"task-{index // TRIALS_PER_TASK}"
+        tasks.setdefault(task, []).append(trial_id)
+        if quota_after is not None and index > quota_after:
+            plan = []
+        elif index == quota_after:
+            plan = [FAULTS["quota-stop"]]
+        elif index in failing:
+            plan = [FAULTS[failing[index]]] * trials.MAX_ATTEMPTS
+        elif index in recovered:
+            plan = [FAULTS["provider"], {}]
+        else:
+            plan = [{}]
+        attempts = []
+        for number, fault in enumerate(plan, start=1):
+            run_id, workspace_id, nonce = register.start(trial_id)
+            seen = observation(trials, **{"verdict": "pass" if index % 2 == 0 else "fail", **fault})
+            outcome, subclass = trials.classify(requested, seen)
+            attempts.append(S.attempt(
+                attempt=number, runId=run_id, workspaceId=workspace_id, nonce=nonce, outcome=outcome,
+                infraSubclass=subclass, observed=seen.observed if seen.setup_completed else None,
+                elapsedSeconds=None if outcome == "infra-error" else seen.elapsed_seconds,
+                resultSha256=None if outcome == "infra-error" else S.HEX))
+        outcome, subclass = trials.trial_outcome(attempts)
+        record = trial(trialId=trial_id, taskRef={"taskId": task}, attempts=attempts, outcome=outcome,
+                       infraSubclass=subclass)
+        trials.validate_trial(record)
+        register.accept(record)
+        records.append(record)
+    return records, tasks
+
+
+def violations(summary, records):
+    """What REQ-009 forbids in a summary: infra errors counted as a pass, a fail or zero."""
+    found = []
+    infra = sum(r["outcome"] == "infra-error" for r in records)
+    passed = sum(r["outcome"] == "pass" for r in records)
+    failed = sum(r["outcome"] == "fail" for r in records)
+    if summary["counts"]["infra-error"] != infra:
+        found.append("infra-not-counted-apart")
+    if summary["agentDenominator"] != passed + failed or summary["passRate"] != [passed, passed + failed]:
+        found.append("infra-in-agent-denominator")
+    if summary["passRateBounds"] != [[passed, passed + failed + infra], [passed + infra, passed + failed + infra]]:
+        found.append("bounds-hide-infra")
+    if summary["infraRate"] != [infra, len(records)]:
+        found.append("infra-rate")
+    return found
+
+
+def scored_as(records, outcome):
+    """Negative control: the SPEC-049 T014 mistake, an infra error scored as ``outcome``, summed naively."""
+    relabelled = [{**r, "outcome": outcome, "infraSubclass": NA} if r["outcome"] == "infra-error" else r
+                  for r in records]
+    counts = {k: sum(r["outcome"] == k for r in relabelled) for k in ("pass", "fail", "infra-error", "not-attempted")}
+    scored = counts["pass"] + counts["fail"]
+    return relabelled, {"counts": counts, "agentDenominator": scored, "passRate": [counts["pass"], scored],
+                        "passRateBounds": [[counts["pass"], scored], [counts["pass"], scored]],
+                        "infraRate": [0, len(records)]}
+
+
+class InfraThresholdControlTests(unittest.TestCase):
+    """SC-009 / procedure_009 (T015): under, at and over the OD-5 threshold."""
+
+    def summary(self, *args, **kwargs):
+        records, tasks = build_job(*args, **kwargs)
+        summary = trials.summarize(records, tasks)
+        self.assertEqual(violations(summary, records), [])
+        return records, tasks, summary
+
+    def test_under_threshold(self):
+        _, _, summary = self.summary({5: "runtime-crash"}, recovered=(2,))
+        self.assertEqual(summary["counts"], {"pass": 10, "fail": 9, "infra-error": 1, "not-attempted": 0})
+        self.assertEqual(summary["infraRate"], [1, 20])
+        self.assertEqual(summary["passRate"], [10, 19])
+        self.assertEqual(summary["passRateBounds"], [[10, 20], [11, 20]])
+        self.assertEqual(summary["state"], "complete")
+
+    def test_at_threshold(self):
+        _, _, summary = self.summary({1: "setup", 6: "verifier-crash"})
+        self.assertEqual(summary["infraRate"], [2, 20])  # exactly 10 %: not over
+        self.assertEqual(summary["infraBySubclass"], {"setup": 1, "verifier-crash": 1})
+        self.assertEqual(summary["state"], "complete")
+
+    def test_over_threshold(self):
+        _, _, summary = self.summary({1: "setup", 6: "provider", 11: "config-drift"})
+        self.assertEqual(summary["infraRate"], [3, 20])
+        self.assertEqual(summary["tasksLostAllTrials"], [])
+        self.assertEqual(summary["state"], "invalid")
+        self.assertEqual(summary["passRate"], [9, 17])  # trial 6 would have passed; it counts nowhere
+
+    def test_task_losing_all_trials_under_threshold(self):
+        # 20 % infra, all in task-1; the lost task alone already makes the job invalid.
+        _, _, summary = self.summary({4: "provider", 5: "provider", 6: "provider", 7: "provider"})
+        self.assertEqual(summary["tasksLostAllTrials"], ["task-1"])
+        self.assertEqual(summary["state"], "invalid")
+
+    def test_rerun_then_pass_counts_once(self):
+        records, _, summary = self.summary({}, recovered=(0, 2, 4))
+        self.assertEqual(summary["counts"]["pass"], 10)
+        self.assertEqual(summary["counts"]["infra-error"], 0)
+        self.assertEqual([len(r["attempts"]) for r in records[:5]], [2, 1, 2, 1, 2])
+
+    def test_quota_stop(self):
+        _, _, under = self.summary({}, quota_after=17)
+        self.assertEqual(under["counts"]["not-attempted"], 2)
+        self.assertEqual(under["infraBySubclass"], {"quota-stop": 1})
+        self.assertEqual(under["state"], "stopped")
+        _, _, over = self.summary({1: "provider", 6: "provider"}, quota_after=17)
+        self.assertEqual(over["infraRate"], [3, 20])
+        self.assertEqual(over["state"], "invalid")
+
+    def test_wrong_accounting_is_caught(self):
+        """Negative control: an infra error scored as a fail or a pass is caught twice over."""
+        records, tasks = build_job({1: "setup", 6: "provider", 11: "config-drift"})
+        for outcome, violation in (("fail", "infra-in-agent-denominator"), ("pass", "infra-not-counted-apart")):
+            relabelled, naive = scored_as(records, outcome)
+            self.assertIn(violation, violations(naive, records))  # the check notices the naive sum
+            with self.assertRaises(trials.CorpusError) as refused:  # and summarize refuses the records
+                trials.summarize(relabelled, tasks)
+            self.assertEqual(refused.exception.code, "outcome-mismatch")
+
 
 if __name__ == "__main__":
     unittest.main()
