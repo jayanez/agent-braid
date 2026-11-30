@@ -597,19 +597,46 @@ class EstimateTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, 'pilot-cost-missing')
 
 # --- T020 freeze, rehearsal, gated run and report (REQ-017, REQ-039 / SC-047, REQ-045, SC-037) ------------------
+import re  # noqa: E402
 import shutil  # noqa: E402
+from datetime import datetime  # noqa: E402
 
 from scripts import spec090_pilot_run as pilot_run  # noqa: E402
 
 PINS = {'host_cli_version': '2.1.150 (Claude Code)', 'model': 'claude-sonnet-5-5', 'authoring_seconds': 3600.0}
+# The two parts of the draft protocol that the pilot freeze replaces, as they stood before the committed freeze.
+DRAFT_STATUS = (
+    "**Status: DRAFT, NOT FROZEN.** This section is not approved and authorizes no rollout. It becomes the pilot "
+    "protocol\nonly through the pilot freeze (REQ-039): this file, `prompts.json` and the OD-21 arms frozen by sha256 "
+    "on a `develop`\ncommit, then a dated owner yes line in `evidence/owner-yes.md` naming this file's frozen hash "
+    "(REQ-045). Until then\nevery value below marked *at freeze* is open.")
+DRAFT_VALUES = (
+    "## Frozen values (*at freeze*)\n\nTo be written by the pilot freeze, not by hand: the plugin commit, the sha256 "
+    "of `prompts.json` and `arms.json`, the\ndrift block and its sha256, the simulation records of T004 to T007 with "
+    "their sha256, and the measured authoring time.\n")
+FROZEN_STATUS = re.compile(r'\*\*Status: FROZEN for the pilot \((\d{4}-\d{2}-\d{2})\)\.\*\*')
+
+
+def draft_protocol(text: str) -> str:
+    """The draft a pilot freeze completes: the committed protocol with its frozen status and values put back."""
+    if pilot_run.STATUS_DRAFT in text:
+        return text
+    frozen = FROZEN_STATUS.search(text)
+    if frozen is None:
+        raise AssertionError('protocol.md is neither the draft nor a pilot freeze')
+    start = frozen.start()
+    text = text[:start] + DRAFT_STATUS + text[text.index('\n\n', start):]
+    return text[:text.index('## Frozen values\n')] + DRAFT_VALUES
 
 
 def scratch_checkout(base: Path) -> Path:
-    """The files a pilot freeze reads and writes, copied into a scratch checkout (the repository is never written)."""
+    """The files a pilot freeze reads and writes, copied into a scratch checkout (the repository is never written).
+    The protocol is the draft, so the scratch freeze runs whether or not the repository's pilot is frozen."""
     root = base / 'checkout'
     for relative in (pilot.PROMPTS, pilot.ARMS, pilot.PROTOCOL, *pilot_run.SIMULATION_RECORDS.values()):
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, root / relative)
+    (root / pilot.PROTOCOL).write_text(draft_protocol((ROOT / pilot.PROTOCOL).read_text('utf-8')), encoding='utf-8')
     t007 = root / pilot.SPEC / 'evidence/sim-t007.json'
     t007.write_text('{"task": "T007"}')
     return root
@@ -664,6 +691,28 @@ class FreezeAndRunTests(unittest.TestCase):
         self.assertEqual({e['task']: e['path'] for e in record['simulationRecords']}, pilot_run.SIMULATION_RECORDS)
         for entry in record['simulationRecords']:
             self.assertEqual(entry['sha256'], pilot_run.sha256_file(ROOT / entry['path']))
+
+    def test_the_committed_pilot_freeze_holds_and_reproduces_byte_for_byte(self):
+        record = pilot_run.load_freeze(ROOT)
+        self.assertEqual(pilot_run.check_pilot_freeze(ROOT, record), self.arms)
+        self.assertEqual(pilot_run.sha256_file(ROOT / record['protocolPath']), record['protocolSha256'])
+        for entry in record['simulationRecords']:
+            self.assertEqual(pilot_run.sha256_file(ROOT / entry['path']), entry['sha256'])
+        # The values the owner approved on 2026-11-30 (model pin, host CLI, measured authoring time).
+        self.assertEqual((record['drift']['model'], record['drift']['hostCliVersion'],
+                          record['pilot']['authoringSeconds']), ('claude-sonnet-5-5', '2.1.311 (Claude Code)', 586.0))
+        text = (ROOT / pilot.PROTOCOL).read_text('utf-8')
+        self.assertIn(runner.load_drift(ROOT, pilot_run.GATE).sha256, text)
+        frozen = FROZEN_STATUS.search(text)
+        self.assertIsNotNone(frozen, 'the committed protocol carries no frozen status')
+        stamp = frozen.group(1)
+        with patch.object(pilot_run, 'datetime') as clock:
+            clock.now.return_value = datetime.fromisoformat(f'{stamp}T12:00:00+00:00')
+            self.freeze(records={}, plugin_commit=record['pilot']['pluginCommit'],
+                        host_cli_version=record['drift']['hostCliVersion'], model=record['drift']['model'],
+                        authoring_seconds=record['pilot']['authoringSeconds'])
+        for path in (pilot.PROTOCOL, pilot_run.FREEZE):
+            self.assertEqual((self.root / path).read_bytes(), (ROOT / path).read_bytes(), path)
 
     def test_freeze_writes_a_record_the_gate_and_the_pilot_checks_accept(self):
         record = self.freeze()

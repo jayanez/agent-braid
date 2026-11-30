@@ -1,9 +1,6 @@
 # SPEC-090 T020: gate A noise pilot protocol section
 
-**Status: DRAFT, NOT FROZEN.** This section is not approved and authorizes no rollout. It becomes the pilot protocol
-only through the pilot freeze (REQ-039): this file, `prompts.json` and the OD-21 arms frozen by sha256 on a `develop`
-commit, then a dated owner yes line in `evidence/owner-yes.md` naming this file's frozen hash (REQ-045). Until then
-every value below marked *at freeze* is open.
+**Status: FROZEN for the pilot (2026-11-30).** The values below are frozen with `prompts.json` and `arms.json` by sha256 (REQ-039). This section authorizes no rollout by itself: the run also needs a dated owner yes line in `evidence/owner-yes.md` naming this file's sha256 (REQ-045).
 
 ## Purpose and boundary
 
@@ -80,7 +77,19 @@ All two-sided intervals at α = 0.05 (OD-1); bootstrap intervals resample prompt
 Any outcome is a valid outcome. If the pilot fails or is unavailable, T019 does not run and no default size is
 substituted (plan.md item 15).
 
-## Frozen values (*at freeze*)
+## Frozen values
 
-To be written by the pilot freeze, not by hand: the plugin commit, the sha256 of `prompts.json` and `arms.json`, the
-drift block and its sha256, the simulation records of T004 to T007 with their sha256, and the measured authoring time.
+- Plugin commit: `bdf7f8934b9acac7df9386d7e99b4b20f07adac6`
+- `prompts.json` sha256: `e871c56fedde1ff2f301e87d37eef67d7704c363ccc9ecc01a0af02c45e61fcc`
+- `arms.json` sha256: `4f9fb18fd52d8e61df36c283f5b2759077ccd9108906fab30436edf3170cf01a`
+- canonicalSha256: `c1c9c5e8a5bd9b3dc18cbfd12d220541f3e40559065860c4dcdc14978310fa41`
+- variantCanonicalSha256: `1e9f03bd75be5743afa441f0cd9587a45f0144aad04b7ecc1c48d301428edeb1`
+- packagedSha256: `24829e6626b0601f05f750046f49c050e0ff054161fc87f30e76c6b2dcf03ee0`
+- variantPackagedSha256: `08675eae5d70f7eb15080214afe927c1b682f22e1ad0b56a3b8d43d4d487194f`
+- Measured authoring and freezing time, all prompts: 586.0 s
+- Drift block sha256: `f4fd7b174a3c4196b6c38ff82ec936832481ac9f55a887f2a34aa66a1af7ad53`
+- Drift block: `{"action": "hold", "allocation": "uniform", "alpha": 0.05, "anchorPrompts": 10, "anchorRepetitions": 1, "anchorRuns": 2, "autoUpdate": false, "host": "claude-code", "hostCliVersion": "2.1.311 (Claude Code)", "kind": "development", "model": "claude-sonnet-5-5", "schema": "braid-lightning-drift/v0.1", "seed": 90020}`
+- T004 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-gate-a.json` sha256: `7923b8e2fe28ad63336ec32d1b8a3a65bea1985d90fa07994f8b9b0cffb16361`
+- T005 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-all-fail.json` sha256: `32dfcdaca78c468d9af616d84ea8073df1f1fa6eeb98c2fd7548192babafa20e`
+- T006 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-selection.json` sha256: `8355b0e8d871075d656ad04f0d5a316bab2c85f30a5bf5a0c334097e44d48063`
+- T007 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-replay.json` sha256: `d0e52e11b72af3321eb1f9835e1683f7b0501775187315b9617e6723f7c1d055`

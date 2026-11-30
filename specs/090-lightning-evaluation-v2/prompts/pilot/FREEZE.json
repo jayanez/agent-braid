@@ -1,0 +1,57 @@
+{
+ "schema": "braid-lightning-gate-freeze/v0.1",
+ "specification": "SPEC-090",
+ "protocolPath": "specs/090-lightning-evaluation-v2/prompts/pilot/protocol.md",
+ "protocolSha256": "d89e17c5f39570c7934af006c57b4c34412bbc9394e011c924b020ebec8815b2",
+ "simulationRecords": [
+  {
+   "task": "T004",
+   "path": "specs/090-lightning-evaluation-v2/evidence/sim-gate-a.json",
+   "sha256": "7923b8e2fe28ad63336ec32d1b8a3a65bea1985d90fa07994f8b9b0cffb16361"
+  },
+  {
+   "task": "T005",
+   "path": "specs/090-lightning-evaluation-v2/evidence/sim-all-fail.json",
+   "sha256": "32dfcdaca78c468d9af616d84ea8073df1f1fa6eeb98c2fd7548192babafa20e"
+  },
+  {
+   "task": "T006",
+   "path": "specs/090-lightning-evaluation-v2/evidence/sim-selection.json",
+   "sha256": "8355b0e8d871075d656ad04f0d5a316bab2c85f30a5bf5a0c334097e44d48063"
+  },
+  {
+   "task": "T007",
+   "path": "specs/090-lightning-evaluation-v2/evidence/sim-replay.json",
+   "sha256": "d0e52e11b72af3321eb1f9835e1683f7b0501775187315b9617e6723f7c1d055"
+  }
+ ],
+ "drift": {
+  "schema": "braid-lightning-drift/v0.1",
+  "kind": "development",
+  "host": "claude-code",
+  "hostCliVersion": "2.1.311 (Claude Code)",
+  "autoUpdate": false,
+  "model": "claude-sonnet-5-5",
+  "anchorPrompts": 10,
+  "anchorRepetitions": 1,
+  "anchorRuns": 2,
+  "alpha": 0.05,
+  "action": "hold",
+  "seed": 90020,
+  "allocation": "uniform"
+ },
+ "pilot": {
+  "schema": "braid-lightning-pilot-freeze/v0.1",
+  "task": "T020",
+  "pluginCommit": "bdf7f8934b9acac7df9386d7e99b4b20f07adac6",
+  "prompts": {
+   "path": "specs/090-lightning-evaluation-v2/prompts/pilot/prompts.json",
+   "sha256": "e871c56fedde1ff2f301e87d37eef67d7704c363ccc9ecc01a0af02c45e61fcc"
+  },
+  "arms": {
+   "path": "specs/090-lightning-evaluation-v2/prompts/pilot/arms.json",
+   "sha256": "4f9fb18fd52d8e61df36c283f5b2759077ccd9108906fab30436edf3170cf01a"
+  },
+  "authoringSeconds": 586.0
+ }
+}
