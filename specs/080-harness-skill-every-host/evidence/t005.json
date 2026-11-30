@@ -1,0 +1,70 @@
+{
+  "schema": "agent-braid-task-evidence/v1",
+  "spec": "080-harness-skill-every-host",
+  "task": "T005",
+  "requirements": ["REQ-005"],
+  "successCriteria": ["SC-005"],
+  "procedure": "procedure_005 (packaging part; the license part ran in T014)",
+  "date": "2026-11-30",
+  "baseCommit": "adc2fc239dec91e08398bff542b7d9e0f582d8b5",
+  "candidateCommit": "the head of the T005 pull request; this file is part of it, so it cannot name its own commit",
+  "environment": {
+    "os": "Darwin 27.2.0 (macOS, arm64)",
+    "python": ".venv/bin/python (CPython 3.12.13)",
+    "node": "v22.20.0 (runs the OpenCode entry tests)",
+    "network": "not used; the build tests replace downloads and pip with fixtures"
+  },
+  "change": {
+    "build": "scripts/build_native_plugin.py gains PLUGIN_ONLY_SKILLS = ('setup', 'telemetry-audit', 'harness'); PACKAGED_SKILL_NAMES (checked by check_package_names) and the copy loop in assemble both read it, so the build copies integrations/agent-braid/plugin/harness/ verbatim into skills/harness/ and refuses any other skill set.",
+    "layouts": "Claude Code, Codex and OpenCode read the same plugins/agent-braid/skills tree; the OpenCode target only adds package.json and opencode/index.js. The harness skill is therefore one file, byte-identical to its canonical source, in every layout.",
+    "openCodeEntry": "integrations/agent-braid/plugin/opencode/index.js SKILLS lists eight ids (harness added); the header comment says eight instead of the stale six.",
+    "openCodeDoctor": "agent_braid/plugin_opencode.py SKILL_IDS lists harness, so plugin doctor --host opencode reports a user skill named harness as a collision.",
+    "docs": "docs/tooling/NATIVE_PLUGINS.md and docs/tooling/PLUGIN_PACKAGE_README.md (copied into the package as README.md) say that local builds from develop package harness as an eighth skill and that it is in no published release until REQ-008 and REQ-010 pass. Release-history paragraphs for alpha.6 and alpha.7 keep their seven-skill wording."
+  },
+  "filesChanged": [
+    {"path": "scripts/build_native_plugin.py", "sha256": "70f2f72c24efafa5467262a2a5d083f79824df4c54f8730974673019719638b4"},
+    {"path": "integrations/agent-braid/plugin/opencode/index.js", "sha256": "47b28e5655a3e0528f4255107081350a517ed0dc1abfbf199c4481ec5a91005b"},
+    {"path": "agent_braid/plugin_opencode.py", "sha256": "5a5ab5525d6c4a7761d817ab455898ac5e6306f756c73ca2d17145b13980f2ab"},
+    {"path": "docs/tooling/NATIVE_PLUGINS.md", "sha256": "a2e8cf2c0f6094b40e98826b331ccc4416ebe7a88e749755a675f8f551cc78a1"},
+    {"path": "docs/tooling/PLUGIN_PACKAGE_README.md", "sha256": "47bb2ce1f5900ac4e5b2453f9cab8be53492959c731730349db81672ff1866ed"},
+    {"path": "tests/test_plugin_skill_naming.py", "sha256": "6f3030479dd228b2e4e9d776e7651e15db55944d70bff8f7d7eeb8590721a934"},
+    {"path": "tests/test_opencode_entry.py", "sha256": "d5c292f3d1c43128ed58d7e927de3a2fe1b4529bada12526325085f21d365d7c"},
+    {"path": "tests/test_plugin_update_rollback.py", "sha256": "58b999e5e64aea290470a1e90852b8b839685c58aadfc2c83e872c19a6a010fd"},
+    {"path": "tests/test_native_plugin_build.py", "sha256": "0dcd4d01f003fef9102f79733ea0c796bf6a3624180e3568476e59fbce71703f"},
+    {"path": "tests/test_plugin_opencode.py", "sha256": "e0d6f62e7cd1c45ebc66672147abc7f5e55311a7aa707b2a4571d6e3a513e935"},
+    {"path": "tests/test_plugin_package.py", "sha256": "03d7e0b0c7721e22114345e91229197c540b4ddabf7cf39358bc0e44a61dc65d"}
+  ],
+  "packagedSkill": {"path": "integrations/agent-braid/plugin/harness/SKILL.md", "sha256": "61281cca4acd2c6d7cecfd97f179d55e0ba0ca51b061429e11773928c0103222", "changed": false},
+  "targetFileNotChanged": {"path": "tests/test_onboarding_docs.py", "reason": "it checks only the skills that docs/tooling/ONBOARDING.md documents; the onboarding guide covers released skills and harness is unreleased until T015, so nothing in it moves from seven to eight"},
+  "testsAddedOrChanged": [
+    "tests.test_native_plugin_build.OpenCodeBuildTests.test_eight_skills_and_a_byte_identical_harness_skill_in_every_layout (new: the real assemble() with and without the OpenCode target; exactly eight skill directories, harness bytes equal the canonical source, package verified)",
+    "tests.test_plugin_skill_naming.SkillNamingTests.test_a_build_without_harness_or_with_a_ninth_skill_fails_with_a_control_each (new)",
+    "tests.test_plugin_skill_naming.SkillNamingTests.test_harness_is_plugin_only_and_ships_alone (new)",
+    "tests.test_plugin_skill_naming.SkillNamingTests.test_every_packaged_skill_carries_metadata_license_only (eight skills; compatibility allowed for harness only)",
+    "tests.test_plugin_skill_naming.SkillNamingTests.test_frontmatter_guards_fail_the_build_check_with_a_mutation_control_each (harness added)",
+    "tests.test_opencode_entry: SKILL_IDS has eight ids; test_registers_server_eight_skills_and_two_commands",
+    "tests.test_plugin_opencode.OpenCodeDoctorTests.test_a_user_harness_skill_collides_with_the_packaged_one (new, with an unpackaged-name control)",
+    "tests.test_plugin_update_rollback and tests.test_plugin_package: the installed and opt-in builds hold eight skills"
+  ],
+  "commands": [
+    {"command": ".venv/bin/python -m unittest tests.test_plugin_skill_naming", "when": "after writing the tests, before the build change", "result": "ERROR: ImportError for PLUGIN_ONLY_SKILLS, the expected red"},
+    {"command": ".venv/bin/python -m unittest tests.test_plugin_skill_naming tests.test_opencode_entry tests.test_plugin_update_rollback tests.test_native_plugin_build tests.test_plugin_opencode tests.test_onboarding_docs tests.test_harness_skill", "when": "candidate", "result": "OK"},
+    {"command": ".venv/bin/python -m unittest discover -s tests -p 'test_*plugin*.py'", "when": "candidate", "result": "OK (skipped=6) after updating the seven-skill count in tests/test_plugin_package.py, which the first run found (8 != 7)"},
+    {"command": ".venv/bin/python -m unittest tests.test_opencode_entry tests.test_onboarding_docs tests.test_harness_skill tests.test_spec091_levers tests.test_tooling_assets tests.test_native_plugin_build", "when": "candidate", "result": "OK (skipped=1)"},
+    {"command": "python3 scripts/validate_spec_kit.py", "when": "candidate, in a scratch git clone --no-local (the worktree's shared repository has unreachable objects)", "result": "Spec Kit structural gates passed"}
+  ],
+  "mutationControls": [
+    {"mutation": "harness removed from PLUGIN_ONLY_SKILLS in scripts/build_native_plugin.py", "result": "tests.test_plugin_skill_naming, test_native_plugin_build, test_opencode_entry and test_plugin_update_rollback FAILED (failures=7, errors=4); file restored"},
+    {"mutation": "harness removed from SKILLS in opencode/index.js", "result": "tests.test_opencode_entry FAILED (failures=4); file restored"},
+    {"mutation": "harness removed from SKILL_IDS in agent_braid/plugin_opencode.py", "result": "first run: tests.test_plugin_opencode still OK, so the collision test was added; with it: FAILED (errors=1); file restored"},
+    {"mutation": "skills/harness moved out of the staging, then a ninth skill directory added", "result": "check_package_names refuses each with 'skill directories'; the eight-skill staging passes before and between them"}
+  ],
+  "spec091Check": "Adding a packaged skill changes the build digest. The SPEC-091 pilot freezes pin a plugin commit and rebuild from a git worktree at that commit (agent_braid/lightning_runner.py), so builds of the frozen commits are unaffected.",
+  "limits": [
+    "No real host loaded the eight-skill package. Whether Claude Code, Codex and OpenCode list harness was not observed; that is T010 territory.",
+    "From this merge on, any plugin build from develop contains harness. Nothing in the build refuses a release that carries it; REQ-010 is held by process (T012, T015; owner decision of 2026-11-30 excludes any release). VERSION stays 0.1.0-alpha.9, so a local develop build is labelled alpha.9 while the published alpha.9 has seven skills.",
+    "specs/068-opencode-native-integration/contracts/opencode-surface.md still names seven skills; SPEC-068 is closed and its contract text was not edited.",
+    "Local quick and the CI validate check are recorded in the pull request, not here."
+  ],
+  "executionAuthorization": false
+}
