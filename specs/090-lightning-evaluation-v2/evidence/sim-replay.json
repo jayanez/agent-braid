@@ -1,0 +1,5314 @@
+{
+  "code": {
+    "commit": "a2d69cc0ee9a0b04a2836dbaa902d7eb16a906e3",
+    "dirty": false
+  },
+  "mode": "replay",
+  "parameters": {
+    "alpha": null,
+    "alternative": null,
+    "baseline_prompts": null,
+    "bound_fp": null,
+    "bound_recall": null,
+    "cap": [
+      2100,
+      6000
+    ],
+    "challengers": 10,
+    "class_share": [
+      0.0,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "classes": null,
+    "correlation": [
+      0.5,
+      0.9
+    ],
+    "cost_ratio": 8.0,
+    "defect_background": null,
+    "defect_rate": null,
+    "effect": null,
+    "epsilon": null,
+    "eta": null,
+    "f_max": null,
+    "family_alpha": 0.05,
+    "fp_base": null,
+    "fp_margin": null,
+    "gamma": [
+      0.0,
+      0.001
+    ],
+    "gate_a_record": null,
+    "gate_b_alpha": null,
+    "gate_b_scenario": null,
+    "incumbent_share": 0.8,
+    "margin": 0.02,
+    "max_candidates": 10,
+    "max_challengers": 3,
+    "mc_alpha": 0.01,
+    "null_rho": null,
+    "pass_share": null,
+    "power": 0.8,
+    "prompts": null,
+    "r_min": null,
+    "race_alpha": 0.05,
+    "race_batch": 10,
+    "recall_base": null,
+    "recall_items": null,
+    "recall_items_bound": null,
+    "repetitions": 3,
+    "replicates": 5,
+    "rho": [
+      0.41,
+      0.52,
+      0.81
+    ],
+    "scenario": [
+      "null",
+      "margin",
+      "target",
+      "spread"
+    ],
+    "strong": null,
+    "target_gap": 0.1,
+    "tau": null,
+    "test_margin": null,
+    "test_replicates": null,
+    "theta": null,
+    "threshold": null,
+    "tolerance": null,
+    "unnecessary_items": null
+  },
+  "params": {
+    "path": "specs/090-lightning-evaluation-v2/evidence/sim-replay-params.json",
+    "sha256": "sha256:d20422c747380f24147ed8e569ae0ed8711f5411e5a6af31ab358de1d2aac16b"
+  },
+  "platform": "darwin-arm64",
+  "python": "3.13.11",
+  "results": {
+    "replay": {
+      "sampleJournal": {
+        "cell": {
+          "cap": 2100,
+          "correlation": 0.5,
+          "rho": 0.81,
+          "scenario": "spread"
+        },
+        "journal": {
+          "challengers": [
+            "c0",
+            "c1",
+            "c2",
+            "c3",
+            "c4",
+            "c5",
+            "c6",
+            "c7",
+            "c8",
+            "c9"
+          ],
+          "configuration": {
+            "cap": 2100,
+            "challengers": 10,
+            "confirmation_items": [
+              [
+                "c0",
+                "c prompt 0",
+                "fp-c0"
+              ],
+              [
+                "c1",
+                "c prompt 1",
+                "fp-c1"
+              ],
+              [
+                "c2",
+                "c prompt 2",
+                "fp-c2"
+              ],
+              [
+                "c3",
+                "c prompt 3",
+                "fp-c3"
+              ],
+              [
+                "c4",
+                "c prompt 4",
+                "fp-c4"
+              ],
+              [
+                "c5",
+                "c prompt 5",
+                "fp-c5"
+              ],
+              [
+                "c6",
+                "c prompt 6",
+                "fp-c6"
+              ],
+              [
+                "c7",
+                "c prompt 7",
+                "fp-c7"
+              ],
+              [
+                "c8",
+                "c prompt 8",
+                "fp-c8"
+              ],
+              [
+                "c9",
+                "c prompt 9",
+                "fp-c9"
+              ],
+              [
+                "c10",
+                "c prompt 10",
+                "fp-c10"
+              ],
+              [
+                "c11",
+                "c prompt 11",
+                "fp-c11"
+              ],
+              [
+                "c12",
+                "c prompt 12",
+                "fp-c12"
+              ],
+              [
+                "c13",
+                "c prompt 13",
+                "fp-c13"
+              ],
+              [
+                "c14",
+                "c prompt 14",
+                "fp-c14"
+              ],
+              [
+                "c15",
+                "c prompt 15",
+                "fp-c15"
+              ],
+              [
+                "c16",
+                "c prompt 16",
+                "fp-c16"
+              ],
+              [
+                "c17",
+                "c prompt 17",
+                "fp-c17"
+              ],
+              [
+                "c18",
+                "c prompt 18",
+                "fp-c18"
+              ],
+              [
+                "c19",
+                "c prompt 19",
+                "fp-c19"
+              ],
+              [
+                "c20",
+                "c prompt 20",
+                "fp-c20"
+              ],
+              [
+                "c21",
+                "c prompt 21",
+                "fp-c21"
+              ],
+              [
+                "c22",
+                "c prompt 22",
+                "fp-c22"
+              ],
+              [
+                "c23",
+                "c prompt 23",
+                "fp-c23"
+              ],
+              [
+                "c24",
+                "c prompt 24",
+                "fp-c24"
+              ],
+              [
+                "c25",
+                "c prompt 25",
+                "fp-c25"
+              ],
+              [
+                "c26",
+                "c prompt 26",
+                "fp-c26"
+              ],
+              [
+                "c27",
+                "c prompt 27",
+                "fp-c27"
+              ],
+              [
+                "c28",
+                "c prompt 28",
+                "fp-c28"
+              ],
+              [
+                "c29",
+                "c prompt 29",
+                "fp-c29"
+              ],
+              [
+                "c30",
+                "c prompt 30",
+                "fp-c30"
+              ],
+              [
+                "c31",
+                "c prompt 31",
+                "fp-c31"
+              ],
+              [
+                "c32",
+                "c prompt 32",
+                "fp-c32"
+              ],
+              [
+                "c33",
+                "c prompt 33",
+                "fp-c33"
+              ],
+              [
+                "c34",
+                "c prompt 34",
+                "fp-c34"
+              ],
+              [
+                "c35",
+                "c prompt 35",
+                "fp-c35"
+              ],
+              [
+                "c36",
+                "c prompt 36",
+                "fp-c36"
+              ],
+              [
+                "c37",
+                "c prompt 37",
+                "fp-c37"
+              ],
+              [
+                "c38",
+                "c prompt 38",
+                "fp-c38"
+              ],
+              [
+                "c39",
+                "c prompt 39",
+                "fp-c39"
+              ],
+              [
+                "c40",
+                "c prompt 40",
+                "fp-c40"
+              ],
+              [
+                "c41",
+                "c prompt 41",
+                "fp-c41"
+              ],
+              [
+                "c42",
+                "c prompt 42",
+                "fp-c42"
+              ],
+              [
+                "c43",
+                "c prompt 43",
+                "fp-c43"
+              ],
+              [
+                "c44",
+                "c prompt 44",
+                "fp-c44"
+              ],
+              [
+                "c45",
+                "c prompt 45",
+                "fp-c45"
+              ],
+              [
+                "c46",
+                "c prompt 46",
+                "fp-c46"
+              ],
+              [
+                "c47",
+                "c prompt 47",
+                "fp-c47"
+              ],
+              [
+                "c48",
+                "c prompt 48",
+                "fp-c48"
+              ],
+              [
+                "c49",
+                "c prompt 49",
+                "fp-c49"
+              ],
+              [
+                "c50",
+                "c prompt 50",
+                "fp-c50"
+              ],
+              [
+                "c51",
+                "c prompt 51",
+                "fp-c51"
+              ],
+              [
+                "c52",
+                "c prompt 52",
+                "fp-c52"
+              ],
+              [
+                "c53",
+                "c prompt 53",
+                "fp-c53"
+              ],
+              [
+                "c54",
+                "c prompt 54",
+                "fp-c54"
+              ],
+              [
+                "c55",
+                "c prompt 55",
+                "fp-c55"
+              ],
+              [
+                "c56",
+                "c prompt 56",
+                "fp-c56"
+              ],
+              [
+                "c57",
+                "c prompt 57",
+                "fp-c57"
+              ],
+              [
+                "c58",
+                "c prompt 58",
+                "fp-c58"
+              ],
+              [
+                "c59",
+                "c prompt 59",
+                "fp-c59"
+              ],
+              [
+                "c60",
+                "c prompt 60",
+                "fp-c60"
+              ],
+              [
+                "c61",
+                "c prompt 61",
+                "fp-c61"
+              ],
+              [
+                "c62",
+                "c prompt 62",
+                "fp-c62"
+              ],
+              [
+                "c63",
+                "c prompt 63",
+                "fp-c63"
+              ],
+              [
+                "c64",
+                "c prompt 64",
+                "fp-c64"
+              ],
+              [
+                "c65",
+                "c prompt 65",
+                "fp-c65"
+              ],
+              [
+                "c66",
+                "c prompt 66",
+                "fp-c66"
+              ],
+              [
+                "c67",
+                "c prompt 67",
+                "fp-c67"
+              ],
+              [
+                "c68",
+                "c prompt 68",
+                "fp-c68"
+              ],
+              [
+                "c69",
+                "c prompt 69",
+                "fp-c69"
+              ],
+              [
+                "c70",
+                "c prompt 70",
+                "fp-c70"
+              ],
+              [
+                "c71",
+                "c prompt 71",
+                "fp-c71"
+              ],
+              [
+                "c72",
+                "c prompt 72",
+                "fp-c72"
+              ],
+              [
+                "c73",
+                "c prompt 73",
+                "fp-c73"
+              ],
+              [
+                "c74",
+                "c prompt 74",
+                "fp-c74"
+              ],
+              [
+                "c75",
+                "c prompt 75",
+                "fp-c75"
+              ],
+              [
+                "c76",
+                "c prompt 76",
+                "fp-c76"
+              ],
+              [
+                "c77",
+                "c prompt 77",
+                "fp-c77"
+              ],
+              [
+                "c78",
+                "c prompt 78",
+                "fp-c78"
+              ],
+              [
+                "c79",
+                "c prompt 79",
+                "fp-c79"
+              ],
+              [
+                "c80",
+                "c prompt 80",
+                "fp-c80"
+              ],
+              [
+                "c81",
+                "c prompt 81",
+                "fp-c81"
+              ],
+              [
+                "c82",
+                "c prompt 82",
+                "fp-c82"
+              ],
+              [
+                "c83",
+                "c prompt 83",
+                "fp-c83"
+              ],
+              [
+                "c84",
+                "c prompt 84",
+                "fp-c84"
+              ],
+              [
+                "c85",
+                "c prompt 85",
+                "fp-c85"
+              ],
+              [
+                "c86",
+                "c prompt 86",
+                "fp-c86"
+              ],
+              [
+                "c87",
+                "c prompt 87",
+                "fp-c87"
+              ],
+              [
+                "c88",
+                "c prompt 88",
+                "fp-c88"
+              ],
+              [
+                "c89",
+                "c prompt 89",
+                "fp-c89"
+              ],
+              [
+                "c90",
+                "c prompt 90",
+                "fp-c90"
+              ],
+              [
+                "c91",
+                "c prompt 91",
+                "fp-c91"
+              ],
+              [
+                "c92",
+                "c prompt 92",
+                "fp-c92"
+              ],
+              [
+                "c93",
+                "c prompt 93",
+                "fp-c93"
+              ],
+              [
+                "c94",
+                "c prompt 94",
+                "fp-c94"
+              ],
+              [
+                "c95",
+                "c prompt 95",
+                "fp-c95"
+              ],
+              [
+                "c96",
+                "c prompt 96",
+                "fp-c96"
+              ],
+              [
+                "c97",
+                "c prompt 97",
+                "fp-c97"
+              ],
+              [
+                "c98",
+                "c prompt 98",
+                "fp-c98"
+              ],
+              [
+                "c99",
+                "c prompt 99",
+                "fp-c99"
+              ],
+              [
+                "c100",
+                "c prompt 100",
+                "fp-c100"
+              ],
+              [
+                "c101",
+                "c prompt 101",
+                "fp-c101"
+              ],
+              [
+                "c102",
+                "c prompt 102",
+                "fp-c102"
+              ],
+              [
+                "c103",
+                "c prompt 103",
+                "fp-c103"
+              ],
+              [
+                "c104",
+                "c prompt 104",
+                "fp-c104"
+              ],
+              [
+                "c105",
+                "c prompt 105",
+                "fp-c105"
+              ],
+              [
+                "c106",
+                "c prompt 106",
+                "fp-c106"
+              ],
+              [
+                "c107",
+                "c prompt 107",
+                "fp-c107"
+              ],
+              [
+                "c108",
+                "c prompt 108",
+                "fp-c108"
+              ],
+              [
+                "c109",
+                "c prompt 109",
+                "fp-c109"
+              ],
+              [
+                "c110",
+                "c prompt 110",
+                "fp-c110"
+              ],
+              [
+                "c111",
+                "c prompt 111",
+                "fp-c111"
+              ],
+              [
+                "c112",
+                "c prompt 112",
+                "fp-c112"
+              ],
+              [
+                "c113",
+                "c prompt 113",
+                "fp-c113"
+              ],
+              [
+                "c114",
+                "c prompt 114",
+                "fp-c114"
+              ],
+              [
+                "c115",
+                "c prompt 115",
+                "fp-c115"
+              ],
+              [
+                "c116",
+                "c prompt 116",
+                "fp-c116"
+              ],
+              [
+                "c117",
+                "c prompt 117",
+                "fp-c117"
+              ],
+              [
+                "c118",
+                "c prompt 118",
+                "fp-c118"
+              ],
+              [
+                "c119",
+                "c prompt 119",
+                "fp-c119"
+              ],
+              [
+                "c120",
+                "c prompt 120",
+                "fp-c120"
+              ],
+              [
+                "c121",
+                "c prompt 121",
+                "fp-c121"
+              ],
+              [
+                "c122",
+                "c prompt 122",
+                "fp-c122"
+              ],
+              [
+                "c123",
+                "c prompt 123",
+                "fp-c123"
+              ],
+              [
+                "c124",
+                "c prompt 124",
+                "fp-c124"
+              ],
+              [
+                "c125",
+                "c prompt 125",
+                "fp-c125"
+              ],
+              [
+                "c126",
+                "c prompt 126",
+                "fp-c126"
+              ],
+              [
+                "c127",
+                "c prompt 127",
+                "fp-c127"
+              ],
+              [
+                "c128",
+                "c prompt 128",
+                "fp-c128"
+              ],
+              [
+                "c129",
+                "c prompt 129",
+                "fp-c129"
+              ],
+              [
+                "c130",
+                "c prompt 130",
+                "fp-c130"
+              ],
+              [
+                "c131",
+                "c prompt 131",
+                "fp-c131"
+              ],
+              [
+                "c132",
+                "c prompt 132",
+                "fp-c132"
+              ],
+              [
+                "c133",
+                "c prompt 133",
+                "fp-c133"
+              ],
+              [
+                "c134",
+                "c prompt 134",
+                "fp-c134"
+              ],
+              [
+                "c135",
+                "c prompt 135",
+                "fp-c135"
+              ],
+              [
+                "c136",
+                "c prompt 136",
+                "fp-c136"
+              ],
+              [
+                "c137",
+                "c prompt 137",
+                "fp-c137"
+              ],
+              [
+                "c138",
+                "c prompt 138",
+                "fp-c138"
+              ],
+              [
+                "c139",
+                "c prompt 139",
+                "fp-c139"
+              ],
+              [
+                "c140",
+                "c prompt 140",
+                "fp-c140"
+              ],
+              [
+                "c141",
+                "c prompt 141",
+                "fp-c141"
+              ],
+              [
+                "c142",
+                "c prompt 142",
+                "fp-c142"
+              ],
+              [
+                "c143",
+                "c prompt 143",
+                "fp-c143"
+              ],
+              [
+                "c144",
+                "c prompt 144",
+                "fp-c144"
+              ],
+              [
+                "c145",
+                "c prompt 145",
+                "fp-c145"
+              ],
+              [
+                "c146",
+                "c prompt 146",
+                "fp-c146"
+              ],
+              [
+                "c147",
+                "c prompt 147",
+                "fp-c147"
+              ],
+              [
+                "c148",
+                "c prompt 148",
+                "fp-c148"
+              ],
+              [
+                "c149",
+                "c prompt 149",
+                "fp-c149"
+              ],
+              [
+                "c150",
+                "c prompt 150",
+                "fp-c150"
+              ],
+              [
+                "c151",
+                "c prompt 151",
+                "fp-c151"
+              ],
+              [
+                "c152",
+                "c prompt 152",
+                "fp-c152"
+              ],
+              [
+                "c153",
+                "c prompt 153",
+                "fp-c153"
+              ],
+              [
+                "c154",
+                "c prompt 154",
+                "fp-c154"
+              ],
+              [
+                "c155",
+                "c prompt 155",
+                "fp-c155"
+              ],
+              [
+                "c156",
+                "c prompt 156",
+                "fp-c156"
+              ],
+              [
+                "c157",
+                "c prompt 157",
+                "fp-c157"
+              ],
+              [
+                "c158",
+                "c prompt 158",
+                "fp-c158"
+              ],
+              [
+                "c159",
+                "c prompt 159",
+                "fp-c159"
+              ]
+            ],
+            "confirmation_sha256": "sha256:c299ed8617968f61f40e03c2d219d9777472d642a7a874c39cf11cbea300cef2",
+            "cost_ratio": 8.0,
+            "discordance": 0.19502380757664903,
+            "discordance_upper": 0.19502380757664903,
+            "elimination_items": [
+              [
+                "e0",
+                "e prompt 0",
+                "fp-e0"
+              ],
+              [
+                "e1",
+                "e prompt 1",
+                "fp-e1"
+              ],
+              [
+                "e2",
+                "e prompt 2",
+                "fp-e2"
+              ],
+              [
+                "e3",
+                "e prompt 3",
+                "fp-e3"
+              ],
+              [
+                "e4",
+                "e prompt 4",
+                "fp-e4"
+              ],
+              [
+                "e5",
+                "e prompt 5",
+                "fp-e5"
+              ],
+              [
+                "e6",
+                "e prompt 6",
+                "fp-e6"
+              ],
+              [
+                "e7",
+                "e prompt 7",
+                "fp-e7"
+              ],
+              [
+                "e8",
+                "e prompt 8",
+                "fp-e8"
+              ],
+              [
+                "e9",
+                "e prompt 9",
+                "fp-e9"
+              ],
+              [
+                "e10",
+                "e prompt 10",
+                "fp-e10"
+              ],
+              [
+                "e11",
+                "e prompt 11",
+                "fp-e11"
+              ],
+              [
+                "e12",
+                "e prompt 12",
+                "fp-e12"
+              ],
+              [
+                "e13",
+                "e prompt 13",
+                "fp-e13"
+              ],
+              [
+                "e14",
+                "e prompt 14",
+                "fp-e14"
+              ],
+              [
+                "e15",
+                "e prompt 15",
+                "fp-e15"
+              ],
+              [
+                "e16",
+                "e prompt 16",
+                "fp-e16"
+              ],
+              [
+                "e17",
+                "e prompt 17",
+                "fp-e17"
+              ],
+              [
+                "e18",
+                "e prompt 18",
+                "fp-e18"
+              ],
+              [
+                "e19",
+                "e prompt 19",
+                "fp-e19"
+              ],
+              [
+                "e20",
+                "e prompt 20",
+                "fp-e20"
+              ],
+              [
+                "e21",
+                "e prompt 21",
+                "fp-e21"
+              ],
+              [
+                "e22",
+                "e prompt 22",
+                "fp-e22"
+              ],
+              [
+                "e23",
+                "e prompt 23",
+                "fp-e23"
+              ],
+              [
+                "e24",
+                "e prompt 24",
+                "fp-e24"
+              ],
+              [
+                "e25",
+                "e prompt 25",
+                "fp-e25"
+              ],
+              [
+                "e26",
+                "e prompt 26",
+                "fp-e26"
+              ],
+              [
+                "e27",
+                "e prompt 27",
+                "fp-e27"
+              ],
+              [
+                "e28",
+                "e prompt 28",
+                "fp-e28"
+              ],
+              [
+                "e29",
+                "e prompt 29",
+                "fp-e29"
+              ],
+              [
+                "e30",
+                "e prompt 30",
+                "fp-e30"
+              ],
+              [
+                "e31",
+                "e prompt 31",
+                "fp-e31"
+              ],
+              [
+                "e32",
+                "e prompt 32",
+                "fp-e32"
+              ],
+              [
+                "e33",
+                "e prompt 33",
+                "fp-e33"
+              ],
+              [
+                "e34",
+                "e prompt 34",
+                "fp-e34"
+              ],
+              [
+                "e35",
+                "e prompt 35",
+                "fp-e35"
+              ],
+              [
+                "e36",
+                "e prompt 36",
+                "fp-e36"
+              ]
+            ],
+            "family_alpha": 0.05,
+            "gamma": 0.0,
+            "margin": 0.02,
+            "max_candidates": 10,
+            "max_challengers": 3,
+            "power": 0.8,
+            "race_alpha": null,
+            "race_batch": null,
+            "rho": 0.81,
+            "rule": "halving",
+            "target": 0.12000000000000001,
+            "test": "a"
+          },
+          "decisionSha256": "sha256:6ef16a8f1476dbe200aa56c2d78e6aed56396c62ee826dd99bc3ac4a0b2df189",
+          "frozen": {
+            "scenario": "sha256:8697b81683312831e5a72db1a860b6bc78912113fda95e7f5b4519f5c12fbf06"
+          },
+          "incumbent": null,
+          "results": [
+            {
+              "arms": [
+                "c0",
+                "c1",
+                "c2",
+                "c3",
+                "c4",
+                "c5",
+                "c6",
+                "c7",
+                "c8",
+                "c9"
+              ],
+              "items": [
+                "e0",
+                "e1",
+                "e2",
+                "e3"
+              ],
+              "outcomes": {
+                "c0": {
+                  "e0": [
+                    false
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    false
+                  ]
+                },
+                "c1": {
+                  "e0": [
+                    true
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c2": {
+                  "e0": [
+                    false
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c3": {
+                  "e0": [
+                    true
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c4": {
+                  "e0": [
+                    true
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c5": {
+                  "e0": [
+                    true
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c6": {
+                  "e0": [
+                    true
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c7": {
+                  "e0": [
+                    false
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c8": {
+                  "e0": [
+                    true
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                },
+                "c9": {
+                  "e0": [
+                    true
+                  ],
+                  "e1": [
+                    true
+                  ],
+                  "e2": [
+                    true
+                  ],
+                  "e3": [
+                    true
+                  ]
+                }
+              },
+              "repetitions": 1
+            },
+            {
+              "arms": [
+                "c1",
+                "c3",
+                "c4",
+                "c5",
+                "c6"
+              ],
+              "items": [
+                "e4",
+                "e5",
+                "e6",
+                "e7",
+                "e8",
+                "e9",
+                "e10"
+              ],
+              "outcomes": {
+                "c1": {
+                  "e10": [
+                    true
+                  ],
+                  "e4": [
+                    true
+                  ],
+                  "e5": [
+                    true
+                  ],
+                  "e6": [
+                    true
+                  ],
+                  "e7": [
+                    true
+                  ],
+                  "e8": [
+                    true
+                  ],
+                  "e9": [
+                    true
+                  ]
+                },
+                "c3": {
+                  "e10": [
+                    true
+                  ],
+                  "e4": [
+                    true
+                  ],
+                  "e5": [
+                    true
+                  ],
+                  "e6": [
+                    true
+                  ],
+                  "e7": [
+                    true
+                  ],
+                  "e8": [
+                    true
+                  ],
+                  "e9": [
+                    true
+                  ]
+                },
+                "c4": {
+                  "e10": [
+                    true
+                  ],
+                  "e4": [
+                    true
+                  ],
+                  "e5": [
+                    true
+                  ],
+                  "e6": [
+                    true
+                  ],
+                  "e7": [
+                    true
+                  ],
+                  "e8": [
+                    true
+                  ],
+                  "e9": [
+                    true
+                  ]
+                },
+                "c5": {
+                  "e10": [
+                    true
+                  ],
+                  "e4": [
+                    true
+                  ],
+                  "e5": [
+                    true
+                  ],
+                  "e6": [
+                    false
+                  ],
+                  "e7": [
+                    true
+                  ],
+                  "e8": [
+                    true
+                  ],
+                  "e9": [
+                    true
+                  ]
+                },
+                "c6": {
+                  "e10": [
+                    true
+                  ],
+                  "e4": [
+                    true
+                  ],
+                  "e5": [
+                    true
+                  ],
+                  "e6": [
+                    true
+                  ],
+                  "e7": [
+                    true
+                  ],
+                  "e8": [
+                    true
+                  ],
+                  "e9": [
+                    true
+                  ]
+                }
+              },
+              "repetitions": 1
+            },
+            {
+              "arms": [
+                "c1",
+                "c3",
+                "c4"
+              ],
+              "items": [
+                "e11",
+                "e12",
+                "e13",
+                "e14",
+                "e15",
+                "e16",
+                "e17",
+                "e18",
+                "e19",
+                "e20",
+                "e21"
+              ],
+              "outcomes": {
+                "c1": {
+                  "e11": [
+                    true
+                  ],
+                  "e12": [
+                    false
+                  ],
+                  "e13": [
+                    true
+                  ],
+                  "e14": [
+                    true
+                  ],
+                  "e15": [
+                    true
+                  ],
+                  "e16": [
+                    false
+                  ],
+                  "e17": [
+                    true
+                  ],
+                  "e18": [
+                    true
+                  ],
+                  "e19": [
+                    false
+                  ],
+                  "e20": [
+                    true
+                  ],
+                  "e21": [
+                    true
+                  ]
+                },
+                "c3": {
+                  "e11": [
+                    true
+                  ],
+                  "e12": [
+                    true
+                  ],
+                  "e13": [
+                    true
+                  ],
+                  "e14": [
+                    true
+                  ],
+                  "e15": [
+                    true
+                  ],
+                  "e16": [
+                    false
+                  ],
+                  "e17": [
+                    true
+                  ],
+                  "e18": [
+                    true
+                  ],
+                  "e19": [
+                    true
+                  ],
+                  "e20": [
+                    true
+                  ],
+                  "e21": [
+                    true
+                  ]
+                },
+                "c4": {
+                  "e11": [
+                    true
+                  ],
+                  "e12": [
+                    true
+                  ],
+                  "e13": [
+                    true
+                  ],
+                  "e14": [
+                    true
+                  ],
+                  "e15": [
+                    true
+                  ],
+                  "e16": [
+                    true
+                  ],
+                  "e17": [
+                    true
+                  ],
+                  "e18": [
+                    true
+                  ],
+                  "e19": [
+                    true
+                  ],
+                  "e20": [
+                    true
+                  ],
+                  "e21": [
+                    true
+                  ]
+                }
+              },
+              "repetitions": 1
+            },
+            {
+              "arms": [
+                "c4",
+                "c3"
+              ],
+              "items": [
+                "e22",
+                "e23",
+                "e24",
+                "e25",
+                "e26",
+                "e27",
+                "e28",
+                "e29",
+                "e30",
+                "e31",
+                "e32",
+                "e33",
+                "e34",
+                "e35",
+                "e36"
+              ],
+              "outcomes": {
+                "c3": {
+                  "e22": [
+                    true
+                  ],
+                  "e23": [
+                    true
+                  ],
+                  "e24": [
+                    true
+                  ],
+                  "e25": [
+                    true
+                  ],
+                  "e26": [
+                    true
+                  ],
+                  "e27": [
+                    false
+                  ],
+                  "e28": [
+                    true
+                  ],
+                  "e29": [
+                    true
+                  ],
+                  "e30": [
+                    false
+                  ],
+                  "e31": [
+                    true
+                  ],
+                  "e32": [
+                    true
+                  ],
+                  "e33": [
+                    true
+                  ],
+                  "e34": [
+                    true
+                  ],
+                  "e35": [
+                    true
+                  ],
+                  "e36": [
+                    true
+                  ]
+                },
+                "c4": {
+                  "e22": [
+                    true
+                  ],
+                  "e23": [
+                    true
+                  ],
+                  "e24": [
+                    true
+                  ],
+                  "e25": [
+                    true
+                  ],
+                  "e26": [
+                    true
+                  ],
+                  "e27": [
+                    true
+                  ],
+                  "e28": [
+                    true
+                  ],
+                  "e29": [
+                    true
+                  ],
+                  "e30": [
+                    true
+                  ],
+                  "e31": [
+                    true
+                  ],
+                  "e32": [
+                    true
+                  ],
+                  "e33": [
+                    true
+                  ],
+                  "e34": [
+                    true
+                  ],
+                  "e35": [
+                    true
+                  ],
+                  "e36": [
+                    false
+                  ]
+                }
+              },
+              "repetitions": 1
+            }
+          ],
+          "schema": "spec090-elimination-journal/v1",
+          "seeds": {
+            "replicate": 4,
+            "simulation": 20261202
+          }
+        },
+        "journalSha256": "sha256:c4bfeadd714cf33d16f25b8a81f647dfc03d28396c19124787081f75bcf4b83e"
+      },
+      "scenarios": [
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            }
+          },
+          "rho": 0.41,
+          "scenario": "null"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:0d75f5225fe74cace266196c51fbfe460583e80501203e8dfb0b8d4a689cda20",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "null"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            }
+          },
+          "rho": 0.41,
+          "scenario": "margin"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:089d72fdcd6c7d0e74dcb15a2f3e8b71f96c494ab165924f23d8dfe5e9ed73aa",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "margin"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            }
+          },
+          "rho": 0.41,
+          "scenario": "target"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:f64c7f0d99872b8d6e09869ee05e22c0198ad4280fd1eaa116b18dc13bf4ccc8",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "target"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2172
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2370
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2490
+            }
+          },
+          "rho": 0.41,
+          "scenario": "spread"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:f5b004dfa00d1553cdb9848a246f9f2aa06287aea9ce34c357b724464457b126",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "spread"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:f8413566b724439ba38808c3f620ff4ac055918f86e661a980a57be4c5752e82",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "null"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:8fd9641e3fdb497af1a8e4f1306692a0b7e8b512b90e4d5fda50a045eacfddf3",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "null"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:a20a2691316699d2569d878066b18a149c57c7fb92116f7698603b79fb620dab",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "margin"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:989c7c6e61b1ec7caf887011af3b55791eb2ad6653a76c671301ecee98d6b2ec",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "margin"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:24f1e84c56936deda1783a016554a51a72de6851b85fadd87a76cb8f46cc0984",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "target"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:b921f63a68497f0c3afe421de984f0344c904911ea3a360edd3cedc171e1b3d9",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "target"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:f8020c6f0ed58ae5d14463f98a8060e8d3e68b5eeec74d850e5c34d49ad75e4b",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "spread"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:abdcf52b7fca6e7b14980e6e76215b2ca8b4c34652305fc5209334b688e3cef6",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.41,
+          "scenario": "spread"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            }
+          },
+          "rho": 0.52,
+          "scenario": "null"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:eebf9d2c8d032b034a0b54e376d243af2208e94cd57a09a2a89d33b74d4882be",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "null"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            }
+          },
+          "rho": 0.52,
+          "scenario": "margin"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:181ccd7e27a6e514dcc9cab0f6072066dc802bb013e3da1822446c051210d35c",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "margin"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            }
+          },
+          "rho": 0.52,
+          "scenario": "target"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:3af72b8e6dbb9a57c159c146827f5dc2f7c512e64f04701f1bdbbb6495bc5098",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "target"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {},
+          "journalsDigest": null,
+          "options": {},
+          "refused": {
+            "halving/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "halving/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2124
+            },
+            "racing/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "racing/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2322
+            },
+            "sysr/a/gamma=0.0": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/a/gamma=0.001": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            },
+            "sysr/b": {
+              "code": "cap-leaves-no-elimination",
+              "needed": 2442
+            }
+          },
+          "rho": 0.52,
+          "scenario": "spread"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:c858d1efd5d11b282a2becce8a0ec463bb32c7944be4177793f4f6ed74ea966e",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "spread"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:853cad10c569d58d094a4777bff528684505f6931db2d4b32c7ca67661c4d617",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "null"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:5f5b92706dd13d9758413e05c996f8e6d2f4d6f767c6fc2bdce14e3d8adaf50c",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "null"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:e3ebcd32baac55757e779cae8fdc0575020da224372eb31564bc482d218bccfc",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "margin"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:2db59dfb95eac0b51ca41491f84d01a1e9d8700c139614854ae4dea1319fdb51",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "margin"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:c42092f6cbacbc452445f2f3d1c67a6d61a248ff3f731591284beabf09c24307",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "target"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:39acf9f4136b8e8b3052ec1afb1dc49d415b1b48ca7fbebfad7044de4ead868c",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "target"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:bd5b87f013edefccf7197984c701321d18bbaf50d8dfe16ca614a614d78a8d7a",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "spread"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:c1e5d6e3b5cdcc64e905e1e34f0d4b9398d274a94fe84c355007c740bde095de",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            }
+          },
+          "refused": {},
+          "rho": 0.52,
+          "scenario": "spread"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:d04a3daf989cf51c271975a3018fdc4a6e0b7a065d9185d8e884536ba65ba7f8",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "null"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:e62e55ed64f11febf7babb1d6626f31b215091550615ee21b311275f2e832673",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "null"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:7173604d3b137c772a2bd54c432536e58e7454a74356513eccb596192400c629",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "margin"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:85be8aeefe25a724a01685c7828538bb9841a7096b11ba51ab4b7c0d47e1f2f3",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "margin"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:78cf8693c46c2c281d645352907b86f27dfe2514aafcfb9010ddac3f6eb0c1fd",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "target"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:030a994e5c66374099953c9b78003c75b497b356a5485ae44f56bc4f440da92b",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "target"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:774806993b0ce43035b2cd6bd5a6cbfaf8fd3a652197faac9eb249887fb108b0",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 2
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "spread"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.5,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:645ae0f8ae457cd4d5094696330fda435064bb4ca11d72e540483f36d49c9b5d",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "spread"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:3889598bd5d5c8af4ffed3c32649b84d3d71434d5f92a36758103a58fb926f13",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "null"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:769014a764d257b574a0cf5d205885a0c96d2b7e2d07e821477f9e4517ed2bd8",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "null"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:ba7f71b7a6122dff4b9bb4cf548670dcb8f8ffa5640cc8dc21891e4117e72b54",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "margin"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:f2fef62726705d22e9c47305daaee4ae2b16b03293b9fe64dc18984f02fb76e5",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "margin"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:bc47f3e45c10cd946878908376a86e4d8ac85045323a86ee4a57c482c9dc362d",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "target"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:e2d12dced79c848c5d91e765c77b8e7258d6dee801550eb08e5f795274d4d5b2",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "target"
+        },
+        {
+          "cap": 2100,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:b13c50851317d5b480c7880b64343d8055d2edf28eea034857479e29d81c2f83",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 1
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 5
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "spread"
+        },
+        {
+          "cap": 6000,
+          "correlation": 0.9,
+          "eliminations": {
+            "halving": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "racing": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            },
+            "sysr": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5
+            }
+          },
+          "journalsDigest": "sha256:00d9f50bcc5ca9ed5afcfe77603d0850aabca472ee0bae5ebf873fa5d6e2e109",
+          "options": {
+            "halving/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "halving/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "halving/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "racing/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "racing/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "racing/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            },
+            "sysr/a/gamma=0.0": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 0
+            },
+            "sysr/a/gamma=0.001": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 3
+            },
+            "sysr/b": {
+              "identical": 5,
+              "journals": 5,
+              "matchesDirect": 5,
+              "replaced": 4
+            }
+          },
+          "refused": {},
+          "rho": 0.81,
+          "scenario": "spread"
+        }
+      ],
+      "summary": {
+        "allIdentical": true,
+        "allMatchDirect": true,
+        "eliminationJournals": 600,
+        "journals": 2400,
+        "matchingDirect": 2400,
+        "replayedIdentically": 2400,
+        "selectionJournals": 1800
+      }
+    }
+  },
+  "schema": "spec090-simulation/v0.1",
+  "seed": 20261202
+}
