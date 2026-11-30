@@ -193,3 +193,26 @@ Consequences recorded with the decision:
 - Taking the best of several cells and arms favours continuing. The rule stops only when even the most favourable one
   rules out the floor. It is a futility rule, not evidence for any cell or lever.
 - Real-use traces never become a reward, a label source or an item of any gate B set (REQ-047 (d)).
+
+## Addendum (2026-11-30): OD-4 hook text
+
+OD-4 was deferred at T001 and blocked T005. In the orchestrator session of 2026-11-30 the owner answered a guided
+question with the two options of `spec.md` OD-4, their evidence and the recommendation, chose option (b) and approved
+the exact text below. T005 freezes it by sha256; the T011 freeze binds that hash with the protocol that uses it
+(REQ-007).
+
+| OD | Decision | How decided |
+| --- | --- | --- |
+| OD-4 | Option (b): one factual, non-imperative sentence that Agent Braid analysis tools are available, plus what they return. Text: "Agent Braid analysis tools are available in this session; analyze-work returns a verified, auditable report of whether proposed units of work interact, conflict or depend on each other." sha256 of the text (UTF-8, no final newline): `3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047`. | Owner, guided question; recommended |
+
+Consequences recorded with the decision:
+
+- The text is the only output of the laboratory hook (`integrations/agent-braid/plugin/lab-hook/`); a build whose
+  hook text has another hash is refused (SC-008), and the hook discards the prompt unread (REQ-008). The hook script is
+  frozen by sha256 as well (`847cb66a837c6e2a46a9aa84a91d71a40e141483687f3a73a8d2c55ff46ba069`), since it is what keeps
+  the prompt unread.
+- OD-11 stays deferred: the hook exists in claude-code laboratory builds only, and a build that carries it is never
+  releasable (REQ-025).
+- Whether the context reaches a live session is recorded per rollout (REQ-039). Before the T011 freeze,
+  `python -m agent_braid.lightning_levers hook-check` checks the hook build with no rollout; a failure there records
+  the hook arm unavailable under plan item 9 and REQ-046's hook-unavailable path applies.

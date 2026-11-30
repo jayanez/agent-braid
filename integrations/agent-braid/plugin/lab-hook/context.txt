@@ -1,0 +1,1 @@
+Agent Braid analysis tools are available in this session; analyze-work returns a verified, auditable report of whether proposed units of work interact, conflict or depend on each other.
