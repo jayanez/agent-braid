@@ -1320,6 +1320,26 @@ class GateBAnalysisTests(unittest.TestCase):
             _, grad = sim._laplace(fit['beta'] + [math.log(fit['sigma'])], patterns)
             self.assertLess(max(abs(g) for g in grad), 1e-9)   # polished to the optimum, not where the steps stopped
 
+    def test_logistic_mixed_on_the_sigma_bound(self):
+        """Items with less spread than independence push log sigma to its lower bound: the fit stays on it, polishes
+        beta alone and reports the beta block, the same in any pattern order."""
+        patterns = {3: 18, 5: 16, 6: 17, 9: 22, 10: 27, 12: 20, 0: 20, 15: 5}
+        fits = [sim.logistic_mixed(patterns), sim.logistic_mixed(dict(sorted(patterns.items(), reverse=True)))]
+        for fit in fits:
+            self.assertEqual(math.log(fit['sigma']), sim._LOG_SIGMA_BOUNDS[0])
+            _, grad = sim._laplace(fit['beta'] + [sim._LOG_SIGMA_BOUNDS[0]], patterns)
+            self.assertLess(max(abs(g) for g in grad[:4]), 1e-9)
+            self.assertLess(grad[4], 0)
+        for a, b in zip(fits[0]['beta'] + fits[0]['se'], fits[1]['beta'] + fits[1]['se']):
+            self.assertAlmostEqual(a, b, delta=1e-8)
+
+    def test_logistic_mixed_flat_in_sigma_is_a_failure(self):
+        """40 items whose likelihood barely moves in log sigma from -5.5 to -8: no settled optimum, so no estimate,
+        in every order (the estimates once depended on where the steps stopped)."""
+        patterns = {0: 14, 2: 12, 9: 1, 4: 3, 1: 3, 6: 2, 5: 1, 10: 3, 7: 1}
+        for order in (patterns, dict(sorted(patterns.items())), dict(sorted(patterns.items(), reverse=True))):
+            self.assertIsNone(sim.logistic_mixed(order))
+
     def test_holm_is_applied_to_each_analysis(self):
         params = gate_b_params()
         draws = {'recall': [[1, 2, 2, 3]] * 30 + [[1, 1, 1, 1]] * 30, 'unnecessary': [[0, 1, 0, 0]] * 60}

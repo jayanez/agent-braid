@@ -1388,11 +1388,16 @@ _NEWTON_DECREMENT = 1e-9
 def logistic_mixed(patterns: Mapping[int, int], *, iterations: int = 200) -> dict | None:
     """Maximum-likelihood fit, under the Laplace approximation, of the effect-coded logistic model with an item random
     intercept, by damped Newton (Levenberg-Marquardt) with log sigma kept within ``_LOG_SIGMA_BOUNDS`` and the
-    convergence test on the gradient projected onto that bound, or on the Newton decrement: once the predicted gain
+    convergence test on the gradient projected onto that bound, or on the Newton decrement over the free parameters
+    (beta alone when log sigma is held by its bound) at a positive definite information: once the predicted gain
     g' (-H)^-1 g / 2 is below 1e-9 log-likelihood units, further steps are lost in the rounding of the value (about
-    1e-12 here) and would be rejected until the damping runs off. Returns the estimates and Wald standard errors from
-    the observed information, or None when it does not converge, the information is not positive definite, or the
-    estimates run off (separation): the analysis then does not reject, and the failure is counted."""
+    1e-12 here) and would be rejected until the damping runs off. That stop takes one undamped Newton step on the free
+    parameters, kept only when the value does not fall and the gradient does not grow, so that a well-determined
+    optimum is reached whichever iterate a platform's rounding stopped at; if the projected gradient still exceeds
+    1e-6, the likelihood is flat in a direction (log sigma, near a singular fit) and the estimates are not settled.
+    Returns the estimates and Wald standard errors from the observed information, or None when it does not converge
+    or settle, the information is not positive definite, or the estimates run off (separation): the analysis then
+    does not reject, and the failure is counted."""
     n = sum(patterns.values())
     rate = min(max(sum(c * bin(p).count('1') for p, c in patterns.items()) / (4 * n), 1e-3), 1 - 1e-3)
     theta = [math.log(rate / (1 - rate)), 0.0, 0.0, 0.0, 0.0]
@@ -1400,23 +1405,27 @@ def logistic_mixed(patterns: Mapping[int, int], *, iterations: int = 200) -> dic
     value, grad = _laplace(theta, patterns)
     hess, damping = _laplace_hessian(theta, patterns), 1e-3
 
-    def projected(gradient):
-        blocked = (theta[4] <= low + 1e-12 and gradient[4] < 0) or (theta[4] >= high - 1e-12 and gradient[4] > 0)
-        return [0.0 if k == 4 and blocked else g for k, g in enumerate(gradient)]
+    def blocked(at, gradient):
+        return (at[4] <= low + 1e-12 and gradient[4] < 0) or (at[4] >= high - 1e-12 and gradient[4] > 0)
+
+    def largest(at, gradient):   # the largest component of the gradient projected onto the bounds
+        return max(abs(g) for k, g in enumerate(gradient) if k < 4 or not blocked(at, gradient))
     for _ in range(iterations):
-        gradient = projected(grad)
-        if max(abs(g) for g in gradient) < 1e-7:
+        if largest(theta, grad) < 1e-7:
             break
-        newton = _solve([[-h for h in row] for row in hess], gradient)
-        if newton is not None and 0 <= math.fsum(g * d for g, d in zip(gradient, newton)) / 2 < _NEWTON_DECREMENT:
-            # one undamped Newton step: quadratic convergence takes any such iterate to the same optimum within
-            # about 1e-10, so the estimates do not depend on which iterate a platform's rounding stopped at
-            polished = [t + d for t, d in zip(theta, newton)]
+        free = 4 if blocked(theta, grad) else 5
+        information = [[-hess[i][j] for j in range(free)] for i in range(free)]
+        newton = _solve(information, grad[:free]) if _positive_definite(information) else None
+        if newton is not None and math.fsum(g * d for g, d in zip(grad, newton)) / 2 < _NEWTON_DECREMENT:
+            polished = [t + d for t, d in zip(theta, newton)] + theta[free:]
             polished[4] = min(max(polished[4], low), high)
             polished_value, polished_grad = _laplace(polished, patterns)
-            if math.isfinite(polished_value):
+            if (math.isfinite(polished_value) and polished_value >= value - 1e-9
+                    and largest(polished, polished_grad) <= largest(theta, grad)):
                 theta, value, grad = polished, polished_value, polished_grad
                 hess = _laplace_hessian(theta, patterns)
+            if largest(theta, grad) > 1e-6:
+                return None   # flat in a direction: no settled optimum to report
             break
         step = _solve([[-h + (damping if i == j else 0.0) for j, h in enumerate(row)] for i, row in enumerate(hess)],
                       grad)
