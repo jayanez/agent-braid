@@ -54,17 +54,21 @@ container with no secret in any image, layer or exported config. The credential 
 present only during the run phase, by the method chosen under OD-3.
 
 - **SC-002:** Given a built image, its layer history, the exported job config, the
-  trial logs and the trajectories, when they are scanned for credential material,
-  then none is found; if authentication needs a secret in an image, the gate fails
-  and the substrate is recorded as infeasible.
+  trial logs, the trajectories, the container's writable filesystem and volumes after
+  the run and, under OD-3 (a), the proxy's logs and retained state, when they are
+  scanned for credential material, then none is found; a required surface that cannot
+  be scanned fails the gate; if authentication needs a secret in an image, the gate
+  fails and the substrate is recorded as infeasible.
 
 **REQ-003 Runtime and pinning gate.** Docker or Podman is available on the operator
 machine (OD-2). Harbor, each agent adapter version and each image are pinned by
 version and digest. A job that names a tag without a digest refuses.
 
 - **SC-003:** Given a job config, when it is validated before launch, then every
-  image reference carries a digest, every adapter and Harbor version is exact, and a
-  config with a floating tag or missing runtime refuses with a recorded reason.
+  image reference carries a digest, the runtime version matches the one pinned under
+  OD-2, Harbor and every adapter carry an exact version and the digest of the artifact
+  that installs it, and a config with a floating tag, a missing or mismatched pin or a
+  missing runtime refuses with a recorded reason.
 
 **REQ-004 Cost gate.** Cash spend stays at EUR 0. Quota is read before and after
 each trial batch, and the SPEC-049 D2 stop conditions apply (stale or missing
@@ -77,27 +81,49 @@ reading, weekly window above 80 %, extra usage enabled).
 **REQ-005 Reproducible job shape.** Each job records one container per trial, `-k`
 attempts, CPU, memory and timeout, model and reasoning effort, a fresh run id, the
 SPEC-082 task ids and the harness candidate hash verified inside the container.
-The exported config reruns the same job.
+The exported config reruns the same job. The config hash covers a canonical form of
+the job: the ordered task ids and the task manifest identity, pins, resources, model,
+effort and candidate hash. The run id, timestamps and execution provenance sit in a
+separate run envelope outside the hash. Freshness follows SPEC-082 REQ-011: a
+register-issued run id and nonce per trial, a fresh workspace and recorded empty
+caches. For private-holdout tasks the raw config, task ids and trajectories stay in the
+SPEC-082 private store; committed evidence carries only what SPEC-082 REQ-005 allows
+in the public tree (salted commitments and receipts).
 
 - **SC-005:** Given one completed job, when it is rerun from its exported config,
   then the config hash, image digests, resources, model, effort and candidate hash
-  are identical, the run id is new, and no cached result is reused.
+  are identical, each trial's run id and nonce are new, a result that carries an
+  earlier trial's nonce refuses, and two independent trials with byte-identical scores
+  are both accepted.
 
 **REQ-006 Per-phase network policy.** Install has public network, the agent run has
-an allowlist limited to the provider API host, and the verifier has no network.
+an allowlist limited to the provider API host, and the verifier has no network. Under
+OD-3 (a) the agent's allowlist is the host-side proxy alone, and the proxy's own
+upstream is limited to the provider API host. Any further host that authentication
+needs is denied until a recorded owner decision names it.
 
 - **SC-006:** Given a trial whose agent tries a host outside the allowlist and a
   verifier that tries any network, when the trial runs, then both connections are
-  denied and logged, and the denial is recorded per phase.
+  denied and logged, a permitted connection in the same phase succeeds against a
+  reachable control endpoint, and the denial is recorded per phase; missing or
+  inconclusive enforcement evidence fails the gate.
 
 **REQ-007 ATIF ingestion.** Harbor trajectories are hashed and mapped into the Agent
 Braid evidence format with task id, trial, attempt, candidate hash, resources and
 outcome class (pass, fail, infra error, missing). Unknown or missing outcomes never
-become success. Infra errors stay separate from agent failures (SPEC-082).
+become success. Infra errors stay separate from agent failures (SPEC-082). An infra
+error carries one of the closed subclasses of SPEC-082 REQ-009, and attempts are
+accounted per registered trial as that requirement states. A failure before any
+trajectory exists yields a refusal record bound to its registered attempt. A rejected
+trajectory leaves its registered trial in the record with the refusal reason; no
+registered trial is dropped. The importer applies no missing-outcome substitution;
+only the SPEC-083 analysis does (SPEC-083 REQ-009). Trajectories of private-holdout
+tasks stay in the SPEC-082 private store.
 
 - **SC-007:** Given trajectories with passes, failures, infra errors and a missing
   reward, when they are ingested, then each record keeps its class, the trajectory
-  hash matches the source bytes, and a malformed trajectory refuses with a reason.
+  hash matches the source bytes, and a malformed trajectory refuses with a reason
+  while its registered trial stays in the record.
 
 **REQ-008 No Harbor verdict.** Verdicts come only from the SPEC-083 decision rules.
 Harbor's mean may be stored as a labelled descriptive field and is never read by
@@ -109,15 +135,22 @@ promotion.
 
 **REQ-009 macOS shadow.** A small registered subset (OD-4) runs on the real macOS
 host under ADR 0035 containment, with the same tasks, candidate hash, model and
-effort. The agreement rule is registered before any data. A disagreement blocks
-promotion until an explanation is recorded.
+effort. The agreement rule is registered before any data: before the first trial on
+either side that contributes to the comparison; earlier container runs do not
+contribute. A disagreement blocks promotion until an explanation is recorded. The
+explanation record is dated and names the candidate hash, the affected tasks, the rule
+hash and both result records, with its rationale.
 
 - **SC-009:** Given container and shadow outcomes on the registered subset, when the
   agreement rule is applied, then agreement or disagreement is recorded per task; a
-  disagreement sets a promotion block that only a recorded explanation clears.
+  disagreement sets a promotion block that only a recorded explanation clears; a
+  record that does not name the block's candidate, tasks, rule hash and result records
+  does not clear it.
 
 **REQ-010 Negative controls.** Blocked network, missing credential and stale image
-each fail closed with a distinct infra-error reason, never as an agent failure.
+each fail closed with a distinct infra-error reason, never as an agent failure. Each
+reason code is carried with the SPEC-082 infra-error subclass fixed for it before
+data.
 
 - **SC-010:** Given each control injected into one trial, when the trial runs, then
   it ends as an infra error with the expected reason code and is excluded from the
@@ -127,8 +160,9 @@ each fail closed with a distinct infra-error reason, never as an agent failure.
 false`. Each real job needs an owner go recorded before it starts.
 
 - **SC-011:** Given any substrate record, when it is inspected, then
-  `executionAuthorization` is exactly false, no pointer or registry write is present,
-  and a job without a recorded owner go refuses to start.
+  `executionAuthorization` is exactly false, no SPEC-085 pointer or SPEC-049 registry
+  write is present (the SPEC-082 run register is not such a registry), and a job
+  without a recorded owner go refuses to start.
 
 ## Owner decisions open
 

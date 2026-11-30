@@ -4,17 +4,26 @@
 
 - **This PR.** Spec, plan, tasks, validation plan and assurance record. ADR 0045 is
   already drafted (Proposed). No code, no install, no job.
-- **Gates first.** After T001 and T002, the four feasibility gates (credential,
-  runtime and pinning, cost, network policy) run as owner-started, one-command
-  checks. Each gate records pass or fail. Any fail records the substrate as
-  infeasible (OD-6) and the later phases do not start.
+- **Gates first.** After T002, the four feasibility gates (credential, runtime and
+  pinning, cost, network policy) run as owner-started, one-command checks, each after
+  its own owner go. The T003 isolated install has the owner's go of 2026-11-30
+  (decision 7 of `docs/development/FOUNDER_DECISIONS_20261130.md`), which decides
+  neither OD-1 nor T001. Each gate records pass or fail. Any fail records the
+  substrate as infeasible (OD-6) and the later phases do not start.
 - **Thin adapter layer.** Agent Braid builds and exports Harbor job configs, checks
   pins before launch, and ingests ATIF trajectories. It does not fork or vendor
   Harbor. Harbor runs from an isolated environment chosen under OD-2.
-- **Statistics stay in Agent Braid.** Ingested records feed SPEC-083 decision rules.
+- **Statistics stay in Agent Braid.** Ingested records feed SPEC-083 decision rules
+  through the SPEC-083 input contract (its planned `agent_braid/harness_regression.py`).
   The Harbor mean is stored only as a labelled descriptive field.
-- **Shadow last.** The macOS shadow runs the OD-4 subset through the existing
-  SPEC-065 launch path, unchanged, after the container job for the same tasks exists.
+- **Shadow last.** The macOS shadow runs the OD-4 subset under SPEC-065 containment
+  through a separately reviewed shadow workload bridge that is not a SPEC-065 hash
+  input (as `agent_braid/harness_t014_native.py` was for SPEC-049 T014); the frozen
+  launch path is unchanged. That path passes no effort (SPEC-065 accepted limit,
+  T012-07), and the launches qualified so far used read-only tools. Where task,
+  candidate, model or effort cannot be matched and observed on both sides, the
+  comparison is recorded as blocked, not as agreement. The subset and rule are
+  registered before the first contributing trial on either side.
 
 ## Constitution check
 
@@ -40,7 +49,8 @@ No MUST conflict found.
 - New: `tests/test_harness_harbor.py`, `tests/test_harness_atif.py`.
 - Read, not changed: `agent_braid/harness_quota.py` (quota stops),
   `agent_braid/harness_records.py` (codec pattern for new record formats),
-  `agent_braid/harness_evaluation.py` (consumer).
+  `agent_braid/harness_evaluation.py` (the SPEC-049 evaluator; it accepts only SPEC-049
+  arm rows and is not the consumer of Harbor records).
 - Frozen, untouched: `agent_braid/harness_containment_macos.py`,
   `agent_braid/harness_lab.py`, `agent_braid/harness_host_claude.py`,
   `agent_braid/harness_transport_claude.py` and the SPEC-065 launchers.

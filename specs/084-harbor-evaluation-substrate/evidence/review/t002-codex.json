@@ -1,0 +1,450 @@
+{
+ "recordVersion": "spec084-codex-review-v1",
+ "task": "SPEC-084/T002",
+ "candidateCommit": "a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e",
+ "reviewedCheckout": "detached worktree at a8a3d7be (owner run). Triage at develop adc2fc23: the diff a8a3d7be..adc2fc23 over specs/084-harbor-evaluation-substrate, docs/adr/0045-hybrid-harness-evaluation-substrate.md, specs/065, specs/082, specs/050 and agent_braid shows only the new 2026-11-30 review packet and schema (and two lines in the unrun 2026-11-24 packet), so every cited line was read at develop.",
+ "reviewer": {
+  "tool": "codex exec -s read-only --output-schema",
+  "reportedReviewer": "Codex (GPT-6)",
+  "binary": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+  "version": "not recorded by the run; not read at triage",
+  "account": "operator subscription",
+  "runBy": "owner",
+  "date": "2026-11-30"
+ },
+ "command": "\"/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex\" exec -s read-only -C /Users/juanyanez/Repos/Personal/agent-braid/.claude/worktrees/codex-t002-a8a3d7be --output-schema specs/084-harbor-evaluation-substrate/review/codex-t002-20261130.schema.json -o ~/Downloads/codex-084-t002-20261130.json \"$(cat specs/084-harbor-evaluation-substrate/review/codex-t002-20261130.md)\" (as given in the packet; the triage received the output as codex-084-t002-20261130.json)",
+ "packet": "specs/084-harbor-evaluation-substrate/review/codex-t002-20261130.md",
+ "rawOutput": "specs/084-harbor-evaluation-substrate/evidence/review/t002-codex.raw.json",
+ "rawOutputSha256": "5ff5b7f6363f24e2c10823e35acc4f9f612fc179f8b90e35284ad1160d83437d",
+ "rawOutputNote": "Byte-identical copy of the output file handed to the triage (19740 bytes), sha256 verified before and after the copy, unedited.",
+ "codexVerdict": "findings",
+ "findingCount": 25,
+ "codexSeverityCounts": {
+  "high": 16,
+  "medium": 8,
+  "low": 0,
+  "info": 1
+ },
+ "triageMethod": "Each claim treated as a hypothesis to refute and checked against the cited lines at develop: spec, plan, tasks, validation plan, ADR 0045, ADR 0035, the T001 record, FOUNDER_DECISIONS_20261130, SPEC-065 (spec, qualification contract, 2026-11-17 issuance), SPEC-082 REQ-005/009/011, SPEC-083 REQ-009 and plan, SPEC-050 §13 and t004.json, and agent_braid/harness_quota.py, harness_evaluation.py, harness_host_claude.py, harness_hosts_native.py, harness_containment_macos.py, harness_tools.py, harness_t014_native.py. Documentation defects inside this spec were fixed; anything that changes an OD, a gate's substance, scope, credentials, cost policy or authority was left to the owner (ownerQuestions). ADR 0045 was not edited. Code was read, never run or edited; nothing was installed or launched.",
+ "verdictCounts": {
+  "fixed": 15,
+  "confirmed": 10,
+  "rejected": 0
+ },
+ "summary": {
+  "fixed": 15,
+  "confirmed": 10,
+  "confirmedNeedingOwnerDecision": 9,
+  "confirmedWithPartialDocumentationFix": 5,
+  "rejected": 0,
+  "appliedIn": "spec.md, plan.md, tasks.md, validation-plan.md",
+  "rejectedNote": "No finding was rejected outright. The remedy proposed in S84-022 (require OD-1 before P1) is not adopted, because the owner's decision 7 of 2026-11-30, made after the pinned commit, deliberately starts T003 before OD-1."
+ },
+ "findings": [
+  {
+   "id": "S84-001",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "docs/adr/0045-hybrid-harness-evaluation-substrate.md:51-60 lists four gates (credential, runtime, cost, digest pinning) and makes only those yield infeasible; the network policy appears only in decision 1 (:39-41). spec.md:25 and tasks.md:45 (T007 traces SC-006) make network policy the fourth gate, and plan.md:9-10 makes any failed gate infeasible. The ADR and the spec therefore disagree on whether a failed network gate is infeasible.",
+   "changed": "None in the spec (it already carries the network gate). ADR amendment A1 proposed under adr0045.",
+   "ownerDecisionNeeded": "OD-1 (ADR text is the owner's)",
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-002",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "docs/adr/0045-hybrid-harness-evaluation-substrate.md:3-6: the only statement that the ADR 'implements, installs and runs nothing' sits in the Status line, which changes on acceptance. :37-38 ('Agent Braid runs cross-host harness evaluations as Harbor jobs') and :47-48 (the shadow 'runs on the real macOS host') are operative once accepted. :11 calls containers another way 'to run native evaluation', which they are not. spec.md:38-39, :126-127 (REQ-011) and evidence/t001-owner-review.md:5, :24 hold the no-authority boundary, but the ADR does not.",
+   "changed": "None in the spec. ADR amendment A3 proposed.",
+   "ownerDecisionNeeded": "OD-1",
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-003",
+   "codexSeverity": "medium",
+   "verdict": "fixed",
+   "evidence": "spec.md:62-63 (REQ-003) pins Harbor, adapters and images 'by version and digest', but SC-003 (:65-67) checks digests only for images and exact versions for Harbor and adapters, and checks the runtime only for presence. evidence/t001-owner-review.md:10 (OD-2) says T003 pins the Docker Desktop version. validation-plan.md:11 has only a 'latest' tag negative. ADR 0045 :57 omits Harbor from the digest gate.",
+   "changed": "spec.md SC-003: runtime version matched against the OD-2 pin; Harbor and adapters need exact version plus the digest of the artifact that installs them; missing or mismatched pin refuses. tasks.md T003 and validation-plan.md procedure_003 negative control extended. ADR part in amendment A1.",
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-004",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "spec.md:56-59 (SC-002) scans image, layer history, exported config, logs and trajectories only. evidence/t001-owner-review.md:11 (OD-3) chooses a host-side proxy, else a read-only mount 'followed by a scan that no copy remains', so the post-run container filesystem and the proxy's own logs are required surfaces that SC-002 omits. validation-plan.md:12 plants a token in a layer only.",
+   "changed": "spec.md SC-002 adds the writable filesystem and volumes after the run and, under OD-3 (a), the proxy's logs and retained state; an unscannable required surface fails the gate. tasks.md T004 scans every SC-002 surface; procedure_004 plants a synthetic token in each applicable surface."
+  },
+  {
+   "id": "S84-005",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "tasks.md:31-33 (T004) authenticates with dependencies T003 and T001 (OD-3) only. spec.md:143-144 (OD-3) and evidence/t001-owner-review.md:11 put the provider-terms check first; evidence/t001-owner-review.md:24 and docs/development/FOUNDER_DECISIONS_20261130.md:62-66 say no record grants credential use. Terms check and owner go are therefore missing prerequisites (documentation defect). Requiring T005 quota admission and T006 network verification before the first live authentication changes the gate order, which is a gate-substance choice.",
+   "changed": "tasks.md T004 now depends on a recorded provider-terms check for the chosen OD-3 route made before any authentication attempt, and on an owner go for the credential use. Gate order left to the owner (ownerQuestions OQ-1).",
+   "ownerDecisionNeeded": "OQ-1 gate order before first credential use",
+   "partialDocumentationFix": true
+  },
+  {
+   "id": "S84-006",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "spec.md:86-87 (REQ-006) limits the agent-run allowlist to 'the provider API host', but OD-3 (a), chosen in evidence/t001-owner-review.md:11, has the agent talk to a host-side proxy, which that allowlist does not admit. docs/adr/0035-native-claude-laboratory-containment.md:35-40 (NC-1) already records that OAuth token-refresh hosts may be needed and were unknown. ADR 0045 :40-41 has the same wording. Harbor and provider behavior not verified externally.",
+   "changed": "spec.md REQ-006: under OD-3 (a) the agent's allowlist is the proxy alone and the proxy's upstream is limited to the provider API host; any further host for authentication is denied until a recorded owner decision names it (fail closed, no host chosen here). tasks.md T006 aligned. ADR amendment A2 proposed.",
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-007",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "validation-plan.md:14 (procedure_006) has only negative probes; an unreachable endpoint makes them pass with no policy loaded. spec.md:165 states that enforcement in the macOS runtime VM is unverified, and nothing says unverified enforcement fails. The SPEC-065 catalogue has the matching positive control (specs/065-native-claude-containment/contracts/containment-qualification.md:53, NET-06).",
+   "changed": "spec.md SC-006: a permitted connection in the same phase must succeed against a reachable control endpoint; missing or inconclusive enforcement evidence fails the gate. tasks.md T006 and procedure_006 aligned (actual trial and verifier, pinned runtime). This is fail-closed and follows the plan's pass-or-fail rule (plan.md:9-10); no gate substance was added.",
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-008",
+   "codexSeverity": "medium",
+   "verdict": "fixed",
+   "evidence": "spec.md:77-80 (REQ-005) puts a fresh run id in the job record, and SC-005 (:82-84) wants an identical config hash with a new run id. If the run id is in the hashed config, the hash changes. Nothing binds the task ids into the hash.",
+   "changed": "spec.md REQ-005 defines the hashed canonical config (ordered task ids, task manifest identity, pins, resources, model, effort, candidate hash) and a separate run envelope (run id, timestamps, provenance) outside the hash. procedure_008 checks hash stability across envelopes."
+  },
+  {
+   "id": "S84-009",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "spec.md:84 ('no cached result is reused') has no observable test; validation-plan.md:18 names the hazard but no method. specs/082-harness-task-qa-infra-controls/spec.md:186-197 (SPEC-082 REQ-011) defines provenance-based reuse detection (register nonce, fresh workspace, empty caches) and accepts byte-identical independent results. spec.md:130 ('no pointer or registry write') could be read to forbid the SPEC-082 run register.",
+   "changed": "spec.md REQ-005 adopts SPEC-082 REQ-011 freshness; SC-005 refuses a result carrying an earlier trial's nonce and accepts byte-identical independent scores; SC-011 names the SPEC-085 pointer and SPEC-049 registry and says the SPEC-082 run register is not such a registry. procedure_010 aligned."
+  },
+  {
+   "id": "S84-010",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "spec.md:93-96 (REQ-007) uses four classes and :119-120 (REQ-010) 'a distinct infra-error reason', with no link to the closed subclasses and per-registered-trial attempt accounting of specs/082-harness-task-qa-infra-controls/spec.md:157-170 (SPEC-082 REQ-009). A stale-image refusal happens before any trajectory exists, so the ingester has nothing to classify.",
+   "changed": "spec.md REQ-007: infra errors carry a SPEC-082 REQ-009 subclass with its attempt accounting; a failure before any trajectory yields a refusal record bound to its registered attempt. REQ-010: each control reason code is carried with the SPEC-082 subclass fixed for it before data (the mapping is fixed in T009, not chosen here). tasks.md T009, procedures 009 and 011 aligned."
+  },
+  {
+   "id": "S84-011",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "spec.md:100 (SC-007) refuses a malformed trajectory but does not say the registered trial survives; validation-plan.md:17 does not reconcile registered slots. specs/083-capability-regression-evals/spec.md:170-175 (SPEC-083 REQ-009) applies the missing-outcome substitution in the analysis, so a dropped slot changes the denominator.",
+   "changed": "spec.md REQ-007: a rejected trajectory leaves its registered trial in the record with the refusal reason; the importer applies no missing-outcome substitution (only SPEC-083 does). SC-007 and procedure_009 check that every registered trial appears once."
+  },
+  {
+   "id": "S84-012",
+   "codexSeverity": "medium",
+   "verdict": "fixed",
+   "evidence": "plan.md:43 names agent_braid/harness_evaluation.py as the consumer. agent_braid/harness_evaluation.py:288-310 (_row) requires a SPEC-049 arm, commitment and verdict and refuses anything else. specs/083-capability-regression-evals/plan.md:40 plans agent_braid/harness_regression.py as the SPEC-083 consumer and keeps harness_evaluation.py unchanged.",
+   "changed": "plan.md: records feed SPEC-083 through its input contract (planned harness_regression.py); harness_evaluation.py is read, unchanged, and not the consumer. tasks.md T010 states the first job is a smoke run, not a registered SPEC-083 comparison."
+  },
+  {
+   "id": "S84-013",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "agent_braid/harness_quota.py:10-14, :67-68 and :107-124: a reading is operator-typed (source 'operator-typed-usage'), carries no account identity, and D2 admission and settlement work per unit (one session: :16-26). spec.md:69-71 (REQ-004) and tasks.md:36 (T005) read quota 'before and after each trial batch', which neither binds the reading to the account the proxy or mount uses nor stops trials inside a batch after a cap is crossed. EUR 0 with the installed Docker Desktop holds.",
+   "changed": "None: choosing the quota unit (trial or batch) and the account binding changes the cost policy. ownerQuestions OQ-2.",
+   "ownerDecisionNeeded": "OQ-2 quota unit and account binding",
+   "bearsOnAdr0045": "neutral"
+  },
+  {
+   "id": "S84-014",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "spec.md:112 (REQ-009) registers the agreement rule 'before any data', but tasks.md:76-77 (T012) depends on T010 and registers only 'before any shadow data', and validation-plan.md:20 checks only the first shadow trial. Container results from T010 can therefore be seen before the rule is sealed.",
+   "changed": "spec.md REQ-009: registration precedes the first contributing trial on either side; earlier container runs do not contribute. tasks.md T010 (smoke run, not agreement data) and T012, procedure_012 (negative: a T010 trial counted) aligned."
+  },
+  {
+   "id": "S84-015",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "spec.md:145-147 (OD-4) and evidence/t001-owner-review.md:12 define agreement as 'the same per-task majority outcome over the shadow trials' without trial counts, ties, infra errors, missing outcomes or an inconclusive state. Those choices decide whether promotion is blocked.",
+   "changed": "tasks.md T012 and procedure_012 now require the registered rule to state, per side, the planned trial count and minimum usable coverage, the treatment of ties, infra errors and missing outcomes, and an `inconclusive` state with its promotion consequence. The values are the owner's (OQ-3).",
+   "ownerDecisionNeeded": "OQ-3 shadow rule values",
+   "partialDocumentationFix": true,
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-016",
+   "codexSeverity": "medium",
+   "verdict": "confirmed",
+   "evidence": "spec.md:113 and :117 (REQ-009, SC-009) let 'a recorded explanation' clear a block, with no scope; validation-plan.md:21 checks only presence.",
+   "changed": "spec.md REQ-009 and SC-009: the explanation record is dated and names the candidate hash, affected tasks, rule hash and both result records with a rationale; a record that does not match does not clear the block. procedure_013 aligned. Who may sign it (authority) is left to the owner (OQ-4).",
+   "ownerDecisionNeeded": "OQ-4 who clears a disagreement block",
+   "partialDocumentationFix": true,
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-017",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "tasks.md:82 (T013) requires only 'qualification valid for the current OS and CLI'. specs/065-native-claude-containment/contracts/containment-qualification.md:97-104 requires two founder-issued records bound to the same environment hash, 30-day expiry and re-issue on drift; agent_braid/harness_containment_macos.py:474-508 hashes session kind and module hashes; specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-17.json records a Background session and supersedes 2026-11-14 because a host module changed with versions unchanged. docs/development/FOUNDER_DECISIONS_20261130.md:50 (decision 8) lets that issuance lapse on 2026-12-17.",
+   "changed": "tasks.md T013 dependencies: both SPEC-065 records issued, unexpired, trusted hashes matching, environment hash (OS build, Claude Code version and hash, module hashes, session kind) matching, NC-11 check before every session; notes the 2026-12-17 lapse and decision 8. procedure_013 negative added. Not done: assurance.json 'assumptions' still says 'valid for the current OS build and CLI version' (not hand-edited, see notApplied)."
+  },
+  {
+   "id": "S84-018",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "plan.md:16-17 runs the shadow 'through the existing SPEC-065 launch path, unchanged'. agent_braid/harness_host_claude.py:166-178 (build_plan) passes no effort, and specs/065-native-claude-containment/spec.md:526 accepts 'no effort claim'. The qualified driver runs a fixed read-only workload (agent_braid/harness_hosts_native.py:250, :259). spec.md:110-112 (REQ-009) requires the same tasks, model and effort. SPEC-049 T014 needed a separate workload bridge (agent_braid/harness_t014_native.py:1-5) that is not a SPEC-065 hash input.",
+   "changed": "plan.md: the shadow runs through a separately reviewed workload bridge outside the SPEC-065 hash inputs, the frozen path stays unchanged, and an unmatched or unobserved task, candidate, model or effort records the comparison as blocked, not as agreement. tasks.md T013 target files aligned. How to obtain effort and write-capable tasks natively is the owner's (OQ-5).",
+   "ownerDecisionNeeded": "OQ-5 shadow fidelity: effort and tools",
+   "partialDocumentationFix": true,
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-019",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "tasks.md:96 (T015) allows the helper run 'on the macOS shadow or in a Harbor container'. specs/050-braid-harness-adaptation/contracts/interface.md:317 (Containment row) says a real helper runs only inside the SPEC-065 qualified containment, and :319-323 make one contained run the adoption evidence after SPEC-049 T014. The Harbor branch comes from the owner-recorded transfer specs/050-braid-harness-adaptation/evidence/t004.json:29, so the two owner-side texts conflict.",
+   "changed": "tasks.md T015 adds the SPEC-049 T014 dependency stated in §13 and marks the Harbor branch as an open owner question. Which text governs is the owner's (OQ-6).",
+   "ownerDecisionNeeded": "OQ-6 T015 adoption evidence",
+   "partialDocumentationFix": true
+  },
+  {
+   "id": "S84-020",
+   "codexSeverity": "medium",
+   "verdict": "fixed",
+   "evidence": "tasks.md:102-103 (T015) says 'Target files: none planned'. agent_braid/harness_containment_macos.py:495 hashes policy.helpers; agent_braid/harness_hosts_native.py:115-122 (qualified_policy) adds no helper; agent_braid/harness_tools.py:538 QUALIFIED_HELPERS is empty and :701 refuses any helper not in it. The re-qualification therefore touches code and SPEC-065 evidence outside this spec.",
+   "changed": "tasks.md T015 names what the separate SPEC-065 re-qualification changes (helper pins into the qualified policy, new issuance records without altering historical ones, then QUALIFIED_HELPERS) and keeps them outside this spec's target files."
+  },
+  {
+   "id": "S84-021",
+   "codexSeverity": "high",
+   "verdict": "confirmed",
+   "evidence": "spec.md:126-131 (REQ-011, SC-011) requires a recorded owner go and a refusal without it, but no procedure tests the refusal: validation-plan.md:16 (procedure_008) checks only executionAuthorization false. tasks.md:65 (T010) runs a job 'after an owner go' and then reruns it, leaving open whether that go covers the rerun.",
+   "changed": "procedure_008 now requires that a launch without a recorded owner go that covers it refuses. The scope of one go (per launch, per task, per config hash) is the owner's (OQ-7).",
+   "ownerDecisionNeeded": "OQ-7 owner-go scope",
+   "partialDocumentationFix": true,
+   "bearsOnAdr0045": "amend"
+  },
+  {
+   "id": "S84-022",
+   "codexSeverity": "medium",
+   "verdict": "fixed",
+   "evidence": "plan.md:7-10 starts the gates 'After T001 and T002'; tasks.md:26-28 (T003) depends only on T001 (OD-2) and an install go. The inconsistency was real at the pin. Since then, docs/development/FOUNDER_DECISIONS_20261130.md:49 (decision 7) gave the T003 go and says it 'does not decide OD-1 and does not close T001', so the owner chose to start T003 before OD-1. The proposed remedy (require OD-1 before P1) is not adopted because it would override that decision.",
+   "changed": "plan.md 'Gates first' synced to decision 7: after T002, each gate after its own go; the T003 go decides neither OD-1 nor T001. tasks.md T003 cites decision 7 and depends on T002. Whether T004 to T006 wait for OD-1 is part of OQ-8."
+  },
+  {
+   "id": "S84-023",
+   "codexSeverity": "medium",
+   "verdict": "fixed",
+   "evidence": "tasks.md:45-46 (T007) depends on T003 to T006, but if T003 fails T004 to T006 cannot run; validation-plan.md:15 expects evidence from each gate. tasks.md:90 (T014) needs T011 and T013, which an infeasible result never reaches, while OD-6 (evidence/t001-owner-review.md:14) makes infeasible a valid end.",
+   "changed": "tasks.md T007: a failed gate closes it with its evidence and the remaining gates marked not run; that infeasible record is the final result (OD-6) and no later phase runs. Dependencies: T003; T004 T005 T006 unless an earlier gate failed. procedure_007 aligned."
+  },
+  {
+   "id": "S84-024",
+   "codexSeverity": "high",
+   "verdict": "fixed",
+   "evidence": "spec.md:77-80 (REQ-005) records SPEC-082 task ids and :93-94 (REQ-007) ingests trajectories; tasks.md:68 plans committed evidence files; spec.md:35-36 bounds only credentials. specs/082-harness-task-qa-infra-controls/spec.md:108-119 (SPEC-082 REQ-005) keeps private task ids and bytes out of the public tree.",
+   "changed": "spec.md REQ-005: for private-holdout tasks the raw config, task ids and trajectories stay in the SPEC-082 private store and committed evidence carries only what SPEC-082 REQ-005 allows; REQ-007: private trajectories stay in the private store."
+  },
+  {
+   "id": "S84-025",
+   "codexSeverity": "info",
+   "verdict": "confirmed",
+   "evidence": "python3 -m scripts.check_spec_references specs/084-harbor-evaluation-substrate reported 0 errors and 0 warnings at origin/develop and again after the edits (IDs resolve, dependencies acyclic).",
+   "changed": "None."
+  }
+ ],
+ "ownerQuestions": [
+  {
+   "id": "OQ-1",
+   "findings": [
+    "S84-005"
+   ],
+   "question": "Before the first live authentication in a container (T004), must the credential-free network check (T006) and a quota admission (T005) pass first?",
+   "options": [
+    "(a) Yes: order T003, T006, T005, then T004; a credential never enters a container whose egress is unverified.",
+    "(b) No: T004 runs after T003 with the provider-terms check and an owner go only (as now written)."
+   ],
+   "recommendation": "(a). The credential is the highest-risk input; T006 needs no credential and T005 costs one reading, so the order adds no spend. Undo: reorder the dependencies back."
+  },
+  {
+   "id": "OQ-2",
+   "findings": [
+    "S84-013"
+   ],
+   "question": "What is the quota unit for container trials, and how is the reading tied to the account the container uses?",
+   "options": [
+    "(a) Each container trial is one SPEC-049 D2 unit: fresh pre- and post-readings per trial through harness_quota admit and settle, and each reading records the subscription account whose credential the proxy or mount uses; a reading for another or an unnamed account stops.",
+    "(b) Per batch, as written, with the account recorded once per batch.",
+    "(c) (a) for the gate and the first job, (b) later once observed burn per trial is known."
+   ],
+   "recommendation": "(a). The D2 caps are defined per session and harness_quota already works per unit; per batch can cross the 80 % stop mid-batch. Cost: more operator-typed readings; harness_quota has no account field, so the later code phase adds one. Undo: a later owner decision can relax to (c)."
+  },
+  {
+   "id": "OQ-3",
+   "findings": [
+    "S84-015"
+   ],
+   "question": "Which values does the OD-4 agreement rule register?",
+   "options": [
+    "(a) 3 trials per task per side (odd, no tie on two outcomes); infra-error trials rerun per SPEC-082 REQ-009 attempt accounting; a task whose usable trials leave no strict majority, or any missing outcome, is `inconclusive`; an inconclusive task blocks promotion like a disagreement.",
+    "(b) As (a), but an inconclusive task is reported and does not block.",
+    "(c) 5 trials per side (Terminal-Bench 2.0 practice) with (a)'s rules, at higher quota cost."
+   ],
+   "recommendation": "(a). It keeps the subset within the D2 caps and fails closed; (c) costs about 5/3 the quota for a fidelity check that adds no statistical power (ADR 0045 decision 3). Undo: amend before T012 seals; after sealing only by a new registration."
+  },
+  {
+   "id": "OQ-4",
+   "findings": [
+    "S84-016"
+   ],
+   "question": "Who may write the record that clears a shadow disagreement block?",
+   "options": [
+    "(a) The owner only: a dated, owner-signed record bound to candidate, tasks, rule hash and both results.",
+    "(b) Any recorded explanation from the orchestrator or a track, reviewed later."
+   ],
+   "recommendation": "(a). Clearing a block is a promotion-path authority and human promotion stays with the owner (spec.md purpose; ADR 0045 decision 2)."
+  },
+  {
+   "id": "OQ-5",
+   "findings": [
+    "S84-018"
+   ],
+   "question": "How does the shadow match the container's task, model and effort when the qualified native path passes no effort and has so far run read-only tools?",
+   "options": [
+    "(a) Fold effort passing and the tool set the SPEC-082 tasks need into the single SPEC-065 re-qualification already planned for T012 (decision 8 of 2026-11-30), with a separately reviewed shadow workload bridge.",
+    "(b) Keep the native path as is: run the container at the CLI's default effort with the same pinned Claude Code version, label effort as default-unobserved on both sides, and restrict the subset to tasks the native profile can run; the claim is narrowed accordingly.",
+    "(c) Drop the shadow and label all results container-only (requires amending ADR 0045 decision 3)."
+   ],
+   "recommendation": "(a). A re-qualification window is already scheduled, so adding effort and tools costs no extra window; (b) weakens REQ-009 and the fidelity claim; (c) removes the reason for the hybrid design. Undo: (b) stays available if the re-qualification fails."
+  },
+  {
+   "id": "OQ-6",
+   "findings": [
+    "S84-019"
+   ],
+   "question": "Can a helper run in a Harbor container serve as the SPEC-050 §13 adoption evidence for T015?",
+   "options": [
+    "(a) No: only a run inside the re-qualified SPEC-065 containment adopts §13; a container run is supplemental evidence.",
+    "(b) Yes: amend SPEC-050 contracts/interface.md §13 (Containment row) to admit a pinned Harbor container."
+   ],
+   "recommendation": "(a). It matches the drafted §13 contract and decision 8 (the T015 helpers ride the planned re-qualification), so it costs no extra run; (b) changes a SPEC-050 contract for no saving."
+  },
+  {
+   "id": "OQ-7",
+   "findings": [
+    "S84-021"
+   ],
+   "question": "What does one owner go cover?",
+   "options": [
+    "(a) One go per launch, naming its run id and config hash.",
+    "(b) One go per task (for example T010: the job and its rerun; T011: the three controls), naming the config hash, the scope and the maximum number of runs; the launcher refuses anything outside it.",
+    "(c) One go per phase."
+   ],
+   "recommendation": "(b). It binds the go to checkable fields without a yes per launch (the owner's preference for one-command steps); (a) is strictest but adds owner steps; (c) is too broad for credential and quota use."
+  },
+  {
+   "id": "OQ-8",
+   "findings": [
+    "S84-001",
+    "S84-002",
+    "S84-022"
+   ],
+   "question": "OD-1: accept, amend or reject ADR 0045, and must T004 to T006 wait for that decision?",
+   "options": [
+    "(a) Amend with A1 to A3 (A4 and A5 recommended) and accept; T004 to T006 then run under their own goes.",
+    "(b) Accept as written.",
+    "(c) Reject or hold until T003 and the provider-terms check report."
+   ],
+   "recommendation": "(a); see adr0045.overallRecommendation. Decide OD-1 before T004, the first credential use."
+  }
+ ],
+ "adr0045": {
+  "editedHere": false,
+  "reason": "docs/adr is an authority folder: any edit stales every current-mode assurance snapshot, and acceptance is the owner's OD-1.",
+  "findings": [
+   {
+    "id": "S84-001",
+    "argues": "amend",
+    "why": "The ADR gate list omits network policy, so it can say feasible where SPEC-084 says infeasible.",
+    "amendment": "A1"
+   },
+   {
+    "id": "S84-003",
+    "argues": "amend",
+    "why": "The ADR digest gate omits Harbor and the runtime version.",
+    "amendment": "A1"
+   },
+   {
+    "id": "S84-007",
+    "argues": "amend",
+    "why": "The ADR's security consequence ('model traffic leaves only through the policy allowlist') is a claim; unverified enforcement must fail the gate.",
+    "amendment": "A1"
+   },
+   {
+    "id": "S84-006",
+    "argues": "amend",
+    "why": "'An allowlist limited to the provider API' cannot hold under the chosen host-side proxy (OD-3 a) and ignores token-refresh hosts (ADR 0035 NC-1).",
+    "amendment": "A2"
+   },
+   {
+    "id": "S84-002",
+    "argues": "amend",
+    "why": "The no-authority statement lives in the Status line and disappears on acceptance; line 11 calls containers native evaluation.",
+    "amendment": "A3"
+   },
+   {
+    "id": "S84-021",
+    "argues": "amend",
+    "why": "The per-activity owner go should be stated in the ADR, not only in the spec.",
+    "amendment": "A3"
+   },
+   {
+    "id": "S84-018",
+    "argues": "amend (reject only if no fidelity route exists)",
+    "why": "Decision 3 promises a fidelity check that the current native path cannot deliver for effort and write-capable tasks.",
+    "amendment": "A4"
+   },
+   {
+    "id": "S84-015",
+    "argues": "amend",
+    "why": "Decision 3's block rule needs a registered rule with an inconclusive state.",
+    "amendment": "A4"
+   },
+   {
+    "id": "S84-016",
+    "argues": "amend",
+    "why": "'Until it is explained' needs a bound record.",
+    "amendment": "A4"
+   },
+   {
+    "id": "S84-013",
+    "argues": "neutral",
+    "why": "A cost-policy detail for the spec; the ADR's 'quota stops are respected' stays true under either OQ-2 option.",
+    "amendment": null
+   }
+  ],
+  "amendments": {
+   "A1": {
+    "replaces": "Decision 4 (lines 51-60) and the first Validation bullet (line 94)",
+    "text": "4. **Gates before first use.** SPEC-084 must establish each of these before Harbor is used for any job:\n   - subscription authentication inside containers works with no secret in any image, layer, exported config, log, trajectory, or container or proxy state retained after the run;\n   - the container runtime on the operator machine is pinned by version, and Harbor, each agent adapter and each image are pinned by exact version and digest;\n   - cash spend stays at EUR 0 and the SPEC-049 D2 quota stops are respected;\n   - the per-phase network policy is enforced, shown by evidence from the pinned runtime with a positive control.\n\n   If any gate fails, or its evidence is missing or inconclusive, the substrate is recorded as infeasible, and evaluation stays on the current laboratory path.\n\nValidation bullet: \"the four feasibility gates above (credential, runtime and pinning, cost, network policy);\""
+   },
+   "A2": {
+    "replaces": "Decision 1, last sentence (lines 39-41)",
+    "text": "The policies are: install public; the agent run limited to the provider API host or, when a host-side proxy holds the credential, to that proxy alone, whose upstream is limited to the provider API host; any further host that authentication needs is denied until a recorded owner decision names it; the verifier offline."
+   },
+   "A3": {
+    "replaces": "Relation line (line 11); adds a Decision 5",
+    "text": "Relation line: \"narrows the role of ADR 0035. Its mechanism and admission rules stay as accepted; it is no longer the primary way to run harness evaluation and becomes the macOS fidelity shadow.\"\n\n5. **No authority.** Accepting this ADR selects the evaluation architecture only. It authorizes no install, credential use, gate run, job, shadow or native session, and no promotion or pointer move; each activity needs the owner's own recorded go, and every substrate record carries `executionAuthorization: false`. The shadow runs only under ADR 0035's admission rules (a current SPEC-065 issuance and the per-session checks), which this ADR does not relax."
+   },
+   "A4": {
+    "replaces": "Decision 3, last sentence (lines 49-50)",
+    "text": "The shadow compares like with like: the same task, candidate, model and effort, observed on both sides; where the native route cannot establish this, the comparison is recorded as blocked, not as agreement. The subset and the agreement rule, including ties, infrastructure errors and missing outcomes, are registered before the first contributing trial on either side. A disagreement blocks promotion until a dated record that names the candidate, the tasks, the rule and both results explains it. [Treatment of an inconclusive comparison and the record's signer per the owner's answers to OQ-3 and OQ-4.]"
+   },
+   "A5": {
+    "replaces": "Status line (lines 3-6), at acceptance",
+    "text": "Status: Accepted, amended (date). Decided in SPEC-084 T001 after the T002 triage (`specs/084-harbor-evaluation-substrate/evidence/review/t002-codex.json`)."
+   }
+  },
+  "overallRecommendation": "Amend, then accept: A1 to A3 are needed, A4 strongly recommended, A5 is the status line. The direction holds: one container per trial with pinned images, statistics kept in Agent Braid and a native shadow is the field's practice, and no finding argues against it. The defects are a gate list that disagrees with the spec (the network gate) and an authority boundary that would vanish on acceptance; both are text fixes. Acceptance stays an architecture choice and does not depend on T003 succeeding, because a failed gate is already a valid infeasible end (OD-6).",
+  "wouldChangeMind": [
+   "Provider terms forbid automated subscription use inside containers, or neither OD-3 route can authenticate without a secret in an image: hold or reject, and use OD-6 (stay on the laboratory path; an Inspect AI spec only by a later owner decision).",
+   "T003 finds Harbor or the adapters cannot be pinned by exact version and digest without a fork: amend the plan's 'does not fork or vendor Harbor' or reject.",
+   "The answer to OQ-5 is that the native route can never run the SPEC-082 tasks at a matched effort: then decision 3's fidelity claim fails, and the ADR should be amended to container-only labelling (losing the reason for the hybrid design) or rejected in favour of per-host laboratories.",
+   "The owner prefers to see T003 and the terms check first: defer OD-1 until then (option c of OQ-8); nothing in T003 depends on acceptance."
+  ]
+ },
+ "notApplied": [
+  "assurance.json was not hand-edited. Its requirement and scenario texts mirror spec.md and now lag the edited text of REQ-005, REQ-006, REQ-007, REQ-009, REQ-010 and SC-002, SC-003, SC-005, SC-006, SC-007, SC-009, SC-011; its 'assumptions' still says the SPEC-065 qualification is 'valid for the current OS build and CLI version' (S84-017). validate_spec_kit does not compare these texts. Syncing them is left to the orchestrator.",
+  "ADR 0045 is unchanged; amendments A1 to A5 are proposals for OD-1."
+ ],
+ "limits": "Independent model review triaged by another model; not human review or approval. Claims about Harbor, Docker Desktop's VM and provider terms were not verified externally. The triage grants no authority; executionAuthorization stays false; OD-1 stays pending with the owner and T001 stays open."
+}
