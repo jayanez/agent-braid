@@ -71,14 +71,15 @@ version and digest. A job that names a tag without a digest refuses.
   missing runtime refuses with a recorded reason.
 
 **REQ-004 Cost gate.** Cash spend stays at EUR 0. Quota is read before and after
-each trial batch, and the SPEC-049 D2 stop conditions apply (stale or missing
+each trial, and the SPEC-049 D2 stop conditions apply (stale or missing
 reading, weekly window above 80 %, extra usage enabled). Each container trial is one
 D2 unit (owner, OQ-2, 2026-11-30): a reading before and after each trial, bound to the
 subscription account whose credential the container uses; a reading for another or an
 unnamed account stops.
 
-- **SC-004:** Given a quota reading that is stale, missing or over a cap, when a
-  batch is about to start, then it does not start and the stop is recorded; no route
+- **SC-004:** Given a quota reading that is stale, missing, over a cap or not bound
+  to the credential's account, when a trial (one D2 unit) is about to start, then it
+  does not start and the stop is recorded; no route
   that needs a paid API key is accepted.
 
 **REQ-005 Reproducible job shape.** Each job records one container per trial, `-k`
