@@ -159,6 +159,9 @@ def check_owner_labelled_and_frozen(case: unittest.TestCase, set_dir: Path, labe
         case.assertIn(name, freeze["files"])
     case.assertEqual(freeze["kappa"]["pairs"], {f"{items_mod.BEN}|{items_mod.NEC}": 1.0})
     case.assertEqual(items_mod.verify(set_dir, 1), items_mod.sha256_file(set_dir / "v1/FREEZE.json"))
+    attempts = json.loads((set_dir / "label-attempts.json").read_text("utf-8"))["attempts"]
+    case.assertEqual([a["outcome"] for a in attempts], ["frozen"])
+    case.assertEqual(freeze["attempts"], {"count": 1, "sha256": items_mod._attempts_digest(attempts)})
 
 
 def outcomes(arm: str, calls=CALLS) -> list[int]:
