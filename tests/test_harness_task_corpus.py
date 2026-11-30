@@ -361,9 +361,9 @@ class InterpreterAgreementTests(unittest.TestCase):
                     self.assertEqual(corpus._matches(record, schema, schema, ""), reference.is_valid(record))
 
 
-def require_mutants():
-    """(line, module) with one ``_require`` condition replaced by True."""
-    source = Path(corpus.__file__).read_text()
+def require_mutants(original=corpus):
+    """(line, module) with one ``_require`` condition of ``original`` replaced by True."""
+    source = Path(original.__file__).read_text()
     tree = ast.parse(source)
     sites = [node for node in ast.walk(tree)
              if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_require"]
@@ -373,9 +373,9 @@ def require_mutants():
                       and n.func.id == "_require" and n.lineno == site.lineno and n.col_offset == site.col_offset)
         target.args[0] = ast.copy_location(ast.Constant(True), target.args[0])
         ast.fix_missing_locations(mutant_tree)
-        module = types.ModuleType("harness_task_corpus_mutant")
-        module.__file__ = corpus.__file__
-        exec(compile(mutant_tree, corpus.__file__, "exec"), module.__dict__)
+        module = types.ModuleType(original.__name__ + "_mutant")
+        module.__file__ = original.__file__
+        exec(compile(mutant_tree, original.__file__, "exec"), module.__dict__)
         yield site.lineno, module
 
 
