@@ -695,5 +695,108 @@ class FactorialReportTests(unittest.TestCase):
             self.assertEqual(gate_b.load_dev_factorial(fx.root, fx.gate("T009"), "dev-factorial-1")[0], loaded)
 
 
+def _keys(value) -> set[str]:
+    if isinstance(value, dict):
+        return set(value) | set().union(*(_keys(v) for v in value.values()))
+    if isinstance(value, list):
+        return set().union(*(_keys(v) for v in value)) if value else set()
+    return set()
+
+
+class CheckpointTests(unittest.TestCase):
+    """T024 (REQ-047, SC-058): the OD-26 checkpoint packet copies the T008 and T009 intervals and computes no rule."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home)
+
+    def test_packet_is_descriptive_without_consent(self):  # SC-058
+        import copy
+        from scripts import spec091_checkpoint as checkpoint
+        noise, factorial = copy.deepcopy(report()), copy.deepcopy(factorial_report())
+        # sentinels no recomputation could give: the packet copies the reports' own intervals
+        noise["arms"]["overlay"]["recall"]["interval"] = [0.111, 0.999]
+        noise["arms"]["shipped"]["recall"]["interval"] = [0.222, 0.888]
+        factorial["cells"]["name-present/question/completeness-absent"]["interval"] = [0.333, 0.777]
+        value = checkpoint.packet(noise, factorial, home=self.home)
+        recall = value["noisePilotRecall"]["arms"]
+        self.assertEqual(set(recall), {"overlay", "shipped"})
+        for arm in ("overlay", "shipped"):  # (a): the exact intervals as the T008 report gives them
+            self.assertEqual(recall[arm], {k: noise["arms"][arm]["recall"][k]
+                                           for k in ("items", "calls", "share", "interval")})
+            self.assertEqual(len(recall[arm]["interval"]), 2)
+        cells = value["developmentFactorialRates"]["cells"]
+        self.assertEqual(set(cells), set(factorial["cells"]))
+        self.assertEqual({c["name"] for c in cells.values()}, {"present", "absent"})
+        for cell, entry in cells.items():  # (b): each cell's rate and exact interval, and no further statistic
+            self.assertEqual(set(entry), {"name", "items", "calls", "rate", "interval"})
+            self.assertEqual({k: entry[k] for k in ("items", "calls", "rate", "interval")},
+                             {k: factorial["cells"][cell][k] for k in ("items", "calls", "rate", "interval")})
+        real = value["realUse"]  # (c): no recorded consent, so no count
+        self.assertEqual((real["available"], real["count"], real["contentConsent"]), (False, None, "none"))
+        self.assertIn("unavailable", real["statement"])
+        keys = {k.lower() for k in _keys(value)}
+        for word in ("decision", "recommend", "verdict", "futility", "stop", "continue", "bound", "effect"):
+            self.assertFalse([k for k in keys if word in k], word)
+        self.assertNotIn("effects", json.dumps(value["developmentFactorialRates"]))
+        self.assertEqual(recall["overlay"]["interval"], [0.111, 0.999])
+        self.assertEqual(cells["name-present/question/completeness-absent"]["interval"], [0.333, 0.777])
+        text = json.dumps(value).lower()
+        for word in ("recommend", "should", "decide"):
+            self.assertNotIn(word, text)
+        self.assertIs(value["executionAuthorization"], False)
+        # An owner count without consent is still refused as a count.
+        count = {"schema": checkpoint.REAL_USE_SCHEMA, "traceRuns": ["t"], "sessions": 4, "analyzeWorkCalled": 1}
+        self.assertIsNone(checkpoint.packet(noise, factorial, home=self.home, real_use_record=count)["realUse"]["count"])
+
+    def test_real_use_needs_consent_and_an_owner_count(self):  # REQ-047 (c)
+        from unittest import mock
+        from scripts import spec091_checkpoint as checkpoint
+        consented = {"contentConsent": "redacted", "source": "host-transcript", "content": True, "refusal": None}
+        count = {"schema": checkpoint.REAL_USE_SCHEMA, "traceRuns": ["trace-1"], "sessions": 4, "analyzeWorkCalled": 1}
+        with mock.patch.object(checkpoint.adapter, "gate", return_value=consented) as gate:
+            self.assertFalse(checkpoint.real_use(self.home)["available"])
+            value = checkpoint.real_use(self.home, count)
+            gate.assert_called_with(self.home, "host-transcript")
+            self.assertEqual((value["available"], value["count"]), (True, {"sessions": 4, "analyzeWorkCalled": 1}))
+            for bad in ({**count, "analyzeWorkCalled": 5}, {**count, "traceRuns": []}, {**count, "extra": 1}):
+                with self.assertRaises(checkpoint.CheckpointError) as caught:
+                    checkpoint.real_use(self.home, bad)
+                self.assertEqual(caught.exception.code, "real-use-invalid")
+        source_only = {"contentConsent": "redacted", "source": "host-transcript", "content": False,
+                       "refusal": "source-not-consented"}
+        with mock.patch.object(checkpoint.adapter, "gate", return_value=source_only):
+            self.assertIsNone(checkpoint.real_use(self.home, count)["count"])
+
+    def test_reports_of_another_task_are_refused(self):
+        import copy
+        from scripts import spec091_checkpoint as checkpoint
+        noise, factorial = report(), factorial_report()
+        no_overlay = copy.deepcopy(noise)
+        del no_overlay["arms"]["overlay"]
+        bad_arm = copy.deepcopy(noise)
+        bad_arm["arms"]["overlay"] = []
+        bad_interval = copy.deepcopy(noise)
+        bad_interval["arms"]["shipped"]["recall"]["interval"] = [0.1, 0.2, 0.3]
+        bool_interval = copy.deepcopy(noise)
+        bool_interval["arms"]["shipped"]["recall"]["interval"] = [True, 0.2]
+        all_present = copy.deepcopy(factorial)
+        all_present["cells"] = {c.replace("name-absent", "name-present") + ("x" if "absent" in c.split("/")[0] else ""): v
+                                for c, v in factorial["cells"].items()}
+        for args in ((factorial, factorial), (noise, noise), (dict(noise, task="T009"), factorial),
+                     (noise, dict(factorial, cells={})), (no_overlay, factorial), (bad_arm, factorial),
+                     (bad_interval, factorial), (bool_interval, factorial), (noise, all_present)):
+            with self.assertRaises(checkpoint.CheckpointError) as caught:
+                checkpoint.packet(*args, home=self.home)
+            self.assertEqual(caught.exception.code, "report-invalid")
+        missing = self.home / "missing.json"
+        self.assertEqual(checkpoint.main(["--noise", str(missing), "--factorial", str(missing)]), 1)
+        broken = self.home / "broken.json"
+        broken.write_text("{")
+        with self.assertRaises(checkpoint.CheckpointError) as caught:
+            checkpoint._load(broken)
+        self.assertEqual(caught.exception.code, "report-unreadable")
+
+
 if __name__ == "__main__":
     unittest.main()
