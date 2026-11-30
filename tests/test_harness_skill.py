@@ -1,14 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-080 T004: static checks of the portable read-only `harness` skill, with mutation controls."""
+"""SPEC-080 T004 and T011: checks of the portable read-only `harness` skill, with mutation controls."""
 
 from __future__ import annotations
 
+from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import json
 import re
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from agent_braid import harness_cli
+from agent_braid import tooling_telemetry as telemetry
+from agent_braid.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "integrations" / "agent-braid" / "plugin" / "harness" / "SKILL.md"
@@ -106,6 +113,141 @@ def five_word_overlaps(skill_text: str, prompts: list[str]) -> list[str]:
         hits += [" ".join(prompt_words[i:i + 5]) for i in range(len(prompt_words) - 4)
                  if tuple(prompt_words[i:i + 5]) in grams]
     return hits
+
+
+# SPEC-080 T011 (REQ-009 / SC-009): the commands as the skill tells a model to run them.
+_TEMPLATE = re.compile(r'^- `"<launch>" harness ([^`]+)`', re.M)
+_TELEMETRY_RULE = "Add `--telemetry local` only when the user asks for local telemetry in this request."
+
+
+def skill_argv(text: str, values: dict, *, telemetry_requested: bool) -> list[list[str]]:
+    """One argv per allowed command template, placeholders filled; the flag follows the skill's own rule.
+
+    The flag is appended only when the request asks for telemetry and the skill states its conditional
+    rule (OD-5 (a)); a flag written into a template is kept as written, so a skill that adds it unasked
+    produces it here too."""
+    commands = []
+    for template in _TEMPLATE.findall(text):
+        argv = [values.get(token, token) for token in template.split()]
+        if telemetry_requested and _TELEMETRY_RULE in text and "--telemetry" not in argv:
+            argv += ["--telemetry", "local"]
+        commands.append(argv)
+    return commands
+
+
+def run_harness(argv: list[str]) -> int:
+    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+        return main(["harness", *argv])
+
+
+def call_counts(store: Path) -> Counter:
+    """`harness-*` calls per operation in the store, summed over outcomes."""
+    counts: Counter = Counter()
+    for row in telemetry.Store(store).report()["rows"]:
+        if row["metric"] == "calls":
+            counts[row["operation"]] += row["count"]
+    return counts
+
+
+def stored_leaks(store: Path, secrets: list[str]) -> list[str]:
+    stored = b"".join(path.read_bytes() for path in store.rglob("*") if path.is_file())
+    return [secret for secret in secrets if secret.encode() in stored]
+
+
+def check_no_telemetry_without_request(text: str, values: dict, store: Path) -> None:
+    for argv in skill_argv(text, values, telemetry_requested=False):
+        if "--telemetry" in argv:
+            raise SkillCheckError(f"{argv[0]} carries --telemetry without a telemetry request")
+        run_harness(argv)
+    if store.exists():
+        raise SkillCheckError("telemetry was written without a telemetry request")
+
+
+def check_counts_with_request(text: str, values: dict, store: Path, secrets: list[str]) -> Counter:
+    commands = skill_argv(text, values, telemetry_requested=True)
+    made: Counter = Counter()
+    for argv in commands + commands[:1]:  # the first command twice, so counts must add up
+        if argv[-2:] != ["--telemetry", "local"]:
+            raise SkillCheckError(f"{argv[0]} lacks --telemetry local although the request asks for it")
+        run_harness(argv)
+        made[f"harness-{argv[0]}"] += 1
+    if call_counts(store) != made:
+        raise SkillCheckError(f"harness counts {dict(call_counts(store))} differ from the calls made {dict(made)}")
+    if stored_leaks(store, secrets):
+        raise SkillCheckError(f"the store holds {stored_leaks(store, secrets)}")
+    return made
+
+
+class HarnessSkillTelemetryTests(unittest.TestCase):
+    """SC-009 with a temporary store; every read command runs as the skill writes it."""
+
+    def setUp(self):
+        self.text = SKILL.read_text(encoding="utf-8")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.store = root / "metrics"
+        lookup = patch.object(telemetry, "default_directory", return_value=self.store)
+        lookup.start()
+        self.addCleanup(lookup.stop)
+        spec_dir = root / "private-spec-dir"
+        spec_dir.mkdir()
+        self.hash = "ab" * 32
+        self.values = {"<record>": str(root / "private-record.json"),
+                       "<other-record>": str(root / "private-other.json"),
+                       "<journal>": str(root / "private-journal.json"),
+                       "<manifest>": str(root / "private-manifest.json"),
+                       "<registry>": str(root / "private-registry.json"),
+                       "<report>": str(root / "private-report.json"),
+                       "<spec-dir>": str(spec_dir), "<hash>": self.hash, "<id>": "private-attempt-7"}
+        self.secrets = [str(root), "private-", self.hash, "private-attempt-7"]
+
+    def test_the_skill_names_each_read_command_once_as_a_runnable_template(self):
+        commands = skill_argv(self.text, self.values, telemetry_requested=False)
+        self.assertEqual(sorted(argv[0] for argv in commands), sorted(READ_COMMANDS))
+        self.assertFalse([argv for argv in commands if any(t.startswith("<") for t in argv)])
+
+    def test_without_a_request_no_command_carries_the_flag_and_nothing_is_written(self):
+        check_no_telemetry_without_request(self.text, self.values, self.store)
+        self.assertFalse(self.store.exists())
+
+    def test_with_a_request_counts_rise_by_the_calls_made_and_store_nothing_identifying(self):
+        made = check_counts_with_request(self.text, self.values, self.store, self.secrets)
+        self.assertEqual(sum(made.values()), 9)
+        self.assertEqual(set(made), {f"harness-{name}" for name in READ_COMMANDS})
+        self.assertTrue(set(made) <= set(telemetry.HARNESS_OPERATIONS))
+        metrics = {row["metric"] for row in telemetry.Store(self.store).report()["rows"]}
+        self.assertEqual(metrics, {"calls", "duration"})
+
+    # Mutation controls: each guard must catch its planted defect.
+    def test_mutation_flag_written_into_a_template_is_caught(self):
+        mutated = self.text.replace('harness capabilities`', 'harness capabilities --telemetry local`', 1)
+        self.assertNotEqual(mutated, self.text)
+        with self.assertRaisesRegex(SkillCheckError, "without a telemetry request"):
+            check_no_telemetry_without_request(mutated, self.values, self.store)
+
+    def test_mutation_flag_added_after_the_command_runs_is_caught_by_the_store(self):
+        run_harness(["capabilities", "--telemetry", "local"])  # a write the argv check cannot see
+        with self.assertRaisesRegex(SkillCheckError, "written without a telemetry request"):
+            check_no_telemetry_without_request(self.text, self.values, self.store)
+
+    def test_mutation_missing_conditional_rule_is_caught(self):
+        mutated = self.text.replace(_TELEMETRY_RULE, "Never add `--telemetry local`.", 1)
+        self.assertNotEqual(mutated, self.text)
+        with self.assertRaisesRegex(SkillCheckError, "lacks --telemetry local"):
+            check_counts_with_request(mutated, self.values, self.store, self.secrets)
+
+    def test_mutation_a_miscounted_call_is_caught(self):
+        run_harness(["capabilities", "--telemetry", "local"])  # one extra call the request did not make
+        with self.assertRaisesRegex(SkillCheckError, "differ from the calls made"):
+            check_counts_with_request(self.text, self.values, self.store, self.secrets)
+
+    def test_mutation_an_argument_in_the_store_is_detected(self):
+        self.store.mkdir()
+        (self.store / "planted").write_bytes(self.hash.encode())
+        self.assertEqual(stored_leaks(self.store, self.secrets), [self.hash])
+        (self.store / "planted").write_bytes(self.values["<record>"].encode())
+        self.assertIn(self.secrets[0], stored_leaks(self.store, self.secrets))
 
 
 class HarnessSkillTests(unittest.TestCase):
