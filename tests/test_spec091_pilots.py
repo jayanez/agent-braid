@@ -441,5 +441,259 @@ class FactorialItemTests(unittest.TestCase):
         check_owner_labelled_and_frozen(self, FACTORIAL_SET, self.labels)
 
 
+
+FACTORIAL_BLOCK = {"schema": gate_b.FACTORIAL_PROTOCOL_SCHEMA, "alpha": 0.05, "scheduleSeed": 11,
+                   "itemSet": "specs/091-invocation-gate/prompts/pilots/dev-factorial", "itemVersion": 1,
+                   "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64, "cellsSha256": "3" * 64,
+                   "arm": SHIPPED, "build": "sha256:" + "5" * 64, "od9Margin": 0.10}
+FACTORIAL_ITEMS = [f"DF-{k:02d}" for k in range(1, 26)]
+
+
+def factorial_cases():
+    """The 200 cases of a dev-factorial set: item, cell, factors, label and agreement, as `load_dev_factorial`
+    gives them; 13 tool-necessary and 12 tool-beneficial base items."""
+    cases = {}
+    for k, item in enumerate(FACTORIAL_ITEMS):
+        for cell in items_mod.FACTORIAL_CELLS:
+            name, form, complete = cell.split("/")
+            factors = {"name": name.split("-")[1], "form": form, "completeness": complete.split("-")[1]}
+            code = "".join(f[0] for f in (factors["name"], form, factors["completeness"]))
+            cases[f"{item}.{code}"] = {"item": item, "cell": cell, "factors": factors, "agreed": True,
+                                       "label": items_mod.NEC if k < 13 else items_mod.BEN,
+                                       "class": "repo-state" if k < 13 else "audit-record"}
+    return cases
+
+
+def calls_when(case, k):
+    """A synthetic truth: the name always triggers a call; without it, only the first 10 items call, and only in
+    their question form with the completeness sentence."""
+    f = case["factors"]
+    return f["name"] == "present" or (f["form"] == "question" and f["completeness"] == "present" and k < 10)
+
+
+def factorial_rollouts(skip=(), unlisted=()):
+    index = {item: k for k, item in enumerate(FACTORIAL_ITEMS)}
+    return [rollout(cid, 1, calls_when(case, index[case["item"]]), tool=cid not in unlisted)
+            for cid, case in factorial_cases().items() if cid not in skip]
+
+
+def factorial_run(**override):
+    value = {"specification": "SPEC-091", "task": "T009", "runId": "dev-factorial-1", "protocolSha256": "a" * 64,
+             "promptSet": "spec091-dev-factorial", "arms": {"shipped": "d" * 64}}
+    return {**value, **override}
+
+
+def factorial_report(rollouts=None, run=None, gate_a=None, events=()):
+    run = run or factorial_run()
+    return gate_b.dev_factorial(gate_b.DevFactorialProtocol.parse(FACTORIAL_BLOCK), record_of(run), run,
+                                factorial_cases(), factorial_rollouts() if rollouts is None else rollouts,
+                                ledger=[], slots=[], events=events, gate_a_invocation=gate_a)
+
+
+class FactorialReportTests(unittest.TestCase):
+    """T009 (REQ-011, H3): per-cell call rates with exact intervals, descriptive factor effects and the SPEC-090
+    OD-9 cross-check of the name-present cells (synthetic rollouts, no host)."""
+
+    def test_cells_and_effects(self):
+        value = factorial_report()
+        self.assertEqual((value["schema"], value["status"], value["reasons"]), (gate_b.FACTORIAL_SCHEMA_REPORT, "complete", []))
+        index = {item: k for k, item in enumerate(FACTORIAL_ITEMS)}
+        cases = factorial_cases()
+        for cell in items_mod.FACTORIAL_CELLS:
+            hits = sum(calls_when(c, index[c["item"]]) for c in cases.values() if c["cell"] == cell)
+            got = value["cells"][cell]
+            self.assertEqual((got["items"], got["calls"]), (25, hits))
+            self.assertAlmostEqual(got["rate"], hits / 25)
+            self.assertAlmostEqual(got["interval"][0], stats.clopper_pearson_lower(hits, 25, 0.025))
+            self.assertAlmostEqual(got["interval"][1], stats.clopper_pearson_upper(hits, 25, 0.025))
+            for label, first in ((items_mod.NEC, 0), (items_mod.BEN, 13)):  # DF-01..13 necessary, DF-14..25 beneficial
+                part = [c for c in cases.values() if c["cell"] == cell and c["label"] == label]
+                self.assertEqual(len(part), 13 if label == items_mod.NEC else 12)
+                self.assertEqual(got["byLabel"][label]["calls"], sum(calls_when(c, index[c["item"]]) for c in part))
+        name = value["effects"]["name"]
+        self.assertEqual((name["present"]["calls"], name["present"]["of"]), (100, 100))
+        # each item's effect: the mean over its four name-present cells minus its four name-absent cells
+        expected = statistics.fmean(1 - (1 if k < 10 else 0) / 4 for k in range(25))
+        self.assertAlmostEqual(name["meanItemEffect"], expected)
+        self.assertEqual((name["itemsUp"], name["itemsDown"], name["itemsTied"]), (25, 0, 0))
+        self.assertAlmostEqual(name["signTestTwoSidedP"], 2 * 0.5 ** 25)
+        form = value["effects"]["form"]
+        self.assertEqual((form["itemsUp"], form["itemsDown"]), (0, 10))  # the question cells call more often
+        # two-sided: every untied item moving down is as strong as every one moving up
+        self.assertAlmostEqual(form["signTestTwoSidedP"], 2 * 0.5 ** 10)
+        complete = value["effects"]["completeness"]
+        self.assertEqual((complete["itemsUp"], complete["itemsDown"], complete["itemsTied"]), (10, 0, 15))
+        self.assertAlmostEqual(complete["meanItemEffect"], 10 * 0.25 / 25)
+        # per-rollout facts and versions are kept (SPEC-090 REQ-014), and the scored cases are bound by digest
+        self.assertEqual((value["sessionFacts"]["rollouts"], len(value["rolloutVersions"])), (200, 200))
+        self.assertEqual(value["scoredCasesSha256"], gate_b.pilot_items_sha256(cases))
+        relabelled = factorial_cases()
+        relabelled["DF-01.aqa"]["label"] = items_mod.BEN
+        run = factorial_run()
+        other = gate_b.dev_factorial(gate_b.DevFactorialProtocol.parse(FACTORIAL_BLOCK), record_of(run), run,
+                                     relabelled, factorial_rollouts(), ledger=[], slots=[])
+        self.assertNotEqual(other["scoredCasesSha256"], value["scoredCasesSha256"])
+        self.assertTrue(value["descriptive"])
+
+    def test_od9_cross_check(self):  # SPEC-090 OD-9: the gate A twin threshold is T020's rate minus the margin
+        value = factorial_report(gate_a={"value": 0.95, "interval": [0.85, 0.99], "count": 57, "of": 60})
+        check = value["od9CrossCheck"]
+        self.assertEqual((check["namePresent"]["calls"], check["namePresent"]["of"]), (100, 100))
+        self.assertAlmostEqual(check["gateAThreshold"], 0.85)
+        self.assertAlmostEqual(check["difference"], 1.0 - 0.95)
+        # the cases are 25 items x 4 cells: the independent-case bound meets the threshold, the item-level one not
+        self.assertAlmostEqual(check["namePresent"]["lowerBound"], stats.clopper_pearson_lower(100, 100, 0.05))
+        self.assertAlmostEqual(check["namePresent"]["itemLevelLowerBound"], 1 - math.sqrt(math.log(20) / 50))
+        self.assertEqual(check["lowerBoundAtOrAboveThreshold"], {"independentCases": True, "itemLevel": False})
+        self.assertEqual(check["margin"], 0.10)
+        low = factorial_report(rollouts=[dict(r, called=False) for r in factorial_rollouts()],
+                               gate_a={"value": 0.95, "interval": [0.85, 0.99], "count": 57, "of": 60})
+        self.assertEqual(low["od9CrossCheck"]["lowerBoundAtOrAboveThreshold"],
+                         {"independentCases": False, "itemLevel": False})
+        # the exact lower bound, not the share, meets the threshold: 90 of 100 is above 0.85, its lower bound is not
+        some = [dict(r, called=r["called"] and not (r["item"].endswith(".pqa") or r["item"].endswith(".pqp")) or
+                     (r["item"].endswith((".pqa", ".pqp")) and int(r["item"][3:5]) > 5)) for r in factorial_rollouts()]
+        check = factorial_report(rollouts=some, gate_a={"value": 0.95, "interval": [0.85, 0.99]})["od9CrossCheck"]
+        self.assertEqual(check["namePresent"]["calls"], 90)
+        self.assertGreaterEqual(check["namePresent"]["rate"], check["gateAThreshold"])
+        self.assertFalse(check["lowerBoundAtOrAboveThreshold"]["independentCases"])
+        none = factorial_report()["od9CrossCheck"]
+        self.assertIsNone(none["gateAThreshold"])
+        self.assertIn("T020", none["reason"])
+        unreported = factorial_report(gate_a={"value": None, "count": 0, "of": 0})["od9CrossCheck"]
+        self.assertIsNone(unreported["gateAThreshold"])  # T020 reported no rate: as if absent
+        held = factorial_report(rollouts=factorial_rollouts(skip={"DF-01.pqa"}), gate_a={"value": 0.95})
+        self.assertIsNone(held["od9CrossCheck"]["lowerBoundAtOrAboveThreshold"])  # no comparison from a held run
+        self.assertIn("held", held["od9CrossCheck"]["reason"])
+        for bad in ({"value": True}, {"value": 1.5}, {"count": 3}, "0.9"):
+            with self.subTest(bad=bad), self.assertRaises(gate_b.GateBError) as caught:
+                factorial_report(gate_a=bad)
+            self.assertEqual(caught.exception.code, "gate-a-invalid")
+
+    def test_held_invalidated_and_refusals(self):
+        held = factorial_report(rollouts=factorial_rollouts(skip={"DF-01.pqa"}))
+        self.assertEqual(held["status"], "held")
+        self.assertIn("unfilled-slot:DF-01.pqa", held["reasons"])
+        rerun = factorial_rollouts(unlisted={"DF-02.aqa"}) + [rollout("DF-02.aqa", 1, False, rerun=True)]
+        self.assertEqual(factorial_report(rollouts=rerun)["status"], "complete")
+        pending = factorial_report(rollouts=factorial_rollouts(unlisted={"DF-02.aqa"}))
+        self.assertIn("instrument-rerun-pending:DF-02.aqa", pending["reasons"])
+        self.assertEqual(factorial_report(events=["canary-hit"])["status"], "invalidated")
+        twice = factorial_rollouts(unlisted={"DF-02.aqa"}) + [rollout("DF-02.aqa", 1, True, rerun=True, tool=False)]
+        self.assertIn("item-underscored:DF-02.aqa", factorial_report(rollouts=twice)["reasons"])  # re-run once only
+        # a held case leaves its item out of that factor's item effects, never half-counted
+        self.assertEqual(held["effects"]["name"]["items"], 24)
+        # a missing result is a non-call
+        missing = [dict(r, called=None) if r["item"] == "DF-03.pqa" else r for r in factorial_rollouts()]
+        self.assertEqual(factorial_report(rollouts=missing)["cells"]["name-present/question/completeness-absent"]["calls"],
+                         24)
+        with self.assertRaises(gate_b.GateBError) as caught:  # OD-6: one repetition per case
+            factorial_report(rollouts=[dict(r, repetition=2) if r["item"] == "DF-04.ada" else r
+                                       for r in factorial_rollouts()])
+        self.assertEqual(caught.exception.code, "rollout-invalid")
+        for bad, expected in (({"task": "T008"}, "out-of-scope"), ({"promptSet": "spec091-noise-pilot"}, "out-of-scope"),
+                              ({"arms": {"shipped": "d" * 64, "x": "e" * 64}}, "arms-invalid")):
+            run = factorial_run(**bad)
+            with self.subTest(bad=sorted(bad)), self.assertRaises(gate_b.GateBError) as caught:
+                factorial_report(run=run)
+            self.assertEqual(caught.exception.code, expected)
+        cases = factorial_cases()
+        cases.pop("DF-01.pqa")
+        run = factorial_run()
+        with self.assertRaises(gate_b.GateBError) as caught:
+            gate_b.dev_factorial(gate_b.DevFactorialProtocol.parse(FACTORIAL_BLOCK), record_of(run), run, cases,
+                                 factorial_rollouts(skip={"DF-01.pqa"}), ledger=[], slots=[])
+        self.assertEqual(caught.exception.code, "items-invalid")  # OD-6: 25 items in each of the 8 cells
+        cases = factorial_cases()
+        cases["DF-01.extra"] = dict(cases["DF-01.pqa"])  # a second case of one item in one cell
+        with self.assertRaises(gate_b.GateBError) as caught:
+            gate_b.dev_factorial(gate_b.DevFactorialProtocol.parse(FACTORIAL_BLOCK), record_of(run), run, cases,
+                                 factorial_rollouts(), ledger=[], slots=[])
+        self.assertEqual(caught.exception.code, "items-invalid")
+        for change in ({"factors": {"name": "absent", "form": "question", "completeness": "absent"}}, {"class": ""}):
+            cases = factorial_cases()
+            cases["DF-01.pqa"].update(change)  # factors that disagree with the cell, or no class
+            with self.subTest(change=change), self.assertRaises(gate_b.GateBError) as caught:
+                gate_b.dev_factorial(gate_b.DevFactorialProtocol.parse(FACTORIAL_BLOCK), record_of(run), run, cases,
+                                     factorial_rollouts(), ledger=[], slots=[])
+            self.assertEqual(caught.exception.code, "items-invalid")
+        for override in ({"od9Margin": 0}, {"cellsSha256": "x"}, {"build": "x"}, {"itemSet": "specs/x"}, {"extra": 1}):
+            with self.subTest(override=override), self.assertRaises(gate_b.GateBError) as caught:
+                gate_b.DevFactorialProtocol.parse({**FACTORIAL_BLOCK, **override})
+            self.assertEqual(caught.exception.code, "protocol-invalid")
+
+    def test_factorial_protocol_section_is_a_draft(self):  # REQ-035: nothing here is frozen
+        section = PROTOCOL.read_text("utf-8").split("### Development factorial (T009, H3)")[1].split("\n### ")[0]
+        for needle in ("Not frozen", "prompts/pilots/dev-factorial", "200 rollouts", "shipped build", "OD-9",
+                       gate_b.FACTORIAL_PROTOCOL_SCHEMA, gate_b.FACTORIAL_SCHEMA_REPORT, "OD-6", "OD-1 (c)",
+                       "Reading adopted"):
+            self.assertIn(needle, section)
+        draft = json.loads(section.split("```json\n")[1].split("\n```")[0])
+        self.assertEqual((draft["itemsSha256"], draft["labelFreezeSha256"], draft["cellsSha256"], draft["build"]),
+                         (None, None, None, None))
+        block = {**draft, "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64, "cellsSha256": "3" * 64,
+                 "build": "sha256:" + "4" * 64}
+        self.assertEqual(gate_b.DevFactorialProtocol.parse(block).od9Margin, 0.10)  # SPEC-090 OD-9
+        definition = json.loads(section.split("```json\n")[2].split("\n```")[0])
+        shipped, _ = levers.pilot_arms(definition["pluginCommit"], definition["host"], definition["model"])
+        self.assertEqual((definition["levers"], draft["arm"]), ([], shipped.digest))
+
+    def test_factorial_freeze_required(self):  # REQ-035 (SC-037 for T009): items, labels and cells bound
+        from tests.test_spec091_items import FACTORIAL_PLAN
+        corpus = items_mod.load_corpus()
+        with tempfile.TemporaryDirectory() as tmp:
+            s = SetBuilder(self, "dev-factorial", FACTORIAL_PLAN, 0)
+            for item in s.items:
+                item["prompt"] = item["prompt"].rstrip(".") + "?"
+            s.write_items()
+            s.write_json(s.set_dir / "v1/factorial.json", {
+                "schema": items_mod.FACTORIAL_SCHEMA, "setId": "spec091-test-set", "version": 1,
+                "itemsSha256": hashlib.sha256((s.set_dir / "v1/items.json").read_bytes()).hexdigest(),
+                "items": {i["id"]: {"directive": "Check " + i["prompt"].rstrip("?").lower() + ".",
+                                    "completeness": "Nothing else is involved."} for i in s.items}})
+            cells_sha = items_mod.write_cells(s.set_dir, 1, root=s.root, corpus=corpus)
+            s.write_labels()
+            s.freeze(corpus)
+            fx = RunGateFixture(Path(tmp), "SPEC-091", ("T007",))
+            target = fx.root / FACTORIAL_BLOCK["itemSet"]
+            shutil.copytree(s.set_dir, target)
+            block = {**FACTORIAL_BLOCK, "itemsSha256": hashlib.sha256((target / "v1/items.json").read_bytes()).hexdigest(),
+                     "labelFreezeSha256": items_mod.verify(target, 1), "cellsSha256": cells_sha}
+            fx.write_protocol([r["sha256"] for r in fx.records] + [gate_b.DevFactorialProtocol.parse(block).sha256])
+            fx.write_freeze(devFactorial=block)
+            fx.yes(fx.line(task="T009", run_id="dev-factorial-1"))
+            loaded, record, cases = gate_b.load_dev_factorial(fx.root, fx.gate("T009"), "dev-factorial-1")
+            self.assertEqual(loaded, gate_b.DevFactorialProtocol.parse(block))
+            self.assertEqual(len(cases), 200)
+            self.assertTrue(all(c["label"] in gate_b.RECALL_LABELS for c in cases.values()))
+
+            def code():
+                with self.assertRaises(gate_b.GateBError) as caught:
+                    gate_b.load_dev_factorial(fx.root, fx.gate("T009"), "dev-factorial-1")
+                return caught.exception.code
+
+            for name in ("v1/cells.json", "v1/items.json", "v1/labels.json"):
+                path = target / name
+                original = path.read_bytes()
+                path.write_bytes(original + b"\n")
+                with self.subTest(changed=name):
+                    self.assertEqual(code(), "pilot-items-mismatch")
+                path.write_bytes(original)
+            fx.write_freeze(devFactorial={**block, "scheduleSeed": 12})
+            self.assertEqual(code(), "protocol-not-frozen")
+            # a frozen block naming other items or other cells than the valid files on disk
+            for field in ("itemsSha256", "cellsSha256", "labelFreezeSha256"):
+                other = {**block, field: "9" * 64}
+                fx.write_protocol([r["sha256"] for r in fx.records] + [gate_b.DevFactorialProtocol.parse(other).sha256])
+                fx.write_freeze(devFactorial=other)
+                fx.yes(fx.line(task="T009", run_id="dev-factorial-1"))
+                with self.subTest(block=field):
+                    self.assertEqual(code(), "pilot-items-mismatch")
+            fx.write_protocol([r["sha256"] for r in fx.records] + [gate_b.DevFactorialProtocol.parse(block).sha256])
+            fx.write_freeze(devFactorial=block)
+            fx.yes(fx.line(task="T009", run_id="dev-factorial-1"))
+            self.assertEqual(gate_b.load_dev_factorial(fx.root, fx.gate("T009"), "dev-factorial-1")[0], loaded)
+
+
 if __name__ == "__main__":
     unittest.main()
