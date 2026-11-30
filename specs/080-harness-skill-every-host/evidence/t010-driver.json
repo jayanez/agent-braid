@@ -71,7 +71,7 @@
     "workingDirectory": "the root of a clean Agent Braid checkout that includes T005 (from origin/develop once T005 merges)",
     "preconditions": [
       "The owner's yes for the T010 run and host quota for 90 sessions plus retries (10 prompts x 3 repetitions x 3 hosts).",
-      "PLUGIN is the plugins/agent-braid directory of an unpublished local build that packages the harness skill: python3.13 scripts/build_native_plugin.py <out> from that checkout.",
+      "PLUGIN is the plugins/agent-braid directory of an unpublished local build that packages the harness skill: python3.13 scripts/build_native_plugin.py --output \"$OUT\" --cache \"$CACHE\" --platform macos-arm64 (OUT must not exist), then PLUGIN=\"$OUT/plugins/agent-braid\".",
       "Keys in the macOS keychain (agent-braid-anthropic, agent-braid-openai) or --auth subscription/token as in SPEC-069; claude, codex and opencode installed.",
       "The per-host shell permission and session-resume flags are unobserved: run the probe first and fix any flag before the measured run."
     ]
