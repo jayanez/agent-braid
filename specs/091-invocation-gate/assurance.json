@@ -1199,14 +1199,14 @@
       "id": "REQ-046",
       "scenarios": [
         {
-          "given": "a 2×2 result and a lever screening in which every cell's and every screened arm's exact one-sided upper bound on item-level recall is below 0.5",
+          "given": "the bounds the rule reads (the 2×2 cells and T018 lever arms, or, in the hook-unavailable case, the T018 arms and the T008 overlay arm) all below 0.5",
           "id": "SC-057",
           "obtained_evidence": [],
           "planned_evidence": "Test or procedure output, T011.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "BoundaryTests.test_futility_stop_refuses_selection_and_heldout",
           "then": "it is refused and the record names the stop, the floor and each bound; given one bound at or above 0.5, the rule does not stop",
-          "when": "a selection or held-out task is requested"
+          "when": "a later task the stop skips is requested (selection or held-out, or T011 and T012 in the hook-unavailable case)"
         }
       ],
       "text": "Futility stop before selection. After the 2×2 (T012), or after T018 when the hook arm is recorded unavailable, and before any selection or held-out task, gate B MUST stop when every bound read (each 2×2 cell and T018 lever arm, or each T018 arm and the T008 overlay arm) has an exact one-sided upper bound on item-level recall at α = 0.05, unadjusted, below 0.5, under the counting rules of the T001 addendum of 2026-11-30; the stop is binding, remaining tasks except the OD-12 documentation and T017 are skipped, and resuming needs a new dated owner decision and a newly preregistered design on new data; the rule changes only before the T008 protocol freeze; it is a futility rule, not a gate."

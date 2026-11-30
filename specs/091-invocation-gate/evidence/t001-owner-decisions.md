@@ -161,7 +161,7 @@ the decision.
 | Decision | Choice | How decided |
 | --- | --- | --- |
 | Where the rule applies | After the 2×2 (T012) and before any selection task (T013, T019) or held-out task (T014, T023, T021, T015). It covers every lever the plan measures before selection, the hook included (REQ-046). T016, the optional contrast, is not a held-out task and is not held back. | Owner, guided question comparing the two versions; recommended |
-| Hook unavailable | If the hook arm is recorded unavailable (REQ-039), the 2×2 reduces to description only, which the T008 overlay already approximates. The rule then applies after T018 and before T011, reading each T018 arm and the T008 overlay arm. This saves 2,592 rollouts with no information lost. | Owner, guided question; recommended |
+| Hook unavailable | If, before the T011 freeze, the hook arm is recorded unavailable under plan item 9 (T005 cannot build it, or host documentation or a failure on the pinned host shows that its context does not reach the session), the 2×2 would reduce to description only, which the T008 overlay already approximates. The rule then applies after T018 and before T011, reading each T018 arm and the T008 overlay arm, and T011 and T012 run only if it does not stop. This saves 2,592 rollouts with no information lost. | Owner, guided question; recommended |
 | Stop criterion | For each cell and arm read, compute item-level recall over its recall-labelled items, with the item outcome of OD-17 (d), and its exact one-sided upper bound at α = 0.05, unadjusted. This α is pinned here and is not moved by any later OD-19 revision. **Stop** if every bound read is below the futility floor of 0.5. The floor is R_min = 0.6 minus about 0.10, which selection may still add (the scale of Δ_B). | Owner, guided question; recommended |
 | Weight of the rule | **Binding.** OD-26 (a) is recorded with its consequences as in `spec.md` OD-26: every remaining task except the OD-12 documentation and T017 is recorded as skipped by this rule, and T017 records the stop. Resuming gate B requires a new dated owner decision and a newly preregistered design run on new data. A new reading of the same data never resumes it. **Not binding on continue:** later tasks still need the owner's yes for each run. | Owner, guided question (strict version); recommended |
 | Change window | The floor, α, the cells and arms read, and the counting rules may change only by a dated record made before the T008 protocol freeze, so no pilot, screening or 2×2 result can shape them. The T011 freeze (or the T018 freeze in the hook-unavailable case) states them, and T012 (or T018) reports each bound and the rule's outcome. | Owner, as part of the chosen version; recommended |
@@ -176,7 +176,7 @@ How the rule counts, fixed now so that later counting choices cannot decide it:
   - an item with fewer than 3 scored rollouts is `held`.
 - A cell's or arm's n is its number of recall-labelled items that are not `held`; the bound is computed on that n.
 - A cell or arm gives no reading in any of these cases:
-  - it is recorded unavailable (REQ-039);
+  - it is recorded unavailable: a hook cell whose context never appears (REQ-039), or a lever arm under plan item 9;
   - more than 10 % of its recall-labelled items are `held`;
   - its run was refused or invalidated under its own protocol (SPEC-090 REQ-037).
 

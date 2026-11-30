@@ -372,14 +372,17 @@ Every SPEC-091 run that spends quota MUST have a dated owner yes line in `specs/
 
 The futility rule the owner decided on 2026-11-30 ([T001 addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-26-futility-rule-and-checkpoint-packet-preregistered))
 MUST be applied after the 2×2 factorial (T012) and before any selection task (T013, T019) or held-out task (T014,
-T023, T021, T015). If the hook arm is recorded unavailable (REQ-039), the rule MUST instead be applied after T018
-and before T011.
+T023, T021, T015). If, before the T011 freeze, the hook arm is recorded unavailable under plan item 9 (T005 cannot
+build it, or host documentation or a failure on the pinned host shows that the hook context does not reach the
+session), the rule MUST instead be applied after T018 and before T011, and T011 and T012 run only if it does not
+stop.
 
 - (a) The rule reads each 2×2 cell and each lever arm screened in T018; in the hook-unavailable case, each T018 arm
   and the T008 overlay arm. For each, the exact one-sided upper bound on item-level recall over its recall-labelled
   items MUST be computed at α = 0.05, unadjusted, pinned here and not moved by any later OD-19 revision. Item
   outcomes follow OD-17 (d); the counting rules of the addendum apply (held items, cells or arms that give no
-  reading, including those recorded unavailable).
+  reading, including a hook cell whose context never appears (REQ-039) and a lever arm recorded unavailable under
+  plan item 9).
 - (b) If every bound that is read is below the futility floor of 0.5, gate B MUST stop:
   - OD-26 resolves to (a), explicit-only, with its consequences: every remaining task except the OD-12
     documentation and T017 is recorded as skipped by this rule, and T017 records the stop.
@@ -390,9 +393,10 @@ and before T011.
   case, MUST state them, and no T008, T009, T018 or T012 result changes them.
 - (d) The floor is a futility rule, not a gate. A bound at or above 0.5 does not support H1 and does not replace
   REQ-014, REQ-041 or REQ-044.
-- SC-057: Given a 2×2 result and a lever screening in which every cell's and every screened arm's exact one-sided
-  upper bound on item-level recall is below 0.5, when a selection or held-out task is requested, then it is refused
-  and the record names the stop, the floor and each bound. Given one bound at or above 0.5, the rule does not stop.
+- SC-057: Given the bounds the rule reads (the 2×2 cells and T018 lever arms, or, in the hook-unavailable case, the
+  T018 arms and the T008 overlay arm) all below 0.5, when a later task the stop skips is requested (selection or
+  held-out, or T011 and T012 in the hook-unavailable case), then it is refused and the record names the stop, the
+  floor and each bound. Given one bound at or above 0.5, the rule does not stop.
 
 #### REQ-047 — OD-26 checkpoint packet
 
@@ -718,7 +722,7 @@ evidence exists; T001 on 2026-11-29 decided all but OD-4, OD-11 and OD-13, which
 Verification is complete when the [validation plan](validation-plan.md) has obtained evidence for every SC
 whose owning task ran; a conditional task not run is recorded with the owner decision or the REQ-046 stop that skipped it; the
 simulation record (T007) and the pilot reports (T008, T009) are committed, the 2×2 factorial result is
-recorded (T012), and the T017 converge record is written.
+recorded (T012) unless a REQ-046 stop skipped it, and the T017 converge record is written.
 A null, negative or invalidated result is a valid completion when recorded. Passing checks are not approval.
 
 ## Open questions
