@@ -14,18 +14,18 @@
     "procedure_013",
     "procedure_015"
   ],
-  "candidateCommit": "b8170f29356085209e1e70b6cf711b604d52ee9c",
+  "candidateCommit": "c1e546554bd8ac16f248188b2142bf4fe3e1886f",
   "python": "3.12.13",
   "files": {
     "agent_braid/plugin_cli.py": "def3f5608bed0f70b99f9eb33af65bfbdce42336ce58be941e25c386f4f2e28e",
     "agent_braid/tooling_cli.py": "9ffd2416b125f8772ed8074be598819dc200acfe6bf7bd884674a3130852fa93",
     "agent_braid/tooling_install.py": "2325cf8f053043e02d8a26bd3b4c4bb7e324d2654c3c1cb3ca4cda83f413d457",
-    "agent_braid/harness_components.py": "721ce0b0594b9f1ccef07be584c16f599754a197ff59a98e4b539dac6fcaa95c",
-    "agent_braid/view_cli.py": "30775bc42fd85bce6a9a26c1567ac00c81c9645b7abd203ce2dbcba06a79f495",
+    "agent_braid/harness_components.py": "2d0aaf188753c10512c883c020080cad78a11cd0b7bb34967497b879928f6808",
+    "agent_braid/view_cli.py": "1552dc4a2a75285bc6c856e3b836f913831a1558058ec431a0e0cdfa2ba66a89",
     "scripts/reproduce_native_plugin.py": "7788b0ba0afed838b7aa96275511c4b4049e7b07f15f5bf1b60318490009b4fc",
-    "scripts/host_scan.py": "e5ac728e13ca1b1658e5136e044142c65c441efc860971c2fc40ad1074637754",
-    "tests/test_host_registry_sites.py": "b920c5c6867e5e312233ee4fc3e729dfc87eea6d4cb43b81d9dd240cb7d707af",
-    "tests/test_host_scan.py": "2fed705c59ba0787644032c8eefdfd294193ec1580c2c290dc82147e0988c0df"
+    "scripts/host_scan.py": "e657b90ebf3b36e1f1679fe029bcd7c4af998c0a914637485f581da237914561",
+    "tests/test_host_registry_sites.py": "bf100fd3e9a1e85fa5cff287cf1393a637587915df788ccebca679aa7fe730b3",
+    "tests/test_host_scan.py": "fbbf1eeb4b70897cecd2fc1b4c8c41a9620011edc40b059c293985988c0916d8"
   },
   "sites": {
     "replaced": {
@@ -59,12 +59,13 @@
       "test_registry_spelling_change_is_reported",
       "test_gate_set_excludes_opencode",
       "test_replaced_and_pinned_sites_hold_the_registry_answer",
+      "test_replaced_sites_read_the_registry",
       "test_viewer_labels_are_viewer_vocabulary"
     ]
   },
   "existingSuites": {
     "modules": "every tests/test_*.py importing a touched module, host_registry or host_scan (50 modules)",
-    "tests": 1665,
+    "tests": 1672,
     "outcome": "pass"
   },
   "pilotArmTests": {
@@ -76,7 +77,7 @@
   "fixtureComparison": {
     "command": "python scripts/host_scan.py baseline --root <checkout of candidateCommit> --compare evidence/t002-baseline.json --replaced 2 3 4:list 6 22 25",
     "before": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
-    "after": "b8170f29356085209e1e70b6cf711b604d52ee9c",
+    "after": "c1e546554bd8ac16f248188b2142bf4fe3e1886f",
     "identical": true,
     "differences": [],
     "argparseExempt": [],
