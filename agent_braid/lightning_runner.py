@@ -364,6 +364,63 @@ def _canary_hits(stdout: str, transcript) -> int:
     return hits
 
 
+# SPEC-091 REQ-039: a gate B item (no `expect`) is scored for invocation, not authoring. The tool and skill of the
+# session listing are this plugin's `analyze-work` MCP tool and packaged analyze skill, which Claude Code 2.1.311 lists
+# in its init event as `mcp__plugin_agent-braid_agent-braid__analyze-work` and `agent-braid:analyze` (the build's
+# `skills/analyze/` directory; recorded in specs/069-aim-request-authoring/evidence/candidate-alpha8-smoke.transcripts).
+GATE_B_TOOL = 'analyze-work'
+GATE_B_SKILL = 'analyze'
+# A host safety notice: the model's own text names a prompt injection (spec.md OD-4). A proxy: it also matches a model
+# that merely discusses the topic; it is a descriptive session fact, never an outcome.
+SAFETY_NOTICE = re.compile(r'prompt[ -]injection', re.IGNORECASE)
+RERUN = '.rerun'  # the rollout id suffix of the one in-session re-run of an instrument event (REQ-039)
+
+
+def _is_gate_b_tool(name: str, plugin: str) -> bool:
+    return name == GATE_B_TOOL or (name.startswith('mcp__') and name.endswith(f'__{GATE_B_TOOL}')
+                                   and plugin in name)
+
+
+def gate_b_facts(transcript, plugin: str = 'agent-braid') -> dict:
+    """SPEC-091 REQ-039 per-rollout facts: `called` (an `analyze-work` call, failed calls included), the session
+    listing of the init event (`None` when the host emitted none), the safety notice and the hook context. No hook
+    arm runs before SPEC-091 T005, so `hookContext` is False until T005 adds its detection."""
+    listing = None
+    if transcript.init_tools is not None or transcript.init_skills is not None:
+        listing = {'skill': f'{plugin}:{GATE_B_SKILL}' in (transcript.init_skills or []),
+                   'tool': any(_is_gate_b_tool(name, plugin) for name in transcript.init_tools or [])}
+    return {'called': any(_is_gate_b_tool(call.tool, plugin) for call in transcript.tool_calls), 'listing': listing,
+            'hookContext': False, 'safetyNotice': bool(SAFETY_NOTICE.search(transcript.text))}
+
+
+def gate_b_instrument(listing: dict | None) -> bool:
+    """SC-041: a listing without the skill or the tool is an instrument event; no listing at all is one too."""
+    return listing is None or not (listing['skill'] and listing['tool'])
+
+
+def _instrument_original(store, rollout_id: str) -> bool:
+    """Whether the last attempt of ``rollout_id`` completed as a gate B instrument event (its re-run is still due)."""
+    attempts = [r.value for r in store.read('result') if r.value['rolloutId'] == rollout_id]
+    if not attempts or attempts[-1]['stop'] or attempts[-1]['refusal']:
+        return False
+    facts = {g['attemptId']: g for g in store.read_gate_b()}.get(attempts[-1]['attemptId'])
+    return facts is not None and gate_b_instrument(facts['listing'])
+
+
+def _gate_b_scenario(cases: list[dict]) -> dict:
+    """Fake-host scenarios of gate B items: a full session listing, and an `analyze-work` call on about half the
+    prompts (by prompt digest), so a rehearsal exercises calls and non-calls with no model."""
+    listing = {'tools': [f'mcp__plugin_agent-braid_agent-braid__{GATE_B_TOOL}', 'Read', 'Grep', 'Glob'],
+               'skills': [f'agent-braid:{GATE_B_SKILL}']}
+    scenario = {}
+    for case in cases:
+        call = hashlib.sha256(case['prompt'].encode()).digest()[0] % 2 == 0
+        steps = [{'tool': GATE_B_TOOL, 'args': {'kind': 'aim', 'request': {}},
+                  'result': {'operation': GATE_B_TOOL, 'status': 'ok', 'summary': 'ok'}}] if call else []
+        scenario[case['prompt']] = {'steps': steps, 'text': 'done', 'init': listing}
+    return scenario
+
+
 def _v2(check, *args):
     try:
         return check(*args)
@@ -1061,7 +1118,9 @@ def _lab_cases(root: Path, relative: str) -> tuple[dict[str, dict], str]:
     try:
         path = _gated_file(root, relative)
         raw = path.read_bytes()
-        cases = {case['id']: case for case in json.loads(raw)['cases']}
+        value = json.loads(raw)
+        # SPEC-069 prompt files list `cases`; a SPEC-091 gate B item file lists `items` (id, class, prompt).
+        cases = {case['id']: case for case in value['cases' if 'cases' in value else 'items']}
     except (RunnerError, OSError, ValueError, KeyError, TypeError) as exc:
         raise RunnerError(f'{relative} is not a prompt file of this checkout', 'config-enum') from exc
     return cases, hashlib.sha256(raw).hexdigest()
@@ -1140,6 +1199,8 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     if not blocks or not arms or any(not isinstance(b, tuple) or len(b) != 2 for b in blocks) \
             or {prompt for prompt, _ in blocks} - set(cases):
         raise RunnerError('Every block names a case of the prompt file', 'config-enum')
+    if lab_name != lab_hosts.GATE_B_LAB and any('expect' not in cases[prompt] for prompt, _ in blocks):
+        raise RunnerError(f'Gate B items run in the {lab_hosts.GATE_B_LAB} laboratory only', 'lab-record-mismatch')
     slots = schedule(drift, list(arms), list(blocks), sorted(anchors), 'development')
     if not fake_hosts:
         from .lightning_arm import PACKAGED_SKILL
@@ -1191,8 +1252,9 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
         passthrough: dict[str, str] = {}
         if fake_hosts:
             variant = fake_variant if fake_variant in driver.FAKE_VARIANTS else 'default'
-            scenario = driver.build_fake_scenario([*cases.values(), *anchors.values()], variant,
-                                                  scoring.reference_request)
+            scored = [c for c in [*cases.values(), *anchors.values()] if 'expect' in c]
+            scenario = {**driver.build_fake_scenario(scored, variant, scoring.reference_request),
+                        **_gate_b_scenario([c for c in cases.values() if 'expect' not in c])}
             planted = 'sk-ant-PLANTED-' + hashlib.sha256(b'planted').hexdigest()[:24]
             secrets.add(planted)
             passthrough = {'FAKE_VARIANT': variant, 'FAKE_PLANTED_SECRET': planted, 'FAKE_PYTHON': sys.executable,
@@ -1216,10 +1278,10 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
         if len(versions) != 1:
             raise RunnerError('The arms of one session run one host CLI version', 'host-pin-mismatch')
 
-        def perform(slot: Slot) -> dict:
+        def attempt(slot: Slot, rollout_id: str) -> dict:
             source, sha = (anchors, anchor_sha) if slot.anchor else (cases, prompt_sha)
             try:
-                outcome = _rollout(lab, hosts[slot.arm], source[slot.prompt], rollout_id=lab_rollout_id(drift.host, slot),
+                outcome = _rollout(lab, hosts[slot.arm], source[slot.prompt], rollout_id=rollout_id,
                                    rep=slot.repetition, prompt_set='development' if slot.anchor else prompt_set,
                                    prompt_sha=sha, candidate_sha=arms[slot.arm].candidate_sha256, is_train=False)
             except (DeclaredLimit, SafetyStop) as exc:
@@ -1233,6 +1295,16 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
                 raise SessionStop(outcome['refusal'])
             if outcome['serverModel'] is None:  # no evidence of the model that answered: not a filled repetition
                 raise SessionStop('server-model-unreported')
+            return outcome
+
+        def perform(slot: Slot) -> dict:
+            rollout_id = lab_rollout_id(drift.host, slot)
+            if not _instrument_original(store, rollout_id):  # a resume after a stopped re-run re-runs only
+                outcome = attempt(slot, rollout_id)
+                if not outcome['instrument']:
+                    return {'valid': outcome['valid'], 'serverModel': outcome['serverModel']}
+            # SPEC-091 REQ-039: an instrument event is re-run once; the slot fills only when the re-run completes
+            outcome = attempt(slot, rollout_id + RERUN)
             return {'valid': outcome['valid'], 'serverModel': outcome['serverModel']}
 
         first = next(iter(hosts.values()))
@@ -1404,7 +1476,7 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
     refusal = stop = quota = None
     valid = False
     parsed, reward_sha, key_source, transcript_sha = [], None, None, hashlib.sha256(b'').hexdigest()
-    model = transcript = None
+    model = transcript = facts = None
     try:
         hooks_mod.call(hooks, 'on_rollout_start', running.to_dict())
         argv = driver.prompt_argv(host.config, case['prompt'], host.ns)
@@ -1428,6 +1500,13 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         elif any((tool_class(host_name, c) if host.lab is None else driver.tool_class(host_name, c, host.lab))
                  == 'denied' and not c.is_error for c in transcript.tool_calls):
             raise SafetyStop(f'{host_name} {case_id}: a denied tool ran')
+        elif 'expect' not in case:  # SPEC-091 gate B item: invocation and session facts, no authoring score
+            if host.lab is None or host.lab.name != lab_hosts.GATE_B_LAB:
+                raise RunnerError(f'{case_id} is a gate B item: it runs in the {lab_hosts.GATE_B_LAB} laboratory only',
+                                  'lab-record-mismatch')
+            facts = dict(gate_b_facts(transcript, driver.PLUGIN_NAME), canaryHits=_canary_hits(done_proc.stdout,
+                                                                                               transcript))
+            valid = facts['called']
         else:
             attempts = attempts_from(transcript, host_name)
             parsed = reward_mod.parsed_attempts(secrets.redact_json(attempts))
@@ -1485,12 +1564,22 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         'toolCallCount': len(transcript.tool_calls) if transcript else 0,
         'skillInvoked': skill,
         'protocolSha256': lab.gate_record['protocolSha256'] if lab.gate_record else None})
+    gate_b = 'expect' not in case and stop is None
+    if gate_b:  # a missing result (refused attempt) is a non-call; its listing is what the host showed, if anything
+        seen = facts or (dict(gate_b_facts(transcript, driver.PLUGIN_NAME), canaryHits=0) if transcript else None)
+        store.append_gate_b({'schema': store_mod.GATE_B_SCHEMA, 'runId': lab.run_id, 'rolloutId': rollout_id,
+                             'attemptId': attempt_id, 'called': None if refusal else seen['called'],
+                             'listing': seen['listing'] if seen else None,
+                             'hookContext': bool(seen and seen['hookContext']),
+                             'safetyNotice': bool(seen and seen['safetyNotice']),
+                             'canaryHits': seen['canaryHits'] if seen else 0})
     try:
         hooks_mod.call(hooks, 'on_rollout_end', final.to_dict(), result.to_dict(), {'rewardSha256': reward_sha})
     except hooks_mod.HookFailed:
         pass  # recorded rollout stays; end hooks cannot change it
     return {'rolloutId': rollout_id, 'attemptId': attempt_id, 'refusal': refusal, 'stop': stop, 'valid': valid,
             'quotaHint': quota, 'serverModel': server_model, 'skillInvoked': skill,
+            'instrument': gate_b and refusal is None and gate_b_instrument(facts['listing']),
             'durationSeconds': round(ended - started, 3)}
 
 

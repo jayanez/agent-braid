@@ -382,16 +382,20 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(gate_b.PILOT_ARMS, ("shipped", "shipped-repeat", "overlay"))
         self.assertEqual(gate_b.PILOT_PAIRS, {"candidate": ("overlay", "shipped"), "aa": ("shipped-repeat", "shipped")})
 
-    def test_protocol_section_is_a_draft(self):  # REQ-035: nothing here is frozen
+    def test_protocol_section_is_a_draft(self):  # REQ-035: a draft until scripts/spec091_pilot_run.py freezes it
         text = PROTOCOL.read_text("utf-8")
         section = text.split("### Gate B noise pilot (T008)")[1].split("\n### ")[0]
-        for needle in ("Not frozen", "prompts/pilots/noise-pilot", "180", "shipped-repeat", "overlay",
+        freeze = PILOT_SET / "FREEZE.json"
+        for needle in ("Frozen on" if freeze.exists() else "Not frozen", "prompts/pilots/noise-pilot", "180", "shipped-repeat", "overlay",
                        gate_b.PILOT_PROTOCOL_SCHEMA, spec090_pilot.SIZING_SCHEMA, "OD-17 (d)", "OD-23", "OD-27"):
             self.assertIn(needle, section)
         draft = json.loads(section.split("```json\n")[1].split("\n```")[0])
-        block = {**draft, "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64, "builds": BLOCK["builds"]}
-        self.assertEqual(gate_b.NoisePilotProtocol.parse(block).alpha, 0.05)
-        self.assertEqual((draft["itemsSha256"], draft["labelFreezeSha256"], draft["builds"]), (None, None, None))
+        if freeze.exists():  # the frozen section shows the block its freeze record carries
+            self.assertEqual(draft, json.loads(freeze.read_text("utf-8"))["noisePilot"])
+        else:
+            block = {**draft, "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64, "builds": BLOCK["builds"]}
+            self.assertEqual(gate_b.NoisePilotProtocol.parse(block).alpha, 0.05)
+            self.assertEqual((draft["itemsSha256"], draft["labelFreezeSha256"], draft["builds"]), (None, None, None))
         definitions = json.loads(section.split("```json\n")[2].split("\n```")[0])
         shipped, overlay = levers.pilot_arms(definitions["pluginCommit"], definitions["host"], definitions["model"])
         self.assertEqual(definitions["arms"], {"shipped": [], "shipped-repeat": [], "overlay": ["descriptionOverlay"]})
@@ -622,13 +626,17 @@ class FactorialReportTests(unittest.TestCase):
                 gate_b.DevFactorialProtocol.parse({**FACTORIAL_BLOCK, **override})
             self.assertEqual(caught.exception.code, "protocol-invalid")
 
-    def test_factorial_protocol_section_is_a_draft(self):  # REQ-035: nothing here is frozen
+    def test_factorial_protocol_section_is_a_draft(self):  # REQ-035: a draft until the pilot freeze
         section = PROTOCOL.read_text("utf-8").split("### Development factorial (T009, H3)")[1].split("\n### ")[0]
-        for needle in ("Not frozen", "prompts/pilots/dev-factorial", "200 rollouts", "shipped build", "OD-9",
+        freeze = FACTORIAL_SET / "FREEZE.json"
+        for needle in ("Frozen on" if freeze.exists() else "Not frozen", "prompts/pilots/dev-factorial", "200 rollouts", "shipped build", "OD-9",
                        gate_b.FACTORIAL_PROTOCOL_SCHEMA, gate_b.FACTORIAL_SCHEMA_REPORT, "OD-6", "OD-1 (c)",
                        "Reading adopted"):
             self.assertIn(needle, section)
         draft = json.loads(section.split("```json\n")[1].split("\n```")[0])
+        if freeze.exists():
+            self.assertEqual(draft, json.loads(freeze.read_text("utf-8"))["devFactorial"])
+            draft = {**draft, "itemsSha256": None, "labelFreezeSha256": None, "cellsSha256": None, "build": None}
         self.assertEqual((draft["itemsSha256"], draft["labelFreezeSha256"], draft["cellsSha256"], draft["build"]),
                          (None, None, None, None))
         block = {**draft, "itemsSha256": "1" * 64, "labelFreezeSha256": "2" * 64, "cellsSha256": "3" * 64,

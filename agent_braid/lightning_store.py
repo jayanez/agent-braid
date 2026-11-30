@@ -39,6 +39,8 @@ META_SCHEMA = 'braid-lightning-rollout-meta/v0.1'
 META_TEXT = ('hostCliVersion', 'model', 'serverModel', 'pluginVersion')  # each a string of at most 128 characters
 SESSIONS = 'sessions.jsonl'  # SPEC-090 REQ-013, REQ-037, REQ-040: the drift ledger of a gated run, one event per line
 SESSION_SCHEMA = 'braid-lightning-session/v0.1'
+GATE_B = 'gate-b.jsonl'  # SPEC-091 REQ-039: one invocation record per gate B attempt, joined to results by attemptId
+GATE_B_SCHEMA = 'braid-lightning-gate-b-rollout/v0.1'
 _RUN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 
 
@@ -315,6 +317,20 @@ class RunStore:
     def read_meta(self) -> list[dict]:
         return self._read_lines(META, _meta_entry)
 
+    def append_gate_b(self, entry: dict) -> None:
+        """Append one gate B invocation record (SPEC-091 REQ-039): whether `analyze-work` was called, the session
+        listing and the session facts of one attempt; exact keys, booleans only."""
+        try:
+            _gate_b_entry(entry)
+        except (LightningSchemaError, TypeError, KeyError) as exc:
+            raise StoreError(f'Invalid gate B record: {exc}', 'store-shape') from exc
+        if entry['runId'] != self.run_id:
+            raise StoreError('A gate B record names another run', 'store-shape')
+        self._append_line(GATE_B, canonical_bytes(entry))
+
+    def read_gate_b(self) -> list[dict]:
+        return self._read_lines(GATE_B, _gate_b_entry)
+
     def append_session(self, entry: dict) -> None:
         """Append one drift ledger event of this run (open, slot, close, spent or rebaseline); exact keys per event."""
         try:
@@ -375,6 +391,25 @@ def _meta_entry(entry):
     for key in META_TEXT:
         if entry[key] is not None and not (isinstance(entry[key], str) and 0 < len(entry[key]) <= 128):
             raise KeyError(f'metadata {key}')
+    return entry
+
+
+def _gate_b_entry(entry):
+    """A gate B invocation record: `called` is None for a missing result; `listing` None when no listing was seen."""
+    if not isinstance(entry, dict) or set(entry) != {'schema', 'runId', 'rolloutId', 'attemptId', 'called', 'listing',
+                                                     'hookContext', 'safetyNotice', 'canaryHits'} \
+            or entry['schema'] != GATE_B_SCHEMA:
+        raise KeyError('gate B keys')
+    if not all(isinstance(entry[k], str) and 0 < len(entry[k]) <= 128 for k in ('runId', 'rolloutId', 'attemptId')):
+        raise KeyError('gate B identifiers')
+    listing = entry['listing']
+    if listing is not None and (not isinstance(listing, dict) or set(listing) != {'skill', 'tool'}
+                                or any(type(v) is not bool for v in listing.values())):
+        raise KeyError('gate B listing')
+    if (entry['called'] is not None and type(entry['called']) is not bool) \
+            or type(entry['hookContext']) is not bool or type(entry['safetyNotice']) is not bool \
+            or type(entry['canaryHits']) is not int or entry['canaryHits'] < 0:
+        raise KeyError('gate B facts')
     return entry
 
 
