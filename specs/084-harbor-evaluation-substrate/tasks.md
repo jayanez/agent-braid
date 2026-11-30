@@ -3,18 +3,23 @@
 Stable task IDs. Completion requires obtained evidence. `quick` means
 `python3 scripts/validate_change.py --base develop --profile quick`. No task here
 installs Harbor, a runtime or an image, or runs a job, before its owner go is
-recorded. `executionAuthorization` stays false throughout.
+recorded. One go covers one task and names its config hash, scope and maximum number
+of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false throughout.
 
 ## Phase P0 — review
 
-- [ ] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-6, and accept, amend or reject ADR 0045.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-6, and accept, amend or reject ADR 0045.
   Dependencies: none. Target files: none (review record only).
   Verification: procedure_001.
-  Planned evidence: `evidence/t001-owner-review.md`; obtained: none.
+  Planned evidence: `evidence/t001-owner-review.md`; obtained:
+  `evidence/t001-owner-review.md` (part 1, 2026-11-24) and
+  `evidence/t001-owner-review-part2.md` (part 2, 2026-11-30: OD-1 amends ADR 0045 with
+  A1 to A3 and accepts it; OQ-1 to OQ-7 of the T002 triage answered).
   Progress (2026-11-24): part 1 of that record decides OD-2 to OD-6, all with the
   recommended option (Docker Desktop already installed; host-side credential proxy,
   else a read-only mount; one shadow task per stratum; `claude-code` first; a failed
-  gate is `infeasible`). OD-1 (ADR 0045) waits for the T002 triage; T001 stays open.
+  gate is `infeasible`). OD-1 (ADR 0045) waited for the T002 triage and was decided on
+  2026-11-30 in part 2.
 - [x] T002 (REQ-001 / SC-001): Run the Codex review of this spec on the merged candidate; record raw output and triage
   each finding (confirmed, fixed, rejected with reason). Independent model review,
   not human review. Dependencies: this PR merged. Target files: none.
@@ -26,7 +31,7 @@ recorded. `executionAuthorization` stays false throughout.
   validation plan; 10 confirmed (one info; nine need an owner decision, listed under
   `ownerQuestions`, six of them with a partial documentation fix); none rejected.
   ADR 0045 is not edited: the record's `adr0045` section proposes amendments. OD-1
-  stays pending with the owner, so T001 stays open.
+  was decided on 2026-11-30 (T001 part 2), which answers every `ownerQuestions` entry.
 
 ## Phase P1 — feasibility gates
 
@@ -39,26 +44,31 @@ recorded. `executionAuthorization` stays false throughout.
   Planned evidence: `evidence/t003-runtime-pinning.json`; obtained: none.
 - [ ] T004 (REQ-002 / SC-002): Credential gate: authenticate inside one trial container by the OD-3 method; scan
   every SC-002 surface for credential material.
-  Dependencies: T003, T001 (OD-3), a recorded provider-terms check for the chosen
+  Dependencies: T003, T006 and T005 passed (owner, OQ-1, 2026-11-30), T001 (OD-3), a recorded provider-terms check for the chosen
   OD-3 route made before any authentication attempt, and an owner go for the credential
   use. Target files: `scripts/har_harbor_gates.py`.
   Verification: procedure_004.
   Planned evidence: `evidence/t004-credential.json`; obtained: none.
-- [ ] T005 (REQ-004 / SC-004): Cost gate: EUR 0 route check and quota stops before and after a batch, reusing the
-  D2 stop conditions. Dependencies: T003. Target files: `scripts/har_harbor_gates.py`
+- [ ] T005 (REQ-004 / SC-004): Cost gate: EUR 0 route check and quota stops before and after each trial, reusing the
+  D2 stop conditions; each container trial is one D2 unit whose readings are bound to
+  the account the container's credential uses (OQ-2). The quota record's account field
+  lands in the SPEC-065 re-qualification pull request (decision 8), not before, because
+  `agent_braid/harness_quota.py` is a SPEC-065 environment-hash input.
+  Dependencies: T003, T006 passed (OQ-1), an owner go for this task. Target files: `scripts/har_harbor_gates.py`
   (reads `agent_braid/harness_quota.py`). Verification: procedure_005.
   Planned evidence: `evidence/t005-cost.json`; obtained: none.
 - [ ] T006 (REQ-006 / SC-006): Network policy gate: install public, run allowlist per REQ-006 (the host-side proxy alone under OD-3 (a)),
   verifier no-network; check enforcement inside the runtime VM on macOS against a
   reachable control endpoint; missing or inconclusive enforcement evidence fails the gate.
-  Dependencies: T003. Target files: `scripts/har_harbor_gates.py`.
+  Runs before T005 and T004 and needs no credential (OQ-1).
+  Dependencies: T003, an owner go for this task. Target files: `scripts/har_harbor_gates.py`.
   Verification: procedure_006.
   Planned evidence: `evidence/t006-network.json`; obtained: none.
 - [ ] T007 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-004 / SC-004 REQ-006 / SC-006): Record the gate outcome: feasible, or infeasible with the failing gate (OD-6).
   A failed gate stops P2 to P5: it closes this task with its evidence and the
   remaining gates marked not run, and that infeasible record is the final result
-  (OD-6); no later phase runs. Dependencies: T003; T004 T005 T006 unless an earlier
-  gate failed.
+  (OD-6); no later phase runs. Dependencies: T003, then T006, T005 and T004 in that
+  order (OQ-1) unless an earlier gate failed.
   Target files: none. Verification: procedure_007.
   Planned evidence: `evidence/t007-feasibility.json`; obtained: none.
 
@@ -95,7 +105,11 @@ recorded. `executionAuthorization` stays false throughout.
   data and before the first contributing container trial. The rule states, per side,
   the planned trial count and minimum usable coverage, the treatment of ties, infra
   errors and missing outcomes, and an `inconclusive` state with its promotion
-  consequence. Dependencies: T001 (OD-4), T010. Target files: none (registration record).
+  consequence. Values (owner, OQ-3, 2026-11-30): 3 trials per task per side; a tie or a
+  missing outcome is `inconclusive` and blocks promotion like a disagreement; a
+  comparison with unmatched task, model or effort is `blocked` (OQ-5). Only a dated
+  owner-signed record bound to task, candidate and evidence clears a block (OQ-4).
+  Dependencies: T001 (OD-4, OQ-3 to OQ-5), T010. Target files: none (registration record).
   Verification: procedure_012.
   Planned evidence: `evidence/t012-shadow-registration.json`; obtained: none.
 - [ ] T013 (REQ-009 / SC-009): Run the shadow subset on the real host under SPEC-065 containment after an owner go;
@@ -106,9 +120,12 @@ recorded. `executionAuthorization` stays false throughout.
   matches the current host; the NC-11 pre-session check before every session. The
   2026-11-17 issuance lapses on 2026-12-17; one re-qualification is planned when T012
   is ready (decision 8 of `docs/development/FOUNDER_DECISIONS_20261130.md`).
+  Shadow fidelity (OQ-5): effort passing and the tools the tasks need on the native path
+  are folded into that single re-qualification and land in its pull request, not before
+  (`agent_braid/harness_host_claude.py` is a SPEC-065 environment-hash input); until then
+  an unmatched comparison is `blocked`.
   Target files: a separately reviewed shadow workload bridge outside the SPEC-065 hash
-  inputs (a placeholder in the plan; its name and shape depend on the owner's answer to
-  OQ-5 of the T002 triage); the frozen launch path is unchanged. Verification: procedure_013.
+  inputs (a placeholder in the plan); the frozen launch path is unchanged. Verification: procedure_013.
   Planned evidence: `evidence/t013-shadow.json`; obtained: none.
 
 ## Phase P5 — report
@@ -134,7 +151,6 @@ recorded. `executionAuthorization` stays false throughout.
   `agent_braid/harness_hosts_native.py` adds none), issues new records under
   `specs/065-native-claude-containment/evidence/qualification/` without altering the
   historical ones, and only then fills `QUALIFIED_HELPERS` in
-  `agent_braid/harness_tools.py`. Whether a Harbor container run can serve as adoption
-  evidence is an open owner question (T002 triage, S84-019): §13 requires the SPEC-065
-  containment. Verification: procedure_015.
+  `agent_braid/harness_tools.py`. Only a run inside SPEC-065 containment adopts §13; a
+  Harbor container run is supplemental evidence (owner, OQ-6, 2026-11-30). Verification: procedure_015.
   Planned evidence: `evidence/t015.json`; obtained: none.

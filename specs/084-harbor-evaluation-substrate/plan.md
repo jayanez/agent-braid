@@ -6,7 +6,8 @@
   already drafted (Proposed). No code, no install, no job.
 - **Gates first.** After T002, the four feasibility gates (credential, runtime and
   pinning, cost, network policy) run as owner-started, one-command checks, each after
-  its own owner go. The T003 isolated install has the owner's go of 2026-11-30
+  its own owner go, in the order T003, T006 (network), T005 (quota), T004
+  (credential) (owner, OQ-1, 2026-11-30). The T003 isolated install has the owner's go of 2026-11-30
   (decision 7 of `docs/development/FOUNDER_DECISIONS_20261130.md`), which decides
   neither OD-1 nor T001. Each gate records pass or fail. Any fail records the
   substrate as infeasible (OD-6) and the later phases do not start.
@@ -20,10 +21,12 @@
   through a separately reviewed shadow workload bridge that is not a SPEC-065 hash
   input (as `agent_braid/harness_t014_native.py` was for SPEC-049 T014); the frozen
   launch path is unchanged. That path passes no effort (SPEC-065 accepted limit,
-  T012-07), and the launches qualified so far used read-only tools. How the shadow
-  matches the container's task, model and effort waits for the owner's answer to OQ-5
-  of the T002 triage (`evidence/review/t002-codex.json`). The subset and rule are
-  registered before the first contributing trial on either side.
+  T012-07), and the launches qualified so far used read-only tools. The owner's answer
+  to OQ-5 (2026-11-30, `evidence/t001-owner-review-part2.md`) folds effort passing and
+  the tools the tasks need into the single SPEC-065 re-qualification of decision 8; an
+  unmatched comparison is `blocked`. The subset and rule (3 trials per side,
+  `inconclusive` blocks, OQ-3) are registered before the first contributing trial on
+  either side.
 
 ## Constitution check
 
@@ -54,15 +57,19 @@ No MUST conflict found.
 - Frozen, untouched: `agent_braid/harness_containment_macos.py`,
   `agent_braid/harness_lab.py`, `agent_braid/harness_host_claude.py`,
   `agent_braid/harness_transport_claude.py` and the SPEC-065 launchers.
-- Placeholder: a shadow workload bridge outside the SPEC-065 hash inputs; its name and
-  shape depend on the owner's answer to OQ-5 of the T002 triage.
-- Documentation at the end: `docs/tooling/HARNESSING.md`; ADR 0045 status.
+- Placeholder: a shadow workload bridge outside the SPEC-065 hash inputs, shaped by
+  the OQ-5 answer (effort and tools through the SPEC-065 re-qualification).
+- Deferred to the SPEC-065 re-qualification pull request (decision 8), not before: an
+  account field in the quota record (OQ-2) and effort and tool passing on the native
+  path (OQ-5). Both touch SPEC-065 environment-hash inputs.
+- Documentation at the end: `docs/tooling/HARNESSING.md`. ADR 0045 is Accepted
+  (2026-11-30, amended with A1 to A3).
 
 ## Phases
 
 1. **P0 review.** T001 owner review and ADR 0045 decision; T002 Codex review.
-2. **P1 gates.** Runtime and pinning, credential, cost, network policy. Stop on any
-   failed gate.
+2. **P1 gates.** Runtime and pinning, network policy, cost, credential, in that
+   order (OQ-1). Stop on any failed gate.
 3. **P2 adapter.** Job config builder with pin check, ATIF ingestion, tests with
    recorded fixtures (no network).
 4. **P3 first job.** One small job on one host (OD-5), rerun from its exported

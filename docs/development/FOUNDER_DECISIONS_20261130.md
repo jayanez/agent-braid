@@ -53,6 +53,14 @@ options, consequences and a recommendation. Each answer quotes the option select
 | 11 | SPEC-086 REQ-009 overhead limit | "Medir primero, decidir después (Recomendado)" | No limit is set now; T011 measures and brings the number; the owner then decides whether a limit applies and its value, before the T015 adoption decision. The question stays open with that order fixed. |
 | 12 | SPEC-050 OQ-3 | "Sí, cumple la primera mitad (Recomendado)" | The 2026-11-24 review (GPT-6 through Codex; 2 findings, both confirmed and fixed) meets the first half of D5 as amended on 2026-11-26. The delta review after the native evidence stays pending; T012 stays open (delta review, D6 usability observation after alpha.10, portfolio approval OQ-4). |
 | 13 | SPEC-082 T003: authority snapshot lines for the four new schemas | "Sí, los 22 ficheros (Recomendado)" | `schemas/` is an authority folder, so the four new SPEC-082 schema files stale every `current`-mode assurance record. The SPEC-082 T003 pull request may add the four authority hash lines to each of the 22 `current`-mode `assurance.json` files (SPEC-047, 051 to 053, 057 to 059, 068, 076, 077 and 080 to 091), as #1383 did for the SPEC-075 schema, and nothing else in them: no evidence hash, stage or review field. This includes SPEC-090 and SPEC-091; the Braid Lightning orchestrator was told beforehand. No `historical`-mode record is touched. |
+| 14 | SPEC-084 OD-1 / OQ-8 (ADR 0045) | "Enmendar A1-A3 y aceptar (Recomendado)" | ADR 0045 amended with A1 to A3 of the T002 triage record and Accepted (A5 is the status line). A1: network policy is the fourth gate; runtime, Harbor and adapters pinned by version and digest; missing or inconclusive gate evidence counts as infeasible (confirms the fail-closed rules of SC-006 and SC-002). A2: the agent reaches only the host proxy, which alone reaches the provider API; any other host needs an owner decision. A3: acceptance authorizes no job and keeps ADR 0035's admission rules. A4 is not adopted into the ADR. Record: [SPEC-084 T001 part 2](../../specs/084-harbor-evaluation-substrate/evidence/t001-owner-review-part2.md). |
+| 15 | SPEC-084 OQ-1 (gate order) | "Red y cuota antes (Recomendado)" | Gate order T003, T006 (network), T005 (quota), T004 (credential), T007. No gate runs without the owner's yes. |
+| 16 | SPEC-084 OQ-2 (quota unit) | "Un ensayo = una unidad (Recomendado)" | Each container trial is one D2 unit, read before and after and bound to the account the container's credential uses. The quota record's account field lands in the SPEC-065 re-qualification pull request (decision 8), not before. |
+| 17 | SPEC-084 OQ-3 (agreement rule) | "3 por lado, dudoso bloquea (Recomendado)" | 3 trials per task per side; a tie or a missing outcome is `inconclusive`, which blocks promotion like a disagreement. |
+| 18 | SPEC-084 OQ-4 (who clears a block) | "Solo tu registro firmado (Recomendado)" | Only a dated record signed by the owner, bound to task, candidate and evidence, clears a shadow block; no agent can clear it. |
+| 19 | SPEC-084 OQ-5 (shadow fidelity) | "Añadirlo a la re-cualificación (Recomendado)" | Effort and the tools the tasks need on the native path are folded into the single SPEC-065 re-qualification (decision 8); an unmatched task, model or effort makes the shadow outcome `blocked`. |
+| 20 | SPEC-084 OQ-6 (T015 adoption evidence) | "Solo corrida SPEC-065 (Recomendado)" | Only a run inside SPEC-065 containment adopts SPEC-050 §13; a Harbor run is supplemental. |
+| 21 | SPEC-084 OQ-7 (what one go covers) | "Uno por tarea (Recomendado)" | One owner yes per task, naming the config hash, the scope and the maximum number of runs. |
 
 Spec texts (the open-question sections of SPEC-048, SPEC-050, SPEC-065, SPEC-083 and
 SPEC-086) are synced to these answers at the close of the wave, not by this record.
@@ -61,7 +69,7 @@ SPEC-086) are synced to these answers at the close of the wave, not by this reco
 
 - Every real model or host run, every subscription-quota or laboratory step, every Codex
   run, and every freeze, seal, acceptance or release still needs the owner's own yes at
-  that step. Decisions 5 to 13 do not grant any of them.
+  that step. Decisions 5 to 21 do not grant any of them.
 - Decisions 7 and 8 do not authorize any job, session or re-qualification run; each still
   needs the owner's yes at that step.
 - Local validation stays as decided on 2026-11-07 (decision 8): merges are serialized, at
@@ -74,8 +82,7 @@ SPEC-086) are synced to these answers at the close of the wave, not by this reco
 
 ## Not decided here
 
-- SPEC-081 OD-6, OD-7 and OQ-1, and SPEC-084 OD-1 (ADR 0045; waits for the T002
-  triage).
+- SPEC-081 OD-6, OD-7 and OQ-1.
 - HAR.1 acceptance; SPEC-048 OQ-1 to OQ-5 and its acceptance; SPEC-050 OQ-4 and its other open questions.
 - The `private-holdout` question of SPEC-082 (waits for the SPEC-082 track's T003
   report).
