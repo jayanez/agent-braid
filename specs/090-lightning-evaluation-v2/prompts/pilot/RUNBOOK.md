@@ -118,3 +118,32 @@ python3.13 -m scripts.spec090_pilot_run report --run-id spec090-pilot-1 --write
 This writes `specs/090-lightning-evaluation-v2/evidence/noise-pilot.json` (SC-037), including the sizing input that
 T019 reads. Commit it through a PR. Any outcome is a valid outcome. If the sizing input is refused (for example, ρ
 undefined), no default size is substituted, and the owner decides the next step.
+
+## Audit set freeze (T021; no quota)
+
+This step is separate from the pilot and independent of steps 1 to 5. It freezes the gate A audit set
+(`prompts/audit.json`, 128 items, OD-5) by sha256. No rollout runs, and no owner yes line is needed because nothing
+is scored. The audit set is scored later, once per selected winner and once for its incumbent (REQ-036).
+
+Decision for the owner first: read a sample of `prompts/audit.json` and confirm that the items are fit to freeze.
+Every later gate A split, reserve, twin and selection slice is then checked against them.
+
+Precondition: the T021 PR is merged to `develop`. Terminal: any. Directory: the checkout root, on a new branch:
+
+```bash
+git fetch origin && git switch -c spec090-t021-audit-freeze origin/develop
+```
+
+```bash
+python3.13 -m scripts.spec090_freeze freeze-audit
+```
+
+It refuses unless `audit.json` equals `origin/develop` and a fresh build of its builder, so only the reviewed,
+merged bytes are frozen. It then runs every check of `--check`: the class plan and the 128 items, the product name, the facts and
+expectations, the references through the real analyzer, and the leakage checks against SPEC-069, v2, v3, v4, the
+pilot and every SPEC-090 slice. It then writes the audit entry of `specs/090-lightning-evaluation-v2/prompts/FREEZE.json`
+(content hashes only). Commit that file, open a PR and merge it to `develop`. Afterwards this check must pass:
+
+```bash
+python3.13 -m scripts.spec090_freeze --check --require-frozen
+```
