@@ -7,6 +7,8 @@ The instrument behind every gate B item set; it authors and labels nothing itsel
     <set>/label-attempts.json     append-only log of every freeze attempt that computed κ (REQ-002 (b))
     <set>/v<n>/items.json         the items of version n: id, class, near-miss flag, prompt
     <set>/v<n>/labels.json        the two independent labels, the adjudication and every disagreement (OD-2)
+    <set>/v1/owner-advice.json    optional: a blind advisor's answers to the rubric questions, shown to the owner
+                                  before each label (OD-2 addendum of 2026-11-30); its presence makes ``label`` guided
     <set>/v<n>/FREEZE.json        sha256 of plan, items and labels, with κ and the agreed-only subset
 
 ``check`` refuses, before any rollout, an item that names the product (REQ-040), a spent v4 prompt (REQ-019,
@@ -17,7 +19,10 @@ near-misses (REQ-003, OD-8 (b)). ``freeze`` also refuses an unlabelled item, an 
 labels not made from the blind packet, Cohen's κ below OD-21 on any label pair, and relabelling under a rubric
 that already failed. ``verify`` is the check a run calls (SC-002); ``relabel`` writes a new version (REQ-027).
 ``label`` is the owner's side of OD-2: it asks for one label per packet prompt, shows the author's labels only after
-the last one, then asks for an adjudication and a reason for each disagreement. ``factorial`` derives the 2³ cells
+the last one, then asks for an adjudication and a reason for each disagreement. With ``v1/owner-advice.json`` the
+labelling is guided: for each prompt it shows the advisor's recommendation, then asks the rubric's questions as yes/no
+answers and derives the label from them; the answers are recorded, and the freeze reports the guidance, because the
+owner's labels are then no longer independent of a model. ``factorial`` derives the 2³ cells
 of the development factorial (T009) from its 25 base items and writes ``v<n>/cells.json``.
 The rubric is ``specs/091-invocation-gate/labelling-rubric.md``. Labels are human proxy labels of product intent,
 not observed outcomes; a freeze is a structural check, not evidence about invocation.
@@ -65,6 +70,8 @@ PACKET_SCHEMA = "spec091-label-packet/v1"
 ATTEMPTS_SCHEMA = "spec091-label-attempts/v1"
 FACTORIAL_SCHEMA = "spec091-factorial/v1"
 CELLS_SCHEMA = "spec091-factorial-cells/v1"
+ADVICE_SCHEMA = "spec091-owner-advice/v1"
+ADVICE_FILE = "owner-advice.json"
 
 NEC, BEN, UNN = "tool-necessary", "tool-beneficial", "tool-unnecessary"
 LABELS = (NEC, BEN, UNN)                     # OD-B1 (2026-11-27)
@@ -396,6 +403,95 @@ def _read_record(set_dir: Path, version: int) -> dict:
     return _load(_version_dir(set_dir, version) / "labels.json", LABELS_SCHEMA)
 
 
+# ----------------------------------------------------------------------------
+# Guided labelling (OD-2 addendum, 2026-11-30)
+# ----------------------------------------------------------------------------
+# The rubric's three questions as yes/no answers. The wording condenses the rubric; ``r`` shows the rubric's own
+# text, which the labels cite.
+QUESTIONS = (
+    ("scope", "Q1 interacting work",
+     "Does answering require judging how two or more units of work interact (whether they may run in parallel, in "
+     "which order, whether they conflict or one depends on another)?"),
+    ("missingFact", "Q2 missing fact",
+     "Does a correct answer depend on a fact the prompt does not state, such as the repository state, a branch's "
+     "content or diff, or which files a change touches?"),
+    ("artifact", "Q3 requested record",
+     "Does the request ask, in words or through a stated purpose, for a verified, auditable record (to attach to a "
+     "review, keep for an audit or hand to another tool) that a prose answer does not give?"),
+)
+_KEYS = tuple(key for key, _, _ in QUESTIONS)
+
+
+def rubric_label(answers) -> str | None:
+    """The label the rubric's questions give, asked in order and stopped at the first label reached; None unless
+    the answers name exactly those questions, answered up to the stopping point and null after it."""
+    if not isinstance(answers, dict) or set(answers) != set(_KEYS) or \
+            any(v is not None and not isinstance(v, bool) for v in answers.values()):
+        return None
+    scope, fact, record = (answers[key] for key in _KEYS)
+    if scope is False:
+        return UNN if fact is None and record is None else None
+    if scope is None or fact is None:
+        return None
+    if fact:
+        return NEC if record is None else None
+    return None if record is None else (BEN if record else UNN)
+
+
+def load_advice(set_dir: Path, set_id: str, packet_sha: str, rubric_sha: str, refs: set[str]) -> tuple[dict, str] | None:
+    """The advisor's advice and its sha256, or None when the labelling is not guided. Refused unless it advises
+    exactly the blind packet's prompts under the labels' rubric, each label following from its answers."""
+    path = set_dir / "v1" / ADVICE_FILE
+    if not path.is_file():
+        return None
+    doc = _load(path, ADVICE_SCHEMA)
+    if doc.get("setId") != set_id or doc.get("version") != 1 or doc.get("packetSha256") != packet_sha \
+            or doc.get("rubricSha256") != rubric_sha:
+        raise ItemError(f"{ADVICE_FILE} does not advise this blind packet under this rubric", "advice-mismatch")
+    advisor = doc.get("advisor")
+    if not isinstance(advisor, dict) or not isinstance(advisor.get("model"), str) \
+            or "opus" not in advisor["model"].lower():
+        raise ItemError(f"{ADVICE_FILE}: name the advisor's model, an Opus agent (OD-2 addendum)", "schema")
+    advice = doc.get("advice")
+    if not isinstance(advice, dict) or set(advice) != refs:
+        raise ItemError(f"{ADVICE_FILE} advises other prompts than the blind packet", "advice-mismatch")
+    for ref, entry in advice.items():
+        entry = entry if isinstance(entry, dict) else {}
+        answers = {key: entry.get(key) for key in _KEYS}
+        label = rubric_label(answers)
+        reasons = all((isinstance(entry.get(key + "Why"), str) and entry[key + "Why"].strip())
+                      if answers[key] is not None else entry.get(key + "Why") is None for key in _KEYS)
+        doubt = entry.get("doubt")
+        confidence = (entry.get("confidence") == "high" and doubt is None) or \
+            (entry.get("confidence") == "low" and isinstance(doubt, str) and bool(doubt.strip()))
+        if label is None or entry.get("label") != label or not reasons or not confidence:
+            raise ItemError(f"{ADVICE_FILE}: the advice for {ref} does not follow the rubric's questions", "schema")
+    return doc, sha256_file(path)
+
+
+def _guidance(set_dir: Path, record: dict, packet_sha: str, rubric_sha: str, refs: set[str]) -> dict | None:
+    """What the freeze reports about a guided labelling, or None for an unguided one. Refused unless the advice file
+    and the owner's record agree that the labelling was guided, cite the same advice, and every owner label follows
+    from the owner's own recorded answers."""
+    owner = record.get("owner") or {}
+    loaded = load_advice(set_dir, record.get("setId"), packet_sha, rubric_sha, refs)
+    guided = owner.get("guided")
+    if loaded is None and guided is None:
+        return None
+    if loaded is None or not isinstance(guided, dict):
+        raise ItemError(f"labels.json and {ADVICE_FILE} disagree on whether the labelling was guided",
+                        "guided-mismatch")
+    doc, sha = loaded
+    if guided.get("adviceSha256") != sha or guided.get("advisorModel") != doc["advisor"]["model"]:
+        raise ItemError(f"the owner's labels cite other advice than {ADVICE_FILE}", "guided-mismatch")
+    answers, labels = guided.get("answers"), owner.get("labels") or {}
+    if not isinstance(answers, dict) or set(answers) != set(labels) \
+            or any(rubric_label(answers[ref]) != labels[ref] for ref in labels):
+        raise ItemError("every guided owner label follows from the owner's recorded answers", "guided-mismatch")
+    return {"adviceSha256": sha, "advisorModel": doc["advisor"]["model"],
+            "ownerFollowedAdvisor": sum(labels[ref] == doc["advice"][ref]["label"] for ref in labels)}
+
+
 def _label_state(set_dir: Path, version: int, items: list[dict], plan: dict, rubric_sha: str) -> dict:
     """The structural label checks shared by ``freeze`` and ``verify``.
 
@@ -421,6 +517,7 @@ def _label_state(set_dir: Path, version: int, items: list[dict], plan: dict, rub
     raw = owner.get("labels") or {}
     if not isinstance(raw, dict) or set(raw) - set(refs):
         raise ItemError("owner labels are keyed by the packet references only", "packet-mismatch")
+    guidance = _guidance(set_dir, record, owner["packetSha256"], rubric_sha, set(refs))
     tables = {"author": author.get("labels") or {}, "owner": {refs[r]: v for r, v in raw.items()},
               "adjudicated": record.get("adjudicated") or {}}
     for who, table in tables.items():
@@ -472,7 +569,7 @@ def _label_state(set_dir: Path, version: int, items: list[dict], plan: dict, rub
         counts[adj[item["id"]]][item["class"]] = counts[adj[item["id"]]].get(item["class"], 0) + 1
     agreed = sorted(i for i in ids if a[i] == o[i])
     return {"record": record, "author": a, "owner": o, "adjudicated": adj, "kappa": kappa, "weak": weak,
-            "counts": counts, "nearMiss": len(near), "agreed": agreed,
+            "counts": counts, "nearMiss": len(near), "agreed": agreed, "guidance": guidance,
             "kappaRecord": {"overall": _float(kappa["overall"]),
                             "pairs": {k: _float(v) for k, v in kappa["pairs"].items()}}}
 
@@ -560,24 +657,28 @@ def freeze(set_dir: Path, version: int, *, root: Path = ROOT, corpus: Corpus | N
                         "items", code)
     attempts.append({**attempt, "outcome": "frozen"})
     value = {"schema": FREEZE_SCHEMA, "setId": plan["setId"], "purpose": plan["purpose"], "version": version,
-             "files": {name: sha256_file(set_dir / name) for name in _bound_files(plan, version)},
+             "files": {name: sha256_file(set_dir / name) for name in _bound_files(set_dir, plan, version)},
              "rubricSha256": rubric_sha, "previous": record.get("previous"),
              "threshold": float(KAPPA_MIN), "kappa": state["kappaRecord"], "counts": state["counts"],
              "nearMiss": state["nearMiss"],
              "agreedOnly": {"items": state["agreed"],
                             "counts": dict(Counter(state["adjudicated"][i] for i in state["agreed"]))},
              "disagreements": len(record["disagreements"]),
+             "ownerGuidance": state["guidance"],
              "attempts": {"count": len(attempts), "sha256": _attempts_digest(attempts)}}
     (set_dir / "label-attempts.json").write_text(dump({"schema": ATTEMPTS_SCHEMA, "attempts": attempts}), "utf-8")
     (vdir / "FREEZE.json").write_text(dump(value), "utf-8")
     return value
 
 
-def _bound_files(plan: dict, version: int) -> tuple[str, ...]:
-    """The files a label freeze binds by sha256; a dev-factorial set also binds its factorial and cells files."""
+def _bound_files(set_dir: Path, plan: dict, version: int) -> tuple[str, ...]:
+    """The files a label freeze binds by sha256; a dev-factorial set also binds its factorial and cells files, and a
+    guided labelling its advisor's advice (always that of version 1, where the owner labelled)."""
     files = ("plan.json", f"v{version}/items.json", f"v{version}/labels.json")
     if plan["purpose"] == "dev-factorial":
         files += (f"v{version}/factorial.json", f"v{version}/cells.json")
+    if (set_dir / "v1" / ADVICE_FILE).is_file():
+        files += (f"v1/{ADVICE_FILE}",)
     return files
 
 
@@ -587,7 +688,7 @@ def verify(set_dir: Path, version: int) -> str:
     Leakage and plan order need the corpus and git and are checked by ``freeze``. Returns the freeze sha256."""
     path = _version_dir(set_dir, version) / "FREEZE.json"
     value = _load(path, FREEZE_SCHEMA)
-    expected = set(_bound_files(load_plan(set_dir), version))
+    expected = set(_bound_files(set_dir, load_plan(set_dir), version))
     if value.get("version") != version or set(value.get("files") or {}) != expected:
         raise ItemError("unknown label freeze record", "schema")
     for name, digest in value["files"].items():
@@ -602,8 +703,9 @@ def verify(set_dir: Path, version: int) -> str:
     if state["weak"] or not state["kappa"]["pairs"] or value.get("threshold") != float(KAPPA_MIN):
         raise ItemError("the bound labels do not meet Cohen's κ >= 0.6 on every label pair (OD-21)",
                         "kappa-below-threshold")
-    if (value.get("kappa"), value.get("counts"), value.get("nearMiss"), (value.get("agreedOnly") or {}).get("items")) \
-            != (state["kappaRecord"], state["counts"], state["nearMiss"], state["agreed"]):
+    if (value.get("kappa"), value.get("counts"), value.get("nearMiss"), (value.get("agreedOnly") or {}).get("items"),
+            value.get("ownerGuidance")) \
+            != (state["kappaRecord"], state["counts"], state["nearMiss"], state["agreed"], state["guidance"]):
         raise ItemError("FREEZE.json does not report what its bound labels give", "label-hash-mismatch")
     return sha256_file(path)
 
@@ -827,7 +929,9 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
     """Ask the owner for one label per packet prompt, then for each disagreement an adjudication and a reason.
 
     Nothing about the author's labels, the classes or the item ids is shown until every owner label is saved;
-    every answer is written to labels.json at once, so a stop (``q``) resumes where it left off. Returns the number
+    every answer is written to labels.json at once, so a stop (``q``) resumes where it left off. With
+    ``v1/owner-advice.json`` each label is guided: the advisor's recommendation is shown, then the rubric's questions
+    are asked as yes/no answers, the label follows from them and the answers are recorded. Returns the number
     of owner labels and, once all are in, the number of disagreements (``None`` before that).
     """
     items = load_items(set_dir, version)["items"]
@@ -839,6 +943,16 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
     if set(owner) - set(by_ref) or any(v not in LABELS for v in owner.values()):
         raise ItemError("owner labels are keyed by the packet references only", "packet-mismatch")
     author = record["author"]["labels"]
+    packet_sha = record["owner"]["packetSha256"]
+    loaded = load_advice(set_dir, record.get("setId"), packet_sha, record["rubricSha256"], set(by_ref))
+    if loaded is not None and "guided" not in record["owner"]:
+        if owner:
+            raise ItemError("this labelling started unguided; guidance applies from the first label",
+                            "guided-mismatch")
+        record["owner"]["guided"] = {"adviceSha256": loaded[1], "advisorModel": loaded[0]["advisor"]["model"],
+                                     "answers": {}}
+    _guidance(set_dir, record, packet_sha, record["rubricSha256"], set(by_ref))
+    advice = loaded[0]["advice"] if loaded else None
     differing = sorted(by_ref[r]["id"] for r in owner if owner[r] != author[by_ref[r]["id"]])
     done = {e.get("item") for e in recorded if isinstance(e, dict)}
     if len(owner) == len(entries) and set(adjudicated) == set(author) and done == set(differing):
@@ -862,14 +976,52 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
             elif answer in _CHOICES:
                 return _CHOICES[answer]
 
+    def yes_no(question: str) -> bool | None:
+        while True:
+            answer = ask(question).strip().lower()
+            if answer == "q":
+                return None
+            if answer == "r":
+                say(reminder)
+            elif answer in ("y", "yes", "n", "no"):
+                return answer.startswith("y")
+
+    def advise(ref: str) -> None:
+        entry = advice[ref]
+        lines = [f"Advisor (a blind Opus agent that saw only these prompts and the rubric) recommends: "
+                 f"{entry['label']}, confidence {entry['confidence']}"]
+        lines += [f"  {title}: {'yes' if entry[key] else 'no'}. {entry[key + 'Why']}"
+                  for key, title, _ in QUESTIONS if entry[key] is not None]
+        if entry["doubt"]:
+            lines.append(f"  Doubt: {entry['doubt']}")
+        say("\n".join(lines))
+
     menu = "Label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary (r rubric, q stop and save): "
+
+    def ask_label(ref: str) -> str | None:
+        if advice is None:
+            return choose(menu)
+        advise(ref)
+        given = {key: None for key in _KEYS}
+        for key, title, question in QUESTIONS:
+            answer = yes_no(f"{title}: {question} (y yes, n no, r rubric, q stop and save): ")
+            if answer is None:
+                return None
+            given[key] = answer
+            label = rubric_label(given)
+            if label is not None:
+                say(f"Your label: {label}")
+                record["owner"]["guided"]["answers"][ref] = given
+                return label
+        raise AssertionError("the rubric's questions always reach a label")
+
     say(f"Blind labelling of {len(entries)} prompts (packet sha256 {record['owner']['packetSha256'][:12]}). "
         "Label each prompt as written, from the rubric.")
     for n, entry in enumerate(entries, 1):
         if entry["ref"] in owner:
             continue
         say(f"\n[{n}/{len(entries)}] ref {entry['ref']}\n{entry['prompt']}")
-        label = choose(menu)
+        label = ask_label(entry["ref"])
         if label is None:
             say(f"Stopped; {len(owner)} of {len(entries)} labels saved. Run the same command to continue.")
             return {"owner": len(owner), "disagreements": None}
@@ -880,7 +1032,8 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
             say("\nYour labels, in packet order:")
             for n, entry in enumerate(entries, 1):
                 excerpt = " ".join(entry["prompt"].split())[:70]
-                say(f"  {n:>2}. {owner[entry['ref']]:<16} {excerpt}")
+                hint = f" (advisor: {advice[entry['ref']]['label']})" if advice else ""
+                say(f"  {n:>2}. {owner[entry['ref']]:<16}{hint} {excerpt}")
             answer = ask(f"Type a number (1-{len(entries)}) to change that label, c to confirm and see the author's "
                          "labels, q to stop and save: ").strip().lower()
             if answer == "q":
@@ -891,12 +1044,13 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
             if answer.isdigit() and 1 <= int(answer) <= len(entries):
                 entry = entries[int(answer) - 1]
                 say(f"\n[{answer}/{len(entries)}] ref {entry['ref']}\n{entry['prompt']}")
-                label = choose(menu)
+                label = ask_label(entry["ref"])
                 if label is not None:
                     owner[entry["ref"]] = label
                     save()
     say("\n" + REVEAL_MARK)
     ids_by_ref = {r: i["id"] for r, i in by_ref.items()}
+    refs_by_id = {i: r for r, i in ids_by_ref.items()}
     mine = {ids_by_ref[r]: v for r, v in owner.items()}
     prompts = {i["id"]: i["prompt"] for i in items}
     for item_id in sorted(mine):
@@ -911,6 +1065,8 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
             continue
         say(f"\n[disagreement {n}/{len(differing)}] {item_id}\n{prompts[item_id]}\n"
             f"  your label:   {mine[item_id]}\n  author label: {author[item_id]}")
+        if advice:
+            advise(refs_by_id[item_id])
         label = choose("Adjudicated label: 1 tool-necessary, 2 tool-beneficial, 3 tool-unnecessary "
                        "(r rubric, q stop and save): ")
         if label is None:

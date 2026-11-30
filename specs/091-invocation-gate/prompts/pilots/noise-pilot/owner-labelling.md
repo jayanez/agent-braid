@@ -1,7 +1,7 @@
 # Gate B noise pilot: owner labelling (OD-2)
 
 Status: waiting for the owner. The item author (an Opus agent) has labelled the 20 prompts of `v1/items.json`
-from the [labelling rubric](../../../labelling-rubric.md). Your labels are the second, independent set, and you
+from the [labelling rubric](../../../labelling-rubric.md). Your labels are the second set, guided by a blind advisor (see below), and you
 adjudicate every prompt where the two differ. No rollout happens until the pilot freeze and your own yes line
 (REQ-035, REQ-045).
 
@@ -19,6 +19,19 @@ labels has seen the author's, label both sets before you confirm either:
    When the development factorial's review comes up, you have just seen the author's noise pilot labels: type
    `c` without changing any label. If you want to change one, confirm anyway and say which when you report; the
    protocol then records it as a change made after seeing the author's labels.
+
+## Guided labelling (OD-2 addendum of 2026-11-30)
+
+At the owner's request the labelling is guided ([record](../../../evidence/t001-owner-decisions.md#addendum-2026-11-30-od-2-changed-to-guided-owner-labelling)).
+`v1/owner-advice.json` holds, for each prompt, the answers of a blind Opus advisor that saw only these prompts and
+the rubric: never the planned classes or the author's labels. For each prompt the command shows that advice, then
+asks the rubric's questions one at a time as `y` (yes) or `n` (no), and your label follows from your answers:
+
+- Q1 interacting work, `n`: `tool-unnecessary`, and nothing more is asked.
+- Q2 missing fact, `y`: `tool-necessary`.
+- Q3 requested record: `y` gives `tool-beneficial`, `n` gives `tool-unnecessary`.
+
+You may answer differently from the advisor; when its confidence is low it says why. Your answers are recorded.
 
 ## Before you start
 
@@ -47,12 +60,14 @@ cd ../agent-braid-owner-labels && python3.13 -m scripts.spec091_build_items labe
 
 ## What it asks
 
-1. For each of the 20 prompts: `1` tool-necessary, `2` tool-beneficial or `3` tool-unnecessary. Label the
-   request as written, as the rubric says.
-2. A review of your 20 labels: type a number to change that label, `c` to confirm, or `q` to stop. Nothing of
-   the author's is shown before you confirm. On the first pass type `q` here (see the order above).
+1. For each of the 20 prompts: the advisor's recommendation, then the rubric's questions as `y`/`n` (see
+   above). Label the request as written, as the rubric says.
+2. A review of your 20 labels, each with the advisor's: type a number to answer that prompt's questions again,
+   `c` to confirm, or `q` to stop. Nothing of the author's is shown before you confirm. On the first pass type
+   `q` here (see the order above).
 3. After you confirm, the command shows the author's labels. For each prompt where you and the author differ,
-   it asks for the adjudicated label and a one-line reason.
+   it shows the advice again and asks for the adjudicated label (`1`, `2` or `3`) and a one-line reason. The
+   orchestrator can give you its recommendation for each one.
 
 ## Afterwards
 

@@ -106,3 +106,30 @@ T001 is complete. This record approves the specification for implementation of t
 first stage; it is not acceptance of the implementation, not authorization of any
 rollout, and not support for any hypothesis. Each run still needs its freeze on a
 `develop` commit and a dated owner-yes line in `evidence/owner-yes.md`.
+
+## Addendum (2026-11-30): OD-2 changed to guided owner labelling
+
+Before labelling the noise pilot (T008) and the development factorial (T009), the owner said they could not be
+sure of giving the labels the precision they need, and asked for guidance. The orchestrator explained that a
+recommendation shown before each label makes the owner's labels depend on a model, so they stop being an
+independent second labelling, and that the specification says choosing another OD-2 procedure removes the
+meaning of REQ-002 (b) and of the agreed-only subset of REQ-017. The owner chose guided labelling with a
+recommendation for each prompt, and asked for OD-2 to be changed accordingly.
+
+| OD | Decision | How decided |
+| --- | --- | --- |
+| OD-2 | The item author, an Opus agent, labels as before. A second Opus agent, the advisor, answers the rubric's three questions for each prompt of the blind packet, with a reason quoting the prompt, a confidence and, when low, the doubt. It sees only the blind packet and the rubric's sections on items, labels and near-misses: no plan, item, label or test file, and nothing of the author's. Its advice is committed as `v1/owner-advice.json` before the owner labels. The labelling command shows the advice before each prompt and asks the owner the rubric's questions as yes/no answers; the owner's label follows from the owner's answers, which are recorded. The owner adjudicates each disagreement with the author, seeing the advice again, and may ask the orchestrator for a recommendation there. | Owner, after the trade-off was explained; not the specification's recommendation |
+
+Consequences recorded with the decision:
+
+- The owner's labels are guided by a model, so they are no longer independent of one. Cohen's κ between the
+  author and the owner measures agreement between the author and the guided owner; it is still computed, OD-21
+  still gates the freeze (a low κ still signals an ambiguous rubric), but it does not certify agreement between
+  two independent labellers. The agreed-only subset of REQ-017 is read the same way.
+- The freeze reports the guidance (`ownerGuidance`: the advice's sha256, the advisor's model and how many owner
+  labels equal the advisor's) and binds `v1/owner-advice.json` by sha256, so any change to the advice after the
+  freeze is refused.
+- The advisor and the author are the same model in separate contexts. Their agreement is not evidence that a
+  label is right; the planned class still has to match the adjudicated label, as before.
+- This applies from T008 and T009 onwards. Another item set is labelled guided only if its advice file exists
+  before its owner labelling starts; a labelling started unguided is refused if advice appears halfway.
