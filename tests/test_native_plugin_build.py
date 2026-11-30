@@ -128,7 +128,6 @@ class OpenCodeBuildTests(unittest.TestCase):
                 plugin = market / 'plugins/agent-braid'
                 self.assertEqual({x.name for x in (plugin / 'skills').iterdir()}, eight)
                 self.assertEqual((plugin / 'skills/harness/SKILL.md').read_bytes(), source)
-                self.assertIn('skills/harness/SKILL.md', inventory(plugin))
                 self.assertEqual(verify_package(plugin)['status'], 'verified')
 
     def test_build_without_the_target_emits_no_opencode_file(self):

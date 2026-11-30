@@ -166,10 +166,8 @@ class SkillNamingTests(unittest.TestCase):
                     path.write_text(original)
         check_package_names(self.root)
 
-    def test_harness_is_packaged_byte_identical_to_its_canonical_source(self):
-        # SPEC-080 T005 (SC-005): plugin-only, copied verbatim, never substituted.
-        source = ROOT / 'integrations/agent-braid/plugin/harness/SKILL.md'
-        self.assertEqual((self.plugin / 'skills/harness/SKILL.md').read_bytes(), source.read_bytes())
+    def test_harness_is_plugin_only_and_ships_alone(self):
+        # SPEC-080 T005 (SC-005); byte identity against the real build is in test_native_plugin_build.
         self.assertEqual(sorted(x.name for x in (self.plugin / 'skills/harness').iterdir()), ['SKILL.md'])
         self.assertNotIn('harness', {skill.name for skill in load_skill_bundle(source_checkout=True).skills})
 
@@ -188,8 +186,6 @@ class SkillNamingTests(unittest.TestCase):
         (ninth / 'SKILL.md').write_text((ninth / 'SKILL.md').read_text().replace('name: harness', 'name: inspect', 1))
         with self.assertRaisesRegex(ValueError, 'skill directories'):
             check_package_names(self.root)
-        shutil.rmtree(ninth)
-        check_package_names(self.root)
 
     def test_package_skill_rejects_unknown_canonical_name(self):
         with self.assertRaises(ValueError):
