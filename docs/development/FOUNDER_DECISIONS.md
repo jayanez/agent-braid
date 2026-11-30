@@ -57,7 +57,7 @@ Each source names its predecessor, so the chain is
 | 2026-11-30 | 2 | Codex availability for the wave | SPEC-080–086 | same |
 | 2026-11-30 | 3 | Start of the first wave | harness wave | same |
 | 2026-11-30 | 4 | Parallelism: three derived tracks | harness wave | same |
-| 2026-11-30 | 5 | Delivery authority: merge on green, tracking scoped to milestones 21, 23, 37, 38, 39 | harness wave | same |
+| 2026-11-30 | 5 | Delivery authority: merge on green `validate` after three reviews; tracking scoped to milestones 21, 23, 37, 38 and the SPEC-087 records of 39 | harness wave | same |
 
 The 2026-11-08 record also points to program decisions L1–L5 in the
 [BL program](../../specs/070-braid-lightning-foundations/program.md).
