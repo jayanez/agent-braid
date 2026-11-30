@@ -132,6 +132,7 @@
     "docs/adr/0035-native-claude-laboratory-containment.md",
     "docs/adr/0038-analyze-work-request-contract.md",
     "docs/adr/0039-braid-lightning-boundary.md",
+    "docs/adr/0041-braid-lightning-content-traces.md",
     "docs/adr/0046-lightning-evaluation-design.md",
     "docs/tooling/LIGHTNING.md",
     "specs/079-kind-choice-tool-fix/spec.md",
@@ -1184,7 +1185,7 @@
           "when": "a selection or held-out task is requested"
         }
       ],
-      "text": "Futility stop before selection. After the 2×2 (T012) and before any selection or held-out task, gate B MUST stop by default when every 2×2 cell's and every T018 lever arm's exact one-sided upper bound on item-level recall at the OD-19 α is below 0.5, under the counting rules of the T001 addendum of 2026-11-30."
+      "text": "Futility stop before selection. After the 2×2 (T012), or after T018 when the hook arm is recorded unavailable, and before any selection or held-out task, gate B MUST stop when every bound read (each 2×2 cell and T018 lever arm, or each T018 arm and the T008 overlay arm) has an exact one-sided upper bound on item-level recall at α = 0.05, unadjusted, below 0.5, under the counting rules of the T001 addendum of 2026-11-30; the stop is binding, remaining tasks except the OD-12 documentation and T017 are skipped, and resuming needs a new dated owner decision and a newly preregistered design on new data; the rule changes only before the T008 protocol freeze; it is a futility rule, not a gate."
     },
     {
       "id": "REQ-047",
@@ -1193,14 +1194,14 @@
           "given": "the T008 and T009 reports and no recorded trace consent",
           "id": "SC-058",
           "obtained_evidence": [],
-          "planned_evidence": "Test or procedure output, T009.",
+          "planned_evidence": "Test or procedure output, T024.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "CheckpointTests.test_packet_is_descriptive_without_consent",
           "then": "it contains the overlay recall and the product-name effect with their intervals, states that the real-use count is unavailable, and contains no decision or recommendation computed from them",
           "when": "the checkpoint packet is built"
         }
       ],
-      "text": "OD-26 checkpoint packet. Before the owner's checkpoint after T008 and T009, a packet MUST present the T008 overlay recall, the T009 product-name effect and, only from consented SPEC-074 traces, the real-use count, descriptively and with no rule computed from it."
+      "text": "OD-26 checkpoint packet. Before the owner's checkpoint after T008 and T009, a packet MUST present the T008 overlay and shipped-build item-level recall with their exact intervals, each T009 cell's invocation rate with its exact interval, and, only from SPEC-074 traces consented under ADR 0041, the real-use count (else a statement that it is unavailable), descriptively and with no rule computed from it; real-use traces never become a reward, label source or gate B item."
     }
   ],
   "scientific_limits": "Synthetic labelled prompts in a laboratory; labels encode a product intent, not ground truth; one host and model; lever effects may not transfer across host versions; the host tool-search ranking is undocumented and alwaysLoad on a plugin server is untested here; cited community measurements and preprints are leads.",

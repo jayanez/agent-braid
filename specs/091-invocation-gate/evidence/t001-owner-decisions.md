@@ -153,16 +153,19 @@ the owner answered guided questions on this, with their trade-offs, in two sessi
 - **Review fork.** After an adversarial review of Thompson Sampling, telemetry, weight training and other options,
   the owner chose a rule after the 2×2 with floor 0.5, and a descriptive checkpoint packet.
 
-The owner was then shown both versions side by side and chose the fork's, with the counting rules and the change
-window of the orchestrator's version. Neither earlier version was in force. This record states the decision.
+The owner was then shown both versions side by side and chose the fork's. The fork then sent a refined version, and
+the owner confirmed its two changes: an exception when the hook arm is unavailable, and a strict stop. The counting
+rules and the change window come from the orchestrator's version. No earlier version was in force. This record states
+the decision.
 
 | Decision | Choice | How decided |
 | --- | --- | --- |
-| Where the rule applies | After the 2×2 (T012) and before any selection task (T013, T019) or held-out task (T014, T023, T021, T015, T016). It covers every lever the plan measures before selection, the hook included (REQ-046). | Owner, guided question comparing the two versions; recommended |
-| Stop criterion | The rule reads each 2×2 cell and each T018 lever arm (`alwaysLoad`, server instructions). For each, compute item-level recall over its recall-labelled items, with the item outcome of OD-17 (d), and the exact one-sided upper bound at the OD-19 α, unadjusted. **Stop** if every bound that is read is below the futility floor of 0.5. The floor is R_min = 0.6 minus about 0.10, which selection may still add. | Owner, same question; recommended |
-| Weight of the rule | **Default on stop.** OD-26 (a) is recorded with its consequences as in `spec.md` OD-26: every remaining task except the OD-12 documentation is recorded as skipped by this rule. The owner may continue only through a dated record that states the reason, and the report shows it as a deviation from this rule. **Not binding on continue:** later tasks still need the owner's yes for each run. | Owner, guided question; recommended |
-| Change window | The floor, the bounds compared and the counting rules may change only by a dated record made before the T008 protocol freeze, so that no pilot, screening or 2×2 result can shape them. The T011 freeze states them. | Owner, as part of the chosen version; recommended |
-| Checkpoint after T008 and T009 | The owner still decides there, as in the OD-26 record, with a descriptive packet that computes no rule (REQ-047): T008 overlay recall against the shipped build; T009 product-name effect; real-use count from consented SPEC-074 traces only. Without consent, the packet says so and gives no count. | Owner, guided question comparing the two answers; recommended |
+| Where the rule applies | After the 2×2 (T012) and before any selection task (T013, T019) or held-out task (T014, T023, T021, T015). It covers every lever the plan measures before selection, the hook included (REQ-046). T016, the optional contrast, is not a held-out task and is not held back. | Owner, guided question comparing the two versions; recommended |
+| Hook unavailable | If the hook arm is recorded unavailable (REQ-039), the 2×2 reduces to description only, which the T008 overlay already approximates. The rule then applies after T018 and before T011, reading each T018 arm and the T008 overlay arm. This saves 2,592 rollouts with no information lost. | Owner, guided question; recommended |
+| Stop criterion | For each cell and arm read, compute item-level recall over its recall-labelled items, with the item outcome of OD-17 (d), and its exact one-sided upper bound at α = 0.05, unadjusted. This α is pinned here and is not moved by any later OD-19 revision. **Stop** if every bound read is below the futility floor of 0.5. The floor is R_min = 0.6 minus about 0.10, which selection may still add (the scale of Δ_B). | Owner, guided question; recommended |
+| Weight of the rule | **Binding.** OD-26 (a) is recorded with its consequences as in `spec.md` OD-26: every remaining task except the OD-12 documentation and T017 is recorded as skipped by this rule, and T017 records the stop. Resuming gate B requires a new dated owner decision and a newly preregistered design run on new data. A new reading of the same data never resumes it. **Not binding on continue:** later tasks still need the owner's yes for each run. | Owner, guided question (strict version); recommended |
+| Change window | The floor, α, the cells and arms read, and the counting rules may change only by a dated record made before the T008 protocol freeze, so no pilot, screening or 2×2 result can shape them. The T011 freeze (or the T018 freeze in the hook-unavailable case) states them, and T012 (or T018) reports each bound and the rule's outcome. | Owner, as part of the chosen version; recommended |
+| Checkpoint after T008 and T009 | The owner still decides here, as in the OD-26 record, with a descriptive packet built by a new task, T024 (REQ-047). It shows the T008 overlay and shipped-build recall with their exact intervals, and each T009 cell's rate with its exact interval, with no new statistic. It shows the real-use count only from consented SPEC-074 traces (ADR 0041). Without consent, it says so and gives no count. The packet computes no rule. | Owner, guided question comparing the two answers; recommended |
 | Deferred | R2, rewriting the ADR 0042 reopening trigger to "an open-model host becomes a supported route", waits until after the OD-26 checkpoint. Rejected: Thompson Sampling (the adaptive part is already in OD-11's halving), Le Chonk, reopening ADR 0042 now, and cloud training. | Owner, in the review fork |
 
 How the rule counts, fixed now so that later counting choices cannot decide it:
@@ -171,10 +174,15 @@ How the rule counts, fixed now so that later counting choices cannot decide it:
   - a missing result counts as a non-call;
   - a rollout with an instrument event is re-run once;
   - an item with fewer than 3 scored rollouts is `held`.
-- A cell's or arm's n is its number of recall-labelled items that are not `held`, and the bound is computed on that n.
-- A cell or arm gives no reading if more than 10 % of its recall-labelled items are `held`, or if its run was refused
-  or invalidated under its own protocol (SPEC-090 REQ-037). If nothing gives a reading, the rule gives no outcome:
-  the decision returns to the owner as in the OD-26 record, and the report says why.
+- A cell's or arm's n is its number of recall-labelled items that are not `held`; the bound is computed on that n.
+- A cell or arm gives no reading in any of these cases:
+  - it is recorded unavailable (REQ-039);
+  - more than 10 % of its recall-labelled items are `held`;
+  - its run was refused or invalidated under its own protocol (SPEC-090 REQ-037).
+
+  A hook cell whose hook context never appears is recorded unavailable, so it does not count as a tested hook. If
+  nothing gives a reading, the rule gives no outcome: the decision returns to the owner as in the OD-26 record, and
+  the report says why.
 
 Consequences recorded with the decision:
 

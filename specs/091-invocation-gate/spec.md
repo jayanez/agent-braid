@@ -2,7 +2,7 @@
 
 **Milestone:** BL.6 — Lightning evaluation gates (OD-15).
 **Template:** spec-kit feature specification.
-**Status:** approved at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)); OD-26 (b) with an owner checkpoint after T008 and T009, whose futility rule and checkpoint packet were preregistered on 2026-11-30 ([addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-26-futility-rule-and-checkpoint-packet-preregistered)). Nothing is run, and nothing here authorizes a rollout.
+**Status:** approved at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)); OD-26 (b) with an owner checkpoint after T008 and T009, with its checkpoint packet (REQ-047) and a futility rule after the 2×2 (REQ-046) preregistered on 2026-11-30 ([addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-26-futility-rule-and-checkpoint-packet-preregistered)). Nothing is run, and nothing here authorizes a rollout.
 **Decision record:** [ADR 0046](../../docs/adr/0046-lightning-evaluation-design.md) (Proposed).
 
 ## Purpose and scope
@@ -29,7 +29,8 @@ This is engineering plus a research protocol:
   laboratory (REQ-004, REQ-022); the levers (REQ-005 to REQ-008, REQ-024, REQ-025, REQ-032, REQ-043); the
   optimizer target and caps (REQ-009, REQ-010, REQ-020, REQ-029); reports, verdict and session facts
   (REQ-001, REQ-017, REQ-026, REQ-034, REQ-039); same-build certification and selection (REQ-038,
-  REQ-041); freezes and stops (REQ-035, REQ-036); owner yes records (REQ-045).
+  REQ-041); freezes and stops (REQ-035, REQ-036); owner yes records (REQ-045); the futility stop and the OD-26
+  checkpoint packet (REQ-046, REQ-047).
 - Research: simulations first (REQ-018), then the noise pilot (REQ-012), the development factorial
   (REQ-011), lever screening (REQ-033), the 2×2 factorial with its decisive cell (REQ-013, REQ-044), the
   family-wise error rule (REQ-037), the held-out (REQ-014, REQ-015) and the optional contrast (REQ-016),
@@ -51,6 +52,7 @@ Constitution clause zero and Articles 9, 12, 13, 14, 19, 20, 21 and 23;
 [ADR 0035](../../docs/adr/0035-native-claude-laboratory-containment.md) (lab containment);
 [ADR 0038](../../docs/adr/0038-analyze-work-request-contract.md) (`analyze-work` contract, D12 cap);
 [ADR 0039](../../docs/adr/0039-braid-lightning-boundary.md) (Lightning boundary, unchanged);
+[ADR 0041](../../docs/adr/0041-braid-lightning-content-traces.md) (content traces, consent);
 [ADR 0046](../../docs/adr/0046-lightning-evaluation-design.md) (Proposed). Precedents:
 [SPEC-071](../071-lightning-rollouts-reward/spec.md) (runner, profiles),
 [SPEC-073](../073-lightning-promotion/spec.md) (promotion),
@@ -368,19 +370,24 @@ Every SPEC-091 run that spends quota MUST have a dated owner yes line in `specs/
 
 #### REQ-046 — Futility stop before selection
 
-After the 2×2 factorial (T012) and before any selection task (T013, T019) or held-out task (T014, T023, T021, T015,
-T016), the futility rule the owner decided on 2026-11-30 ([T001 addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-26-futility-rule-and-checkpoint-packet-preregistered)) MUST be applied.
+The futility rule the owner decided on 2026-11-30 ([T001 addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-26-futility-rule-and-checkpoint-packet-preregistered))
+MUST be applied after the 2×2 factorial (T012) and before any selection task (T013, T019) or held-out task (T014,
+T023, T021, T015). If the hook arm is recorded unavailable (REQ-039), the rule MUST instead be applied after T018
+and before T011.
 
-- (a) For each 2×2 cell and each lever arm screened in T018, the exact one-sided upper bound on item-level recall over
-  its recall-labelled items MUST be computed at the OD-19 α, unadjusted. Item outcomes follow OD-17, and the counting
-  rules of the addendum apply (held items, arms that give no reading).
-- (b) If every bound that is read is below the futility floor of 0.5, gate B MUST stop by default:
-  - OD-26 resolves to (a), explicit-only, with its consequences: every remaining task except the OD-12 documentation
-    is recorded as skipped by this rule.
-  - Continuing needs a dated owner record that states the reason; the report shows it as a deviation from this rule.
-- (c) The floor, the bounds compared and the counting rules are fixed by the addendum and may change only by a dated
-  record made before the T008 protocol freeze. The T011 freeze MUST state them, and no T008, T009, T018 or T012
-  result changes them.
+- (a) The rule reads each 2×2 cell and each lever arm screened in T018; in the hook-unavailable case, each T018 arm
+  and the T008 overlay arm. For each, the exact one-sided upper bound on item-level recall over its recall-labelled
+  items MUST be computed at α = 0.05, unadjusted, pinned here and not moved by any later OD-19 revision. Item
+  outcomes follow OD-17 (d); the counting rules of the addendum apply (held items, cells or arms that give no
+  reading, including those recorded unavailable).
+- (b) If every bound that is read is below the futility floor of 0.5, gate B MUST stop:
+  - OD-26 resolves to (a), explicit-only, with its consequences: every remaining task except the OD-12
+    documentation and T017 is recorded as skipped by this rule, and T017 records the stop.
+  - The stop is binding. Resuming gate B requires a new dated owner decision and a newly preregistered design
+    run on new data. A new reading of the same data cannot resume it.
+- (c) The floor, α, the cells and arms read, and the counting rules are fixed by the addendum. They may change only
+  by a dated record made before the T008 protocol freeze. The T011 freeze, or the T018 freeze in the hook-unavailable
+  case, MUST state them, and no T008, T009, T018 or T012 result changes them.
 - (d) The floor is a futility rule, not a gate. A bound at or above 0.5 does not support H1 and does not replace
   REQ-014, REQ-041 or REQ-044.
 - SC-057: Given a 2×2 result and a lever screening in which every cell's and every screened arm's exact one-sided
@@ -392,13 +399,15 @@ T016), the futility rule the owner decided on 2026-11-30 ([T001 addendum](eviden
 Before the owner's OD-26 checkpoint decision after T008 and T009, a checkpoint packet MUST present the following,
 descriptively and with no rule computed from it:
 
-- (a) item-level recall of the use-case-first overlay arm against the shipped build in the noise pilot (T008), with
-  exact intervals;
-- (b) the product-name main effect on the invocation rate in the development factorial (T009), with exact intervals;
+- (a) item-level recall of the use-case-first overlay arm and of the shipped build in the noise pilot (T008), with
+  their exact intervals as the T008 report gives them;
+- (b) the invocation rate of each development factorial cell (T009), name-present and name-absent, with its exact
+  interval as REQ-011 defines it, and no further statistic;
 - (c) from real use, the number of sessions that the owner labels `tool-necessary` under the
-  [labelling rubric](labelling-rubric.md) and in which the user did not name the product, with the number of those in
-  which `analyze-work` was called. These are counted only from consented SPEC-074 traces (ADR 0041). When no consent
-  is recorded or no trace exists, the packet MUST say so and give no count.
+  [labelling rubric](labelling-rubric.md) and in which the user did not name the product, with the number of those
+  in which `analyze-work` was called. These are counted only from SPEC-074 traces whose capture the owner consented to
+  under [ADR 0041](../../docs/adr/0041-braid-lightning-content-traces.md). When no consent is recorded or no trace
+  exists, the packet MUST say so and give no count.
 - (d) Real-use traces MUST NOT become a reward, a label source, or an item of any gate B slice, pilot, split or audit
   set.
 - SC-058: Given the T008 and T009 reports and no recorded trace consent, when the checkpoint packet is built, then it
