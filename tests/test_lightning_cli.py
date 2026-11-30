@@ -132,7 +132,7 @@ class SetupTests(unittest.TestCase):
 class BoundaryTests(unittest.TestCase):
     def test_modules_import_only_stdlib_and_open_no_sockets_or_processes(self):
         allowed_local = {'lightning_config', 'lightning_schema', 'lightning_store', 'plugin_registry',
-                         'lightning_runner', 'lightning_resources', 'lightning_arm', 'lightning_adapter', 'lightning_redact', 'view_loom', 'system_one_shadow', 'trace_adapter', 'lightning_export', 'lightning_promote'}  # SPEC-073: promotion preview; SPEC-075: dataset export; SPEC-074: consent gate; SPEC-071/072: the CLI delegates runs lazily; BL.0 modules launch nothing
+                         'lightning_runner', 'lightning_resources', 'lightning_arm', 'lightning_adapter', 'lightning_redact', 'view_loom', 'system_one_shadow', 'trace_adapter', 'lightning_export', 'lightning_promote', 'lightning_levers'}  # SPEC-091 T006: the T004 host caps; SPEC-073: promotion preview; SPEC-075: dataset export; SPEC-074: consent gate; SPEC-071/072: the CLI delegates runs lazily; BL.0 modules launch nothing
         for name in MODULES:
             tree = ast.parse((ROOT / 'agent_braid' / f'{name}.py').read_text())
             for node in ast.walk(tree):

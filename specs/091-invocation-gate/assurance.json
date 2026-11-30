@@ -351,7 +351,15 @@
         {
           "given": "a skill-description candidate",
           "id": "SC-010",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_resources",
+              "limits": "Unit tests of the target kinds at base develop bde78d13 (T006 PR, not yet merged); `tests.test_lightning_resources` ran 15 tests OK. Every test module that imports the changed Lightning modules (35 modules, 736 tests) passed under python3.13 with `jsonschema` 4.26.0 on the path (1 skipped). Caps are the claude-code caps re-verified at T004; other hosts are refused. The SPEC-072 replay reads the recorded seed skill from commit 05f3b6cf through git history. No rollout, no quota; the skill-only optimization runs refuse the new kinds until a task wires them.",
+              "outcome": "passed: 15 tests OK",
+              "path": "tests/test_lightning_resources.py",
+              "sha256": "bd4d9adc15a0b5a24167c9a6a13472ee3a9ea731edef37d3f90f54a005575a30"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "TargetTests.test_description_target_isolated",
@@ -367,7 +375,15 @@
         {
           "given": "a description candidate one character over its cap",
           "id": "SC-011",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_resources",
+              "limits": "Unit tests of the target kinds at base develop bde78d13 (T006 PR, not yet merged); `tests.test_lightning_resources` ran 15 tests OK. Every test module that imports the changed Lightning modules (35 modules, 736 tests) passed under python3.13 with `jsonschema` 4.26.0 on the path (1 skipped). Caps are the claude-code caps re-verified at T004; other hosts are refused. The SPEC-072 replay reads the recorded seed skill from commit 05f3b6cf through git history. No rollout, no quota; the skill-only optimization runs refuse the new kinds until a task wires them.",
+              "outcome": "passed: 15 tests OK",
+              "path": "tests/test_lightning_resources.py",
+              "sha256": "bd4d9adc15a0b5a24167c9a6a13472ee3a9ea731edef37d3f90f54a005575a30"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "TargetTests.test_caps_refuse",
@@ -803,7 +819,15 @@
         {
           "given": "an existing SPEC-072 skill configuration",
           "id": "SC-030",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_lightning_resources",
+              "limits": "Unit tests of the target kinds at base develop bde78d13 (T006 PR, not yet merged); `tests.test_lightning_resources` ran 15 tests OK. Every test module that imports the changed Lightning modules (35 modules, 736 tests) passed under python3.13 with `jsonschema` 4.26.0 on the path (1 skipped). Caps are the claude-code caps re-verified at T004; other hosts are refused. The SPEC-072 replay reads the recorded seed skill from commit 05f3b6cf through git history. No rollout, no quota; the skill-only optimization runs refuse the new kinds until a task wires them.",
+              "outcome": "passed: 15 tests OK",
+              "path": "tests/test_lightning_resources.py",
+              "sha256": "bd4d9adc15a0b5a24167c9a6a13472ee3a9ea731edef37d3f90f54a005575a30"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T006.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "TargetTests.test_skill_target_unchanged",

@@ -298,6 +298,7 @@ class Algorithm:
     def start(self, home, config: dict, run_id: str, seed_vectors: list[dict], *, resume: bool = False):
         """Create (or reopen, on resume or replay) the run store with the seed and the algorithm's seed recorded;
         return (store, seed, body, frontMatterSha256)."""
+        runner_mod.check_skill_target(config)
         store = store_mod.RunStore(home, run_id)
         raw = self.skill_text(config)
         record, body = seed(raw, created_at=_now(), dev_score={'minibatch': None, 'full': score(seed_vectors)})

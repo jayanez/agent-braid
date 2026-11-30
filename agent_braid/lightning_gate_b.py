@@ -29,6 +29,10 @@ Three analyses share that per-item outcome:
   (A/A) and the description overlay (OD-27 (a)): recall, call rates, within-item correlation, paired-difference
   variances, discordance and A/A drift, plus the SPEC-090 sizing input. Its levels come from the frozen `noisePilot`
   block, and `load_pilot` refuses a run whose item file or label freeze differs from its pilot freeze (REQ-035).
+- `dev_factorial` (T009, REQ-011, H3): the descriptive 2³ development factorial (product name × form × completeness
+  sentence) on one build, one rollout per item and cell: per-cell call rates with exact intervals, descriptive factor
+  effects and the SPEC-090 OD-9 cross-check of the name-present cells. `load_dev_factorial` binds its items, label
+  freeze and cells file to the frozen `devFactorial` block.
 
 Every level, bound and margin is read from the `gateB` block of the frozen protocol, never defaulted. Recall and the
 false-positive rate stay separate fields; nothing combines them (REQ-026). The bounds, the McNemar test and Holm are
@@ -281,6 +285,11 @@ def _arm(items: dict[str, dict], rollouts: Iterable[Mapping], thresholds: dict[s
                          'missingResults': sum(r['called'] is None for r in scored),
                          'skillInvoked': sum(r['skillInvoked'] for r in scored),
                          'outcome': calls >= threshold if len(scored) == REPETITIONS else None}
+    return (per_item, held, events, *_rollout_record(rollouts, events))
+
+
+def _rollout_record(rollouts: list[Mapping], events: list[str]) -> tuple[dict, list[dict]]:
+    """The session facts and per-rollout versions of checked rollouts (SPEC-090 REQ-014)."""
     facts = {'rollouts': len(rollouts), 'calls': sum(r['called'] is True for r in rollouts),
              'missingResults': sum(r['called'] is None for r in rollouts),
              'skillInvoked': sum(r['skillInvoked'] for r in rollouts),
@@ -291,7 +300,7 @@ def _arm(items: dict[str, dict], rollouts: Iterable[Mapping], thresholds: dict[s
     versions = [{'item': r['item'], 'repetition': r['repetition'], 'rerun': r['rerun'],
                  **{key: r[key] for key in VERSION_KEYS}}
                 for r in sorted(rollouts, key=lambda r: (r['item'], r['repetition'], r['rerun']))]
-    return per_item, held, events, facts, versions
+    return facts, versions
 
 
 def _status(events: Iterable[str], held: list[str], ledger: list[dict], slots: list[runner.Slot]):
@@ -941,4 +950,279 @@ def noise_pilot(protocol: NoisePilotProtocol, record: dict, run: dict, items: Ma
             'status': status, 'reasons': reasons, 'instrumentEvents': instrument, 'scoredItems': n,
             'arms': summary, 'withinItemCorrelation': estimate('rho'), 'pairs': pairs, 'aaDrift': drift,
             'invocationRate': invocation, 'sizingInput': sizing, 'descriptive': True, 'promotion': 'none',
+            'executionAuthorization': False}
+
+
+# --- development factorial (T009, REQ-011, REQ-035) -------------------------------------------------------------
+
+DEV_FACTORIAL_TASK = 'T009'
+FACTORIAL_SCHEMA_REPORT = 'braid-lightning-gate-b-dev-factorial/v0.1'
+FACTORIAL_PROTOCOL_SCHEMA = 'braid-lightning-gate-b-dev-factorial-protocol/v0.1'
+FACTORIAL_PROMPT_SET = 'spec091-dev-factorial'  # the plan's setId
+FACTORIAL_ITEMS = 25  # OD-6: 25 base items in each cell, 1 repetition
+# Each factor's two levels, the first being the one an effect subtracts from (effect = second - first).
+FACTORIAL_LEVELS = {'name': ('absent', 'present'), 'form': ('question', 'directive'),
+                    'completeness': ('absent', 'present')}
+
+
+@dataclass(frozen=True)
+class DevFactorialProtocol:
+    """The frozen `devFactorial` block: the interval level, the schedule seed, the label-frozen item set and its cells
+    file by sha256, the one arm's lever digest and pinned build, and the SPEC-090 OD-9 margin of the cross-check."""
+    alpha: float
+    scheduleSeed: int
+    itemSet: str
+    itemVersion: int
+    itemsSha256: str
+    labelFreezeSha256: str
+    cellsSha256: str
+    arm: str
+    build: str
+    od9Margin: float
+
+    @classmethod
+    def parse(cls, value) -> 'DevFactorialProtocol':
+        def bad(why: str):
+            return GateBError(f'Invalid development factorial protocol block: {why}', 'protocol-invalid')
+        if not isinstance(value, dict) or set(value) != {'schema', *cls.__dataclass_fields__} \
+                or value['schema'] != FACTORIAL_PROTOCOL_SCHEMA:
+            raise bad('keys or schema')
+        if not _level(value['alpha'], 0.5) or not _level(value['od9Margin'], 1.0):
+            raise bad('alpha must lie in (0, 0.5) and od9Margin in (0, 1)')
+        for name, low in (('scheduleSeed', 0), ('itemVersion', 1)):
+            if type(value[name]) is not int or value[name] < low:
+                raise bad(f'{name} must be an integer from {low}')
+        path = value['itemSet']
+        if not isinstance(path, str) or not path.startswith(PILOT_DIRECTORY + '/') or '\\' in path \
+                or any(part in ('', '.', '..') for part in path.split('/')):
+            raise bad(f'itemSet is a directory under {PILOT_DIRECTORY}')
+        for name in ('itemsSha256', 'labelFreezeSha256', 'cellsSha256'):
+            if not isinstance(value[name], str) or not _SHA256.fullmatch(value[name]):
+                raise bad(f'{name} must be a sha256')
+        for name in ('arm', 'build'):
+            if not isinstance(value[name], str) or not _ARM_DIGEST.fullmatch(value[name]):
+                raise bad(f'{name} must be a sha256: digest')
+        return cls(alpha=float(value['alpha']), scheduleSeed=value['scheduleSeed'], itemSet=path,
+                   itemVersion=value['itemVersion'], itemsSha256=value['itemsSha256'],
+                   labelFreezeSha256=value['labelFreezeSha256'], cellsSha256=value['cellsSha256'], arm=value['arm'],
+                   build=value['build'], od9Margin=float(value['od9Margin']))
+
+    @property
+    def sha256(self) -> str:
+        value = {'schema': FACTORIAL_PROTOCOL_SCHEMA, **{n: getattr(self, n) for n in self.__dataclass_fields__}}
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def load_dev_factorial(root: Path, gate: runner.RunGate, run_id: str):
+    """The frozen `devFactorial` block, the gate record and the 200 cases (REQ-035): after `runner.check_run_gate`,
+    the block's hash must appear in the frozen protocol, the item file must equal `itemsSha256`, the label freeze
+    must verify and equal `labelFreezeSha256`, and `cells.json` must be exactly what the factorial mode composes from
+    the frozen items and factorial file (the label freeze ran its leakage and plan-order checks and bound both files)
+    and equal `cellsSha256`. Each case carries its base item's adjudicated label."""
+    from scripts import spec091_build_items as items_mod  # the T002/T009 instrument; read only
+
+    if gate.spec != SPECIFICATION or gate.task != DEV_FACTORIAL_TASK:
+        raise GateBError(f'The development factorial is {SPECIFICATION} {DEV_FACTORIAL_TASK} only', 'out-of-scope')
+    record = runner.check_run_gate(root, gate, run_id)
+    freeze = json.loads((root / gate.freeze).read_text())
+    if 'devFactorial' not in freeze:
+        raise GateBError('The protocol freeze record has no devFactorial block', 'protocol-not-frozen')
+    block = DevFactorialProtocol.parse(freeze['devFactorial'])
+    text = (root / freeze['protocolPath']).read_text(errors='replace')
+    if block.sha256 not in set(_SHA256.findall(text)):
+        raise GateBError(f'The frozen protocol does not carry the devFactorial block hash {block.sha256}',
+                         'protocol-not-frozen')
+    set_dir = (root / block.itemSet).resolve()
+    if not set_dir.is_relative_to((root / PILOT_DIRECTORY).resolve()):
+        raise GateBError(f'The item set is not under {PILOT_DIRECTORY}', 'protocol-invalid')
+    vdir = set_dir / f'v{block.itemVersion}'
+    items_file = vdir / 'items.json'
+    if not items_file.is_file() or hashlib.sha256(items_file.read_bytes()).hexdigest() != block.itemsSha256:
+        raise GateBError('The item file differs from the pilot freeze', 'pilot-items-mismatch')
+    try:
+        label_freeze = items_mod.verify(set_dir, block.itemVersion)
+        cells_sha = items_mod.check_cells(set_dir, block.itemVersion, root=root, leakage=False)
+    except items_mod.ItemError as exc:
+        raise GateBError(f'The pilot items do not hold: {exc}', 'pilot-items-mismatch') from exc
+    if label_freeze != block.labelFreezeSha256 or cells_sha != block.cellsSha256:
+        raise GateBError('The label freeze or the cells file differs from the pilot freeze', 'pilot-items-mismatch')
+    labels = json.loads((vdir / 'labels.json').read_text('utf-8'))['adjudicated']
+    agreed = set(json.loads((vdir / 'FREEZE.json').read_text('utf-8'))['agreedOnly']['items'])
+    cases = {case['id']: {'item': case['item'], 'cell': case['cell'], 'factors': case['factors'],
+                          'class': case['class'], 'label': labels[case['item']], 'agreed': case['item'] in agreed}
+             for case in json.loads((vdir / 'cells.json').read_text('utf-8'))['cases']}
+    return block, record, cases
+
+
+_CASE_KEYS = frozenset({'item', 'cell', 'factors', 'class', 'label', 'agreed'})
+
+
+def _cell_of(factors: Mapping) -> str:
+    """The cell name `scripts/spec091_build_items.py` gives these factor levels."""
+    return f"name-{factors['name']}/{factors['form']}/completeness-{factors['completeness']}"
+
+
+def _check_cases(cases) -> dict[str, dict]:
+    """OD-6 split (i): 25 recall-labelled base items, each in all 8 cells with its own factors."""
+    if not isinstance(cases, Mapping):
+        raise GateBError('Cases map a case id to its item, cell, factors and label', 'items-invalid')
+    by_cell: dict[str, set] = {}
+    for cid, case in cases.items():
+        if not isinstance(case, Mapping) or set(case) != _CASE_KEYS or case['label'] not in RECALL_LABELS \
+                or not isinstance(case['factors'], Mapping) or set(case['factors']) != set(FACTORIAL_LEVELS) \
+                or any(case['factors'][f] not in levels for f, levels in FACTORIAL_LEVELS.items()) \
+                or type(case['agreed']) is not bool or not isinstance(case['class'], str) or not case['class'] \
+                or case['cell'] != _cell_of(case['factors']):
+            raise GateBError(f'Case {cid!r} needs an item, a class, a recall label and the cell of its three factors',
+                             'items-invalid')
+        by_cell.setdefault(case['cell'], set()).add(case['item'])
+    items = set().union(*by_cell.values()) if by_cell else set()
+    if len(by_cell) != 8 or len(items) != FACTORIAL_ITEMS or any(cell != items for cell in by_cell.values()) \
+            or len(cases) != 8 * FACTORIAL_ITEMS:
+        raise GateBError(f'The development factorial runs each of {FACTORIAL_ITEMS} items in all 8 cells (OD-6)',
+                         'items-invalid')
+    return {cid: dict(case) for cid, case in cases.items()}
+
+
+def _single_rollouts(cases: dict[str, dict], rollouts: Iterable[Mapping]):
+    """One scored rollout per case: (outcome per case, held reasons, instrument events). An instrument event is
+    re-run once; a case without a scored rollout, or awaiting its re-run, is held."""
+    item_view = {cid: {'label': c['label'], 'class': c['class'], 'nearMiss': False, 'agreed': c['agreed']}
+                 for cid, c in cases.items()}
+    slots: dict[str, dict[str, Mapping]] = {}
+    rollouts = list(rollouts)
+    for value in rollouts:
+        _check_rollout(value, item_view)
+        if value['repetition'] != 1:
+            raise GateBError('The development factorial runs 1 repetition per case (OD-6)', 'rollout-invalid')
+        kind = 'rerun' if value['rerun'] else 'original'
+        if kind in slots.setdefault(value['item'], {}):
+            raise GateBError(f"Two {kind} rollouts of {value['item']}", 'rollout-invalid')
+        slots[value['item']][kind] = value
+    outcome, held, events = {}, [], []
+    for cid in sorted(cases):
+        original, rerun = slots.get(cid, {}).get('original'), slots.get(cid, {}).get('rerun')
+        if original is None:
+            if rerun is not None:
+                raise GateBError(f'{cid} has a re-run but no rollout', 'rollout-invalid')
+            held.append(f'unfilled-slot:{cid}')
+        elif not instrument_event(original):
+            if rerun is not None:
+                raise GateBError(f'{cid} was re-run without an instrument event', 'rollout-invalid')
+            outcome[cid] = original['called'] is True
+        else:
+            events.append(cid)
+            if rerun is None:
+                held.append(f'instrument-rerun-pending:{cid}')
+            elif instrument_event(rerun):
+                events.append(f'{cid}/rerun')
+                held.append(f'item-underscored:{cid}')
+            else:
+                outcome[cid] = rerun['called'] is True
+    return (outcome, held, events, *_rollout_record(rollouts, events))
+
+
+def _rate(hits: int, n: int, alpha: float) -> dict:
+    return {'items': n, 'calls': hits, 'rate': hits / n if n else None,
+            'interval': _two_sided(hits, n, alpha) if n else None}
+
+
+def dev_factorial(protocol: DevFactorialProtocol, record: dict, run: dict, cases: Mapping[str, Mapping],
+                  rollouts: Iterable[Mapping], *, ledger: list[dict], slots: list[runner.Slot],
+                  events: Iterable[str] = (), gate_a_invocation: Mapping | None = None) -> dict:
+    """The development factorial report (T009, REQ-011, H3): descriptive, never a gate.
+
+    Per cell: the share of its 25 items whose one rollout called `analyze-work`, with the exact two-sided
+    Clopper-Pearson interval at the protocol alpha, by label too. Per factor: the call share at each level (100
+    cases each, the same 25 items four times, so the cases are not independent) and the item-level effect, each
+    item's mean over its four cells at the second level minus its four cells at the first; its mean, the items it
+    raises, lowers or leaves, and the exact two-sided sign test on the items it moves, all descriptive. The three factors are prompt text
+    (SPEC-079 T008 diagnosis §2.2, differences 1 to 3); the pilot estimates them on fresh prompts and does not
+    isolate the v3 to v4 change.
+
+    OD-9 cross-check (SPEC-090): the name-present cells are a shipped-build invocation rate on fresh product-naming
+    prompts. Given SPEC-090 T020's `invocationRate` (``gate_a_invocation``), the report sets the gate A twin
+    threshold, that rate minus the frozen OD-9 margin, against two one-sided lower bounds of the name-present share at
+    the protocol alpha: the exact Clopper-Pearson bound over its 100 cases, too narrow because they are 25 items four
+    times, and Hoeffding's bound over the 25 items' shares, conservative; on a complete run only. It is descriptive:
+    the two runs differ in laboratory (gate B adds Read, Grep, Glob and the pinned skills), prompts and repetitions,
+    and it changes no threshold."""
+    if not isinstance(protocol, DevFactorialProtocol):
+        raise GateBError('The protocol comes from DevFactorialProtocol.parse', 'protocol-invalid')
+    check_scope(run, record, DEV_FACTORIAL_TASK)
+    if run['promptSet'] != FACTORIAL_PROMPT_SET:
+        raise GateBError(f'The development factorial runs the prompt set {FACTORIAL_PROMPT_SET}', 'out-of-scope')
+    if set(run['arms']) != {SHIPPED_ARM}:
+        raise GateBError('The development factorial runs the shipped build only: its factors are prompt text',
+                         'arms-invalid')
+    checked = _check_cases(cases)
+    outcome, held, instrument, facts, versions = _single_rollouts(checked, rollouts)
+    status, reasons = _status(events, held, ledger, slots)
+    alpha = protocol.alpha
+    complete = status == 'complete'
+    cells = {}
+    for cell in sorted({c['cell'] for c in checked.values()}):
+        ids = [cid for cid, c in checked.items() if c['cell'] == cell and cid in outcome]
+        by_label = {label: _rate(sum(outcome[i] for i in ids if checked[i]['label'] == label),
+                                 sum(checked[i]['label'] == label for i in ids), alpha) for label in RECALL_LABELS}
+        cells[cell] = {**_rate(sum(outcome[i] for i in ids), len(ids), alpha), 'byLabel': by_label}
+    effects = {}
+    items = sorted({c['item'] for c in checked.values()})
+    for factor, (first, second) in FACTORIAL_LEVELS.items():
+        level = {name: [cid for cid, c in checked.items() if c['factors'][factor] == name and cid in outcome]
+                 for name in (first, second)}
+        effect = {}
+        for item in items:
+            means = []
+            for name in (first, second):
+                values = [outcome[cid] for cid in level[name] if checked[cid]['item'] == item]
+                means.append(statistics.fmean(values) if len(values) == 4 else None)
+            if None not in means:
+                effect[item] = means[1] - means[0]
+        up, down = sum(v > 0 for v in effect.values()), sum(v < 0 for v in effect.values())
+        effects[factor] = {'levels': [first, second], 'effect': f'{second} minus {first}',
+                           **{name: {'calls': sum(outcome[c] for c in level[name]), 'of': len(level[name])}
+                              for name in (first, second)},
+                           'meanItemEffect': statistics.fmean(effect.values()) if effect else None,
+                           'items': len(effect), 'itemsUp': up, 'itemsDown': down,
+                           'itemsTied': len(effect) - up - down,
+                           'signTestTwoSidedP': stats.mcnemar_exact(up, down) if up + down else None}
+    present = [cid for cid, c in checked.items() if c['factors']['name'] == 'present' and cid in outcome]
+    hits = sum(outcome[c] for c in present)
+    item_means = [statistics.fmean(values) for values in
+                  ([outcome[c] for c in present if checked[c]['item'] == item] for item in items) if len(values) == 4]
+    name_present = {
+        'calls': hits, 'of': len(present), 'rate': hits / len(present) if present else None,
+        'lowerBound': stats.clopper_pearson_lower(hits, len(present), alpha) if present else None,
+        'items': len(item_means),
+        # items are the independent units: Hoeffding's one-sided bound on the mean of their name-present shares
+        'itemLevelLowerBound': max(0.0, statistics.fmean(item_means)
+                                   - math.sqrt(math.log(1 / alpha) / (2 * len(item_means)))) if item_means else None}
+    check = {'margin': protocol.od9Margin, 'namePresent': name_present, 'gateAInvocationRate': None,
+             'gateAThreshold': None, 'difference': None, 'lowerBoundAtOrAboveThreshold': None,
+             'reason': 'SPEC-090 T020 has not reported its invocation rate', 'descriptive': True}
+    if gate_a_invocation is not None:
+        if not isinstance(gate_a_invocation, Mapping) or 'value' not in gate_a_invocation:
+            raise GateBError('The SPEC-090 T020 invocation rate is its invocationRate record', 'gate-a-invalid')
+        rate = gate_a_invocation['value']
+        if rate is not None and (type(rate) not in (int, float) or not 0 <= rate <= 1):
+            raise GateBError('The SPEC-090 T020 invocation rate is a share in [0, 1]', 'gate-a-invalid')
+        if rate is not None:
+            threshold = rate - protocol.od9Margin
+            check.update(gateAInvocationRate=dict(gate_a_invocation), gateAThreshold=threshold, reason=None)
+            if not complete:
+                check['reason'] = f'the run is {status}: no comparison from an incomplete or drifted run'
+            else:
+                check.update(difference=name_present['rate'] - rate, lowerBoundAtOrAboveThreshold={
+                    'independentCases': name_present['lowerBound'] >= threshold,
+                    'itemLevel': name_present['itemLevelLowerBound'] >= threshold})
+    return {'schema': FACTORIAL_SCHEMA_REPORT, 'specification': SPECIFICATION, 'task': DEV_FACTORIAL_TASK,
+            'runId': run['runId'], 'protocolSha256': run['protocolSha256'], 'devFactorialBlockSha256': protocol.sha256,
+            'promptSet': run['promptSet'], 'items': protocol.itemSet, 'itemsSha256': protocol.itemsSha256,
+            'labelFreezeSha256': protocol.labelFreezeSha256, 'cellsSha256': protocol.cellsSha256,
+            'arm': {'armDigest': protocol.arm, 'buildDigest': protocol.build, 'configDigest': run['arms'][SHIPPED_ARM]},
+            'alpha': alpha, 'repetitions': 1, 'scheduleSeed': protocol.scheduleSeed, 'status': status,
+            'reasons': reasons, 'instrumentEvents': instrument, 'scoredCases': len(outcome), 'complete': complete,
+            'scoredCasesSha256': pilot_items_sha256(checked), 'sessionFacts': facts, 'rolloutVersions': versions,
+            'cells': cells, 'effects': effects, 'od9CrossCheck': check, 'descriptive': True, 'promotion': 'none',
             'executionAuthorization': False}

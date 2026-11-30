@@ -645,7 +645,10 @@ class FreezeAndRunTests(unittest.TestCase):
 
     def test_freeze_refusals_come_before_any_write(self):
         before = (self.root / pilot.PROTOCOL).read_bytes()
+        default_t007 = self.root / pilot_run.SIMULATION_RECORDS['T007']
+        default_t007.unlink()
         self.assertEqual(self.code(self.freeze, records={}), 'simulation-record-missing')
+        shutil.copyfile(ROOT / pilot_run.SIMULATION_RECORDS['T007'], default_t007)
         self.assertEqual(self.code(self.freeze, records={'T007': f'{pilot.SPEC}/evidence/missing.json'}),
                          'simulation-record-missing')
         (self.root / 'outside.json').write_text('{}')
@@ -655,6 +658,12 @@ class FreezeAndRunTests(unittest.TestCase):
         self.assertEqual(self.code(self.freeze, authoring_seconds=0.0), 'pilot-pins-missing')
         self.assertEqual((self.root / pilot.PROTOCOL).read_bytes(), before)
         self.assertFalse((self.root / pilot_run.FREEZE).exists())
+
+    def test_freeze_hashes_the_committed_t004_to_t007_records_by_default(self):
+        record = self.freeze(records={})
+        self.assertEqual({e['task']: e['path'] for e in record['simulationRecords']}, pilot_run.SIMULATION_RECORDS)
+        for entry in record['simulationRecords']:
+            self.assertEqual(entry['sha256'], pilot_run.sha256_file(ROOT / entry['path']))
 
     def test_freeze_writes_a_record_the_gate_and_the_pilot_checks_accept(self):
         record = self.freeze()

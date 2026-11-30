@@ -27,7 +27,8 @@ HOSTS = ('claude-code', 'opencode')
 # (kind, argument, default). Kinds: const, enum, int, bool, path, sha|null, subset (unique, non-empty unless noted).
 FIELDS = {
     'target': {
-        'kind': ('enum', ('skill',), 'skill'),
+        # SPEC-091 OD-14 (T001, 2026-11-29): the skill description and the server instructions join the skill body.
+        'kind': ('enum', ('skill', 'skill-description', 'server-instructions'), 'skill'),
         'path': ('path', None, 'integrations/agent-braid/skills/agent-braid-analyze/SKILL.md'),
         'lab': ('enum', ('spec069', 'spec091-gate-b'), 'spec069'),  # SPEC-091 T003: the gate B laboratory
     },
@@ -194,6 +195,10 @@ def validate(value, *, pending_consent: bool = False) -> dict:
     if value['target']['lab'] != 'spec069' and (value['rollout']['hosts'] != ['claude-code']
                                                 or value['optimizer']['host'] != 'claude-code'):
         raise ConfigError(f"The {value['target']['lab']} laboratory runs on claude-code only", 'config-enum')
+    if value['target']['kind'] != 'skill' and value['target']['lab'] != 'spec091-gate-b':
+        # Their caps were verified for claude-code only (SPEC-091 T004), which only the gate B laboratory pins.
+        raise ConfigError(f"Target kind {value['target']['kind']} runs in the spec091-gate-b laboratory only",
+                          'config-enum')
     _consent(value['traces'], pending_consent)
     canonical = value
     for section, keys in FIELDS.items():

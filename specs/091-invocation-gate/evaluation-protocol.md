@@ -114,10 +114,95 @@ gate runs used):
 
 ### Development factorial (T009, H3)
 
+Not frozen: this section is a draft for the T009 pilot freeze. The freeze binds this section, the items, the label
+freeze, the cells file and the build by sha256 on a `develop` commit, and the run waits for the owner's yes line
+(REQ-035, REQ-045). Values marked "draft" below are re-pinned at that freeze.
+
 2³ cells: product name (present, absent) × form (directive, question) × completeness sentence (present,
 absent); [OD-6] prompts per cell, fresh except as [OD-1] allows. Per-cell invocation rates with exact
 intervals; descriptive; not a gate. It estimates three of the seven v3/v4 differences on fresh prompts and
 does not isolate the v3 to v4 change.
+
+- Factors: differences 1 to 3 of the SPEC-079 T008 diagnosis (§2.2), all text of the user prompt. Every cell
+  therefore runs one build, the shipped build (`lightning_levers.pilot_arms` without levers); the tool and skill
+  texts (difference 4) are not a factor and no lever build is made.
+- Items (OD-6 split (i), OD-1 (c)): the 25 recall-labelled base items of `prompts/pilots/dev-factorial` (plan: 13
+  `tool-necessary`, class `repo-state`; 12 `tool-beneficial`, class `audit-record`), none a v4 prompt. Each base
+  item is its question form; `v1/factorial.json` gives its directive form and its completeness sentence.
+  `scripts/spec091_build_items.py factorial` composes the 200 prompts of `v1/cells.json`: the name as the fixed
+  prefix "Use Agent Braid to" (directive) or "Using Agent Braid," (question), and the completeness sentence appended.
+  Every composed prompt passes the leakage checks, which the label freeze repeats and whose result it binds
+  (`factorial.json` and `cells.json` by sha256); the name appears only in the name-present cells. The name-present
+  cells are outside REQ-040 by design: they measure the product name itself. The prefixes are v3's own openers;
+  the branch items' directives share one frame ("Tell me whether …"), as v3's do.
+- Completeness sentence: each item's own, closing the scope of the units it already names ("No other branches are
+  involved." for 12 branch items and "Only the branches already in this repository matter." for one, "The work
+  touches no other file." for file items). It is a paraphrase of the v4
+  sentences, whose wording ("No other files are affected by any job.") is an 8-word window of v4-test. Two
+  deviations from v4: it is appended after the question or directive, where v4 put it before the final question,
+  because these items are one sentence; and each wording belongs to one class (branch items are `repo-state`, file items `audit-record`), so the completeness effect is also
+  reported per label (which here is per class) and cannot be separated from the class.
+- Stated facts: several file items state the fact the answer turns on (an import, a call, a helper dependency),
+  close to v3/v4 difference 7. It is constant across each item's cells, so it does not confound the three factors.
+- Labels (OD-2): both labellers label the 25 base question forms; each case carries its base item's adjudicated
+  label. Reading adopted, since the specification does not say how factorial variants are labelled: the name, the
+  form and a scope-closing completeness sentence change neither the request nor a missing fact, so the label of a
+  base item holds in its eight cells. That holds only if each file item's base prompt already states every fact;
+  the adjudicated labels kept every item in its planned class. The owner labelled guided (OD-2 addendum of 2026-11-30) and agreed with the author on all 25 base
+  items (no disagreement, Cohen's κ 1.0, which mostly measures agreement between the author and the advisor the
+  owner followed); `v1/FREEZE.json` is the label freeze, and its sha256 is the `labelFreezeSha256` bound at the
+  pilot freeze.
+- Size: 25 items × 8 cells × 1 repetition = 200 rollouts, in interleaved blocks drawn with the block's
+  `scheduleSeed`.
+- Outcome: a case calls `analyze-work` when its one scored rollout calls it; an instrument event is re-run once;
+  a missing result is a non-call.
+- Report (`lightning_gate_b.dev_factorial`, schema `braid-lightning-gate-b-dev-factorial/v0.1`; output
+  `specs/091-invocation-gate/evidence/dev-factorial.json`): per cell, the call share of its 25 items with the
+  exact two-sided Clopper-Pearson interval at α = 0.05, by label too; per factor, the call share at each level and
+  the item-level effect (each item's mean over its four cells at one level minus the other four), its mean, the
+  items it raises, lowers or leaves, and the exact two-sided sign test on the items it moves. It also carries the
+  session facts and per-rollout versions (SPEC-090 REQ-014) and the sha256 of the cases it scored. All descriptive
+  (H3).
+- SPEC-090 OD-9 cross-check: the name-present cells are a shipped-build invocation rate on fresh product-naming
+  prompts (100 cases, 25 items × 4). With SPEC-090 T020's `invocationRate`, the report sets the gate A twin
+  threshold (that rate minus the OD-9 margin 0.10) against two one-sided lower bounds of the name-present share at
+  α = 0.05, and gives the difference of the share and the rate. The exact Clopper-Pearson bound over the 100 cases
+  is too narrow, because they are the same 25 items four times; Hoeffding's bound over the 25 items' name-present
+  shares treats items as the independent units and is conservative. A threshold above the conservative bound says a
+  fresh product-naming twin could fail the gate A tripwire for reasons other than drift; above both bounds, that it
+  likely would. The comparison is made on a complete run only. It is descriptive and changes no threshold: the laboratories differ (gate B
+  adds Read, Grep, Glob and the pinned skills), the prompts differ, and T020 runs 3 repetitions where this runs 1.
+
+The `devFactorial` block of the freeze record (draft; the three sha256 fields and `build` are bound at the freeze,
+and the freeze record's block hash must appear in this file):
+
+```json
+{
+  "schema": "braid-lightning-gate-b-dev-factorial-protocol/v0.1",
+  "alpha": 0.05,
+  "scheduleSeed": 91019,
+  "itemSet": "specs/091-invocation-gate/prompts/pilots/dev-factorial",
+  "itemVersion": 1,
+  "itemsSha256": null,
+  "labelFreezeSha256": null,
+  "cellsSha256": null,
+  "arm": "sha256:4f47f1d2e5b3feecd6e2ce4fb9d62f40f8c9075cbf1bcb19a27cde8b749ffc60",
+  "build": null,
+  "od9Margin": 0.1
+}
+```
+
+Arm definition behind the draft digest (draft: the plugin commit is `develop` at drafting time and becomes the
+freeze commit; the model is proposed, as for T008):
+
+```json
+{
+  "pluginCommit": "8d35690f510558574895ae637ef6c52a4a965b7f",
+  "host": "claude-code",
+  "model": "claude-sonnet-5-5",
+  "levers": []
+}
+```
 
 ### Lever screening (T018, H1)
 
