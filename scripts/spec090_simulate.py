@@ -1152,11 +1152,15 @@ def selection_summary(tests: list[dict], cells: list[dict]) -> dict:
 
 # --- decision journal replay (T007; REQ-016) ----------------------------------------------------------------------
 #
-# Each replicate draws the T006 candidate outcomes and records one journal per OD-11 option (a selection: elimination,
+# Each replicate draws candidate outcomes from the T006 candidate model (its own seed and labels) and records one
+# journal per OD-11 option (a selection: elimination,
 # confirmation and the replacement decision) and one per rule (an elimination alone, as an optimizer round records),
 # through the shipped `lightning_selection.journal_selection`. Each journal is then replayed by the shipped
 # `replay_selection` twice and once more after a JSON round trip; every replay must give the same decision and the
 # recorded decision hash (SC-021), and the recorded decision must equal `select` run directly on the same draws.
+# `replay_selection` refuses a journal whose recomputed decision hash differs, so a broken replay aborts the run
+# (no record is written) rather than being counted; the tallies count byte-identical decisions across the three
+# replays and agreement with the direct run.
 
 
 def _decision_bytes(decision: Mapping) -> bytes:  # canonical JSON of a decision or a journal
@@ -1213,8 +1217,8 @@ def replay_cell(*, seed: int, rho: float, correlation: float, scenario: str, cap
             journal_sha = sel.journal_sha256(journal)
             digest.update(f'{journal_sha} {journal["decisionSha256"]}\n'.encode())
             size = len(_decision_bytes(journal))
-            if sample is None or size < sample[0]:
-                sample = (size, journal)
+            if sample is None or size < sample['size']:
+                sample = {'size': size, 'journal': journal}
     return {'scenario': scenario, 'rho': rho, 'correlation': correlation, 'cap': cap,
             'refused': setup.refused, 'options': options, 'eliminations': eliminations,
             'journalsDigest': 'sha256:' + digest.hexdigest() if setup.configs else None,
@@ -1241,10 +1245,10 @@ def _replay(args: argparse.Namespace) -> dict:
                          replicates=args.replicates)
              for rho in args.rho for c in args.correlation for s in args.scenario for cap in args.cap]
     samples = [(cell.pop('sampleJournal'), cell) for cell in cells]
-    sample = min(((s[0], s[1], c) for s, c in samples if s is not None), key=lambda t: t[0], default=None)
+    sample = min(((s, c) for s, c in samples if s is not None), key=lambda t: t[0]['size'], default=None)
     recorded = None if sample is None else {
-        'cell': {key: sample[2][key] for key in ('scenario', 'rho', 'correlation', 'cap')},
-        'journal': sample[1], 'journalSha256': sel.journal_sha256(sample[1])}
+        'cell': {key: sample[1][key] for key in ('scenario', 'rho', 'correlation', 'cap')},
+        'journal': sample[0]['journal'], 'journalSha256': sel.journal_sha256(sample[0]['journal'])}
     return {'scenarios': cells, 'summary': replay_summary(cells), 'sampleJournal': recorded}
 
 
@@ -1989,7 +1993,7 @@ MODES: dict[str, Mode] = {
                        'max_candidates', 'power', 'cost_ratio', 'cap', 'gamma', 'race_alpha', 'race_batch',
                        'baseline_prompts', 'scenario'), _selection,
                       default_params='specs/090-lightning-evaluation-v2/evidence/sim-selection-params.json'),
-    'replay': Mode('T007: decision journals of every OD-11 option on the T006 draws, each replayed (REQ-016)',
+    'replay': Mode('T007: decision journals of every OD-11 option on the T006 candidate model, each replayed (REQ-016)',
                    ('seed', 'replicates', 'correlation', 'incumbent_share', 'challengers', 'margin', 'target_gap',
                     'family_alpha', 'max_challengers', 'max_candidates', 'power', 'cost_ratio', 'cap', 'gamma',
                     'race_alpha', 'race_batch', 'scenario'), _replay,

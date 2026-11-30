@@ -1223,6 +1223,19 @@ class ReplayModeTests(unittest.TestCase):
                 sim.journal_replay({**journal, **change}, {})
             self.assertEqual(caught.exception.code, 'journal-decision-mismatch')
 
+    def test_a_changed_recorded_outcome_is_refused_or_changes_the_decision(self):
+        journal = json.loads(json.dumps(self.result['sampleJournal']['journal']))
+        original = sim.sel.replay_selection(journal)['decision']
+        call = journal['results'][0]
+        arm, item = call['arms'][0], call['items'][0]
+        call['outcomes'][arm][item] = [not v for v in call['outcomes'][arm][item]]
+        try:
+            replayed = sim.sel.replay_selection(journal)['decision']
+        except sim.sel.SelectionError as error:
+            self.assertIn(error.code, ('journal-decision-mismatch', 'journal-mismatch'))
+        else:
+            self.assertNotEqual(sim._decision_bytes(replayed), sim._decision_bytes(original))
+
     def test_the_same_seed_gives_the_same_record(self):
         out = io.StringIO()
         with redirect_stdout(out):
@@ -1283,12 +1296,12 @@ class ReplayEvidenceTests(unittest.TestCase):
         where = self.result['sampleJournal']['cell']
         cell = next(c for c in self.result['scenarios'] if all(c[k] == v for k, v in where.items()))
         replayed = sim.replay_cell(seed=self.record['seed'], params=params, replicates=params['replicates'], **where)
-        self.assertEqual(replayed.pop('sampleJournal')['decisionSha256'],
+        self.assertEqual(replayed.pop('sampleJournal')['journal']['decisionSha256'],
                          self.result['sampleJournal']['journal']['decisionSha256'])
         assert_replays(self, replayed, cell)
 
 
-# --- gate B (SPEC-091 T007)---------------------------------------------------------------------------------------
+# --- gate B (SPEC-091 T007) ---------------------------------------------------------------------------------------
 
 GATE_B_PARAMS = {'seed': 11, 'replicates': 40, 'test_replicates': 300, 'rho': [0.41], 'correlation': [0.9],
                  'class_share': [0.0, 0.5], 'classes': 8, 'recall_base': 0.3, 'effect': 0.12, 'fp_base': 0.1,
