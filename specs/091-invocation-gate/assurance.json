@@ -267,7 +267,7 @@
               "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
               "outcome": "passed: 40 tests OK (1 skipped)",
               "path": "tests/test_spec091_levers.py",
-              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",
@@ -279,7 +279,15 @@
         {
           "given": "the explicit command arm",
           "id": "SC-006",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests on branch spec091-t005-hook-command-arms. The deterministic-entry check runs on synthetic rollout records bound to the submitted `/agent-braid:analyze` prompt and the build digest; no host rollout was spent (EUR 0). Its run on the host waits for a rollout-spending task with the owner's yes. Dependent modules (test_spec091_boundaries, test_spec091_pilots, test_lightning_cli, test_lightning_resources, test_spec090_pilot, test_lightning_gate_b, test_spec079_boundaries) also pass: 199 tests, 1 skipped (no mcp SDK).",
+              "outcome": "passed: 58 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T005.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "LeverTests.test_explicit_command_entry",
@@ -301,7 +309,7 @@
               "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
               "outcome": "passed: 40 tests OK (1 skipped)",
               "path": "tests/test_spec091_levers.py",
-              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",
@@ -319,7 +327,15 @@
         {
           "given": "a hook text that differs from the frozen hash",
           "id": "SC-008",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests on branch spec091-t005-hook-command-arms: the OD-4 text (owner, 2026-11-30) is frozen at sha256 3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047 and the hook script at 847cb66a837c6e2a46a9aa84a91d71a40e141483687f3a73a8d2c55ff46ba069; changed texts and scripts are refused before any byte changes. Laboratory claude-code builds only; a hook build is never releasable while OD-11 is open.",
+              "outcome": "passed: 58 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T005.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "HookTests.test_hook_text_frozen",
@@ -335,7 +351,15 @@
         {
           "given": "a prompt containing a marker string",
           "id": "SC-009",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_levers",
+              "limits": "Unit tests on branch spec091-t005-hook-command-arms: the hook runs as Claude Code runs it on a synthetic event with a marker prompt; the marker is in no output and no file under the plugin, home, temporary or working directory, and negative controls that copy or echo the prompt are caught. Writes elsewhere and network sends are guarded by the frozen script hash, not by this run. `claude plugin validate --strict` (2.1.311) accepted a synthetic hook build; no model call.",
+              "outcome": "passed: 58 tests OK (1 skipped)",
+              "path": "tests/test_spec091_levers.py",
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T005.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "HookTests.test_prompt_not_persisted",
@@ -703,7 +727,7 @@
               "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
               "outcome": "passed: 40 tests OK (1 skipped)",
               "path": "tests/test_spec091_levers.py",
-              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",
@@ -889,7 +913,7 @@
               "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
               "outcome": "passed: 40 tests OK (1 skipped)",
               "path": "tests/test_spec091_levers.py",
-              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",
@@ -1143,7 +1167,7 @@
               "limits": "Unit tests of the lever arms at HEAD 40c582d2 (#1808 merged in 8880a620); `quick` was not run for this sync, CI of #1808 covered it. `tests.test_tooling_mcp` (part of the task verification) has 1 setUpClass error here because `jsonschema` is not installed in this python3.13 and was not run to completion; `tests.test_spec079_boundaries` passed (12 tests). One levers test is skipped. Laboratory builds only; nothing ships by default.",
               "outcome": "passed: 40 tests OK (1 skipped)",
               "path": "tests/test_spec091_levers.py",
-              "sha256": "3058cf18e362242e9b5ee15c4b626518b03dd0b4e97d3223e1021a22e7d05361"
+              "sha256": "6ec6c040ec6965aef65a2b18eee677a77bb1b878cd82e0294b02f8d2737e1926"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",

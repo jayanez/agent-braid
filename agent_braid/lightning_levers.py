@@ -30,9 +30,7 @@ import os
 from pathlib import Path
 import re
 import stat
-import subprocess
 import sys
-import tempfile
 
 
 SCHEMA = 'braid-lightning-levers/v0.1'
@@ -69,6 +67,8 @@ OVERLAY_PATH = 'skills/analyze/SKILL.md'  # the packaged analyze skill inside a 
 
 # OD-4 (owner, 2026-11-30, option (b)): sha256 of the hook context text, UTF-8, without the file's final newline.
 HOOK_TEXT_SHA256 = '3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047'
+# The hook script is frozen too: it is what keeps the prompt unread (REQ-008), and the arm digest covers it.
+HOOK_SCRIPT_SHA256 = '847cb66a837c6e2a46a9aa84a91d71a40e141483687f3a73a8d2c55ff46ba069'
 HOOK_SOURCE = Path(__file__).resolve().parents[1] / 'integrations/agent-braid/plugin/lab-hook'
 HOOK_CONTEXT_NAME = 'context.txt'
 HOOK_SCRIPT_NAME = 'user-prompt-submit.sh'
@@ -118,7 +118,8 @@ def _sha256(data: bytes) -> str:
 def _lever_text(lever: str) -> str | None:
     """The text a lever adds; read at call time so the digest follows the current constants and hook source."""
     if lever == 'hook':
-        return hook_text()
+        return _canonical({'text': hook_text(), 'files': {path: _sha256(data)
+                                                          for path, data in expected_hook_files().items()}}).decode()
     if lever == 'explicitCommand':
         return EXPLICIT_COMMAND
     return {'alwaysLoad': _canonical(ALWAYS_LOAD_META).decode(), 'serverInstructions': LAB_INSTRUCTIONS_SENTENCE,
@@ -146,8 +147,11 @@ def hook_text() -> str:
 def expected_hook_files() -> dict[str, bytes]:
     """The bytes a hook build adds, by path relative to the plugin root."""
     hook_text()
+    script = _hook_source(HOOK_SCRIPT_NAME)
+    if _sha256(script) != HOOK_SCRIPT_SHA256:
+        raise LeverError('The hook script differs from its frozen hash (REQ-008)')
     return {f'{HOOK_DIR}/hooks.json': (json.dumps(HOOK_CONFIG, sort_keys=True, indent=2) + '\n').encode('utf-8'),
-            f'{HOOK_DIR}/{HOOK_SCRIPT_NAME}': _hook_source(HOOK_SCRIPT_NAME),
+            f'{HOOK_DIR}/{HOOK_SCRIPT_NAME}': script,
             f'{HOOK_DIR}/{HOOK_CONTEXT_NAME}': _hook_source(HOOK_CONTEXT_NAME)}
 
 
@@ -344,6 +348,8 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
     problems = cap_problems()
     hook_files = None
     if 'hook' in arm.levers:
+        if set(provenance.get('hosts') or ()) - {'claude'}:
+            raise LeverError('A hook build must not be a build packaged for other hosts (REQ-025)')
         problems += hook_cap_problems()
         hook_files = expected_hook_files()  # refuses a hook text that differs from the frozen hash (SC-008)
     if 'explicitCommand' in arm.levers:
@@ -560,36 +566,46 @@ def explicit_command_prompt(prompt: str) -> str:
     return f'{EXPLICIT_COMMAND} {prompt}'
 
 
-def check_explicit_entry(rollouts) -> dict:
+def check_explicit_entry(rollouts, build_digest: str) -> dict:
     """REQ-005 / SC-006: every rollout of the explicit command arm on its check prompts reaches `analyze-work`.
 
-    `rollouts` lists `{'prompt': <check prompt>, 'calledAnalyzeWork': bool}`, one per rollout. Each check prompt must
-    have `EXPLICIT_CHECK_REPETITIONS` rollouts. The result is an entry check, not a recall estimate.
+    `rollouts` lists `{'prompt': <check prompt>, 'submitted': <explicit_command_prompt(prompt)>, 'buildDigest': ...,
+    'calledAnalyzeWork': bool}`, one per rollout, all on the build `build_digest` names (the `verify_build` record of
+    the explicit command arm). Each check prompt must have `EXPLICIT_CHECK_REPETITIONS` rollouts. The result is an
+    entry check, not a recall estimate.
     """
     if not isinstance(rollouts, list):
         raise LeverError('The explicit command rollouts must be a list')
+    if not isinstance(build_digest, str) or not re.fullmatch(r'sha256:[0-9a-f]{64}', build_digest):
+        raise LeverError('The explicit command check needs the digest of the build it ran on')
     counts = dict.fromkeys(EXPLICIT_CHECK_PROMPTS, 0)
     problems = []
     for index, rollout in enumerate(rollouts):
-        if not isinstance(rollout, dict) or set(rollout) != {'prompt', 'calledAnalyzeWork'}:
+        if not isinstance(rollout, dict) or set(rollout) != {'prompt', 'submitted', 'buildDigest', 'calledAnalyzeWork'}:
             problems.append(f'rollout {index} is not a check record')
             continue
         if rollout['prompt'] not in counts:
             problems.append(f'rollout {index} is not on a check prompt')
             continue
         counts[rollout['prompt']] += 1
+        if rollout['submitted'] != explicit_command_prompt(rollout['prompt']):
+            problems.append(f'rollout {index} was not submitted through {EXPLICIT_COMMAND}')
+        if rollout['buildDigest'] != build_digest:
+            problems.append(f'rollout {index} ran on another build')
         if rollout['calledAnalyzeWork'] is not True:
             problems.append(f'rollout {index} did not reach analyze-work')
     problems += [f'check prompt {number} has {count} of {EXPLICIT_CHECK_REPETITIONS} rollouts'
                  for number, count in enumerate(counts.values(), 1) if count != EXPLICIT_CHECK_REPETITIONS]
     if problems:
         raise LeverError('The explicit command is not a deterministic entry (SC-006): ' + '; '.join(problems))
-    return {'command': EXPLICIT_COMMAND, 'rollouts': len(rollouts), 'reachedAnalyzeWork': len(rollouts)}
+    return {'command': EXPLICIT_COMMAND, 'buildDigest': build_digest, 'rollouts': len(rollouts),
+            'reachedAnalyzeWork': len(rollouts)}
 
 
 def _claude_validate(plugin: Path, claude: str) -> dict:
     """`claude plugin validate --strict` on the build: the host's own check of the manifest and hooks file, with no
     model call. `--strict` because the host only warns on a malformed hooks entry, which it then ignores at runtime."""
+    import subprocess
     try:
         version = subprocess.run([claude, '--version'], capture_output=True, text=True, timeout=60)
         result = subprocess.run([claude, 'plugin', 'validate', '--strict', '--json', str(plugin)], capture_output=True,
@@ -636,8 +652,20 @@ def _snapshot(*roots: Path) -> dict:
     return {path: path.read_bytes() for root in roots for path in root.rglob('*') if path.is_file()}
 
 
+def _plugin_state(plugin: Path) -> dict:
+    from scripts.build_native_plugin import inventory as package_inventory  # build-time only, as `inventory`
+    return package_inventory(plugin, allow_host_markers=True)
+
+
 def _run_hook(plugin: Path, text: str) -> list[str]:
-    """Run the hook command of `plugin` once as the host does and return why it fails REQ-007 or REQ-008."""
+    """Run the hook command of `plugin` once as the host does and return why it fails REQ-007 or REQ-008.
+
+    It sees the hook's output and files written under the plugin, the scratch home, temporary directory and working
+    directory. It cannot see writes elsewhere, network sends or an encoded prompt; the frozen script hash
+    (`HOOK_SCRIPT_SHA256`) is the guard against those.
+    """
+    import subprocess
+    import tempfile
     command = HOOK_CONFIG['hooks']['UserPromptSubmit'][0]['hooks'][0]['command']
     marker = 'braid-marker-' + os.urandom(16).hex()
     with tempfile.TemporaryDirectory() as scratch:
@@ -647,13 +675,13 @@ def _run_hook(plugin: Path, text: str) -> list[str]:
         event = {'session_id': 'hook-check', 'transcript_path': str(home / 'transcript.jsonl'), 'cwd': str(cwd),
                  'hook_event_name': 'UserPromptSubmit', 'prompt': f'Please keep {marker} private.'}
         env = {'PATH': os.defpath, 'HOME': str(home), 'TMPDIR': str(home), 'CLAUDE_PLUGIN_ROOT': str(plugin)}
-        before = _snapshot(plugin)
+        before = _plugin_state(plugin)
         try:
             result = subprocess.run(['/bin/sh', '-c', command], input=json.dumps(event), capture_output=True,
                                     text=True, cwd=cwd, env=env, timeout=30)
         except (OSError, subprocess.SubprocessError) as exc:
             return [f'the hook did not run: {type(exc).__name__}']
-        after = _snapshot(plugin)
+        after = _plugin_state(plugin)
         problems = []
         if result.returncode != 0:
             problems.append(f'the hook exited {result.returncode}')

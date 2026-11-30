@@ -208,7 +208,9 @@ the exact text below. T005 freezes it by sha256; the T011 freeze binds that hash
 Consequences recorded with the decision:
 
 - The text is the only output of the laboratory hook (`integrations/agent-braid/plugin/lab-hook/`); a build whose
-  hook text has another hash is refused (SC-008), and the hook discards the prompt unread (REQ-008).
+  hook text has another hash is refused (SC-008), and the hook discards the prompt unread (REQ-008). The hook script is
+  frozen by sha256 as well (`847cb66a837c6e2a46a9aa84a91d71a40e141483687f3a73a8d2c55ff46ba069`), since it is what keeps
+  the prompt unread.
 - OD-11 stays deferred: the hook exists in claude-code laboratory builds only, and a build that carries it is never
   releasable (REQ-025).
 - Whether the context reaches a live session is recorded per rollout (REQ-039). Before the T011 freeze,
