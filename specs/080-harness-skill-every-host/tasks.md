@@ -105,13 +105,13 @@ configuration or publishes before T015.
 
 ## Phase P5 — added by the T002 review
 
-- [ ] T014 (REQ-005 / SC-005): Move `license` into `metadata` in the seven existing skills (OD-2) and make `agent_braid/tooling_assets.py` and the build checks read `metadata.license`; a top-level `license` or a missing `metadata.license` fails, with one mutation control each.
+- [x] T014 (REQ-005 / SC-005): Move `license` into `metadata` in the seven existing skills (OD-2) and make `agent_braid/tooling_assets.py` and the build checks read `metadata.license`; a top-level `license` or a missing `metadata.license` fails, with one mutation control each.
   Dependencies: T001 (OD-2). Target files: `integrations/agent-braid/skills/*/SKILL.md`,
   `integrations/agent-braid/plugin/setup/SKILL.md`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`,
   `agent_braid/tooling_assets.py`, `scripts/build_native_plugin.py`, their tests.
   Verification: procedure_005, then `quick`. Planned evidence: `evidence/t014.json`;
-  obtained: none.
+  obtained: that file (2026-11-24), merged in #1659.
 - [ ] T015 (REQ-010 / SC-010): Publish the skill in the alpha named under OD-7 only after a "ship" decision (T012) and the documentation check (T013); after "not shipped", record that nothing was published.
   Dependencies: T012, T013. Target files: `evidence/t015-publication.json`.
   Verification: procedure_010. Planned evidence: `evidence/t015-publication.json`;
