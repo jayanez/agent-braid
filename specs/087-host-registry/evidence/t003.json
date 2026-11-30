@@ -1,0 +1,132 @@
+{
+  "schema": "agent-braid-spec087-task-evidence/v1",
+  "task": "T003",
+  "requirements": [
+    "REQ-003",
+    "REQ-011",
+    "REQ-014"
+  ],
+  "procedures": [
+    "procedure_003",
+    "procedure_011",
+    "procedure_014"
+  ],
+  "baseCommit": "882b3dbb25bdcdf8bd0b9a71837f11d969bb5de2",
+  "files": {
+    "agent_braid/host_registry.py": "748b308bded0446f39f09eaf5290300c6b5728ccf15099160920c33a7750f6d6",
+    "tests/test_host_registry.py": "8a860c76bd26c3469ff3eff1e7cafc8fdff2f0b06697c4ae61302a27e4b34a3c"
+  },
+  "command": "python -m unittest -v tests.test_host_registry",
+  "python": "3.12.13",
+  "outcome": "pass",
+  "tests": [
+    "test_capabilities_equal_the_plan_table",
+    "test_capabilities_equal_the_t002_baseline",
+    "test_harness_gate_query",
+    "test_host_capability_flags_agree_with_the_queries",
+    "test_missing_capability_returns_no_such_host",
+    "test_unknown_capability_raises",
+    "test_canonical_identifiers_are_closed_and_ordered",
+    "test_records_are_immutable",
+    "test_viewer_labels_are_not_hosts",
+    "test_canonical_and_alias",
+    "test_unknown_values_normalize_to_none",
+    "test_import_and_queries_open_no_file_or_socket",
+    "test_no_qualification_or_authorization_field",
+    "test_source_uses_only_pure_standard_library",
+    "test_from_spelling_round_trips",
+    "test_hosts_json_is_the_plugin_assets_spelling",
+    "test_stored_spelling_equals_the_plan_table",
+    "test_surface_spellings",
+    "test_unknown_surface_or_host_raises",
+    "test_both_spellings_select_the_same_stored_value",
+    "test_hosts_outside_the_capability_and_unknown_values_are_none",
+    "test_unknown_capability_or_surface_raises"
+  ],
+  "registry": {
+    "identifiers": [
+      "codex",
+      "claude-code",
+      "opencode"
+    ],
+    "aliases": {
+      "claude": "claude-code"
+    },
+    "surfaces": [
+      "plugin-assets",
+      "harness",
+      "viewer",
+      "host-events",
+      "lightning",
+      "tooling"
+    ],
+    "capabilities": {
+      "plugin-assets": [
+        "codex",
+        "claude-code",
+        "opencode"
+      ],
+      "tooling-measurement": [
+        "codex",
+        "claude-code"
+      ],
+      "host-events": [
+        "codex",
+        "claude-code"
+      ],
+      "lightning-run": [
+        "claude-code",
+        "opencode"
+      ],
+      "lightning-tool-classes": [
+        "claude-code",
+        "codex",
+        "opencode"
+      ],
+      "harness-gated": [
+        "claude-code",
+        "codex"
+      ],
+      "harness-inventory": [
+        "claude-code",
+        "codex",
+        "opencode"
+      ],
+      "viewer-hosts": [
+        "claude-code",
+        "codex"
+      ]
+    },
+    "spellings": {
+      "codex": {
+        "plugin-assets": "codex",
+        "harness": "codex",
+        "viewer": "codex",
+        "host-events": "codex",
+        "lightning": "codex",
+        "tooling": "codex"
+      },
+      "claude-code": {
+        "plugin-assets": "claude",
+        "harness": "claude",
+        "viewer": "claude",
+        "host-events": "claude",
+        "lightning": "claude-code",
+        "tooling": "claude-code"
+      },
+      "opencode": {
+        "plugin-assets": "opencode",
+        "harness": "opencode",
+        "viewer": "opencode",
+        "host-events": "opencode",
+        "lightning": "opencode",
+        "tooling": "opencode"
+      }
+    }
+  },
+  "equalsT002Baseline": true,
+  "limits": [
+    "Structural unit tests of a pure module; no host was run.",
+    "A capability is not a qualification, an observation or an authorization (REQ-014)."
+  ]
+}
