@@ -396,8 +396,8 @@ class WorkflowPackagingTests(unittest.TestCase):
     def test_opt_in_leaves_manifests_mcp_and_skills_byte_identical(self):
         names = ['plugin.json', '.claude-plugin/plugin.json', 'mcp.json', '.mcp.json', 'launch']
         names += [x for x in inventory(self.default) if x.startswith('skills/')]
-        # Five product skills plus the setup skill, all present in both builds.
-        self.assertEqual(len([x for x in names if x.endswith('/SKILL.md')]), 7)
+        # Five product skills plus setup, telemetry-audit and harness (SPEC-080 T005), in both builds.
+        self.assertEqual(len([x for x in names if x.endswith('/SKILL.md')]), 8)
         for name in names:
             self.assertEqual((self.opt_in / name).read_bytes(), (self.default / name).read_bytes(), name)
         before, after = inventory(self.default), inventory(self.opt_in)

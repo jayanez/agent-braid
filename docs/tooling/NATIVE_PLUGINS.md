@@ -87,7 +87,10 @@ operations. Skills are discovered from the installed plugin; no copying to globa
 skills folders or `npx skills add` is needed. Five product skills come from the
 existing canonical bundle; `setup` owns onboarding and `telemetry-audit` the read-only
 host-log versus local-telemetry audit (from `0.1.0-alpha.6`; alpha.5
-has six skills), both independently of that bundle.
+has six skills), both independently of that bundle. Local builds from `develop` also
+package an eighth skill, `harness`, the read-only harness laboratory inspector of
+SPEC-080; it is in no published release and ships only after its held-out validity
+check passes in all three hosts (SPEC-080 REQ-008, REQ-010).
 
 Plugin skills are unprefixed. In Claude Code invoke `/agent-braid:analyze`,
 `/agent-braid:plan`, `/agent-braid:evidence`, `/agent-braid:execute`,
@@ -165,7 +168,8 @@ The installer runs this string (`--ref TAG` replaces `plugin-dist`):
 What the plugin registers: one MCP server named `agent-braid` (tools appear as
 `agent-braid_<tool>`, with `codemode: false` and `protocol: legacy` set
 explicitly), the seven skills `analyze`, `plan`, `evidence`, `execute`, `recover`, `setup` and
-`telemetry-audit`, and two commands, `agent-braid-setup` and `agent-braid-reconnect`. It
+`telemetry-audit` (an unreleased local build adds `harness`, see above), and two commands,
+`agent-braid-setup` and `agent-braid-reconnect`. It
 publishes no MCP prompts, makes no network call or file write (the commands send
 a message into the session), writes no `permission` configuration, and runs no hook. Tool names, schemas and results are the
 `agent-braid-plugin/v0.2` contract, unchanged. OpenCode permissions are host
