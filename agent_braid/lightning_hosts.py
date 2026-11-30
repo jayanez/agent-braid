@@ -287,6 +287,10 @@ class Transcript:
     usage: dict[str, Any] = field(default_factory=dict)
     text: str = ""
     key_source: str | None = None  # host-reported credential source (Claude Code ``apiKeySource``); None when absent
+    # The session listing of the Claude Code ``system``/``init`` event: its ``tools`` and ``skills`` (plugin skills
+    # as ``<plugin>:<skill>``); None when the host emitted no init event or no such list (SPEC-091 REQ-039).
+    init_tools: list[str] | None = None
+    init_skills: list[str] | None = None
 
 
 def _jsonl(text: str) -> list[dict]:
@@ -316,6 +320,10 @@ def parse_claude(stdout: str) -> Transcript:
             out.models.append(row["model"])
         if row.get("type") == "system" and isinstance(row.get("apiKeySource"), str):
             out.key_source = row["apiKeySource"]
+        if row.get("type") == "system" and row.get("subtype") == "init":
+            for key, attr in (("tools", "init_tools"), ("skills", "init_skills")):
+                if isinstance(row.get(key), list):
+                    setattr(out, attr, [str(name) for name in row[key] if isinstance(name, str)])
         message = row.get("message") or {}
         if row.get("type") == "assistant":
             if message.get("model"):

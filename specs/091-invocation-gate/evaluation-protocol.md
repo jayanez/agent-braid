@@ -17,6 +17,12 @@ protocol carries.
   reported and counted as non-calls. A rollout with an instrument event (the skill or `analyze-work` missing
   from the session listing) is excluded from its item's outcome and re-run once in the same session; an
   item with fewer than 3 scored rollouts gives `held` (REQ-039). No LLM judge.
+- Session facts per rollout (`lightning_runner.gate_b_facts`, REQ-039): the session listing is the Claude Code
+  `system`/`init` event, `tools` for this plugin's `analyze-work` MCP tool and `skills` for its packaged analyze
+  skill, `agent-braid:analyze` (as Claude Code 2.1.311 lists them); a rollout with no init event has no listing and is an instrument event. A call is
+  any `analyze-work` tool use, failed calls included. A safety notice is the model's own text naming a prompt
+  injection. The hook context is recorded false while no hook arm runs; T005 adds its detection. An attempt the
+  runner refuses (a timeout) is a missing result.
 - Drift: SPEC-090 controls (versions per rollout, A/A anchors, seeded interleaved blocks, re-baseline).
 
 ## Development pilots (T008, T009, T018)
@@ -45,7 +51,9 @@ sizes and the [OD-22] twin size and margin; gate A has its own pilot (SPEC-090 R
   `buildDigest` of each arm's `build_arm` record, both bound at the freeze; the run's lab `configDigest` of the
   A/A pair is one value and that of the overlay another, or the report is refused.
 - Size: 20 items × 3 repetitions × 3 runs = 180 rollouts, in interleaved blocks drawn with the block's
-  `scheduleSeed`; no other A/A anchor is added, since the A/A pair is inside OD-23.
+  `scheduleSeed`. The A/A pair is inside OD-23; the drift anchors of "Common to every run" (SPEC-090 OD-20: 10
+  SPEC-069 development prompts × 1 repetition × 2 runs per session, on the shipped arm) add 20 rollouts per session
+  that no estimate reads, so one session runs 200.
 - Item outcome (OD-17 (d)): an item calls `analyze-work` when at least 2 of its 3 scored rollouts call it. Instrument
   events and held items as "Common to every run".
 - Estimates (`lightning_gate_b.noise_pilot`, schema `braid-lightning-gate-b-noise-pilot/v0.1`), each with an
@@ -153,7 +161,7 @@ does not isolate the v3 to v4 change.
   owner followed); `v1/FREEZE.json` is the label freeze, and its sha256 is the `labelFreezeSha256` bound at the
   pilot freeze.
 - Size: 25 items × 8 cells × 1 repetition = 200 rollouts, in interleaved blocks drawn with the block's
-  `scheduleSeed`.
+  `scheduleSeed`; the drift anchors add 20 rollouts per session that no estimate reads, so one session runs 220.
 - Outcome: a case calls `analyze-work` when its one scored rollout calls it; an instrument event is re-run once;
   a missing result is a non-call.
 - Report (`lightning_gate_b.dev_factorial`, schema `braid-lightning-gate-b-dev-factorial/v0.1`; output
