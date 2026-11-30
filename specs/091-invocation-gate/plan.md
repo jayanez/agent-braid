@@ -100,6 +100,10 @@ intent; the observed outcome is whether `analyze-work` was called.
    incumbent are each scored once on the labelled gate B audit set (T022) and the SPEC-090 gate A audit
    set, the paired difference is reported with an exact interval, and the audit result does not change the
    selection.
+12a. **Checkpoint packet and futility stop (REQ-047, REQ-046).** After T008 and T009, T024 builds a descriptive
+   checkpoint packet for the owner's OD-26 decision, with no rule computed from it. After the 2×2 (or after T018 when
+   the hook arm is unavailable), the preregistered futility rule reads each cell's and lever arm's exact one-sided
+   upper bound on item-level recall at α = 0.05; if all are below 0.5, gate B stops, binding, and T017 records it.
 12. **Owner yes (REQ-045).** The runner refuses a SPEC-091 run without a dated line in
    `specs/091-invocation-gate/evidence/owner-yes.md` naming the specification, task, run and frozen
    protocol hash, or whose protocol lacks the hash of the T007 simulation record.
@@ -122,8 +126,9 @@ Generated from `assurance.json`; each test file is listed in the Files of the ta
 | T007 | REQ-018 | SC-019 | `tests/test_lightning_sim.py` |
 | T008 | REQ-012, REQ-035 | SC-013, SC-037 | `tests/test_spec091_pilots.py` |
 | T009 | REQ-011, REQ-035 | SC-012 | `tests/test_spec091_pilots.py` |
+| T024 | REQ-047 | SC-058 | `tests/test_spec091_pilots.py` |
 | T010 | REQ-001, REQ-013, REQ-017, REQ-026, REQ-034, REQ-037, REQ-039 | SC-001, SC-018, SC-027, SC-035, SC-036, SC-039, SC-041, SC-049 | `tests/test_lightning_gate_b.py` |
-| T011 | REQ-013, REQ-023, REQ-036, REQ-044 | SC-014, SC-024, SC-038, SC-046, SC-048 | `tests/test_spec091_pilots.py`, `tests/test_spec091_boundaries.py` |
+| T011 | REQ-013, REQ-023, REQ-036, REQ-044, REQ-046 | SC-014, SC-024, SC-038, SC-046, SC-048, SC-057 | `tests/test_spec091_pilots.py`, `tests/test_spec091_boundaries.py` |
 | T013 | REQ-009, REQ-020 | SC-021 | `tests/test_lightning_resources.py` |
 | T014 | REQ-014, REQ-015, REQ-035 | SC-015, SC-016, SC-050, SC-051, SC-052, SC-054 | `tests/test_lightning_gate_b.py`, `tests/test_spec091_boundaries.py` |
 | T016 | REQ-016, REQ-030, REQ-035 | SC-017, SC-031 | `tests/test_lightning_gate_b.py` |

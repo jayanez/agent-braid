@@ -140,3 +140,56 @@ Consequences recorded with the decision:
   context made the translation from the blind packet, the advice and the rubric section only; the freeze binds the
   file by sha256 because the owner read it. This is a reading aid, not a change to OD-2: a translation can still
   shift a nuance, which is why the original is shown beside it.
+
+## Addendum (2026-11-30): OD-26 futility rule and checkpoint packet, preregistered
+
+The OD-26 record leaves the continue-or-stop decision to the owner, with no rule fixed before the data. That leaves
+up to about 9,000 further rollouts open to a decision made after seeing outcomes. Before any pilot protocol freeze,
+the owner answered guided questions on this, with their trade-offs, in two sessions:
+
+- **Orchestrator session.** A first rule after T009 was withdrawn. An independent review showed it would decide
+  OD-26 without testing any lever: T009 runs only the shipped build, whose unprompted call rate on v4 was about 0.18.
+  A second rule, after T018 with floor 0.6, left the hook lever untested.
+- **Review fork.** After an adversarial review of Thompson Sampling, telemetry, weight training and other options,
+  the owner chose a rule after the 2×2 with floor 0.5, and a descriptive checkpoint packet.
+
+The owner was then shown both versions side by side and chose the fork's. The fork then sent a refined version, and
+the owner confirmed its two changes: an exception when the hook arm is unavailable, and a strict stop. The counting
+rules and the change window come from the orchestrator's version. No earlier version was in force. This record states
+the decision.
+
+| Decision | Choice | How decided |
+| --- | --- | --- |
+| Where the rule applies | After the 2×2 (T012) and before any selection task (T013, T019) or held-out task (T014, T023, T021, T015). It covers every lever the plan measures before selection, the hook included (REQ-046). T016, the optional contrast, is not a held-out task and is not held back. | Owner, guided question comparing the two versions; recommended |
+| Hook unavailable | If, before the T011 freeze, the hook arm is recorded unavailable under plan item 9 (T005 cannot build it, or host documentation or a failure on the pinned host shows that its context does not reach the session), the 2×2 would reduce to description only, which the T008 overlay already approximates. The rule then applies after T018 and before T011, reading each T018 arm and the T008 overlay arm, and T011 and T012 run only if it does not stop. This saves 2,592 rollouts with no information lost. | Owner, guided question; recommended |
+| Stop criterion | For each cell and arm read, compute item-level recall over its recall-labelled items, with the item outcome of OD-17 (d), and its exact one-sided upper bound at α = 0.05, unadjusted. This α is pinned here and is not moved by any later OD-19 revision. **Stop** if every bound read is below the futility floor of 0.5. The floor is R_min = 0.6 minus about 0.10, which selection may still add (the scale of Δ_B). | Owner, guided question; recommended |
+| Weight of the rule | **Binding.** OD-26 (a) is recorded with its consequences as in `spec.md` OD-26: every remaining task except the OD-12 documentation and T017 is recorded as skipped by this rule, and T017 records the stop. Resuming gate B requires a new dated owner decision and a newly preregistered design run on new data. A new reading of the same data never resumes it. **Not binding on continue:** later tasks still need the owner's yes for each run. | Owner, guided question (strict version); recommended |
+| Change window | The floor, α, the cells and arms read, and the counting rules may change only by a dated record made before the T008 protocol freeze, so no pilot, screening or 2×2 result can shape them. The T011 freeze (or the T018 freeze in the hook-unavailable case) states them, and T012 (or T018) reports each bound and the rule's outcome. | Owner, as part of the chosen version; recommended |
+| Checkpoint after T008 and T009 | The owner still decides here, as in the OD-26 record, with a descriptive packet built by a new task, T024 (REQ-047). It shows the T008 overlay and shipped-build recall with their exact intervals, and each T009 cell's rate with its exact interval, with no new statistic. It shows the real-use count only from consented SPEC-074 traces (ADR 0041). Without consent, it says so and gives no count. The packet computes no rule. | Owner, guided question comparing the two answers; recommended |
+| Deferred | R2, rewriting the ADR 0042 reopening trigger to "an open-model host becomes a supported route", waits until after the OD-26 checkpoint. Rejected: Thompson Sampling (the adaptive part is already in OD-11's halving), Le Chonk, reopening ADR 0042 now, and cloud training. | Owner, in the review fork |
+
+How the rule counts, fixed now so that later counting choices cannot decide it:
+
+- Rollouts and items follow "Common to every run" of `evaluation-protocol.md`:
+  - a missing result counts as a non-call;
+  - a rollout with an instrument event is re-run once;
+  - an item with fewer than 3 scored rollouts is `held`.
+- A cell's or arm's n is its number of recall-labelled items that are not `held`; the bound is computed on that n.
+- A cell or arm gives no reading in any of these cases:
+  - it is recorded unavailable: a hook cell whose context never appears (REQ-039), or a lever arm under plan item 9;
+  - more than 10 % of its recall-labelled items are `held`;
+  - its run was refused or invalidated under its own protocol (SPEC-090 REQ-037).
+
+  A hook cell whose hook context never appears is recorded unavailable, so it does not count as a tested hook. If
+  nothing gives a reading, the rule gives no outcome: the decision returns to the owner as in the OD-26 record, and
+  the report says why.
+
+Consequences recorded with the decision:
+
+- This is an OD-26 scope rule that reads the screening and the 2×2. It is not a gate of REQ-011, REQ-013 or REQ-033,
+  and it changes none of their analyses. The T018 and T012 reports state each one-sided bound used by the rule
+  separately from their descriptive two-sided intervals.
+- T018 waits for T009 and for the owner's checkpoint decision after T008 and T009.
+- Taking the best of several cells and arms favours continuing. The rule stops only when even the most favourable one
+  rules out the floor. It is a futility rule, not evidence for any cell or lever.
+- Real-use traces never become a reward, a label source or an item of any gate B set (REQ-047 (d)).
