@@ -62,18 +62,8 @@ def _is_type(value: Any, name: str) -> bool:
 
 
 def _equal(left: Any, right: Any) -> bool:
-    # JSON equality: 1 and 1.0 are equal, True and 1 are not.
-    if type(left) is bool or type(right) is bool:
-        return type(left) is type(right) and left == right
-    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
-        return left == right
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, list):
-        return len(left) == len(right) and all(_equal(a, b) for a, b in zip(left, right))
-    if isinstance(left, dict):
-        return left.keys() == right.keys() and all(_equal(left[k], right[k]) for k in left)
-    return left == right
+    """Scalar equality for const and enum; True and 1 are different values."""
+    return type(left) is type(right) and left == right
 
 
 def _matches(value: Any, schema: Mapping, root: Mapping, pointer: str) -> bool:

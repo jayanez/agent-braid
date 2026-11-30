@@ -3,8 +3,9 @@
 
 A consistent synthetic corpus validates; each broken variant refuses with its reason
 code and JSON Pointer. The stdlib schema interpreter agrees with jsonschema on the T003
-records and probes. The mutation control rewrites the module once per ``_require`` call
-with that guard's condition forced true and requires some case to notice.
+records and probes. The mutation control rewrites the module once per guard (each ``_require``
+condition forced true, each ``if`` test and comprehension filter negated) and requires
+some case to notice.
 """
 from __future__ import annotations
 
@@ -109,8 +110,12 @@ def cases():
     add("commitments", None, None,
         lambda m: m.check_private_commitments(manifest, SALT, [b"two", b"private one"]))
     add("use count", None, None, lambda m: m.check_use_count(manifest, 0))
-    markers = corpus.private_markers(["har-p001"], {"p.md": b"x" * 50 + b"\nshort\n"}, [b"public line"])
-    add("clean public tree", None, None, lambda m: m.check_public([("README.md", b"nothing here")], markers))
+    private = {"p.md": b"x" * 50 + b"\nshort\n" + b"y" * 45 + b"\n"}
+
+    def markers(m):
+        return m.private_markers(["har-p001"], private, [b"public line\n" + b"y" * 45])
+    add("clean public tree", None, None,
+        lambda m: m.check_public([("README.md", b"short and " + b"y" * 45)], markers(m)))
 
     # Schema interpreter (SC-002 shape, with a reason code and pointer).
     add("unknown key", "schema-unknown-key", "/verdict", lambda m: m.validate_task({**record, "verdict": "pass"}))
@@ -264,11 +269,13 @@ def cases():
     add("use count", "use-count-mismatch", "/privateHoldout/useCount", lambda m: m.check_use_count(manifest, 1))
     add("use count type", "use-count-mismatch", "/privateHoldout/useCount", lambda m: m.check_use_count(manifest, False))
     add("planted private line", "private-bytes-in-public", "",
-        lambda m: m.check_public([("docs/a.md", b"prefix " + b"x" * 50 + b" suffix")], markers))
+        lambda m: m.check_public([("docs/a.md", b"prefix " + b"x" * 50 + b" suffix")], markers(m)))
     add("planted plain hash", "private-bytes-in-public", "",
-        lambda m: m.check_public([("ctx", corpus.file_sha256(b"x" * 50 + b"\nshort\n").encode())], markers))
+        lambda m: m.check_public([("ctx", corpus.file_sha256(private["p.md"]).encode())], markers(m)))
     add("planted private id", "private-bytes-in-public", "",
-        lambda m: m.check_public([("history:abc", b"task har-p001 failed")], markers))
+        lambda m: m.check_public([("history:abc", b"task har-p001 failed")], markers(m)))
+    add("authorization is not an integer", "schema-const", "/executionAuthorization",
+        lambda m: m.validate_task({**record, "executionAuthorization": 0}))
     return out
 
 
@@ -361,39 +368,59 @@ class InterpreterAgreementTests(unittest.TestCase):
                     self.assertEqual(corpus._matches(record, schema, schema, ""), reference.is_valid(record))
 
 
-def require_mutants(original=corpus):
-    """(line, module) with one ``_require`` condition of ``original`` replaced by True."""
+def mutants(original):
+    """(label, module) per guard of ``original``: each ``_require`` condition forced true, each
+    ``if`` test and comprehension filter negated."""
     source = Path(original.__file__).read_text()
-    tree = ast.parse(source)
-    sites = [node for node in ast.walk(tree)
-             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_require"]
-    for site in sites:
-        mutant_tree = ast.parse(source)
-        target = next(n for n in ast.walk(mutant_tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
-                      and n.func.id == "_require" and n.lineno == site.lineno and n.col_offset == site.col_offset)
-        target.args[0] = ast.copy_location(ast.Constant(True), target.args[0])
-        ast.fix_missing_locations(mutant_tree)
-        module = types.ModuleType(original.__name__ + "_mutant")
-        module.__file__ = original.__file__
-        exec(compile(mutant_tree, original.__file__, "exec"), module.__dict__)
-        yield site.lineno, module
+    sites = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_require":
+            sites.append(("require", node.lineno, node.col_offset))
+        elif isinstance(node, (ast.If, ast.IfExp)):
+            sites.append(("if", node.lineno, node.col_offset))
+        elif isinstance(node, ast.comprehension):
+            sites.extend(("filter", f.lineno, f.col_offset) for f in node.ifs)
+    for kind, line, column in sites:
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if kind == "filter" and isinstance(node, ast.comprehension):
+                hits = [i for i, f in enumerate(node.ifs) if (f.lineno, f.col_offset) == (line, column)]
+                if hits:
+                    node.ifs[hits[0]] = ast.copy_location(ast.UnaryOp(ast.Not(), node.ifs[hits[0]]), node.ifs[hits[0]])
+                    break
+            elif (getattr(node, "lineno", None), getattr(node, "col_offset", None)) == (line, column):
+                if kind == "require" and isinstance(node, ast.Call):
+                    node.args[0] = ast.copy_location(ast.Constant(True), node.args[0])
+                    break
+                if kind == "if" and isinstance(node, (ast.If, ast.IfExp)):
+                    node.test = ast.copy_location(ast.UnaryOp(ast.Not(), node.test), node.test)
+                    break
+        ast.fix_missing_locations(tree)
+        name = original.__name__ + "_mutant"
+        module = types.ModuleType(name)
+        module.__file__, module.__package__ = original.__file__, original.__package__
+        sys.modules[name] = module  # dataclasses look their module up by name
+        try:
+            exec(compile(tree, original.__file__, "exec"), module.__dict__)
+        finally:
+            del sys.modules[name]
+        yield f"{kind} at line {line}", module
 
 
-REQUIRE_SITES = 54  # pinned: a new or removed guard must change this on purpose
+GUARD_SITES = 93  # pinned: a new or removed guard must change this on purpose
 
 
 class MutationControlTests(unittest.TestCase):
-    def test_every_require_is_needed(self):
+    def test_every_guard_is_needed(self):
         """procedure_002/004/005 negative control: disabling any guard makes some case fail."""
         all_cases = cases()
-        survivors = []
-        count = 0
-        for line, module in require_mutants():
-            count += 1
+        labels, survivors = [], []
+        for label, module in mutants(corpus):
+            labels.append(label)
             if all(run_case(module, code, pointer, call) is None for _, code, pointer, call in all_cases):
-                survivors.append(line)
+                survivors.append(label)
         self.assertEqual(survivors, [])
-        self.assertEqual(count, REQUIRE_SITES)
+        self.assertEqual(len(labels), GUARD_SITES)
 
 
 if __name__ == "__main__":
