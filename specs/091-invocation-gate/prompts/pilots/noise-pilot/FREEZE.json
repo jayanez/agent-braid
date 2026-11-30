@@ -1,0 +1,57 @@
+{
+ "schema": "braid-lightning-gate-freeze/v0.1",
+ "specification": "SPEC-091",
+ "protocolPath": "specs/091-invocation-gate/evaluation-protocol.md",
+ "protocolSha256": "5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5",
+ "simulationRecords": [
+  {
+   "task": "T007",
+   "path": "specs/091-invocation-gate/evidence/sim-gate-b.json",
+   "sha256": "3c5aad37ff58da5115ba101bff01138094cfc5474ba08ddf982b784a5eab43d0"
+  }
+ ],
+ "drift": {
+  "schema": "braid-lightning-drift/v0.1",
+  "kind": "development",
+  "host": "claude-code",
+  "hostCliVersion": "2.1.311 (Claude Code)",
+  "autoUpdate": false,
+  "model": "claude-sonnet-5-5",
+  "anchorPrompts": 10,
+  "anchorRepetitions": 1,
+  "anchorRuns": 2,
+  "alpha": 0.05,
+  "action": "hold",
+  "seed": 91009,
+  "allocation": "uniform"
+ },
+ "noisePilot": {
+  "schema": "braid-lightning-gate-b-noise-pilot-protocol/v0.1",
+  "alpha": 0.05,
+  "outcomeRule": "d",
+  "bootstrapSeed": 91008,
+  "bootstrapResamples": 2000,
+  "scheduleSeed": 91009,
+  "itemSet": "specs/091-invocation-gate/prompts/pilots/noise-pilot",
+  "itemVersion": 1,
+  "itemsSha256": "8e4f633ac73ebcd598e00faf5f28b6489a1b38d72dbb629e5be7965b3dc08157",
+  "labelFreezeSha256": "73340ebb93646f4434f95e4ba052d89fa536ca741667afa9d7ab8c36c97103c3",
+  "arms": {
+   "shipped": "sha256:2e937c8c55195066bd355ecb76ab61b950ec0349a7be5cea0f52d30e8084d59e",
+   "shipped-repeat": "sha256:2e937c8c55195066bd355ecb76ab61b950ec0349a7be5cea0f52d30e8084d59e",
+   "overlay": "sha256:207fb1f88a03740d07245bc37f8aaf1a1d78f28b856a66041a9023c1ddd18013"
+  },
+  "builds": {
+   "shipped": "sha256:fc99dbde9ba03fcb73d9ec8a4437e14eb6e5b97569549578461f46539c71337d",
+   "shipped-repeat": "sha256:fc99dbde9ba03fcb73d9ec8a4437e14eb6e5b97569549578461f46539c71337d",
+   "overlay": "sha256:d60473291500f67e82fe8d162c810b15b3320c23b6f2f6de1f80dafdda513ad4"
+  }
+ },
+ "pilot": {
+  "task": "T008",
+  "pluginCommit": "cc855c699df451e87cf2677fb1f19e2d716dcf62",
+  "model": "claude-sonnet-5-5",
+  "hostCliVersion": "2.1.311 (Claude Code)",
+  "frozen": "2026-11-30"
+ }
+}
