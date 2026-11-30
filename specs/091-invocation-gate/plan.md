@@ -121,9 +121,9 @@ Generated from `assurance.json`; each test file is listed in the Files of the ta
 | T006 | REQ-009, REQ-010, REQ-029 | SC-010, SC-011, SC-030 | `tests/test_lightning_resources.py` |
 | T007 | REQ-018 | SC-019 | `tests/test_lightning_sim.py` |
 | T008 | REQ-012, REQ-035 | SC-013, SC-037 | `tests/test_spec091_pilots.py` |
-| T009 | REQ-011, REQ-035 | SC-012 | `tests/test_spec091_pilots.py` |
+| T009 | REQ-011, REQ-035, REQ-047 | SC-012, SC-058 | `tests/test_spec091_pilots.py` |
 | T010 | REQ-001, REQ-013, REQ-017, REQ-026, REQ-034, REQ-037, REQ-039 | SC-001, SC-018, SC-027, SC-035, SC-036, SC-039, SC-041, SC-049 | `tests/test_lightning_gate_b.py` |
-| T011 | REQ-013, REQ-023, REQ-036, REQ-044 | SC-014, SC-024, SC-038, SC-046, SC-048 | `tests/test_spec091_pilots.py`, `tests/test_spec091_boundaries.py` |
+| T011 | REQ-013, REQ-023, REQ-036, REQ-044, REQ-046 | SC-014, SC-024, SC-038, SC-046, SC-048, SC-057 | `tests/test_spec091_pilots.py`, `tests/test_spec091_boundaries.py` |
 | T013 | REQ-009, REQ-020 | SC-021 | `tests/test_lightning_resources.py` |
 | T014 | REQ-014, REQ-015, REQ-035 | SC-015, SC-016, SC-050, SC-051, SC-052, SC-054 | `tests/test_lightning_gate_b.py`, `tests/test_spec091_boundaries.py` |
 | T016 | REQ-016, REQ-030, REQ-035 | SC-017, SC-031 | `tests/test_lightning_gate_b.py` |

@@ -141,26 +141,47 @@ Consequences recorded with the decision:
   file by sha256 because the owner read it. This is a reading aid, not a change to OD-2: a translation can still
   shift a nuance, which is why the original is shown beside it.
 
-## Addendum (2026-11-30): OD-26 checkpoint stop rule, preregistered
+## Addendum (2026-11-30): OD-26 futility rule and checkpoint packet, preregistered
 
-The OD-26 record leaves the checkpoint after T008 and T009 to the owner, with no rule fixed before the data. A
-review in the orchestrator session found that this exposes up to about 9,000 further rollouts to a decision made
-after seeing the outcomes. Before any pilot protocol freeze, the owner was asked, through guided questions with the
-trade-offs, whether to preregister a stop rule, which criterion, how binding it is, and whether real-use data should
-inform it. The owner chose the recommended option each time.
+The OD-26 record leaves the continue-or-stop decision to the owner, with no rule fixed before the data. That leaves
+up to about 9,000 further rollouts open to a decision made after seeing outcomes. Before any pilot protocol freeze,
+the owner answered guided questions on this, with their trade-offs, in two sessions:
+
+- **Orchestrator session.** A first rule after T009 was withdrawn. An independent review showed it would decide
+  OD-26 without testing any lever: T009 runs only the shipped build, whose unprompted call rate on v4 was about 0.18.
+  A second rule, after T018 with floor 0.6, left the hook lever untested.
+- **Review fork.** After an adversarial review of Thompson Sampling, telemetry, weight training and other options,
+  the owner chose a rule after the 2×2 with floor 0.5, and a descriptive checkpoint packet.
+
+The owner was then shown both versions side by side and chose the fork's, with the counting rules and the change
+window of the orchestrator's version. Neither earlier version was in force. This record states the decision.
 
 | Decision | Choice | How decided |
 | --- | --- | --- |
-| Preregister the checkpoint rule | Yes, now: before the T008 and T009 protocol freezes. A change is a new dated record and is allowed only before the T009 freeze. | Owner, guided question; recommended |
-| Stop criterion | Only the four development factorial cells without the product name (`absent/*`) are read, because the named cells measure explicit invocation. For each of these cells, the recall over its 25 recall-labelled prompts (one rollout each, OD-6) is computed as the T009 analysis counts it, together with its exact one-sided upper bound at α = 0.05 (SPEC-090 OD-1). **Stop** if the best of the four upper bounds is below R_min = 0.6 (OD-3), that is, if no cell without the name reaches 11 of 25. **The rule allows continuing** if at least one does. | Owner, guided question; recommended |
-| Weight of the rule | **Binding on stop.** On stop, OD-26 (a) is recorded and every remaining rollout-spending task is recorded as skipped by that decision. The owner may continue only through a dated record that states the reason, and the checkpoint report shows it as a deviation from this rule. **Not binding on continue:** T018 and later tasks still need the owner's decision at the checkpoint and the owner's yes for each run. | Owner, guided question; recommended |
-| Real-use data | Not included for now. It would add new work over private local transcripts, its sample is almost only the owner's own use, and it would not change the rule. It may be added later as descriptive context, with no weight in the rule. | Owner, guided question; recommended |
+| Where the rule applies | After the 2×2 (T012) and before any selection task (T013, T019) or held-out task (T014, T023, T021, T015, T016). It covers every lever the plan measures before selection, the hook included (REQ-046). | Owner, guided question comparing the two versions; recommended |
+| Stop criterion | The rule reads each 2×2 cell and each T018 lever arm (`alwaysLoad`, server instructions). For each, compute item-level recall over its recall-labelled items, with the item outcome of OD-17 (d), and the exact one-sided upper bound at the OD-19 α, unadjusted. **Stop** if every bound that is read is below the futility floor of 0.5. The floor is R_min = 0.6 minus about 0.10, which selection may still add. | Owner, same question; recommended |
+| Weight of the rule | **Default on stop.** OD-26 (a) is recorded with its consequences as in `spec.md` OD-26: every remaining task except the OD-12 documentation is recorded as skipped by this rule. The owner may continue only through a dated record that states the reason, and the report shows it as a deviation from this rule. **Not binding on continue:** later tasks still need the owner's yes for each run. | Owner, guided question; recommended |
+| Change window | The floor, the bounds compared and the counting rules may change only by a dated record made before the T008 protocol freeze, so that no pilot, screening or 2×2 result can shape them. The T011 freeze states them. | Owner, as part of the chosen version; recommended |
+| Checkpoint after T008 and T009 | The owner still decides there, as in the OD-26 record, with a descriptive packet that computes no rule (REQ-047): T008 overlay recall against the shipped build; T009 product-name effect; real-use count from consented SPEC-074 traces only. Without consent, the packet says so and gives no count. | Owner, guided question comparing the two answers; recommended |
+| Deferred | R2, rewriting the ADR 0042 reopening trigger to "an open-model host becomes a supported route", waits until after the OD-26 checkpoint. Rejected: Thompson Sampling (the adaptive part is already in OD-11's halving), Le Chonk, reopening ADR 0042 now, and cloud training. | Owner, in the review fork |
+
+How the rule counts, fixed now so that later counting choices cannot decide it:
+
+- Rollouts and items follow "Common to every run" of `evaluation-protocol.md`:
+  - a missing result counts as a non-call;
+  - a rollout with an instrument event is re-run once;
+  - an item with fewer than 3 scored rollouts is `held`.
+- A cell's or arm's n is its number of recall-labelled items that are not `held`, and the bound is computed on that n.
+- A cell or arm gives no reading if more than 10 % of its recall-labelled items are `held`, or if its run was refused
+  or invalidated under its own protocol (SPEC-090 REQ-037). If nothing gives a reading, the rule gives no outcome:
+  the decision returns to the owner as in the OD-26 record, and the report says why.
 
 Consequences recorded with the decision:
 
-- The T009 protocol freeze cites this rule, and the T009 report states the four `absent/*` cells' counts, their upper
-  bounds and the rule's outcome. The T008 noise pilot informs sizing (T019) and does not enter the rule.
-- If T009 does not produce a valid report, for example because the run is refused, incomplete or invalidated, the
-  rule gives no outcome. The checkpoint then returns to the owner as in the OD-26 record, and the report says why.
-- Choosing the best of four cells favours continuing, because it is the maximum of four noisy estimates. The rule
-  stops only when even the most favourable cell rules out R_min. It is a futility rule, not evidence for any cell.
+- This is an OD-26 scope rule that reads the screening and the 2×2. It is not a gate of REQ-011, REQ-013 or REQ-033,
+  and it changes none of their analyses. The T018 and T012 reports state each one-sided bound used by the rule
+  separately from their descriptive two-sided intervals.
+- T018 waits for T009 and for the owner's checkpoint decision after T008 and T009.
+- Taking the best of several cells and arms favours continuing. The rule stops only when even the most favourable one
+  rules out the floor. It is a futility rule, not evidence for any cell or lever.
+- Real-use traces never become a reward, a label source or an item of any gate B set (REQ-047 (d)).

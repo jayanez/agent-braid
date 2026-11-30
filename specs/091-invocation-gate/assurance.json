@@ -1169,6 +1169,38 @@
         }
       ],
       "text": "Owner yes record and simulation hash. Every SPEC-091 run that spends quota MUST have a dated owner yes line in `specs/091-invocation-gate/evidence/owner-yes.md` naming the specification, task, run and frozen protocol hash, and its protocol MUST carry the hash of the T007 simulation record; the runner MUST refuse otherwise."
+    },
+    {
+      "id": "REQ-046",
+      "scenarios": [
+        {
+          "given": "a 2×2 result and a lever screening in which every cell's and every screened arm's exact one-sided upper bound on item-level recall is below 0.5",
+          "id": "SC-057",
+          "obtained_evidence": [],
+          "planned_evidence": "Test or procedure output, T011.",
+          "test_file": "specs/091-invocation-gate/validation-plan.md",
+          "test_name": "BoundaryTests.test_futility_stop_refuses_selection_and_heldout",
+          "then": "it is refused and the record names the stop, the floor and each bound; given one bound at or above 0.5, the rule does not stop",
+          "when": "a selection or held-out task is requested"
+        }
+      ],
+      "text": "Futility stop before selection. After the 2×2 (T012) and before any selection or held-out task, gate B MUST stop by default when every 2×2 cell's and every T018 lever arm's exact one-sided upper bound on item-level recall at the OD-19 α is below 0.5, under the counting rules of the T001 addendum of 2026-11-30."
+    },
+    {
+      "id": "REQ-047",
+      "scenarios": [
+        {
+          "given": "the T008 and T009 reports and no recorded trace consent",
+          "id": "SC-058",
+          "obtained_evidence": [],
+          "planned_evidence": "Test or procedure output, T009.",
+          "test_file": "specs/091-invocation-gate/validation-plan.md",
+          "test_name": "CheckpointTests.test_packet_is_descriptive_without_consent",
+          "then": "it contains the overlay recall and the product-name effect with their intervals, states that the real-use count is unavailable, and contains no decision or recommendation computed from them",
+          "when": "the checkpoint packet is built"
+        }
+      ],
+      "text": "OD-26 checkpoint packet. Before the owner's checkpoint after T008 and T009, a packet MUST present the T008 overlay recall, the T009 product-name effect and, only from consented SPEC-074 traces, the real-use count, descriptively and with no rule computed from it."
     }
   ],
   "scientific_limits": "Synthetic labelled prompts in a laboratory; labels encode a product intent, not ground truth; one host and model; lever effects may not transfer across host versions; the host tool-search ranking is undocumented and alwaysLoad on a plugin server is untested here; cited community measurements and preprints are leads.",
