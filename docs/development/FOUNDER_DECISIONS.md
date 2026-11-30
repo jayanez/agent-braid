@@ -53,7 +53,7 @@ Each source names its predecessor, so the chain is
 | 2026-11-26 | 6 | Deferred triage: SPEC-046 stays read-only and parked | SPEC-046 | same |
 | 2026-11-26 | 7 | Deferred triage: System One, SPEC-076 and SPEC-060 kept with corrected reopen criteria | SPEC-028–033, SPEC-076, SPEC-060 | same |
 | 2026-11-27 | 1 | SPEC-066 D8 moved: GO packet 2026-11-30 (was 2026-11-28), `advise` live 2026-12-02 on a go (was 2026-11-30), review 2026-12-31 unchanged | SPEC-066 T406 | [STATUS](../STATUS.md), [SPEC-066 tasks](../../specs/066-system-one-shadow/tasks.md) |
-| 2026-11-30 | 1 | Harness wave target: HAR.1, HAR.3, HAR.4, SPEC-087 and M4.9 | SPEC-048, SPEC-050, SPEC-065, SPEC-067, SPEC-080–087 | [FOUNDER_DECISIONS_20261130.md](FOUNDER_DECISIONS_20261130.md) |
+| 2026-11-30 | 1 | Harness wave target: HAR.1, HAR.3, HAR.4, SPEC-087 and M4.9 | SPEC-048, SPEC-050, SPEC-065, SPEC-067, SPEC-080–087 | [FOUNDER_DECISIONS_20261130.md](FOUNDER_DECISIONS_20261130.md) (#1843) |
 | 2026-11-30 | 2 | Codex availability for the wave | SPEC-080–086 | same |
 | 2026-11-30 | 3 | Start of the first wave | harness wave | same |
 | 2026-11-30 | 4 | Parallelism: three derived tracks | harness wave | same |
