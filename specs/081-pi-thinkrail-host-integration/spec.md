@@ -3,7 +3,8 @@
 **Milestone:** M4.9 — AI tooling integration for Pi and ThinkRail (new milestone;
 owner decision of 2026-11-22 in the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md)).
 
-**Status:** draft, documentation only; nothing implemented, observed, installed or
+**Status:** draft, documentation only; owner review of 2026-11-30 recorded (T001),
+OD-6, OD-7 and OQ-1 still open; nothing implemented, observed, installed or
 published. Every Pi and ThinkRail fact below comes from vendor documentation read
 once on 2026-11-22 and is unverified until REQ-002 observes it.
 
@@ -181,8 +182,10 @@ enter the repository; only a redacted shape with hashes is committed.
 
 ## Owner decisions (open)
 
-Open questions: OD-1 to OD-7, all open until T001 records the owner review; OQ-1
-below, owner pending.
+Owner review recorded 2026-11-30 (T001, `evidence/t001-owner-review.md`): OD-1 to OD-5
+answered with the recommended option, OD-2, OD-3 and OD-5 provisional until the real
+capture (T004); OD-6 and OD-7 deferred; OQ-1 open, owner pending. The options offered
+stay listed below.
 
 - **OD-1 Channel.** (a) Git install from `plugin-dist` with the bundled runtime, as
   SPEC-068 D3; (b) npm package; (c) local path only. Recommended: (a) first, since it
