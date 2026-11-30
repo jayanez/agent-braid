@@ -621,7 +621,10 @@ def draft_protocol(text: str) -> str:
     """The draft a pilot freeze completes: the committed protocol with its frozen status and values put back."""
     if pilot_run.STATUS_DRAFT in text:
         return text
-    start = FROZEN_STATUS.search(text).start()
+    frozen = FROZEN_STATUS.search(text)
+    if frozen is None:
+        raise AssertionError('protocol.md is neither the draft nor a pilot freeze')
+    start = frozen.start()
     text = text[:start] + DRAFT_STATUS + text[text.index('\n\n', start):]
     return text[:text.index('## Frozen values\n')] + DRAFT_VALUES
 
@@ -698,7 +701,11 @@ class FreezeAndRunTests(unittest.TestCase):
         # The values the owner approved on 2026-11-30 (model pin, host CLI, measured authoring time).
         self.assertEqual((record['drift']['model'], record['drift']['hostCliVersion'],
                           record['pilot']['authoringSeconds']), ('claude-sonnet-5-5', '2.1.311 (Claude Code)', 586.0))
-        stamp = FROZEN_STATUS.search((ROOT / pilot.PROTOCOL).read_text('utf-8')).group(1)
+        text = (ROOT / pilot.PROTOCOL).read_text('utf-8')
+        self.assertIn(runner.load_drift(ROOT, pilot_run.GATE).sha256, text)
+        frozen = FROZEN_STATUS.search(text)
+        self.assertIsNotNone(frozen, 'the committed protocol carries no frozen status')
+        stamp = frozen.group(1)
         with patch.object(pilot_run, 'datetime') as clock:
             clock.now.return_value = datetime.fromisoformat(f'{stamp}T12:00:00+00:00')
             self.freeze(records={}, plugin_commit=record['pilot']['pluginCommit'],
