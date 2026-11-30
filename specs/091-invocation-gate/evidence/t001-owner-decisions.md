@@ -140,3 +140,27 @@ Consequences recorded with the decision:
   context made the translation from the blind packet, the advice and the rubric section only; the freeze binds the
   file by sha256 because the owner read it. This is a reading aid, not a change to OD-2: a translation can still
   shift a nuance, which is why the original is shown beside it.
+
+## Addendum (2026-11-30): OD-26 checkpoint stop rule, preregistered
+
+The OD-26 record leaves the checkpoint after T008 and T009 to the owner, with no rule fixed before the data. A
+review in the orchestrator session found that this exposes up to about 9,000 further rollouts to a decision made
+after seeing the outcomes. Before any pilot protocol freeze, the owner was asked, through guided questions with the
+trade-offs, whether to preregister a stop rule, which criterion, how binding it is, and whether real-use data should
+inform it. The owner chose the recommended option each time.
+
+| Decision | Choice | How decided |
+| --- | --- | --- |
+| Preregister the checkpoint rule | Yes, now: before the T008 and T009 protocol freezes. A change is a new dated record and is allowed only before the T009 freeze. | Owner, guided question; recommended |
+| Stop criterion | Only the four development factorial cells without the product name (`absent/*`) are read, because the named cells measure explicit invocation. For each of these cells, the recall over its 25 recall-labelled prompts (one rollout each, OD-6) is computed as the T009 analysis counts it, together with its exact one-sided upper bound at α = 0.05 (SPEC-090 OD-1). **Stop** if the best of the four upper bounds is below R_min = 0.6 (OD-3), that is, if no cell without the name reaches 11 of 25. **The rule allows continuing** if at least one does. | Owner, guided question; recommended |
+| Weight of the rule | **Binding on stop.** On stop, OD-26 (a) is recorded and every remaining rollout-spending task is recorded as skipped by that decision. The owner may continue only through a dated record that states the reason, and the checkpoint report shows it as a deviation from this rule. **Not binding on continue:** T018 and later tasks still need the owner's decision at the checkpoint and the owner's yes for each run. | Owner, guided question; recommended |
+| Real-use data | Not included for now. It would add new work over private local transcripts, its sample is almost only the owner's own use, and it would not change the rule. It may be added later as descriptive context, with no weight in the rule. | Owner, guided question; recommended |
+
+Consequences recorded with the decision:
+
+- The T009 protocol freeze cites this rule, and the T009 report states the four `absent/*` cells' counts, their upper
+  bounds and the rule's outcome. The T008 noise pilot informs sizing (T019) and does not enter the rule.
+- If T009 does not produce a valid report, for example because the run is refused, incomplete or invalidated, the
+  rule gives no outcome. The checkpoint then returns to the owner as in the OD-26 record, and the report says why.
+- Choosing the best of four cells favours continuing, because it is the maximum of four noisy estimates. The rule
+  stops only when even the most favourable cell rules out R_min. It is a futility rule, not evidence for any cell.
