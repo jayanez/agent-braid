@@ -1,0 +1,39 @@
+{
+  "candidateBinding": "Current source/input hashes; the inventory was produced from local Git history at the recorded cutoff commit by the committed script bytes",
+  "disposition": "Completed: the selection rule (v0.2) is frozen by SHA-256 and every one of the 736 pull requests identifiable from the first-parent history of the cutoff is listed as candidate or excluded with a reason; 37 candidates. A candidate is not a task: lineage and partition (T006), construction (T008) and QA (T009 to T012) decide that.",
+  "executedChecks": [
+    {
+      "command": "python3 scripts/har_corpus_inventory.py --cutoff f59837da10d6d6213c3d00308b13d659a8bc270d --python .venv-speckit/bin/python",
+      "exitCode": 0,
+      "scope": "Read-only Git history (log, diff, show, archive, rev-parse); test runs in exported temporary trees with Python 3.13.11, an empty temporary HOME, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port and a 900 s timeout per run. 736 pull requests listed, 86 other commits counted, 37 candidates, 143 skip-guarded test results removed before qualification. Run once from a clone of the committed branch, 22:16 to 22:50 UTC+1 on the development host (macOS)."
+    },
+    {
+      "command": ".venv-speckit/bin/python -m unittest tests.test_har_corpus_inventory",
+      "exitCode": 0,
+      "scope": "Python 3.13.11; also passes on Python 3.9.6. A synthetic repository with one pull request per rule branch (every static exclusion including a GitHub merge commit; assertion and code-error candidates; collection, test-body and setUp errors; unconditional and host-conditional skip guards; one module failing to load next to a counted failure; a dying runner with its exit code; documentation, deletion and executable-mode changes applied before the fix; a fix-run timeout that keeps the pre-fix classes), refs, objects and worktree unchanged, identical replay, the rule and interpreter checked before history is read. The committed inventory is checked against this repository's history without running tests: same pull requests in order, the pinned rule, the static reason of every static exclusion, and consistent counts.",
+      "testsRun": 20
+    }
+  ],
+  "executionAuthorization": false,
+  "inputs": {
+    "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261125.md": "95a4643a7aeef4001cd37dd99e2a5894e4c28da87d24f1047782eec25e877e46",
+    "specs/082-harness-task-qa-infra-controls/evidence/t001-owner-review.md": "7786da71b0ea354e098ba21102b93e64d33d105a2275b4d576c8ea59dce31703",
+    "specs/082-harness-task-qa-infra-controls/plan.md": "2feba5f5fc690e3fe6a75a59c4c80800ee9a5b640d6a0ea8a0e6420d1ba23db8",
+    "specs/082-harness-task-qa-infra-controls/spec.md": "5111e801701b2f39936766a4e5496b06d066d4dc7040514fa699c5605ad238a3"
+  },
+  "limits": "Only the first-parent history of the cutoff is inspected; a pull request merged by rebase without its number in the subject is counted among the other commits, not listed. Only conventional fix-type pull requests are admitted (674 others are not-fix-type), so regressions fixed under another type are not candidates. Tests that need Git history or another environment they do not get fail in an exported tree and are not counted, so the rule may exclude real fixes (12 no-counted-failure, 1 no-tests, 1 not-passing-at-fix). Skip-guarded tests are removed whatever the host, but a test that needs a native host without a skip guard would still count; T009 QA runs offline and is expected to find it. A raw socket to a remote host is not blocked. A flaky test can change a classification between runs; the inventory was run once, and replay determinism is shown only on the synthetic repository. Candidate counts per SPEC feature are uneven, so many candidates may share a lineage under OD-2; the yield of lineages is decided by T006. Rule v0.1 (sha256 51820d89..., 38 candidates) was replaced before any task record existed, after review found host-dependent tests counted, a pull request lost to one module's import failure (#957), documentation changes left out of the pre-fix state (#1099, #1825) and merge-commit pull requests not listed (#203). Pre-PR reviews are Claude subagents, not independent or human review.",
+  "method": "Actual read-only Git history inspection and offline unittest execution in exported trees",
+  "outcome": "Selection rule braid-harness-selection-rule/v0.2 frozen at sha256 c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c (corpus/selection-rule.md, pinned in scripts/har_corpus_inventory.py, recorded in corpus/inventory.json); no task record exists, so the rule predates every task record. Cutoff f59837da10d6d6213c3d00308b13d659a8bc270d. Inspected 736 pull requests: 37 candidates; excluded merge-commit 1, no-code-change 3, no-counted-failure 12, no-test-change 7, no-tests 1, not-fix-type 674, not-passing-at-fix 1. Yield 37/736. Candidates carry fail-to-pass test ids, pass-to-pass count, changed test modules, SPEC features (REQ-004 edge inputs), skip-guarded counts and the class counts of both runs. executionAuthorization false.",
+  "outputs": {
+    "scripts/har_corpus_inventory.py": "f25505699953a4e8d06c533ea05126b90a731925968ef70762858812d98827bb",
+    "specs/082-harness-task-qa-infra-controls/corpus/inventory.json": "fdb6f748b060163111ca173d187cfd3a52d6c31145d7c765f5688030a3b761f2",
+    "specs/082-harness-task-qa-infra-controls/corpus/selection-rule.md": "c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c",
+    "tests/test_har_corpus_inventory.py": "d6a989dde06fc2ff0eb99cd4a894ef375e4ed1f3209baa3e8782d0409d644428"
+  },
+  "pending": [
+    "T006 lineage and partition assignment (owner freeze)",
+    "Stable pr-profile result recorded in the pull request"
+  ],
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T005"
+}
