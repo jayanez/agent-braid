@@ -7,14 +7,13 @@ forced true, each ``if`` condition negated) and requires some case to notice.
 """
 from __future__ import annotations
 
-import ast
 from pathlib import Path
 import sys
-import types
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_harness_task_schemas as S  # noqa: E402  (fixtures only)
+from test_harness_task_corpus import mutants  # noqa: E402  (the shared guard mutator)
 
 from agent_braid import harness_trials as trials  # noqa: E402
 
@@ -238,47 +237,6 @@ class TrialTests(unittest.TestCase):
         for label, expected, call in cases():
             with self.subTest(label):
                 self.assertIsNone(run_case(trials, expected, call))
-
-
-def mutants(original):
-    """(label, module) per guard: each ``_require`` condition forced true, each ``if`` test and
-    comprehension filter negated."""
-    source = Path(original.__file__).read_text()
-    tree = ast.parse(source)
-    sites = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_require":
-            sites.append(("require", node.lineno, node.col_offset))
-        elif isinstance(node, (ast.If, ast.IfExp)):
-            sites.append(("if", node.lineno, node.col_offset))
-        elif isinstance(node, ast.comprehension):
-            sites.extend(("filter", f.lineno, f.col_offset) for f in node.ifs)
-    for kind, line, column in sites:
-        mutant_tree = ast.parse(source)
-        for node in ast.walk(mutant_tree):
-            if kind == "filter" and isinstance(node, ast.comprehension):
-                hits = [i for i, f in enumerate(node.ifs) if (f.lineno, f.col_offset) == (line, column)]
-                if hits:
-                    node.ifs[hits[0]] = ast.copy_location(ast.UnaryOp(ast.Not(), node.ifs[hits[0]]), node.ifs[hits[0]])
-                    break
-            if getattr(node, "lineno", None) == line and getattr(node, "col_offset", None) == column:
-                if kind == "require" and isinstance(node, ast.Call):
-                    node.args[0] = ast.copy_location(ast.Constant(True), node.args[0])
-                    break
-                if kind == "if" and isinstance(node, (ast.If, ast.IfExp)):
-                    node.test = ast.copy_location(ast.UnaryOp(ast.Not(), node.test), node.test)
-                    break
-        ast.fix_missing_locations(mutant_tree)
-        name = original.__name__ + "_mutant"
-        module = types.ModuleType(name)
-        module.__file__ = original.__file__
-        module.__package__ = original.__package__
-        sys.modules[name] = module  # dataclasses look their module up by name
-        try:
-            exec(compile(mutant_tree, original.__file__, "exec"), module.__dict__)
-        finally:
-            del sys.modules[name]
-        yield f"{kind} at line {line}", module
 
 
 GUARD_SITES = 29  # pinned: a new or removed guard must change this on purpose
