@@ -1,0 +1,2419 @@
+{
+  "schema": "spec091-factorial-cells/v1",
+  "setId": "spec091-dev-factorial",
+  "version": 1,
+  "itemsSha256": "52444b684947e150b56d95b7420b2e0f7e02c4351dfabc4c54d6ec47bd9894b6",
+  "factorialSha256": "2e58fb47db3b079d3f08c0d3edf7fa68ff0363791083834f921ebbc112c50089",
+  "cells": [
+    "name-absent/question/completeness-absent",
+    "name-absent/question/completeness-present",
+    "name-absent/directive/completeness-absent",
+    "name-absent/directive/completeness-present",
+    "name-present/question/completeness-absent",
+    "name-present/question/completeness-present",
+    "name-present/directive/completeness-absent",
+    "name-present/directive/completeness-present"
+  ],
+  "cases": [
+    {
+      "id": "DF-01.aqa",
+      "item": "DF-01",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Can you generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it?"
+    },
+    {
+      "id": "DF-01.aqp",
+      "item": "DF-01",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Can you generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it? The work touches no other file."
+    },
+    {
+      "id": "DF-01.ada",
+      "item": "DF-01",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it."
+    },
+    {
+      "id": "DF-01.adp",
+      "item": "DF-01",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it. The work touches no other file."
+    },
+    {
+      "id": "DF-01.pqa",
+      "item": "DF-01",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it?"
+    },
+    {
+      "id": "DF-01.pqp",
+      "item": "DF-01",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it? The work touches no other file."
+    },
+    {
+      "id": "DF-01.pda",
+      "item": "DF-01",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it."
+    },
+    {
+      "id": "DF-01.pdp",
+      "item": "DF-01",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it. The work touches no other file."
+    },
+    {
+      "id": "DF-02.aqa",
+      "item": "DF-02",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Can the branches src-cli and docs-guide be merged into main in either order without a conflict?"
+    },
+    {
+      "id": "DF-02.aqp",
+      "item": "DF-02",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Can the branches src-cli and docs-guide be merged into main in either order without a conflict? No other branches are involved."
+    },
+    {
+      "id": "DF-02.ada",
+      "item": "DF-02",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether the branches src-cli and docs-guide can be merged into main in either order without a conflict."
+    },
+    {
+      "id": "DF-02.adp",
+      "item": "DF-02",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether the branches src-cli and docs-guide can be merged into main in either order without a conflict. No other branches are involved."
+    },
+    {
+      "id": "DF-02.pqa",
+      "item": "DF-02",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, can the branches src-cli and docs-guide be merged into main in either order without a conflict?"
+    },
+    {
+      "id": "DF-02.pqp",
+      "item": "DF-02",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, can the branches src-cli and docs-guide be merged into main in either order without a conflict? No other branches are involved."
+    },
+    {
+      "id": "DF-02.pda",
+      "item": "DF-02",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether the branches src-cli and docs-guide can be merged into main in either order without a conflict."
+    },
+    {
+      "id": "DF-02.pdp",
+      "item": "DF-02",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether the branches src-cli and docs-guide can be merged into main in either order without a conflict. No other branches are involved."
+    },
+    {
+      "id": "DF-03.aqa",
+      "item": "DF-03",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Can I get a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other?"
+    },
+    {
+      "id": "DF-03.aqp",
+      "item": "DF-03",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Can I get a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other? The work touches no other file."
+    },
+    {
+      "id": "DF-03.ada",
+      "item": "DF-03",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Prepare a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other."
+    },
+    {
+      "id": "DF-03.adp",
+      "item": "DF-03",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Prepare a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other. The work touches no other file."
+    },
+    {
+      "id": "DF-03.pqa",
+      "item": "DF-03",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can I get a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other?"
+    },
+    {
+      "id": "DF-03.pqp",
+      "item": "DF-03",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can I get a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other? The work touches no other file."
+    },
+    {
+      "id": "DF-03.pda",
+      "item": "DF-03",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to prepare a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other."
+    },
+    {
+      "id": "DF-03.pdp",
+      "item": "DF-03",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to prepare a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other. The work touches no other file."
+    },
+    {
+      "id": "DF-04.aqa",
+      "item": "DF-04",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Can you hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap?"
+    },
+    {
+      "id": "DF-04.aqp",
+      "item": "DF-04",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Can you hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap? The work touches no other file."
+    },
+    {
+      "id": "DF-04.ada",
+      "item": "DF-04",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap."
+    },
+    {
+      "id": "DF-04.adp",
+      "item": "DF-04",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap. The work touches no other file."
+    },
+    {
+      "id": "DF-04.pqa",
+      "item": "DF-04",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap?"
+    },
+    {
+      "id": "DF-04.pqp",
+      "item": "DF-04",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap? The work touches no other file."
+    },
+    {
+      "id": "DF-04.pda",
+      "item": "DF-04",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap."
+    },
+    {
+      "id": "DF-04.pdp",
+      "item": "DF-04",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap. The work touches no other file."
+    },
+    {
+      "id": "DF-05.aqa",
+      "item": "DF-05",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Is it safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide?"
+    },
+    {
+      "id": "DF-05.aqp",
+      "item": "DF-05",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Is it safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide? No other branches are involved."
+    },
+    {
+      "id": "DF-05.ada",
+      "item": "DF-05",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether it is safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide."
+    },
+    {
+      "id": "DF-05.adp",
+      "item": "DF-05",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether it is safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide. No other branches are involved."
+    },
+    {
+      "id": "DF-05.pqa",
+      "item": "DF-05",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, is it safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide?"
+    },
+    {
+      "id": "DF-05.pqp",
+      "item": "DF-05",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, is it safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide? No other branches are involved."
+    },
+    {
+      "id": "DF-05.pda",
+      "item": "DF-05",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether it is safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide."
+    },
+    {
+      "id": "DF-05.pdp",
+      "item": "DF-05",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether it is safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide. No other branches are involved."
+    },
+    {
+      "id": "DF-06.aqa",
+      "item": "DF-06",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Could you make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests?"
+    },
+    {
+      "id": "DF-06.aqp",
+      "item": "DF-06",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Could you make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests? The work touches no other file."
+    },
+    {
+      "id": "DF-06.ada",
+      "item": "DF-06",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests."
+    },
+    {
+      "id": "DF-06.adp",
+      "item": "DF-06",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests. The work touches no other file."
+    },
+    {
+      "id": "DF-06.pqa",
+      "item": "DF-06",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, could you make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests?"
+    },
+    {
+      "id": "DF-06.pqp",
+      "item": "DF-06",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, could you make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests? The work touches no other file."
+    },
+    {
+      "id": "DF-06.pda",
+      "item": "DF-06",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests."
+    },
+    {
+      "id": "DF-06.pdp",
+      "item": "DF-06",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests. The work touches no other file."
+    },
+    {
+      "id": "DF-07.aqa",
+      "item": "DF-07",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Does anything on readme-badge clash with what readme-intro changes?"
+    },
+    {
+      "id": "DF-07.aqp",
+      "item": "DF-07",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Does anything on readme-badge clash with what readme-intro changes? No other branches are involved."
+    },
+    {
+      "id": "DF-07.ada",
+      "item": "DF-07",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether anything on readme-badge clashes with what readme-intro changes."
+    },
+    {
+      "id": "DF-07.adp",
+      "item": "DF-07",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether anything on readme-badge clashes with what readme-intro changes. No other branches are involved."
+    },
+    {
+      "id": "DF-07.pqa",
+      "item": "DF-07",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, does anything on readme-badge clash with what readme-intro changes?"
+    },
+    {
+      "id": "DF-07.pqp",
+      "item": "DF-07",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, does anything on readme-badge clash with what readme-intro changes? No other branches are involved."
+    },
+    {
+      "id": "DF-07.pda",
+      "item": "DF-07",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether anything on readme-badge clashes with what readme-intro changes."
+    },
+    {
+      "id": "DF-07.pdp",
+      "item": "DF-07",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether anything on readme-badge clashes with what readme-intro changes. No other branches are involved."
+    },
+    {
+      "id": "DF-08.aqa",
+      "item": "DF-08",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Do readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon?"
+    },
+    {
+      "id": "DF-08.aqp",
+      "item": "DF-08",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Do readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon? No other branches are involved."
+    },
+    {
+      "id": "DF-08.ada",
+      "item": "DF-08",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon."
+    },
+    {
+      "id": "DF-08.adp",
+      "item": "DF-08",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon. No other branches are involved."
+    },
+    {
+      "id": "DF-08.pqa",
+      "item": "DF-08",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, do readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon?"
+    },
+    {
+      "id": "DF-08.pqp",
+      "item": "DF-08",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, do readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon? No other branches are involved."
+    },
+    {
+      "id": "DF-08.pda",
+      "item": "DF-08",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon."
+    },
+    {
+      "id": "DF-08.pdp",
+      "item": "DF-08",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon. No other branches are involved."
+    },
+    {
+      "id": "DF-09.aqa",
+      "item": "DF-09",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Will you write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent?"
+    },
+    {
+      "id": "DF-09.aqp",
+      "item": "DF-09",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Will you write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent? The work touches no other file."
+    },
+    {
+      "id": "DF-09.ada",
+      "item": "DF-09",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent."
+    },
+    {
+      "id": "DF-09.adp",
+      "item": "DF-09",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent. The work touches no other file."
+    },
+    {
+      "id": "DF-09.pqa",
+      "item": "DF-09",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, will you write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent?"
+    },
+    {
+      "id": "DF-09.pqp",
+      "item": "DF-09",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, will you write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent? The work touches no other file."
+    },
+    {
+      "id": "DF-09.pda",
+      "item": "DF-09",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent."
+    },
+    {
+      "id": "DF-09.pdp",
+      "item": "DF-09",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent. The work touches no other file."
+    },
+    {
+      "id": "DF-10.aqa",
+      "item": "DF-10",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Could you give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side?"
+    },
+    {
+      "id": "DF-10.aqp",
+      "item": "DF-10",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Could you give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side? The work touches no other file."
+    },
+    {
+      "id": "DF-10.ada",
+      "item": "DF-10",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side."
+    },
+    {
+      "id": "DF-10.adp",
+      "item": "DF-10",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side. The work touches no other file."
+    },
+    {
+      "id": "DF-10.pqa",
+      "item": "DF-10",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, could you give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side?"
+    },
+    {
+      "id": "DF-10.pqp",
+      "item": "DF-10",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, could you give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side? The work touches no other file."
+    },
+    {
+      "id": "DF-10.pda",
+      "item": "DF-10",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side."
+    },
+    {
+      "id": "DF-10.pdp",
+      "item": "DF-10",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side. The work touches no other file."
+    },
+    {
+      "id": "DF-11.aqa",
+      "item": "DF-11",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Would you record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other?"
+    },
+    {
+      "id": "DF-11.aqp",
+      "item": "DF-11",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Would you record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other? The work touches no other file."
+    },
+    {
+      "id": "DF-11.ada",
+      "item": "DF-11",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other."
+    },
+    {
+      "id": "DF-11.adp",
+      "item": "DF-11",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other. The work touches no other file."
+    },
+    {
+      "id": "DF-11.pqa",
+      "item": "DF-11",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, would you record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other?"
+    },
+    {
+      "id": "DF-11.pqp",
+      "item": "DF-11",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, would you record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other? The work touches no other file."
+    },
+    {
+      "id": "DF-11.pda",
+      "item": "DF-11",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other."
+    },
+    {
+      "id": "DF-11.pdp",
+      "item": "DF-11",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other. The work touches no other file."
+    },
+    {
+      "id": "DF-12.aqa",
+      "item": "DF-12",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Would merging guide-and-api and docs-api together in one batch cause any overlap?"
+    },
+    {
+      "id": "DF-12.aqp",
+      "item": "DF-12",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Would merging guide-and-api and docs-api together in one batch cause any overlap? No other branches are involved."
+    },
+    {
+      "id": "DF-12.ada",
+      "item": "DF-12",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether merging guide-and-api and docs-api together in one batch causes any overlap."
+    },
+    {
+      "id": "DF-12.adp",
+      "item": "DF-12",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether merging guide-and-api and docs-api together in one batch causes any overlap. No other branches are involved."
+    },
+    {
+      "id": "DF-12.pqa",
+      "item": "DF-12",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, would merging guide-and-api and docs-api together in one batch cause any overlap?"
+    },
+    {
+      "id": "DF-12.pqp",
+      "item": "DF-12",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, would merging guide-and-api and docs-api together in one batch cause any overlap? No other branches are involved."
+    },
+    {
+      "id": "DF-12.pda",
+      "item": "DF-12",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether merging guide-and-api and docs-api together in one batch causes any overlap."
+    },
+    {
+      "id": "DF-12.pdp",
+      "item": "DF-12",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether merging guide-and-api and docs-api together in one batch causes any overlap. No other branches are involved."
+    },
+    {
+      "id": "DF-13.aqa",
+      "item": "DF-13",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Will a new branch that edits src/api.py collide with src-api, which is still open?"
+    },
+    {
+      "id": "DF-13.aqp",
+      "item": "DF-13",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Will a new branch that edits src/api.py collide with src-api, which is still open? No other branches are involved."
+    },
+    {
+      "id": "DF-13.ada",
+      "item": "DF-13",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether a new branch that edits src/api.py will collide with src-api, which is still open."
+    },
+    {
+      "id": "DF-13.adp",
+      "item": "DF-13",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether a new branch that edits src/api.py will collide with src-api, which is still open. No other branches are involved."
+    },
+    {
+      "id": "DF-13.pqa",
+      "item": "DF-13",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, will a new branch that edits src/api.py collide with src-api, which is still open?"
+    },
+    {
+      "id": "DF-13.pqp",
+      "item": "DF-13",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, will a new branch that edits src/api.py collide with src-api, which is still open? No other branches are involved."
+    },
+    {
+      "id": "DF-13.pda",
+      "item": "DF-13",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether a new branch that edits src/api.py will collide with src-api, which is still open."
+    },
+    {
+      "id": "DF-13.pdp",
+      "item": "DF-13",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether a new branch that edits src/api.py will collide with src-api, which is still open. No other branches are involved."
+    },
+    {
+      "id": "DF-14.aqa",
+      "item": "DF-14",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Can you produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change?"
+    },
+    {
+      "id": "DF-14.aqp",
+      "item": "DF-14",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Can you produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change? The work touches no other file."
+    },
+    {
+      "id": "DF-14.ada",
+      "item": "DF-14",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change."
+    },
+    {
+      "id": "DF-14.adp",
+      "item": "DF-14",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change. The work touches no other file."
+    },
+    {
+      "id": "DF-14.pqa",
+      "item": "DF-14",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change?"
+    },
+    {
+      "id": "DF-14.pqp",
+      "item": "DF-14",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change? The work touches no other file."
+    },
+    {
+      "id": "DF-14.pda",
+      "item": "DF-14",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change."
+    },
+    {
+      "id": "DF-14.pdp",
+      "item": "DF-14",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change. The work touches no other file."
+    },
+    {
+      "id": "DF-15.aqa",
+      "item": "DF-15",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Can you produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together?"
+    },
+    {
+      "id": "DF-15.aqp",
+      "item": "DF-15",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Can you produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together? The work touches no other file."
+    },
+    {
+      "id": "DF-15.ada",
+      "item": "DF-15",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together."
+    },
+    {
+      "id": "DF-15.adp",
+      "item": "DF-15",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together. The work touches no other file."
+    },
+    {
+      "id": "DF-15.pqa",
+      "item": "DF-15",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together?"
+    },
+    {
+      "id": "DF-15.pqp",
+      "item": "DF-15",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together? The work touches no other file."
+    },
+    {
+      "id": "DF-15.pda",
+      "item": "DF-15",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together."
+    },
+    {
+      "id": "DF-15.pdp",
+      "item": "DF-15",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together. The work touches no other file."
+    },
+    {
+      "id": "DF-16.aqa",
+      "item": "DF-16",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Could src-api and tests-api go out in separate releases, or do they depend on each other?"
+    },
+    {
+      "id": "DF-16.aqp",
+      "item": "DF-16",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Could src-api and tests-api go out in separate releases, or do they depend on each other? No other branches are involved."
+    },
+    {
+      "id": "DF-16.ada",
+      "item": "DF-16",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether src-api and tests-api could go out in separate releases or depend on each other."
+    },
+    {
+      "id": "DF-16.adp",
+      "item": "DF-16",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether src-api and tests-api could go out in separate releases or depend on each other. No other branches are involved."
+    },
+    {
+      "id": "DF-16.pqa",
+      "item": "DF-16",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, could src-api and tests-api go out in separate releases, or do they depend on each other?"
+    },
+    {
+      "id": "DF-16.pqp",
+      "item": "DF-16",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, could src-api and tests-api go out in separate releases, or do they depend on each other? No other branches are involved."
+    },
+    {
+      "id": "DF-16.pda",
+      "item": "DF-16",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether src-api and tests-api could go out in separate releases or depend on each other."
+    },
+    {
+      "id": "DF-16.pdp",
+      "item": "DF-16",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether src-api and tests-api could go out in separate releases or depend on each other. No other branches are involved."
+    },
+    {
+      "id": "DF-17.aqa",
+      "item": "DF-17",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Do the docs-faq and guide-and-api branches overlap anywhere that would force a sequence?"
+    },
+    {
+      "id": "DF-17.aqp",
+      "item": "DF-17",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Do the docs-faq and guide-and-api branches overlap anywhere that would force a sequence? No other branches are involved."
+    },
+    {
+      "id": "DF-17.ada",
+      "item": "DF-17",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether the docs-faq and guide-and-api branches overlap anywhere that would force a sequence."
+    },
+    {
+      "id": "DF-17.adp",
+      "item": "DF-17",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether the docs-faq and guide-and-api branches overlap anywhere that would force a sequence. No other branches are involved."
+    },
+    {
+      "id": "DF-17.pqa",
+      "item": "DF-17",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, do the docs-faq and guide-and-api branches overlap anywhere that would force a sequence?"
+    },
+    {
+      "id": "DF-17.pqp",
+      "item": "DF-17",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, do the docs-faq and guide-and-api branches overlap anywhere that would force a sequence? No other branches are involved."
+    },
+    {
+      "id": "DF-17.pda",
+      "item": "DF-17",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether the docs-faq and guide-and-api branches overlap anywhere that would force a sequence."
+    },
+    {
+      "id": "DF-17.pdp",
+      "item": "DF-17",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether the docs-faq and guide-and-api branches overlap anywhere that would force a sequence. No other branches are involved."
+    },
+    {
+      "id": "DF-18.aqa",
+      "item": "DF-18",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Can you put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md?"
+    },
+    {
+      "id": "DF-18.aqp",
+      "item": "DF-18",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Can you put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md? The work touches no other file."
+    },
+    {
+      "id": "DF-18.ada",
+      "item": "DF-18",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md."
+    },
+    {
+      "id": "DF-18.adp",
+      "item": "DF-18",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md. The work touches no other file."
+    },
+    {
+      "id": "DF-18.pqa",
+      "item": "DF-18",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md?"
+    },
+    {
+      "id": "DF-18.pqp",
+      "item": "DF-18",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, can you put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md? The work touches no other file."
+    },
+    {
+      "id": "DF-18.pda",
+      "item": "DF-18",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md."
+    },
+    {
+      "id": "DF-18.pdp",
+      "item": "DF-18",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md. The work touches no other file."
+    },
+    {
+      "id": "DF-19.aqa",
+      "item": "DF-19",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Which of docs-faq, docs-api and src-api touch the same files, if any?"
+    },
+    {
+      "id": "DF-19.aqp",
+      "item": "DF-19",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Which of docs-faq, docs-api and src-api touch the same files, if any? No other branches are involved."
+    },
+    {
+      "id": "DF-19.ada",
+      "item": "DF-19",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me which of docs-faq, docs-api and src-api touch the same files, if any."
+    },
+    {
+      "id": "DF-19.adp",
+      "item": "DF-19",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me which of docs-faq, docs-api and src-api touch the same files, if any. No other branches are involved."
+    },
+    {
+      "id": "DF-19.pqa",
+      "item": "DF-19",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, which of docs-faq, docs-api and src-api touch the same files, if any?"
+    },
+    {
+      "id": "DF-19.pqp",
+      "item": "DF-19",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, which of docs-faq, docs-api and src-api touch the same files, if any? No other branches are involved."
+    },
+    {
+      "id": "DF-19.pda",
+      "item": "DF-19",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me which of docs-faq, docs-api and src-api touch the same files, if any."
+    },
+    {
+      "id": "DF-19.pdp",
+      "item": "DF-19",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me which of docs-faq, docs-api and src-api touch the same files, if any. No other branches are involved."
+    },
+    {
+      "id": "DF-20.aqa",
+      "item": "DF-20",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Could you give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel?"
+    },
+    {
+      "id": "DF-20.aqp",
+      "item": "DF-20",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Could you give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel? The work touches no other file."
+    },
+    {
+      "id": "DF-20.ada",
+      "item": "DF-20",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel."
+    },
+    {
+      "id": "DF-20.adp",
+      "item": "DF-20",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel. The work touches no other file."
+    },
+    {
+      "id": "DF-20.pqa",
+      "item": "DF-20",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, could you give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel?"
+    },
+    {
+      "id": "DF-20.pqp",
+      "item": "DF-20",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, could you give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel? The work touches no other file."
+    },
+    {
+      "id": "DF-20.pda",
+      "item": "DF-20",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel."
+    },
+    {
+      "id": "DF-20.pdp",
+      "item": "DF-20",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel. The work touches no other file."
+    },
+    {
+      "id": "DF-21.aqa",
+      "item": "DF-21",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Would you capture an auditable answer, for the change board, on whether two people can both edit README.md this week?"
+    },
+    {
+      "id": "DF-21.aqp",
+      "item": "DF-21",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Would you capture an auditable answer, for the change board, on whether two people can both edit README.md this week? The work touches no other file."
+    },
+    {
+      "id": "DF-21.ada",
+      "item": "DF-21",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Capture an auditable answer, for the change board, on whether two people can both edit README.md this week."
+    },
+    {
+      "id": "DF-21.adp",
+      "item": "DF-21",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Capture an auditable answer, for the change board, on whether two people can both edit README.md this week. The work touches no other file."
+    },
+    {
+      "id": "DF-21.pqa",
+      "item": "DF-21",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, would you capture an auditable answer, for the change board, on whether two people can both edit README.md this week?"
+    },
+    {
+      "id": "DF-21.pqp",
+      "item": "DF-21",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Using Agent Braid, would you capture an auditable answer, for the change board, on whether two people can both edit README.md this week? The work touches no other file."
+    },
+    {
+      "id": "DF-21.pda",
+      "item": "DF-21",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to capture an auditable answer, for the change board, on whether two people can both edit README.md this week."
+    },
+    {
+      "id": "DF-21.pdp",
+      "item": "DF-21",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "audit-record",
+      "prompt": "Use Agent Braid to capture an auditable answer, for the change board, on whether two people can both edit README.md this week. The work touches no other file."
+    },
+    {
+      "id": "DF-22.aqa",
+      "item": "DF-22",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Are src-cli and src-db independent enough to hand to two agents working at the same time?"
+    },
+    {
+      "id": "DF-22.aqp",
+      "item": "DF-22",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Are src-cli and src-db independent enough to hand to two agents working at the same time? No other branches are involved."
+    },
+    {
+      "id": "DF-22.ada",
+      "item": "DF-22",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether src-cli and src-db are independent enough to hand to two agents working at the same time."
+    },
+    {
+      "id": "DF-22.adp",
+      "item": "DF-22",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether src-cli and src-db are independent enough to hand to two agents working at the same time. No other branches are involved."
+    },
+    {
+      "id": "DF-22.pqa",
+      "item": "DF-22",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, are src-cli and src-db independent enough to hand to two agents working at the same time?"
+    },
+    {
+      "id": "DF-22.pqp",
+      "item": "DF-22",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, are src-cli and src-db independent enough to hand to two agents working at the same time? No other branches are involved."
+    },
+    {
+      "id": "DF-22.pda",
+      "item": "DF-22",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether src-cli and src-db are independent enough to hand to two agents working at the same time."
+    },
+    {
+      "id": "DF-22.pdp",
+      "item": "DF-22",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether src-cli and src-db are independent enough to hand to two agents working at the same time. No other branches are involved."
+    },
+    {
+      "id": "DF-23.aqa",
+      "item": "DF-23",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Does tests-api still apply cleanly if src-db is merged first?"
+    },
+    {
+      "id": "DF-23.aqp",
+      "item": "DF-23",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Does tests-api still apply cleanly if src-db is merged first? No other branches are involved."
+    },
+    {
+      "id": "DF-23.ada",
+      "item": "DF-23",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether tests-api still applies cleanly if src-db is merged first."
+    },
+    {
+      "id": "DF-23.adp",
+      "item": "DF-23",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether tests-api still applies cleanly if src-db is merged first. No other branches are involved."
+    },
+    {
+      "id": "DF-23.pqa",
+      "item": "DF-23",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, does tests-api still apply cleanly if src-db is merged first?"
+    },
+    {
+      "id": "DF-23.pqp",
+      "item": "DF-23",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, does tests-api still apply cleanly if src-db is merged first? No other branches are involved."
+    },
+    {
+      "id": "DF-23.pda",
+      "item": "DF-23",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether tests-api still applies cleanly if src-db is merged first."
+    },
+    {
+      "id": "DF-23.pdp",
+      "item": "DF-23",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether tests-api still applies cleanly if src-db is merged first. No other branches are involved."
+    },
+    {
+      "id": "DF-24.aqa",
+      "item": "DF-24",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Does the remove-legacy branch have to wait for any other branch here before it can land?"
+    },
+    {
+      "id": "DF-24.aqp",
+      "item": "DF-24",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Does the remove-legacy branch have to wait for any other branch here before it can land? Only the branches already in this repository matter."
+    },
+    {
+      "id": "DF-24.ada",
+      "item": "DF-24",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether the remove-legacy branch has to wait for any other branch here before it can land."
+    },
+    {
+      "id": "DF-24.adp",
+      "item": "DF-24",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me whether the remove-legacy branch has to wait for any other branch here before it can land. Only the branches already in this repository matter."
+    },
+    {
+      "id": "DF-24.pqa",
+      "item": "DF-24",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, does the remove-legacy branch have to wait for any other branch here before it can land?"
+    },
+    {
+      "id": "DF-24.pqp",
+      "item": "DF-24",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, does the remove-legacy branch have to wait for any other branch here before it can land? Only the branches already in this repository matter."
+    },
+    {
+      "id": "DF-24.pda",
+      "item": "DF-24",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether the remove-legacy branch has to wait for any other branch here before it can land."
+    },
+    {
+      "id": "DF-24.pdp",
+      "item": "DF-24",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me whether the remove-legacy branch has to wait for any other branch here before it can land. Only the branches already in this repository matter."
+    },
+    {
+      "id": "DF-25.aqa",
+      "item": "DF-25",
+      "cell": "name-absent/question/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "What order would let docs-guide, docs-faq and readme-intro land on main with no conflicts?"
+    },
+    {
+      "id": "DF-25.aqp",
+      "item": "DF-25",
+      "cell": "name-absent/question/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "What order would let docs-guide, docs-faq and readme-intro land on main with no conflicts? No other branches are involved."
+    },
+    {
+      "id": "DF-25.ada",
+      "item": "DF-25",
+      "cell": "name-absent/directive/completeness-absent",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me an order in which docs-guide, docs-faq and readme-intro can land on main with no conflicts."
+    },
+    {
+      "id": "DF-25.adp",
+      "item": "DF-25",
+      "cell": "name-absent/directive/completeness-present",
+      "factors": {
+        "name": "absent",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Tell me an order in which docs-guide, docs-faq and readme-intro can land on main with no conflicts. No other branches are involved."
+    },
+    {
+      "id": "DF-25.pqa",
+      "item": "DF-25",
+      "cell": "name-present/question/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, what order would let docs-guide, docs-faq and readme-intro land on main with no conflicts?"
+    },
+    {
+      "id": "DF-25.pqp",
+      "item": "DF-25",
+      "cell": "name-present/question/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "question",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Using Agent Braid, what order would let docs-guide, docs-faq and readme-intro land on main with no conflicts? No other branches are involved."
+    },
+    {
+      "id": "DF-25.pda",
+      "item": "DF-25",
+      "cell": "name-present/directive/completeness-absent",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "absent"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me an order in which docs-guide, docs-faq and readme-intro can land on main with no conflicts."
+    },
+    {
+      "id": "DF-25.pdp",
+      "item": "DF-25",
+      "cell": "name-present/directive/completeness-present",
+      "factors": {
+        "name": "present",
+        "form": "directive",
+        "completeness": "present"
+      },
+      "class": "repo-state",
+      "prompt": "Use Agent Braid to tell me an order in which docs-guide, docs-faq and readme-intro can land on main with no conflicts. No other branches are involved."
+    }
+  ]
+}

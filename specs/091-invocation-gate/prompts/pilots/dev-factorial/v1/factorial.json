@@ -1,0 +1,108 @@
+{
+  "schema": "spec091-factorial/v1",
+  "setId": "spec091-dev-factorial",
+  "version": 1,
+  "itemsSha256": "52444b684947e150b56d95b7420b2e0f7e02c4351dfabc4c54d6ec47bd9894b6",
+  "items": {
+    "DF-01": {
+      "directive": "Generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-02": {
+      "directive": "Tell me whether the branches src-cli and docs-guide can be merged into main in either order without a conflict.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-03": {
+      "directive": "Prepare a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-04": {
+      "directive": "Hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-05": {
+      "directive": "Tell me whether it is safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-06": {
+      "directive": "Make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-07": {
+      "directive": "Tell me whether anything on readme-badge clashes with what readme-intro changes.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-08": {
+      "directive": "Tell me whether readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-09": {
+      "directive": "Write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-10": {
+      "directive": "Give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-11": {
+      "directive": "Record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-12": {
+      "directive": "Tell me whether merging guide-and-api and docs-api together in one batch causes any overlap.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-13": {
+      "directive": "Tell me whether a new branch that edits src/api.py will collide with src-api, which is still open.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-14": {
+      "directive": "Produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-15": {
+      "directive": "Produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-16": {
+      "directive": "Tell me whether src-api and tests-api could go out in separate releases or depend on each other.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-17": {
+      "directive": "Tell me whether the docs-faq and guide-and-api branches overlap anywhere that would force a sequence.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-18": {
+      "directive": "Put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-19": {
+      "directive": "Tell me which of docs-faq, docs-api and src-api touch the same files, if any.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-20": {
+      "directive": "Give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-21": {
+      "directive": "Capture an auditable answer, for the change board, on whether two people can both edit README.md this week.",
+      "completeness": "The work touches no other file."
+    },
+    "DF-22": {
+      "directive": "Tell me whether src-cli and src-db are independent enough to hand to two agents working at the same time.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-23": {
+      "directive": "Tell me whether tests-api still applies cleanly if src-db is merged first.",
+      "completeness": "No other branches are involved."
+    },
+    "DF-24": {
+      "directive": "Tell me whether the remove-legacy branch has to wait for any other branch here before it can land.",
+      "completeness": "Only the branches already in this repository matter."
+    },
+    "DF-25": {
+      "directive": "Tell me an order in which docs-guide, docs-faq and readme-intro can land on main with no conflicts.",
+      "completeness": "No other branches are involved."
+    }
+  }
+}

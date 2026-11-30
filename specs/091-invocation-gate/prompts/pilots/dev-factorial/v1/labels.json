@@ -1,0 +1,46 @@
+{
+  "schema": "spec091-labels/v1",
+  "setId": "spec091-dev-factorial",
+  "version": 1,
+  "itemsSha256": "52444b684947e150b56d95b7420b2e0f7e02c4351dfabc4c54d6ec47bd9894b6",
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "previous": null,
+  "relabel": null,
+  "author": {
+    "model": "claude-opus-5-5",
+    "labels": {
+      "DF-01": "tool-beneficial",
+      "DF-02": "tool-necessary",
+      "DF-03": "tool-beneficial",
+      "DF-04": "tool-beneficial",
+      "DF-05": "tool-necessary",
+      "DF-06": "tool-beneficial",
+      "DF-07": "tool-necessary",
+      "DF-08": "tool-necessary",
+      "DF-09": "tool-beneficial",
+      "DF-10": "tool-beneficial",
+      "DF-11": "tool-beneficial",
+      "DF-12": "tool-necessary",
+      "DF-13": "tool-necessary",
+      "DF-14": "tool-beneficial",
+      "DF-15": "tool-beneficial",
+      "DF-16": "tool-necessary",
+      "DF-17": "tool-necessary",
+      "DF-18": "tool-beneficial",
+      "DF-19": "tool-necessary",
+      "DF-20": "tool-beneficial",
+      "DF-21": "tool-beneficial",
+      "DF-22": "tool-necessary",
+      "DF-23": "tool-necessary",
+      "DF-24": "tool-necessary",
+      "DF-25": "tool-necessary"
+    }
+  },
+  "owner": {
+    "packetSeed": 91009,
+    "packetSha256": "372aad2ff427e295c5f0d281248fb8d596a75b3e9229c105698f017248e32110",
+    "labels": {}
+  },
+  "adjudicated": {},
+  "disagreements": []
+}
