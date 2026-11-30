@@ -301,6 +301,16 @@ def check_parallel(config: dict) -> None:
                           f'{OD6_ADOPTED_PARALLEL}', 'parallel-not-adopted')
 
 
+def check_skill_target(config: dict) -> None:
+    """SPEC-091 OD-14: a skill-description or server-instruction target is split and capped by `lightning_resources`,
+    but these runs read the configured target file as the skill and optimize its body, so they refuse other kinds."""
+    target = config.get('target') if isinstance(config, dict) else None
+    kind = target.get('kind', 'skill') if isinstance(target, dict) else 'skill'
+    if kind != 'skill':
+        raise RunnerError(f'Target kind {kind} has no optimization run yet; only skill targets run here',
+                          'target-kind-unsupported')
+
+
 def checkout_root() -> Path:
     """The laboratory needs an Agent Braid checkout (prompt sets, FREEZE, scoring rules, driver)."""
     root = Path(__file__).resolve().parents[1]
@@ -1508,6 +1518,7 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
     if gate is None and prompt_set in GOVERNED and not fake_hosts:
         raise RunnerError(f'A real {prompt_set} run needs its {GOVERNED[prompt_set]} frozen protocol and owner yes '
                           'record', 'owner-yes-missing')
+    check_skill_target(config)  # a configuration check only: it reads no prompt set and writes nothing
     if prompt_set == 'held-out':
         check_protocol_freeze(root)  # SPEC-072 REQ-001: before anything else
     elif prompt_set in HELDOUT:  # SPEC-078 REQ-007 (and Amendment 1 for v3): before anything else
