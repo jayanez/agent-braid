@@ -24,6 +24,13 @@ MANIFEST_SCHEMA = "harness-corpus-manifest.schema.json"
 QA_SCHEMA = "harness-task-qa.schema.json"
 MIN_PRIVATE_LINE = 40  # REQ-005: shorter private lines are not scanned
 _TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+# Keywords ``check`` understands; any other keyword in a schema refuses instead of being ignored.
+KEYWORDS = frozenset({
+    "$schema", "$id", "$defs", "$ref", "title", "description", "type", "const", "enum", "required", "properties",
+    "additionalProperties", "items", "minItems", "maxItems", "uniqueItems", "contains", "minContains",
+    "maxContains", "minLength", "maxLength", "pattern", "minimum", "maximum", "allOf", "oneOf", "not", "if",
+    "then", "else"})
+TIMESTAMP = r"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
 
 
 class CorpusError(ValueError):
@@ -83,6 +90,8 @@ def _pattern(pattern: str, value: str) -> bool:
 
 def check(value: Any, schema: Mapping, root: Mapping, pointer: str = "") -> None:
     """Interpreter for the keyword subset the SPEC-082 schemas use, not for arbitrary schemas."""
+    _require(schema.keys() <= KEYWORDS and schema.get("additionalProperties", False) is False,
+             "schema-unsupported", pointer)
     if "$ref" in schema:
         ref = schema["$ref"]
         _require(ref.startswith("#/$defs/") and ref.count("/") == 2, "schema-ref", pointer)
@@ -210,10 +219,12 @@ def validate_manifest(manifest: Any, records: Mapping[str, bytes] | None = None,
                       sources: Mapping[str, bytes] | None = None) -> None:
     """Refuse a public manifest that breaks the schema, REQ-004 lineage rules or SPEC-049 D1.
 
-    ``records`` maps each task's recordPath to its bytes; ``first_outcome_at`` is the
-    earliest QA or trial outcome time (UTC, the schema's timestamp form) or None when no
-    outcome exists; ``previous`` is the last manifest before this one; ``sources`` is
-    passed to ``validate_task`` for each record.
+    ``records`` maps each task's recordPath to its bytes. Without records (an assignment
+    made before tasks are built, T006) the SPEC-049 labels are the manifest's own claims;
+    with them, every label must be held by a synthetic record of that lineage.
+    ``first_outcome_at`` is the earliest QA or trial outcome time (UTC, the schema's
+    timestamp form) or None when no outcome exists; ``previous`` is the last manifest
+    before this one; ``sources`` is passed to ``validate_task`` for each record.
     """
     check_schema(manifest, MANIFEST_SCHEMA)
     tasks, lineages = manifest["tasks"], manifest["lineages"]
@@ -292,6 +303,7 @@ def _check_frozen_assignment(manifest: Mapping, first_outcome_at: str | None, pr
     """REQ-004: partitions are assigned before any outcome and never change after one."""
     if first_outcome_at is None:
         return
+    _require(type(first_outcome_at) is str and _pattern(TIMESTAMP, first_outcome_at), "invalid-outcome-time")
     # The schema's fixed-width UTC form orders correctly as text.
     _require(manifest["assignment"]["assignedAt"] < first_outcome_at, "assigned-after-outcome",
              "/assignment/assignedAt")
@@ -393,14 +405,17 @@ def private_markers(private_ids: Iterable[str], private_files: Mapping[str, byte
                     public_text: Iterable[bytes]) -> set[bytes]:
     """What must never appear in public bytes (REQ-005).
 
-    Private task ids, the plain SHA-256 of every private file, and every private-file line
-    of at least 40 characters that does not occur anywhere in the public tree at the corpus
-    commit (inside a longer public line counts as occurring).
+    Private task ids, the plain SHA-256 of every private file (lower and upper case), and
+    every private-file line of at least 40 characters that does not occur anywhere in the
+    public tree at the corpus commit (inside a longer public line counts as occurring).
+    ``public_text`` must be that baseline, never the tree being scanned: a line that leaked
+    into the scanned tree would otherwise exempt itself.
     """
     public = list(public_text)
     markers = {i.encode() for i in private_ids}
     for data in private_files.values():
-        markers.add(file_sha256(data).encode())
+        plain = file_sha256(data)
+        markers.update((plain.encode(), plain.upper().encode()))
         for raw in data.splitlines():
             line = raw.strip()
             long_enough = len(line.decode("utf-8", "replace")) >= MIN_PRIVATE_LINE
