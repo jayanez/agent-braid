@@ -49,6 +49,8 @@ class FreezeTests(unittest.TestCase):
         shutil.copytree(ROOT / pilot_run.SPEC, self.root / pilot_run.SPEC)
         for pilot in pilot_run.PILOTS.values():
             (self.root / pilot.freeze_path).unlink(missing_ok=True)
+        # the owner's real yes lines are not part of the fixture: each test writes its own
+        (self.root / pilot_run.SPEC / 'evidence/owner-yes.md').unlink(missing_ok=True)
         # the pilot sections as drafted before the T008/T009 freeze, so the freeze itself stays under test
         shutil.copyfile(ROOT / 'tests/fixtures/spec091-evaluation-protocol-draft.md', self.root / pilot_run.PROTOCOL)
 
