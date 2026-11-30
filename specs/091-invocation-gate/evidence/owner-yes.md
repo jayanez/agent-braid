@@ -1,0 +1,2 @@
+- 2026-11-30 SPEC-091 T008 run=gate-b-noise-pilot-1 protocol=5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5
+- 2026-11-30 SPEC-091 T009 run=gate-b-dev-factorial-1 protocol=5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5
