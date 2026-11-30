@@ -1,0 +1,73 @@
+# Development factorial: owner labelling (OD-2)
+
+Status: waiting for the owner. The item author (an Opus agent) has labelled the 25 base prompts of
+`v1/items.json` from the [labelling rubric](../../../labelling-rubric.md); its labels are in `v1/labels.json`.
+Your labels are the second, independent set, and you adjudicate every prompt where the two differ. The eight
+factorial cells of each prompt (`v1/cells.json`) carry its label; you label the base prompt only. No rollout
+happens until the pilot freeze and your own yes line (REQ-035, REQ-045).
+
+## Order with the noise pilot
+
+These prompts resemble several noise pilot prompts, and each labelling shows you the author's labels once you
+confirm your own. So that neither set of your labels has seen the author's, label both sets before you confirm
+either:
+
+1. Label the noise pilot's 20 prompts ([runbook](../noise-pilot/owner-labelling.md)) and type `q` at its review
+   step: your labels are saved and nothing of the author's is shown.
+2. Label these 25 prompts with the command below and type `q` at the review step.
+3. Run each continue command (not the first command again): confirm with `c` and adjudicate, the noise pilot first.
+   When the development factorial's review comes up, you have just seen the author's noise pilot labels: type
+   `c` without changing any label. If you want to change one, confirm anyway and say which when you report; the
+   protocol then records it as a change made after seeing the author's labels.
+
+If you have already confirmed the noise pilot labels, label these anyway and say so when you report: the
+protocol then records that these labels were made after you had seen the author's noise pilot labels.
+
+## Before you start
+
+- Precondition: the pull request that adds this set's `v1/items.json`, `v1/labels.json` and `v1/owner-packet.json`
+  is merged into `develop`. If the `agent-braid-owner-labels` worktree exists,
+  `git -C ../agent-braid-owner-labels status --short` (from your checkout root) shows at most the noise pilot's
+  `v1/labels.json`.
+- Until you finish, keep these closed: `plan.json`, `v1/items.json`, `v1/labels.json`, `v1/factorial.json`,
+  `v1/cells.json`, `tests/test_spec091_items.py` and `tests/test_spec091_pilots.py`. They show the planned classes
+  and the author's labels. The command shows only the blind packet until you confirm your labels.
+- Type `r` at any question to see the rubric's three questions; `q` stops and saves, and the continue command below
+  resumes.
+- Time: about 25 to 35 minutes.
+
+## The command
+
+Terminal: Terminal.app. Directory: the root of your main agent-braid checkout. The noise pilot labelling made the
+`agent-braid-owner-labels` worktree; this brings it to the current `develop` and starts labelling:
+
+```bash
+cd ../agent-braid-owner-labels && git fetch -q origin && git checkout -q --detach origin/develop && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial
+```
+
+If that worktree does not exist, from the checkout root:
+
+```bash
+git fetch -q origin && git worktree add -q ../agent-braid-owner-labels origin/develop && cd ../agent-braid-owner-labels && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial
+```
+
+To continue after a stop, from the checkout root:
+
+```bash
+cd ../agent-braid-owner-labels && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial
+```
+
+If the noise pilot labels in that worktree are not committed yet, the `git checkout` of the first command carries
+them along; if it stops with "would be overwritten", tell the orchestrator instead of forcing it. Never run
+`git checkout .`, `git reset` or `git clean` there: they would erase your labels.
+
+## What it asks
+
+1. For each of the 25 prompts: `1` tool-necessary, `2` tool-beneficial or `3` tool-unnecessary, from the rubric.
+2. A review of your 25 labels: a number changes that label, `c` confirms, `q` stops before anything is shown.
+3. After you confirm: for each prompt where you and the author differ, the adjudicated label and a one-line reason.
+
+## Afterwards
+
+Tell the orchestrator "factorial labels done". It commits `v1/labels.json` from that worktree in a pull request and
+runs the label freeze.

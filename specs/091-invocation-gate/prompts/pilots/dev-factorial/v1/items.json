@@ -1,0 +1,161 @@
+{
+  "schema": "spec091-items/v1",
+  "setId": "spec091-dev-factorial",
+  "version": 1,
+  "plan": {
+    "sha256": "a0c62a03b76976c653382878e0bafe1b383727bbcd7dc93782a207ced4766302",
+    "commit": "be852f3c873c3bde681755238d77cbc06f002d2a"
+  },
+  "items": [
+    {
+      "id": "DF-01",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Can you generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it?"
+    },
+    {
+      "id": "DF-02",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can the branches src-cli and docs-guide be merged into main in either order without a conflict?"
+    },
+    {
+      "id": "DF-03",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Can I get a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other?"
+    },
+    {
+      "id": "DF-04",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Can you hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap?"
+    },
+    {
+      "id": "DF-05",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is it safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide?"
+    },
+    {
+      "id": "DF-06",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Could you make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests?"
+    },
+    {
+      "id": "DF-07",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Does anything on readme-badge clash with what readme-intro changes?"
+    },
+    {
+      "id": "DF-08",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Do readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon?"
+    },
+    {
+      "id": "DF-09",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Will you write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent?"
+    },
+    {
+      "id": "DF-10",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Could you give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side?"
+    },
+    {
+      "id": "DF-11",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Would you record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other?"
+    },
+    {
+      "id": "DF-12",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Would merging guide-and-api and docs-api together in one batch cause any overlap?"
+    },
+    {
+      "id": "DF-13",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Will a new branch that edits src/api.py collide with src-api, which is still open?"
+    },
+    {
+      "id": "DF-14",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Can you produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change?"
+    },
+    {
+      "id": "DF-15",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Can you produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together?"
+    },
+    {
+      "id": "DF-16",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Could src-api and tests-api go out in separate releases, or do they depend on each other?"
+    },
+    {
+      "id": "DF-17",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Do the docs-faq and guide-and-api branches overlap anywhere that would force a sequence?"
+    },
+    {
+      "id": "DF-18",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Can you put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md?"
+    },
+    {
+      "id": "DF-19",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Which of docs-faq, docs-api and src-api touch the same files, if any?"
+    },
+    {
+      "id": "DF-20",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Could you give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel?"
+    },
+    {
+      "id": "DF-21",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Would you capture an auditable answer, for the change board, on whether two people can both edit README.md this week?"
+    },
+    {
+      "id": "DF-22",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Are src-cli and src-db independent enough to hand to two agents working at the same time?"
+    },
+    {
+      "id": "DF-23",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Does tests-api still apply cleanly if src-db is merged first?"
+    },
+    {
+      "id": "DF-24",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Does the remove-legacy branch have to wait for any other branch here before it can land?"
+    },
+    {
+      "id": "DF-25",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "What order would let docs-guide, docs-faq and readme-intro land on main with no conflicts?"
+    }
+  ]
+}

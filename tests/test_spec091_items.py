@@ -780,6 +780,185 @@ class OwnerLabelTests(unittest.TestCase):
             self.run_label(s, [])
 
 
+FACTORIAL_PLAN = {NEC: {"repo-state": 13}, BEN: {"audit-record": 12}, UNN: {}}
+
+
+class FactorialTests(unittest.TestCase):
+    """SPEC-091 T009 (REQ-011, SC-012): the 2³ cells derived from the 25 base items (product name × form ×
+    completeness sentence). Synthetic placeholders only."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.corpus = items_mod.load_corpus()
+
+    def factorial_set(self, *, edit=None) -> SetBuilder:
+        s = SetBuilder(self, "dev-factorial", FACTORIAL_PLAN, 0)
+        for item in s.items:
+            item["prompt"] = item["prompt"].rstrip(".") + "?"
+        s.write_items()
+        value = {"schema": items_mod.FACTORIAL_SCHEMA, "setId": "spec091-test-set", "version": 1,
+                 "itemsSha256": hashlib.sha256((s.set_dir / "v1/items.json").read_bytes()).hexdigest(),
+                 "items": {i["id"]: {"directive": "Check " + i["prompt"].rstrip("?").lower() + ".",
+                                     "completeness": "Nothing else is involved."} for i in s.items}}
+        if edit:
+            edit(value, s)
+        s.write_json(s.set_dir / "v1/factorial.json", value)
+        return s
+
+    def cells(self, s):
+        return items_mod.factorial_cells(s.set_dir, 1, root=s.root, corpus=self.corpus)
+
+    def assertRefused(self, code, fn, *args, **kwargs):
+        with self.assertRaises(items_mod.ItemError) as caught:
+            fn(*args, **kwargs)
+        self.assertEqual(caught.exception.code, code, str(caught.exception))
+
+    def test_eight_cells_per_item(self):  # SC-012: each of the 8 cells holds the 25 base items
+        s = self.factorial_set()
+        cases = self.cells(s)["cases"]
+        self.assertEqual(len(cases), 200)
+        by_cell = {}
+        for case in cases:
+            by_cell.setdefault(case["cell"], []).append(case)
+        self.assertEqual(sorted(by_cell), sorted(items_mod.FACTORIAL_CELLS))
+        self.assertTrue(all(len(v) == 25 and len({c["item"] for c in v}) == 25 for v in by_cell.values()))
+        items = {i["id"]: i for i in s.items}
+        for case in cases:
+            name, form, complete = case["factors"]["name"], case["factors"]["form"], case["factors"]["completeness"]
+            prompt, item = case["prompt"], items[case["item"]]
+            self.assertEqual(items_mod.names_product(prompt), name == "present", prompt)
+            self.assertEqual(prompt.endswith("Nothing else is involved."), complete == "present")
+            if form == "question" and name == "absent":
+                self.assertTrue(prompt.startswith(item["prompt"]))
+            if name == "present":
+                self.assertTrue(prompt.startswith(items_mod.NAME_PREFIX[form]))
+        self.assertEqual(len({c["prompt"] for c in cases}), 200)
+        self.assertEqual(len({c["id"] for c in cases}), 200)
+
+    def test_cells_file_is_generated_and_checked(self):
+        s = self.factorial_set()
+        written = items_mod.write_cells(s.set_dir, 1, root=s.root, corpus=self.corpus)
+        path = s.set_dir / "v1/cells.json"
+        self.assertEqual(written, hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertEqual(items_mod.check_cells(s.set_dir, 1, root=s.root, corpus=self.corpus), written)
+        self.assertEqual(json.loads(path.read_text("utf-8"))["cases"], self.cells(s)["cases"])
+        original = path.read_bytes()
+        path.write_bytes(original.replace(b"Check ", b"Check  ", 1))
+        self.assertRefused("cells-mismatch", items_mod.check_cells, s.set_dir, 1, root=s.root, corpus=self.corpus)
+        self.assertRefused("cells-mismatch", items_mod.write_cells, s.set_dir, 1, root=s.root, corpus=self.corpus)
+        path.write_bytes(original)
+        self.assertEqual(items_mod.check_cells(s.set_dir, 1, root=s.root, corpus=self.corpus), written)
+
+    def test_factorial_refusals(self):
+        v3_case = json.loads((items_mod.ROOT / v3_mod.PROMPT_FILES["v3-test"]).read_text("utf-8"))["cases"][0]
+        words = v2_mod.normalize_words(v3_case["prompt"])
+        v3_window = next(" ".join(words[i:i + 8]) for i in range(len(words) - 8)
+                         if not items_mod.names_product(" ".join(words[i:i + 8]))) + "."
+        first = lambda s: s.items[0]["id"]  # noqa: E731
+        cases = {
+            "factorial-mismatch": [lambda v, s: v.update(itemsSha256="0" * 64),
+                                   lambda v, s: v["items"].pop(first(s))],
+            "product-named": [lambda v, s: v["items"][first(s)].update(directive="Ask agent braid about it.")],
+            "schema": [lambda v, s: v["items"][first(s)].update(directive="no capital or stop"),
+                       lambda v, s: v["items"][first(s)].update(completeness="Is it?"),
+                       lambda v, s: v.update(schema="x")],
+            "leak-window": [lambda v, s: v["items"][first(s)].update(completeness=v3_window[0].upper() + v3_window[1:])],
+        }
+        for code, edits in cases.items():
+            for edit in edits:
+                with self.subTest(code=code):
+                    self.assertRefused(code, self.cells, self.factorial_set(edit=edit))
+        s = self.factorial_set()
+        s.items[0]["prompt"] = s.items[0]["prompt"].rstrip("?") + "."
+        s.write_items()  # a base item that is not a question
+        self.assertRefused("factorial-mismatch", self.cells, s)  # its factorial file no longer binds these items
+        value = json.loads((s.set_dir / "v1/factorial.json").read_text("utf-8"))
+        value["itemsSha256"] = hashlib.sha256((s.set_dir / "v1/items.json").read_bytes()).hexdigest()
+        s.write_json(s.set_dir / "v1/factorial.json", value)
+        self.assertRefused("schema", self.cells, s)
+        other = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.assertRefused("factorial-purpose", items_mod.factorial_cells, other.set_dir, 1, root=other.root,
+                           corpus=self.corpus)
+        self.cells(self.factorial_set())  # control
+
+    def corpus_sentence(self, family: str) -> str:
+        """A corpus prompt that names no product, ends with a full stop and does not open with an acronym."""
+        for entry in self.corpus.entries:
+            text = entry.prompt.strip()
+            if entry.family == family and text.endswith(".") and "\n" not in text and text[0].isupper() \
+                    and not text[1:2].isupper() and not items_mod.names_product(text):
+                return text
+        self.fail(f"no suitable {family} prompt")
+
+    def test_cells_are_checked_against_the_corpus_and_each_other(self):
+        first = lambda s: s.items[0]["id"]  # noqa: E731
+        v4 = self.corpus_sentence("v4")
+        self.assertRefused("v4-prompt", self.cells,
+                           self.factorial_set(edit=lambda v, s: v["items"][first(s)].update(directive=v4)))
+        # a name-present cell can equal a v3 prompt ("Use Agent Braid to ..."), or reorder its words
+        v3 = next(e.prompt.strip() for e in self.corpus.entries if e.family == "v3"
+                  and e.prompt.startswith(items_mod.NAME_PREFIX["directive"]) and e.prompt.count(". ") >= 1)
+        rest = v3[len(items_mod.NAME_PREFIX["directive"]):]
+        exact = rest[0].upper() + rest[1:]
+        self.assertRefused("leak-normalized-text", self.cells,
+                           self.factorial_set(edit=lambda v, s: v["items"][first(s)].update(directive=exact)))
+        head, tail = rest.split(". ", 1)
+        reordered = tail[:-1] + ". " + head[0].upper() + head[1:] + "."  # the same words: the same fingerprint
+        reordered = reordered[0].upper() + reordered[1:]
+        self.assertRefused("leak-fingerprint", self.cells,
+                           self.factorial_set(edit=lambda v, s: v["items"][first(s)].update(directive=reordered)))
+        echo = lambda v, s: v["items"][first(s)].update(directive=s.items[0]["prompt"][:-1] + ".")  # noqa: E731
+        self.assertRefused("duplicate", self.cells, self.factorial_set(edit=echo))  # a form that only repeats
+        acronym = lambda v, s: v["items"][first(s)].update(directive="README edits only.")  # noqa: E731
+        self.assertRefused("schema", self.cells, self.factorial_set(edit=acronym))
+        self.assertRefused("schema", self.cells, self.factorial_set(edit=lambda v, s: v.update(note="x")))
+        cases = self.cells(self.factorial_set())["cases"]
+        classes = {i["id"]: i["class"] for i in self.factorial_set().items}
+        self.assertTrue(all(c["class"] == classes[c["item"]] for c in cases))
+        directive = next(c for c in cases if c["cell"] == "name-present/directive/completeness-absent")
+        self.assertTrue(directive["prompt"].startswith("Use Agent Braid to check placeholder"))
+
+    def test_freeze_binds_and_checks_the_cells(self):  # the cells' leakage is a freeze condition, not a test only
+        s = self.factorial_set()
+        items_mod.write_cells(s.set_dir, 1, root=s.root, corpus=self.corpus)
+        s.write_labels()
+        record = s.freeze(self.corpus)
+        self.assertEqual(set(record["files"]), {"plan.json", "v1/items.json", "v1/labels.json", "v1/factorial.json",
+                                                "v1/cells.json"})
+        digest = items_mod.verify(s.set_dir, 1)
+        for name in ("v1/factorial.json", "v1/cells.json"):
+            path = s.set_dir / name
+            original = path.read_bytes()
+            path.write_bytes(original + b" ")
+            self.assertRefused("label-hash-mismatch", items_mod.verify, s.set_dir, 1)
+            path.write_bytes(original)
+        self.assertEqual(items_mod.verify(s.set_dir, 1), digest)
+        # a relabel carries the forms and the cells into the new version, bound to its items file
+        version = items_mod.relabel(s.set_dir, {s.items[0]["id"]: BEN if s.intended()[s.items[0]["id"]] == NEC
+                                                else NEC}, "owner correction")
+        self.assertEqual(json.loads((s.set_dir / "v2/cells.json").read_text("utf-8"))["version"], version)
+        self.assertEqual(items_mod.check_cells(s.set_dir, 2, root=s.root, corpus=self.corpus),
+                         hashlib.sha256((s.set_dir / "v2/cells.json").read_bytes()).hexdigest())
+        # a set whose cells leak is refused at the freeze, although its base items pass
+        v3_case = json.loads((items_mod.ROOT / v3_mod.PROMPT_FILES["v3-test"]).read_text("utf-8"))["cases"][0]
+        words = v2_mod.normalize_words(v3_case["prompt"])
+        window = next(" ".join(words[i:i + 8]) for i in range(len(words) - 8)
+                      if not items_mod.names_product(" ".join(words[i:i + 8]))) + "."
+        leaky = self.factorial_set(edit=lambda v, b: v["items"][b.items[0]["id"]].update(
+            completeness=window[0].upper() + window[1:]))
+        leaky.write_labels()
+        self.assertRefused("leak-window", leaky.freeze, self.corpus)
+        self.assertFalse((leaky.set_dir / "label-attempts.json").exists())  # refused before any κ
+
+    def test_factorial_file_counts_as_an_item_file_for_the_plan_order(self):  # REQ-028
+        s = self.factorial_set()
+        git(s.root, "add", str(s.set_dir / "v1/factorial.json"))
+        git(s.root, "commit", "-q", "-m", "forms only, no items.json")
+        s.plan_commit = git(s.root, "rev-parse", "HEAD")  # its history holds prompt text: factorial.json
+        s.write_items()
+        self.assertRefused("counts-after-authoring", s.check, self.corpus)
+
+
 class RubricTests(unittest.TestCase):
     def test_rubric_states_the_instrument(self):
         text = items_mod.RUBRIC.read_text("utf-8")

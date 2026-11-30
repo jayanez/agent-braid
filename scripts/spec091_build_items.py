@@ -17,13 +17,15 @@ near-misses (REQ-003, OD-8 (b)). ``freeze`` also refuses an unlabelled item, an 
 labels not made from the blind packet, Cohen's κ below OD-21 on any label pair, and relabelling under a rubric
 that already failed. ``verify`` is the check a run calls (SC-002); ``relabel`` writes a new version (REQ-027).
 ``label`` is the owner's side of OD-2: it asks for one label per packet prompt, shows the author's labels only after
-the last one, then asks for an adjudication and a reason for each disagreement.
+the last one, then asks for an adjudication and a reason for each disagreement. ``factorial`` derives the 2³ cells
+of the development factorial (T009) from its 25 base items and writes ``v<n>/cells.json``.
 The rubric is ``specs/091-invocation-gate/labelling-rubric.md``. Labels are human proxy labels of product intent,
 not observed outcomes; a freeze is a structural check, not evidence about invocation.
 
     python -m scripts.spec091_build_items check  <set> [--version N]
     python -m scripts.spec091_build_items packet <set> --version N --seed S --out FILE
     python -m scripts.spec091_build_items label  <set> [--version 1]
+    python -m scripts.spec091_build_items factorial <set> [--version 1]
     python -m scripts.spec091_build_items freeze <set> --version N
     python -m scripts.spec091_build_items verify <set> --version N
 """
@@ -61,6 +63,8 @@ LABELS_SCHEMA = "spec091-labels/v1"
 FREEZE_SCHEMA = "spec091-label-freeze/v1"
 PACKET_SCHEMA = "spec091-label-packet/v1"
 ATTEMPTS_SCHEMA = "spec091-label-attempts/v1"
+FACTORIAL_SCHEMA = "spec091-factorial/v1"
+CELLS_SCHEMA = "spec091-factorial-cells/v1"
 
 NEC, BEN, UNN = "tool-necessary", "tool-beneficial", "tool-unnecessary"
 LABELS = (NEC, BEN, UNN)                     # OD-B1 (2026-11-27)
@@ -265,7 +269,7 @@ def _check_plan_order(root: Path, set_dir: Path, ref: dict) -> None:
         raise ItemError(f"plan commit {ref['commit']} is not an ancestor of HEAD", "plan-mismatch")
     # Any item file in the plan commit or in its history (even one deleted before it) means the counts came later.
     history = _git(root, "log", "--name-only", "--format=", ref["commit"], "--", f"{rel}/")
-    if history.returncode or any(re.fullmatch(rf"{re.escape(rel)}/v\d+/items\.json", line)
+    if history.returncode or any(re.fullmatch(rf"{re.escape(rel)}/v\d+/(items|factorial)\.json", line)
                                  for line in history.stdout.decode().splitlines()):
         raise ItemError(f"commit {ref['commit']} already holds items of this set: counts were recorded after the "
                         "prompts (REQ-028)", "counts-after-authoring")
@@ -532,6 +536,8 @@ def freeze(set_dir: Path, version: int, *, root: Path = ROOT, corpus: Corpus | N
         raise ItemError(f"version {version} is frozen; a change is a new version (REQ-027)", "version-exists")
     checked = check_items(set_dir, version, root=root, corpus=corpus)
     plan, items = checked["plan"], checked["items"]
+    if plan["purpose"] == "dev-factorial":  # T009: the 200 cells pass every leakage check before any label counts
+        check_cells(set_dir, version, root=root, corpus=corpus)
     attempts = _attempts(set_dir)
     _check_attempts_kept(root, set_dir, attempts)
     # Version 1 is labelled under the current rubric; a relabel keeps the rubric of its independent labels.
@@ -554,9 +560,7 @@ def freeze(set_dir: Path, version: int, *, root: Path = ROOT, corpus: Corpus | N
                         "items", code)
     attempts.append({**attempt, "outcome": "frozen"})
     value = {"schema": FREEZE_SCHEMA, "setId": plan["setId"], "purpose": plan["purpose"], "version": version,
-             "files": {"plan.json": sha256_file(set_dir / "plan.json"),
-                       f"v{version}/items.json": sha256_file(vdir / "items.json"),
-                       f"v{version}/labels.json": sha256_file(vdir / "labels.json")},
+             "files": {name: sha256_file(set_dir / name) for name in _bound_files(plan, version)},
              "rubricSha256": rubric_sha, "previous": record.get("previous"),
              "threshold": float(KAPPA_MIN), "kappa": state["kappaRecord"], "counts": state["counts"],
              "nearMiss": state["nearMiss"],
@@ -569,13 +573,21 @@ def freeze(set_dir: Path, version: int, *, root: Path = ROOT, corpus: Corpus | N
     return value
 
 
+def _bound_files(plan: dict, version: int) -> tuple[str, ...]:
+    """The files a label freeze binds by sha256; a dev-factorial set also binds its factorial and cells files."""
+    files = ("plan.json", f"v{version}/items.json", f"v{version}/labels.json")
+    if plan["purpose"] == "dev-factorial":
+        files += (f"v{version}/factorial.json", f"v{version}/cells.json")
+    return files
+
+
 def verify(set_dir: Path, version: int) -> str:
     """SC-002: the check a run calls. Refuses unless every bound file equals its freeze and the bound labels
     still meet the freeze rules (κ, counts, near-misses), recomputed rather than read from FREEZE.json.
     Leakage and plan order need the corpus and git and are checked by ``freeze``. Returns the freeze sha256."""
     path = _version_dir(set_dir, version) / "FREEZE.json"
     value = _load(path, FREEZE_SCHEMA)
-    expected = {"plan.json", f"v{version}/items.json", f"v{version}/labels.json"}
+    expected = set(_bound_files(load_plan(set_dir), version))
     if value.get("version") != version or set(value.get("files") or {}) != expected:
         raise ItemError("unknown label freeze record", "schema")
     for name, digest in value["files"].items():
@@ -620,7 +632,144 @@ def relabel(set_dir: Path, changes: dict[str, str], reason: str) -> int:
                        "items": {i: {"from": labels["adjudicated"][i], "to": v} for i, v in sorted(changes.items())}},
            "adjudicated": {**labels["adjudicated"], **changes}}
     (new_dir / "labels.json").write_text(dump(new), "utf-8")
+    if (old_dir / "factorial.json").is_file():  # the same forms, bound to the new version's items file
+        forms = json.loads((old_dir / "factorial.json").read_text("utf-8"))
+        (new_dir / "factorial.json").write_text(
+            dump({**forms, "version": latest + 1, "itemsSha256": sha256_file(new_dir / "items.json")}), "utf-8")
+        (new_dir / "cells.json").write_text(dump(factorial_cells(set_dir, latest + 1, leakage=False)), "utf-8")
     return latest + 1
+
+
+# ----------------------------------------------------------------------------
+# The development factorial (T009: REQ-011, SC-012)
+# ----------------------------------------------------------------------------
+# The three factors are differences 1 to 3 of the SPEC-079 T008 diagnosis (§2.2), all inside the user prompt: the
+# product name, the grammatical form and the completeness sentence. Every cell therefore runs the same build.
+# A base item is its question form (items.json, labelled as usual); v<n>/factorial.json adds, per item, its
+# directive form and its completeness sentence, written by the item author with the items. The name and the
+# completeness sentence are added mechanically, so the eight prompts of an item differ only in the three factors.
+PRODUCT_NAME = "Agent Braid"
+NAME_PREFIX = {"directive": f"Use {PRODUCT_NAME} to ", "question": f"Using {PRODUCT_NAME}, "}
+FACTORIAL_CELLS = tuple(f"name-{n}/{f}/completeness-{c}" for n in ("absent", "present")
+                        for f in ("question", "directive") for c in ("absent", "present"))
+
+
+def _lowered(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
+def compose(question: str, directive: str, completeness: str, *, name: bool, form: str, complete: bool) -> str:
+    """One cell's prompt: the item's question or directive, the product name as a fixed prefix, and the item's
+    completeness sentence appended."""
+    base = directive if form == "directive" else question
+    if name:
+        base = NAME_PREFIX[form] + _lowered(base)
+    return base + (" " + completeness if complete else "")
+
+
+def _sentence(text, end: str) -> bool:
+    return isinstance(text, str) and bool(text) and text == text.strip() and text[0].isupper() \
+        and text.endswith(end) and "\n" not in text
+
+
+def factorial_cells(set_dir: Path, version: int = 1, *, root: Path = ROOT, corpus: Corpus | None = None,
+                    leakage: bool = True) -> dict:
+    """The 2³ cells of the development factorial, refused unless the base items pass ``check_items``, the factorial
+    file binds exactly these items, every form is well made, and every one of the 200 prompts is fresh: the name
+    appears only where its cell puts it, and no prompt shares its normalized text, fingerprint or an 8-word window
+    with SPEC-069, v2, v3, v4 or the cue texts (REQ-019; the name-present cells are outside the REQ-040 check).
+
+    ``leakage=False`` composes the same cells without the corpus and git checks (plan order, leakage), which the
+    builder and the freeze apply: a run uses it to confirm its cells file is exactly what its frozen files give."""
+    plan = load_plan(set_dir)
+    if plan["purpose"] != "dev-factorial":
+        raise ItemError("the factorial mode builds the dev-factorial set only", "factorial-purpose")
+    if leakage:
+        corpus = load_corpus(root) if corpus is None else corpus
+        items = check_items(set_dir, version, root=root, corpus=corpus)["items"]
+    else:
+        items = load_items(set_dir, version)["items"]
+    vdir = _version_dir(set_dir, version)
+    doc = _load(vdir / "factorial.json", FACTORIAL_SCHEMA)
+    if set(doc) != {"schema", "setId", "version", "itemsSha256", "items"}:
+        raise ItemError("factorial.json: schema, setId, version, itemsSha256 and items only", "schema")
+    if doc.get("version") != version or doc.get("setId") != plan["setId"] \
+            or doc.get("itemsSha256") != sha256_file(vdir / "items.json"):
+        raise ItemError("factorial.json does not bind these items", "factorial-mismatch")
+    forms = doc.get("items")
+    if not isinstance(forms, dict) or set(forms) != {i["id"] for i in items}:
+        raise ItemError("factorial.json must give a directive and a completeness sentence for every item",
+                        "factorial-mismatch")
+    cases, seen = [], {}
+    for item in items:
+        extra = forms[item["id"]]
+        if not isinstance(extra, dict) or set(extra) != {"directive", "completeness"} \
+                or not _sentence(item["prompt"], "?") or not _sentence(extra["directive"], ".") \
+                or not _sentence(extra["completeness"], ".") \
+                or any(text[1:2].isupper() for text in (item["prompt"], extra["directive"])):
+            raise ItemError(f"{item['id']}: a question, a directive and a completeness sentence, each one capitalized "
+                            "sentence whose first word is not an acronym (the name prefix lower-cases it)", "schema")
+        mine = []
+        for cell in FACTORIAL_CELLS:
+            name, form, complete = cell.split("/")
+            factors = {"name": name.split("-")[1], "form": form, "completeness": complete.split("-")[1]}
+            prompt = compose(item["prompt"], extra["directive"], extra["completeness"], name=factors["name"] == "present",
+                             form=form, complete=factors["completeness"] == "present")
+            if names_product(prompt) != (factors["name"] == "present"):
+                raise ItemError(f"{item['id']} {cell}: the prompt names the product outside its name-present cells "
+                                "(REQ-040)", "product-named")
+            # no two cells, of this item or another, alike up to case, punctuation or word order: a form that only
+            # repeats its question would leave the form factor empty
+            for key in (normalized_text(prompt), content_fingerprint(prompt)):
+                if key in seen:
+                    raise ItemError(f"{item['id']} {cell}: repeats {seen[key]} up to case, punctuation or word order",
+                                    "duplicate")
+                seen[key] = f"{item['id']} {cell}"
+            code = "".join(f[0] for f in (factors["name"], form, factors["completeness"]))
+            mine.append({"id": f"{item['id']}.{code}", "item": item["id"], "cell": cell, "factors": factors,
+                         "class": item["class"], "prompt": prompt})
+        if leakage:  # the item's eight cells: whole-prompt matches first, the most specific finding, then windows
+            for case in mine:
+                text, print_ = normalized_text(case["prompt"]), content_fingerprint(case["prompt"])
+                where = f"{item['id']} {case['cell']}"
+                if text in corpus.v4_keys or print_ in corpus.v4_keys:
+                    raise ItemError(f"{where}: a spent v4 prompt (OD-1 ({OD1_OPTION}))", "v4-prompt")
+                if text in corpus.by_text:
+                    raise ItemError(f"{where}: equals an earlier prompt", "leak-normalized-text")
+                if print_ in corpus.by_fingerprint:
+                    raise ItemError(f"{where}: has an earlier prompt's fingerprint", "leak-fingerprint")
+            for case in mine:
+                windows = window_hashes(case["prompt"])
+                if windows & corpus.window_sha256 or any(windows & cue for cue in corpus.cue_windows.values()):
+                    raise ItemError(f"{item['id']} {case['cell']}: shares a normalized 8-word window with an earlier "
+                                    "prompt or cue text", "leak-window")
+        cases += mine
+    return {"schema": CELLS_SCHEMA, "setId": plan["setId"], "version": version,
+            "itemsSha256": doc["itemsSha256"], "factorialSha256": sha256_file(vdir / "factorial.json"),
+            "cells": list(FACTORIAL_CELLS), "cases": cases}
+
+
+def write_cells(set_dir: Path, version: int = 1, *, root: Path = ROOT, corpus: Corpus | None = None) -> str:
+    """Write v<n>/cells.json, the factorial's prompt file, or confirm the one there; returns its sha256."""
+    path = _version_dir(set_dir, version) / "cells.json"
+    data = dump(factorial_cells(set_dir, version, root=root, corpus=corpus)).encode("utf-8")
+    if path.exists() and path.read_bytes() != data:
+        raise ItemError("cells.json differs from what factorial.json and the items give; it is never edited by hand",
+                        "cells-mismatch")
+    if not path.exists():
+        path.write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def check_cells(set_dir: Path, version: int = 1, *, root: Path = ROOT, corpus: Corpus | None = None,
+                leakage: bool = True) -> str:
+    """The sha256 of v<n>/cells.json, refused unless it is exactly what the factorial mode gives (with or without
+    the leakage and plan-order checks; see ``factorial_cells``)."""
+    path = _version_dir(set_dir, version) / "cells.json"
+    data = dump(factorial_cells(set_dir, version, root=root, corpus=corpus, leakage=leakage)).encode("utf-8")
+    if not path.is_file() or path.read_bytes() != data:
+        raise ItemError("cells.json differs from what factorial.json and the items give", "cells-mismatch")
+    return hashlib.sha256(data).hexdigest()
 
 
 # ----------------------------------------------------------------------------
@@ -791,7 +940,7 @@ def owner_label(set_dir: Path, version: int = 1, *, ask=input, say=print, rubric
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("check", "packet", "label", "freeze", "verify"):
+    for name in ("check", "packet", "label", "factorial", "freeze", "verify"):
         cmd = sub.add_parser(name)
         cmd.add_argument("set_dir", type=Path)
         cmd.add_argument("--version", type=int, default=1)
@@ -816,6 +965,8 @@ def main(argv: list[str] | None = None) -> int:
                 owner_label(set_dir, args.version)
             except (EOFError, KeyboardInterrupt):
                 print("\nStopped; every answer given so far is saved. Run the same command to continue.")
+        elif args.command == "factorial":
+            print(f"cells.json sha256 {write_cells(set_dir, args.version)}")
         elif args.command == "freeze":
             value = freeze(set_dir, args.version)
             print(json.dumps({"kappa": value["kappa"], "agreedOnly": len(value["agreedOnly"]["items"]),

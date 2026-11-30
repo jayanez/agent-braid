@@ -1,0 +1,108 @@
+{
+  "items": [
+    {
+      "prompt": "Is it safe for guide-and-api to be rebased by one agent while another keeps committing to docs-guide?",
+      "ref": "95f74af2d3525702"
+    },
+    {
+      "prompt": "Can the branches src-cli and docs-guide be merged into main in either order without a conflict?",
+      "ref": "d0e8f250c62cc35c"
+    },
+    {
+      "prompt": "Will a new branch that edits src/api.py collide with src-api, which is still open?",
+      "ref": "cdf0cc0e6d81b35c"
+    },
+    {
+      "prompt": "Would you record, in a form the merge bot can read, whether job X on src/utils.py and job Y on src/legacy.py can run at once, given that neither file imports the other?",
+      "ref": "18763441eeb661da"
+    },
+    {
+      "prompt": "Can you generate a machine-readable result for the scheduler on whether the src/cli.py edit, which uses a helper the src/utils.py edit adds, must wait for it?",
+      "ref": "e8b70d4302e10d59"
+    },
+    {
+      "prompt": "What order would let docs-guide, docs-faq and readme-intro land on main with no conflicts?",
+      "ref": "ab3a9544d7bd6b1f"
+    },
+    {
+      "prompt": "Does the remove-legacy branch have to wait for any other branch here before it can land?",
+      "ref": "7adbdc45f18a3a89"
+    },
+    {
+      "prompt": "Will you write up an auditable check, to keep with the plan, of whether adding a 0.4.0 entry to CHANGELOG.md and then bumping package.json to 0.4.0, in that order, is consistent?",
+      "ref": "b03eb3acd96ce75b"
+    },
+    {
+      "prompt": "Can you put together a verified record for the handover of whether moving docs/faq.md content into docs/guide.md conflicts with an edit to docs/api.md?",
+      "ref": "715f2778a0c29d21"
+    },
+    {
+      "prompt": "Can you hand me a stored check, for the audit trail, of whether three edits, one each to LICENSE, README.md and package.json, overlap?",
+      "ref": "3216088ef52fdcbf"
+    },
+    {
+      "prompt": "Would merging guide-and-api and docs-api together in one batch cause any overlap?",
+      "ref": "0112fdf1e122ff93"
+    },
+    {
+      "prompt": "Does tests-api still apply cleanly if src-db is merged first?",
+      "ref": "e6e8890879fc7417"
+    },
+    {
+      "prompt": "Do the docs-faq and guide-and-api branches overlap anywhere that would force a sequence?",
+      "ref": "9a0c9d57162f2088"
+    },
+    {
+      "prompt": "Which of docs-faq, docs-api and src-api touch the same files, if any?",
+      "ref": "5450cc26da1d2bed"
+    },
+    {
+      "prompt": "Can you produce evidence I can file with the pull request on whether fixing a typo in docs/api.md and changing src/api.py in parallel is safe, when the typo is unrelated to the code change?",
+      "ref": "0f01b3358fa6094a"
+    },
+    {
+      "prompt": "Could you give me a record I can attach to the change ticket showing whether task one, which edits src/cli.py, and task two, which edits a section of docs/guide.md that does not describe the CLI, can proceed side by side?",
+      "ref": "c351f0ef9361cde0"
+    },
+    {
+      "prompt": "Do readme-badge, src-cli and remove-legacy include a pair that cannot be merged on the same afternoon?",
+      "ref": "22c32aef8dcc4407"
+    },
+    {
+      "prompt": "Does anything on readme-badge clash with what readme-intro changes?",
+      "ref": "fef8995f6d97a014"
+    },
+    {
+      "prompt": "Can I get a reproducible record for the reviewers of whether two contractors can edit src/db.py and tests/test_api.py at the same time, given that neither file uses the other?",
+      "ref": "88f185033dbaeddc"
+    },
+    {
+      "prompt": "Would you capture an auditable answer, for the change board, on whether two people can both edit README.md this week?",
+      "ref": "baf8fefac7b0ec99"
+    },
+    {
+      "prompt": "Can you produce a checkable verdict for the release bot on whether job A, editing config/staging.yaml, and job B, editing config/production.yaml, may run together?",
+      "ref": "746e817f62c35eb2"
+    },
+    {
+      "prompt": "Could you make a re-runnable check for the team lead of whether three tasks, on scripts/build.sh, docs/guide.md and tests/test_api.py, may all start today, given that the build script does not run the tests?",
+      "ref": "4f699d8adaf1952e"
+    },
+    {
+      "prompt": "Could src-api and tests-api go out in separate releases, or do they depend on each other?",
+      "ref": "621e844faa019c4f"
+    },
+    {
+      "prompt": "Could you give compliance a verifiable result on whether rewriting docs/faq.md and deleting scripts/old_build.sh, which nothing calls, can happen in parallel?",
+      "ref": "4a43e54276ab77de"
+    },
+    {
+      "prompt": "Are src-cli and src-db independent enough to hand to two agents working at the same time?",
+      "ref": "436aaf68ee50ee19"
+    }
+  ],
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "schema": "spec091-label-packet/v1",
+  "seed": 91009,
+  "setId": "spec091-dev-factorial"
+}

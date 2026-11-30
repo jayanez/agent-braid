@@ -380,5 +380,48 @@ class PilotTests(unittest.TestCase):
                                          "overlay": overlay.digest})
 
 
+
+class FactorialItemTests(unittest.TestCase):
+    """T009 (REQ-011, SC-012): the 25 base items, their 200 cells, author labels and the blind packet."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.labels = json.loads((FACTORIAL_SET / "v1/labels.json").read_text("utf-8"))
+        cls.cells = json.loads((FACTORIAL_SET / "v1/cells.json").read_text("utf-8"))
+
+    def test_factorial_cells(self):  # SC-012: each of the 8 cells has the OD-6 count; every prompt is fresh
+        self.assertEqual(items_mod.check_cells(FACTORIAL_SET, 1), hashlib.sha256(
+            (FACTORIAL_SET / "v1/cells.json").read_bytes()).hexdigest())  # leakage and names, recomputed
+        per_cell = {}
+        for case in self.cells["cases"]:
+            per_cell.setdefault(case["cell"], set()).add(case["item"])
+        self.assertEqual(sorted(per_cell), sorted(items_mod.FACTORIAL_CELLS))
+        self.assertTrue(all(len(ids) == 25 for ids in per_cell.values()))  # OD-6: 25 items × 1 per cell
+        self.assertEqual(len(self.cells["cases"]), 200)
+        # OD-1 (c): no spent v4 prompt in any cell (check_cells refuses one); the name only where its cell puts it
+        for case in self.cells["cases"]:
+            self.assertEqual(items_mod.names_product(case["prompt"]), case["factors"]["name"] == "present")
+
+    def test_base_items_pass_the_builder(self):  # REQ-019, REQ-028, REQ-040 on the base prompts
+        checked = items_mod.check_items(FACTORIAL_SET, 1)
+        self.assertEqual(len(checked["items"]), 25)
+        self.assertTrue(all(item["prompt"].endswith("?") for item in checked["items"]))
+
+    def test_owner_packet_is_blind_and_only_the_author_has_labelled(self):  # OD-2
+        seed = self.labels["owner"]["packetSeed"]
+        packet = (FACTORIAL_SET / "v1/owner-packet.json").read_bytes()
+        self.assertEqual(packet, items_mod.blind_packet(FACTORIAL_SET, 1, seed))
+        self.assertEqual(self.labels["owner"]["packetSha256"], hashlib.sha256(packet).hexdigest())
+        for leak in (items_mod.NEC, items_mod.BEN, "repo-state", "audit-record", "DF-"):
+            self.assertNotIn(leak, packet.decode("utf-8"))
+        self.assertFalse(items_mod.names_product(packet.decode("utf-8")))  # nor the product, in any spelling
+        items = {i["id"]: i for i in json.loads((FACTORIAL_SET / "v1/items.json").read_text("utf-8"))["items"]}
+        plan = items_mod.load_plan(FACTORIAL_SET)
+        self.assertEqual(self.labels["author"]["labels"],
+                         {i: items_mod.class_labels(plan)[item["class"]] for i, item in items.items()})
+        self.assertEqual((self.labels["owner"]["labels"], self.labels["adjudicated"]), ({}, {}))
+        self.assertFalse((FACTORIAL_SET / "v1/FREEZE.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
