@@ -513,7 +513,15 @@ def _dirty(root: Path) -> bool:
     return bool(_git(root, "status", "--porcelain", "--", *SCAN_DIRECTORIES, HOSTS_JSON, *excluded))
 
 
-def baseline(root: Path, fixture_root: Path) -> dict:
+def _replaced(token: str, site: int, kind: str) -> bool:
+    """Whether a ``--replaced`` token (``N`` or ``N:kind``) names a collection of a site."""
+    number, _, wanted = token.partition(":")
+    return int(number) == site and wanted in ("", kind)
+
+
+def baseline(root: Path, fixture_root: Path, replaced: frozenset[str] = frozenset()) -> dict:
+    """The record of ``root``; ``replaced`` names (``N`` or ``N:kind``) the plan site collections a later
+    task replaced with registry queries."""
     if _dirty(root):
         raise ScanError(f"{root}: scanned files differ from the commit; record from a clean tree")
     collections = scan(root)
@@ -521,9 +529,15 @@ def baseline(root: Path, fixture_root: Path) -> dict:
     if result["unclassified"]:
         raise ScanError("unclassified host collections: " + "; ".join(
             f"{item.path}:{item.line} {list(item.values)} {list(item.extra)}" for item in result["unclassified"]))
-    if result["missing"]:
+    unexpected = [site for site in result["missing"]
+                  if not any(_replaced(token, site.site, site.kind) for token in replaced)]
+    if unexpected:
         raise ScanError("plan sites not found: " + "; ".join(
-            f"site {site.site} {site.path} {list(site.values)}" for site in result["missing"]))
+            f"site {site.site} {site.path} {list(site.values)}" for site in unexpected))
+    unused = [token for token in replaced
+              if not any(_replaced(token, site.site, site.kind) for site in result["missing"])]
+    if unused:
+        raise ScanError(f"collections named as replaced are still literal: {sorted(unused)}")
     capabilities = derive_capabilities(result["sites"])
     hosts_json = (root / HOSTS_JSON).read_bytes()
     hosts_value = json.loads(hosts_json)["hosts"]
@@ -544,6 +558,7 @@ def baseline(root: Path, fixture_root: Path) -> dict:
                  "siteCollections": len(result["sites"]), "exceptionCollections": len(result["exceptions"]),
                  "unclassified": 0},
         "sites": [_collection_record(item, site) for item, site in result["sites"]],
+        "replacedSites": sorted(replaced),
         "exceptions": {path: {"reason": reason, "collections": by_path[path]} for path, reason in EXCEPTIONS.items()},
         "outsideDefinition": [_collection_record(item) for item in scan_outside(root)],
         "capabilities": capabilities,
@@ -597,8 +612,14 @@ def compare(before: dict, after: dict) -> dict:
     - ``aliasIndistinct``: as ``aliasAccepted``, but the named fixture's earlier output equals that of
       another host value of the same command, so the fixture cannot tell which host was selected.
 
-    Every other change, including a changed fixture definition, is reported.
+    Sites the later record lists in ``replacedSites`` (replaced on purpose by a registry query) are left
+    out of the earlier record's sites. Every other change, including a changed fixture definition, is
+    reported.
     """
+    replaced = set(after.get("replacedSites", [])) - set(before.get("replacedSites", []))
+    if replaced:  # collections a task replaced on purpose are dropped from the earlier record before comparing
+        before = {**before, "sites": [row for row in before["sites"]
+                                      if not any(_replaced(token, row["site"], row["kind"]) for token in replaced)]}
     differences = [name for name, read in _PROJECTIONS.items() if read(before) != read(after)]
     exempt, aliases, indistinct = [], [], []
     old = {row["id"]: row for row in before["fixtures"]}
@@ -649,7 +670,7 @@ def _compare(args) -> int:
 
 def _baseline(args) -> int:
     try:
-        value = baseline(args.root, args.fixture_root)
+        value = baseline(args.root, args.fixture_root, frozenset(args.replaced))
     except ScanError as exc:
         print(f"host scan failed: {exc}", file=sys.stderr)
         return 1
@@ -675,6 +696,8 @@ def main(argv: list[str] | None = None) -> int:
     baseline_parser.add_argument("--fixture-root", type=Path,
                                  default=Path(tempfile.gettempdir()).resolve() / "agent-braid-host-scan")
     baseline_parser.add_argument("--compare", type=Path, help="embed the comparison with this earlier record")
+    baseline_parser.add_argument("--replaced", nargs="*", default=[],
+                                 help="plan site collections (N or N:kind) replaced with registry queries (T006/T010)")
     baseline_parser.set_defaults(run=_baseline)
     compare_parser = commands.add_parser("compare", help="compare two baseline records; exit 1 on a difference")
     compare_parser.add_argument("before", type=Path)

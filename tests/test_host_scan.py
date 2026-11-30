@@ -279,6 +279,15 @@ class CompareTest(unittest.TestCase):
                                **self._output_of("view-env-claude"))
         self.assertEqual(result["differences"], ["fixture view-env-claude-code: definition changed"])
 
+    def test_replaced_sites_are_not_differences_but_others_are(self):
+        after = record()
+        after["sites"] = [row for row in after["sites"] if row["site"] not in (2, 25)
+                          and (row["site"], row["kind"]) != (4, "list")]
+        after["replacedSites"] = ["2", "25", "4:list"]
+        self.assertTrue(host_scan.compare(record(), after)["identical"])
+        after["sites"] = [row for row in after["sites"] if row["site"] != 3]
+        self.assertEqual(host_scan.compare(record(), after)["differences"], ["sites"])
+
     def test_missing_fixture_and_record_sections_are_reported(self):
         after = record()
         after["fixtures"] = [row for row in after["fixtures"] if row["id"] != "view-env-bogus"]
