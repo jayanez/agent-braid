@@ -174,9 +174,9 @@
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
               "limits": "Unit tests of the label and item tooling, including the T009 factorial mode and the guided owner labelling, on develop 2adc5e37; `quick` was not run for this refresh, the pull request's CI covers it. Items were authored with author labels only (T008 #1818, T009); no owner label was recorded, none was frozen and no rollout was run.",
-              "outcome": "passed: 53 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
+              "outcome": "passed: 54 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "b92cd5bb36552830e21b881728da73d4ea2def1f4a1d289bbf3a572872308a4d"
+              "sha256": "13a54549cd4a9fe6d8145bd05ef77e6d152a770b6a8de653b6b11a27d3db3493"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -192,9 +192,9 @@
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
               "limits": "Unit tests of the label and item tooling, including the T009 factorial mode and the guided owner labelling, on develop 2adc5e37; `quick` was not run for this refresh, the pull request's CI covers it. Items were authored with author labels only (T008 #1818, T009); no owner label was recorded, none was frozen and no rollout was run.",
-              "outcome": "passed: 53 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
+              "outcome": "passed: 54 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "b92cd5bb36552830e21b881728da73d4ea2def1f4a1d289bbf3a572872308a4d"
+              "sha256": "13a54549cd4a9fe6d8145bd05ef77e6d152a770b6a8de653b6b11a27d3db3493"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -216,9 +216,9 @@
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
               "limits": "Unit tests of the label and item tooling, including the T009 factorial mode and the guided owner labelling, on develop 2adc5e37; `quick` was not run for this refresh, the pull request's CI covers it. Items were authored with author labels only (T008 #1818, T009); no owner label was recorded, none was frozen and no rollout was run.",
-              "outcome": "passed: 53 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
+              "outcome": "passed: 54 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "b92cd5bb36552830e21b881728da73d4ea2def1f4a1d289bbf3a572872308a4d"
+              "sha256": "13a54549cd4a9fe6d8145bd05ef77e6d152a770b6a8de653b6b11a27d3db3493"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -580,9 +580,9 @@
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
               "limits": "Unit tests of the label and item tooling, including the T009 factorial mode and the guided owner labelling, on develop 2adc5e37; `quick` was not run for this refresh, the pull request's CI covers it. Items were authored with author labels only (T008 #1818, T009); no owner label was recorded, none was frozen and no rollout was run.",
-              "outcome": "passed: 53 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
+              "outcome": "passed: 54 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "b92cd5bb36552830e21b881728da73d4ea2def1f4a1d289bbf3a572872308a4d"
+              "sha256": "13a54549cd4a9fe6d8145bd05ef77e6d152a770b6a8de653b6b11a27d3db3493"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -758,9 +758,9 @@
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
               "limits": "Unit tests of the label and item tooling, including the T009 factorial mode and the guided owner labelling, on develop 2adc5e37; `quick` was not run for this refresh, the pull request's CI covers it. Items were authored with author labels only (T008 #1818, T009); no owner label was recorded, none was frozen and no rollout was run.",
-              "outcome": "passed: 53 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
+              "outcome": "passed: 54 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "b92cd5bb36552830e21b881728da73d4ea2def1f4a1d289bbf3a572872308a4d"
+              "sha256": "13a54549cd4a9fe6d8145bd05ef77e6d152a770b6a8de653b6b11a27d3db3493"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -782,9 +782,9 @@
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
               "limits": "Unit tests of the label and item tooling, including the T009 factorial mode and the guided owner labelling, on develop 2adc5e37; `quick` was not run for this refresh, the pull request's CI covers it. Items were authored with author labels only (T008 #1818, T009); no owner label was recorded, none was frozen and no rollout was run.",
-              "outcome": "passed: 53 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
+              "outcome": "passed: 54 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "b92cd5bb36552830e21b881728da73d4ea2def1f4a1d289bbf3a572872308a4d"
+              "sha256": "13a54549cd4a9fe6d8145bd05ef77e6d152a770b6a8de653b6b11a27d3db3493"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",
@@ -1050,9 +1050,9 @@
             {
               "command": "python3.13 -m unittest tests.test_spec091_items",
               "limits": "Unit tests of the label and item tooling, including the T009 factorial mode and the guided owner labelling, on develop 2adc5e37; `quick` was not run for this refresh, the pull request's CI covers it. Items were authored with author labels only (T008 #1818, T009); no owner label was recorded, none was frozen and no rollout was run.",
-              "outcome": "passed: 53 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
+              "outcome": "passed: 54 tests OK (file as of the guided owner labelling, OD-2 addendum 2026-11-30)",
               "path": "tests/test_spec091_items.py",
-              "sha256": "b92cd5bb36552830e21b881728da73d4ea2def1f4a1d289bbf3a572872308a4d"
+              "sha256": "13a54549cd4a9fe6d8145bd05ef77e6d152a770b6a8de653b6b11a27d3db3493"
             }
           ],
           "planned_evidence": "Test or procedure output, T002.",

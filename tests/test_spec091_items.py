@@ -822,6 +822,22 @@ class OwnerLabelTests(unittest.TestCase):
             items_mod.verify(s.set_dir, 1)
         self.assertEqual(caught.exception.code, "label-hash-mismatch")
 
+    def test_guided_stop_mid_questions_saves_nothing_for_that_prompt(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        order, intended = self.packet_order(s), s.intended()
+        self.write_advice(s, intended)
+        keys = [k for i in order for k in self.KEYS[intended[i]]]
+        first = len(self.KEYS[intended[order[0]]])
+        result, _, _ = self.run_label(s, keys[:first] + ["y", "q"])
+        self.assertEqual(result["owner"], 1)
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(set(record["owner"]["guided"]["answers"]), set(record["owner"]["labels"]))
+        _, _, left = self.run_label(s, keys[first:] + ["c"])
+        self.assertEqual(left, [])
+        s.freeze(self.corpus)
+        items_mod.verify(s.set_dir, 1)
+
     def test_guided_disagreement_shows_the_advice_again(self):
         s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
         order, intended = self.packet_order(s), s.intended()
@@ -857,6 +873,12 @@ class OwnerLabelTests(unittest.TestCase):
         doc = self.write_advice(s, intended)
         ref = next(iter(doc["advice"]))
         doc["advice"][ref]["label"] = UNN
+        s.write_json(s.set_dir / "v1" / items_mod.ADVICE_FILE, doc)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "schema")
+        doc = self.write_advice(s, intended)
+        del doc["advice"][ref]["doubt"]  # a null field left out is refused, not shown as a crash later
         s.write_json(s.set_dir / "v1" / items_mod.ADVICE_FILE, doc)
         with self.assertRaises(items_mod.ItemError) as caught:
             self.run_label(s, [])

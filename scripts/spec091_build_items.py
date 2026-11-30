@@ -455,8 +455,10 @@ def load_advice(set_dir: Path, set_id: str, packet_sha: str, rubric_sha: str, re
     advice = doc.get("advice")
     if not isinstance(advice, dict) or set(advice) != refs:
         raise ItemError(f"{ADVICE_FILE} advises other prompts than the blind packet", "advice-mismatch")
+    fields = {*_KEYS, *(key + "Why" for key in _KEYS), "label", "confidence", "doubt"}
     for ref, entry in advice.items():
-        entry = entry if isinstance(entry, dict) else {}
+        if not isinstance(entry, dict) or set(entry) != fields:
+            raise ItemError(f"{ADVICE_FILE}: the advice for {ref} names exactly {sorted(fields)}", "schema")
         answers = {key: entry.get(key) for key in _KEYS}
         label = rubric_label(answers)
         reasons = all((isinstance(entry.get(key + "Why"), str) and entry[key + "Why"].strip())
