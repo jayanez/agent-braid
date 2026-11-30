@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-trial-record.schema.json",
+  "title": "Braid harness evaluation trial record",
+  "description": "Experimental. SPEC-082 REQ-009 to REQ-011: one registered trial with up to three attempts (the first and two reruns, OD-5). The requested configuration is pinned once per trial; each attempt records what was observed, its run id, workspace id and the nonce the run-id register issued, and its start state. An infra error is never a pass or a fail; a trial is not-attempted only with no attempt. SPEC-084 produces these records; SPEC-082 validates them. Checks the schema cannot express belong to the trial validator (agent_braid/harness_trials.py, T014): attempt numbers are 1, 2, 3 in order; only the last attempt may be other than infra-error; the trial outcome is its first attempt that is not an infra error, or infra-error with the last attempt's subclass when every attempt is; an observed value differing from the request makes the attempt config-drift; elapsed time over the requested timeout is a fail; run ids are unregistered and unique, and the nonce was issued to this trial and run id; classificationRuleSha256 equals the frozen rule; a not-attempted trial is valid only in a stopped or invalid job; an attempt whose start state is not clean is classified by the frozen rule (setup).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "jobId",
+    "trialId",
+    "taskRef",
+    "classificationRuleSha256",
+    "requested",
+    "attempts",
+    "outcome",
+    "infraSubclass",
+    "executionAuthorization"
+  ],
+  "properties": {
+    "format": {
+      "const": "braid-harness-trial-record/v0.1"
+    },
+    "jobId": {
+      "$ref": "#/$defs/id"
+    },
+    "trialId": {
+      "$ref": "#/$defs/id"
+    },
+    "taskRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "taskId"
+          ],
+          "properties": {
+            "taskId": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "privateCommitment"
+          ],
+          "properties": {
+            "privateCommitment": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        }
+      ],
+      "description": "A public task id, or the salted commitment of a private-holdout task record (REQ-005); a private task id never appears here."
+    },
+    "classificationRuleSha256": {
+      "$ref": "#/$defs/sha256",
+      "description": "SHA-256 of the infra classification rule frozen before data (REQ-009)."
+    },
+    "requested": {
+      "$ref": "#/$defs/configuration"
+    },
+    "attempts": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/attempt"
+      }
+    },
+    "outcome": {
+      "$ref": "#/$defs/outcome"
+    },
+    "infraSubclass": {
+      "$ref": "#/$defs/infraSubclassOrNotApplicable"
+    },
+    "executionAuthorization": {
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/$defs/subclassMatchesOutcome"
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "not-attempted"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "then": {
+        "properties": {
+          "attempts": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "attempts": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "outcome": {
+      "enum": [
+        "pass",
+        "fail",
+        "infra-error",
+        "not-attempted"
+      ]
+    },
+    "infraSubclassOrNotApplicable": {
+      "enum": [
+        "setup",
+        "provider",
+        "quota-stop",
+        "runtime-crash",
+        "verifier-crash",
+        "config-drift",
+        "not-applicable"
+      ]
+    },
+    "subclassMatchesOutcome": {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "infra-error"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "then": {
+        "properties": {
+          "infraSubclass": {
+            "not": {
+              "const": "not-applicable"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "infraSubclass": {
+            "const": "not-applicable"
+          }
+        }
+      }
+    },
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modelId",
+        "reasoningEffort",
+        "hostVersion",
+        "agentVersion",
+        "cpus",
+        "memoryMiB",
+        "diskMiB",
+        "timeoutSeconds",
+        "networkPolicy",
+        "imageDigest"
+      ],
+      "properties": {
+        "modelId": {
+          "$ref": "#/$defs/label"
+        },
+        "reasoningEffort": {
+          "$ref": "#/$defs/label"
+        },
+        "hostVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "agentVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "cpus": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "memoryMiB": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "diskMiB": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "networkPolicy": {
+          "$ref": "#/$defs/label"
+        },
+        "imageDigest": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            {
+              "const": "not-applicable"
+            }
+          ],
+          "description": "Image digest when an image is used (REQ-010)."
+        }
+      }
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@+/-]*$"
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt",
+        "runId",
+        "workspaceId",
+        "nonce",
+        "startedAt",
+        "startState",
+        "observed",
+        "elapsedSeconds",
+        "resultSha256",
+        "outcome",
+        "infraSubclass"
+      ],
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "runId": {
+          "$ref": "#/$defs/id"
+        },
+        "workspaceId": {
+          "$ref": "#/$defs/id"
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "Issued by the run-id register to this trial at start (REQ-011)."
+        },
+        "startedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "startState": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "workspaceNeverUsed",
+            "hostCacheEmpty",
+            "sessionCacheEmpty"
+          ],
+          "properties": {
+            "workspaceNeverUsed": {
+              "type": "boolean"
+            },
+            "hostCacheEmpty": {
+              "type": "boolean"
+            },
+            "sessionCacheEmpty": {
+              "type": "boolean"
+            }
+          }
+        },
+        "observed": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/configuration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null only for an infra error that stopped the attempt before the configuration was observed."
+        },
+        "elapsedSeconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "resultSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail",
+            "infra-error"
+          ]
+        },
+        "infraSubclass": {
+          "$ref": "#/$defs/infraSubclassOrNotApplicable"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/subclassMatchesOutcome"
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "observed": {
+                "type": "object"
+              },
+              "elapsedSeconds": {
+                "type": "number"
+              },
+              "resultSha256": {
+                "type": "string"
+              },
+              "startState": {
+                "properties": {
+                  "workspaceNeverUsed": {
+                    "const": true
+                  },
+                  "hostCacheEmpty": {
+                    "const": true
+                  },
+                  "sessionCacheEmpty": {
+                    "const": true
+                  }
+                },
+                "description": "REQ-011: a scored attempt started in a never-used workspace with empty host and session caches; any other start can only end as an infra error."
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

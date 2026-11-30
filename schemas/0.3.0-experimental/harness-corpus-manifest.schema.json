@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jayanez/agent-braid/schemas/0.3.0-experimental/harness-corpus-manifest.schema.json",
+  "title": "Braid harness evaluation corpus manifest (public)",
+  "description": "Experimental. SPEC-082 REQ-004, REQ-005, REQ-013: the public manifest of a task corpus. Public tasks, their lineages and relation edges are listed by id; the private-holdout split appears only as salted commitments (SHA-256 over the per-corpus secret salt followed by the file bytes), counts and strata, and a use count. No field is meant for a private task id, statement, plain hash or salt: the task and lineage partition fields cannot say private-holdout, and the remaining free fields (edge ids and evidence, lineage task ids, commitments) are covered by the corpus validator's REQ-005 scan. Partitions are assigned per lineage by a seeded, stratified rule recorded before any candidate outcome. The partition vocabulary is this corpus's own and is independent of agent_braid.harness_verification.PARTITIONS. Checks the schema cannot express belong to the corpus validator (agent_braid/harness_task_corpus.py, T004): every edge endpoint and lineage task id is a listed public task; each task's lineage and partition equal its lineage entry's; lineages recomputed as connected components of the edges equal the listed lineages; L1 is never split; a lineage containing L3 is unassigned while spec049.l3Status is unresolved; L4 is held out only if spec049.l4Qualifies; recordSha256 matches each task record; counts equal the listed tasks and the private store's tasks and files; proportions sum to 100; no assignment is later than the first outcome record; the REQ-005 scan finds no plain identity hash, private task id or long private line anywhere in the public tree; a frozen manifest is referenced by hash only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "corpusId",
+    "status",
+    "selectionRuleSha256",
+    "assignment",
+    "spec049",
+    "lineages",
+    "edges",
+    "tasks",
+    "privateHoldout",
+    "executionAuthorization"
+  ],
+  "properties": {
+    "format": {
+      "const": "braid-harness-corpus-manifest/v0.1"
+    },
+    "corpusId": {
+      "$ref": "#/$defs/id"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "frozen"
+      ],
+      "description": "frozen only after the owner freezes the assignment (T006) and the corpus (T016)."
+    },
+    "selectionRuleSha256": {
+      "$ref": "#/$defs/sha256",
+      "description": "SHA-256 of the frozen REQ-003 selection rule."
+    },
+    "assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "seed",
+        "proportions",
+        "assignedAt"
+      ],
+      "properties": {
+        "method": {
+          "const": "stratified-by-lineage/v0.1"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "proportions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "discovery",
+            "holdout",
+            "private-holdout"
+          ],
+          "properties": {
+            "discovery": {
+              "$ref": "#/$defs/percent"
+            },
+            "holdout": {
+              "$ref": "#/$defs/percent"
+            },
+            "private-holdout": {
+              "$ref": "#/$defs/percent"
+            }
+          }
+        },
+        "assignedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "spec049": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "l3Status",
+        "l4Qualifies"
+      ],
+      "properties": {
+        "l3Status": {
+          "enum": [
+            "unresolved",
+            "joins-L1",
+            "stands-alone"
+          ]
+        },
+        "l4Qualifies": {
+          "type": "boolean"
+        }
+      }
+    },
+    "lineages": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lineageId",
+          "partition",
+          "spec049Lineages",
+          "taskIds"
+        ],
+        "properties": {
+          "lineageId": {
+            "$ref": "#/$defs/id"
+          },
+          "partition": {
+            "$ref": "#/$defs/publicPartition"
+          },
+          "spec049Lineages": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 4,
+            "items": {
+              "enum": [
+                "L1",
+                "L2",
+                "L3",
+                "L4"
+              ]
+            }
+          },
+          "taskIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "relation",
+          "evidence"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/id"
+          },
+          "to": {
+            "$ref": "#/$defs/id"
+          },
+          "relation": {
+            "enum": [
+              "shared-pr",
+              "shared-spec",
+              "shared-fixture",
+              "unresolved"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "taskId",
+          "lineage",
+          "stratum",
+          "partition",
+          "qaStatus",
+          "recordPath",
+          "recordSha256"
+        ],
+        "properties": {
+          "taskId": {
+            "$ref": "#/$defs/id"
+          },
+          "lineage": {
+            "$ref": "#/$defs/id"
+          },
+          "stratum": {
+            "$ref": "#/$defs/stratum"
+          },
+          "partition": {
+            "$ref": "#/$defs/publicPartition"
+          },
+          "qaStatus": {
+            "$ref": "#/$defs/qaStatus"
+          },
+          "recordPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))[A-Za-z0-9._/-]+\\.json$"
+          },
+          "recordSha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "privateHoldout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commitments",
+        "lineageCount",
+        "countsByStratum",
+        "countsByQaStatus",
+        "useCount"
+      ],
+      "properties": {
+        "commitments": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": {
+            "$ref": "#/$defs/sha256"
+          },
+          "description": "One salted commitment per private task file; identical bytes give identical commitments, so repeats are allowed. The salt stays in the private store."
+        },
+        "lineageCount": {
+          "$ref": "#/$defs/count"
+        },
+        "countsByStratum": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "continuity",
+            "coordination",
+            "repair"
+          ],
+          "properties": {
+            "continuity": {
+              "$ref": "#/$defs/count"
+            },
+            "coordination": {
+              "$ref": "#/$defs/count"
+            },
+            "repair": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        },
+        "countsByQaStatus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pending",
+            "qa-incomplete",
+            "qa-passed",
+            "rejected",
+            "withdrawn"
+          ],
+          "properties": {
+            "pending": {
+              "$ref": "#/$defs/count"
+            },
+            "qa-incomplete": {
+              "$ref": "#/$defs/count"
+            },
+            "qa-passed": {
+              "$ref": "#/$defs/count"
+            },
+            "rejected": {
+              "$ref": "#/$defs/count"
+            },
+            "withdrawn": {
+              "$ref": "#/$defs/count"
+            }
+          }
+        },
+        "useCount": {
+          "$ref": "#/$defs/count",
+          "description": "Recorded evaluations that used the private split (REQ-005)."
+        }
+      }
+    },
+    "executionAuthorization": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4096
+    },
+    "stratum": {
+      "enum": [
+        "continuity",
+        "coordination",
+        "repair"
+      ]
+    },
+    "qaStatus": {
+      "enum": [
+        "pending",
+        "qa-incomplete",
+        "qa-passed",
+        "rejected",
+        "withdrawn"
+      ]
+    },
+    "publicPartition": {
+      "enum": [
+        "discovery",
+        "holdout",
+        "unassigned"
+      ],
+      "description": "private-holdout is absent on purpose: private tasks and lineages appear only in privateHoldout (REQ-005)."
+    }
+  }
+}
