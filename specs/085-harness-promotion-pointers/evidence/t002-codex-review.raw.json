@@ -1,0 +1,196 @@
+{
+  "commit": "a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e",
+  "reviewer": "gpt-6.2-sol",
+  "verdict": "findings",
+  "findings": [
+    {
+      "id": "S85-001",
+      "severity": "high",
+      "file": "specs/085-harness-promotion-pointers/plan.md",
+      "line": 12,
+      "claim": "The local journal lock does not enforce extend-only history at the pull-request merge boundary.",
+      "evidence": "Two worktrees can each save an append against the same base. After the first PR merges, a conflict resolution can drop its tail or regenerate the second record against it. Either result can replay successfully even though the owner reviewed the second move against a different predecessor. Require a merge-time check against the actual base journal that verifies the full prefix, the reviewed predecessor and the gate inputs. Reject stale proposals and require regeneration and renewed owner review. Exercise this with two PR fixtures from the same base.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-002",
+      "severity": "high",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 100,
+      "claim": "REQ-006 requires per-axis approvals that the T013 decision format cannot represent directly.",
+      "evidence": "In harness_promotion.py:143 and :207, T013 stores one decision per profile and a map of statistical verdicts by stratum. A continuity-only synthetic report can yield one `approved` record without a coordination approval, and a registry can retain a recorded decision whose profile names another scope. Treating the available strata as the required axes can therefore admit an uncovered target. Define the required axis set and how explicit same-candidate, same-scope and same-cohort approvals are bound to an unchanged T013 decision. Cite separate T007-style approval evidence if the axis cannot be established from the T013 record.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-003",
+      "severity": "high",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 169,
+      "claim": "REQ-015 leaves publication routes open through the owner script's ordinary output and the move's free-text fields.",
+      "evidence": "A title printed on stdout can reach a captured log. A title pasted into the reason or embedded in an evidence path can enter the journal and then be repeated in the PR and the last-record view. SC-015 can still pass when its fixture checks repository files after a successful move and misses PR metadata, stderr or a refusal. Send titles only to a dedicated owner terminal, use public-safe fields and sanitized errors for all other outputs, and test a synthetic title marker across the record, PR metadata, logs and refusal paths.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-004",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 84,
+      "claim": "REQ-005 defines freshness at move time but leaves the status of an existing pointer and the authoritative current inputs unspecified.",
+      "evidence": "If `candidate` points to X based on adopted A and corpus C1, a refresh to C2 leaves X looking current while a new move using its evidence must fail. A caller that supplies C1 can also make the old verdict appear fresh unless the corpus reference is authoritative. Define the canonical corpus reference and the exact scoped T003 registration supplying arm A. Compare the verdict to the baseline and corpus in the pre-move state, preserve the historical pointer on refresh, and expose its stale status separately. Test both a baseline change and a corpus refresh.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-005",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 108,
+      "claim": "The plan applies the target label's gate to rollback, while OD-4 permits rollback without a fresh verdict.",
+      "evidence": "After `adopted` moves from A to B and the corpus refreshes, A's original evidence can remain unrevoked while failing REQ-005 against the current baseline and corpus. Applying REQ-005 and REQ-006 to rollback can also refuse A because `candidate` still points to B. Define rollback as an explicit OD-4 transition using the prior move's bound, unrevoked evidence and show whether that evidence is currently stale. Test rollback across both a baseline change and a corpus refresh.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-006",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 109,
+      "claim": "The spec does not define how a cited T013 decision hash is resolved to the evidence hashes that T013 can revoke.",
+      "evidence": "T013 leaves a decision's `approved` field intact when it revokes that decision's cost-report hash. Its `_cited` helper in harness_promotion.py:175 identifies registration, evaluation, cost and extra evidence hashes. Comparing only the pointer's direct decision hash to `registry.revoked` can therefore accept both a new adoption and a rollback backed by revoked evidence. Resolve the exact cited decisions, check their underlying evidence and applicable direct pointer evidence against the scoped revocation set, and test revocation of a hash referenced only through a T013 decision.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-007",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 80,
+      "claim": "A previous-record hash cannot give a standalone loader the deletion and edit detection promised by SC-004.",
+      "evidence": "Removing the last record from a valid three-record journal leaves a valid two-record chain, so an unanchored loader can serve the old pointers. An edit to the last record can likewise leave every predecessor hash intact. Verify a trusted expected tip or journal digest derived from the reviewed repository object before serving state. Add tail-truncation and tail-edit controls and preserve the versioned journal when rolling back the plugin.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-008",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/evidence/t001-owner-review.md",
+      "line": 22,
+      "claim": "The acknowledgement contract leaves the hard count ambiguous when confirmation changes whether a flag stands.",
+      "evidence": "A task initially scoring 5/5 against 0/5 is hard, while ten subsequent successes in both arms leave a pooled success-rate drop of 5/15, below SPEC-083's 0.4 threshold. The T001 shorthand neither specifies the rate and window for soft confirmation nor says whether the typed count includes the initial hard flag. SPEC-083 also permits at least five initial trials while its confirmation prose names fifteen pooled trials. Bind the displayed and stored count to a named field in one canonical, finalized SPEC-083 summary. Define the initial and confirmation windows upstream and test a flag that does not stand, an unconfirmed task beyond the cap and a replacement summary.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-009",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/evidence/t001-owner-review.md",
+      "line": 24,
+      "claim": "Typing the hard-regression count does not establish that the owner supplied it or read the summary.",
+      "evidence": "If the script accepts standard input, a process can supply the expected count and the self-asserted owner actor without any owner interaction. Add a noninteractive refusal and read the acknowledgement from the controlling terminal as a usability check. Describe the owner-reviewed merge as the authorization boundary and avoid claiming that the prompt proves who typed or read it.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-010",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 121,
+      "claim": "The unconditional no-write view conflicts with the existing CLI's explicit local telemetry mode.",
+      "evidence": "The parser accepts `--telemetry local` for `registry-status`, and agent_braid/cli.py:220 wraps the command in an observer that records to the user-local telemetry store. A monitor around the default invocation or the inner handler can pass while an accepted pointer-view invocation writes. Specify the telemetry boundary for the pointer view and test it through the public CLI, including the local mode.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-011",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 70,
+      "claim": "SC-003 does not verify OD-3's script preflight or the instructions shown when an owner move is requested.",
+      "evidence": "The actor tests and code search can pass if the script omits the precondition, directory and PR details or prints them after writing. They also cannot detect a supported handoff that gives the owner an incomplete command. Add a pre-write output test and define the repository-controlled prompts, templates and runbooks subject to the when, where and exact-command check. Treat other conversations as an operator practice outside that test's coverage.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-012",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 125,
+      "claim": "The journal-only write requirement does not identify which persistence and PR-preparation effects are allowed.",
+      "evidence": "The named T013 save pattern creates a lock file and a temporary file, and a script that actually prepares a PR branch changes Git metadata. Under SC-009's literal monitor rule, either can fail despite a valid journal append. Define the move's durable write boundary, enumerate any allowed lock and staging files, and say whether the script emits PR instructions or performs Git operations. Verify the resulting effect boundary with the monitor.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-013",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/validation-plan.md",
+      "line": 14,
+      "claim": "Procedures 005 and 006 can pass without enforcing several required evidence refusals.",
+      "evidence": "A gate that accepts every acknowledgement on a fresh noninferior verdict would pass procedure_005 as written. A gate that checks axes and the candidate pointer without applying REQ-005 could pass procedure_006. Add missing acknowledgement, wrong count, summary substitution and corpus mismatch cases to procedure_005, and require an otherwise fully approved adoption to fail when its REQ-005 evidence is invalid or stale in procedure_006.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-014",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/validation-plan.md",
+      "line": 17,
+      "claim": "The exclusion procedures leave indirect writes, in-memory effects and some protected outputs untested.",
+      "evidence": "An existing MCP handler could invoke the writer without changing the tool list, or a move could begin an in-memory T013 transaction and discard it without a filesystem delta. Procedure_009 also names only the move when SC-011 and SC-012 cover views, and a before-and-after runtime byte comparison cannot catch a registry source change included in the candidate. Inspect resolved launch and MCP handlers, add deliberate negative controls for protected calls and CLI or skill writes, assert authorization on every record and view, and compare T013 source and protected contracts to the reviewed base. Make procedure_003's controls fail on an evaluator-triggered call or a change to the disabled flag or deferred disposition.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-015",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/tasks.md",
+      "line": 44,
+      "claim": "The task dependencies allow verification before its prerequisites and release before skill verification.",
+      "evidence": "T007 calls procedure_009 before its dependencies require T009's owner script. T009 also has no dependency on the T008 view that SC-012 covers. T012 can follow T011 while T010 remains open, and T003 can begin without T002 despite the plan placing review before code. Split module controls from end-to-end verification and add dependencies on the actual reviewed and implemented inputs, including T010 for a release that includes the skill.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-016",
+      "severity": "low",
+      "file": "specs/085-harness-promotion-pointers/validation-plan.md",
+      "line": 3,
+      "claim": "The validation plan and assurance record disagree with T001's claimed obtained evidence.",
+      "evidence": "Tasks marks T001 complete and identifies the owner record as obtained. The validation plan says no procedure has obtained evidence, assurance leaves SC-001 empty, and the owner record names only the spec and plan as reviewed while SC-001 includes tasks. A reader can therefore credit completion without knowing which artifact set the owner reviewed. Record the actual reviewed inputs and disposition, then align T001, procedure_001 and assurance with that scope.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-017",
+      "severity": "medium",
+      "file": "specs/085-harness-promotion-pointers/spec.md",
+      "line": 116,
+      "claim": "The read view does not specify how to compare empty pointers or refuse a journal from a different scope.",
+      "evidence": "A scope-A pointer journal and a scope-B T013 registry may both name the same candidate, making a hash-only comparison appear aligned. If one side is empty, skipping the comparison can hide a divergence. Bind the journal to the registry scope, refuse mismatches, and define the comparison over two nullable candidate hashes. Test equal hashes, different hashes, both empty, each one-sided empty case and a mismatched scope.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-018",
+      "severity": "low",
+      "file": "specs/085-harness-promotion-pointers/evidence/t001-owner-review.md",
+      "line": 27,
+      "claim": "The confirmation rationale quotes fixed-sample probabilities as if they described the staged confirmation procedure.",
+      "evidence": "Under the record's independent-binomial assumption with both arms at 0.5, the chance of a 0.4 drop on an unscreened fifteen-trial task is 2.14%. Among tasks flagged at five trials, about 8.96% still meet that threshold when all are followed up. Ranking and capping follow-up can change the result again. Label the current figures as fixed-sample calculations or recompute them for the initial screen, ranking and five-task cap.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-019",
+      "severity": "low",
+      "file": "docs/strategy/HARNESSING_BENCHMARK.md",
+      "line": 164,
+      "claim": "The benchmark overstates the audit gap for T013 profile rollback.",
+      "evidence": "T013 already implements a journaled `rolled-back` transition that restores a prior profile. The benchmark's wording can lead a reviewer to count existing rollback auditability as a new benefit. Describe the gap as the absence of separately managed promotion labels and a named current reference for the next regression gate.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-020",
+      "severity": "info",
+      "file": "specs/085-harness-promotion-pointers/assurance.json",
+      "line": 145,
+      "claim": "All fifteen requirement and scenario IDs have matching task tags and procedure rows, and the declared task graph is acyclic.",
+      "evidence": "The pinned files contain all twelve procedures, and all 94 recorded authority hashes match their pinned blobs. This confirms structural traceability. The findings above identify gaps in what the procedures exercise and when they can run.",
+      "confidence": "high"
+    },
+    {
+      "id": "S85-021",
+      "severity": "info",
+      "file": "specs/085-harness-promotion-pointers/plan.md",
+      "line": 41,
+      "claim": "Adding a read-only registry-status argument in harness_cli.py is compatible with keeping the T013 registry and harness_promotion.py byte-identical.",
+      "evidence": "The existing CLI already parses a registry path and decodes its bytes through `ProfileRegistry.from_bytes`. An optional pointer-journal input can use the same read path without a T013 transaction. REQ-010 adds preservation of the disabled flag and deferred disposition, and REQ-011 adds the explicit authority field and downstream boundary. Neither requires a change to SPEC-050 D7.",
+      "confidence": "high"
+    }
+  ]
+}

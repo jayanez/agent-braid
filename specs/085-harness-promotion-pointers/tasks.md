@@ -13,15 +13,23 @@ records the owner decisions. `executionAuthorization` is false throughout.
   obtained: that record (2026-11-24). Every decision took the recommended option;
   OD-3 adds that each interaction states when, where and how to run the owner script.
   REQ-005 now requires the bound regression acknowledgement from SPEC-083 S83-005.
-- [ ] T002 (REQ-001 / SC-001): Run the Codex review of this spec on the merged candidate; record raw output and triage each finding (confirmed, fixed, rejected with reason).
-  Dependencies: this PR merged. Target files: `specs/085-harness-promotion-pointers/review/`.
+- [x] T002 (REQ-001 / SC-001): Run the Codex review of this spec on the merged candidate; record raw output and triage each finding (confirmed, fixed, rejected with reason).
+  Dependencies: this PR merged. Target files: `specs/085-harness-promotion-pointers/review/`,
+  `specs/085-harness-promotion-pointers/evidence/`.
   Verification: procedure_010. Planned evidence: `evidence/t002-codex-review.json`
-  and its raw output; obtained: none. Independent model review, not human review.
+  and its raw output; obtained: both (owner run 2026-11-30 on `a8a3d7be`, packet
+  `review/codex-t002-20261130.md`, raw `evidence/t002-codex-review.raw.json`, sha256
+  `ccaedcfc…`). 21 findings (S85-001 to S85-021): 11 fixed in plan, tasks, validation
+  plan and the spec's purpose and open questions; 10 confirmed, of which 7 wait for an
+  owner decision (`ownerQuestions` OQ-1 to OQ-7, partly fixed where no decision was
+  needed), 2 are info and 1 sits in the T001 record; none rejected; one rule awaits
+  owner confirmation (`ownerConfirmations` OC-1); no REQ or SC text changed.
+  Independent model review, not human review.
 
 ## Phase P1 — format and module (unpublished)
 
 - [ ] T003 (REQ-002 / SC-002 REQ-004 / SC-004): Write the `braid-harness-pointers/v0.1` journal format: record fields, hash chain, bounds and fixed reason codes.
-  Dependencies: T001 (OD-1, OD-6). Target files:
+  Dependencies: T001 (OD-1, OD-6); T002. Target files:
   `specs/085-harness-promotion-pointers/contracts/pointer-journal.md`.
   Verification: procedure_002 and procedure_004. Planned evidence: `evidence/t003-format.json`;
   obtained: none.
@@ -41,7 +49,8 @@ records the owner decisions. `executionAuthorization` is false throughout.
   Planned evidence: `evidence/t006-rollback.json`; obtained: none.
 - [ ] T007 (REQ-003 / SC-003 REQ-009 / SC-009 REQ-010 / SC-010): Add negative controls: agent and automatic-policy actors refused, no caller moves a label from an evaluation result, a move writes only the journal.
   Dependencies: T005 T006. Target files: `tests/test_harness_pointers.py`.
-  One mutation control per guard. Verification: procedure_003 and procedure_009. Planned evidence:
+  One mutation control per guard. Verification: procedure_003 and the module-level
+  controls of procedure_009 (its end-to-end run through the owner script belongs to T009). Planned evidence:
   `evidence/t007-controls.json`; obtained: none.
 
 ## Phase P2 — surfaces
@@ -50,10 +59,11 @@ records the owner decisions. `executionAuthorization` is false throughout.
   Dependencies: T004. Target files: `agent_braid/harness_cli.py`,
   `tests/test_harness_cli.py`. Verification: procedure_008, then `quick`.
   Planned evidence: `evidence/t008-cli-view.json`; obtained: none.
-- [ ] T009 (REQ-003 / SC-003 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012 REQ-014 / SC-014 REQ-015 / SC-015): Add the owner-run move script outside the plugin launch (OD-3 (a)) or record the OD-3 alternative.
-  Dependencies: T005 T006; T001 (OD-2, OD-3). Target files:
+- [ ] T009 (REQ-003 / SC-003 REQ-005 / SC-005 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012 REQ-014 / SC-014 REQ-015 / SC-015): Add the owner-run move script outside the plugin launch (OD-3 (a)) or record the OD-3 alternative.
+  Dependencies: T005 T006 T008; T001 (OD-2, OD-3). Target files:
   `scripts/har_pointer_move.py`, `tests/test_har_pointer_move.py`.
-  Verification: procedure_009. Planned evidence: `evidence/t009-script.json`;
+  Verification: procedure_003 (output before the first write), procedure_005 (acknowledgement
+  prompt) and procedure_009. Planned evidence: `evidence/t009-script.json`;
   obtained: none.
 - [ ] T010 (REQ-008 / SC-008 REQ-013 / SC-013): Add the pointer view to the SPEC-080 `harness` skill text; no write instruction.
   Dependencies: T008; SPEC-080 approved. Target files:
@@ -69,6 +79,6 @@ records the owner decisions. `executionAuthorization` is false throughout.
   Planned evidence: `evidence/t011-rehearsal.json`; obtained: none. Synthetic
   fixtures only; no real label is moved.
 - [ ] T012 (REQ-001 / SC-001 REQ-008 / SC-008): Record the release decision under OD-7, or a no-release outcome; update `docs/tooling/HARNESSING.md` only if released.
-  Dependencies: T002 T011; owner acceptance of the candidate. Target files:
+  Dependencies: T002 T011; T010 when the release includes the skill view; owner acceptance of the candidate. Target files:
   `docs/tooling/HARNESSING.md`. Verification: procedure_012. Planned evidence:
   `evidence/t012-release.json`; obtained: none.

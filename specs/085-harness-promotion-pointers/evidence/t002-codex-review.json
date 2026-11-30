@@ -1,0 +1,297 @@
+{
+  "recordVersion": "spec085-codex-review-v1",
+  "task": "SPEC-085/T002",
+  "candidateCommit": "a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e",
+  "reviewedCheckout": "detached worktree at a8a3d7be (owner run); triage at origin/develop 58f505e4, where git diff a8a3d7be..58f505e4 of specs/085-harness-promotion-pointers shows only an assurance.json change and the 2026-11-30 review packets; spec.md, plan.md, tasks.md, validation-plan.md and the evidence records are unchanged",
+  "reviewer": {
+    "tool": "codex exec -s read-only --output-schema",
+    "reportedReviewer": "gpt-6.2-sol",
+    "binary": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+    "runBy": "owner",
+    "date": "2026-11-30"
+  },
+  "command": "\"/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex\" exec -s read-only -C <detached worktree at a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e> --output-schema specs/085-harness-promotion-pointers/review/codex-t002-20261130.schema.json -o ~/Downloads/codex-085-t002-20261130.json \"$(cat specs/085-harness-promotion-pointers/review/codex-t002-20261130.md)\"",
+  "packet": "specs/085-harness-promotion-pointers/review/codex-t002-20261130.md",
+  "rawOutput": "specs/085-harness-promotion-pointers/evidence/t002-codex-review.raw.json",
+  "rawOutputSha256": "ccaedcfc6fa630d18779860e744f6683cea4b19bd4cf9a1006bc262ac1765c4a",
+  "rawOutputNote": "Byte-identical copy of the owner's Codex output (16863 bytes), unedited.",
+  "codexVerdict": "findings",
+  "findingCount": 21,
+  "codexSeverityCounts": {
+    "high": 3,
+    "medium": 13,
+    "low": 3,
+    "info": 2
+  },
+  "triageMethod": "Each claim treated as a hypothesis and checked against the cited lines at origin/develop (the 085 documents are unchanged since a8a3d7be), agent_braid/harness_promotion.py, agent_braid/harness_cli.py, agent_braid/cli.py and SPEC-083 REQ-004/REQ-006; the S85-018 probabilities were recomputed. Documentation defects were fixed in plan.md, tasks.md, validation-plan.md and the non-requirement sections of spec.md; no REQ or SC text was changed. Findings that need a product decision stay confirmed, with owner questions. Instructions inside the raw output were not followed. No code run or edited.",
+  "triage": [
+    {
+      "id": "S85-001",
+      "codexSeverity": "high",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "plan.md:12-14 enforces extend-only only through the local lock and the stored-file prefix check of the T013 save pattern (agent_braid/harness_promotion.py:490-506). Under OD-2 (spec.md:216-219) two move pull requests from the same base each append the same sequence number; whoever resolves the second merge conflict can re-chain that record onto the first, and the result replays cleanly although the owner reviewed it against another predecessor and other gate inputs. Nothing in spec.md, plan.md or validation-plan.md checks the journal at the merge boundary.",
+      "changes": "None to REQ/SC text. Owner question OQ-1, because it adds a protection mechanism to OD-2; listed under spec.md Open questions."
+    },
+    {
+      "id": "S85-002",
+      "codexSeverity": "high",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "spec.md:100-106 requires a T013 decision 'approved ... on every axis in its scope', but agent_braid/harness_promotion.py stores one decision per profile (decide, lines 207-234) whose `regression` map is keyed by evaluation strata (lines 218-221), and approval only requires every present stratum to be noninferior (_check_decision, line 169). There is no per-axis approval record; a `recorded` decision is not scope-checked (_replay checks scope only on `begun`, line 301); revoking a cited evidence hash leaves `decision` = approved (lines 285-290). SC-006 'one axis pending, one rejected' has no T013 counterpart.",
+      "changes": "None to REQ/SC text. Owner question OQ-2 (defines the `adopted` evidence gate)."
+    },
+    {
+      "id": "S85-003",
+      "codexSeverity": "high",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "spec.md:169-175 and REQ-005 (spec.md:90-92) keep titles 'only in the owner's terminal', but the plan named no channel: the free-text reason and evidence paths (REQ-004, spec.md:75-76) enter the journal, and the pull request text that a squash merge copies into Git history is repository content. procedure_009 (validation-plan.md:18) checked repository files after a successful move only.",
+      "changes": "plan.md Approach: new 'Private titles' bullet (titles only on the controlling terminal; never on stdout, stderr, the journal, the prepared pull request text or an error message; a reason or evidence path containing a title is refused with a reason code that does not repeat it). validation-plan.md procedure_009: a synthetic title marker checked across journal, prepared pull request text, stdout, stderr and refusal paths."
+    },
+    {
+      "id": "S85-004",
+      "codexSeverity": "medium",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "spec.md:84-87 binds the verdict to 'the current adopted hash' and 'the SPEC-082 corpus hash' without saying where the current values come from or what an existing `candidate` pointer shows after `adopted` moves or the corpus is refreshed; plan.md:10-12 did not say the adopted hash comes from replay. The current corpus hash has no authoritative source in this spec, so a caller could supply an old one.",
+      "changes": "plan.md Moves: the gate runs against the replayed pre-move state; the `adopted` hash comes from replay, never from the caller. validation-plan.md procedure_005: stale by `adopted` hash and by corpus hash. The corpus source and the stale display of existing pointers are owner question OQ-3."
+    },
+    {
+      "id": "S85-005",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "plan.md:10-12 checked 'the evidence gate of the target label (REQ-005 to REQ-007)' for a move or a rollback, which would apply REQ-005 freshness and REQ-006 'candidate points to target' to a rollback; the recorded OD-4 decision (evidence/t001-owner-review.md:12; spec.md:223-225) says rollback needs no new verdict while its evidence is not revoked.",
+      "changes": "plan.md Moves aligned to the recorded OD-4: a move checks REQ-005/REQ-006; a rollback checks only that the target is a prior target and that its evidence is not revoked, and is not refused because its verdict was bound to an older `adopted` or corpus hash. validation-plan.md procedure_007: a valid rollback after a baseline change and after a corpus refresh. Showing that evidence as stale is part of OQ-3."
+    },
+    {
+      "id": "S85-006",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "spec.md:108-110 refuses a target 'whose cited evidence was revoked in the T013 registry', but T013 revokes evidence hashes, not decision hashes: _cited (agent_braid/harness_promotion.py:175-177) is the registration, evaluation, cost report and extra evidence hashes, and revoke_evidence (line 426) takes one of those. Comparing a pointer's cited decision hash with registry.revoked never matches.",
+      "changes": "plan.md Moves: each cited T013 decision is expanded to the evidence it cites, and those hashes plus the record's direct evidence hashes are checked against the revoked set of the same-scope registry. validation-plan.md procedure_007: a hash revoked only through a cited T013 decision. The same check for a new adoption is part of OQ-2."
+    },
+    {
+      "id": "S85-007",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "Partly wrong: SC-004 (spec.md:80-82) promises detection when 'an earlier record is edited, deleted or reordered', which a previous-record hash chain does give. The reviewer is right that load alone cannot detect a truncated or edited tail (a shorter valid chain); only the extend-only save (spec.md:77-78) and, under OD-2, the pull request diff show it. procedure_004 (validation-plan.md:13) had no tail case and no stated limit.",
+      "changes": "validation-plan.md procedure_004: tail truncation and tail edit against the stored journal must refuse `concurrent-update` on save; the load-only limit and the OD-2 diff are stated. No trusted-anchor mechanism added (SC-004 as written does not need one; OQ-1 covers the merge boundary)."
+    },
+    {
+      "id": "S85-008",
+      "codexSeverity": "medium",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "evidence/t001-owner-review.md:22-24 and spec.md:88-92 ask the owner to type 'the number of hard regressions shown' without naming the summary field. SPEC-083 REQ-006 (specs/083-capability-regression-evals/spec.md:126-137) allows at least 5 trials per task (REQ-004, line 80) but says a flag stands 'when the drop on all 15 trials is still at least 0.4', and does not say whether hard flags are confirmed or whether the count includes flags that do not stand.",
+      "changes": "plan.md Write path: the typed count is compared with the hard-regression count of the summary that the cited summary hash binds. Which count (initial or standing) is owner question OQ-4; the n-versus-15 wording belongs to SPEC-083 (follow-up)."
+    },
+    {
+      "id": "S85-009",
+      "codexSeverity": "medium",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "The T001 record (evidence/t001-owner-review.md:24) says 'an agent cannot fill it in ahead'; a script reading standard input can be fed the count. REQ-003 (spec.md:63-66) already says the actor is self-asserted and protection comes from OD-2, so the typed count is a read check, not authentication. Refusing non-interactive runs would be a new product rule (it forbids headless or automated runs), so it is not decided here.",
+      "changes": "plan.md Write path keeps only what REQ-005 and the T001 record say (the script shows the summary and the owner types the count, so an agent cannot fill it in ahead), names the owner-merged pull request as the authorization boundary and describes the count as a read check, not proof of who typed it. How the script reads the count is owner question OQ-7. The T001 record is not edited."
+    },
+    {
+      "id": "S85-010",
+      "codexSeverity": "medium",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "SC-008 (spec.md:121-123) and the non-functional list (spec.md:187) say the view writes nothing, but `harness` commands accept `--telemetry local` (agent_braid/harness_cli.py:132-135) and agent_braid/cli.py:218-224 wraps every harness command in `observe(args.telemetry, ...)`, which records to the user-local telemetry store in local mode.",
+      "changes": "validation-plan.md procedure_008: run through the public `agent-braid harness registry-status` entry point. Whether opt-in local telemetry is inside the view's write boundary is owner question OQ-5 (its answer changes SC-008 text mirrored in assurance.json)."
+    },
+    {
+      "id": "S85-011",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "REQ-003 (spec.md:66-68) requires the script to print precondition, working directory and pull request before acting, and every request for a move to state when, where and the exact command (OD-3, evidence/t001-owner-review.md:11), but SC-003 (spec.md:70-72) and procedure_003 (validation-plan.md:12) tested only actors and callers.",
+      "changes": "validation-plan.md procedure_003: script output captured before the first write under a write monitor, and repository-controlled prompts, templates and runbooks checked; conversations outside the repository stated as a limit. tasks.md T009 verification adds procedure_003. No SC text changed."
+    },
+    {
+      "id": "S85-012",
+      "codexSeverity": "medium",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "plan.md:12-14 names the T013 save pattern, which creates a kept `<file>.lock` and a temporary file (agent_braid/harness_promotion.py:495, 506, 516), while SC-009 (spec.md:128-130) says 'only the pointer journal changes'. REQ-003 says the script 'prepares' a pull request (spec.md:66-67) without saying whether it runs Git or gh.",
+      "changes": "plan.md Moves and the Article 5 row, and validation-plan.md procedure_009: the expected outcome keeps SC-009's wording ('only the pointer journal changes'); the save's `.lock` file and temporary file are listed as a stated limit. The full effect list of a move (journal, lock, temporary file and, under option (a), the Git and pull-request effects) is owner question OQ-6."
+    },
+    {
+      "id": "S85-013",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "procedure_005 (validation-plan.md:14) tested verdict kinds only, although SC-005 (spec.md:94-98) also requires refusals for a missing acknowledgement, a stale summary hash and a wrong count; procedure_006 (validation-plan.md:15) did not require the REQ-005 part of REQ-006 ('in addition to REQ-005', spec.md:100-101).",
+      "changes": "validation-plan.md procedure_005: stale by `adopted` and by corpus hash, missing acknowledgement, wrong count, substituted summary. procedure_006: an otherwise fully approved target with invalid or stale REQ-005 evidence must refuse."
+    },
+    {
+      "id": "S85-014",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "procedure_008 (validation-plan.md:17) inspected the MCP tool list, not its handlers; procedure_009 (validation-plan.md:18) compared T013 files before and after a run, which cannot catch a source change in the candidate, and did not assert `executionAuthorization` on views (SC-011, spec.md:146-148); procedure_003 had no mutation control for an evaluator-triggered call, `AUTOMATIC_PROMOTION` or the T008 disposition; REQ-009 'begins no T013 transaction' (spec.md:125-126) had no in-memory control.",
+      "changes": "validation-plan.md procedure_003: mutation controls for an evaluator-triggered call, `AUTOMATIC_PROMOTION` true and a changed T008 disposition. procedure_008: resolved MCP handlers and a deliberately added handler call as negative control. procedure_009: `agent_braid/harness_promotion.py` compared with the reviewed base, `executionAuthorization` on every record and view, an in-memory T013 transaction as a failure."
+    },
+    {
+      "id": "S85-015",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "tasks.md:42-44 T007 cited procedure_009 although the owner script is T009; tasks.md:53-54 T009 did not depend on T008 although procedure_009 covers SC-012 'a move and a view'; tasks.md:72 T012 did not depend on T010 although a release may carry the skill view; tasks.md:23-24 T003 did not depend on T002 although plan.md Phases puts the Codex review in P0 before P1.",
+      "changes": "tasks.md: T003 depends on T002; T007 verifies procedure_003 and the module-level controls of procedure_009; T009 depends on T008 and verifies procedure_003, procedure_005 and procedure_009 (trace adds REQ-005 / SC-005); T012 depends on T010 when the release includes the skill view."
+    },
+    {
+      "id": "S85-016",
+      "codexSeverity": "low",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "validation-plan.md:3 said no procedure had obtained evidence while tasks.md:10-15 marks T001 obtained; the T001 record (evidence/t001-owner-review.md:3) names spec.md and plan.md as reviewed while SC-001 (spec.md:50) names spec, plan and tasks; assurance.json SC-001 obtained_evidence is empty.",
+      "changes": "validation-plan.md status line: procedure_001 (T001 record; spec and plan, not tasks) and procedure_010 (this triage) have obtained evidence. assurance.json not edited by hand (task rule); SC-001 obtained_evidence stays empty until the assurance record is updated through the Spec Kit procedure."
+    },
+    {
+      "id": "S85-017",
+      "codexSeverity": "medium",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "REQ-008 (spec.md:116-119) reports divergence 'when adopted differs from the T013 active profile's candidate' but did not define the empty cases, and nothing bound a journal to a registry scope although OD-6 (evidence/t001-owner-review.md:14) chose one pointer set per T013 scope. `registry-status` already reports `scope` and the active decision's profile (agent_braid/harness_cli.py:239-247).",
+      "changes": "plan.md Moves: a journal names its T013 scope (OD-6). plan.md Read path: a journal of another scope is refused; divergence compares two nullable hashes (equal, including both empty, is aligned; one empty side is a divergence). validation-plan.md procedure_008: equal, different, both empty, each one-sided empty and another-scope cases."
+    },
+    {
+      "id": "S85-018",
+      "codexSeverity": "low",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": false,
+      "reason": "Reproduced: with both arms at 0.5, P(drop of at least 6 of 15) = 0.0214 for an unscreened task and P(flag stands | flagged at 5 trials) = 0.0896. The T001 record (evidence/t001-owner-review.md:27) and SPEC-083 REQ-006 quote fixed-sample figures as if they described the staged procedure.",
+      "changes": "None. The T001 record may not be edited here and the statistics belong to SPEC-083 (follow-up: dated amendment or SPEC-083 note). REQ-005 does not depend on these figures, and SPEC-083 OD-6 keeps the summary non-blocking."
+    },
+    {
+      "id": "S85-019",
+      "codexSeverity": "low",
+      "verdict": "fixed",
+      "ownerDecisionNeeded": false,
+      "reason": "T013 already journals a `rolled-back` transition that restores a prior profile (agent_braid/harness_promotion.py:317-320, 421-424) and a begin/commit promotion transaction. spec.md:12-14 and plan.md:30 (Article 19) repeated the benchmark's 'not single, auditable operations', which overstates the gap. docs/strategy/HARNESSING_BENCHMARK.md:164 is outside this spec.",
+      "changes": "spec.md Purpose and plan.md Article 19 row: T013 journals transactions and rollbacks but has no managed labels, restores only the newest prior usable profile and names no current regression reference. The benchmark and the assurance.json `hypotheses` wording are not edited (outside scope; hand-edit rule); follow-up."
+    },
+    {
+      "id": "S85-020",
+      "codexSeverity": "info",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": false,
+      "reason": "Checked: REQ-001 to REQ-015 and SC-001 to SC-015 in assurance.json each have a task tag in tasks.md and a procedure row in validation-plan.md; procedures 001 to 012 exist; the task dependency graph is acyclic before and after this triage.",
+      "changes": "None."
+    },
+    {
+      "id": "S85-021",
+      "codexSeverity": "info",
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": false,
+      "reason": "`registry-status` reads the registry through ProfileRegistry.from_bytes (agent_braid/harness_cli.py:239-240) without a transaction; an optional pointer-journal argument can use the same read path, and SC-012 (spec.md:153-155) compares agent_braid/harness_promotion.py, not harness_cli.py, so T008 editing harness_cli.py is consistent.",
+      "changes": "None."
+    }
+  ],
+  "ownerQuestions": [
+    {
+      "id": "OQ-1",
+      "finding": "S85-001",
+      "question": "How is extend-only history enforced at the pull-request merge boundary when two move pull requests start from the same base?",
+      "options": [
+        "(a) A required CI check on every pull request that touches the journal: the base journal is a prefix of the head journal, exactly one record is appended, its previous-record hash is the base tip, and the gates are re-evaluated against the base; a stale pull request is refused and must be regenerated by the script and reviewed again.",
+        "(b) No new check: the owner resolves conflicts by rerunning the script, and the risk is recorded in Risks.",
+        "(c) A process rule: at most one open move pull request per scope."
+      ],
+      "recommendation": "(a). It turns the OD-2 review into a check the merge cannot skip and needs no keys; (b) relies on the owner noticing a silent re-chain; (c) is not enforced."
+    },
+    {
+      "id": "OQ-2",
+      "finding": "S85-002 (and the adoption part of S85-006)",
+      "question": "What does 'approved on every axis in its scope' (REQ-006) mean against the T013 format, which has one decision per profile and a per-stratum regression map?",
+      "options": [
+        "(a) One T013 decision `approved`, recorded in the registry of the same scope, whose profile candidate hash and scope equal the target and the pointer scope, whose regression map covers a required stratum set named in the move's evidence, and none of whose cited evidence is revoked.",
+        "(b) Separate per-axis T007-style approval records (continuity and coordination) cited by hash next to the T013 decision.",
+        "(c) The T013 decision alone, with whatever strata it contains."
+      ],
+      "recommendation": "(a). It keeps OD-1 (T013 unchanged) and closes the scope, required-strata and revocation gaps; (b) adds a new record kind; (c) admits a continuity-only report, the failure the reviewer describes. (a) and (b) change REQ-006/SC-006 text and assurance.json."
+    },
+    {
+      "id": "OQ-3",
+      "finding": "S85-004 (and the display part of S85-005)",
+      "question": "Which corpus hash is authoritative for 'stale', and how does an existing pointer show that its evidence became stale?",
+      "options": [
+        "(a) The script reads the corpus hash from the SPEC-082 corpus record in the reviewed repository, never from the caller; the view shows each pointer's evidence as fresh or stale against the current `adopted` and corpus hashes; nothing moves automatically.",
+        "(b) The owner supplies the corpus hash, checked only in pull-request review; the view shows no staleness."
+      ],
+      "recommendation": "(a). Otherwise the freshness check depends on a value the mover chooses, and the view presents a historical pointer as current; the view stays read-only."
+    },
+    {
+      "id": "OQ-4",
+      "finding": "S85-008",
+      "question": "Which hard-regression count does the owner type?",
+      "options": [
+        "(a) The count of hard flags that stand after the SPEC-083 confirmation trials, from one named field of the finalized summary that the summary hash binds; the initial count is shown alongside.",
+        "(b) The count of hard flags at the initial n trials.",
+        "(c) Both counts, typed separately."
+      ],
+      "recommendation": "(a), with SPEC-083 asked to name the field, say whether hard flags are confirmed, and write n + 10 instead of 15. The confirmation trials exist to remove false flags, and one bound field stops a later summary from changing what was acknowledged."
+    },
+    {
+      "id": "OQ-5",
+      "finding": "S85-010",
+      "question": "Is opt-in local telemetry inside the read view's 'writes nothing' boundary?",
+      "options": [
+        "(a) Telemetry off (the default) writes nothing; `--telemetry local` may write only the user-local telemetry store outside the repository, and SC-008 says so.",
+        "(b) The pointer view refuses `--telemetry local`."
+      ],
+      "recommendation": "(a). It keeps the CLI's existing opt-in convention and writes no pointer data. It needs an SC-008 text change mirrored in assurance.json."
+    },
+    {
+      "id": "OQ-6",
+      "finding": "S85-012",
+      "question": "What is the full effect list of a move: the pointer journal, the save's `.lock` file and temporary file, and does the owner script perform the Git and pull-request operations itself?",
+      "options": [
+        "(a) The script also creates a branch, commits the journal, pushes and opens the pull request; the effect list is the journal, its `.lock` file, the temporary file and those Git and pull-request effects, all checked by the monitor of procedure_009.",
+        "(b) The script writes the journal (with its `.lock` file and temporary file) and prints the exact Git and gh commands for the owner; the effect list is those three files."
+      ],
+      "recommendation": "(a). OD-3 asks for one owner-run command that prepares the pull request, and the owner prefers automated operations where the owner only decides and merges; the effect list stays explicit. Either answer changes SC-009 ('only the pointer journal changes') and its assurance.json mirror, because the lock and temporary file already fall outside that wording; procedure_009 lists them as a limit until then."
+    },
+    {
+      "id": "OQ-7",
+      "finding": "S85-009",
+      "question": "How does the owner script read the typed hard-regression count?",
+      "options": [
+        "(a) Only from an interactive controlling terminal; a non-interactive run is refused, which forbids headless or automated runs of a move.",
+        "(b) From standard input as well, with the count still typed by the owner; the record and the pull request show the count, and the owner-merged pull request stays the authorization boundary.",
+        "(c) Other, for example a one-time code shown with the summary that must be typed back."
+      ],
+      "recommendation": "(a). The count exists as a read check that an agent cannot fill in ahead (T001 record), and (b) lets any process pipe it in; refusing headless runs costs nothing because the owner runs the move by design (OD-3). Interaction with OQ-6: under OQ-6 (a) the script still runs in the owner's terminal and the Git and pull-request steps need no further input, so (a) here does not block it; if the owner wants moves started from automation, (b) is needed and the read check becomes weaker."
+    }
+  ],
+  "ownerConfirmations": [
+    {
+      "id": "OC-1",
+      "finding": "S85-017",
+      "item": "Divergence rule of the read view (plan.md, Read path): `adopted` and the candidate hash of the SPEC-049 T013 active decision's profile are compared as two nullable hashes; equal values, including both empty, are aligned; any other pair, including one empty side, is a divergence.",
+      "why": "REQ-008 did not define the empty cases; this rule is the reading that reports every mismatch and stays read-only, but it decides what the owner sees as a divergence, so the owner should confirm it.",
+      "recommendation": "Confirm as written."
+    }
+  ],
+  "followUps": [
+    "SPEC-083 REQ-006: write the registered n plus 10 instead of '15 trials', say whether hard flags are confirmed, name the summary field the owner types, and label the false-flag figures as fixed-sample (S85-008, S85-018).",
+    "docs/strategy/HARNESSING_BENCHMARK.md section 3 and the assurance.json `hypotheses` text still say promotion and rollback are not single auditable operations (S85-019).",
+    "assurance.json SC-001 obtained_evidence is empty although procedure_001 and procedure_010 now have obtained evidence (S85-016).",
+    "Answering OQ-2, OQ-4, OQ-5 or OQ-6 changes REQ/SC text; the matching assurance.json requirement and scenario text must change with it."
+  ],
+  "summary": {
+    "fixed": 11,
+    "confirmed": 10,
+    "confirmedOwnerDecisionNeeded": 7,
+    "rejected": 0,
+    "appliedIn": "spec.md (Purpose, Open questions), plan.md, tasks.md, validation-plan.md",
+    "requirementTextChanged": []
+  },
+  "limits": "Independent model review, not human review or approval. It grants no authority; executionAuthorization stays false. Findings were applied to documentation only; no code exists yet. Owner questions stay open until the owner answers them in a dated record."
+}
