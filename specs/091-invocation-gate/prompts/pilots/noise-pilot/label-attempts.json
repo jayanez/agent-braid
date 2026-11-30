@@ -1,0 +1,18 @@
+{
+  "schema": "spec091-label-attempts/v1",
+  "attempts": [
+    {
+      "version": 1,
+      "labelsSha256": "6a841160baa2919b170524f4f606e035535e6642e62872c72eeeb4f02b08250f",
+      "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+      "kappa": {
+        "overall": 1.0,
+        "pairs": {
+          "tool-beneficial|tool-necessary": 1.0
+        }
+      },
+      "disagreements": 0,
+      "outcome": "frozen"
+    }
+  ]
+}

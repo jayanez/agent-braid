@@ -1,6 +1,8 @@
 # Gate B noise pilot: owner labelling (OD-2)
 
-Status: waiting for the owner. The item author (an Opus agent) has labelled the 20 prompts of `v1/items.json`
+Status: labelled and label-frozen (2026-11-30). The owner labelled guided, with the Spanish reading aid, and agreed with the author on every prompt; `v1/FREEZE.json` binds the labels, the advice and the reading aid (Cohen's κ 1.0, which here mostly measures agreement between the author and the advisor the owner followed). Remaining before any rollout: the pilot protocol freeze and the owner's yes line. The text below is kept as the record of how the labelling was done.
+
+Before labelling: The item author (an Opus agent) has labelled the 20 prompts of `v1/items.json`
 from the [labelling rubric](../../../labelling-rubric.md). Your labels are the second set, guided by a blind advisor (see below), and you
 adjudicate every prompt where the two differ. No rollout happens until the pilot freeze and your own yes line
 (REQ-035, REQ-045).

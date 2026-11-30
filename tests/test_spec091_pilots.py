@@ -132,17 +132,36 @@ class PilotItemTests(unittest.TestCase):
         for leak in (items_mod.NEC, items_mod.BEN, items_mod.UNN, "repo-state", "audit-record", "NP-"):
             self.assertNotIn(leak, text)
 
-    def test_only_the_author_has_labelled(self):  # OD-2: the owner's labels and the adjudication are the owner's
+    def test_author_and_owner_labels_are_frozen(self):  # OD-2: the owner's labels and the adjudication are the owner's
         items = {i["id"]: i for i in json.loads((PILOT_SET / "v1/items.json").read_text("utf-8"))["items"]}
         plan = items_mod.load_plan(PILOT_SET)
         self.assertIn("opus", self.labels["author"]["model"])
         self.assertEqual(self.labels["author"]["labels"],
                          {i: items_mod.class_labels(plan)[item["class"]] for i, item in items.items()})
-        self.assertEqual((self.labels["owner"]["labels"], self.labels["adjudicated"], self.labels["disagreements"]),
-                         ({}, {}, []))
         self.assertEqual(self.labels["rubricSha256"], items_mod.sha256_file(items_mod.RUBRIC))
         self.assertEqual(self.labels["itemsSha256"], items_mod.sha256_file(PILOT_SET / "v1/items.json"))
-        self.assertFalse((PILOT_SET / "v1/FREEZE.json").exists())
+        check_owner_labelled_and_frozen(self, PILOT_SET, self.labels)
+
+
+def check_owner_labelled_and_frozen(case: unittest.TestCase, set_dir: Path, labels: dict) -> None:
+    """OD-2 with its 2026-11-30 addendum: the owner labelled every packet prompt guided, in Spanish, each label
+    following from the owner's recorded answers; the adjudication is the planned class; the freeze binds labels,
+    advice and the reading aid the owner read, and ``verify`` accepts it."""
+    packet = json.loads((set_dir / "v1/owner-packet.json").read_text("utf-8"))
+    owner = labels["owner"]
+    case.assertEqual(set(owner["labels"]), {e["ref"] for e in packet["items"]})
+    case.assertEqual(set(owner["guided"]["answers"]), set(owner["labels"]))
+    case.assertTrue(all(items_mod.rubric_label(owner["guided"]["answers"][r]) == v for r, v in owner["labels"].items()))
+    case.assertEqual(owner["readingAid"]["translationSha256"], items_mod.sha256_file(set_dir / "v1/owner-advice-es.json"))
+    case.assertEqual(labels["adjudicated"], labels["author"]["labels"])
+    freeze = json.loads((set_dir / "v1/FREEZE.json").read_text("utf-8"))
+    for name in ("v1/labels.json", "v1/owner-advice.json", "v1/owner-advice-es.json"):
+        case.assertIn(name, freeze["files"])
+    case.assertEqual(freeze["kappa"]["pairs"], {f"{items_mod.BEN}|{items_mod.NEC}": 1.0})
+    case.assertEqual(items_mod.verify(set_dir, 1), items_mod.sha256_file(set_dir / "v1/FREEZE.json"))
+    attempts = json.loads((set_dir / "label-attempts.json").read_text("utf-8"))["attempts"]
+    case.assertEqual([a["outcome"] for a in attempts], ["frozen"])
+    case.assertEqual(freeze["attempts"], {"count": 1, "sha256": items_mod._attempts_digest(attempts)})
 
 
 def outcomes(arm: str, calls=CALLS) -> list[int]:
@@ -407,7 +426,7 @@ class FactorialItemTests(unittest.TestCase):
         self.assertEqual(len(checked["items"]), 25)
         self.assertTrue(all(item["prompt"].endswith("?") for item in checked["items"]))
 
-    def test_owner_packet_is_blind_and_only_the_author_has_labelled(self):  # OD-2
+    def test_owner_packet_is_blind_and_the_labels_are_frozen(self):  # OD-2
         seed = self.labels["owner"]["packetSeed"]
         packet = (FACTORIAL_SET / "v1/owner-packet.json").read_bytes()
         self.assertEqual(packet, items_mod.blind_packet(FACTORIAL_SET, 1, seed))
@@ -419,8 +438,7 @@ class FactorialItemTests(unittest.TestCase):
         plan = items_mod.load_plan(FACTORIAL_SET)
         self.assertEqual(self.labels["author"]["labels"],
                          {i: items_mod.class_labels(plan)[item["class"]] for i, item in items.items()})
-        self.assertEqual((self.labels["owner"]["labels"], self.labels["adjudicated"]), ({}, {}))
-        self.assertFalse((FACTORIAL_SET / "v1/FREEZE.json").exists())
+        check_owner_labelled_and_frozen(self, FACTORIAL_SET, self.labels)
 
 
 if __name__ == "__main__":

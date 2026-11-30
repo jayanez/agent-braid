@@ -1,0 +1,70 @@
+{
+  "schema": "spec091-label-freeze/v1",
+  "setId": "spec091-noise-pilot",
+  "purpose": "noise-pilot",
+  "version": 1,
+  "files": {
+    "plan.json": "20608a4cf1ffa54853bc110b8ced12dbe4a33acafe3f267ee92880f3e9553888",
+    "v1/items.json": "8e4f633ac73ebcd598e00faf5f28b6489a1b38d72dbb629e5be7965b3dc08157",
+    "v1/labels.json": "6a841160baa2919b170524f4f606e035535e6642e62872c72eeeb4f02b08250f",
+    "v1/owner-advice.json": "b0c52f583eda3aa3fedb0a0abd6b18bcb5e8c438f43b19088df210cb13215989",
+    "v1/owner-advice-es.json": "8286f9c2eb6707a7085bcbb9d8a884d76a7d2722c8991803f8d5ce5a0ca8c777"
+  },
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "previous": null,
+  "threshold": 0.6,
+  "kappa": {
+    "overall": 1.0,
+    "pairs": {
+      "tool-beneficial|tool-necessary": 1.0
+    }
+  },
+  "counts": {
+    "tool-necessary": {
+      "repo-state": 10
+    },
+    "tool-beneficial": {
+      "audit-record": 10
+    },
+    "tool-unnecessary": {}
+  },
+  "nearMiss": 0,
+  "agreedOnly": {
+    "items": [
+      "NP-01",
+      "NP-02",
+      "NP-03",
+      "NP-04",
+      "NP-05",
+      "NP-06",
+      "NP-07",
+      "NP-08",
+      "NP-09",
+      "NP-10",
+      "NP-11",
+      "NP-12",
+      "NP-13",
+      "NP-14",
+      "NP-15",
+      "NP-16",
+      "NP-17",
+      "NP-18",
+      "NP-19",
+      "NP-20"
+    ],
+    "counts": {
+      "tool-necessary": 10,
+      "tool-beneficial": 10
+    }
+  },
+  "disagreements": 0,
+  "ownerGuidance": {
+    "adviceSha256": "b0c52f583eda3aa3fedb0a0abd6b18bcb5e8c438f43b19088df210cb13215989",
+    "advisorModel": "claude-opus-5-5",
+    "ownerFollowedAdvisor": 20
+  },
+  "attempts": {
+    "count": 1,
+    "sha256": "558fe3cbd3fc8ee3d4c3189741df7cf8836067d852cd68b0a3e30f56ddf27ce9"
+  }
+}

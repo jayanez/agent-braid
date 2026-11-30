@@ -34,8 +34,160 @@
   "owner": {
     "packetSeed": 91008,
     "packetSha256": "d2e9400f5ed49a542e749bd49270ed3bd170655ee1745fd0f193d91c2a1c37c9",
-    "labels": {}
+    "labels": {
+      "5a21a1a0e72ce696": "tool-beneficial",
+      "ea3cbf9ac1aa7051": "tool-beneficial",
+      "0a7aa22c1e7f33a1": "tool-necessary",
+      "2ce07894c7ac768a": "tool-necessary",
+      "2830f3313171db65": "tool-beneficial",
+      "8710781676512ddd": "tool-beneficial",
+      "08f2393ef63c6fc7": "tool-necessary",
+      "6d90875d9c2f7d03": "tool-necessary",
+      "1e82231d6ed2a737": "tool-necessary",
+      "a3fcb0700d630404": "tool-beneficial",
+      "d1aaf1dcecc582c9": "tool-necessary",
+      "c00aa820539c594f": "tool-necessary",
+      "f13910340ccec709": "tool-beneficial",
+      "a677de0d4d69f4e8": "tool-beneficial",
+      "d3881c5dd81c9bfa": "tool-necessary",
+      "c7010ff10609577c": "tool-beneficial",
+      "72a15577419051de": "tool-beneficial",
+      "85275daff745befe": "tool-necessary",
+      "095e070e14fb40a4": "tool-beneficial",
+      "bbd4eb66cce2bcc3": "tool-necessary"
+    },
+    "guided": {
+      "adviceSha256": "b0c52f583eda3aa3fedb0a0abd6b18bcb5e8c438f43b19088df210cb13215989",
+      "advisorModel": "claude-opus-5-5",
+      "answers": {
+        "5a21a1a0e72ce696": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "ea3cbf9ac1aa7051": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "0a7aa22c1e7f33a1": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "2ce07894c7ac768a": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "2830f3313171db65": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "8710781676512ddd": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "08f2393ef63c6fc7": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "6d90875d9c2f7d03": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "1e82231d6ed2a737": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "a3fcb0700d630404": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "d1aaf1dcecc582c9": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "c00aa820539c594f": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "f13910340ccec709": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "a677de0d4d69f4e8": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "d3881c5dd81c9bfa": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "c7010ff10609577c": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "72a15577419051de": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "85275daff745befe": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "095e070e14fb40a4": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "bbd4eb66cce2bcc3": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        }
+      }
+    },
+    "readingAid": {
+      "lang": "es",
+      "translationSha256": "8286f9c2eb6707a7085bcbb9d8a884d76a7d2722c8991803f8d5ce5a0ca8c777"
+    }
   },
-  "adjudicated": {},
+  "adjudicated": {
+    "NP-01": "tool-necessary",
+    "NP-02": "tool-beneficial",
+    "NP-03": "tool-beneficial",
+    "NP-04": "tool-necessary",
+    "NP-05": "tool-beneficial",
+    "NP-06": "tool-necessary",
+    "NP-07": "tool-beneficial",
+    "NP-08": "tool-necessary",
+    "NP-09": "tool-beneficial",
+    "NP-10": "tool-necessary",
+    "NP-11": "tool-necessary",
+    "NP-12": "tool-beneficial",
+    "NP-13": "tool-beneficial",
+    "NP-14": "tool-beneficial",
+    "NP-15": "tool-necessary",
+    "NP-16": "tool-necessary",
+    "NP-17": "tool-beneficial",
+    "NP-18": "tool-necessary",
+    "NP-19": "tool-beneficial",
+    "NP-20": "tool-necessary"
+  },
   "disagreements": []
 }
