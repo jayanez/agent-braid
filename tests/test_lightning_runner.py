@@ -72,6 +72,26 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(parse_claude(stdout).key_source, 'oauth')
         self.assertIsNone(parse_claude(json.dumps({'type': 'system', 'subtype': 'init'})).key_source)
 
+    def test_claude_parser_never_counts_the_synthetic_model_as_a_server_model(self):
+        # Claude Code injects an assistant message with model "<synthetic>" for an API error it gave up on (SPEC-090
+        # T020 pilot spec090-pilot-1 stopped on one as a false model change).
+        rows = [{'type': 'system', 'subtype': 'init', 'model': 'claude-sonnet-5-5', 'apiKeySource': 'oauth'},
+                {'type': 'assistant', 'message': {'model': 'claude-sonnet-5-5', 'role': 'assistant', 'content': [
+                    {'type': 'tool_use', 'id': 't1', 'name': 'Read', 'input': {'file_path': 'a'}}]}},
+                {'type': 'user', 'message': {'role': 'user', 'content': [
+                    {'type': 'tool_result', 'tool_use_id': 't1', 'content': 'ok'}]}},
+                {'type': 'assistant', 'message': {'model': '<synthetic>', 'role': 'assistant', 'content': [
+                    {'type': 'text', 'text': 'API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}'}]}},
+                {'type': 'result', 'subtype': 'success', 'is_error': True, 'num_turns': 2}]
+        transcript = parse_claude('\n'.join(json.dumps(r) for r in rows))
+        self.assertEqual((transcript.models, transcript.synthetic_messages), (['claude-sonnet-5-5'], 1))
+        self.assertTrue(transcript.synthetic_text.startswith('API Error: 529'))
+        self.assertEqual([c.tool for c in transcript.tool_calls], ['Read'])
+        only = parse_claude(json.dumps(rows[3]))
+        self.assertEqual((only.models, only.synthetic_messages), ([], 1))
+        control = parse_claude('\n'.join(json.dumps(r) for r in rows[:3]))
+        self.assertEqual((control.models, control.synthetic_messages), (['claude-sonnet-5-5'], 0))
+
     def test_quota_messages_map_to_budget_stop_names(self):
         from agent_braid.harness_hosts import _BUDGET_STOPS
         self.assertEqual(runner.quota_stop('', 'Weekly limit reached'), 'weekly-stop')
@@ -557,6 +577,18 @@ class MetadataTests(Base):
         with self.assertRaises(runner.RunnerError) as caught:
             runner.metadata_report(self.home, status['runId'])
         self.assertEqual(caught.exception.code, 'report-field-missing')
+
+    def test_a_recorded_synthetic_attempt_is_not_a_scored_rollout(self):
+        # an attempt recorded before the "<synthetic>" model was recognised (the stopped SPEC-090 T020 pilot)
+        status = self.pinned()
+        path = store.RunStore(self.home, status['runId']).root / store.META
+        lines = path.read_text().splitlines()
+        row = json.loads(lines[0])
+        row['serverModel'] = '<synthetic>,fake-claude-model'
+        path.write_text('\n'.join([json.dumps(row), *lines[1:]]) + '\n')
+        rows = runner.metadata_report(self.home, status['runId'])['rollouts']
+        self.assertEqual(len(rows), len(lines) - 1)
+        self.assertNotIn(row['attemptId'], {r['attemptId'] for r in rows})
 
     def test_a_missing_record_or_field_fails_the_report(self):
         status = self.pinned()

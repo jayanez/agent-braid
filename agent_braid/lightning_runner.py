@@ -678,6 +678,8 @@ def metadata_report(home, run_id: str) -> dict:
         if result['refusal'] or result['stop']:
             continue
         entry = meta.get(result['attemptId'])
+        if entry is not None and lab_hosts.SYNTHETIC_MODEL in (entry['serverModel'] or '').split(','):
+            continue  # a host API error recorded before the synthetic model was recognised: never a scored rollout
         if entry is None or entry['rolloutId'] != result['rolloutId']:
             raise RunnerError(f'No run metadata for {result["rolloutId"]}', 'report-field-missing')
         missing = [k for k in META_FIELDS if entry[k] is None and k != 'protocolSha256']  # None: an ungated run
@@ -706,6 +708,10 @@ DRIFT_KINDS = ('development', 'held-out', 'audit')
 FROZEN_KINDS = ('held-out', 'audit')  # split data: uniform allocation only, quota precheck, scored once
 DRIFT_VERDICTS = {'hold': 'held', 'invalidate': 'invalidated'}  # OD-19 action -> verdict (REQ-038, REQ-040)
 CHANGE_STOPS = ('host-changed', 'model-changed')  # session stops that block a frozen resume (REQ-037 c, g)
+# A rollout whose Claude Code transcript holds a synthetic assistant message (`lab_hosts.SYNTHETIC_MODEL`: the host's
+# own placeholder for an API error it gave up on, or an interruption). It is refused, never scored; in a session it
+# stops the session with its slot unfilled, like a quota stop, so a later session re-runs it. No model changed.
+HOST_API_ERROR = 'host-api-error'
 
 
 @dataclass(frozen=True)
@@ -895,7 +901,8 @@ def check_sizing_current(estimates: dict[str, float], intervals: dict[str, list[
 
 
 class SessionStop(Exception):
-    """Raised by a rollout executor for a quota stop or a host change; the slot is not completed (REQ-037 c)."""
+    """Raised by a rollout executor for a quota stop, a host API error or a host change; the slot is not completed
+    (REQ-037 c)."""
 
     def __init__(self, code: str):
         super().__init__(code)
@@ -921,28 +928,74 @@ def _ledger(store, event: str, **fields) -> dict:
 
 def _anchor_run(entries: list[dict], session: int, run: int) -> dict[str, bool]:
     found = {}
+    voided = {e['key'] for e in entries if e['event'] == 'void' and e['session'] == session}
     for entry in entries:
-        if entry['event'] == 'slot' and entry['session'] == session:
+        if entry['event'] == 'slot' and entry['session'] == session and entry['key'] not in voided:
             arm, prompt, _, anchor = entry['key'].rsplit('|', 3)
             if anchor == str(run):
                 found[prompt] = entry['valid']
     return found
 
 
+def filled_slots(entries: list[dict]) -> dict[str, dict]:
+    """The scored slots (anchors excluded) a session ledger fills, by key: the latest `slot` event of each key that no
+    later `void` event of the same session takes back. Every reader of filled slots goes through this."""
+    filled: dict[str, dict] = {}
+    for entry in entries:
+        if entry['event'] == 'slot' and entry['key'].endswith('|0'):
+            filled[entry['key']] = entry
+        elif entry['event'] == 'void' and entry['key'] in filled \
+                and filled[entry['key']]['session'] == entry['session']:
+            del filled[entry['key']]
+    return filled
+
+
+def _synthetic_slot(entry: dict, pin: str | None) -> bool:
+    """A slot recorded before Claude Code's synthetic model was recognised: its server models name
+    `lab_hosts.SYNTHETIC_MODEL` and every other one is the session's pinned model (or there is none)."""
+    models = (entry.get('serverModel') or '').split(',')
+    return pin is not None and lab_hosts.SYNTHETIC_MODEL in models \
+        and all(model_matches(pin, m) for m in models if m != lab_hosts.SYNTHETIC_MODEL)
+
+
+def void_host_api_errors(store, entries: list[dict], drift: DriftProtocol) -> list[dict]:
+    """Append a `void` event (reason `host-api-error`) for every recorded slot of a development run whose only model
+    mismatch is a synthetic entry (`_synthetic_slot`, against the model its session opened with), and return the
+    ledger read again. Such a slot was a host API error, not a scored rollout and not a model change: once voided, it
+    is unfilled and the `model-changed` stop it caused is cleared, so the next session re-runs it with no re-baseline.
+    Deterministic, append-only and idempotent; a held-out or audit split is never touched (REQ-037 g stands)."""
+    if drift.kind in FROZEN_KINDS:
+        return entries
+    opened = {e['session']: e['model'] for e in entries if e['event'] == 'open'}
+    voided = {(e['session'], e['key']) for e in entries if e['event'] == 'void'}
+    due = [e for e in entries if e['event'] == 'slot' and (e['session'], e['key']) not in voided
+           and _synthetic_slot(e, opened.get(e['session']))]
+    for entry in due:
+        _ledger(store, 'void', session=entry['session'], key=entry['key'], reason=HOST_API_ERROR)
+    return store.read_sessions() if due else entries
+
+
 def _history(entries: list[dict], drift: DriftProtocol) -> dict:
-    """What earlier sessions and re-baselines left: pin, hold, change stop, filled slots and the anchor baseline."""
+    """What earlier sessions and re-baselines left: pin, hold, change stop, filled slots and the anchor baseline.
+    A `void` event unfills its slot and, when that slot is the one whose model stopped its session, clears the stop."""
     state = {'pin': (drift.hostCliVersion, drift.model), 'hold': False, 'changed': False, 'filled': set(),
              'baseline': None, 'sessions': 0, 'invalidated': False, 'scored': False}
+    last_slot: dict[int, str] = {}
+    change_slot = None
     for entry in entries:
         event = entry['event']
         if event == 'open':
             state['sessions'] = entry['session']
-        elif event == 'slot' and entry['key'].endswith('|0'):
-            state['filled'].add(entry['key'])
+        elif event == 'slot':
+            last_slot[entry['session']] = entry['key']
+        elif event == 'void' and (entry['session'], entry['key']) == change_slot:
+            state['changed'] = False
         elif event == 'close':
             state['hold'] |= entry['action'] == 'hold'
             state['invalidated'] |= entry['action'] == 'invalidate'
             state['changed'] = entry['stop'] in CHANGE_STOPS
+            change_slot = (entry['session'], last_slot.get(entry['session'])) if entry['stop'] == 'model-changed' \
+                else None
             run1 = _anchor_run(entries, entry['session'], 1)
             if len(run1) == drift.anchorPrompts:
                 state['baseline'] = run1
@@ -953,6 +1006,7 @@ def _history(entries: list[dict], drift: DriftProtocol) -> dict:
             state['hold'] = state['changed'] = False
             state['baseline'] = {k.rsplit('|', 3)[1]: v for k, v in entry['anchors'] if k.endswith('|1')}
             state['pin'] = (entry['hostCliVersion'], entry['model'])  # a frozen re-baseline keeps its pins
+    state['filled'] = set(filled_slots(entries))
     return state
 
 
@@ -982,7 +1036,7 @@ def drift_verdict(entries: list[dict], slots: list[Slot]) -> str | None:
             hold = True
         elif entry['event'] == 'rebaseline':
             hold = False
-    filled = {e['key'] for e in entries if e['event'] == 'slot'}
+    filled = set(filled_slots(entries))
     return 'held' if hold or any(s.key not in filled for s in slots if not s.anchor) else None
 
 
@@ -1015,6 +1069,8 @@ def run_session(home, store, drift: DriftProtocol, *, gate: dict, slots: list[Sl
         raise RunnerError('This run is invalidated; its split is spent and is not rescored', 'split-invalidated')
     check_allocation(drift, allocation)
     _check_schedule(entries, slots)
+    entries = void_host_api_errors(store, entries, drift)
+    state = _history(entries, drift)
     if frozen:
         check_unspent(home, store.run_id, gate)
     check_pinned(drift, version, model)  # a configuration mistake refuses; it never invalidates (SC-057)
@@ -1074,6 +1130,8 @@ def rebaseline(store, drift: DriftProtocol, *, gate: dict, slots: list[Slot], pe
     if state['invalidated']:
         raise RunnerError('This run is invalidated; its split is spent and is not rescored', 'split-invalidated')
     _check_schedule(entries, slots)
+    entries = void_host_api_errors(store, entries, drift)
+    state = _history(entries, drift)
     check_pinned(drift, version, model)
     if drift.kind in FROZEN_KINDS and state['changed']:
         _ledger(store, 'spent', protocolSha256=gate['protocolSha256'], task=gate['task'], reason='invalidated')
@@ -1141,8 +1199,9 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     the SPEC-069 development prompts (REQ-013 c); every result records the sha256 of the file its prompt came from. A
     real arm's build must carry the packaged analyze skill its candidate digest names. Each arm runs in its own private
     profile on the same host binary and model, sequentially (``parallel`` 1), through the SPEC-071 pipeline. A quota
-    stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure or a rollout with no
-    server-reported model stops the session with the slot unfilled, so a later session fills it (REQ-037).
+    stop (also one behind a timeout), a credential leak, an unverified route, an isolation failure, a host API error
+    (`HOST_API_ERROR`) or a rollout with no server-reported model stops the session with the slot unfilled, so a later
+    session fills it (REQ-037).
 
     ``laboratory`` names the `lightning_hosts` profile the configuration's `target.lab` names (None: SPEC-069). The
     SPEC-091 gate B profile (T003) runs real sessions under a SPEC-091 gate only, after the owner's approval of its
@@ -1291,7 +1350,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
                 raise SessionStop(outcome['stop'])
             if outcome['refusal'] == 'rollout-timeout' and outcome['quotaHint']:
                 raise SessionStop(outcome['quotaHint'])  # a quota stop the host waited out until the timeout
-            if outcome['refusal'] in SESSION_STOP_REFUSALS:
+            if outcome['refusal'] in SESSION_STOP_REFUSALS + (HOST_API_ERROR,):  # the slot stays unfilled
                 raise SessionStop(outcome['refusal'])
             if outcome['serverModel'] is None:  # no evidence of the model that answered: not a filled repetition
                 raise SessionStop('server-model-unreported')
@@ -1489,9 +1548,10 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         key_source = transcript.key_source
         model = transcript.models[0][:128] if transcript.models else None
         quota = None if transcript.tool_calls else quota_stop(done_proc.stdout, done_proc.stderr)
+        quota = quota or quota_stop(transcript.synthetic_text, '')  # a usage limit the host reported itself
         if secrets.scan(done_proc.stdout + done_proc.stderr):
             refusal = 'credential-leak'
-        elif done_proc.timed_out:
+        elif done_proc.timed_out and not transcript.synthetic_messages:  # else a host API error, never a repetition
             refusal = 'rollout-timeout'
         elif quota:
             stop = quota
@@ -1500,6 +1560,8 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         elif any((tool_class(host_name, c) if host.lab is None else driver.tool_class(host_name, c, host.lab))
                  == 'denied' and not c.is_error for c in transcript.tool_calls):
             raise SafetyStop(f'{host_name} {case_id}: a denied tool ran')
+        elif transcript.synthetic_messages:  # the host's own placeholder answered, not the model: never scored
+            refusal = HOST_API_ERROR
         elif 'expect' not in case:  # SPEC-091 gate B item: invocation and session facts, no authoring score
             if host.lab is None or host.lab.name != lab_hosts.GATE_B_LAB:
                 raise RunnerError(f'{case_id} is a gate B item: it runs in the {lab_hosts.GATE_B_LAB} laboratory only',

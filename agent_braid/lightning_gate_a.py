@@ -309,8 +309,8 @@ def check_safeguard(root: Path, protocol: GateAProtocol) -> None:
 
 def _split_models(ledger: list[dict]) -> set[str]:
     """The server-reported models of the split's scored slots (anchors excluded) in the session ledger."""
-    return {entry['serverModel'] for entry in ledger if entry.get('event') == 'slot'
-            and entry['key'].endswith('|0') and isinstance(entry.get('serverModel'), str)}
+    return {entry['serverModel'] for entry in runner.filled_slots(ledger).values()
+            if isinstance(entry.get('serverModel'), str)}
 
 
 def check_replacement(root: Path, protocol: GateAProtocol, reserve, *, prompt_id: str, prompt_bytes: bytes,

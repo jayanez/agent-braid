@@ -388,7 +388,7 @@ def collect(home, run_id: str, pilot: Pilot, slot_blocks: list[tuple[str, int]],
     store = store_mod.RunStore(home, run_id)
     manifest = store.manifest()
     entries = store.read_sessions()
-    filled = {e['key'] for e in entries if e['event'] == 'slot' and e['key'].endswith('|0')}
+    filled = set(runner.filled_slots(entries))  # a voided slot (a host API error) is unfilled
     results = {r.value['rolloutId']: r.value for r in store.read('result')}
     meta = {m['attemptId']: m for m in store.read_meta()}
     facts = {g['attemptId']: g for g in store.read_gate_b()}

@@ -249,7 +249,7 @@ def collect(home, run_id: str, prompt_ids: list[str], *, label: str, prompts_sha
     pilot), the frozen prompt file sha256 and the frozen protocol sha256, so a rehearsal never mixes into a run."""
     store = store_mod.RunStore(home, run_id)
     entries = store.read_sessions()
-    filled = {e['key']: e['valid'] for e in entries if e['event'] == 'slot' and e['key'].endswith('|0')}
+    filled = {key: e['valid'] for key, e in runner.filled_slots(entries).items()}  # a voided slot is unfilled
     last = {result.value['rolloutId']: result.value for result in store.read('result')}
     protocol = {m['rolloutId']: m['protocolSha256'] for m in store.read_meta()}
     valid = {arm: {p: [] for p in prompt_ids} for arm in pilot.ARM_IDS}
