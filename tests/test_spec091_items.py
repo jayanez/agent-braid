@@ -899,6 +899,157 @@ class OwnerLabelTests(unittest.TestCase):
             s.freeze(self.corpus)
         self.assertEqual(caught.exception.code, "guided-mismatch")
 
+    def write_translation(self, s: SetBuilder, doc: dict, **override) -> dict:
+        """A synthetic Spanish reading aid for the advice ``doc``: each prompt and each non-null text marked."""
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        packet = json.loads(items_mod.blind_packet(s.set_dir, 1, record["owner"]["packetSeed"], rubric=s.rubric))
+        texts = ("scopeWhy", "missingFactWhy", "artifactWhy", "doubt")
+        items = {e["ref"]: {"prompt": f"ES {e['ref']}",
+                            **{k: None if doc["advice"][e["ref"]][k] is None else f"motivo {k}" for k in texts}}
+                 for e in packet["items"]}
+        sha = hashlib.sha256((s.set_dir / "v1" / items_mod.ADVICE_FILE).read_bytes()).hexdigest()
+        es = {"schema": items_mod.TRANSLATION_SCHEMA, "setId": doc["setId"], "adviceSha256": sha,
+              "packetSha256": doc["packetSha256"], "translator": {"model": "claude-opus-5-5", "inputs": "packet"},
+              "rubric": "RÚBRICA EN ESPAÑOL", "items": items, **override}
+        s.write_json(s.set_dir / "v1" / items_mod.TRANSLATION_FILE, es)
+        return es
+
+    def test_spanish_labelling_shows_the_reading_aid_and_freezes(self):
+        """``--lang es``: Spanish questions and the reading aid beside the English; labels stay English and the
+        freeze binds the translation the owner read."""
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        order, intended = self.packet_order(s), s.intended()
+        author = {**intended, order[0]: NEC if intended[order[0]] == BEN else BEN}
+        self.pending(s, author=author)
+        self.write_translation(s, self.write_advice(s, intended))
+        keys = [{"y": "s"}.get(k, k) for i in order for k in self.KEYS[intended[i]]]
+        digit = {NEC: "1", BEN: "2"}
+        said, queue = [], ["r"] + keys + ["c", digit[intended[order[0]]], "el asesor y yo coincidimos"]
+
+        def ask(prompt: str) -> str:
+            said.append(prompt)
+            return queue.pop(0)
+
+        items_mod.owner_label(s.set_dir, 1, ask=ask, say=said.append, rubric=s.rubric, lang="es")
+        text = "\n".join(said)
+        self.assertEqual(queue, [])
+        before, after = text.split(items_mod._TEXT["es"]["reveal"])
+        ref = items_mod.item_ref(7, order[0])
+        for shown in ("RÚBRICA EN ESPAÑOL", "--- original (authoritative) ---", "P1 trabajo que interactúa",
+                      f"ES {ref}", "Traducción (ayuda; manda el original en inglés):", "motivo scopeWhy",
+                      "El asesor (un agente Opus ciego", "(s sí, n no, r rúbrica, q parar y guardar)"):
+            self.assertIn(shown, before)
+        self.assertIn("motivo scopeWhy\n      original: synthetic reason scope", text)  # English kept below
+        self.assertIn("[desacuerdo 1/1]", after)
+        self.assertIn(f"ES {ref}", after)
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertEqual(record["owner"]["labels"], {items_mod.item_ref(7, i): intended[i] for i in order})
+        sha = hashlib.sha256((s.set_dir / "v1" / items_mod.TRANSLATION_FILE).read_bytes()).hexdigest()
+        self.assertEqual(record["owner"]["readingAid"], {"lang": "es", "translationSha256": sha})
+        value = s.freeze(self.corpus)
+        self.assertIn("v1/" + items_mod.TRANSLATION_FILE, value["files"])
+        items_mod.verify(s.set_dir, 1)
+        es = json.loads((s.set_dir / "v1" / items_mod.TRANSLATION_FILE).read_text("utf-8"))
+        es["rubric"] = "otra"
+        s.write_json(s.set_dir / "v1" / items_mod.TRANSLATION_FILE, es)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            items_mod.verify(s.set_dir, 1)
+        self.assertEqual(caught.exception.code, "label-hash-mismatch")
+
+    def test_reading_aid_is_bound_only_as_read(self):
+        """The freeze binds the translation the owner's labels record having read, and only that one."""
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        order, intended = self.packet_order(s), s.intended()
+        keys = [k for i in order for k in self.KEYS[intended[i]]]
+        # labelled in English beside a translation nobody read: valid, and the translation is not bound
+        self.pending(s)
+        doc = self.write_advice(s, intended)
+        self.write_translation(s, doc)
+        self.run_label(s, keys + ["c"])
+        record = json.loads((s.set_dir / "v1" / "labels.json").read_text("utf-8"))
+        self.assertNotIn("readingAid", record["owner"])
+        self.assertNotIn("v1/" + items_mod.TRANSLATION_FILE, s.freeze(self.corpus)["files"])
+        # read in Spanish, then the translation is swapped before the freeze: refused
+        (s.set_dir / "v1" / "FREEZE.json").unlink()
+        s.write_json(s.set_dir / "v1" / "labels.json", {**record, "owner": {**record["owner"], "readingAid": {
+            "lang": "es", "translationSha256": "0" * 64}}})
+        with self.assertRaises(items_mod.ItemError) as caught:
+            s.freeze(self.corpus)
+        self.assertEqual(caught.exception.code, "translation-mismatch")
+        # a recorded reading aid whose file is gone is refused too
+        (s.set_dir / "v1" / items_mod.TRANSLATION_FILE).unlink()
+        with self.assertRaises(items_mod.ItemError) as caught:
+            s.freeze(self.corpus)
+        self.assertEqual(caught.exception.code, "translation-mismatch")
+
+    def test_english_asks_again_on_a_spanish_yes(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        self.write_advice(s, s.intended())
+        result, text, left = self.run_label(s, ["s", "q"])
+        self.assertEqual((result["owner"], left), (0, []))
+        self.assertEqual(text.count("Q1 interacting work: Does"), 2)
+
+    def test_spanish_without_a_translation_and_unknown_languages(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        self.pending(s)
+        self.write_advice(s, s.intended())
+        said = []
+        result = items_mod.owner_label(s.set_dir, 1, ask=lambda _: "q", say=said.append, rubric=s.rubric, lang="es")
+        self.assertEqual(result["owner"], 0)
+        self.assertIn("P1 trabajo que interactúa", "\n".join(said))
+        self.assertNotIn("Traducción", "\n".join(said))
+        with self.assertRaises(items_mod.ItemError) as caught:
+            items_mod.owner_label(s.set_dir, 1, ask=lambda _: "q", say=said.append, rubric=s.rubric, lang="fr")
+        self.assertEqual(caught.exception.code, "schema")
+
+    def test_translation_mismatches_are_refused(self):
+        s = SetBuilder(self, "noise-pilot", RECALL_PLAN, 0)
+        intended = s.intended()
+        self.pending(s)
+        doc = self.write_advice(s, intended)
+        ref = next(iter(doc["advice"]))
+        cases = [({"adviceSha256": "0" * 64}, "translation-mismatch"),
+                 ({"packetSha256": "0" * 64}, "translation-mismatch"),
+                 ({"setId": "another-set"}, "translation-mismatch"),
+                 ({"rubric": " "}, "schema"),
+                 ({"translator": {"model": "claude-sonnet-5-5", "inputs": "packet"}}, "schema")]
+        for override, code in cases:
+            self.write_translation(s, doc, **override)
+            with self.assertRaises(items_mod.ItemError) as caught:
+                self.run_label(s, [])
+            self.assertEqual(caught.exception.code, code, override)
+        es = self.write_translation(s, doc)
+        es["items"].pop(ref)
+        s.write_json(s.set_dir / "v1" / items_mod.TRANSLATION_FILE, es)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "translation-mismatch")
+        es = self.write_translation(s, doc)
+        null = next(k for k in ("missingFactWhy", "artifactWhy") if doc["advice"][ref][k] is None)
+        for change in ({"scopeWhy": None},            # a reason the advice gives is left untranslated
+                       {"doubt": "una duda"},          # a text the advice does not give is invented
+                       {null: "inventado"},
+                       {"extra": "x"}):
+            es = self.write_translation(s, doc)
+            es["items"][ref].update(change)
+            s.write_json(s.set_dir / "v1" / items_mod.TRANSLATION_FILE, es)
+            with self.assertRaises(items_mod.ItemError) as caught:
+                self.run_label(s, [])
+            self.assertEqual(caught.exception.code, "schema", change)
+        es = self.write_translation(s, doc)
+        del es["items"][ref]["prompt"]
+        s.write_json(s.set_dir / "v1" / items_mod.TRANSLATION_FILE, es)
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "schema")
+        # a translation without the advice it translates is refused, in English too
+        es = self.write_translation(s, doc)
+        (s.set_dir / "v1" / items_mod.ADVICE_FILE).unlink()
+        with self.assertRaises(items_mod.ItemError) as caught:
+            self.run_label(s, [])
+        self.assertEqual(caught.exception.code, "translation-mismatch")
+
     def test_pilot_advice_covers_each_blind_packet(self):
         """The committed pilot advice advises exactly its packet's prompts under the labels' rubric."""
         for name in ("noise-pilot", "dev-factorial"):
@@ -909,6 +1060,9 @@ class OwnerLabelTests(unittest.TestCase):
                                            record["rubricSha256"], {e["ref"] for e in packet["items"]})
             self.assertIsNotNone(loaded)
             self.assertIn("opus", loaded[0]["advisor"]["model"])
+            translated = items_mod.load_translation(set_dir, loaded, record["owner"]["packetSha256"],
+                                                    {e["ref"] for e in packet["items"]})
+            self.assertIsNotNone(translated, f"{name} has a Spanish reading aid")
 
     def test_rubric_section_is_verbatim(self):
         section = items_mod._rubric_section(items_mod.RUBRIC)

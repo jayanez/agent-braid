@@ -36,6 +36,12 @@ asks the rubric's questions one at a time as `y` (yes) or `n` (no), and your lab
 
 You may answer differently from the advisor; when its confidence is low it says why. Your answers are recorded.
 
+`--lang es` (in the commands below) asks in Spanish and, from `v1/owner-advice-es.json`, shows a Spanish
+translation of each prompt, of the advisor's reasons and of the rubric's label section beside the English. The
+English text is authoritative; the translation is a reading aid, made by a separate Opus agent from the packet, the
+advice and the rubric only, and the freeze binds it because you read it. Answer `s` or `y` for yes, `n` for no.
+Labels are recorded in English. Without `--lang es` the command asks in English and shows no translation.
+
 ## Before you start
 
 - Precondition: the pull request that adds this set's `v1/items.json`, `v1/labels.json` and `v1/owner-packet.json`
@@ -55,19 +61,19 @@ Terminal: Terminal.app. Directory: the root of your main agent-braid checkout. T
 `agent-braid-owner-labels` worktree; this brings it to the current `develop` and starts labelling:
 
 ```bash
-cd ../agent-braid-owner-labels && git fetch -q origin && git checkout -q --detach origin/develop && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial
+cd ../agent-braid-owner-labels && git fetch -q origin && git checkout -q --detach origin/develop && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial --lang es
 ```
 
 If that worktree does not exist, from the checkout root:
 
 ```bash
-git fetch -q origin && git worktree add -q ../agent-braid-owner-labels origin/develop && cd ../agent-braid-owner-labels && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial
+git fetch -q origin && git worktree add -q ../agent-braid-owner-labels origin/develop && cd ../agent-braid-owner-labels && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial --lang es
 ```
 
 To continue after a stop, from the checkout root:
 
 ```bash
-cd ../agent-braid-owner-labels && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial
+cd ../agent-braid-owner-labels && python3.13 -m scripts.spec091_build_items label specs/091-invocation-gate/prompts/pilots/dev-factorial --lang es
 ```
 
 If the noise pilot labels in that worktree are not committed yet, the `git checkout` of the first command carries

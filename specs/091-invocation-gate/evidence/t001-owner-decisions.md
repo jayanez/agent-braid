@@ -133,3 +133,10 @@ Consequences recorded with the decision:
   label is right; the planned class still has to match the adjudicated label, as before.
 - This applies from T008 and T009 onwards. Another item set is labelled guided only if its advice file exists
   before its owner labelling starts; a labelling started unguided is refused if advice appears halfway.
+- Same day, before any label was saved, the owner said the precision of some questions was hard to follow in
+  English and asked for them in Spanish. `label --lang es` asks the rubric's questions in Spanish and shows, from
+  `v1/owner-advice-es.json`, a Spanish translation of each prompt, of the advisor's reasons and of the rubric's label
+  section beside the English. The English text stays authoritative and labels are recorded in English. A third Opus
+  context made the translation from the blind packet, the advice and the rubric section only; the freeze binds the
+  file by sha256 because the owner read it. This is a reading aid, not a change to OD-2: a translation can still
+  shift a nuance, which is why the original is shown beside it.
