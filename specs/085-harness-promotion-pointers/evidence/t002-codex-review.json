@@ -92,10 +92,10 @@
     {
       "id": "S85-009",
       "codexSeverity": "medium",
-      "verdict": "fixed",
-      "ownerDecisionNeeded": false,
-      "reason": "The T001 record (evidence/t001-owner-review.md:24) says 'an agent cannot fill it in ahead'; a script reading standard input can be fed the count. REQ-003 (spec.md:63-66) already says the actor is self-asserted and protection comes from OD-2, so the typed count is a read check, not authentication.",
-      "changes": "plan.md Write path: acknowledgement read from the controlling terminal and refused when it is not interactive; the owner-merged pull request named as the authorization boundary; the count described as a read check, not proof of who typed it. validation-plan.md procedure_005: non-interactive terminal case. The T001 record is not edited."
+      "verdict": "confirmed",
+      "ownerDecisionNeeded": true,
+      "reason": "The T001 record (evidence/t001-owner-review.md:24) says 'an agent cannot fill it in ahead'; a script reading standard input can be fed the count. REQ-003 (spec.md:63-66) already says the actor is self-asserted and protection comes from OD-2, so the typed count is a read check, not authentication. Refusing non-interactive runs would be a new product rule (it forbids headless or automated runs), so it is not decided here.",
+      "changes": "plan.md Write path keeps only what REQ-005 and the T001 record say (the script shows the summary and the owner types the count, so an agent cannot fill it in ahead), names the owner-merged pull request as the authorization boundary and describes the count as a read check, not proof of who typed it. How the script reads the count is owner question OQ-7. The T001 record is not edited."
     },
     {
       "id": "S85-010",
@@ -119,7 +119,7 @@
       "verdict": "confirmed",
       "ownerDecisionNeeded": true,
       "reason": "plan.md:12-14 names the T013 save pattern, which creates a kept `<file>.lock` and a temporary file (agent_braid/harness_promotion.py:495, 506, 516), while SC-009 (spec.md:128-130) says 'only the pointer journal changes'. REQ-003 says the script 'prepares' a pull request (spec.md:66-67) without saying whether it runs Git or gh.",
-      "changes": "plan.md Moves: a save touches only the journal, its `.lock` file and a temporary file replaced atomically; validation-plan.md procedure_009 allows exactly those. Whether the script itself creates the branch, commit and pull request is owner question OQ-6."
+      "changes": "plan.md Moves and the Article 5 row, and validation-plan.md procedure_009: the expected outcome keeps SC-009's wording ('only the pointer journal changes'); the save's `.lock` file and temporary file are listed as a stated limit. The full effect list of a move (journal, lock, temporary file and, under option (a), the Git and pull-request effects) is owner question OQ-6."
     },
     {
       "id": "S85-013",
@@ -127,7 +127,7 @@
       "verdict": "fixed",
       "ownerDecisionNeeded": false,
       "reason": "procedure_005 (validation-plan.md:14) tested verdict kinds only, although SC-005 (spec.md:94-98) also requires refusals for a missing acknowledgement, a stale summary hash and a wrong count; procedure_006 (validation-plan.md:15) did not require the REQ-005 part of REQ-006 ('in addition to REQ-005', spec.md:100-101).",
-      "changes": "validation-plan.md procedure_005: stale by `adopted` and by corpus hash, missing acknowledgement, wrong count, substituted summary, non-interactive terminal. procedure_006: an otherwise fully approved target with invalid or stale REQ-005 evidence must refuse."
+      "changes": "validation-plan.md procedure_005: stale by `adopted` and by corpus hash, missing acknowledgement, wrong count, substituted summary. procedure_006: an otherwise fully approved target with invalid or stale REQ-005 evidence must refuse."
     },
     {
       "id": "S85-014",
@@ -251,24 +251,44 @@
     {
       "id": "OQ-6",
       "finding": "S85-012",
-      "question": "Does the owner script perform the Git and pull-request operations itself?",
+      "question": "What is the full effect list of a move: the pointer journal, the save's `.lock` file and temporary file, and does the owner script perform the Git and pull-request operations itself?",
       "options": [
-        "(a) Yes: after the move it creates a branch, commits the journal, pushes and opens the pull request; those Git effects are listed and checked by the monitor of procedure_009.",
-        "(b) No: it writes the journal and prints the exact Git and gh commands for the owner."
+        "(a) The script also creates a branch, commits the journal, pushes and opens the pull request; the effect list is the journal, its `.lock` file, the temporary file and those Git and pull-request effects, all checked by the monitor of procedure_009.",
+        "(b) The script writes the journal (with its `.lock` file and temporary file) and prints the exact Git and gh commands for the owner; the effect list is those three files."
       ],
-      "recommendation": "(a). OD-3 asks for one owner-run command that prepares the pull request, and the owner prefers automated operations where the owner only decides and merges; the effect list stays explicit."
+      "recommendation": "(a). OD-3 asks for one owner-run command that prepares the pull request, and the owner prefers automated operations where the owner only decides and merges; the effect list stays explicit. Either answer changes SC-009 ('only the pointer journal changes') and its assurance.json mirror, because the lock and temporary file already fall outside that wording; procedure_009 lists them as a limit until then."
+    },
+    {
+      "id": "OQ-7",
+      "finding": "S85-009",
+      "question": "How does the owner script read the typed hard-regression count?",
+      "options": [
+        "(a) Only from an interactive controlling terminal; a non-interactive run is refused, which forbids headless or automated runs of a move.",
+        "(b) From standard input as well, with the count still typed by the owner; the record and the pull request show the count, and the owner-merged pull request stays the authorization boundary.",
+        "(c) Other, for example a one-time code shown with the summary that must be typed back."
+      ],
+      "recommendation": "(a). The count exists as a read check that an agent cannot fill in ahead (T001 record), and (b) lets any process pipe it in; refusing headless runs costs nothing because the owner runs the move by design (OD-3). Interaction with OQ-6: under OQ-6 (a) the script still runs in the owner's terminal and the Git and pull-request steps need no further input, so (a) here does not block it; if the owner wants moves started from automation, (b) is needed and the read check becomes weaker."
+    }
+  ],
+  "ownerConfirmations": [
+    {
+      "id": "OC-1",
+      "finding": "S85-017",
+      "item": "Divergence rule of the read view (plan.md, Read path): `adopted` and the candidate hash of the SPEC-049 T013 active decision's profile are compared as two nullable hashes; equal values, including both empty, are aligned; any other pair, including one empty side, is a divergence.",
+      "why": "REQ-008 did not define the empty cases; this rule is the reading that reports every mismatch and stays read-only, but it decides what the owner sees as a divergence, so the owner should confirm it.",
+      "recommendation": "Confirm as written."
     }
   ],
   "followUps": [
     "SPEC-083 REQ-006: write the registered n plus 10 instead of '15 trials', say whether hard flags are confirmed, name the summary field the owner types, and label the false-flag figures as fixed-sample (S85-008, S85-018).",
     "docs/strategy/HARNESSING_BENCHMARK.md section 3 and the assurance.json `hypotheses` text still say promotion and rollback are not single auditable operations (S85-019).",
     "assurance.json SC-001 obtained_evidence is empty although procedure_001 and procedure_010 now have obtained evidence (S85-016).",
-    "Answering OQ-2, OQ-4 or OQ-5 changes REQ/SC text; the matching assurance.json requirement and scenario text must change with it."
+    "Answering OQ-2, OQ-4, OQ-5 or OQ-6 changes REQ/SC text; the matching assurance.json requirement and scenario text must change with it."
   ],
   "summary": {
-    "fixed": 12,
-    "confirmed": 9,
-    "confirmedOwnerDecisionNeeded": 6,
+    "fixed": 11,
+    "confirmed": 10,
+    "confirmedOwnerDecisionNeeded": 7,
     "rejected": 0,
     "appliedIn": "spec.md (Purpose, Open questions), plan.md, tasks.md, validation-plan.md",
     "requirementTextChanged": []

@@ -270,8 +270,10 @@ or no-release record is written. Passing checks are not approval.
   same base (S85-001); the axes and approvals the `adopted` gate requires from a SPEC-049 T013
   decision (S85-002); the authoritative corpus reference and how an existing pointer
   shows that its evidence is stale (S85-004); which hard-regression count the owner
-  types (S85-008); the telemetry boundary of the read view (S85-010); whether the owner
-  script performs the Git and pull-request operations itself (S85-012).
+  types (S85-008); the telemetry boundary of the read view (S85-010); the full effect
+  list of a move, including whether the owner script performs the Git and
+  pull-request operations itself (S85-012); how the script reads the typed count
+  (S85-009).
 
 ## Dependencies
 

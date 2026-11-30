@@ -19,10 +19,11 @@ records the owner decisions. `executionAuthorization` is false throughout.
   Verification: procedure_010. Planned evidence: `evidence/t002-codex-review.json`
   and its raw output; obtained: both (owner run 2026-11-30 on `a8a3d7be`, packet
   `review/codex-t002-20261130.md`, raw `evidence/t002-codex-review.raw.json`, sha256
-  `ccaedcfc…`). 21 findings (S85-001 to S85-021): 12 fixed in plan, tasks, validation
-  plan and the spec's purpose and open questions; 9 confirmed, of which 6 wait for an
-  owner decision (`ownerQuestions`, partly fixed where no decision was needed), 2 are
-  info and 1 sits in the T001 record; none rejected; no REQ or SC text changed.
+  `ccaedcfc…`). 21 findings (S85-001 to S85-021): 11 fixed in plan, tasks, validation
+  plan and the spec's purpose and open questions; 10 confirmed, of which 7 wait for an
+  owner decision (`ownerQuestions` OQ-1 to OQ-7, partly fixed where no decision was
+  needed), 2 are info and 1 sits in the T001 record; none rejected; one rule awaits
+  owner confirmation (`ownerConfirmations` OC-1); no REQ or SC text changed.
   Independent model review, not human review.
 
 ## Phase P1 — format and module (unpublished)
@@ -61,8 +62,8 @@ records the owner decisions. `executionAuthorization` is false throughout.
 - [ ] T009 (REQ-003 / SC-003 REQ-005 / SC-005 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012 REQ-014 / SC-014 REQ-015 / SC-015): Add the owner-run move script outside the plugin launch (OD-3 (a)) or record the OD-3 alternative.
   Dependencies: T005 T006 T008; T001 (OD-2, OD-3). Target files:
   `scripts/har_pointer_move.py`, `tests/test_har_pointer_move.py`.
-  Verification: procedure_003 (output before the first write), procedure_005 (terminal
-  acknowledgement) and procedure_009. Planned evidence: `evidence/t009-script.json`;
+  Verification: procedure_003 (output before the first write), procedure_005 (acknowledgement
+  prompt) and procedure_009. Planned evidence: `evidence/t009-script.json`;
   obtained: none.
 - [ ] T010 (REQ-008 / SC-008 REQ-013 / SC-013): Add the pointer view to the SPEC-080 `harness` skill text; no write instruction.
   Dependencies: T008; SPEC-080 approved. Target files:
