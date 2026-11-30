@@ -1,6 +1,7 @@
 # SPEC-081: Validation plan
 
-Status: draft; no procedure has obtained evidence. Each procedure records the exact
+Status: draft; procedure_001 has its T001 owner record (2026-11-30) and its T002 half
+is pending; no other procedure has obtained evidence. Each procedure records the exact
 candidate commit, input hashes, command, exit, outcome and limits. Passing checks do
 not prove safety or utility and are not approval. Owner-run observations are
 evidence, never implied by a passing validation profile.

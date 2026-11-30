@@ -58,6 +58,14 @@ Each source names its predecessor, so the chain is
 | 2026-11-30 | 3 | Start of the first wave | harness wave | same |
 | 2026-11-30 | 4 | Parallelism: three derived tracks | harness wave | same |
 | 2026-11-30 | 5 | Delivery authority: merge on green `validate` after three reviews; tracking scoped to milestones 21, 23, 37, 38 and the SPEC-087 records of 39 | harness wave | same |
+| 2026-11-30 | 6 | SPEC-081 T001: spec and plan approved with the recommended options; OD-2, OD-3, OD-5 provisional until T004; OD-6, OD-7 deferred; OQ-1 open; T003 authorized | SPEC-081 | same |
+| 2026-11-30 | 7 | SPEC-084 T003: go for the isolated install (pinned Harbor and adapters, images by digest); no job, no quota | SPEC-084 | same |
+| 2026-11-30 | 8 | SPEC-065: let the 2026-11-17 issuance lapse on 2026-12-17; one re-qualification when SPEC-084 T012 is ready | SPEC-065, SPEC-084 | same |
+| 2026-11-30 | 9 | SPEC-048 OQ-6: HAR.1 acceptance does not need Codex qualification | SPEC-048 | same |
+| 2026-11-30 | 10 | SPEC-083 T008: approved one dated cross-reference line in the frozen SPEC-049 protocol | SPEC-083, SPEC-049 | same |
+| 2026-11-30 | 11 | SPEC-086 REQ-009: measure first (T011), then decide the overhead limit | SPEC-086 | same |
+| 2026-11-30 | 12 | SPEC-050 OQ-3: the 2026-11-24 review meets the first half of D5; delta review pending | SPEC-050 | same |
+| 2026-11-30 | 13 | SPEC-082 T003: authority hash lines for four new schemas in the 22 `current`-mode assurance records | SPEC-082 and the 22 specs | same |
 
 The 2026-11-08 record also points to program decisions L1–L5 in the
 [BL program](../../specs/070-braid-lightning-foundations/program.md).

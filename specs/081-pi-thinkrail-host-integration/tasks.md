@@ -9,10 +9,12 @@ keeps `executionAuthorization` false.
 
 ## Phase P0 — review
 
-- [ ] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1 to OD-7 and name the authorized tasks.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1 to OD-7 and name the authorized tasks.
   Dependencies: none. Target files: `spec.md`, `plan.md`, a new dated owner record.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
-  obtained: none.
+  obtained: that record (2026-11-30). OD-1 to OD-5 took the recommended option, with
+  OD-2, OD-3 and OD-5 provisional until T004; OD-6 and OD-7 deferred; OQ-1 open.
+  Authorized: T003 only; T004 needs its own owner yes.
 - [ ] T002 (REQ-001 / SC-001): Run the Codex review of this spec on the merged candidate; record raw output and triage.
   Each finding is confirmed, fixed or rejected with a reason. Independent model
   review, not human review. Dependencies: this PR merged. Target files:
