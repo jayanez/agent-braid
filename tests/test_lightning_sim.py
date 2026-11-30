@@ -1316,6 +1316,9 @@ class GateBAnalysisTests(unittest.TestCase):
         self.assertTrue(all(fit is not None for fit in fits))
         for a, b in zip(fits[0]['beta'] + fits[0]['se'], fits[1]['beta'] + fits[1]['se']):
             self.assertAlmostEqual(a, b, delta=1e-8)   # the polishing Newton step
+        for fit in fits:
+            _, grad = sim._laplace(fit['beta'] + [math.log(fit['sigma'])], patterns)
+            self.assertLess(max(abs(g) for g in grad), 1e-9)   # polished to the optimum, not where the steps stopped
 
     def test_holm_is_applied_to_each_analysis(self):
         params = gate_b_params()
