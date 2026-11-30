@@ -66,8 +66,9 @@ SPEC-086) are synced to these answers at the close of the wave, not by this reco
   needs the owner's yes at that step.
 - Local validation stays as decided on 2026-11-07 (decision 8): merges are serialized, at
   most one local `quick` profile runs at a time, and no local `pr` profile.
-- Apart from decision 13, no track edits a SPEC-065 environment-hash input, frozen evidence, or a file under
-  `specs/090-*` or `specs/091-*`.
+- No track edits a SPEC-065 environment-hash input or frozen evidence. No track edits a
+  file under `specs/090-*` or `specs/091-*`, except the authority hash lines of their two
+  `assurance.json` files under decision 13.
 - The SPEC-087 sites in the Lightning modules (its T005) wait until the Braid Lightning
   orchestrator confirms that no frozen SPEC-090 or SPEC-091 run binds those files.
 
