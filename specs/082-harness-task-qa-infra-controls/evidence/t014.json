@@ -1,0 +1,39 @@
+{
+  "candidateBinding": "Current source/input hashes; no frozen implementation commit claimed",
+  "disposition": "Completed for the trial validator, the frozen infra classification rule, the run-id register and the job accounting on synthetic records; the T015 negative controls and real SPEC-084 trial records are separate",
+  "executedChecks": [
+    {
+      "command": ".venv-speckit/bin/python -m unittest tests.test_harness_trials",
+      "exitCode": 0,
+      "scope": "Python 3.13.11; also passes on Python 3.9.6. 101 cases on synthetic trial records: the frozen rule in precedence order with one drift case per REQ-010 field; trial validation including the infra subclass checked against the recorded facts; the run-id register (provenance, at most three runs, every issued run recorded in order, refusals accept nothing, byte-identical results accepted); the OD-5 accounting with each boundary (1 of 9 just over, exactly 10 %, lost task, quota stop with and without later trials). The module's constants equal the schema's.",
+      "testsRun": 4
+    },
+    {
+      "command": "tests.test_harness_trials MutationControlTests (tests/harness_guard_mutants.py)",
+      "exitCode": 0,
+      "scope": "procedure_009/010/011 negative control: each of the module's 43 guards is mutated (_require forced true; each if and comprehension filter removed and, separately, negated) and some case fails on every mutant; the unmutated module passes; the count is pinned."
+    }
+  ],
+  "executionAuthorization": false,
+  "inputs": {
+    "agent_braid/harness_task_corpus.py": "585ec9404a2a6a96a23f046d9c0c692a1a6c13915864274dd9507d7a419abca8",
+    "schemas/0.3.0-experimental/harness-trial-record.schema.json": "40378ddd677025931767b3041bf2563fc9221e8f55e241da4808cc07e8fc9e43",
+    "specs/082-harness-task-qa-infra-controls/spec.md": "5111e801701b2f39936766a4e5496b06d066d4dc7040514fa699c5605ad238a3",
+    "tests/harness_guard_mutants.py": "9c59f890969eb3f2df6bbe168f650db15659bcc97daa153a8b5f3a24045d7709",
+    "tests/test_harness_task_schemas.py": "5e1b41bb906236826d39a89c4f95408de8fa0a6ea585bea538c7466c18f81f6f"
+  },
+  "limits": "Synthetic records only; no SPEC-084 trial has run. The classification rule decides from recorded observations; it cannot tell whether those observations are true. Setup completion is not recorded in the trial schema, so a setup subclass on a clean start cannot be refuted. The register is in memory: run and workspace ids restart with each register, so workspace freshness across separate registers rests on the caller; the nonce stays random. A task that loses all its trials is one whose every trial is an infra error; not-attempted trials do not count as lost. Pre-PR reviews are Claude subagents, not independent or human review.",
+  "method": "Actual offline unittest execution",
+  "outcome": "agent_braid/harness_trials.py: the frozen rule braid-harness-infra-classification/v0.1 pinned at sha256 0cd4c6f2dc8fe097a61303875b0a7c3dcb6bf37cef84f87c0afd41d5d635bc75 (setup, config-drift, quota-stop, provider, runtime-crash, overtime as fail, verifier-crash, then the verdict); validate_trial (schema, frozen rule hash, attempt order, no attempt after a scored one, unique run ids, infra subclass consistent with the start state, observed configuration and elapsed time, no scored drift, no overtime pass, trial outcome by the REQ-009 accounting); RunRegister (fresh run id, workspace id and random nonce per attempt, at most three per trial, a record accepted only with every run issued to its trial in order, atomically); summarize (validates every record, one job, task references as registered; infra errors counted apart and out of the agent denominator, two-sided bounds, OD-5: invalid over 10 % of registered trials or when a task loses all trials, otherwise stopped on a quota stop or not-attempted trials). executionAuthorization false.",
+  "outputs": {
+    "agent_braid/harness_trials.py": "ac8a674d5b03121f4fb0a079fb3e08f6aa33d07ea60222db623c5e2b3308f5a6",
+    "tests/test_harness_trials.py": "f203b3ba8109370bdbd49c0266b435240756d2cf72c4eb0b6d9cc74cb5f0b6d9"
+  },
+  "pending": [
+    "T015 negative controls (separate PR)",
+    "Real trial records from SPEC-084",
+    "Stable pr-profile result recorded in the pull request"
+  ],
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T014"
+}
