@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "agent_braid" / "host_registry.py"
 BASELINE = ROOT / "specs" / "087-host-registry" / "evidence" / "t002-baseline.json"
 PUBLIC = {"IDENTIFIERS", "SURFACES", "CAPABILITIES", "CAPABILITY_SURFACES", "HOSTS", "Host", "normalize", "host",
-          "hosts_with", "spelling", "stored", "from_spelling", "stored_input"}
+          "hosts_with", "spelling", "stored", "from_spelling", "stored_input", "input_type"}
 
 
 class IdentifiersTest(unittest.TestCase):

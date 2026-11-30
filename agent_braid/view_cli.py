@@ -43,6 +43,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+from . import host_registry
 from .view_paths import WEB_PACKAGE_DIR, WEB_SOURCE_DIR, vendor_dir_of
 
 SURFACES = ("web", "mod", "tui", "mcp-app")
@@ -109,7 +110,7 @@ def add_parser(subparsers: Any) -> None:
     validate = commands.add_parser("validate", help="check a recorded loom stream")
     validate.add_argument("file", type=Path)
     env = commands.add_parser("env", help="print host configuration; writes nothing")
-    env.add_argument("--host", choices=HOSTS, required=True)
+    env.add_argument("--host", type=host_registry.input_type("viewer-hosts"), choices=HOSTS, required=True)
     env.add_argument("--port", type=_printed_port, help="the port printed by `view serve` (default: a placeholder)")
     env.add_argument("--runtime-dir", type=Path, metavar="DIR", help="as for `serve`")
 

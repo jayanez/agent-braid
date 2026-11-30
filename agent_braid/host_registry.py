@@ -139,3 +139,18 @@ def stored_input(value: object, capability: str) -> str | None:
     if identifier not in members:
         return None
     return spelling(identifier, CAPABILITY_SURFACES[capability])
+
+
+def input_type(capability: str):
+    """An argparse ``type`` for a ``--host`` option of a ``capability`` site.
+
+    Either spelling of a member becomes the capability's stored spelling; any other value is returned
+    unchanged, so the option's ``choices`` refuse it with the same text and exit status as before
+    (REQ-004, REQ-005).
+    """
+    hosts_with(capability)
+
+    def host(value: str) -> str:
+        return stored_input(value, capability) or value
+
+    return host
