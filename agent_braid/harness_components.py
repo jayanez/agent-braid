@@ -66,6 +66,7 @@ import re
 import unicodedata
 from typing import Any
 
+from . import host_registry
 from .harness_manifest import DEFAULT_LIMITS, NATIVE_BUILD
 from .harness_surface import _PROTECTED as PROTECTED_COMPONENTS, SurfaceError, normalize_rel
 from .system_one import InvalidDecision, canonical, digest, freeze, parse_json, thaw
@@ -76,8 +77,8 @@ INVENTORY_FORMAT = "braid-harness-inventory/v0.1"
 STATES = ("implemented", "qualified", "enabled", "blocked", "excluded")
 CLASSES = ("C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8")
 EFFECTS = ("E0", "E1", "E2", "E3", "E4", "E5")
-HOSTS = ("claude", "codex", "opencode")  # inventory; gates use GATED_HOSTS
-GATED_HOSTS = ("claude", "codex")  # native qualification gate set (OD-4)
+HOSTS = host_registry.stored("harness-inventory")  # inventory ("claude", "codex", "opencode"); gates use GATED_HOSTS
+GATED_HOSTS = host_registry.stored("harness-gated")  # native qualification gate set ("claude", "codex"; OD-4)
 OPS = ("add", "inherit", "override", "delete")
 ROUTES = ("offline", "subscription")
 # Registry conventions (not observed host schemas): inert text under one root per class.

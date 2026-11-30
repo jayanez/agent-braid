@@ -47,7 +47,7 @@ from . import host_registry
 from .view_paths import WEB_PACKAGE_DIR, WEB_SOURCE_DIR, vendor_dir_of
 
 SURFACES = ("web", "mod", "tui", "mcp-app")
-HOSTS = ("claude", "codex")
+HOSTS = host_registry.stored("viewer-hosts")  # ("claude", "codex")
 RUNTIME_DIR_NAME = "agent-braid-view"
 # The hook command: a stdlib Python one-liner run by the interpreter that runs `view env`. It reads the
 # token file named in argv (the token itself never enters argv, the environment or the settings), POSTs

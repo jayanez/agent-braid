@@ -26,6 +26,14 @@ def tree():
     return tuple(host_scan.scan(ROOT))
 
 
+def baseline_tree():
+    """The collections of the tree the T002 baseline recorded (site and exception files)."""
+    value = _record("t002-baseline.json")
+    rows = value["sites"] + [row for entry in value["exceptions"].values() for row in entry["collections"]]
+    return tuple(host_scan.Collection(row["path"], row["line"], row["kind"], row["context"], tuple(row["values"]),
+                                      tuple(row.get("extra", ()))) for row in rows)
+
+
 @functools.cache
 def _record(name):
     return json.loads((EVIDENCE / name).read_text(encoding="utf-8"))
@@ -83,24 +91,29 @@ class ScanSourceTest(unittest.TestCase):
 
 
 class ClassifyTest(unittest.TestCase):
+    # Plan sites T006 replaced with registry queries. Site 5 (held), 21 (SPEC-080 mutation control reads its
+    # literal; pinned by tests/test_host_registry_sites.py), 26 and the T005 sites remain literal.
+    REPLACED = [2, 3, 4, 6, 22, 22, 25]
+
     def test_tree_matches_the_plan(self):
         result = host_scan.classify(tree())
         self.assertEqual(result["unclassified"], [])
-        self.assertEqual(result["missing"], [])
-        self.assertEqual(len(result["sites"]), 34)
+        self.assertEqual([site.site for site in result["missing"]], self.REPLACED)
+        self.assertEqual(len(result["sites"]), 34 - len(self.REPLACED))
         self.assertEqual(len(result["exceptions"]), 34)  # 29 + 5 in scripts/spec080_heldout_runs.py
+        self.assertIn(5, {site.site for _, site in result["sites"]})  # deferred: scripts/build_native_plugin.py
         self.assertEqual({item.path for item in result["exceptions"]}, set(host_scan.EXCEPTIONS))
 
     def test_loose_list_is_unclassified(self):
         # Mutation control (REQ-010): a new loose list in a new file or in a site file is reported.
         extra = found("X = ('codex', 'claude-code')\n", "agent_braid/new_module.py")
         extra += found("Y = ('claude', 'codex')\n", "agent_braid/view_cli.py")
-        result = host_scan.classify([*tree(), *extra])
+        result = host_scan.classify([*baseline_tree(), *extra])
         self.assertEqual([(item.path, item.values) for item in result["unclassified"]], [
             ("agent_braid/new_module.py", ("codex", "claude-code")), ("agent_braid/view_cli.py", ("claude", "codex"))])
 
     def _replace(self, path, source):
-        collections = [item for item in tree() if item.path != path] + found(source, path)
+        collections = [item for item in baseline_tree() if item.path != path] + found(source, path)
         return host_scan.classify(collections)
 
     def test_changed_site_values_are_unclassified_and_the_site_missing(self):
@@ -120,6 +133,11 @@ class ClassifyTest(unittest.TestCase):
         result = self._replace("agent_braid/view_loom.py", "HOSTS = ('claude', 'codex', 'other')\n")
         self.assertEqual([site.site for site in result["missing"]], [26])
 
+    def test_recorded_tree_matches_the_plan(self):
+        result = host_scan.classify(baseline_tree())
+        self.assertEqual((len(result["sites"]), len(result["exceptions"]), result["unclassified"], result["missing"]),
+                         (34, 29, [], []))
+
     def test_owner_modules_are_not_scanned(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -131,7 +149,7 @@ class ClassifyTest(unittest.TestCase):
 
 class DeriveTest(unittest.TestCase):
     def setUp(self):
-        self.matched = host_scan.classify(tree())["sites"]
+        self.matched = host_scan.classify(baseline_tree())["sites"]
 
     def test_capabilities_equal_the_plan_table(self):
         derived = host_scan.derive_capabilities(self.matched)

@@ -1279,7 +1279,7 @@ def asset_provenance(*, source_checkout=False) -> dict:
     raw = base.joinpath("hosts.json").read_bytes()
     value = _parse_json(raw)
     _require(isinstance(value, dict) and value.get("schema") == "agent-braid-host-assets/v0.1"
-             and value.get("hosts") == ["codex", "claude", "opencode"] and value.get("scopes") == ["user", "project"]
+             and value.get("hosts") == list(host_registry.stored("plugin-assets")) and value.get("scopes") == ["user", "project"]
              and value.get("transport") == "stdio" and value.get("sdk") == {"distribution": "mcp", "version": "2.3.0"},
              "host asset metadata is incompatible")
     license_records = {}

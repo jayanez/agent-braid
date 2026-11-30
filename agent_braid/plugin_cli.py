@@ -35,7 +35,7 @@ def add_parser(subparsers):
             command.add_argument('--prune-stale', action='store_true', help='preview removing missing worktree roots and dropping unsafe workspace registrations')
         if name == 'legacy':
             command.add_argument('--host', type=host_registry.input_type('plugin-assets'),
-                                 choices=('codex', 'claude', 'opencode'), required=True)
+                                 choices=host_registry.stored('plugin-assets'), required=True)
             command.add_argument('--receipt', type=Path)
             command.add_argument('--destination', type=Path, help='explicit alternate legacy host root')
             command.add_argument('--apply', action='store_true')
