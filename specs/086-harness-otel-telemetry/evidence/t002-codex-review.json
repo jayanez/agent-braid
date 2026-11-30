@@ -32,7 +32,7 @@
       "codexSeverity": "medium",
       "verdict": "fixed",
       "evidence": "spec.md:85-93 (REQ-005, SC-006) speak of an explicit local mode under which 'a harness command runs', while OD-2 (evidence/t001-owner-review.md, OD-2 row) chose offline derivation by an explicit command. Every harness subcommand already accepts the SPEC-047 --telemetry flag (agent_braid/harness_cli.py:132-135) and is wrapped by observe() (agent_braid/cli.py:217-223), so 'explicit local mode' is ambiguous with SPEC-047 consent.",
-      "action": "REQ-005 aligned to OD-2: the explicit mode is the operator running the offline derivation command of the harness trace group; no other harness command writes spans, including with --telemetry local or OTEL_* set (spec.md REQ-005). procedure_006 now runs every other harness command with --telemetry local and asserts the span store unchanged. T007 states the derivation command is the only writer. SC-006 text unchanged."
+      "action": "The 2026-11-26 owner record (evidence/owner-decisions-20261126.md) froze REQ-001 to REQ-011 ('REQ-001 to REQ-011 are unchanged'), so REQ-005 text is not amended here. The OD-2 reading (the explicit mode is the operator running the offline derivation command of the harness trace group; no other harness command writes spans, including with --telemetry local or OTEL_* set) is carried in plan.md (Dispatch bullet), T007 and procedure_006, which now runs every other harness command with --telemetry local and asserts the span store unchanged. Whether REQ-005 gets that wording is owner question OQ-6. SC-006 text unchanged."
     },
     {
       "id": "S86-002",
@@ -67,7 +67,7 @@
       "codexSeverity": "medium",
       "verdict": "confirmed, owner decision needed",
       "evidence": "Journal records carry 'at' for start and for terminal or reconciled records (agent_braid/harness_journal.py:59-66, :202); a reconciled record is a recovery time, not an observed end, and an open attempt has none. Observation events are accepted with seq and kind plus allowed fields only (agent_braid/harness_observation.py:179-215); no event time is guaranteed and observedAt (:41-44, :309) is the record time. Journal and observation carry manifestSha256, not the candidate hash; candidateSha256 is bound only by registrations and evaluation rows (agent_braid/harness_evaluation.py:243-246, :302-309). The profile identity is profileSha256 (:243); there is no separate profile id. The spec assumption (spec.md:282-283) that records carry 'attempt start and end times and the candidate hash' is wrong as written.",
-      "action": "spec.md Risks assumption corrected with the fields as read; plan.md inputs bullet lists the absent fields; T005 must fix per attribute the verified source and gap behavior; procedure_004 accepts a flagged gap instead of a guessed version. Whether an attempt with no SPEC-049 binding may use another identity is owner question OQ-3."
+      "action": "spec.md Risks assumption corrected with the fields as read; plan.md inputs bullet lists the absent fields; T005 must fix per attribute the verified source and gap behavior; procedure_004 accepts a flagged gap instead of a guessed version. Whether an attempt with no SPEC-049 binding may use another identity is owner question OQ-3. procedure_004 requires the bound candidate hash for every bound attempt and accepts a flagged gap only for an unbound attempt, pending OQ-3."
     },
     {
       "id": "S86-007",
@@ -81,7 +81,7 @@
       "codexSeverity": "medium",
       "verdict": "fixed",
       "evidence": "plan.md:12-15 claims ids from record hashes give the same bytes and that a re-export deduplicates; spec.md:184 (non-functional) repeats it. REQ-002 (spec.md:54-57) puts the pin and mapping version in every file, and plan.md:86-87 (Rollback) ships a new mapping version on a convention change, so bytes differ across pins and the same ids can carry two representations.",
-      "action": "plan.md Output bullet and the spec.md non-functional line scoped to the same source bytes, mapping version, pin and serializer metadata; whether ids change under a new pin and how a receiver sees both representations is assigned to T005 and tested in T010. Acceptance of earlier known pins is left to T005 (REQ-002 has one pin in v0.1)."
+      "action": "plan.md Output bullet and the spec.md non-functional line scoped to the same source bytes, mapping version, pin and serializer metadata. The re-export deduplication claim is not dropped but made neutral in plan.md: re-export behavior on a lost acknowledgement is pending OQ-2 (S86-010). Whether ids change under a new pin and how a receiver sees both representations is assigned to T005 and tested in T010. Acceptance of earlier known pins is left to T005 (REQ-002 has one pin in v0.1)."
     },
     {
       "id": "S86-009",
@@ -95,14 +95,14 @@
       "codexSeverity": "high",
       "verdict": "confirmed, owner decision needed",
       "evidence": "REQ-006 (spec.md:97-98) says 're-export does not duplicate spans' and SC-007 (spec.md:100-102) 'a retry delivers each span once'. A listener can store a POST body and drop the connection before the exporter sees success; keeping the batch and retrying then delivers the same spans twice. Stable ids allow a receiver to deduplicate but the spec defines no receiver contract, so exactly-once is not achievable by the sender alone.",
-      "action": "No requirement text changed (delivery semantics are export policy). T008 notes that retry semantics for a lost acknowledgement wait for the owner answer. Owner question OQ-2."
+      "action": "No requirement text changed (delivery semantics are export policy). The deduplication statement is narrowed to a neutral 'pending OQ-2' in plan.md's Output bullet, and the spec.md non-functional ids line no longer asserts receiver deduplication. T008 notes that retry semantics for a lost acknowledgement wait for the owner answer. Owner question OQ-2."
     },
     {
       "id": "S86-011",
       "codexSeverity": "medium",
       "verdict": "fixed",
       "evidence": "REQ-006 (spec.md:95-98) says 'an endpoint the operator names' while REQ-014 (spec.md:162-164) restates OD-5 (evidence/t001-owner-review.md, OD-5 row: loopback 127.0.0.1 or ::1). procedure_015 (validation-plan.md:23) uses a non-loopback endpoint with no listener, which fails the same way whether refused before dialing or after a connect attempt, and names no body-cap boundary.",
-      "action": "REQ-006 aligned to the recorded OD-5 decision by adding 'within the loopback limit of REQ-014 (OD-5)'. plan.md Export bullet: literal 127.0.0.1 or [::1], host names including localhost and IPv4-mapped IPv6 refused without resolution, no proxy (the literal reading of REQ-014's '(127.0.0.1 or ::1)'). procedure_015 adds a resolver and transport spy, host-name and mapped-IPv6 cases, bodies at and above the cap, and the redirect-destination check (the origin may receive the first POST). T008 updated. SC-015 text unchanged."
+      "action": "The 2026-11-26 owner record put the loopback limit in REQ-014 and states 'REQ-006 is unchanged', so REQ-006 text is not amended; the cross-reference 'within the loopback limit of REQ-014 (OD-5)' is carried in plan.md's Export bullet, and whether REQ-006 gets it is owner question OQ-6. plan.md Export bullet: literal 127.0.0.1 or [::1], host names including localhost and IPv4-mapped IPv6 refused without resolution, no proxy; this stricter derivation is listed for owner confirmation (ownerConfirmations). procedure_015 adds a resolver and transport spy, host-name and mapped-IPv6 cases, bodies at and above the cap, and the redirect-destination check (the origin may receive the first POST). T008 updated. SC-015 text unchanged."
     },
     {
       "id": "S86-012",
@@ -171,7 +171,10 @@
   "ownerQuestions": [
     {
       "id": "OQ-1",
-      "findings": ["S86-005", "S86-015"],
+      "findings": [
+        "S86-005",
+        "S86-015"
+      ],
       "question": "May the telemetry audit-logs route change so that the audit is read-only and returns structured results with executionAuthorization false, although plan.md lists agent_braid/tooling_telemetry.py and agent_braid/tooling_telemetry_cli.py as unchanged by rule?",
       "options": [
         "(a) Allow a narrow change to the audit-logs route only: a read-only aggregate read without the retention pass, a structured refusal, and executionAuthorization false on every audit result. The SPEC-047 store, batch v4, vocabulary and consent stay unchanged as REQ-007 requires.",
@@ -183,7 +186,9 @@
     },
     {
       "id": "OQ-2",
-      "findings": ["S86-010"],
+      "findings": [
+        "S86-010"
+      ],
       "question": "What delivery guarantee does export give when a receiver stores a batch but the acknowledgement is lost?",
       "options": [
         "(a) Sender-side guarantee: spans keep the same ids on every retry, a batch is never resent after a success response, and a batch with a failed or missing acknowledgement stays pending; a receiver may see a duplicate and can deduplicate by id. REQ-006 and SC-007 are amended to say so, and procedure_007 adds a listener that stores the body and withholds the acknowledgement, recording duplicate-id counts, never span values.",
@@ -195,7 +200,9 @@
     },
     {
       "id": "OQ-3",
-      "findings": ["S86-006"],
+      "findings": [
+        "S86-006"
+      ],
       "question": "How are gen_ai.agent.version and gen_ai.agent.id set for an attempt that no SPEC-049 registration or evaluation binds to a candidate, and how is the profile identity represented?",
       "options": [
         "(a) As OD-3 reads: version is only the bound candidate hash and id only the SPEC-049 profile identity (today profileSha256); an unbound attempt gets a flagged conformance gap and no substitute value. H1 identity retention is reported over bound records, with the unbound count beside it.",
@@ -207,7 +214,9 @@
     },
     {
       "id": "OQ-4",
-      "findings": ["S86-013"],
+      "findings": [
+        "S86-013"
+      ],
       "question": "AT-2026-004 describes trace ingest ('Ingest optional spans and events'), but this spec adds egress. How should T015 record the adoption decision?",
       "options": [
         "(a) Keep OD-7 as decided: T015 amends the AT-2026-004 capability delta to the egress path in the same recorded update, with a stageHistory entry citing the ADR and the owner decision.",
@@ -218,7 +227,9 @@
     },
     {
       "id": "OQ-5",
-      "findings": ["S86-018"],
+      "findings": [
+        "S86-018"
+      ],
       "question": "SC-001 requires the spec to be approved, amended or rejected in a dated record; the T001 record settles the decisions but records no disposition. What is the disposition of the spec as amended by this triage?",
       "options": [
         "(a) Record 'amended' (by the T002 triage) in a dated owner record once the open questions above are answered, and then bind the T001 and that record as SC-001 obtained evidence.",
@@ -227,6 +238,21 @@
       ],
       "recommendation": "(a)",
       "reason": "The spec text changed after the reviewed candidate, so 'amended' is accurate; recording it with the answers to OQ-1 to OQ-4 closes SC-001 in one owner step."
+    },
+    {
+      "id": "OQ-6",
+      "findings": [
+        "S86-001",
+        "S86-011"
+      ],
+      "question": "Should the texts of REQ-005 and REQ-006, which the 2026-11-26 owner record kept unchanged, get the T002 wording amendments now carried in the plan, tasks and validation plan? REQ-005 would state that under OD-2 the explicit mode is the operator running the offline derivation command and that no other harness command writes spans (including with --telemetry local or OTEL_* set); REQ-006 would add 'within the loopback limit of REQ-014 (OD-5)'. Related tension: the REQ-005 heading says 'with SPEC-047 consent', plan.md (Constitutional check, lines 67-69) says spans 'need their own consent decision (OD-1, OD-7)', and under OD-2 the explicit derivation command is the consent act, so SPEC-047's --telemetry local consent does not apply to spans.",
+      "options": [
+        "(a) Amend both REQ texts as above and retitle REQ-005 so its consent is the explicit derivation command (for example 'Local first, explicit derivation consent'), with the matching assurance.json update in the same authorized change.",
+        "(b) Amend REQ-006 only (a pure cross-reference) and keep REQ-005 and its heading; the OD-2 reading stays in the plan, T007 and procedure_006.",
+        "(c) Keep both texts as they are; the plan, tasks and procedures carry the readings."
+      ],
+      "recommendation": "(a)",
+      "reason": "Reviewers and the assurance record read the requirement text; (a) removes the ambiguity S86-001 shows (SPEC-047 --telemetry local read as span consent), the REQ-006/REQ-014 mismatch and the heading tension, without changing a recorded decision (OD-2, OD-5)."
     }
   ],
   "summary": {
@@ -234,13 +260,21 @@
     "fixed": 13,
     "confirmedOwnerDecisionNeeded": 6,
     "rejected": 0,
-    "ownerQuestionsPending": 5,
-    "appliedIn": "spec.md, plan.md, tasks.md, validation-plan.md"
+    "ownerQuestionsPending": 6,
+    "appliedIn": "spec.md, plan.md, tasks.md, validation-plan.md",
+    "ownerConfirmationsPending": 1
   },
   "limits": [
     "Independent model review, not human review or approval. It grants no authority; executionAuthorization stays false.",
-    "assurance.json was not edited: its REQ and SC text copies do not yet reflect the REQ-005 and REQ-006 wording changes, and SC-001 and SC-002 obtained evidence are not bound. Syncing them needs an authorized assurance update.",
+    "assurance.json was not edited, so it drifts from the corrected text: SC-001 and SC-002 obtained evidence are not bound; the first sentence of its `assumptions` (records keep their current fields, including the candidate hash) contradicts the corrected Risks assumption in spec.md (S86-006); its `scope` says 'under SPEC-047 consent rules', which OQ-6 questions. Syncing them needs an authorized assurance update.",
     "OpenTelemetry convention claims were not verified externally.",
     "No code was run or edited; code claims were checked by reading the files at develop adc2fc23."
+  ],
+  "ownerConfirmations": [
+    {
+      "item": "Stricter loopback derivation (S86-011)",
+      "text": "Loopback means a literal 127.0.0.1 or [::1] host; localhost and other host names, IPv4-mapped IPv6 addresses, name resolution and proxies are refused. This reads REQ-014's '(127.0.0.1 or ::1)' literally; it is carried in plan.md (Export), T008 and procedure_015, and is to be confirmed by the owner together with the answers to OQ-1 to OQ-6.",
+      "recommendation": "confirm"
+    }
   ]
 }

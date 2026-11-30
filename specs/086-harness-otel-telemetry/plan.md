@@ -18,7 +18,9 @@
   `service.name = agent-braid` and `service.version`, and nothing else from the host.
   Trace and span ids are derived from record hashes, so a repeat conversion of the same
   source bytes under the same mapping version, pin and serializer metadata gives the
-  same bytes, and a re-export carries the same ids. Whether a re-derivation under a new
+  same bytes, and a re-export carries the same ids. Re-export behavior on a lost
+  acknowledgement (duplicate or deduplicated delivery) is pending owner question OQ-2
+  of T002. Whether a re-derivation under a new
   pin keeps or changes the ids, and how a receiver sees the old and new representation,
   is fixed in the mapping contract (T005) and tested (T010).
 - **Closed values.** The allowlist controls values as well as keys: span names, resource
@@ -29,11 +31,11 @@
   directory, 0600 files, no links, no repository ancestor, size cap fixed in the
   contract, 30 UTC-day retention, explicit purge. Standard library only.
 - **Export (OD-5).** A separate command drains local span files to an OTLP/HTTP JSON
-  endpoint the operator names (loopback only in v0.1). No redirects, bounded body,
+  endpoint the operator names, within the loopback limit of REQ-014 (OD-5). No redirects, bounded body,
   pending batch kept on failure. `OTEL_*` variables are ignored. Loopback means a
   literal `127.0.0.1` or `[::1]` host (REQ-014); host names (including `localhost`)
   and IPv4-mapped IPv6 addresses are refused without name resolution, and no proxy
-  is used.
+  is used. This literal reading awaits owner confirmation (T002 record).
 - **SPEC-047 mapping.** A table in the mapping contract maps store operations and
   outcomes to span attributes and daily cells to metric semantics (`calls` to a
   counter, `duration` bins to explicit-bucket histogram bounds). The store and batch
@@ -46,6 +48,11 @@
 - **Dispatch.** The `trace` group is dispatched outside the SPEC-047 `observe` wrapper
   that `agent_braid/cli.py` applies to every harness subcommand, so no `harness-trace`
   operation is recorded and the closed vocabulary (`HARNESS_OPERATIONS`) is unchanged.
+  Under OD-2 the explicit mode of REQ-005 is the operator running the offline
+  derivation command of the `trace` group; no other harness command writes spans,
+  including one run with the SPEC-047 `--telemetry local` flag or with `OTEL_*`
+  variables set. Whether REQ-005 itself is amended to say so is owner question OQ-6
+  of T002.
 - **Audit.** `telemetry_audit.py` and the plugin `telemetry-audit` skill gain a
   read-only span section that reads bounded summary metadata (file counts per UTC
   day, drop counts, export state) from the private span store. The current

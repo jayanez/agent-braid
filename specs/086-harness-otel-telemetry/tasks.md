@@ -21,7 +21,8 @@ Every result keeps `executionAuthorization: false`.
   raw sha256 `d7d5050b…`). Twenty findings (S86-001 to S86-020): 13 fixed in the spec,
   plan, tasks and validation plan; 6 confirmed with an owner decision needed (S86-005,
   S86-006, S86-010, S86-013, S86-015, S86-018); 1 info confirmation; none rejected.
-  Five owner questions (OQ-1 to OQ-5) are pending in the record.
+  Six owner questions (OQ-1 to OQ-6) and one owner confirmation (the literal loopback
+  reading) are pending in the record.
 - [ ] T003 (REQ-011 / SC-012): Draft the ADR for the OTel output contract and the export path (Proposed).
   Covers the store location, the egress path and the AT-2026-004 move (OD-7). Reconciles
   the track's current `nextDecision` (a monthly radar review of convention and privacy
@@ -61,8 +62,10 @@ Every result keeps `executionAuthorization: false`.
   Verification: procedure_004, procedure_014. Planned evidence: `evidence/t006.json`;
   obtained: none.
 - [ ] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `harness trace` commands.
-  Off by default; `OTEL_*` ignored; skills cannot enable it. Only the derivation
-  command writes spans; the `trace` group bypasses the SPEC-047 `observe` wrapper.
+  Off by default; `OTEL_*` ignored; skills cannot enable it. Under OD-2 the explicit
+  mode is the operator running the derivation command; no other harness command
+  writes spans, including with `--telemetry local` or `OTEL_*` set; the `trace` group
+  bypasses the SPEC-047 `observe` wrapper (plan, Dispatch).
   Dependencies: T006, OD-1. Target files: `agent_braid/harness_otel_store.py`,
   `agent_braid/harness_cli.py`, `agent_braid/cli.py`. Verification: procedure_006. Planned evidence:
   `evidence/t007.json`; obtained: none.

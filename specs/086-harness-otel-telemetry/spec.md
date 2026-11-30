@@ -85,10 +85,7 @@ attribute of the conventions is emitted in v0.1.
 **REQ-005 Local first, with SPEC-047 consent.** Emission is off by default and needs
 an explicit local mode chosen by the operator. Skills never enable it. Spans go to a
 private store outside any repository (0700 directory, 0600 files, no links), bounded
-in size, with 30 UTC-day retention and an explicit purge. Under OD-2 the explicit
-mode is the operator running the offline derivation command of the `harness trace`
-group; no other harness command writes spans, including one run with the SPEC-047
-`--telemetry local` flag or with `OTEL_*` variables set.
+in size, with 30 UTC-day retention and an explicit purge.
 
 - **SC-006:** Given default settings, `OTEL_*` variables, a skill invocation and the
   explicit mode, when a harness command runs under each, then spans are written only
@@ -96,8 +93,7 @@ group; no other harness command writes spans, including one run with the SPEC-04
   bounds.
 
 **REQ-006 Opt-in OTLP export.** Export is a separate command that reads local span
-files and sends OTLP/HTTP JSON to an endpoint the operator names, within the loopback
-limit of REQ-014 (OD-5). It never runs during
+files and sends OTLP/HTTP JSON to an endpoint the operator names. It never runs during
 a harness run. A failed export keeps the batch for retry; a re-export does not
 duplicate spans.
 
