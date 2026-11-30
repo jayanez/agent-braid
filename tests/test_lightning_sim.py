@@ -1161,8 +1161,134 @@ class SelectionEvidenceTests(unittest.TestCase):
         assert_replays(self, replayed, cell)
 
 
+# --- decision journal replay (T007; REQ-016, SC-021) ---------------------------------------------------------------
 
-# --- gate B (SPEC-091 T007) ---------------------------------------------------------------------------------------
+REPLAY_PARAMS = {'seed': 5, 'replicates': 2, 'rho': [0.41], 'correlation': [0.5], 'incumbent_share': 0.8,
+                 'challengers': 10, 'margin': 0.02, 'target_gap': 0.1, 'family_alpha': 0.05, 'max_challengers': 3,
+                 'max_candidates': 10, 'power': 0.8, 'cost_ratio': 8, 'cap': [1500, 6000], 'gamma': [0.0, 0.001],
+                 'race_alpha': 0.05, 'race_batch': 10, 'scenario': ['null', 'target']}
+
+
+def replay_argv(**overrides):
+    values = {**{k: None for k in SELECTION_PARAMS}, **REPLAY_PARAMS, **overrides}
+    return ['--replay'] + selection_argv(**values)[1:]
+
+
+class ReplayModeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.empty = Path(cls.tmp.name) / 'empty.json'
+        cls.empty.write_text('{}')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(replay_argv() + ['--params', str(cls.empty)])
+        cls.record = json.loads(out.getvalue())
+        cls.result = cls.record['results']['replay']
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_every_journal_replays_identically_and_equals_the_direct_decision(self):
+        summary = self.result['summary']
+        self.assertTrue(summary['allIdentical'])
+        self.assertTrue(summary['allMatchDirect'])
+        self.assertEqual(summary['journals'], summary['selectionJournals'] + summary['eliminationJournals'])
+        self.assertGreater(summary['selectionJournals'], 0)
+        self.assertGreater(summary['eliminationJournals'], 0)
+        self.assertEqual(sim.replay_summary(self.result['scenarios']), summary)
+        for cell in self.result['scenarios']:
+            if cell['cap'] == 1500:   # every option is refused at this cap: nothing to journal
+                self.assertEqual(cell['options'], {})
+                self.assertIsNone(cell['journalsDigest'])
+                continue
+            self.assertEqual(sorted(cell['eliminations']), ['halving', 'racing', 'sysr'])
+            for tally in [*cell['options'].values(), *cell['eliminations'].values()]:
+                self.assertEqual(tally['journals'], REPLAY_PARAMS['replicates'])
+                self.assertEqual(tally['identical'], tally['journals'])
+                self.assertEqual(tally['matchesDirect'], tally['journals'])
+
+    def test_the_sample_journal_is_the_smallest_and_replays(self):
+        sample = self.result['sampleJournal']
+        self.assertEqual(sample['journalSha256'], sim.sel.journal_sha256(sample['journal']))
+        first = sim.sel.replay_selection(sample['journal'])
+        self.assertEqual(first, sim.sel.replay_selection(sample['journal']))
+        self.assertEqual(first['sha256'], sample['journal']['decisionSha256'])
+
+    def test_a_tampered_journal_is_refused(self):
+        journal = self.result['sampleJournal']['journal']
+        for change in ({'decisionSha256': 'sha256:' + '0' * 64}, {'seeds': {'simulation': 6, 'replicate': 0}}):
+            with self.subTest(change=sorted(change)), self.assertRaises(sim.sel.SelectionError) as caught:
+                sim.journal_replay({**journal, **change}, {})
+            self.assertEqual(caught.exception.code, 'journal-decision-mismatch')
+
+    def test_the_same_seed_gives_the_same_record(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            sim.main(replay_argv(cap=[6000], scenario=['null']) + ['--params', str(self.empty)])
+        again = json.loads(out.getvalue())['results']['replay']['scenarios'][0]
+        cell = next(c for c in self.result['scenarios'] if c['cap'] == 6000 and c['scenario'] == 'null')
+        self.assertEqual(again['journalsDigest'], cell['journalsDigest'])
+
+    def test_replay_requires_its_parameters(self):
+        for drop in ('cap', 'challengers', 'family_alpha', 'race_batch'):
+            with self.subTest(drop=drop), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                sim.main(replay_argv(**{drop: None}) + ['--params', str(self.empty)])
+
+
+class ReplayEvidenceTests(unittest.TestCase):
+    PATH = Path(__file__).resolve().parents[1] / 'specs/090-lightning-evaluation-v2/evidence/sim-replay.json'
+    PARAMS = PATH.with_name('sim-replay-params.json')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.record = json.loads(cls.PATH.read_text())
+        cls.result = cls.record['results']['replay']
+
+    def test_committed_record_matches_its_parameters(self):
+        params = json.loads(self.PARAMS.read_text())
+        self.assertEqual(self.record['schema'], sim.SCHEMA)
+        self.assertEqual(self.record['mode'], 'replay')
+        self.assertEqual(self.record['seed'], params['seed'])
+        self.assertRegex(self.record['code']['commit'], r'^[0-9a-f]{40}$')
+        self.assertFalse(self.record['code']['dirty'])
+        self.assertEqual(self.record['params']['path'],
+                         'specs/090-lightning-evaluation-v2/evidence/sim-replay-params.json')
+        self.assertEqual(self.record['params']['sha256'], 'sha256:' + __import__('hashlib').sha256(
+            self.PARAMS.read_bytes()).hexdigest())
+        for key, value in params.items():
+            if key != 'seed':
+                self.assertEqual(self.record['parameters'][key], value, key)
+
+    def test_committed_summary_follows_its_cells_and_every_journal_replayed(self):
+        summary = self.result['summary']
+        self.assertEqual(sim.replay_summary(self.result['scenarios']), summary)
+        self.assertTrue(summary['allIdentical'])
+        self.assertTrue(summary['allMatchDirect'])
+        self.assertGreater(summary['selectionJournals'], 0)
+        self.assertGreater(summary['eliminationJournals'], 0)
+
+    def test_committed_sample_journal_replays_twice_identically(self):  # SC-021 on recorded bytes
+        sample = self.result['sampleJournal']
+        self.assertEqual(sample['journalSha256'], sim.sel.journal_sha256(sample['journal']))
+        first = sim.sel.replay_selection(sample['journal'])
+        second = sim.sel.replay_selection(sample['journal'])
+        self.assertEqual(first, second)
+        self.assertEqual(first['sha256'], sample['journal']['decisionSha256'])
+
+    def test_committed_cell_replays(self):
+        params = self.record['parameters']
+        where = self.result['sampleJournal']['cell']
+        cell = next(c for c in self.result['scenarios'] if all(c[k] == v for k, v in where.items()))
+        replayed = sim.replay_cell(seed=self.record['seed'], params=params, replicates=params['replicates'], **where)
+        self.assertEqual(replayed.pop('sampleJournal')['decisionSha256'],
+                         self.result['sampleJournal']['journal']['decisionSha256'])
+        assert_replays(self, replayed, cell)
+
+
+# --- gate B (SPEC-091 T007)---------------------------------------------------------------------------------------
 
 GATE_B_PARAMS = {'seed': 11, 'replicates': 40, 'test_replicates': 300, 'rho': [0.41], 'correlation': [0.9],
                  'class_share': [0.0, 0.5], 'classes': 8, 'recall_base': 0.3, 'effect': 0.12, 'fp_base': 0.1,
