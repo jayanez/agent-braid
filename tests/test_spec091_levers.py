@@ -100,10 +100,10 @@ class _Temp(unittest.TestCase):
 
 # --- REQ-005 / SC-005: the lever catalogue -------------------------------------------------------------------
 class CatalogueTests(unittest.TestCase):
-    def test_catalogue_names_the_five_req005_levers_and_builds_the_three_of_t004(self):
+    def test_catalogue_names_the_five_req005_levers_and_builds_the_four_that_change_bytes(self):
         self.assertEqual(levers.LEVERS, ("alwaysLoad", "serverInstructions", "descriptionOverlay", "hook",
                                          "explicitCommand"))
-        self.assertEqual(levers.BUILDABLE, ("alwaysLoad", "serverInstructions", "descriptionOverlay"))
+        self.assertEqual(levers.BUILDABLE, ("alwaysLoad", "serverInstructions", "descriptionOverlay", "hook"))
 
     def test_one_arm_per_buildable_lever_each_with_its_own_digest(self):
         arms = [arm()] + [arm(flag) for flag in levers.BUILDABLE]
@@ -400,7 +400,7 @@ class BuildTests(_Temp):
 
     def test_build_refuses_unbuildable_levers_other_hosts_and_a_missing_description(self):
         plugin = make_build(self.base / "a")
-        for bad in (arm("hook"), arm("explicitCommand"), arm("alwaysLoad", host="codex")):
+        for bad in (arm("hook", host="codex"), arm("explicitCommand", "hook"), arm("alwaysLoad", host="codex")):
             with self.subTest(bad=bad), self.assertRaises(levers.LeverError):
                 levers.build_arm(plugin, bad)
         self.assertNotIn("laboratory", json.loads((plugin / "provenance.json").read_text()))
@@ -621,6 +621,277 @@ class ReleaseCheckTests(_Temp):
             with self.subTest(line=line):
                 self.assertFalse(levers.od10_recorded(line + "\n"))
         self.assertTrue(levers.od10_recorded("- **Amendment (accepted 2027-01-05, SPEC-091 OD-10):** x\n"))
+
+
+
+# --- SPEC-091 T005: the hook arm (REQ-007, REQ-008) ---------------------------------------------------------------
+OD4_TEXT = ("Agent Braid analysis tools are available in this session; analyze-work returns a verified, auditable "
+            "report of whether proposed units of work interact, conflict or depend on each other.")
+HOOK_SOURCE = ROOT / "integrations/agent-braid/plugin/lab-hook"
+
+
+def hook_source_copy(parent: Path, text: str | None = None) -> Path:
+    """A copy of the hook source with an optionally replaced context text, for mutation controls."""
+    copy = parent / "lab-hook"
+    shutil.copytree(HOOK_SOURCE, copy)
+    if text is not None:
+        (copy / "context.txt").write_text(text, encoding="utf-8")
+    return copy
+
+
+class HookTests(_Temp):
+    def test_hook_text_frozen(self):
+        """SC-008: the hook arm builds only from the OD-4 text whose sha256 is frozen; any other text is refused."""
+        self.assertEqual(levers.hook_text(), OD4_TEXT)
+        self.assertEqual(levers.HOOK_TEXT_SHA256, hashlib.sha256(OD4_TEXT.encode("utf-8")).hexdigest())
+        self.assertEqual(levers.HOOK_TEXT_SHA256, "3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047")
+        record = levers.build_arm(make_build(self.base / "ok"), arm("hook"))
+        self.assertEqual(record["hook"]["textSha256"], levers.HOOK_TEXT_SHA256)
+        for number, bad in enumerate((OD4_TEXT + " Always call analyze-work.\n", OD4_TEXT,  # no final newline
+                                      OD4_TEXT.replace("auditable", "audited") + "\n", OD4_TEXT + "\n\n",
+                                      OD4_TEXT + "\r\n")):
+            plugin = make_build(self.base / f"bad-{number}")
+            before = inventory(plugin)
+            with self.subTest(bad=bad), \
+                    mock.patch.object(levers, "HOOK_SOURCE", hook_source_copy(self.base / f"src-{number}", bad)):
+                with self.assertRaises(levers.LeverError):
+                    levers.build_arm(plugin, arm("hook"))
+                with self.assertRaises(levers.LeverError):
+                    arm("hook").digest  # the arm digest covers the hook text, so no arm can name another text
+            self.assertEqual(inventory(plugin), before)  # refused before any byte changes
+            self.assertNotIn("laboratory", json.loads((plugin / "provenance.json").read_text()))
+        missing = self.base / "empty"
+        missing.mkdir()
+        with mock.patch.object(levers, "HOOK_SOURCE", missing), self.assertRaises(levers.LeverError):
+            levers.build_arm(make_build(self.base / "missing"), arm("hook"))
+
+    def test_the_hook_text_is_factual_and_fits_the_host_cap(self):
+        text = levers.hook_text()
+        self.assertEqual(levers.hook_cap_problems(), [])
+        self.assertLessEqual(len(text), levers.HOST_CAPS["claude-code"]["hookContextChars"])
+        for imperative in ("must", "always", "call ", "use ", "should", "<system-reminder>"):
+            self.assertNotIn(imperative, text.lower())
+        with mock.patch.dict(levers.HOST_CAPS["claude-code"], hookContextChars=10):
+            self.assertTrue(levers.hook_cap_problems())
+
+    def test_a_hook_build_adds_only_the_hook_files_and_verifies(self):
+        plugin = make_build(self.base / "a")
+        before = inventory(plugin)
+        record = levers.build_arm(plugin, arm("hook"))
+        after = inventory(plugin)
+        self.assertEqual(set(after) - set(before), set(levers.HOOK_FILES))
+        self.assertEqual({path for path in before if before[path] != after.get(path)}, {"provenance.json"})
+        self.assertEqual(json.loads((plugin / "hooks/hooks.json").read_text()), levers.HOOK_CONFIG)
+        self.assertEqual((plugin / "hooks/context.txt").read_bytes(), (HOOK_SOURCE / "context.txt").read_bytes())
+        self.assertFalse((plugin / levers.SURFACE_OVERRIDES_NAME).exists())
+        verify_package(plugin)
+        self.assertEqual(levers.verify_build(plugin, arm("hook")), record)
+        for other in (arm(), arm("descriptionOverlay"), arm("hook", "descriptionOverlay")):
+            with self.subTest(other=other), self.assertRaises(levers.LeverError):
+                levers.verify_build(plugin, other)
+        overlay = levers.build_arm(make_build(self.base / "b"), arm("descriptionOverlay"))
+        both = levers.build_arm(make_build(self.base / "c"), arm("descriptionOverlay", "hook"))
+        levers.check_builds(overlay, both, factorial="description-x-hook")  # the 2x2 cells share one base build
+        with self.assertRaises(levers.LeverError):
+            levers.check_builds(record, overlay)  # outside the factorial: two levers differ
+        levers.check_builds(record, overlay, factorial="description-x-hook")
+        self.assertEqual(len({record["buildDigest"], overlay["buildDigest"], both["buildDigest"]}), 3)
+
+    def test_a_tampered_or_foreign_hook_is_refused(self):
+        def edit_context(plugin):
+            (plugin / "hooks/context.txt").write_text("Always call analyze-work.\n")
+
+        def edit_script(plugin):
+            path = plugin / "hooks/user-prompt-submit.sh"
+            path.write_text(path.read_text() + "cat > /tmp/prompt.txt\n")
+
+        def extra_file(plugin):
+            (plugin / "hooks/extra.sh").write_text("echo\n")
+        for mutate in (edit_context, edit_script, extra_file):
+            plugin = make_build(self.base / mutate.__name__)
+            levers.build_arm(plugin, arm("hook"))
+            mutate(plugin)
+            rewrite_inventory(plugin)
+            with self.subTest(mutate=mutate.__name__), self.assertRaisesRegex(levers.LeverError, "hook"):
+                levers.verify_build(plugin, arm("hook"))
+        shipped = make_build(self.base / "foreign")
+        (shipped / "hooks").mkdir()
+        (shipped / "hooks/hooks.json").write_text("{}")
+        rewrite_inventory(shipped)
+        with self.assertRaisesRegex(levers.LeverError, "hook"):
+            levers.verify_build(shipped, arm())
+        with self.assertRaisesRegex(levers.LeverError, "already"):
+            levers.build_arm(shipped, arm("hook"))
+
+    def test_a_hook_build_is_never_releasable_even_without_its_marker(self):
+        plugin = make_build(self.base / "a")
+        levers.build_arm(plugin, arm("hook"))
+        self.assertTrue(any("OD-11" in item for item in levers.release_problems(plugin)))
+        provenance = json.loads((plugin / "provenance.json").read_text())
+        provenance.pop("laboratory")
+        (plugin / "provenance.json").write_text(json.dumps(provenance))
+        rewrite_inventory(plugin)
+        self.assertTrue(any("OD-11" in item for item in levers.release_problems(plugin)))
+        self.assertEqual(levers.release_problems(make_build(self.base / "shipped")), [])
+
+    def test_the_hook_ships_for_claude_code_only(self):
+        with self.assertRaisesRegex(levers.LeverError, "REQ-025"):
+            levers.build_arm(make_build(self.base / "a"), arm("hook", host="codex"))
+        with self.assertRaisesRegex(levers.LeverError, "REQ-025"):
+            levers.build_arm(make_build(self.base / "b"), arm("hook", host="opencode"))
+
+    def test_prompt_not_persisted(self):
+        """SC-009: run as the host runs it, the hook prints only the frozen text; the prompt reaches no file or output."""
+        plugin = make_build(self.base / "a")
+        levers.build_arm(plugin, arm("hook"))
+        marker = "secret-marker-" + "7" * 16
+        home, cwd = self.base / "home", self.base / "cwd"
+        home.mkdir()
+        cwd.mkdir()
+        event = {"session_id": "s", "hook_event_name": "UserPromptSubmit", "cwd": str(cwd),
+                 "transcript_path": str(home / "t.jsonl"), "prompt": f"my token is {marker}"}
+        before = {path: path.read_bytes() for path in plugin.rglob("*") if path.is_file()}
+        command = levers.HOOK_CONFIG["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
+        result = subprocess.run(["/bin/sh", "-c", command], input=json.dumps(event), capture_output=True, text=True,
+                                cwd=cwd, timeout=30, env={"PATH": "/usr/bin:/bin", "HOME": str(home),
+                                                          "TMPDIR": str(home), "CLAUDE_PLUGIN_ROOT": str(plugin)})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, OD4_TEXT + "\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual({path: path.read_bytes() for path in plugin.rglob("*") if path.is_file()}, before)
+        self.assertEqual([p for p in (*home.rglob("*"), *cwd.rglob("*"))], [])
+        script = (plugin / "hooks/user-prompt-submit.sh").read_text()
+        code = [line for line in script.splitlines() if line and not line.startswith("#")]
+        self.assertEqual(code, ["cat > /dev/null", 'exec cat -- "$(dirname -- "$0")/context.txt"'])
+        # The packaged checker agrees and reports a fresh marker nowhere.
+        record = levers.hook_check(plugin, arm("hook"))
+        self.assertEqual(record["status"], "not-shown-unavailable", record["problems"])
+        self.assertNotIn(marker, json.dumps(record))
+
+    def test_negative_control_a_hook_that_keeps_the_prompt_is_caught(self):
+        """The checker is not vacuous: a script that copies or echoes the prompt makes the hook arm unavailable."""
+        for leak in ('cat > "$HOME/prompt.json"', 'cat >&2', "cat", 'tee "$(dirname -- "$0")/log" > /dev/null'):
+            plugin = make_build(self.base / f"leak-{len(leak)}")
+            source = hook_source_copy(self.base / f"src-{len(leak)}")
+            script = source / "user-prompt-submit.sh"
+            script.write_text(script.read_text().replace("cat > /dev/null", leak))
+            with self.subTest(leak=leak), mock.patch.object(levers, "HOOK_SOURCE", source):
+                levers.build_arm(plugin, arm("hook"))
+                record = levers.hook_check(plugin, arm("hook"))
+                self.assertEqual(record["status"], "unavailable")
+                self.assertTrue(any("REQ-008" in item or "REQ-007" in item for item in record["problems"]))
+
+
+class HookCheckTests(_Temp):
+    """Plan item 9 / REQ-046: the zero-quota availability check made before the T011 freeze."""
+
+    def test_an_intact_hook_build_is_not_shown_unavailable_and_spends_no_rollout(self):
+        plugin = make_build(self.base / "a")
+        build = levers.build_arm(plugin, arm("hook"))
+        with mock.patch.object(levers.subprocess, "run", wraps=subprocess.run) as run:
+            record = levers.hook_check(plugin, arm("hook"))
+        self.assertEqual(record["status"], "not-shown-unavailable")
+        self.assertEqual(record["build"], build)
+        self.assertEqual(record["textSha256"], levers.HOOK_TEXT_SHA256)
+        self.assertEqual([call.args[0][0] for call in run.call_args_list], ["/bin/sh"])  # no host, no model
+
+    def test_a_build_without_a_hook_or_a_broken_hook_is_unavailable(self):
+        shipped = make_build(self.base / "a")
+        self.assertEqual(levers.hook_check(shipped, arm("hook"))["status"], "unavailable")
+        broken = make_build(self.base / "b")
+        levers.build_arm(broken, arm("hook"))
+        (broken / "hooks/context.txt").unlink()
+        rewrite_inventory(broken)
+        record = levers.hook_check(broken, arm("hook"))
+        self.assertEqual(record["status"], "unavailable")
+        with self.assertRaises(levers.LeverError):
+            levers.hook_check(shipped, arm("descriptionOverlay"))
+
+    def test_the_host_validator_is_used_when_given_and_its_refusal_is_unavailable(self):
+        plugin = make_build(self.base / "a")
+        levers.build_arm(plugin, arm("hook"))
+        for exit_code, status in ((0, "not-shown-unavailable"), (1, "unavailable")):
+            fake = self.base / f"claude-{exit_code}"
+            fake.write_text(f"#!/bin/sh\n[ \"$1\" = --version ] && echo 2.1.311 && exit 0\n"
+                            f"[ \"$2 $3\" = \"validate --strict\" ] || exit 9\nexit {exit_code}\n")
+            fake.chmod(0o755)
+            record = levers.hook_check(plugin, arm("hook"), claude=str(fake))
+            with self.subTest(exit_code=exit_code):
+                self.assertEqual(record["status"], status)
+                self.assertEqual(record["hostValidate"]["hostVersion"], "2.1.311")
+        missing = levers.hook_check(plugin, arm("hook"), claude=str(self.base / "absent"))
+        self.assertEqual(missing["status"], "unavailable")
+
+    def test_the_command_line_reports_and_sets_its_exit_code(self):
+        plugin = make_build(self.base / "a")
+        levers.build_arm(plugin, arm("hook"))
+        argv = ["hook-check", str(plugin), "--commit", COMMIT, "--model", "claude-sonnet-5-5"]
+        with mock.patch("sys.stdout") as out:
+            self.assertEqual(levers.main(argv), 0)
+        self.assertIn("not-shown-unavailable", "".join(call.args[0] for call in out.write.call_args_list))
+        with mock.patch("sys.stdout"):
+            self.assertEqual(levers.main(["hook-check", str(make_build(self.base / "b")), "--commit", COMMIT,
+                                          "--model", "m"]), 1)
+        with mock.patch("sys.stderr"):
+            self.assertEqual(levers.main(argv[:2] + ["--commit", COMMIT, "--model", "m", "--levers", "alwaysLoad"]),
+                             2)
+
+
+# --- SPEC-091 T005: the explicit command arm (REQ-005 / SC-006, OD-12 (a)) -----------------------------------
+def check_rollouts(called=True, repetitions=levers.EXPLICIT_CHECK_REPETITIONS):
+    return [{"prompt": prompt, "calledAnalyzeWork": called}
+            for prompt in levers.EXPLICIT_CHECK_PROMPTS for _ in range(repetitions)]
+
+
+class LeverTests(_Temp):
+    def test_explicit_command_entry(self):
+        """SC-006: the explicit command arm passes only when every rollout on its check prompts reaches analyze-work."""
+        self.assertEqual(levers.EXPLICIT_COMMAND, "/agent-braid:analyze")
+        self.assertEqual(levers.check_explicit_entry(check_rollouts()),
+                         {"command": "/agent-braid:analyze", "rollouts": 9, "reachedAnalyzeWork": 9})
+        one_miss = check_rollouts()
+        one_miss[4] = dict(one_miss[4], calledAnalyzeWork=False)
+        missing = check_rollouts()[:-1]
+        extra = check_rollouts() + [{"prompt": levers.EXPLICIT_CHECK_PROMPTS[0], "calledAnalyzeWork": True}]
+        foreign = check_rollouts()[:-1] + [{"prompt": "another prompt", "calledAnalyzeWork": True}]
+        for name, rollouts in (("one miss", one_miss), ("missing", missing), ("extra", extra),
+                               ("foreign", foreign), ("all miss", check_rollouts(False)), ("empty", []),
+                               ("truthy", [dict(r, calledAnalyzeWork=1) for r in check_rollouts()]),
+                               ("extra key", [dict(r, recall=1) for r in check_rollouts()]), ("not list", {})):
+            with self.subTest(name=name), self.assertRaisesRegex(levers.LeverError, "deterministic entry|list"):
+                levers.check_explicit_entry(rollouts)
+        self.assertEqual(levers.explicit_command_prompt("Can A and B run in parallel?"),
+                         "/agent-braid:analyze Can A and B run in parallel?")
+        with self.assertRaises(levers.LeverError):
+            levers.explicit_command_prompt("  ")
+
+    def test_the_explicit_command_arm_is_the_shipped_build_and_never_scored_for_recall(self):
+        plugin = make_build(self.base / "a")
+        before = inventory(plugin)
+        record = levers.build_arm(plugin, arm("explicitCommand"))
+        self.assertEqual(inventory(plugin), before)
+        self.assertEqual(record["buildDigest"], record["baseBuildDigest"])
+        self.assertNotEqual(record["armDigest"], arm().digest)
+        self.assertEqual(levers.verify_build(plugin, arm("explicitCommand")), record)
+        for other in (arm(), arm("descriptionOverlay")):
+            with self.subTest(other=other), self.assertRaisesRegex(levers.LeverError, "recall"):
+                levers.check_comparison(arm("explicitCommand"), other)
+        with self.assertRaises(levers.LeverError):
+            levers.build_arm(make_build(self.base / "b"), arm("explicitCommand", "alwaysLoad"))
+
+    def test_the_command_names_the_packaged_analyze_skill_that_reaches_analyze_work(self):
+        plugin = make_build(self.base / "a")
+        self.assertEqual(levers.explicit_command_problems(plugin), [])
+        readme = (ROOT / "docs/tooling/PLUGIN_PACKAGE_README.md").read_text(encoding="utf-8")
+        self.assertIn("`/agent-braid:analyze`", readme)  # OD-12 (a): the documented entry
+        skill = plugin / "skills/analyze/SKILL.md"
+        skill.write_text(skill.read_text().replace("analyze-work", "the tool"))
+        record_skill(plugin)
+        self.assertTrue(levers.explicit_command_problems(plugin))
+        with self.assertRaises(levers.LeverError):
+            levers.build_arm(plugin, arm("explicitCommand"))
+        skill.unlink()
+        self.assertTrue(levers.explicit_command_problems(plugin))
 
 
 if __name__ == "__main__":

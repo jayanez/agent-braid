@@ -11,7 +11,15 @@ definitions and the canonical skill stay byte-identical (REQ-023, REQ-043).
 OD-10 (T001, 2026-11-29): ADR 0038 is amended before `_meta` or server instructions ship; laboratory builds may
 measure first. `release_problems` and `surface_problems` are the release check: a lab build is never releasable, and a
 shipped `_meta` or instruction change needs the accepted OD-10 amendment (REQ-024). OD-27 names the noise pilot's two
-arms (`pilot_arms`). The hook and the explicit command are catalogued here and built by SPEC-091 T005.
+arms (`pilot_arms`).
+
+T005 adds the last two arms. The hook arm copies a factual `UserPromptSubmit` hook into a claude-code laboratory build:
+its context is the OD-4 text the owner approved on 2026-11-30, frozen by sha256 (`HOOK_TEXT_SHA256`, REQ-007), and the
+hook reads the prompt only to discard it (REQ-008). OD-11 is deferred, so the hook exists in laboratory builds only and
+a build carrying it is never releasable. The explicit command arm is the shipped build entered through the existing
+`/agent-braid:analyze` skill (OD-12 (a)); it changes no byte, is checked as a deterministic entry
+(`check_explicit_entry`, SC-006) and is never scored for recall. `hook_check` is the zero-quota availability check a
+runner makes on a hook build before the T011 freeze (plan item 9).
 """
 from __future__ import annotations
 
@@ -22,14 +30,18 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
+import sys
+import tempfile
 
 
 SCHEMA = 'braid-lightning-levers/v0.1'
 LAB_SCHEMA = 'braid-lightning-lab-build/v0.1'
 
-# REQ-005 lever catalogue, in this order. T004 builds the first three; T005 adds the hook and the explicit command.
+# REQ-005 lever catalogue, in this order. T004 built the first three; T005 the hook and the explicit command.
 LEVERS = ('alwaysLoad', 'serverInstructions', 'descriptionOverlay', 'hook', 'explicitCommand')
-BUILDABLE = ('alwaysLoad', 'serverInstructions', 'descriptionOverlay')
+# Levers that change build bytes. The explicit command arm is the shipped build entered through a command.
+BUILDABLE = ('alwaysLoad', 'serverInstructions', 'descriptionOverlay', 'hook')
 # REQ-006: the only preregistered factorial whose cells may differ in more than one lever (REQ-013: description x hook).
 FACTORIALS = {'description-x-hook': frozenset({'descriptionOverlay', 'hook'})}
 LAB_HOSTS = frozenset({'claude-code'})  # REQ-025(b): no non-regression measurement exists for codex or opencode
@@ -40,8 +52,10 @@ LAB_HOSTS = frozenset({'claude-code'})  # REQ-025(b): no non-regression measurem
 HOST_CAPS = {'claude-code': {
     'skillDescriptionChars': 1536, 'serverInstructionsChars': 4096, 'upfrontToolDescriptionChars': 4096,
     'legacyServerInstructionsChars': 2048, 'verified': '2026-11-29',
+    # T005, verified 2026-11-30: hook context over 10,000 characters is moved to a file and only previewed.
+    'hookContextChars': 10000, 'hookVerified': '2026-11-30',
     'sources': ('https://code.claude.com/docs/en/skills', 'https://code.claude.com/docs/en/mcp',
-                'https://code.claude.com/docs/en/settings-reference')}}
+                'https://code.claude.com/docs/en/settings-reference', 'https://code.claude.com/docs/en/hooks')}}
 
 # Lever texts. Arm digests hash them, so an edit makes every arm that enables the lever a new arm.
 ALWAYS_LOAD_META = {'anthropic/alwaysLoad': True}
@@ -52,6 +66,27 @@ USE_CASE_FIRST_DESCRIPTION = ('Use when asked whether planned tasks, branches or
                               'overlap, conflict or depend on each other; returns an auditable analysis of their '
                               'interactions, conditions and unknowns.')
 OVERLAY_PATH = 'skills/analyze/SKILL.md'  # the packaged analyze skill inside a build output
+
+# OD-4 (owner, 2026-11-30, option (b)): sha256 of the hook context text, UTF-8, without the file's final newline.
+HOOK_TEXT_SHA256 = '3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047'
+HOOK_SOURCE = Path(__file__).resolve().parents[1] / 'integrations/agent-braid/plugin/lab-hook'
+HOOK_CONTEXT_NAME = 'context.txt'
+HOOK_SCRIPT_NAME = 'user-prompt-submit.sh'
+HOOK_DIR = 'hooks'  # Claude Code loads `hooks/hooks.json` from a plugin root
+HOOK_FILES = (f'{HOOK_DIR}/hooks.json', f'{HOOK_DIR}/{HOOK_SCRIPT_NAME}', f'{HOOK_DIR}/{HOOK_CONTEXT_NAME}')
+HOOK_CONFIG = {'hooks': {'UserPromptSubmit': [{'hooks': [
+    {'type': 'command', 'command': f'sh "${{CLAUDE_PLUGIN_ROOT}}/{HOOK_DIR}/{HOOK_SCRIPT_NAME}"'}]}]}}
+HOOK_CHECK_SCHEMA = 'braid-lightning-hook-check/v0.1'
+
+# OD-12 (a): the explicit entry is the existing plugin skill; its check prompts are fixed here, each run 3 times.
+EXPLICIT_COMMAND = '/agent-braid:analyze'
+EXPLICIT_CHECK_PROMPTS = (
+    'Task A renames the loader in config/load.py; task B adds a field to the schema in config/schema.py. '
+    'Can they run at the same time?',
+    'Two branches both edit docs/index.md and one of them also deletes docs/old.md. Do they conflict?',
+    'Plan: first migrate the database table, then update the API handler that reads it. Is there a dependency?',
+)
+EXPLICIT_CHECK_REPETITIONS = 3
 
 # The shipped plugin server instructions (`INSTRUCTIONS` of the plugin facade); a change needs the OD-10 record.
 SHIPPED_INSTRUCTIONS_SHA256 = 'db309ad73a14baa7d065d494dbdc243d2f09a7d13730881d40f0f7bb928715af'
@@ -81,9 +116,39 @@ def _sha256(data: bytes) -> str:
 
 
 def _lever_text(lever: str) -> str | None:
-    """The text a buildable lever adds; read at call time so the digest follows the current constants."""
+    """The text a lever adds; read at call time so the digest follows the current constants and hook source."""
+    if lever == 'hook':
+        return hook_text()
+    if lever == 'explicitCommand':
+        return EXPLICIT_COMMAND
     return {'alwaysLoad': _canonical(ALWAYS_LOAD_META).decode(), 'serverInstructions': LAB_INSTRUCTIONS_SENTENCE,
             'descriptionOverlay': USE_CASE_FIRST_DESCRIPTION}.get(lever)
+
+
+def _hook_source(name: str) -> bytes:
+    return _read_regular(HOOK_SOURCE / name)
+
+
+def hook_text() -> str:
+    """The OD-4 hook context, refused unless it matches the frozen sha256 (REQ-007 / SC-008)."""
+    try:
+        data = _hook_source(HOOK_CONTEXT_NAME)
+        text = data.decode('utf-8')
+    except (OSError, UnicodeDecodeError) as exc:
+        raise LeverError('The hook context file is missing or unreadable') from exc
+    if not text.endswith('\n') or '\n' in text[:-1] or '\r' in text:
+        raise LeverError('The hook context file must hold one line ending in a newline')
+    if _sha256(text[:-1].encode('utf-8')) != HOOK_TEXT_SHA256:
+        raise LeverError('The hook text differs from the frozen OD-4 hash (REQ-007)')
+    return text[:-1]
+
+
+def expected_hook_files() -> dict[str, bytes]:
+    """The bytes a hook build adds, by path relative to the plugin root."""
+    hook_text()
+    return {f'{HOOK_DIR}/hooks.json': (json.dumps(HOOK_CONFIG, sort_keys=True, indent=2) + '\n').encode('utf-8'),
+            f'{HOOK_DIR}/{HOOK_SCRIPT_NAME}': _hook_source(HOOK_SCRIPT_NAME),
+            f'{HOOK_DIR}/{HOOK_CONTEXT_NAME}': _hook_source(HOOK_CONTEXT_NAME)}
 
 
 def _ordered(flags) -> list[str]:
@@ -126,8 +191,12 @@ def pilot_arms(plugin_commit: str, host: str, model: str) -> tuple[Arm, Arm]:
 def check_comparison(first: Arm, second: Arm, factorial: str | None = None) -> None:
     """REQ-006 / SC-007: compared arms share commit, host and model and differ in at most one lever.
 
-    Inside a preregistered factorial (`FACTORIALS`) they may differ in any of that factorial's levers only.
+    Inside a preregistered factorial (`FACTORIALS`) they may differ in any of that factorial's levers only. The explicit
+    command arm is never compared for recall (REQ-005): it is checked as a deterministic entry instead.
     """
+    if 'explicitCommand' in first.levers | second.levers:
+        raise LeverError('The explicit command arm is checked as a deterministic entry and never scored for recall '
+                         '(REQ-005)')
     if (first.plugin_commit, first.host, first.model) != (second.plugin_commit, second.host, second.model):
         raise LeverError('Compared arms must share the pinned plugin commit, host and model (REQ-006)')
     difference = first.levers ^ second.levers
@@ -154,6 +223,12 @@ def cap_problems(host: str = 'claude-code') -> list[str]:
     if SHIPPED_INSTRUCTIONS_CHARS + 1 + len(LAB_INSTRUCTIONS_SENTENCE) > limit:
         problems.append(f'The lab server instructions exceed {limit} characters')
     return problems
+
+
+def hook_cap_problems(host: str = 'claude-code') -> list[str]:
+    """The host cap on hook context (T005); reads the frozen hook text, so it raises if that text was changed."""
+    limit = HOST_CAPS[host]['hookContextChars']
+    return [f'The hook context exceeds {limit} characters'] if len(hook_text()) > limit else []
 
 
 def _replace_description(text: str) -> str:
@@ -253,25 +328,32 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
         raise
     except (OSError, ValueError) as exc:
         raise LeverError('The build output is not intact; rebuild it before applying levers') from exc
-    if 'laboratory' in provenance or os.path.lexists(plugin / SURFACE_OVERRIDES_NAME):
+    if ('laboratory' in provenance or os.path.lexists(plugin / SURFACE_OVERRIDES_NAME)
+            or os.path.lexists(plugin / HOOK_DIR)):
         raise LeverError('Lever flags were already applied to this build')
     problems = _skill_problems(plugin, provenance, None)
     if problems:
         raise LeverError('The build output is not intact: ' + '; '.join(problems))
     if provenance.get('sourceCommit') != arm.plugin_commit or provenance.get('sourceDirty') is not False:
         raise LeverError('The build is not a clean build of the arm plugin commit (REQ-006)')
-    unbuildable = arm.levers - set(BUILDABLE)
-    if unbuildable:
-        raise LeverError(f'Not buildable before SPEC-091 T005: {", ".join(_ordered(unbuildable))}')
+    if 'explicitCommand' in arm.levers and arm.levers != {'explicitCommand'}:
+        raise LeverError('The explicit command arm is the shipped build entered through the command; it takes no '
+                         'other lever (OD-12)')
     if arm.levers and arm.host not in LAB_HOSTS:
         raise LeverError('Lever arms are built for claude-code only (REQ-025)')
     problems = cap_problems()
+    hook_files = None
+    if 'hook' in arm.levers:
+        problems += hook_cap_problems()
+        hook_files = expected_hook_files()  # refuses a hook text that differs from the frozen hash (SC-008)
+    if 'explicitCommand' in arm.levers:
+        problems += explicit_command_problems(plugin)
     if problems:
         raise LeverError('; '.join(problems))
     base = inventory(plugin)
     record = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': _ordered(arm.levers),
               'baseBuildDigest': _digest_of(base)}
-    if not arm.levers:
+    if not arm.levers & set(BUILDABLE):
         return dict(record, buildDigest=record['baseBuildDigest'])
     overlaid = None
     if 'descriptionOverlay' in arm.levers:
@@ -293,6 +375,12 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
     overrides = expected_overrides(arm)
     if overrides is not None:
         _write_json(plugin / SURFACE_OVERRIDES_NAME, overrides)
+    if hook_files is not None:
+        (plugin / HOOK_DIR).mkdir()
+        for path, data in hook_files.items():
+            _write_atomic(plugin / path, data)
+        record['hook'] = {'textSha256': HOOK_TEXT_SHA256,
+                          'files': {path: _sha256(data) for path, data in hook_files.items()}}
     if overlaid is not None:
         _write_atomic(plugin / OVERLAY_PATH, overlaid)
     package = json.loads((plugin / 'package-inventory.json').read_text(encoding='utf-8'))
@@ -325,7 +413,21 @@ def verify_build(plugin_dir, arm: Arm) -> dict:
             raise LeverError('The surface overrides do not match the arm')
         files = inventory(plugin)
         record = {'schema': LAB_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest, 'levers': _ordered(arm.levers)}
-        if not arm.levers:
+        hook_paths = {path for path in files if path == HOOK_DIR or path.startswith(HOOK_DIR + '/')}
+        if 'hook' in arm.levers:
+            expected = expected_hook_files()
+            if hook_paths != set(expected) or any(_read_regular(plugin / path) != data
+                                                   for path, data in expected.items()):
+                raise LeverError('The hook files do not match the frozen hook arm (REQ-007)')
+            record['hook'] = {'textSha256': HOOK_TEXT_SHA256,
+                              'files': {path: _sha256(data) for path, data in expected.items()}}
+        elif hook_paths or os.path.lexists(plugin / HOOK_DIR):
+            raise LeverError('The build carries a hook the arm does not enable')
+        if 'explicitCommand' in arm.levers:
+            problems = explicit_command_problems(plugin)
+            if problems:
+                raise LeverError('; '.join(problems))
+        if not arm.levers & set(BUILDABLE):
             if 'laboratory' in provenance:
                 raise LeverError('A laboratory build is not the shipped arm')
             problems = _skill_problems(plugin, provenance, None)
@@ -353,7 +455,8 @@ def verify_build(plugin_dir, arm: Arm) -> dict:
         touched = ['provenance.json', *([OVERLAY_PATH] if overlay is not None else [])]
         if set(base['entries']) != set(touched):
             raise LeverError('Build provenance records unexpected base entries')
-        rebuilt = {path: entry for path, entry in files.items() if path not in {*touched, SURFACE_OVERRIDES_NAME}}
+        rebuilt = {path: entry for path, entry in files.items()
+                   if path not in {*touched, SURFACE_OVERRIDES_NAME} and path not in hook_paths}
         rebuilt.update(base['entries'])
         if _digest_of(rebuilt) != base['buildDigest']:
             raise LeverError('The build differs from its base build outside the lever files (REQ-006)')
@@ -429,4 +532,161 @@ def release_problems(plugin_dir, adr: Path = ADR_0038) -> list[str]:
         if not _od10(adr):
             problems.append(f'{SURFACE_OVERRIDES_NAME} changes `_meta` or server instructions without the OD-10 '
                             'amendment of ADR 0038 (REQ-024)')
+    if os.path.lexists(plugin / HOOK_DIR):
+        problems.append('The build carries a hook, which stays laboratory-only while OD-11 is open (REQ-025)')
     return problems
+
+
+def explicit_command_problems(plugin_dir) -> list[str]:
+    """OD-12 (a): the build carries the packaged `analyze` skill that `/agent-braid:analyze` names, and it reaches
+    `analyze-work`; empty when the explicit entry exists."""
+    try:
+        text = _read_regular(Path(plugin_dir) / OVERLAY_PATH, _PROVENANCE_MAX_BYTES).decode('utf-8')
+    except (LeverError, OSError, UnicodeDecodeError):
+        return [f'The build has no readable {OVERLAY_PATH}, which {EXPLICIT_COMMAND} names (OD-12)']
+    head, separator, body = text.partition('\n---\n')
+    problems = []
+    if not text.startswith('---\n') or not separator or 'name: analyze' not in head.split('\n'):
+        problems.append(f'{OVERLAY_PATH} is not the skill named analyze that {EXPLICIT_COMMAND} invokes (OD-12)')
+    if 'analyze-work' not in body:
+        problems.append(f'{OVERLAY_PATH} does not direct the session to analyze-work (OD-12)')
+    return problems
+
+
+def explicit_command_prompt(prompt: str) -> str:
+    """The prompt the explicit command arm submits: the documented command followed by the request."""
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise LeverError('The explicit command needs a request')
+    return f'{EXPLICIT_COMMAND} {prompt}'
+
+
+def check_explicit_entry(rollouts) -> dict:
+    """REQ-005 / SC-006: every rollout of the explicit command arm on its check prompts reaches `analyze-work`.
+
+    `rollouts` lists `{'prompt': <check prompt>, 'calledAnalyzeWork': bool}`, one per rollout. Each check prompt must
+    have `EXPLICIT_CHECK_REPETITIONS` rollouts. The result is an entry check, not a recall estimate.
+    """
+    if not isinstance(rollouts, list):
+        raise LeverError('The explicit command rollouts must be a list')
+    counts = dict.fromkeys(EXPLICIT_CHECK_PROMPTS, 0)
+    problems = []
+    for index, rollout in enumerate(rollouts):
+        if not isinstance(rollout, dict) or set(rollout) != {'prompt', 'calledAnalyzeWork'}:
+            problems.append(f'rollout {index} is not a check record')
+            continue
+        if rollout['prompt'] not in counts:
+            problems.append(f'rollout {index} is not on a check prompt')
+            continue
+        counts[rollout['prompt']] += 1
+        if rollout['calledAnalyzeWork'] is not True:
+            problems.append(f'rollout {index} did not reach analyze-work')
+    problems += [f'check prompt {number} has {count} of {EXPLICIT_CHECK_REPETITIONS} rollouts'
+                 for number, count in enumerate(counts.values(), 1) if count != EXPLICIT_CHECK_REPETITIONS]
+    if problems:
+        raise LeverError('The explicit command is not a deterministic entry (SC-006): ' + '; '.join(problems))
+    return {'command': EXPLICIT_COMMAND, 'rollouts': len(rollouts), 'reachedAnalyzeWork': len(rollouts)}
+
+
+def _claude_validate(plugin: Path, claude: str) -> dict:
+    """`claude plugin validate --strict` on the build: the host's own check of the manifest and hooks file, with no
+    model call. `--strict` because the host only warns on a malformed hooks entry, which it then ignores at runtime."""
+    try:
+        version = subprocess.run([claude, '--version'], capture_output=True, text=True, timeout=60)
+        result = subprocess.run([claude, 'plugin', 'validate', '--strict', '--json', str(plugin)], capture_output=True,
+                                text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {'ran': False, 'error': type(exc).__name__}
+    return {'ran': True, 'hostVersion': version.stdout.strip(), 'exitCode': result.returncode,
+            'outputSha256': _sha256(result.stdout.encode('utf-8'))}
+
+
+def hook_check(plugin_dir, arm: Arm, claude: str | None = None) -> dict:
+    """Zero-quota availability check of a hook build, made before the T011 freeze (plan item 9, REQ-046).
+
+    It verifies the build is exactly `arm`'s hook build, then runs the hook command as Claude Code runs it, with a
+    `UserPromptSubmit` event whose prompt holds a fresh marker, in a scratch home and working directory: the hook must
+    exit 0, print exactly the frozen text and leave the marker in no output and no file (SC-009). With `claude`, the
+    host also validates the plugin. `status` is `unavailable` when any of this fails, which records the hook arm
+    unavailable under plan item 9; otherwise `not-shown-unavailable`. Whether the context reaches a live session is
+    observed per rollout (REQ-039), not here: this check spends no rollout.
+    """
+    if 'hook' not in arm.levers:
+        raise LeverError('The hook check needs an arm with the hook lever')
+    plugin = Path(plugin_dir).resolve()
+    record = {'schema': HOOK_CHECK_SCHEMA, 'arm': arm.record(), 'armDigest': arm.digest,
+              'textSha256': HOOK_TEXT_SHA256, 'hostDocumentation': HOST_CAPS['claude-code']['sources'][-1],
+              'hostDocumentationVerified': HOST_CAPS['claude-code']['hookVerified']}
+    problems = []
+    try:
+        record['build'] = verify_build(plugin, arm)
+    except LeverError as exc:
+        problems.append(f'build: {exc}')
+    if not problems:
+        problems += _run_hook(plugin, hook_text())
+    if claude is not None:
+        record['hostValidate'] = _claude_validate(plugin, claude)
+        if record['hostValidate'].get('exitCode') != 0:
+            problems.append('the host refused the plugin or could not validate it')
+    record['problems'] = problems
+    record['status'] = 'unavailable' if problems else 'not-shown-unavailable'
+    return record
+
+
+def _snapshot(*roots: Path) -> dict:
+    return {path: path.read_bytes() for root in roots for path in root.rglob('*') if path.is_file()}
+
+
+def _run_hook(plugin: Path, text: str) -> list[str]:
+    """Run the hook command of `plugin` once as the host does and return why it fails REQ-007 or REQ-008."""
+    command = HOOK_CONFIG['hooks']['UserPromptSubmit'][0]['hooks'][0]['command']
+    marker = 'braid-marker-' + os.urandom(16).hex()
+    with tempfile.TemporaryDirectory() as scratch:
+        home, cwd = Path(scratch, 'home'), Path(scratch, 'cwd')
+        home.mkdir()
+        cwd.mkdir()
+        event = {'session_id': 'hook-check', 'transcript_path': str(home / 'transcript.jsonl'), 'cwd': str(cwd),
+                 'hook_event_name': 'UserPromptSubmit', 'prompt': f'Please keep {marker} private.'}
+        env = {'PATH': os.defpath, 'HOME': str(home), 'TMPDIR': str(home), 'CLAUDE_PLUGIN_ROOT': str(plugin)}
+        before = _snapshot(plugin)
+        try:
+            result = subprocess.run(['/bin/sh', '-c', command], input=json.dumps(event), capture_output=True,
+                                    text=True, cwd=cwd, env=env, timeout=30)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return [f'the hook did not run: {type(exc).__name__}']
+        after = _snapshot(plugin)
+        problems = []
+        if result.returncode != 0:
+            problems.append(f'the hook exited {result.returncode}')
+        if result.stdout != text + '\n':
+            problems.append('the hook printed something other than the frozen text (REQ-007)')
+        if marker in result.stdout or marker in result.stderr:
+            problems.append('the prompt appears in the hook output (REQ-008)')
+        if after != before or any(marker.encode() in data for data in _snapshot(home, cwd).values()):
+            problems.append('the hook wrote a file (REQ-008)')
+    return problems
+
+
+def main(argv=None) -> int:
+    """`python -m agent_braid.lightning_levers hook-check BUILD --commit SHA --model MODEL [--claude PATH]`."""
+    import argparse
+    parser = argparse.ArgumentParser(prog='python -m agent_braid.lightning_levers')
+    commands = parser.add_subparsers(dest='command', required=True)
+    check = commands.add_parser('hook-check', help='zero-quota availability check of a hook laboratory build')
+    check.add_argument('build', help='the plugin directory of a build that build_arm made for the hook arm')
+    check.add_argument('--commit', required=True)
+    check.add_argument('--model', required=True)
+    check.add_argument('--levers', default='hook', help='comma-separated levers of the arm (must include hook)')
+    check.add_argument('--claude', help='a claude executable; adds `claude plugin validate` (no model call)')
+    args = parser.parse_args(argv)
+    try:
+        record = hook_check(args.build, Arm(args.commit, 'claude-code', args.model,
+                                            frozenset(args.levers.split(','))), claude=args.claude)
+    except LeverError as exc:
+        print(f'refused: {exc}', file=sys.stderr)
+        return 2
+    print(json.dumps(record, sort_keys=True, indent=2))
+    return 0 if record['status'] == 'not-shown-unavailable' else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

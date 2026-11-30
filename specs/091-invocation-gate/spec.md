@@ -67,7 +67,7 @@ Constitution clause zero and Articles 9, 12, 13, 14, 19, 20, 21 and 23;
   on the first two labels; not invoking is required on the third. The decision was stated in a planning
   session; committed at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
 - **Strategy approval (2026-11-28).** As SPEC-090; recorded at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
-- Numeric parameters were decided at T001 on 2026-11-29; the hook wording (OD-4), OD-11 and OD-13 stay open.
+- Numeric parameters were decided at T001 on 2026-11-29; the hook wording (OD-4) on 2026-11-30 ([addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-4-hook-text)); OD-11 and OD-13 stay open.
 
 ## Requirements and acceptance scenarios
 
@@ -540,7 +540,7 @@ repository: the SPEC-079 T008 report with its invocation block, and the diagnosi
 ## Owner decisions (open)
 
 Open questions: OD-1 to OD-28. Each has options, a recommendation and its evidence, or says plainly that no
-evidence exists; T001 on 2026-11-29 decided all but OD-4, OD-11 and OD-13, which are deferred ([record](evidence/t001-owner-decisions.md)). The 0.81 figure below is the ANOVA ICC of per-prompt pass counts on v4.
+evidence exists; T001 on 2026-11-29 decided all but OD-4, OD-11 and OD-13, which are deferred ([record](evidence/t001-owner-decisions.md)); OD-4 was decided on 2026-11-30 ([addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-4-hook-text)). The 0.81 figure below is the ANOVA ICC of per-prompt pass counts on v4.
 
 - **OD-1 — Spent v4 prompts as development material.** Options: (a) no reuse, as the SPEC-079 protocol
   says "v4 is not reused for a second arm"; (b) reuse, labelled, as development material for the pilots
@@ -727,5 +727,5 @@ A null, negative or invalidated result is a valid completion when recorded. Pass
 
 ## Open questions
 
-- OD-4, OD-11 and OD-13 (deferred at T001), and the OD-26 checkpoint after T008 and T009; owner: the founder.
+- OD-11 and OD-13 (deferred at T001), and the OD-26 checkpoint after T008 and T009; owner: the founder.
 - Whether each real run (T008, T009, T018, T012, T019, T023, T021, T015, T016) happens; owner: the founder.
