@@ -1,0 +1,232 @@
+{
+  "commit": "a8a3d7bef2b70938dca53c1cc0b57cd450e63b2e",
+  "reviewer": "Codex (GPT-6)",
+  "verdict": "findings",
+  "findings": [
+    {
+      "id": "S84-001",
+      "severity": "high",
+      "file": "docs/adr/0045-hybrid-harness-evaluation-substrate.md",
+      "line": 51,
+      "claim": "ADR 0045 specifies network policy but omits its enforcement from the feasibility gates.",
+      "evidence": "If credentials, runtime, cost and pins pass but the verifier has network access, the ADR's gate list can yield feasible while SPEC-084 T006–T007 require infeasible. Combine runtime and pinning, add verified phase-network enforcement as the fourth gate, and make failed or unverifiable enforcement yield infeasible in the decision and validation sections.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-002",
+      "severity": "high",
+      "file": "docs/adr/0045-hybrid-harness-evaluation-substrate.md",
+      "line": 37,
+      "claim": "ADR 0045 lacks an authority boundary that survives a change from Proposed to Accepted.",
+      "evidence": "Once the status changes, the operative statements that Agent Braid runs Harbor jobs and that a shadow runs under ADR 0035 can be read as a go once the gates pass. The relation at line 11 also describes containers as another way to run native evaluation. State that acceptance selects the primary evaluation architecture, preserves ADR 0035's native admission requirements, and authorizes no install, credential use, gate execution, job or native session. Carry over REQ-011 and the owner's separate go for each activity.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-003",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/validation-plan.md",
+      "line": 11,
+      "claim": "The pinning gate can pass without verifying the full set of pins required by the candidate and owner record.",
+      "evidence": "An exact Harbor or adapter version can pass SC-003 and procedure_003 without a verified digest for its distribution, and the Docker Desktop version can change without failing the check required by T001 OD-2. ADR 0045's gate omits the Harbor pin entirely. Name the artifact and identity to check for the runtime, Harbor, each adapter and each image, then make missing or mismatched required pins refuse in T003 and its fixtures.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-004",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/validation-plan.md",
+      "line": 12,
+      "claim": "SC-002 and procedure_004 leave credential persistence surfaces untested for both OD-3 routes.",
+      "evidence": "A CLI can copy a read-only mounted credential into its writable home, or a host proxy can retain it in its own logs, while every listed scan passes. The sole planted token tests a layer only. Inventory and scan image metadata and layer contents, exported config, trial logs, trajectories, the post-run writable filesystem and volumes, and proxy logs and retained state where applicable. Plant a synthetic token in each applicable surface and require detection, run-phase-only exposure, and failure on any leak or unscannable required surface.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-005",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 31,
+      "claim": "T004 can attempt live authentication before the terms, quota and network prerequisites are recorded.",
+      "evidence": "OD-3 and the owner record put the provider-terms check first, but T004 explicitly authenticates and depends only on T003 and the OD-3 choice. A live credential check can therefore precede a documented terms determination, T005 quota admission or T006 network verification. Require route-specific terms clearance, an owner go, current quota admission and credential-free network preflight before any live authentication attempt. Refuse if any prerequisite is unresolved. Provider terms were not verified externally.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-006",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/spec.md",
+      "line": 86,
+      "claim": "The provider-API-only agent allowlist excludes the host-side proxy selected as the first OD-3 route.",
+      "evidence": "The agent cannot reach a host-side proxy through a rule admitting only the provider API host. Opening the proxy implicitly would make the actual policy differ from the reviewed policy. ADR 0035 NC-1 also anticipates separately approved refresh endpoints, so an API-only direct route cannot assume authentication needs no other destination. Define the allowed container destination and the proxy's upstream policy separately. For direct subscription auth, require an explicitly approved, minimal set of any required provider endpoints or record the route as infeasible. Harbor and provider behavior were not verified externally.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-007",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/validation-plan.md",
+      "line": 14,
+      "claim": "The network procedure cannot distinguish enforcement in Docker Desktop's Linux VM from an unreachable test endpoint.",
+      "evidence": "An unconfigured or offline endpoint can make both negative probes fail even if the VM policy never loads. Procedure_006 specifies no positive control, proof of phase and VM context, or treatment of unverified enforcement. Use a reachable control endpoint, verify the permitted install and agent paths, capture phase-specific enforcement evidence from the actual trial and verifier in the pinned runtime, and mark missing or inconclusive enforcement evidence as a failed gate.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-008",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/spec.md",
+      "line": 77,
+      "claim": "SC-005 requires stable config bytes and a fresh run ID without defining which fields are hashed.",
+      "evidence": "Putting the required run ID or a launch timestamp in the exported config makes the rerun hash change. Leaving task identities outside the hash allows the same hash to select a different workload. Define a canonical config that binds the ordered task IDs and manifest identity, pins, resources, model, effort and candidate. Put run ID, timestamps and execution provenance in a separate envelope and test both stable and changing fields.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-009",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/validation-plan.md",
+      "line": 18,
+      "claim": "Procedure_010 does not establish that the rerun produced fresh results.",
+      "evidence": "A new job ID and identical config hash can accompany a reused workspace, session or result. Apply SPEC-082 REQ-011's per-trial run ID, fresh workspace, cache-state evidence and nonce binding. Reject a replayed result carrying the earlier nonce, and accept independently produced byte-identical scores. Clarify that the run register is separate from the SPEC-049 registry and promotion pointers forbidden by SC-011.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-010",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/spec.md",
+      "line": 93,
+      "claim": "ATIF ingestion and the three negative controls lack a mapping to SPEC-082's closed infrastructure subclasses and attempt accounting.",
+      "evidence": "A stale-image refusal can occur before a container emits ATIF, leaving the parser with nothing to classify and the registered attempt to be treated as missing. Define a pre-data mapping from each control and input status to the applicable SPEC-082 subclass and a distinct diagnostic reason. Emit a bound refusal for prelaunch failures and test that a trial takes the first non-infrastructure attempt, or the last infrastructure subclass when every attempt is infrastructure.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-011",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/validation-plan.md",
+      "line": 17,
+      "claim": "Procedure_009 does not verify that missing or rejected trajectories preserve their registered slots through SPEC-083 analysis.",
+      "evidence": "An importer can reject a malformed trajectory correctly and then omit the registered trial from the report. That changes the denominator and can change the verdict. Reconcile accepted and rejected input against the registered slots, keep absent rewards missing, and record malformed input as a refusal with its disposition. Test both arms end to end so only SPEC-083's analysis applies the candidate-failure and baseline-success substitutions and reports all three bounds.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-012",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/plan.md",
+      "line": 43,
+      "claim": "The plan names the existing SPEC-049 evaluator as the consumer without specifying the SPEC-083 integration boundary.",
+      "evidence": "A Harbor row with task, trial and outcome is refused by `harness_evaluation.py:288–310`, which requires a SPEC-049 arm, commitment, verdict and reservation. Converting it to fit would still invoke SPEC-049's three-arm accounting and D3 rule. Keep that evaluator unchanged and name the SPEC-083 consumer and input contract for normalized, registered trials. Cover the handoff with a fixture and keep the T010 smoke run separate from any registered regression comparison.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-013",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 36,
+      "claim": "The cost gate omits the binding between a quota reading and the account and budget unit used by the container.",
+      "evidence": "`harness_quota.py:107–124` validates supplied values but neither reads usage nor establishes account identity. A fresh reading at 40% with extra usage off can admit a proxy using a different account already above 80%. A single batch reading can also allow later trials after the stop threshold has been crossed. Specify a trusted reading tied to the actual subscription route, define the unit and checks around each charged session where D2 applies, and refuse unsupported or unobservable quota fields. Reusing the installed Docker Desktop is consistent with zero additional cash spend by itself.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-014",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 76,
+      "claim": "T012 depends on container results that REQ-009 requires the comparison rule to precede.",
+      "evidence": "T010 completes before T012, so a container result later used in H1 can already be visible when the subset or rule is chosen. Procedure_012 tests only against the first shadow trial. Seal the subset, rule and planned trial counts before the first contributing trial on either environment. Keep any earlier smoke run out of the agreement dataset and check the seal against both arms' start records.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-015",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/spec.md",
+      "line": 145,
+      "claim": "OD-4 does not define the per-task majority when trials tie or include infrastructure errors or missing outcomes.",
+      "evidence": "For a task with one pass, one failure and one missing result, implementers can report a tie, a failure majority or insufficient coverage. Those choices can change whether promotion is blocked. Define trial counts and minimum usable coverage on both sides, the denominator and retry rule, and the treatment of ties, infrastructure errors and missing outcomes. Record an explicit inconclusive state and its promotion consequence, and test each case under the sealed rule.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-016",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/spec.md",
+      "line": 115,
+      "claim": "The record that clears a shadow disagreement block has no defined scope or acceptance check.",
+      "evidence": "A generic explanation for a previous candidate could satisfy a presence check and clear an unrelated block. Specify a dated owner-reviewed record binding the candidate, affected tasks, rule hash and both result records, with a rationale and explicit disposition. Procedure_013 should reject a mismatched record and leave any pointer decision to SPEC-085.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-017",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 82,
+      "claim": "T013's OS-and-CLI prerequisite is weaker than the issuance that the native runtime verifies.",
+      "evidence": "With the same OS build and CLI, an Aqua launch still conflicts with the 2026-11-17 Background-only issuance. The 2026-11-17 result also records that a host-module change invalidated the previous binding with versions unchanged. Require both founder-issued, unexpired qualification records with independently trusted hashes, the exact current environment including session kind, applicable native profile admission and NC-11 checks for every session. Mirror this in the assurance assumptions and reject drift or expiry in procedure_013.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-018",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/plan.md",
+      "line": 16,
+      "claim": "The unchanged native launch path cannot establish the task and effort match required by REQ-009.",
+      "evidence": "The T008 driver uses a fixed owned-note workload, and `harness_host_claude.py:166–178` has no effort argument. The SPEC-065 approval explicitly excludes an effort claim. A container repair trial at declared effort could therefore be paired with a different or unverified native workload or effort. Plan a separately reviewed shadow driver using the qualified backend, require observed task, candidate, model and effort matching, and record the comparison as blocked if the native route cannot establish it.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-019",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 96,
+      "claim": "T015 permits a Harbor helper run to satisfy an adoption contract that requires SPEC-065 native containment.",
+      "evidence": "A pinned helper can pass the Harbor branch of T015 and procedure_015 with no network while never running in the dedicated macOS account. SPEC-050 interface §13 lines 317–323 requires the SPEC-065 path before adoption. Use a qualified SPEC-065 run as adoption evidence and retain any container result as supplemental. Carry forward the SPEC-049/T014 dependency and expressly bound the one qualification run and the subsequent adoption decision.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-020",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 102,
+      "claim": "T015 leaves the separately scoped policy, issuance and helper adapter changes outside its declared deliverables.",
+      "evidence": "A new helper changes the policy and environment hash in `agent_braid/harness_containment_macos.py:474–508`. The existing `scripts/har_t009_attempt.py` and `agent_braid/harness_hosts_native.py` policy builders supply no helper pins, and the empty `QUALIFIED_HELPERS` in `agent_braid/harness_tools.py` still refuses the helper after issuance alone. The existing mechanism supports pinned helper inputs. Name a separately reviewed SPEC-065 policy and driver change, a new bundle and issuance under `specs/065-native-claude-containment/evidence/qualification/`, and the gated update to `harness_tools.py`. Preserve the historical issuance and qualification files and the frozen mechanism.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-021",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/validation-plan.md",
+      "line": 16,
+      "claim": "The owner-go requirement has neither a job-bound record contract nor a launch-refusal test.",
+      "evidence": "T010 says to run after an owner go and then rerun, while procedure_008 only verifies a false authority field. An implementation can pass that test while letting the initial go cover the rerun or treating T001 or feasibility as a grant. Require a separately verified, dated owner record bound to each run ID, config hash and scope. Exercise missing, mismatched and replayed records at the launcher, including fresh reruns, controls and native runs, while retaining `executionAuthorization: false` on substrate evidence.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-022",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 27,
+      "claim": "The task graph does not encode the review gate that the plan requires before feasibility work.",
+      "evidence": "OD-2 is already decided, so T003's dependency on T001 (OD-2) and an install go can be met while T002 triage and OD-1 are still pending. Plan lines 7–10 require T001 and T002 first. Make T002 triage a prerequisite of T001 completion and require a recorded OD-1 disposition permitting the Harbor path, plus the activity-specific go, before P1 starts.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-023",
+      "severity": "medium",
+      "file": "specs/084-harbor-evaluation-substrate/tasks.md",
+      "line": 45,
+      "claim": "The declared dependencies can prevent an early gate failure from being recorded as the final feasibility result.",
+      "evidence": "If T003 fails, T004–T006 cannot run, but T007 still depends on all four and procedure_007 expects evidence for each. T014 also requires jobs and a shadow that OD-6 bars. Let T007 close on the first failed gate with the failure evidence and remaining gates marked not run. Designate that record as the infeasible exit or let T014 report it without its live-run dependencies.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-024",
+      "severity": "high",
+      "file": "specs/084-harbor-evaluation-substrate/spec.md",
+      "line": 79,
+      "claim": "The export and ingestion requirements do not state how they preserve SPEC-082's private task boundary.",
+      "evidence": "A later private-holdout job can put raw task IDs in its export and task text in ATIF. Publishing those as evidence would violate SPEC-082 REQ-005 even if the credential scan passed. Keep raw configs, trajectories and task bindings in the private store, restrict public evidence to permitted salted commitments and aggregate receipts, and apply the SPEC-082 privacy scan before publication.",
+      "confidence": "high"
+    },
+    {
+      "id": "S84-025",
+      "severity": "info",
+      "file": "specs/084-harbor-evaluation-substrate/assurance.json",
+      "line": 145,
+      "claim": "All 11 requirement and scenario IDs and all 15 task procedures resolve, and the declared internal task graph is acyclic.",
+      "evidence": "The pinned assurance record passed the local record validator. Each assurance procedure targets its named scenario, and each task points to a validation row with the same scenario IDs. These checks establish structural traceability. The review used local, read-only checks and obtained no live verification.",
+      "confidence": "high"
+    }
+  ]
+}
