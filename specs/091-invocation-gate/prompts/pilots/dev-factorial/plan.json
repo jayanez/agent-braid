@@ -1,0 +1,15 @@
+{
+  "schema": "spec091-item-plan/v1",
+  "setId": "spec091-dev-factorial",
+  "purpose": "dev-factorial",
+  "labels": {
+    "tool-necessary": {
+      "repo-state": 13
+    },
+    "tool-beneficial": {
+      "audit-record": 12
+    },
+    "tool-unnecessary": {}
+  },
+  "nearMiss": 0
+}

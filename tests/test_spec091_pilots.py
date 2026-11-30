@@ -26,6 +26,7 @@ from tests.test_spec091_items import RECALL_PLAN, SetBuilder
 
 ROOT = Path(__file__).resolve().parents[1]
 PILOT_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/noise-pilot"
+FACTORIAL_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/dev-factorial"
 PROTOCOL = ROOT / "specs/091-invocation-gate/evaluation-protocol.md"
 RUN_ID = "gate-b-noise-pilot-1"
 COMMIT = "0" * 40
@@ -86,6 +87,15 @@ class PilotPlanTests(unittest.TestCase):
         totals = {label: sum(plan["labels"][label].values()) for label in items_mod.LABELS}
         # OD-23 split (i): all 20 items recall-labelled, both recall labels used so κ is defined (OD-21)
         self.assertEqual(totals, {items_mod.NEC: 10, items_mod.BEN: 10, items_mod.UNN: 0})
+
+    def test_factorial_plan_fixes_the_od6_counts_before_any_item(self):  # REQ-028, OD-6 split (i)
+        plan = items_mod.load_plan(FACTORIAL_SET)
+        self.assertEqual((plan["setId"], plan["purpose"], plan["nearMiss"]),
+                         ("spec091-dev-factorial", "dev-factorial", 0))
+        totals = {label: sum(plan["labels"][label].values()) for label in items_mod.LABELS}
+        self.assertEqual(totals, {items_mod.NEC: 13, items_mod.BEN: 12, items_mod.UNN: 0})
+        # the noise pilot's classes, so per-class figures stay comparable with T008
+        self.assertEqual(items_mod.class_labels(plan), {"repo-state": items_mod.NEC, "audit-record": items_mod.BEN})
 
     def test_plan_counts_are_checked(self):  # mutation control: the same plan with OD-23 broken is refused
         plan = json.loads((PILOT_SET / "plan.json").read_text("utf-8"))
