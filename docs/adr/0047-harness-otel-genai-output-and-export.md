@@ -100,14 +100,17 @@ spans from Agent Braid records and offers them to the operator (egress, not inge
 10. **Adoption track AT-2026-004 (OD-7, OQ-4).** This ADR is the record REQ-011 asks
     for. The track stays at `watch` until the T015 decision. At T015, and only then,
     the owner decides between `adopted` with the limits of this ADR and keeping
-    `watch` ("not adopted"). The same update replaces the track's ingest-scoped
-    capability delta with this egress path and replaces its `nextDecision` (a monthly
-    radar review of convention and privacy stability) with this reasoning: convention
-    instability is handled by the pin and the mapping version (item 1), and privacy by
-    the metadata-only allowlist, the private store and loopback-only export (items 3,
-    6 and 7), so adoption is gated on the T012 fixture result (H1) and the owner's
-    decision, not on a radar cadence. If the owner keeps `watch` or H1 fails, export
-    stays unreleased and SPEC-086 closes as "not adopted", which is a valid result.
+    `watch` ("not adopted"). The same update amends the track's capability delta from
+    ingest to this egress path (owner answer OQ-4, 2026-11-30). This ADR also
+    proposes, for the owner to confirm at T015, replacing the track's `nextDecision`
+    (a monthly radar review of convention and privacy stability) with this reasoning:
+    convention instability is handled by the pin and the mapping version (item 1), and
+    privacy by the metadata-only allowlist, the private store and loopback-only export
+    (items 3, 6 and 7), so adoption is gated on T011 and the owner's overhead decision,
+    the T012 fixture result (H1), the T013 loopback receipt, and the owner's decision
+    and release (OD-8) at T015, not on a radar cadence. If the owner keeps `watch` or
+    H1 fails, export stays unreleased and SPEC-086 closes as "not adopted", which is a
+    valid result.
 
 ## Alternatives considered
 
