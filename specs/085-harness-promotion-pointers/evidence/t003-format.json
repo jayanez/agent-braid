@@ -1,0 +1,25 @@
+{
+  "artifact": {
+    "path": "specs/085-harness-promotion-pointers/contracts/pointer-journal.md",
+    "sha256": "03fd85fc3004e15943162e211e36f6fba1551377b15eb6516a8f5d9362382773"
+  },
+  "baseCommit": "628f39b01bd89d56fcb07e16a180943c713f1b14",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "journalFormat": "braid-harness-pointers/v0.1",
+  "limits": [
+    "Documentation only: no code implements the format yet (T004).",
+    "Gate refusal codes for candidate and adopted are added by T005 after the SPEC-083 verdict contract (SPEC-083 T003) is merged; this format binds verdict and summary by hash only.",
+    "Load alone cannot detect a dropped or edited tip record; the extend-only save and the T009 required CI check cover it."
+  ],
+  "procedures": {
+    "procedure_002": "format defined; tests run in T004",
+    "procedure_004": "format defined; tests run in T004"
+  },
+  "requirements": [
+    "REQ-002",
+    "REQ-004"
+  ],
+  "spec": "SPEC-085",
+  "task": "T003"
+}
