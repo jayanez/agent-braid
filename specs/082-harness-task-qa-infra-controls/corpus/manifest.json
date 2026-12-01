@@ -1,0 +1,1010 @@
+{
+  "assignment": {
+    "assignedAt": "2026-12-01T12:00:00Z",
+    "method": "stratified-by-lineage/v0.1",
+    "proportions": {
+      "discovery": 40,
+      "holdout": 40,
+      "private-holdout": 20
+    },
+    "seed": 20261201
+  },
+  "corpusId": "spec082-corpus-batch-1",
+  "edges": [
+    {
+      "evidence": "tests/test_github_tracking.py",
+      "from": "pr-524",
+      "relation": "shared-fixture",
+      "to": "pr-1318"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-782",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-782",
+      "relation": "shared-spec",
+      "to": "pr-1380"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-782",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-782",
+      "relation": "shared-spec",
+      "to": "pr-1428"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1045"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1048"
+    },
+    {
+      "evidence": "tests/test_harness_qualification_probes.py",
+      "from": "pr-959",
+      "relation": "shared-fixture",
+      "to": "pr-1048"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1049"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1069"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1077"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "tests/test_harness_qualification_probes.py",
+      "from": "pr-959",
+      "relation": "shared-fixture",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "tests/test_harness_qualification_probes.py",
+      "from": "pr-959",
+      "relation": "shared-fixture",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-959",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "061",
+      "from": "pr-1013",
+      "relation": "shared-spec",
+      "to": "pr-1026"
+    },
+    {
+      "evidence": "tests/test_view_serve.py",
+      "from": "pr-1013",
+      "relation": "shared-fixture",
+      "to": "pr-1026"
+    },
+    {
+      "evidence": "061",
+      "from": "pr-1013",
+      "relation": "shared-spec",
+      "to": "pr-1074"
+    },
+    {
+      "evidence": "tests/test_view_serve.py",
+      "from": "pr-1013",
+      "relation": "shared-fixture",
+      "to": "pr-1074"
+    },
+    {
+      "evidence": "061",
+      "from": "pr-1013",
+      "relation": "shared-spec",
+      "to": "pr-1078"
+    },
+    {
+      "evidence": "061",
+      "from": "pr-1026",
+      "relation": "shared-spec",
+      "to": "pr-1074"
+    },
+    {
+      "evidence": "tests/test_view_cli.py, tests/test_view_serve.py",
+      "from": "pr-1026",
+      "relation": "shared-fixture",
+      "to": "pr-1074"
+    },
+    {
+      "evidence": "061",
+      "from": "pr-1026",
+      "relation": "shared-spec",
+      "to": "pr-1078"
+    },
+    {
+      "evidence": "tests/test_view_cli.py",
+      "from": "pr-1026",
+      "relation": "shared-fixture",
+      "to": "pr-1078"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1048"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py",
+      "from": "pr-1045",
+      "relation": "shared-fixture",
+      "to": "pr-1048"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1049"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py",
+      "from": "pr-1045",
+      "relation": "shared-fixture",
+      "to": "pr-1049"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1069"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py",
+      "from": "pr-1045",
+      "relation": "shared-fixture",
+      "to": "pr-1069"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1077"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py",
+      "from": "pr-1045",
+      "relation": "shared-fixture",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1045",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1048",
+      "relation": "shared-spec",
+      "to": "pr-1049"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py",
+      "from": "pr-1048",
+      "relation": "shared-fixture",
+      "to": "pr-1049"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1048",
+      "relation": "shared-spec",
+      "to": "pr-1069"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py",
+      "from": "pr-1048",
+      "relation": "shared-fixture",
+      "to": "pr-1069"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1048",
+      "relation": "shared-spec",
+      "to": "pr-1077"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1048",
+      "relation": "shared-spec",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py, tests/test_harness_qualification_probes.py",
+      "from": "pr-1048",
+      "relation": "shared-fixture",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1048",
+      "relation": "shared-spec",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "tests/test_harness_qualification_probes.py",
+      "from": "pr-1048",
+      "relation": "shared-fixture",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1048",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1048",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1049",
+      "relation": "shared-spec",
+      "to": "pr-1069"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py, tests/test_harness_containment_macos.py",
+      "from": "pr-1049",
+      "relation": "shared-fixture",
+      "to": "pr-1069"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1049",
+      "relation": "shared-spec",
+      "to": "pr-1077"
+    },
+    {
+      "evidence": "tests/test_harness_containment_macos.py",
+      "from": "pr-1049",
+      "relation": "shared-fixture",
+      "to": "pr-1077"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1049",
+      "relation": "shared-spec",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py, tests/test_harness_containment_macos.py",
+      "from": "pr-1049",
+      "relation": "shared-fixture",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1049",
+      "relation": "shared-spec",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1049",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1049",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1069",
+      "relation": "shared-spec",
+      "to": "pr-1077"
+    },
+    {
+      "evidence": "tests/test_harness_containment_macos.py",
+      "from": "pr-1069",
+      "relation": "shared-fixture",
+      "to": "pr-1077"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1069",
+      "relation": "shared-spec",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "tests/test_har_t009_attempt.py, tests/test_harness_containment_macos.py",
+      "from": "pr-1069",
+      "relation": "shared-fixture",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1069",
+      "relation": "shared-spec",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1069",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1069",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "061",
+      "from": "pr-1074",
+      "relation": "shared-spec",
+      "to": "pr-1078"
+    },
+    {
+      "evidence": "tests/test_view_cli.py",
+      "from": "pr-1074",
+      "relation": "shared-fixture",
+      "to": "pr-1078"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1077",
+      "relation": "shared-spec",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "tests/test_harness_containment_macos.py",
+      "from": "pr-1077",
+      "relation": "shared-fixture",
+      "to": "pr-1084"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1077",
+      "relation": "shared-spec",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1077",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1077",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1084",
+      "relation": "shared-spec",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "tests/test_harness_qualification_probes.py",
+      "from": "pr-1084",
+      "relation": "shared-fixture",
+      "to": "pr-1134"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1084",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "tests/test_harness_transport_claude.py",
+      "from": "pr-1084",
+      "relation": "shared-fixture",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1084",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1134",
+      "relation": "shared-spec",
+      "to": "pr-1363"
+    },
+    {
+      "evidence": "065",
+      "from": "pr-1134",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "072",
+      "from": "pr-1348",
+      "relation": "shared-spec",
+      "to": "pr-1357"
+    },
+    {
+      "evidence": "072",
+      "from": "pr-1348",
+      "relation": "shared-spec",
+      "to": "pr-1368"
+    },
+    {
+      "evidence": "072",
+      "from": "pr-1348",
+      "relation": "shared-spec",
+      "to": "pr-1376"
+    },
+    {
+      "evidence": "072",
+      "from": "pr-1357",
+      "relation": "shared-spec",
+      "to": "pr-1368"
+    },
+    {
+      "evidence": "072",
+      "from": "pr-1357",
+      "relation": "shared-spec",
+      "to": "pr-1376"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-1363",
+      "relation": "shared-spec",
+      "to": "pr-1380"
+    },
+    {
+      "evidence": "tests/test_har_t008_unit.py",
+      "from": "pr-1363",
+      "relation": "shared-fixture",
+      "to": "pr-1380"
+    },
+    {
+      "evidence": "048, 065",
+      "from": "pr-1363",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "tests/test_harness_host_claude.py",
+      "from": "pr-1363",
+      "relation": "shared-fixture",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-1363",
+      "relation": "shared-spec",
+      "to": "pr-1428"
+    },
+    {
+      "evidence": "tests/test_har_t008_unit.py",
+      "from": "pr-1363",
+      "relation": "shared-fixture",
+      "to": "pr-1428"
+    },
+    {
+      "evidence": "072, 074",
+      "from": "pr-1368",
+      "relation": "shared-spec",
+      "to": "pr-1376"
+    },
+    {
+      "evidence": "tests/test_lightning_adapter.py",
+      "from": "pr-1368",
+      "relation": "shared-fixture",
+      "to": "pr-1376"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-1380",
+      "relation": "shared-spec",
+      "to": "pr-1397"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-1380",
+      "relation": "shared-spec",
+      "to": "pr-1428"
+    },
+    {
+      "evidence": "tests/test_har_t008_unit.py",
+      "from": "pr-1380",
+      "relation": "shared-fixture",
+      "to": "pr-1428"
+    },
+    {
+      "evidence": "048",
+      "from": "pr-1397",
+      "relation": "shared-spec",
+      "to": "pr-1428"
+    },
+    {
+      "evidence": "067",
+      "from": "pr-1477",
+      "relation": "shared-spec",
+      "to": "pr-1488"
+    },
+    {
+      "evidence": "tests/test_harness_assurance_receipts.py, tests/test_harness_assurance_risk.py",
+      "from": "pr-1477",
+      "relation": "shared-fixture",
+      "to": "pr-1488"
+    }
+  ],
+  "executionAuthorization": false,
+  "format": "braid-harness-corpus-manifest/v0.1",
+  "lineages": [
+    {
+      "lineageId": "lineage-02",
+      "partition": "discovery",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-462"
+      ]
+    },
+    {
+      "lineageId": "lineage-03",
+      "partition": "holdout",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-524",
+        "pr-1318"
+      ]
+    },
+    {
+      "lineageId": "lineage-04",
+      "partition": "holdout",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-526"
+      ]
+    },
+    {
+      "lineageId": "lineage-05",
+      "partition": "holdout",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-668"
+      ]
+    },
+    {
+      "lineageId": "lineage-08",
+      "partition": "discovery",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-782",
+        "pr-959",
+        "pr-1045",
+        "pr-1048",
+        "pr-1049",
+        "pr-1069",
+        "pr-1077",
+        "pr-1084",
+        "pr-1134",
+        "pr-1363",
+        "pr-1380",
+        "pr-1397",
+        "pr-1428"
+      ]
+    },
+    {
+      "lineageId": "lineage-11",
+      "partition": "holdout",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-1013",
+        "pr-1026",
+        "pr-1074",
+        "pr-1078"
+      ]
+    },
+    {
+      "lineageId": "lineage-12",
+      "partition": "holdout",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-1299"
+      ]
+    },
+    {
+      "lineageId": "lineage-13",
+      "partition": "holdout",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-1348",
+        "pr-1357",
+        "pr-1368",
+        "pr-1376"
+      ]
+    },
+    {
+      "lineageId": "lineage-14",
+      "partition": "holdout",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-1477",
+        "pr-1488"
+      ]
+    },
+    {
+      "lineageId": "lineage-15",
+      "partition": "discovery",
+      "spec049Lineages": [],
+      "taskIds": [
+        "pr-1649"
+      ]
+    }
+  ],
+  "privateHoldout": {
+    "commitments": [
+      "14e604c321a1e56cdb28925138f3bf67a37cdfc385e9372f6a304b1a4565fd4e",
+      "177f5d8edd27bf942d35d42007d516a50738d89929470db654c3b6ae03f74246",
+      "449defff08928016d41e95bd2cf91d9f19b06504024b47d819d3d22b848f02ab",
+      "622e7d8f63008b6b4e22921b77d4862300ea57807da256cdfc56c18b06fc5448",
+      "7daf75cbbdde2c2e85222b023faea5eb3edf3dd051240da64b807e8f96c668fa",
+      "c7c20421d159bc6d698c0f578b3ec4e2f64a85d0430c0c2cdd47211bd0751e4e",
+      "de5f5b0bf1119a1ab8c08378fe826bb369691750523575730ff8c931c1d24697"
+    ],
+    "countsByQaStatus": {
+      "pending": 7,
+      "qa-incomplete": 0,
+      "qa-passed": 0,
+      "rejected": 0,
+      "withdrawn": 0
+    },
+    "countsByStratum": {
+      "continuity": 0,
+      "coordination": 0,
+      "repair": 7
+    },
+    "lineageCount": 5,
+    "useCount": 0
+  },
+  "selectionRuleSha256": "c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c",
+  "spec049": {
+    "l3Status": "unresolved",
+    "l4Qualifies": false
+  },
+  "status": "draft",
+  "tasks": [
+    {
+      "lineage": "lineage-02",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-462.json",
+      "recordSha256": "3f809bb892ff0b69f6ec10240a37230692d4933ea7b3c8674489bf9ed315e739",
+      "stratum": "repair",
+      "taskId": "pr-462"
+    },
+    {
+      "lineage": "lineage-03",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-524.json",
+      "recordSha256": "417b6560f559668fa48100cc25f3f53ec4cb5aa573c0df0f6585fa7648906911",
+      "stratum": "repair",
+      "taskId": "pr-524"
+    },
+    {
+      "lineage": "lineage-04",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-526.json",
+      "recordSha256": "4dd74fba3fe5f5c8ae6ed26adeb31d31a59700abfe14843abf3325fdad9b65a3",
+      "stratum": "repair",
+      "taskId": "pr-526"
+    },
+    {
+      "lineage": "lineage-05",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-668.json",
+      "recordSha256": "1bb67afdda781f636abb6785ff8b90b9a5cb2612c8e86198bdec47dc640e0e4a",
+      "stratum": "repair",
+      "taskId": "pr-668"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-782.json",
+      "recordSha256": "312543f5be9a6a75b167ba492dc33f190876ee0beefc5f77947a9e45279c08c5",
+      "stratum": "repair",
+      "taskId": "pr-782"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-959.json",
+      "recordSha256": "826fab93f6d81e58c0f07aeda6decd4a5efcc2e9ec2ffdd372a521471d317b27",
+      "stratum": "repair",
+      "taskId": "pr-959"
+    },
+    {
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1013.json",
+      "recordSha256": "3a7185c1dcaf048be36cb14942ff420d6cacc72097af7a2cc2306a4cd02639f9",
+      "stratum": "repair",
+      "taskId": "pr-1013"
+    },
+    {
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1026.json",
+      "recordSha256": "5b3fdb8a6b515807e0adc41cb99938db43fd54fac7e738bdbb5f683155933ede",
+      "stratum": "repair",
+      "taskId": "pr-1026"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1045.json",
+      "recordSha256": "03dec77dca2d719ce768dcb1665dc4ba8dfab414e9f4022a6fc26a01bb5fbadd",
+      "stratum": "repair",
+      "taskId": "pr-1045"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1048.json",
+      "recordSha256": "16861943e63a18f944bde9620d11a37573e1c00cfd9da03171e967005f345acc",
+      "stratum": "repair",
+      "taskId": "pr-1048"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1049.json",
+      "recordSha256": "023f57dce1a87d7a30cac1d57b8545d4081d6c46abbefc423d293472fe632c13",
+      "stratum": "repair",
+      "taskId": "pr-1049"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1069.json",
+      "recordSha256": "b5a6847cb6a580684a41a363b3cb02dcaf602b7c578380743e197088f8351a84",
+      "stratum": "repair",
+      "taskId": "pr-1069"
+    },
+    {
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1074.json",
+      "recordSha256": "3438945df17c3766808cbb4ad3805b50e5271cc4f0ab1a687e383c245c326cbd",
+      "stratum": "repair",
+      "taskId": "pr-1074"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1077.json",
+      "recordSha256": "f511751e5cc2a10cc66b4bd35006a5cb7de3b66895614ef9bcb1f0200050c1dc",
+      "stratum": "repair",
+      "taskId": "pr-1077"
+    },
+    {
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1078.json",
+      "recordSha256": "cea3098ce2c2bf99f7bfa8cacfcd60cf724e7081f7f553b7521bce64d43fdca1",
+      "stratum": "repair",
+      "taskId": "pr-1078"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1084.json",
+      "recordSha256": "bcbd6a9e48a40418d9fdb833e1f63a6fbdb6bb5ff97d32d6533c0ec270de601a",
+      "stratum": "repair",
+      "taskId": "pr-1084"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1134.json",
+      "recordSha256": "7b7141be0f5800d045e3abea2f696328ac38cdad00f581897f3271507ba64bd3",
+      "stratum": "repair",
+      "taskId": "pr-1134"
+    },
+    {
+      "lineage": "lineage-12",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1299.json",
+      "recordSha256": "096df6adaca15f71704efedf6c35c8becae670d4da1dda68815172bcfa82db2a",
+      "stratum": "repair",
+      "taskId": "pr-1299"
+    },
+    {
+      "lineage": "lineage-03",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1318.json",
+      "recordSha256": "4ebea531c9fd85aa3a79c6eb957148155ee6b8e669c8dd63169843a60db8ea67",
+      "stratum": "repair",
+      "taskId": "pr-1318"
+    },
+    {
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1348.json",
+      "recordSha256": "775f5b16a0a98634615086096b80cf11f542a18fb82fbe94fce690a433c85979",
+      "stratum": "repair",
+      "taskId": "pr-1348"
+    },
+    {
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1357.json",
+      "recordSha256": "ce893bf3614bcc68e575b31b374a55f3a01591575adc20f357e57bc29a58f370",
+      "stratum": "repair",
+      "taskId": "pr-1357"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1363.json",
+      "recordSha256": "8e2c3a3e8b5fe5630f2d2d71982d3f667894ddcafde207559c7c2f7589ebffb8",
+      "stratum": "repair",
+      "taskId": "pr-1363"
+    },
+    {
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1368.json",
+      "recordSha256": "2a834161d29cd571545acea103e2de3e6b22906dff87bf48c3ed29c4e7e2ccd3",
+      "stratum": "repair",
+      "taskId": "pr-1368"
+    },
+    {
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1376.json",
+      "recordSha256": "aa6217b9f8be13775d4a817a70476c2a090f4b03409c96935e30bb20a027e572",
+      "stratum": "repair",
+      "taskId": "pr-1376"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1380.json",
+      "recordSha256": "2abcd4a25f63a3a310e923dcaa45e58375126b3fc19423baa0bc12e63639e787",
+      "stratum": "repair",
+      "taskId": "pr-1380"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1397.json",
+      "recordSha256": "6309a1940345f0a740022c02699a87f8e135b8688f1e229c4fd3fa9703f0d853",
+      "stratum": "repair",
+      "taskId": "pr-1397"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1428.json",
+      "recordSha256": "6f157b64e0436fc5b3d52d9eea08432b877603f35859e8beeb48a26235908a1b",
+      "stratum": "repair",
+      "taskId": "pr-1428"
+    },
+    {
+      "lineage": "lineage-14",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1477.json",
+      "recordSha256": "886631d1070ad409b4e72b88e136764f16e6812b91507fe2fe10cdbe821692cd",
+      "stratum": "repair",
+      "taskId": "pr-1477"
+    },
+    {
+      "lineage": "lineage-14",
+      "partition": "holdout",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1488.json",
+      "recordSha256": "885a823dc018fa65b66d9378fc39ace64d874f2901f68db41c0678e99e29e183",
+      "stratum": "repair",
+      "taskId": "pr-1488"
+    },
+    {
+      "lineage": "lineage-15",
+      "partition": "discovery",
+      "qaStatus": "pending",
+      "recordPath": "tasks/pr-1649.json",
+      "recordSha256": "81948d1ce46f55bb2231a2e5525a5c307839cf6f78f7477b30bdb72600294125",
+      "stratum": "repair",
+      "taskId": "pr-1649"
+    }
+  ]
+}

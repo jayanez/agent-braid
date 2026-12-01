@@ -1,0 +1,171 @@
+{
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T006",
+  "method": "Seeded, stratified lineage assignment by the committed partition script over the frozen inventory and read-only Git diffs; owner freeze of the reproduced assignment",
+  "candidateBinding": "Current source/input hashes; the manifest was produced from the reproduced proposal by the committed script bytes and the frozen inventory",
+  "ownerDecision": {
+    "date": "2026-12-01",
+    "answer": "Sí, congelar 15/15/7 (Recomendado)",
+    "meaning": "Freeze the T006 assignment at seed 20261201, tolerance 10 points, assignment sha256 0da33eb11e7aa667653f3aeeab7994ea10156280c897ced9efe9638459248180; the owner was told the freeze is irreversible for measurements",
+    "context": "Answered in the orchestrator session; option B and the first-batch privacy limit are in specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261201.md",
+    "records": [
+      "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261201.md",
+      "specs/082-harness-task-qa-infra-controls/evidence/t006-proposal-20261201.md"
+    ]
+  },
+  "frozenAt": "2026-12-01",
+  "assignment": {
+    "seed": 20261201,
+    "method": "stratified-by-lineage/v0.1",
+    "proportions": {
+      "discovery": 40,
+      "holdout": 40,
+      "private-holdout": 20
+    },
+    "tolerancePoints": 10.0,
+    "assignedAt": "2026-12-01T12:00:00Z",
+    "inventorySha256": "fdb6f748b060163111ca173d187cfd3a52d6c31145d7c765f5688030a3b761f2",
+    "selectionRuleSha256": "c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c",
+    "evidenceSha256": {
+      "assignment": "0da33eb11e7aa667653f3aeeab7994ea10156280c897ced9efe9638459248180",
+      "bridgeEdges": "7e1fc06a2fb9ade10fa7695a85ec592e99327ff19c239848f2564cbef96e4c55",
+      "edges": "3d214544ff151bd98bc95515552087fb2ddb8e6cbc38f755d204e39727328c2b",
+      "lineages": "31db819b326cf8ea603e175e49465c3812687b3bbb4b40133968070bc034c35c",
+      "strata": "bc0e9d71c4f4ca7f1c28c6adede32b1b086d2dc135ef188469c11e3b33faefc7"
+    }
+  },
+  "counts": {
+    "candidates": 37,
+    "tasksByPartition": {
+      "discovery": 15,
+      "holdout": 15,
+      "private-holdout": 7,
+      "unassigned": 0
+    },
+    "lineagesByPartition": {
+      "discovery": 3,
+      "holdout": 7,
+      "private-holdout": 5,
+      "unassigned": 0
+    },
+    "lineageSizesByPartition": {
+      "discovery": [
+        13,
+        1,
+        1
+      ],
+      "holdout": [
+        4,
+        4,
+        2,
+        2,
+        1,
+        1,
+        1
+      ],
+      "private-holdout": [
+        3,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "tasksByStratum": {
+      "continuity": 0,
+      "coordination": 0,
+      "repair": 37
+    },
+    "tasksByPartitionAndStratum": {
+      "discovery": {
+        "continuity": 0,
+        "coordination": 0,
+        "repair": 15
+      },
+      "holdout": {
+        "continuity": 0,
+        "coordination": 0,
+        "repair": 15
+      },
+      "private-holdout": {
+        "continuity": 0,
+        "coordination": 0,
+        "repair": 7
+      }
+    },
+    "edgesByRelation": {
+      "shared-fixture": 32,
+      "shared-pr": 0,
+      "shared-spec": 70,
+      "unresolved": 0
+    },
+    "spec049": {
+      "l3Status": "unresolved",
+      "l4Qualifies": false
+    }
+  },
+  "bridge": {
+    "rule": "REQ-004 owner amendment of 2026-12-01: a unique spec bridge is its own lineage; its edges are recorded, not merged",
+    "candidates": 1,
+    "specFeatureCounts": [
+      10
+    ],
+    "partition": [
+      "private-holdout"
+    ],
+    "edgesNotMergedByRelation": {
+      "shared-fixture": 7,
+      "shared-spec": 16
+    },
+    "edgesNotMergedRecord": "Counts and the bridgeEdges evidence hash only: the bridge is in private-holdout, so its edge list (with endpoints and evidence) stays out of the public tree (REQ-005); re-running the recorded command reproduces the list and its hash",
+    "noteOnProposal": "The proposal text placed the bridge's single-task lineage in holdout; the reproduced assignment (same hashes and counts) places it in private-holdout. The counts 15/15/7 and every hash are unchanged"
+  },
+  "privacy": {
+    "firstBatchScope": "Private in content only, not in identity: the public inventory lists every candidate, so the private-holdout tasks are identifiable by elimination (owner decision 2026-12-01). SPEC-083 results on batch one must not claim identity-blind holdout",
+    "inRepository": "Public tasks, lineages and edges by id; private-holdout only as salted commitments over each candidate's canonical inventory entry, counts, strata, lineage count and a use count of 0. No private task id, statement, plain hash or salt",
+    "salt": "Generated on 2026-12-01 into the owner's private store outside the repository (mode 0600); its location is not recorded here. T007 adopts it as the per-corpus salt",
+    "commitmentsBasis": "Placeholder until T008: each private commitment is over the canonical JSON of the candidate's inventory entry, as public recordSha256 values are; T007/T008 replace both with commitments and hashes over task record bytes"
+  },
+  "executedChecks": [
+    {
+      "command": "python3 scripts/har_corpus_partition.py --dry-run --seed 20261201 --assigned-at 2026-12-01T12:00:00Z --tolerance 10 --output <scratch path outside the repository>",
+      "exitCode": 0,
+      "scope": "Reproduction on develop at the branch base; inventory sha256, every evidence hash and the 15/15/7 counts equal the owner-approved proposal"
+    },
+    {
+      "command": "python3 -c 'harness_task_corpus.validate_manifest(corpus/manifest.json)'",
+      "exitCode": 0,
+      "scope": "Corpus validator (T004) on the committed manifest: schema, lineage components recomputed from edges, no crossing lineage, SPEC-049 D1"
+    },
+    {
+      "command": "REQ-005 marker scan (harness_task_corpus.private_markers / check_public) over the manifest and this record",
+      "exitCode": 0,
+      "scope": "No private task id found in the public files written by T006"
+    },
+    {
+      "command": "privateHoldout.commitments = sorted(harness_task_corpus.commitment(salt, canonical JSON of each private candidate's inventory entry))",
+      "exitCode": 0,
+      "scope": "Replaces the script's throwaway salt with the per-corpus salt generated for the private store; verifiable only against the private store (T007)"
+    }
+  ],
+  "inputs": {
+    "specs/082-harness-task-qa-infra-controls/corpus/inventory.json": "fdb6f748b060163111ca173d187cfd3a52d6c31145d7c765f5688030a3b761f2",
+    "specs/082-harness-task-qa-infra-controls/corpus/selection-rule.md": "c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c",
+    "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261201.md": "91b19158198efe259c3360d7cac809fcee4778e8aec0257e124ead2592024a6b",
+    "specs/082-harness-task-qa-infra-controls/evidence/t006-proposal-20261201.md": "3a9d7eada6f0dc106823f146b2f7d76d047b4d508f029957ea92714b98811178",
+    "specs/082-harness-task-qa-infra-controls/spec.md": "60ec487b953ad0e05527bcc1edeaef11da0d8d63f386107bfc63c4bebfdfaed5",
+    "scripts/har_corpus_partition.py": "4e4c1034b1be8a80466b2e1544c7ea007e2820635a98851d24d782abc733d007",
+    "agent_braid/harness_task_corpus.py": "585ec9404a2a6a96a23f046d9c0c692a1a6c13915864274dd9507d7a419abca8"
+  },
+  "outputs": {
+    "specs/082-harness-task-qa-infra-controls/corpus/manifest.json": "9c39c885cd06439045b43f95726d3e603165baa0f65e8c44ab3ce932d0f6a765"
+  },
+  "outcome": "Assignment frozen: discovery 15 tasks in 3 lineages, holdout 15 in 7, private-holdout 7 in 5 (40.5 / 40.5 / 18.9 %, within 10 points); 37 candidates, all repair, 15 lineages",
+  "disposition": "Completed: the owner froze the reproduced assignment. The manifest stays status draft until the corpus freeze (T016), as the schema requires; the partition of every lineage is fixed from now on and may not change after any outcome (SC-004)",
+  "limits": "The private split of this batch is private in content only. Commitments and recordSha256 values are over inventory entries until task records exist (T008). Strata other than repair are empty in this batch",
+  "pending": [
+    "T007 private store set-up: adopt the salt, store private task material, start the use-count ledger",
+    "T008 task construction replaces placeholder hashes and commitments"
+  ],
+  "executionAuthorization": false
+}
