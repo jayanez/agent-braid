@@ -1056,7 +1056,7 @@
               "limits": "Unit test of the harness and agreement checks; the gate A numbers are in evidence/sim-gate-a.json. Simulation results hold under the stated models only.",
               "outcome": "passed: 132 tests OK (file as of SPEC-090 T007 replay record)",
               "path": "tests/test_lightning_sim.py",
-              "sha256": "0df34127ed21af3900204b8f0879b093b1abbf0279f90218eaaeb23ec494bf36"
+              "sha256": "8132630df7f40de7f646bac681aabb15d96556678fda1ddffb4ee4ff6dd56cbb"
             }
           ],
           "planned_evidence": "Test or procedure output, T004.",
