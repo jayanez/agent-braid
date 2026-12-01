@@ -99,6 +99,16 @@ relation cannot be decided is recorded as unresolved and merged. Partitions
 (`discovery`, `holdout`, `private-holdout`) are assigned by lineage, stratified,
 with a recorded seed, before any candidate outcome exists. SPEC-049 D1 holds: L1 is
 never split, L3 stays unassigned until resolved, L4 is held out only if it qualifies.
+Owner amendment of 2026-12-01: a candidate whose shared spec features alone
+connect otherwise separate lineages is its own lineage. The measurable criterion:
+the candidate has no shared-PR or unresolved edge and, once it is removed from the
+graph, its shared-spec neighbours lie in two or more lineages. All its edges (shared
+spec and shared fixture) are recorded with their evidence in the T006 record but not
+merged. At most one candidate per batch may meet the criterion; more than one
+refuses rather than widening the exception. In the first batch it selects exactly
+the candidate touching 10 spec features (047, 051, 052, 053, 057, 058, 059, 065,
+066, 067). Every other edge, the transitive closure and the SPEC-049 D1 rules are
+unchanged.
 
 - **SC-004:** Given a manifest, when a lineage spans two partitions, L1 is split, L3
   is assigned while unresolved, or a partition changes after any outcome record, then

@@ -191,6 +191,104 @@ class GuardTests(unittest.TestCase):
         self.assertNotIn('"pr-2"', text)
 
 
+class BridgeTests(unittest.TestCase):
+    """REQ-004 amendment of 2026-12-01: the one candidate whose shared spec features alone
+    connect otherwise separate lineages is its own lineage."""
+
+    def hub(self, hub_modules=("tests/test_hub.py",)):
+        # pr-1 shares spec 010 with the whole 2-3 family and 020 with the whole 4-5 family.
+        return tasks_for([entry(1, ("010", "020"), hub_modules),
+                          entry(2, ("010",), ("tests/test_b.py",)), entry(3, ("010",), ("tests/test_c.py",)),
+                          entry(4, ("020",), ("tests/test_d.py",)), entry(5, ("020",), ("tests/test_e.py",))])
+
+    def test_spec_bridge_is_its_own_lineage(self):
+        tasks = self.hub()
+        edges = part.build_edges(tasks)
+        self.assertEqual(len(part.build_lineages(tasks, edges)), 1)  # the rule before the amendment
+        self.assertEqual(part.bridge_candidates(tasks, edges), ["pr-1"])
+        kept, dropped = part.split_bridge_edges(edges, ["pr-1"])
+        self.assertEqual(len(dropped), 4)
+        lineages = part.build_lineages(tasks, kept)
+        self.assertEqual([l["taskIds"] for l in lineages], [["pr-1"], ["pr-2", "pr-3"], ["pr-4", "pr-5"]])
+
+    def test_bridge_with_a_fixture_edge_into_one_family_still_qualifies_and_all_its_edges_drop(self):
+        tasks = self.hub(hub_modules=("tests/test_b.py",))
+        edges = part.build_edges(tasks)
+        self.assertEqual(part.bridge_candidates(tasks, edges), ["pr-1"])
+        kept, dropped = part.split_bridge_edges(edges, ["pr-1"])
+        self.assertEqual({e["relation"] for e in dropped}, {"shared-spec", "shared-fixture"})
+        self.assertEqual(len(part.build_lineages(tasks, kept)), 3)
+
+    def test_negative_control_fixture_alone_joining_families_is_not_a_bridge(self):
+        # pr-1 joins 2 (spec) and 4 (fixture only): spec neighbours lie in one lineage.
+        tasks = tasks_for([entry(1, ("010",), ("tests/test_d.py",)), entry(2, ("010",), ("tests/test_b.py",)),
+                           entry(4, ("020",), ("tests/test_d.py",)), entry(5, ("020",), ("tests/test_e.py",))])
+        self.assertEqual(part.bridge_candidates(tasks, part.build_edges(tasks)), [])
+
+    def test_negative_control_shared_pr_edge_disqualifies(self):
+        tasks = self.hub()
+        edges = part.build_edges(tasks) + [{"from": "pr-1", "to": "pr-2", "relation": "shared-pr", "evidence": "1"}]
+        self.assertEqual(part.bridge_candidates(tasks, edges), [])
+
+    def test_negative_control_spec_edges_into_one_family_are_not_a_bridge(self):
+        tasks = tasks_for([entry(1, ("010", "020"), ("tests/test_a.py",)), entry(2, ("010", "030"), ("tests/test_b.py",)),
+                           entry(3, ("020", "030"), ("tests/test_c.py",))])
+        self.assertEqual(part.bridge_candidates(tasks, part.build_edges(tasks)), [])
+
+    def test_negative_control_leaf_and_unrelated_candidates_are_not_bridges(self):
+        tasks = tasks_for([entry(1, ("010",), ("tests/test_a.py",)), entry(2, ("010",), ("tests/test_b.py",))]
+                          + spread(2))
+        self.assertEqual(part.bridge_candidates(tasks, part.build_edges(tasks)), [])
+
+    def test_more_than_one_bridge_refuses_instead_of_widening(self):
+        # A spec chain 1-2-3: pr-2 is a bridge, and so is every interior link of a longer chain.
+        tasks = tasks_for([entry(1, ("010",), ("tests/test_a.py",)), entry(2, ("010", "020"), ("tests/test_b.py",)),
+                           entry(3, ("020", "030"), ("tests/test_c.py",)), entry(4, ("030",), ("tests/test_d.py",))])
+        with self.assertRaises(part.PartitionError) as caught:
+            part.bridge_candidates(tasks, part.build_edges(tasks))
+        self.assertEqual(caught.exception.code, "bridge-not-unique")
+
+    def test_proposal_records_bridge_and_dropped_edges_and_validates(self):
+        entries = [entry(1, ("010", "020"), ("tests/test_hub.py",)),
+                   entry(2, ("010",), ("tests/test_b.py",)), entry(4, ("020",), ("tests/test_d.py",))] + spread(7)
+        proposal = part.build_proposal(entries, {e["pr"]: e["testModules"] for e in entries}, seed=SEED,
+                                       proportions=PROPORTIONS, tolerance=10, selection_rule_sha256="a" * 64,
+                                       assigned_at="2026-12-01T00:00:00Z")
+        summary = proposal["summary"]
+        self.assertEqual(summary["bridgeCandidates"], 1)
+        self.assertEqual(summary["bridgeEdgesNotMerged"], {"shared-spec": 2, "shared-fixture": 0})
+        self.assertEqual(summary["lineageSizes"], [1] * 10)
+        corpus.validate_manifest(proposal["manifestCandidate"])
+        self.assertTrue(all("pr-1" not in (e["from"], e["to"]) for e in proposal["manifestCandidate"]["edges"]))
+        self.assertEqual(proposal["bridge"]["taskIds"], ["pr-1"])
+        recorded = proposal["bridge"]["edgesNotMerged"]
+        self.assertEqual([e["evidence"] for e in recorded], ["010", "020"])
+        self.assertEqual(summary["evidenceSha256"]["bridgeEdges"], part._digest(recorded))
+        self.assertEqual(summary["bridgeSpecFeatureCounts"], [2])
+
+    def test_no_bridge_changes_nothing(self):
+        entries = spread(10)
+        proposal = part.build_proposal(entries, {e["pr"]: e["testModules"] for e in entries}, seed=SEED,
+                                       proportions=PROPORTIONS, tolerance=10, selection_rule_sha256="a" * 64,
+                                       assigned_at="2026-12-01T00:00:00Z")
+        self.assertEqual(proposal["summary"]["bridgeCandidates"], 0)
+        self.assertEqual(proposal["bridge"], {"taskIds": [], "edgesNotMerged": []})
+
+    def test_negative_control_unresolved_edge_disqualifies(self):
+        tasks = self.hub()
+        edges = part.build_edges(tasks) + [{"from": "pr-1", "to": "pr-2", "relation": "unresolved", "evidence": "?"}]
+        self.assertEqual(part.bridge_candidates(tasks, edges), [])
+
+    def test_two_bridges_stop_the_proposal(self):
+        entries = [entry(1, ("010",), ("tests/test_a.py",)), entry(2, ("010", "020"), ("tests/test_b.py",)),
+                   entry(3, ("020", "030"), ("tests/test_c.py",)), entry(4, ("030",), ("tests/test_d.py",))] + spread(6)
+        with self.assertRaises(part.PartitionError) as caught:
+            part.build_proposal(entries, {e["pr"]: e["testModules"] for e in entries}, seed=SEED,
+                                proportions=PROPORTIONS, tolerance=10, selection_rule_sha256="a" * 64,
+                                assigned_at="2026-12-01T00:00:00Z")
+        self.assertEqual(caught.exception.code, "bridge-not-unique")
+
+
 class ManifestTests(unittest.TestCase):
     def build(self, n=10, tolerance=10):
         entries = spread(n)

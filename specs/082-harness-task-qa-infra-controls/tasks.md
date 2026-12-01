@@ -52,8 +52,10 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `evidence/t005-inventory.json`; obtained: `evidence/t005-inventory.json` (2026-11-30, #1859): selection rule v0.2 frozen by SHA-256; 736 merged PRs listed as candidate or excluded with a reason.
 - [ ] T006 (REQ-004 / SC-004): Assign lineages and partitions (stratified, recorded seed) before any candidate
   outcome, with lineages computed as connected components of recorded relation edges
-  and unresolved pairs merged; carry L1–L4 with SPEC-049 D1 rules; owner freezes the
-  assignment.
+  and unresolved pairs merged; carry L1–L4 with SPEC-049 D1 rules; apply the REQ-004
+  owner amendment of 2026-12-01 (the one spec bridge is its own lineage, more than one
+  refuses); record that the first batch's private split is private in content only,
+  not in identity; owner freezes the assignment.
   Dependencies: T004 T005, OD-7. Target files: `corpus/manifest.json`.
   Verification: procedure_004. Planned evidence: `evidence/t006-partition.json`;
   obtained: none.
