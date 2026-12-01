@@ -1,0 +1,136 @@
+{
+  "descriptive": true,
+  "developmentFactorialRates": {
+    "alpha": 0.05,
+    "cells": {
+      "name-absent/directive/completeness-absent": {
+        "calls": 21,
+        "interval": [
+          0.6391715455407279,
+          0.9546205476282905
+        ],
+        "items": 25,
+        "name": "absent",
+        "rate": 0.84
+      },
+      "name-absent/directive/completeness-present": {
+        "calls": 21,
+        "interval": [
+          0.6391715455407279,
+          0.9546205476282905
+        ],
+        "items": 25,
+        "name": "absent",
+        "rate": 0.84
+      },
+      "name-absent/question/completeness-absent": {
+        "calls": 21,
+        "interval": [
+          0.6391715455407279,
+          0.9546205476282905
+        ],
+        "items": 25,
+        "name": "absent",
+        "rate": 0.84
+      },
+      "name-absent/question/completeness-present": {
+        "calls": 22,
+        "interval": [
+          0.6878096927137647,
+          0.9745346033522668
+        ],
+        "items": 25,
+        "name": "absent",
+        "rate": 0.88
+      },
+      "name-present/directive/completeness-absent": {
+        "calls": 25,
+        "interval": [
+          0.8628148284692875,
+          1.0
+        ],
+        "items": 25,
+        "name": "present",
+        "rate": 1.0
+      },
+      "name-present/directive/completeness-present": {
+        "calls": 24,
+        "interval": [
+          0.796483086077586,
+          0.9989878003006891
+        ],
+        "items": 25,
+        "name": "present",
+        "rate": 0.96
+      },
+      "name-present/question/completeness-absent": {
+        "calls": 25,
+        "interval": [
+          0.8628148284692875,
+          1.0
+        ],
+        "items": 25,
+        "name": "present",
+        "rate": 1.0
+      },
+      "name-present/question/completeness-present": {
+        "calls": 25,
+        "interval": [
+          0.8628148284692875,
+          1.0
+        ],
+        "items": 25,
+        "name": "present",
+        "rate": 1.0
+      }
+    },
+    "interval": "exact two-sided Clopper-Pearson",
+    "protocolSha256": "5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5",
+    "runId": "gate-b-dev-factorial-1",
+    "status": "invalidated"
+  },
+  "executionAuthorization": false,
+  "noisePilotRecall": {
+    "alpha": 0.05,
+    "arms": {
+      "overlay": {
+        "calls": 19,
+        "interval": [
+          0.7512672372279723,
+          0.9987349105020502
+        ],
+        "items": 20,
+        "share": 0.95
+      },
+      "shipped": {
+        "calls": 13,
+        "interval": [
+          0.40781146546717184,
+          0.8460907952154588
+        ],
+        "items": 20,
+        "share": 0.65
+      }
+    },
+    "interval": "exact two-sided Clopper-Pearson",
+    "itemScoring": {
+      "falsePositive": "any",
+      "option": "d",
+      "recall": "majority"
+    },
+    "protocolSha256": "5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5",
+    "runId": "gate-b-noise-pilot-1",
+    "status": "invalidated"
+  },
+  "realUse": {
+    "available": false,
+    "contentConsent": "none",
+    "count": null,
+    "statement": "The real-use count is unavailable: no consent to capture host-transcript content is recorded under ADR 0041 (content-consent-required).",
+    "traceSource": "host-transcript"
+  },
+  "schema": "braid-lightning-gate-b-checkpoint-packet/v0.1",
+  "specification": "SPEC-091",
+  "task": "T024",
+  "use": "Descriptive input to the owner OD-26 checkpoint decision; real-use traces are never a reward, a label source or an item of any gate B set (REQ-047 (d))."
+}

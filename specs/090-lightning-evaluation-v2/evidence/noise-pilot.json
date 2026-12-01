@@ -1,0 +1,183 @@
+{
+ "schema": "braid-lightning-noise-pilot/v0.1",
+ "specification": "SPEC-090",
+ "task": "T020",
+ "runId": "spec090-pilot-1",
+ "label": "host-run",
+ "protocolSha256": "d89e17c5f39570c7934af006c57b4c34412bbc9394e011c924b020ebec8815b2",
+ "prompts": {
+  "path": "specs/090-lightning-evaluation-v2/prompts/pilot/prompts.json",
+  "sha256": "e871c56fedde1ff2f301e87d37eef67d7704c363ccc9ecc01a0af02c45e61fcc"
+ },
+ "arms": {
+  "path": "specs/090-lightning-evaluation-v2/prompts/pilot/arms.json",
+  "sha256": "4f9fb18fd52d8e61df36c283f5b2759077ccd9108906fab30436edf3170cf01a"
+ },
+ "pluginCommit": "bdf7f8934b9acac7df9386d7e99b4b20f07adac6",
+ "sessions": {
+  "sessions": 3,
+  "stops": [
+   "model-changed",
+   "host-api-error",
+   null
+  ],
+  "actions": [
+   null,
+   null,
+   null
+  ],
+  "rebaselines": 0
+ },
+ "driftVerdict": null,
+ "complete": true,
+ "estimates": {
+  "prompts": 20,
+  "repetitions": 3,
+  "alpha": 0.05,
+  "bootstrap": {
+   "seed": 90020,
+   "draws": 4000
+  },
+  "rho": {
+   "value": 0.6109215017064847,
+   "interval": [
+    0.3014705882352941,
+    0.8691159586681975
+   ],
+   "arm": "shipped",
+   "method": "one-way ANOVA ICC(1) of per-prompt valid outcomes",
+   "perArm": {
+    "shipped": {
+     "value": 0.6109215017064847,
+     "interval": [
+      0.3014705882352941,
+      0.8691159586681975
+     ]
+    },
+    "variant": {
+     "value": 0.5413793103448276,
+     "interval": [
+      0.22554347826086957,
+      0.8052391799544419
+     ]
+    },
+    "shipped-aa": {
+     "value": 0.8067796610169491,
+     "interval": [
+      0.5476190476190474,
+      1.0
+     ]
+    }
+   }
+  },
+  "validRateDifferenceVariance": {
+   "value": 0.07339181286549706,
+   "interval": [
+    0.029239766081871347,
+    0.11111111111111112
+   ],
+   "arms": [
+    "variant",
+    "shipped"
+   ],
+   "meanDifference": 0.11666666666666665
+  },
+  "majorityPassDifferenceVariance": {
+   "value": 0.2,
+   "interval": [
+    0.049999999999999996,
+    0.36578947368421055
+   ],
+   "arms": [
+    "variant",
+    "shipped"
+   ]
+  },
+  "discordance": {
+   "value": 0.2,
+   "count": 4,
+   "of": 20,
+   "interval": [
+    0.05733399705003277,
+    0.4366140029966684
+   ],
+   "upper": 0.40102811733197463,
+   "advantage": 0.1
+  },
+  "aa": {
+   "perRollout": {
+    "b": 2,
+    "c": 8,
+    "pairs": 60,
+    "lower": -0.15826309122438886,
+    "upper": 0.0186984874358805,
+    "excludesZero": false
+   },
+   "majorityPassDiscordance": {
+    "value": 0.15,
+    "count": 3,
+    "of": 20,
+    "interval": [
+     0.03207093718546371,
+     0.37892682654531396
+    ]
+   }
+  },
+  "invocationRate": {
+   "value": 0.95,
+   "count": 57,
+   "of": 60,
+   "interval": [
+    0.8607567532789273,
+    0.9895676703556517
+   ],
+   "arm": "shipped",
+   "clusteredInterval": [
+    0.8666666666666667,
+    1.0
+   ],
+   "signal": "the rollout called analyze-work (a parsed attempt); a missing result counts as no call",
+   "perArm": {
+    "shipped": 57,
+    "variant": 56,
+    "shipped-aa": 57
+   }
+  },
+  "costRatio": {
+   "value": 1.5395618349802225,
+   "authoringSecondsPerPrompt": 29.3,
+   "meanRolloutSeconds": 19.03138888888889,
+   "rollouts": 180
+  },
+  "sizingInput": {
+   "schema": "braid-lightning-sizing-input/v0.1",
+   "estimates": {
+    "rho": 0.6109215017064847,
+    "discordance": 0.2,
+    "invocationRate": 0.95
+   },
+   "intervals": {
+    "rho": [
+     0.3014705882352941,
+     0.8691159586681975
+    ],
+    "discordance": [
+     0.05733399705003277,
+     0.4366140029966684
+    ],
+    "invocationRate": [
+     0.8607567532789273,
+     0.9895676703556517
+    ]
+   },
+   "refused": null,
+   "discordance": 0.2,
+   "discordance_upper": 0.40102811733197463,
+   "rho": 0.6109215017064847,
+   "cost_ratio": 1.5395618349802225,
+   "shippedArmInvocationRate": 0.95
+  }
+ },
+ "claim": "empirical-measurement of the current laboratory; supports no hypothesis",
+ "executionAuthorization": false
+}
