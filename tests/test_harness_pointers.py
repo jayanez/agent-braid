@@ -105,10 +105,11 @@ class MoveTests(Refusal):
         self.refused("time-regression", move, j, "b", at=9)
         self.refused("no-change", move, j, "a", at=11)
 
-    def test_gated_labels_wait_for_t005(self):
+    def test_gated_labels_need_their_gate(self):
         j = hp.PointerJournal.empty(SCOPE)
         for label in ("candidate", "adopted"):
-            self.refused("invalid-gate", move, j, "a", label=label)
+            self.refused("not-at-candidate" if label == "adopted" else "verdict-missing",
+                         move, j, "a", label=label)
             self.refused("invalid-hash", j.move, label, "ABC", registration=registration("a"),
                          actor=OWNER, reason="r", at=1)
             self.refused("actor-not-owner", move, j, "a", label=label, actor=None)
@@ -280,6 +281,216 @@ class RollbackTests(Refusal):  # SC-007
         self.refused("not-a-prior-target", self.journal.rollback, "candidate", h("a"),
                      registration=registration("a"), registry=self.registry, actor=OWNER,
                      reason="r", at=20)
+
+
+def sealed(base=None, **over):
+    reg = dict(base) if base else {"format": hp.REGRESSION_REGISTRATION, "class": "regression", "registrationId": "r1",
+           "baselineSha256": BASE.to_dict()["arms"]["A"]["candidateSha256"],
+           "candidateSha256": h("a"), "corpusManifestSha256": h("corpus-v1")}
+    reg.update(over)
+    reg.pop("sealSha256", None)
+    return {**reg, "sealSha256": digest(reg)}
+
+
+def verdict(reg=None, *, result="noninferior", eligible=True, hard=1, typed=None, ack=True,
+            report_over=None, ack_over=None):
+    reg = reg or sealed()
+    summary = {"hardInitialCount": 2, "hardStandingAfterConfirmation": hard,
+               "tasks": [{"taskRef": "c" * 64}]}
+    report = {"format": hp.REGRESSION_REPORT, "class": "regression",
+              "registrationSha256": digest(reg), "result": result,
+              "promotionEligible": eligible, "regressionSummary": summary,
+              "summarySha256": digest(summary), "executionAuthorization": False}
+    report.update(report_over or {})
+    acknowledgement = {"format": hp.REGRESSION_ACK, "registrationSha256": digest(reg),
+                       "verdictSha256": digest(report), "summarySha256": report["summarySha256"],
+                       "hardStandingAfterConfirmation": hard if typed is None else typed,
+                       "acknowledgedAt": "2026-12-01T00:00:00Z", "owner": "founder",
+                       "executionAuthorization": False}
+    acknowledgement.update(ack_over or {})
+    return {"registration": reg, "report": report, "acknowledgement": acknowledgement if ack else None}
+
+
+class GateTests(Refusal):  # SC-005, SC-006
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.corpus = Path(self.dir.name) / "manifest.json"
+        self.corpus.write_bytes(b"corpus-v1")
+        self.reg = sealed(corpusManifestSha256=sha256(b"corpus-v1").hexdigest())
+        self.decision = pdecide(evidence=[h("safety-review")])
+        self.target = self.decision.to_dict()["profile"]["candidateSha256"]
+        self.registry = ProfileRegistry.empty(SCOPE).record(self.decision, 10)
+        self.reg = sealed(self.reg, candidateSha256=self.target)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def regn(self):
+        arms = BASE.to_dict()["arms"]
+        arms["C"] = {**arms["C"], "candidateSha256": self.target}
+        return edited(BASE, Registration, arms=arms)
+
+    def cand(self, journal=None, **over):
+        args = dict(registration=self.regn(), actor=OWNER, reason="promote", at=10,
+                    verdict=verdict(self.reg), corpus_manifest=self.corpus)
+        args.update(over)
+        return (journal or hp.PointerJournal.empty(SCOPE)).move("candidate", self.target, **args)
+
+    def adopt(self, journal=None, **over):
+        args = dict(registration=self.regn(), actor=OWNER, reason="adopt", at=11,
+                    verdict=verdict(self.reg), corpus_manifest=self.corpus,
+                    registry=self.registry, decision_sha256=self.decision.sha256,
+                    required_strata=["synthetic"])
+        args.update(over)
+        return (journal or self.cand()).move("adopted", self.target, **args)
+
+    def test_fresh_noninferior_verdict_moves_candidate(self):
+        j = self.cand()
+        gate = j.records[-1]["gate"]
+        v = verdict(self.reg)
+        self.assertEqual(gate, {"verdictSha256": digest(v["report"]),
+                                "summarySha256": v["report"]["summarySha256"],
+                                "baselineSha256": self.reg["baselineSha256"],
+                                "corpusSha256": self.reg["corpusManifestSha256"],
+                                "hardRegressions": 1})
+        self.assertEqual(hp.PointerJournal.from_bytes(j.to_bytes()).labels["candidate"], self.target)
+
+    def test_candidate_gate_refusals(self):
+        r = self.reg
+        cases = [
+            ("verdict-missing", dict(verdict=None)),
+            ("verdict-not-noninferior", dict(verdict=verdict(r, result="inconclusive", eligible=False))),
+            ("verdict-not-noninferior", dict(verdict=verdict(r, result="inferior", eligible=False))),
+            ("verdict-not-noninferior", dict(verdict=verdict(r, eligible=False))),
+            ("no-regression-verdict", dict(verdict=verdict(r, report_over={"class": "capability"}))),
+            ("verdict-stale", dict(verdict=verdict(sealed(r, baselineSha256=h("old-adopted"))))),
+            ("verdict-stale", dict(verdict=verdict(sealed(r, candidateSha256=h("other"))))),
+            ("corpus-stale", dict(verdict=verdict(sealed(r, corpusManifestSha256=h("corpus-v0"))))),
+            ("corpus-unavailable", dict(corpus_manifest=None)),
+            ("corpus-unavailable", dict(corpus_manifest=Path(self.dir.name) / "missing")),
+            ("acknowledgement-missing", dict(verdict=verdict(r, ack=False))),
+            ("stale-acknowledgement", dict(verdict=verdict(r, ack_over={"summarySha256": h("old")}))),
+            ("stale-acknowledgement", dict(verdict=verdict(r, ack_over={"verdictSha256": h("old")}))),
+            ("count-mismatch", dict(verdict=verdict(r, typed=0))),
+            ("count-mismatch", dict(verdict=verdict(r, typed="1"))),
+            ("invalid-verdict", dict(verdict=verdict(r, report_over={"summarySha256": h("x")}))),
+            ("invalid-verdict", dict(verdict=verdict(dict(r, candidateSha256=h("edited"))))),
+            ("invalid-verdict", dict(verdict={"report": {}})),
+        ]
+        for reason, over in cases:
+            with self.subTest(reason=reason, over=str(over)[:60]):
+                self.refused(reason, self.cand, **over)
+        # a summary substituted after acknowledgement
+        v = verdict(r)
+        v["report"]["regressionSummary"]["hardStandingAfterConfirmation"] = 0
+        v["report"]["summarySha256"] = digest(v["report"]["regressionSummary"])
+        self.refused("stale-acknowledgement", self.cand, verdict=v)
+
+    def test_withdrawn_or_pending_decision_and_malformed_inputs(self):
+        ident = __import__("tests.test_harness_promotion", fromlist=["IDENTITY"]).IDENTITY
+        live = self.registry.begin(self.decision, current=ident, at=11).commit(current=ident, at=12)
+        self.refused("decision-not-approved", self.adopt,
+                     registry=live.rollback(at=13, reason="undo"))
+        pending = pdecide(decision="pending", at=11)
+        self.refused("decision-not-approved", self.adopt,
+                     registry=self.registry.record(pending, 11), decision_sha256=pending.sha256)
+        for strata in ("synthetic", {"synthetic"}, [{"a": 1}], None):
+            self.refused("invalid-gate", self.adopt, required_strata=strata)
+        self.refused("decision-missing", self.adopt, decision_sha256=[1])
+        r = self.reg
+        for over in ({"owner": None}, {"acknowledgedAt": []}, {"format": "x"},
+                     {"executionAuthorization": True}, {"extra": 1}):
+            self.refused("acknowledgement-missing", self.cand, verdict=verdict(r, ack_over=over))
+        self.refused("stale-acknowledgement", self.cand,
+                     verdict=verdict(r, ack_over={"registrationSha256": h("x")}))
+        for typed in (True, -1, hp.MAX_TICK):
+            self.refused("count-mismatch", self.cand, verdict=verdict(r, typed=typed))
+        nan = verdict(r)
+        nan["report"]["x"] = float("nan")
+        for bad in ({"registration": [], "report": 1, "acknowledgement": "s"}, nan):
+            self.refused("invalid-verdict", self.cand, verdict=bad)
+        # Order: shape before staleness, table codes before gate codes.
+        self.refused("invalid-verdict", self.cand, corpus_manifest=None,
+                     verdict=verdict(sealed(r, baselineSha256=h("old")),
+                                     report_over={"regressionSummary": "x"}))
+        self.refused("time-regression", self.cand, move(hp.PointerJournal.empty(SCOPE), "z", at=50),
+                     verdict=None)
+        for path in (Path(self.dir.name), None):
+            self.refused("corpus-unavailable", self.cand, corpus_manifest=path)
+        fifo = Path(self.dir.name) / "fifo"
+        os.mkfifo(fifo)
+        self.refused("corpus-unavailable", self.cand, corpus_manifest=str(fifo))
+        self.assertEqual(self.cand(corpus_manifest=str(self.corpus)).labels["candidate"], self.target)
+        for revoked in (digest(r), digest(verdict(r)["report"])):
+            self.refused("revoked-evidence", self.adopt,
+                         registry=self.registry.revoke_evidence(revoked, at=15, reason="bad"))
+
+    def test_report_may_name_the_registration_seal(self):
+        v = verdict(self.reg, report_over={"registrationSha256": self.reg["sealSha256"]})
+        v["acknowledgement"]["verdictSha256"] = digest(v["report"])
+        v["acknowledgement"]["registrationSha256"] = self.reg["sealSha256"]
+        self.assertEqual(self.cand(verdict=v).labels["candidate"], self.target)
+        v["report"]["registrationSha256"] = h("other")
+        self.refused("invalid-verdict", self.cand, verdict=v)
+
+    def test_baseline_follows_adopted_and_rollback_skips_the_gate(self):
+        j = self.adopt()
+        self.assertEqual(j.labels["adopted"], self.target)
+        nxt = lambda reg: j.move("candidate", h("next"), registration=registration("next"), actor=OWNER,
+                   reason="next", at=15, verdict=verdict(reg), corpus_manifest=self.corpus)
+        old_base = sealed(self.reg, candidateSha256=h("next"))  # still bound to arm A
+        self.refused("verdict-stale", nxt, old_base)
+        fresh = sealed(old_base, baselineSha256=self.target)
+        self.assertEqual(nxt(fresh).labels["candidate"], h("next"))
+        # Rollback needs no fresh verdict after the baseline change or a corpus refresh (OD-4).
+        j2 = move(move(j, "x", at=12), "y", at=13)
+        self.corpus.write_bytes(b"corpus-v2")
+        self.refused("corpus-stale", nxt, fresh)
+        back = j2.rollback("experimental", h("x"), registration=registration("x"),
+                           registry=self.registry, actor=OWNER, reason="r", at=14)
+        self.assertEqual(back.labels["experimental"], h("x"))
+
+    def test_adopted_gate(self):
+        self.assertEqual(self.adopt().records[-1]["gate"]["decisionSha256"], self.decision.sha256)
+        rejected = pdecide(decision="rejected", at=11)
+        other = pdecide(at=12, scope="task-002")
+        reg = self.registry.record(rejected, 11).record(other, 12)
+        cases = [
+            ("not-at-candidate", dict(journal=hp.PointerJournal.empty(SCOPE))),
+            ("scope-mismatch", dict(registry=ProfileRegistry.empty("other"))),
+            ("decision-missing", dict(decision_sha256=h("nope"))),
+            ("decision-not-approved", dict(registry=reg, decision_sha256=rejected.sha256)),
+            ("decision-mismatch", dict(registry=reg, decision_sha256=other.sha256)),
+            ("stratum-not-covered", dict(required_strata=["native"])),
+            ("invalid-gate", dict(required_strata=[])),
+            ("invalid-gate", dict(required_strata=["b", "a"])),
+            ("revoked-evidence", dict(registry=self.registry.revoke_evidence(
+                h("safety-review"), at=15, reason="bad"))),
+            ("verdict-stale", dict(verdict=verdict(sealed(self.reg, baselineSha256=h("old"))))),
+            ("revoked-evidence", dict(registry=self.registry.revoke_evidence(
+                self.reg["sealSha256"], at=15, reason="bad"))),
+            ("corpus-stale", dict(verdict=verdict(sealed(self.reg, corpusManifestSha256=h("v0"))))),
+        ]
+        for reason, over in cases:
+            with self.subTest(reason=reason):
+                self.refused(reason, self.adopt, **over)
+
+    def test_replay_checks_gate_shape(self):
+        records = json.loads(self.adopt().to_bytes())["records"]
+        load = lambda rs: hp.PointerJournal(SCOPE, rs)
+        self.assertEqual(load(records).labels["adopted"], self.target)
+        bad = json.loads(json.dumps(records))
+        bad[1]["gate"].pop("requiredStrata")
+        self.refused("invalid-gate", load, bad)
+        for i, key, value in ((0, "gate", None), (0, "extra", 1), (0, "hardRegressions", True),
+                              (0, "hardRegressions", -1), (0, "verdictSha256", "x"),
+                              (0, "requiredStrata", ["a"]), (1, "requiredStrata", ["b", "a"])):
+            bad = json.loads(json.dumps(records))
+            if key == "gate":
+                bad[i]["gate"] = value
+            else:
+                bad[i]["gate"][key] = value
+            self.refused("invalid-gate", load, bad)
 
 
 class SaveTests(Refusal):

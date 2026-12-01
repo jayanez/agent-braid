@@ -160,8 +160,37 @@ or `broken-chain`.
 | `revoked-evidence` | a rollback target, or an `adopted` decision, whose cited evidence is revoked in the T013 registry |
 | `invalid-gate` | a gate binding that is missing, extra or malformed for its label and kind |
 
-T005 adds the gate refusal codes for `candidate` and `adopted` once the SPEC-083
-verdict contract is merged. Changing a code's meaning needs a new format version.
+Gate codes (T005), checked after the codes above, in this order. A move to `adopted`
+checks `not-at-candidate` first, then the `candidate` codes, then the rest.
+
+| Code | When |
+|---|---|
+| `not-at-candidate` | `adopted` is moved to a hash `candidate` does not currently name |
+| `verdict-missing` | no SPEC-083 verdict is given |
+| `invalid-verdict` | the registration, report or summary is malformed, its seal or hashes do not match, or the report is not bound to that registration |
+| `no-regression-verdict` | the report is a capability report |
+| `verdict-not-noninferior` | the result is not `noninferior` or `promotionEligible` is not true |
+| `verdict-stale` | the registration's candidate is not the target, or its baseline is not the replayed `adopted` hash (the SPEC-049 arm-A candidate when `adopted` is empty) |
+| `corpus-unavailable` | the SPEC-082 corpus manifest file cannot be read as a regular, non-linked file |
+| `corpus-stale` | the registration's `corpusManifestSha256` differs from the SHA-256 of that manifest file |
+| `acknowledgement-missing` | no owner acknowledgement, or a malformed one |
+| `stale-acknowledgement` | the acknowledgement's verdict, summary or registration hash differs from the report's |
+| `count-mismatch` | the typed `hardStandingAfterConfirmation` differs from the summary's |
+| `decision-missing` | the cited SPEC-049 T013 decision is not in the same-scope registry |
+| `decision-not-approved` | that decision is not `approved`, or a T013 rollback withdrew it |
+| `decision-mismatch` | its profile candidate or scope differs from the target or the journal scope |
+| `stratum-not-covered` | a required stratum is missing from its regression map or not `noninferior` |
+
+`scope-mismatch`, `invalid-gate` and `revoked-evidence` keep their meaning above. The
+corpus hash is the SHA-256 of the manifest file bytes, read by the module from the
+repository path; a caller never supplies it. The report's `registrationSha256` may be
+either the hash of the whole SPEC-083 registration or its verified `sealSha256` (the
+SPEC-083 contract does not fix which). `requiredStrata` are named by the owner in the
+record's gate and reviewed in the move's pull request; no specification fixes them.
+A move to `adopted` checks its own fresh verdict; it need not be the one bound on the
+`candidate` record. Replay checks the gate's shape only; the T009 required CI check re-evaluates its
+hashes against the pull request base. Changing a code's meaning needs a new
+format version.
 
 ## Example
 
