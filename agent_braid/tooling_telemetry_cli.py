@@ -36,11 +36,12 @@ def _run_audit(args) -> int:
         return refuse('invalid-date')
     try:
         report = telemetry_audit.read_store_report()
-    except Exception:  # corrupt or unusable store (sqlite errors included); never echo its payload
+    except (ValueError, OSError):  # unusable store (sqlite errors become ValueError); never echoed
         report = None  # reconciliation is then reported as unavailable, never as success
+    spans = telemetry_audit.span_section()
     try:
         result = telemetry_audit.audit(args.cache_root or telemetry_audit.default_cache_root(), report,
-                                       since=since, spans=telemetry_audit.span_section())
+                                       since=since, spans=spans)
     except (ValueError, OSError):
         return refuse('logs-unreadable')
     print(json.dumps(result, sort_keys=True, indent=2) if args.format == 'json' else telemetry_audit.render_text(result))

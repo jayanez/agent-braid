@@ -220,7 +220,7 @@ class AuditAndCliTests(Fixture):
 
     def test_cli_degrades_when_store_is_unusable_and_refuses_bad_date(self):
         self.write('-p1', [line('debug', 'Calling MCP tool: workspaces')])
-        with patch.object(audit, 'read_store_report', side_effect=__import__('sqlite3').DatabaseError('private path')), \
+        with patch.object(audit, 'read_store_report', side_effect=ValueError('private path')), \
                 patch.object(audit, 'span_section', return_value={'status': 'not-read'}):
             code, out, _ = self.run_cli('--cache-root', str(self.cache), '--since', '2026-11-01', '--format', 'json')
         self.assertEqual(json.loads(out)['reconciliation']['status'], 'unavailable')
@@ -301,6 +301,56 @@ class SpanAuditTests(unittest.TestCase):
         code, out = self.run_cli()
         self.assertEqual((code, out['spans']['status'], out['spans']['reason']), (0, 'unavailable', 'store-unsafe'))
         self.assertIs(out['executionAuthorization'], False)
+
+    def test_span_store_os_error_is_a_span_section_reason_not_a_log_refusal(self):
+        from agent_braid import harness_otel_store
+        with patch.object(harness_otel_store.SpanStore, 'summary', side_effect=OSError('private /path')):
+            code, out = self.run_cli()
+        self.assertEqual((code, out['status'], out['spans']['status'], out['spans']['reason']),
+                         (0, 'ok', 'unavailable', 'store-unavailable'))
+        self.assertNotIn('private', json.dumps(out))
+
+    def test_foreign_or_corrupt_store_is_unavailable_and_untouched(self):
+        db = self.telemetry.default_directory() / 'metrics.sqlite3'
+        for content in (b'not a database' * 100, None):
+            with self.subTest(garbage=content is not None):
+                if content is None:
+                    import sqlite3
+                    db.unlink()
+                    con = sqlite3.connect(db)
+                    con.execute('PRAGMA application_id=7')
+                    con.execute('CREATE TABLE t (x)')
+                    con.commit()
+                    con.close()
+                else:
+                    db.write_bytes(content)
+                os.chmod(db, 0o600)
+                before = self.snapshot()
+                with self.assertRaises(ValueError):
+                    audit.read_store_report()
+                code, out = self.run_cli()
+                self.assertEqual((code, out['reconciliation']['status']), (0, 'unavailable'))
+                self.assertIs(out['executionAuthorization'], False)
+                self.assertEqual(self.snapshot(), before)  # no -journal, -wal or -shm created
+
+    def test_exported_counts_and_text_render(self):
+        from agent_braid import harness_otel_store
+        root = harness_otel_store.default_directory()
+        span = sorted(root.glob('*' + harness_otel_store.SPAN_SUFFIX))[0]
+        marker = root / (span.name[:-len(harness_otel_store.SPAN_SUFFIX)] + harness_otel_store.EXPORTED_SUFFIX)
+        marker.touch(mode=0o600)
+        code, out = self.run_cli()
+        self.assertEqual((out['spans']['exportedFiles'], out['spans']['pendingExportFiles']), (1, 1))
+        text = audit.render_text(out)
+        self.assertIn('1 pending export, 1 exported', text)
+        unavailable = dict(out, spans={'status': 'unavailable', 'reason': 'store-unsafe',
+                                       'mode': 'derivation-command-only'})
+        self.assertIn('Spans: unavailable (store-unsafe)', audit.render_text(unavailable))
+
+    def test_unavailable_section_carries_no_counts(self):
+        (self.spans_mod.default_directory() / 'notes.txt').write_text('x')
+        section = audit.span_section()
+        self.assertEqual(set(section), {'status', 'reason', 'mode'})
 
     def test_refusals_are_structured(self):
         with patch.object(audit, 'audit', side_effect=OSError('private /path')):

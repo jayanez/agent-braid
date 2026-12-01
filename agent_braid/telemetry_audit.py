@@ -289,8 +289,8 @@ def read_store_report(directory: Path | None = None,
                     "GROUP BY day,surface,operation,outcome,metric,bucket "
                     "ORDER BY day,surface,operation,outcome,metric,bucket",
                     (cutoff, today.isoformat())).fetchall()
-                losses = db.execute('SELECT coalesce(sum(count),0) FROM losses WHERE day >= ?',
-                                    (cutoff,)).fetchone()[0]
+                losses = db.execute('SELECT coalesce(sum(count),0) FROM losses WHERE day >= ? AND day <= ?',
+                                    (cutoff, today.isoformat())).fetchone()[0]
             finally:
                 db.close()
         except sqlite3.Error:
@@ -299,7 +299,7 @@ def read_store_report(directory: Path | None = None,
                 for row in values]
     return {'schema': 'agent-braid-local-telemetry-report/v1', 'rows': rows,
             'knownPendingExportCallsDiscarded': losses, 'unobservedLosses': 'unknown',
-            'retentionDays': 30, 'readOnly': True}
+            'retentionDays': RETENTION_DAYS, 'readOnly': True}
 
 
 def span_section(directory: Path | None = None) -> dict:
@@ -309,6 +309,8 @@ def span_section(directory: Path | None = None) -> dict:
         summary = SpanStore(directory).summary()
     except StoreError as exc:
         return {'status': 'unavailable', 'reason': exc.reason, 'mode': 'derivation-command-only'}
+    except (OSError, ValueError):  # never blamed on the logs, never shown as zero
+        return {'status': 'unavailable', 'reason': 'store-unavailable', 'mode': 'derivation-command-only'}
     return {'status': 'ok', 'mode': 'derivation-command-only', **summary}
 
 
@@ -332,11 +334,12 @@ def audit(cache_root: Path | None, report: dict | None, today: datetime.date | N
     for day in days.values():
         for label, count in day['callFailureClasses'].items():
             _bump(summary['callFailureClasses'], label, count)
-    if spans is not None and spans.get('pendingExportFiles'):
+    spans = spans if spans is not None else {'status': 'not-read'}
+    if spans.get('pendingExportFiles'):
         alerts.append('spans-pending-export')
     return {'schema': SCHEMA, 'status': 'ok', 'executionAuthorization': False,
             'since': since, 'today': today.isoformat(), 'logsAvailable': logs is not None,
-            'spans': spans if spans is not None else {'status': 'not-read'},
+            'spans': spans,
             'logs': {k: v for k, v in (logs or {}).items() if k != 'days'}, 'days': days, 'summary': summary,
             'reconciliation': reconciliation, 'alerts': alerts, 'cannotSee': list(CANNOT_SEE), 'limits': list(LIMITS)}
 
@@ -364,7 +367,8 @@ def render_text(result: dict) -> str:
                      f"attributes, {spans['pendingExportFiles']} pending export, {spans['exportedFiles']} exported; "
                      f"per day: {', '.join(f'{d} {n}' for d, n in spans['filesPerDay'].items()) or 'none'}")
     else:
-        lines.append(f"Spans: {spans.get('status')}{' (' + spans['reason'] + ')' if spans.get('reason') else ''}")
+        suffix = f" ({spans['reason']})" if spans.get('reason') else ''
+        lines.append(f"Spans: {spans.get('status')}{suffix}")
     lines.append('Alerts: ' + (', '.join(result['alerts']) or 'none'))
     lines.append('Telemetry cannot see:')
     lines.extend('  - ' + item for item in result['cannotSee'])

@@ -2,11 +2,11 @@
   "artifacts": [
     {
       "path": "agent_braid/telemetry_audit.py",
-      "sha256": "f2bbb6d120c9744ade4849c2352674f86b74724767b8b3a466fbe8bec6f6dbd7"
+      "sha256": "db095b6f666bb5aa085c5cd4b2dd6c5aded2909076a05f1e4ee16639d10dca3c"
     },
     {
       "path": "agent_braid/tooling_telemetry_cli.py",
-      "sha256": "ddf9871162fecaa91dd3ae9c573d076e8364e933c05e55da86969be4d190dd2d"
+      "sha256": "41131ccddfe659a105ee6a5f9919e8c6cb4c2b64de2ad12e7d4156714502b373"
     },
     {
       "path": "integrations/agent-braid/plugin/telemetry-audit/SKILL.md",
@@ -14,7 +14,7 @@
     },
     {
       "path": "tests/test_telemetry_audit.py",
-      "sha256": "29e54e22feda84257dbd8071eb5aff72e2b1136c3fc9d4939abbfe53aef538b6"
+      "sha256": "0f63ec9b38eddeee29523b528efaa3d293f9cd11c610e8b84daebfeef17a08e8"
     }
   ],
   "baseCommit": "5655e7eef299e4d51d60151a6aff486c7dc3288d",
@@ -27,9 +27,9 @@
     "A SPEC-047 database left with a hot journal cannot be read in read-only mode and is reported unavailable.",
     "agent_braid/tooling_telemetry.py, the SPEC-047 store, batch v4, vocabulary and consent are unchanged (REQ-007); only the audit-logs route changed (owner answer OQ-1, 2026-11-30)."
   ],
-  "outcome": "OK (5 new span-audit tests; 2 existing route tests updated for the structured refusal)",
+  "outcome": "OK (9 new span-audit tests; 2 existing route tests updated for the structured refusal)",
   "procedures": {
-    "procedure_011": "real CLI audit-logs over a SPEC-047 store with a current and an expired cell and a span store with two pending files and dropped attributes: spans per day, drops, pending and exported counts reported; both stores byte-identical before and after (no lock, journal or retention delete); socket.connect and create_connection spies not called; control: the pre-T009 Store().report() path changes the SPEC-047 store; an unusable span store is reported unavailable with its reason",
+    "procedure_011": "real CLI audit-logs over a SPEC-047 store with a current and an expired cell and a span store with two pending files and dropped attributes: spans per day, drops, pending and exported counts reported; both stores byte-identical before and after (no lock, journal or retention delete); socket.connect and create_connection spies not called; control: the pre-T009 Store().report() path changes the SPEC-047 store; an unusable span store is reported unavailable with its reason; a foreign or corrupt SPEC-047 database is reported unavailable and left byte-identical (no -journal, -wal or -shm); a span-store OSError is a span-section reason, not a log refusal; exported and pending counts and the text render are checked; an unavailable span section carries no counts",
     "procedure_014 (audit part)": "successful and refused audit results carry executionAuthorization false; refusals are JSON with a fixed reason and no payload"
   },
   "task": "T009"
