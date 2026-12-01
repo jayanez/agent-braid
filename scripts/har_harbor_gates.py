@@ -337,6 +337,15 @@ def _record(pins, config, commit, status, checks, **extra) -> dict:
     }
 
 
+def display_path(path: Path, home: Optional[Path] = None) -> str:
+    """Write a path under the home directory as ``~/...`` so records carry no user name."""
+    home = Path(os.path.expanduser("~")) if home is None else home
+    try:
+        return "~/" + Path(path).relative_to(home).as_posix()
+    except ValueError:
+        return str(path)
+
+
 def run_gate(run: Runner, pins, python: str, venv: Path, commit: str, config=None) -> dict:
     config = probe_config(pins) if config is None else config
     checks = []
@@ -361,7 +370,7 @@ def run_gate(run: Runner, pins, python: str, venv: Path, commit: str, config=Non
     record = _record(pins, config, commit, "passed" if passed else "failed", checks,
                      outcome="pass" if passed else "fail",
                      completedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                     python=python, venv=str(venv))
+                     python=python, venv=display_path(venv))
     if not passed:
         record["consequence"] = ("T003 failed: T007 closes the substrate as infeasible (OD-6); "
                                  "T006, T005 and T004 are not run and no later phase starts.")
