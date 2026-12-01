@@ -231,6 +231,13 @@ reopen a decision through a dated amendment.
 
 - Does the founder approve the dated SPEC-049 cross-reference line (T008)? Owner:
   founder.
+- Note (2026-12-01, owner answer "Aceptar 'solo descriptivo' (Recomendado)", recorded
+  in `specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261201b.md`):
+  with the SPEC-082 first-batch corpus, the first registration reports descriptive
+  results only, with no pass or regression verdict. Measured: selection rule v0.3 adds
+  77 `feature` candidates but only 2 lineages (72 and 5) and 3 bridges against the one
+  allowed; private-holdout stays at 7 `repair` tasks. Revisit if an external task
+  source appears. Owner: founder.
 
 ## Non-functional requirements
 
