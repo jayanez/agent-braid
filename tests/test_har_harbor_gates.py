@@ -83,7 +83,7 @@ class FakeRunner:
             return "docker-pull"
         if argv[:3] == ["docker", "image", "inspect"]:
             return "image-inspect"
-        if "pip download" in joined or "pip download" in joined.replace("-m pip", "pip"):
+        if "-m pip download" in joined:
             return "pip-download"
         if "-m pip install" in joined:
             return "pip-install"
@@ -361,6 +361,19 @@ class CliTests(unittest.TestCase):
                                  "--evidence", str(self.evidence), pins=pins)
         self.assertEqual(code, 2)
         self.assertIn("final", err)
+
+    def test_dry_run_refuses_to_overwrite_a_final_record(self):
+        self.evidence.write_text(json.dumps({"status": "passed"}))
+        code, _, err = self.main("--evidence", str(self.evidence))
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(self.evidence.read_text())["status"], "passed")
+
+    def test_malformed_job_config_is_a_recorded_failure(self):
+        pins = complete_pins()
+        config = {"agents": [{"name": "codex", "kwargs": "1.2.3"}]}
+        record = gates.run_gate(FakeRunner(pins), pins, "/x", self.dir / "venv", "c" * 40, config=config)
+        self.assertEqual(record["status"], "failed")
+        self.assertEqual(record["checks"][1]["outcome"], "fail")
 
     def test_run_writes_the_gate_record(self):
         pins = complete_pins()

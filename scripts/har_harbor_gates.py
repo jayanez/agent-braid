@@ -11,7 +11,8 @@ by the runtime. A failed or unreadable check fails the gate, later checks are ma
 not run, and the record says T007 closes infeasible (OD-6) with T006, T005 and T004
 not run.
 
-The default is a dry run: it runs no command, needs no network, and writes the
+The default is a dry run: it runs no command other than a local `git rev-parse HEAD`,
+needs no network, and writes the
 ``planned`` record with the owner's command. Only the owner runs ``--run`` (decision 7
 of docs/development/FOUNDER_DECISIONS_20261130.md); it installs Harbor into ``--venv``
 (a new directory outside this repository) and pulls the pinned images. It runs no
@@ -236,9 +237,7 @@ def _repo_digest(ref: str):
     name, _, digest = ref.rpartition("@")
     head, _, last = name.rpartition("/")
     name = (head + "/" if head else "") + last.split(":")[0]
-    for prefix in ("docker.io/", "library/"):
-        name = name[len(prefix):] if name.startswith(prefix) else name
-    return name, digest
+    return name.removeprefix("docker.io/").removeprefix("library/"), digest
 
 
 def pull_images(run: Runner, pins) -> dict:
@@ -285,10 +284,13 @@ def _record(pins, config, commit, status, checks, **extra) -> dict:
 
 def run_gate(run: Runner, pins, python: str, venv: Path, commit: str, config=None) -> dict:
     config = probe_config(pins) if config is None else config
-    problems = pin_problems(pins)
-    checks = [_check("pins", "fail" if problems else "pass", "; ".join(problems))]
-    problems = config_problems(config, pins)
-    checks.append(_check("job-config", "fail" if problems else "pass", "; ".join(problems)))
+    checks = []
+    for check_id, find in (("pins", lambda: pin_problems(pins)), ("job-config", lambda: config_problems(config, pins))):
+        try:
+            problems = find()
+        except Exception as error:  # a malformed input is a failed check, never a crash without a record
+            problems = [f"malformed input: {error!r}"]
+        checks.append(_check(check_id, "fail" if problems else "pass", "; ".join(problems)))
     steps = [("runtime", lambda: check_runtime(run, pins)),
              ("harbor", lambda: install_harbor(run, pins, python, venv)),
              ("images", lambda: pull_images(run, pins))]
@@ -349,6 +351,13 @@ def main(argv=None, runner: Runner = run_command, pins=None, commit: Optional[st
     args = parser.parse_args(argv)
     pins = PINS if pins is None else pins
     evidence = Path(args.evidence)
+    if evidence.exists():
+        try:
+            status = json.loads(evidence.read_text(encoding="utf-8")).get("status")
+        except (ValueError, AttributeError):
+            return _refuse(f"{evidence} is unreadable; not overwritten")
+        if status != "planned":
+            return _refuse(f"{evidence} already holds a final {status!r} record")
     if not args.run:
         record = planned_record(pins, commit or _head())
         _write(evidence, record)
@@ -366,13 +375,6 @@ def main(argv=None, runner: Runner = run_command, pins=None, commit: Optional[st
         return _refuse(f"--venv {venv} is inside the repository")
     if venv.exists():
         return _refuse(f"--venv {venv} already exists; choose a new directory")
-    if evidence.exists():
-        try:
-            status = json.loads(evidence.read_text(encoding="utf-8")).get("status")
-        except ValueError:
-            return _refuse(f"{evidence} is unreadable; not overwritten")
-        if status != "planned":
-            return _refuse(f"{evidence} already holds a final {status!r} record")
     record = run_gate(runner, pins, args.python, venv, commit or _head())
     _write(evidence, record)
     print(f"T003 {record['status']}: {evidence}")
