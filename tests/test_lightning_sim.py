@@ -13,11 +13,13 @@ import json
 import math
 import random
 import tempfile
+import hashlib
 import unittest
 from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from fractions import Fraction
 from pathlib import Path
+from statistics import NormalDist
 
 from agent_braid import lightning_stats as stats
 from scripts import spec090_simulate as sim
@@ -1766,6 +1768,118 @@ class GateBEvidenceTests(unittest.TestCase):
                                              recall_items=cell['recallItems'], params=params,
                                              replicates=params['replicates']), cell)
 
+
+PILOT = sim.ROOT / 'specs/090-lightning-evaluation-v2/evidence/noise-pilot.json'
+
+
+class PilotRerunTests(unittest.TestCase):
+    """T019 (REQ-009, REQ-017): --all --pilot re-runs T004 to T006 with the gate A noise-pilot parameters."""
+
+    def _pilot(self, edit) -> Path:
+        report = json.loads(PILOT.read_text())
+        edit(report)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / 'pilot.json'
+        path.write_text(json.dumps(report))
+        return path
+
+    def test_the_committed_pilot_is_read(self):
+        pilot = sim.load_pilot(PILOT)
+        self.assertEqual(pilot['runId'], 'spec090-pilot-1')
+        self.assertAlmostEqual(pilot['rho'], 0.6109215017064847)
+        self.assertEqual(pilot['discordance'], 0.2)
+        self.assertLess(pilot['rhoInterval'][0], pilot['rho'])
+        self.assertTrue(pilot['sha256'].startswith('sha256:'))
+
+    def test_a_pilot_that_cannot_size_is_refused(self):
+        def sizing(report):
+            return report['estimates']['sizingInput']
+        edits = {
+            'refused': lambda r: sizing(r).update(refused='pilot-incomplete'),
+            'schema': lambda r: r.update(schema='other/v0'),
+            'sizing schema': lambda r: sizing(r).update(schema='other/v0'),
+            'incomplete': lambda r: r.update(complete=False),
+            'no sizing input': lambda r: r['estimates'].pop('sizingInput'),
+            'rho outside interval': lambda r: sizing(r).update(rho=0.95),
+            'bound below estimate': lambda r: sizing(r).update(discordance_upper=0.1),
+            'no cost ratio': lambda r: sizing(r).pop('cost_ratio'),
+        }
+        for name, edit in edits.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                sim.load_pilot(self._pilot(edit))
+
+    def test_main_refuses_a_refused_pilot_before_any_simulation(self):
+        path = self._pilot(lambda r: r['estimates']['sizingInput'].update(refused='pilot-drift'))
+        with mock.patch.object(sim, 'MODES', dict(sim.MODES)) as modes, \
+                redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            modes['gate-a'] = sim.Mode('x', (), lambda a: self.fail('ran a simulation'))
+            sim.main(['--all', '--pilot', str(path), '--out', str(path.with_name('out.json'))])
+        self.assertIn('refused', err.getvalue())
+        self.assertFalse(path.with_name('out.json').exists())
+
+    def test_pilot_is_refused_outside_all(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            sim.main(['--check', '--seed', '1', '--replicates', '2', '--prompts', '10', '--classes', '2',
+                      '--pass-share', '0.8', '--pilot', str(PILOT)])
+
+    def test_sizing_follows_the_plan_formula_and_the_cap(self):
+        params = json.loads((sim.ROOT / sim.MODES['selection'].default_params).read_text())
+        pilot = sim.load_pilot(PILOT)
+        sizing = sim.pilot_sizing(pilot, params)
+        delta, target = params['margin'], params['margin'] + params['target_gap']
+        z = NormalDist().inv_cdf(1 - params['family_alpha'] / params['max_challengers']) + NormalDist().inv_cdf(0.8)
+        for row in sizing['rows']:
+            expected = math.ceil((z * math.sqrt(row['discordance'] - target ** 2) / (target - delta)) ** 2)
+            self.assertEqual(row['confirmationPrompts'], expected)
+            r_star = max(1, math.floor(math.sqrt(pilot['costRatio'] * (1 - row['rho']) / row['rho']) + 0.5))
+            self.assertEqual(row['eliminationRepetitions'], r_star)
+            rollouts = (params['max_challengers'] + 1) * expected * 3
+            if rollouts > row['cap']:
+                self.assertEqual(row['refused']['code'], 'cap-below-confirmation-slice')
+            else:
+                self.assertIsNone(row['refused'])
+                self.assertEqual(row['eliminationBudget'], row['cap'] - rollouts)
+                self.assertGreater(row['eliminationPrompts'], 0)
+        point = [r for r in sizing['rows'] if r['discordanceBasis'] == 'point']
+        self.assertEqual({r['confirmationPrompts'] for r in point}, {164})
+
+    def test_all_runs_each_mode_on_its_committed_params_with_the_pilot_values(self):
+        seen = {}
+
+        def stub(name):
+            def run(args):
+                seen[name] = args
+                if name == 'gate-a':
+                    return {'scenarios': []}
+                if name == 'all-fail':
+                    return {'summary': {'od2Implication': {}}}
+                return {}
+            return run
+
+        modes = {k: (sim.Mode(m.help, m.required, stub(k), m.default_params, m.default_out)
+                     if k in sim.PILOT_MODES else m) for k, m in sim.MODES.items()}
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(sim, 'MODES', modes):
+            out = Path(directory) / 'record.json'
+            self.assertEqual(sim.main(['--all', '--pilot', str(PILOT), '--out', str(out)]), 0)
+            record = json.loads(out.read_text())['results']['all']
+        pilot = sim.load_pilot(PILOT)
+        rhos = [pilot['rho'], *pilot['rhoInterval']]
+        self.assertEqual(record['pilot'], pilot)
+        self.assertEqual(record['pilot']['sha256'], 'sha256:' + hashlib.sha256(PILOT.read_bytes()).hexdigest())
+        for name in sim.PILOT_MODES:
+            committed = json.loads((sim.ROOT / sim.MODES[name].default_params).read_text())
+            args = seen[name]
+            self.assertEqual(args.rho, rhos)
+            self.assertEqual(args.seed, committed['seed'])
+            self.assertEqual(args.replicates, committed['replicates'])
+            self.assertEqual(record[name]['params']['sha256'],
+                             'sha256:' + hashlib.sha256((sim.ROOT / sim.MODES[name].default_params).read_bytes())
+                             .hexdigest())
+        self.assertEqual(seen['selection'].cost_ratio, pilot['costRatio'])
+        self.assertIsNone(seen['all-fail'].gate_a_record)
+        self.assertEqual(record['all-fail']['result']['summary']['od2Implication']['gateA']['met'], [])
+        self.assertEqual(record['sizing'], sim.pilot_sizing(pilot, vars(seen['selection'])))
 
 if __name__ == '__main__':
     unittest.main()

@@ -365,6 +365,7 @@ class Mode:
     required: tuple[str, ...]
     run: Callable[[argparse.Namespace], dict]
     default_params: str | None = None
+    default_out: str | None = None   # repository-relative record path written when --out is not given
 
 
 def _check(args: argparse.Namespace) -> dict:
@@ -647,16 +648,21 @@ def all_fail_cell(*, seed: int, rho: float, class_share: float, kind: str, targe
             'byAlpha': by_alpha, 'drawsDigest': draws_digest(reps)}
 
 
+def _met_rows(gate_a: dict, strong: list[float]) -> list[dict]:
+    """Gate A conjunctive met rates at the strong passing shares, from a ``--gate-a`` result."""
+    return [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'], 'passShare': c['target'],
+             'met': v['met']}
+            for c in gate_a['scenarios']
+            if c['truth'] == 'alternative' and c['target'] in strong
+            for a, row in c['byAlpha'].items() for tau, v in row['conjunctive'].items()]
+
+
 def _gate_a_met_rates(path: Path, strong: list[float]) -> dict:
     """T004's conjunctive met rates at the strong passing shares, copied from its committed record."""
     data = path.read_bytes()
     record = json.loads(data)
-    rows = [{'alpha': a, 'tau': tau, 'rho': c['rho'], 'classShare': c['classShare'], 'passShare': c['target'],
-             'met': v['met']}
-            for c in record['results']['gate-a']['scenarios']
-            if c['truth'] == 'alternative' and c['target'] in strong
-            for a, row in c['byAlpha'].items() for tau, v in row['conjunctive'].items()]
-    return {'path': _display_path(path), 'sha256': 'sha256:' + hashlib.sha256(data).hexdigest(), 'met': rows}
+    return {'path': _display_path(path), 'sha256': 'sha256:' + hashlib.sha256(data).hexdigest(),
+            'met': _met_rows(record['results']['gate-a'], strong)}
 
 
 def _all_fail(args: argparse.Namespace) -> dict:
@@ -1976,6 +1982,131 @@ def _gate_b(args: argparse.Namespace) -> dict:
     return {'bounds': bounds, 'scenarios': cells, 'summary': gate_b_summary(cells, bounds, params)}
 
 
+# --- pilot re-run (T019; REQ-009, REQ-017) ------------------------------------------------------------------------
+#
+# ``--all --pilot`` re-runs T004 to T006 with the gate A noise pilot's parameters: each mode reads its committed
+# parameters file and only the pilot-measured values are replaced, the within-prompt correlation (the pilot's
+# point estimate and both ends of its interval, as a sensitivity grid) and, for selection, the cost ratio. The
+# pilot's ICC(1) over its prompts is used as the marginal rho (the module docstring leaves this mapping to T019; the
+# record states it). It then sizes the slices from the pilot through the shipped `lightning_selection.configure`
+# under the OD-11 option (halving, test (a), gamma 0.001; T001 addendum 2026-11-29) and the T006 values of OD-3,
+# OD-4, OD-7 and OD-16, at each simulated OD-4 cap: the confirmation slice from the discordance point estimate
+# (REQ-009) and, as sensitivity, from its exact upper bound; r* at the rho point and interval ends.
+
+PILOT_SCHEMA = 'braid-lightning-noise-pilot/v0.1'
+SIZING_SCHEMA = 'braid-lightning-sizing-input/v0.1'   # scripts.spec090_pilot.SIZING_SCHEMA
+PILOT_MODES = ('gate-a', 'all-fail', 'selection')
+OD11_OPTION = {'rule': 'halving', 'test': 'a', 'gamma': 0.001}   # T001 addendum (2026-11-29)
+
+
+def load_pilot(path: Path) -> dict:
+    """The sizing input of a complete T020 noise-pilot report; refused unless it can size (REQ-009)."""
+    data = path.read_bytes()
+    try:
+        report = json.loads(data)
+    except ValueError as error:
+        raise ValueError(f'--pilot {_display_path(path)}: not JSON ({error})') from None
+    if not isinstance(report, dict) or report.get('schema') != PILOT_SCHEMA:
+        raise ValueError(f'--pilot: schema must be {PILOT_SCHEMA!r}')
+    if report.get('task') != 'T020' or report.get('complete') is not True:
+        raise ValueError('--pilot: not a complete T020 gate A noise-pilot report')
+    sizing = (report.get('estimates') or {}).get('sizingInput')
+    if not isinstance(sizing, dict) or sizing.get('schema') != SIZING_SCHEMA:
+        raise ValueError(f'--pilot: sizingInput schema must be {SIZING_SCHEMA!r}')
+    if sizing.get('refused') is not None:
+        raise ValueError(f'--pilot: the sizing input is refused ({sizing["refused"]!r})')
+    rho = _open_unit('rho', sizing.get('rho'))
+    interval = (sizing.get('intervals') or {}).get('rho')
+    if not isinstance(interval, list) or len(interval) != 2:
+        raise ValueError('--pilot: sizingInput.intervals.rho must be [lower, upper]')
+    lower, upper = (_open_unit('rho interval end', v) for v in interval)
+    if not lower <= rho <= upper:
+        raise ValueError(f'--pilot: rho {rho} lies outside its interval {interval}')
+    discordance = _real('discordance', sizing.get('discordance'))
+    bound = _real('discordance_upper', sizing.get('discordance_upper'))
+    if not 0.0 <= discordance <= bound <= 1.0:
+        raise ValueError(f'--pilot: need 0 <= discordance {discordance} <= discordance_upper {bound} <= 1')
+    cost_ratio = _real('cost_ratio', sizing.get('cost_ratio'))
+    if cost_ratio <= 0.0:
+        raise ValueError(f'--pilot: cost_ratio must be positive, got {cost_ratio!r}')
+    return {'path': _display_path(path), 'sha256': 'sha256:' + hashlib.sha256(data).hexdigest(),
+            'runId': report.get('runId'), 'rho': rho, 'rhoInterval': [lower, upper], 'discordance': discordance,
+            'discordanceUpper': bound, 'costRatio': cost_ratio}
+
+
+def pilot_sizing(pilot: dict, params: dict) -> dict:
+    """Confirmation and elimination slice sizes from the pilot (REQ-009) under the OD-11 option, per OD-4 cap."""
+    margin = params['margin']
+    target = margin + params['target_gap']
+    common = dict(rule=OD11_OPTION['rule'], test=OD11_OPTION['test'], gamma=OD11_OPTION['gamma'],
+                  challengers=params['challengers'], power=params['power'], margin=margin, target=target,
+                  discordance_upper=pilot['discordanceUpper'], family_alpha=params['family_alpha'],
+                  max_candidates=params['max_candidates'], max_challengers=params['max_challengers'],
+                  cost_ratio=pilot['costRatio'])
+    rows = []
+    for basis, discordance in (('point', pilot['discordance']), ('upper', pilot['discordanceUpper'])):
+        n_conf = stats.confirmation_size(discordance=discordance, discordance_upper=pilot['discordanceUpper'],
+                                         family_alpha=params['family_alpha'], power=params['power'], margin=margin,
+                                         target=target, max_challengers=params['max_challengers'])
+        confirmation = _items('c', n_conf)
+        for rho in (pilot['rho'], *pilot['rhoInterval']):
+            for cap in params['cap']:
+                row = {'discordanceBasis': basis, 'discordance': discordance, 'rho': rho, 'cap': cap,
+                       'confirmationPrompts': n_conf,
+                       'eliminationRepetitions': stats.elimination_repetitions(cost_ratio=pilot['costRatio'], rho=rho)}
+                arguments = dict(common, discordance=discordance, rho=rho, cap=cap, confirmation_items=confirmation,
+                                 confirmation_sha256=sel.slice_digest(confirmation))
+                try:
+                    try:
+                        config = sel.configure(**arguments, elimination_items=_items('e', 1))
+                    except stats.SizingError as error:
+                        if error.code != 'elimination-slice-too-small':
+                            raise
+                        config = sel.configure(**arguments, elimination_items=_items('e', error.needed))
+                except stats.SizingError as error:
+                    row.update(refused={'code': error.code, 'needed': error.needed})
+                else:
+                    row.update(confirmationRollouts=config.confirmation_rollouts,
+                               eliminationBudget=config.elimination_budget,
+                               eliminationPrompts=len(config.elimination_items), refused=None)
+                rows.append(row)
+    return {'option': OD11_OPTION, 'margin': margin, 'target': target, 'power': params['power'],
+            'familyAlpha': params['family_alpha'], 'maxChallengers': params['max_challengers'],
+            'challengers': params['challengers'], 'confirmationRepetitions': sel.CONFIRMATION_REPETITIONS,
+            'rows': rows}
+
+
+def _all(args: argparse.Namespace) -> dict:
+    pilot = load_pilot(args.pilot)
+    parser = build_parser()
+    rhos = [pilot['rho'], *pilot['rhoInterval']]
+    out = {'pilot': pilot,
+           'rhoMapping': 'the pilot ICC(1) of per-prompt valid outcomes (shipped arm) is used as the marginal rho; '
+                         'its interval ends are run as sensitivity'}
+    for name in PILOT_MODES:
+        mode = MODES[name]
+        path = ROOT / mode.default_params
+        tokens, digest = _params_tokens(parser, path)
+        sub = parser.parse_args(tokens + [f'--{name}'])
+        overrides = {'rho': rhos}
+        if name == 'selection':
+            overrides['cost_ratio'] = pilot['costRatio']
+        if name == 'all-fail':
+            overrides['gate_a_record'] = None   # the met rates are cited from this record's gate-a run below
+        for key, value in overrides.items():
+            setattr(sub, key, value)
+        out[name] = {'params': {'path': _display_path(path), 'sha256': digest}, 'seed': sub.seed,
+                     'overrides': {k: _display_path(v) if isinstance(v, Path) else v for k, v in overrides.items()},
+                     'result': mode.run(sub)}
+        if name == 'all-fail':
+            out[name]['result']['summary']['od2Implication']['gateA'] = {
+                'path': None, 'note': 'gate-a of this record',
+                'met': _met_rows(out['gate-a']['result'], sub.strong)}
+        if name == 'selection':
+            out['sizing'] = pilot_sizing(pilot, vars(sub))
+    return out
+
+
 MODES: dict[str, Mode] = {
     'check': Mode('check the pool model against seeded draws',
                   ('seed', 'replicates', 'prompts', 'classes', 'pass_share'), _check),
@@ -2004,6 +2135,9 @@ MODES: dict[str, Mode] = {
                     'unnecessary_items', 'recall_items_bound', 'r_min', 'f_max', 'bound_recall', 'bound_fp',
                     'tolerance', 'gate_b_scenario'), _gate_b,
                    default_params='specs/091-invocation-gate/evidence/sim-gate-b-params.json'),
+    'all': Mode('T019: re-run T004 to T006 with the gate A noise-pilot parameters and size the slices (needs --pilot)',
+                ('pilot',), _all,
+                default_out='specs/090-lightning-evaluation-v2/evidence/sim-pilot-parameters.json'),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -2051,6 +2185,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help='JSON object of option values (e.g. {"seed": 1, "prompts": 100}); options on the '
                              'command line override it')
     parser.add_argument('--out', type=Path, help='write the record here instead of standard output')
+    parser.add_argument('--pilot', type=_repo_path, help='T020 noise-pilot report whose sizing input --all uses')
     pool = parser.add_argument_group('pool and draws')
     pool.add_argument('--seed', type=int, help='master seed, recorded (no default)')
     pool.add_argument('--replicates', type=_positive)
@@ -2191,6 +2326,8 @@ def main(argv: list[str] | None = None) -> int:
     missing = [f'--{d.replace("_", "-")}' for d in mode.required if getattr(args, d) is None]
     if missing:
         parser.error(f'--{args.mode} requires {", ".join(missing)}')
+    if args.pilot is not None and args.mode != 'all':
+        parser.error('--pilot applies to --all only')
     if args.classes is not None and args.prompts is not None and args.classes > args.prompts:
         parser.error('--classes must not exceed --prompts')
     try:
@@ -2205,10 +2342,13 @@ def main(argv: list[str] | None = None) -> int:
               'params': None if params_path is None else {'path': _display_path(params_path), 'sha256': params_digest},
               'parameters': parameters, 'results': {args.mode: result}}
     text = json.dumps(record, indent=2, sort_keys=True) + '\n'
-    if args.out is None:
+    out = args.out
+    if out is None and mode.default_out is not None:
+        out = ROOT / mode.default_out
+    if out is None:
         sys.stdout.write(text)
     else:
-        args.out.write_text(text)
+        out.write_text(text)
     return 0
 
 
