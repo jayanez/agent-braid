@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_otel_export.py",
+      "sha256": "20d4e68d133c5ec076492c0d9bbda68285811eaec7e138c3d0eeb3b7dd59b954"
+    },
+    {
+      "path": "agent_braid/harness_otel_store.py",
+      "sha256": "13ad18597a0fe4440a2d7c5ad591f99196540ad5bc03a5444deb1a75ca617333"
+    },
+    {
+      "path": "tests/test_harness_otel_export.py",
+      "sha256": "54ff4034318988560773e32df82935fe5a5edd80564c73919e992ea445794cde"
+    }
+  ],
+  "baseCommit": "030e7adb5ed92412c257304907875cbcbe4d705a",
+  "command": "python -m unittest tests.test_harness_otel_export tests.test_harness_otel_store tests.test_harness_otel tests.test_harness_cli",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Standard-library listeners bound to 127.0.0.1 and ::1 in the test process only; nothing leaves the machine, and listeners record span ids and counts, never values.",
+    "Success means an HTTP 2xx status; an OTLP partial-success body is not parsed in v0.1.",
+    "If the success marker cannot be written after a 2xx, the result says so (marker-write-failed) and a later pass resends the same bytes; the receiver deduplicates by id.",
+    "The withheld-acknowledgement listener closes the connection after reading the body; T013 records a dedicated receipt."
+  ],
+  "outcome": "OK (18 tests in tests/test_harness_otel_export.py; store, converter and harness CLI suites unchanged and passing)",
+  "procedures": {
+    "procedure_007": "derive sends nothing; export sends each pending file once and a second pass sends nothing; refused (503), unreachable and withheld-acknowledgement endpoints leave the file pending; the retry carries the same span ids and the receiver that kept the withheld body counts them as duplicates; control: removing the success marker makes the file resend; a two-file pass that stops on a refusal reports sent 1 / pending 1, keeps one marker and the retry sends only the second file; a marker-write failure after a 2xx reports the file pending and the next pass resends the same ids; OTEL_* and proxy variables pointing at a decoy listener are ignored; control: a sender that ignores the status marks a refused file as sent",
+    "procedure_015": "localhost, names, other IPv4/IPv6 addresses, IPv4-mapped and non-canonical IPv6, https, userinfo and query URLs refuse with no getaddrinfo or create_connection call; 127.0.0.1 and [::1] listeners receive the POST; a 307 is not followed and the destination gets no request; a body at the bound is sent and one byte over refuses and stays pending; control: widening the loopback set lets an address through; port 0, non-ASCII, whitespace and zone-id URLs refuse before any socket; control: with the allowed set widened the dialer spy sees the call; body-bound control: the over-bound body is sent once the bound is lifted"
+  },
+  "task": "T008"
+}

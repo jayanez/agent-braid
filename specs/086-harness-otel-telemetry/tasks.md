@@ -84,7 +84,7 @@ Every result keeps `executionAuthorization: false`.
   Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer).
   Dependencies: T007, OD-5.
   Target files: `agent_braid/harness_otel_export.py`. Verification: procedure_007,
-  procedure_015. Planned evidence: `evidence/t008.json`; obtained: none.
+  procedure_015. Planned evidence: `evidence/t008.json`; obtained: that record (2026-12-01).
 - [ ] T009 (REQ-010 / SC-011 REQ-013 / SC-014): Extend `telemetry audit-logs` and the `telemetry-audit` skill with a read-only span section.
   Every audit result, success or refusal, is structured and keeps
   `executionAuthorization: false`; today `audit()` returns no such field and an
