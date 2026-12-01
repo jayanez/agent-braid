@@ -95,7 +95,7 @@ Every result keeps `executionAuthorization: false`.
   Target files: `agent_braid/telemetry_audit.py`, the `audit-logs` route in
   `agent_braid/tooling_telemetry_cli.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`. Verification:
-  procedure_011, procedure_014. Planned evidence: `evidence/t009.json`; obtained: none.
+  procedure_011, procedure_014. Planned evidence: `evidence/t009.json`; obtained: that record (2026-12-01).
 - [ ] T010 (REQ-002 / SC-003 REQ-003 / SC-004 REQ-004 / SC-005 REQ-005 / SC-006 REQ-006 / SC-007 REQ-007 / SC-008 REQ-008 / SC-009 REQ-010 / SC-011 REQ-012 / SC-013 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Tests with one mutation control per guard.
   Guards: pin check, allowlist, no invented times, consent, `OTEL_*` refusal,
   loopback limit, store isolation, host exporter and host ingest absence,

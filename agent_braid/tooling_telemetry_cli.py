@@ -22,19 +22,27 @@ def add_parser(subparsers):
 
 
 def _run_audit(args) -> int:
+    """Read-only (SPEC-086 OQ-1): no store lock or retention pass; refusals are structured."""
     import datetime
     from . import telemetry_audit
-    from .tooling_telemetry import Store
+
+    def refuse(reason: str) -> int:
+        print(json.dumps({'schema': telemetry_audit.SCHEMA, 'status': 'refused', 'reason': reason,
+                          'executionAuthorization': False}, sort_keys=True))
+        return 2
     try:
         since = datetime.date.fromisoformat(args.since).isoformat() if args.since else None
-        try:
-            report = Store().report()
-        except Exception:  # corrupt or unusable store (sqlite errors included); never echo its payload
-            report = None  # reconciliation is then reported as unavailable, never as success
-        result = telemetry_audit.audit(args.cache_root or telemetry_audit.default_cache_root(), report, since=since)
+    except ValueError:
+        return refuse('invalid-date')
+    try:
+        report = telemetry_audit.read_store_report()
+    except Exception:  # corrupt or unusable store (sqlite errors included); never echo its payload
+        report = None  # reconciliation is then reported as unavailable, never as success
+    try:
+        result = telemetry_audit.audit(args.cache_root or telemetry_audit.default_cache_root(), report,
+                                       since=since, spans=telemetry_audit.span_section())
     except (ValueError, OSError):
-        print('telemetry audit refused: invalid date or unreadable log location', file=sys.stderr)
-        return 2
+        return refuse('logs-unreadable')
     print(json.dumps(result, sort_keys=True, indent=2) if args.format == 'json' else telemetry_audit.render_text(result))
     return 0
 

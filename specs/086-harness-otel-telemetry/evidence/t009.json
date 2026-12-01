@@ -1,0 +1,36 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/telemetry_audit.py",
+      "sha256": "f2bbb6d120c9744ade4849c2352674f86b74724767b8b3a466fbe8bec6f6dbd7"
+    },
+    {
+      "path": "agent_braid/tooling_telemetry_cli.py",
+      "sha256": "ddf9871162fecaa91dd3ae9c573d076e8364e933c05e55da86969be4d190dd2d"
+    },
+    {
+      "path": "integrations/agent-braid/plugin/telemetry-audit/SKILL.md",
+      "sha256": "b03010dafa74efec27e1994b22b0d8b2d1f99803cce65773d32b0f72c6b1d558"
+    },
+    {
+      "path": "tests/test_telemetry_audit.py",
+      "sha256": "29e54e22feda84257dbd8071eb5aff72e2b1136c3fc9d4939abbfe53aef538b6"
+    }
+  ],
+  "baseCommit": "5655e7eef299e4d51d60151a6aff486c7dc3288d",
+  "command": "python -m unittest tests.test_telemetry_audit tests.test_harness_otel_store tests.test_harness_otel_export tests.test_plugin_skill_naming",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic SPEC-047 and span stores in a temporary HOME; the real stores and logs are never read by tests.",
+    "The read-only SPEC-047 read leaves expired rows out of the report but does not delete them; deletion still happens on the next SPEC-047 write.",
+    "A SPEC-047 database left with a hot journal cannot be read in read-only mode and is reported unavailable.",
+    "agent_braid/tooling_telemetry.py, the SPEC-047 store, batch v4, vocabulary and consent are unchanged (REQ-007); only the audit-logs route changed (owner answer OQ-1, 2026-11-30)."
+  ],
+  "outcome": "OK (5 new span-audit tests; 2 existing route tests updated for the structured refusal)",
+  "procedures": {
+    "procedure_011": "real CLI audit-logs over a SPEC-047 store with a current and an expired cell and a span store with two pending files and dropped attributes: spans per day, drops, pending and exported counts reported; both stores byte-identical before and after (no lock, journal or retention delete); socket.connect and create_connection spies not called; control: the pre-T009 Store().report() path changes the SPEC-047 store; an unusable span store is reported unavailable with its reason",
+    "procedure_014 (audit part)": "successful and refused audit results carry executionAuthorization false; refusals are JSON with a fixed reason and no payload"
+  },
+  "task": "T009"
+}

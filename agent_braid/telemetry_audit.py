@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import stat
 
+from . import tooling_telemetry
 from .tooling_telemetry import OPERATIONS, REFUSAL_REASONS
 
 SCHEMA = 'agent-braid-telemetry-log-audit/v1'
@@ -42,6 +43,9 @@ CANNOT_SEE = (
     'Calls the host never forwarded (permission prompts, tool lists, a server that never connected).',
     'Other hosts (for example Codex), logs the host already rotated away, and any process death before the store write.',
     'Durations, user intent, cause, approval and whether a refusal was the correct outcome.',
+    'Spans exist only for records an operator derived with `trace derive`; harness runs never emit them live.',
+    'Span files hold no prompt, message, argument, result, path or name, so the span section cannot show content.',
+    'Exported spans live in the receiver; this audit sees only the local pending or exported marker.',
 )
 LIMITS = (
     'Advisory only: log text is classified with fixed phrases and may mis-bucket; a gap is a signal to inspect, not a cause.',
@@ -255,8 +259,61 @@ def reconcile(days: dict, report: dict | None, today: datetime.date, since: str 
             'flagged': sum(1 for row in rows if row['flagged']), 'storeRetentionStart': first_retained}
 
 
+def read_store_report(directory: Path | None = None,
+                      today: datetime.date | None = None) -> dict:
+    """SPEC-047 aggregates read without the store's lock or retention pass (SPEC-086 OQ-1).
+
+    The database is opened read-only (``mode=ro``): no lock, journal or retention delete is
+    written. Rows outside the thirty retained UTC dates are left out, not deleted. Any
+    unusable store raises ``ValueError`` and is reported as unavailable by the caller.
+    """
+    import sqlite3
+    from urllib.parse import quote
+    today = today or tooling_telemetry.today()
+    root = tooling_telemetry._path(directory or tooling_telemetry.default_directory(), directory=True)
+    path = root / 'metrics.sqlite3'
+    rows, losses = [], 0
+    if root.exists() and path.exists():
+        tooling_telemetry._path(path)
+        cutoff = (today - datetime.timedelta(days=RETENTION_DAYS - 1)).isoformat()
+        try:
+            db = sqlite3.connect(f'file:{quote(str(path))}?mode=ro', uri=True,
+                                 timeout=tooling_telemetry.SQLITE_TIMEOUT_SECONDS)
+            try:
+                if (db.execute('PRAGMA application_id').fetchone()[0] != tooling_telemetry.APPLICATION_ID
+                        or db.execute('PRAGMA user_version').fetchone()[0] != 1):
+                    raise ValueError('unsupported telemetry database format')
+                values = db.execute(
+                    "SELECT day,surface,operation,outcome,metric,bucket,sum(count) FROM cells "
+                    "WHERE kind IN ('total','imported') AND day >= ? AND day <= ? "
+                    "GROUP BY day,surface,operation,outcome,metric,bucket "
+                    "ORDER BY day,surface,operation,outcome,metric,bucket",
+                    (cutoff, today.isoformat())).fetchall()
+                losses = db.execute('SELECT coalesce(sum(count),0) FROM losses WHERE day >= ?',
+                                    (cutoff,)).fetchone()[0]
+            finally:
+                db.close()
+        except sqlite3.Error:
+            raise ValueError('telemetry database unavailable') from None
+        rows = [dict(zip(('day', 'surface', 'operation', 'outcome', 'metric', 'bucket', 'count'), row))
+                for row in values]
+    return {'schema': 'agent-braid-local-telemetry-report/v1', 'rows': rows,
+            'knownPendingExportCallsDiscarded': losses, 'unobservedLosses': 'unknown',
+            'retentionDays': 30, 'readOnly': True}
+
+
+def span_section(directory: Path | None = None) -> dict:
+    """Read-only SPEC-086 span store counts; a refusal is reported, never hidden."""
+    from .harness_otel_store import SpanStore, StoreError
+    try:
+        summary = SpanStore(directory).summary()
+    except StoreError as exc:
+        return {'status': 'unavailable', 'reason': exc.reason, 'mode': 'derivation-command-only'}
+    return {'status': 'ok', 'mode': 'derivation-command-only', **summary}
+
+
 def audit(cache_root: Path | None, report: dict | None, today: datetime.date | None = None,
-          since: str | None = None, salt: bytes | None = None) -> dict:
+          since: str | None = None, salt: bytes | None = None, spans: dict | None = None) -> dict:
     today = today or datetime.datetime.now(datetime.timezone.utc).date()
     since = since or (today - datetime.timedelta(days=DEFAULT_WINDOW_DAYS - 1)).isoformat()
     logs = read_logs(cache_root, since, salt or os.urandom(8)) if cache_root else None
@@ -275,7 +332,11 @@ def audit(cache_root: Path | None, report: dict | None, today: datetime.date | N
     for day in days.values():
         for label, count in day['callFailureClasses'].items():
             _bump(summary['callFailureClasses'], label, count)
-    return {'schema': SCHEMA, 'since': since, 'today': today.isoformat(), 'logsAvailable': logs is not None,
+    if spans is not None and spans.get('pendingExportFiles'):
+        alerts.append('spans-pending-export')
+    return {'schema': SCHEMA, 'status': 'ok', 'executionAuthorization': False,
+            'since': since, 'today': today.isoformat(), 'logsAvailable': logs is not None,
+            'spans': spans if spans is not None else {'status': 'not-read'},
             'logs': {k: v for k, v in (logs or {}).items() if k != 'days'}, 'days': days, 'summary': summary,
             'reconciliation': reconciliation, 'alerts': alerts, 'cannotSee': list(CANNOT_SEE), 'limits': list(LIMITS)}
 
@@ -297,6 +358,13 @@ def render_text(result: dict) -> str:
         if row['flagged']:
             lines.append(f"  GAP {row['day']} {row['operation']}: log {row['logCalls']} vs store {row['storeCalls']}"
                          f" (failed {row['logFailed']} vs {row['storeFailed']})")
+    spans = result['spans']
+    if spans.get('status') == 'ok':
+        lines.append(f"Spans ({spans['mode']}): {spans['files']} files, {spans['droppedAttributes']} dropped "
+                     f"attributes, {spans['pendingExportFiles']} pending export, {spans['exportedFiles']} exported; "
+                     f"per day: {', '.join(f'{d} {n}' for d, n in spans['filesPerDay'].items()) or 'none'}")
+    else:
+        lines.append(f"Spans: {spans.get('status')}{' (' + spans['reason'] + ')' if spans.get('reason') else ''}")
     lines.append('Alerts: ' + (', '.join(result['alerts']) or 'none'))
     lines.append('Telemetry cannot see:')
     lines.extend('  - ' + item for item in result['cannotSee'])
