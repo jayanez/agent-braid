@@ -21,7 +21,7 @@ that does not extend the stored one, so a concurrent update is never lost; the l
 file stays beside the journal and the locking is POSIX-only. The caller supplies
 ticks; nothing here reads a clock, host, model or network. A label grants nothing:
 ``executionAuthorization`` is false on every record and view, and no SPEC-049 T013
-registry is read or written by a move.
+registry is written; ``rollback`` only reads the same-scope registry for revocations.
 """
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ import stat
 from typing import Any
 
 from .harness_evaluation import REGISTRATION_FORMAT, Registration
+from .harness_promotion import ProfileRegistry
 from .system_one import InvalidDecision, MAX_BYTES, canonical, digest, freeze, parse_json, thaw
 
 POINTER_FORMAT = "braid-harness-pointers/v0.1"
@@ -218,6 +219,32 @@ class PointerJournal:
                             reason=reason,
                             evidence=list(evidence) if type(evidence) in (list, tuple) else evidence,
                             at=at)
+
+    def rollback(self, label: str, target: str, *, registration: Registration,
+                 registry: ProfileRegistry, actor: Any, reason: str, evidence: Any = (),
+                 at: int) -> "PointerJournal":
+        """Repoint ``label`` to a hash it named before (REQ-007; OD-4: no fresh verdict).
+
+        Refused ``revoked-evidence`` when the same-scope T013 ``registry`` revoked any
+        evidence cited by an earlier record that set ``label`` to ``target`` or by this
+        request; a cited T013 decision hash is expanded to the evidence it cites.
+        ``registry`` is only read.
+        """
+        _require(type(registry) is ProfileRegistry, "scope-mismatch")
+        _require(registry.scope == self._scope, "scope-mismatch")
+        evidence = list(evidence) if type(evidence) in (list, tuple) else evidence
+        journal = self._append("rollback", label, target, registration=registration, actor=actor,
+                               reason=reason, evidence=evidence, at=at)
+        new = journal.records[-1]
+        cited = {e["sha256"] for r in self._records if r["label"] == label and r["toSha256"] == target
+                 for e in r["evidence"]} | {r["registrationSha256"] for r in self._records
+                                            if r["label"] == label and r["toSha256"] == target}
+        cited |= {e["sha256"] for e in new["evidence"]} | {new["registrationSha256"]}
+        for decision in [registry.decisions[c] for c in cited if c in registry.decisions]:
+            cited |= {decision["registrationSha256"], decision["evaluationSha256"],
+                      decision["costReportSha256"], *decision["evidenceSha256s"]}
+        _require(not cited & registry.revoked, "revoked-evidence")
+        return journal
 
     # --- codec -----------------------------------------------------------------------
 

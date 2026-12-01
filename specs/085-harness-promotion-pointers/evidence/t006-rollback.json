@@ -1,0 +1,30 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_pointers.py",
+      "sha256": "b004518eacbee1876fdf3b0014ad89e69497cdfde10770ca09607611ae900599"
+    },
+    {
+      "path": "tests/test_harness_pointers.py",
+      "sha256": "394acfeee881a378155ad963e3dfaa2d1b3db91174541ba42d9015d9d4682530"
+    }
+  ],
+  "baseCommit": "4c33788ad6c46285048b8b7e67e2622d9b1e66b7",
+  "command": "python3 -m unittest tests.test_harness_pointers",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic fixtures only; no real label moved.",
+    "Rollback after a baseline change or corpus refresh is not re-gated by construction (OD-4); the gate-bearing records that would make that observable arrive with T005.",
+    "Actor is self-asserted; protection is the owner-merged pull request (OD-2)."
+  ],
+  "outcome": "19 tests passed",
+  "procedures": {
+    "procedure_007": "valid prior target recorded as rollback with history kept; target revoked directly, through a cited T013 decision, through its registration or through the request's own evidence refused revoked-evidence; never-held target refused not-a-prior-target; other-scope registry refused scope-mismatch; registry bytes unchanged"
+  },
+  "requirements": [
+    "REQ-007"
+  ],
+  "spec": "SPEC-085",
+  "task": "T006"
+}
