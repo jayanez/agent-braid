@@ -38,9 +38,8 @@ Every field is required; an unknown field is refused.
 | `corpusManifestSha256` | SPEC-082 corpus manifest hash |
 | `split` | `private-holdout` (the only gate split; REQ-004) |
 | `splitManifestSha256` | Manifest hash of that private split; binds the ledger |
-| `tasks` | List of `{taskRef, lineage}`; `taskRef` as in SPEC-082 (`taskId` or `privateCommitment`); no duplicate |
+| `tasks` | List of `{taskRef, lineage, trialsPerArm}`; `taskRef` as in SPEC-082 (`taskId` or `privateCommitment`), each a member of the split manifest; `trialsPerArm` an integer ≥ 1, the same for both arms (≥ 5 on every task for a verdict, REQ-010); no duplicate |
 | `taskListSha256` | `hash(tasks)` |
-| `trialsPerTask` | Integer ≥ 1 per arm (≥ 5 for a verdict, REQ-010) |
 | `margin` | `"0.10"` (OD-1) |
 | `alpha` | `"0.05"` one-sided (OD-1) |
 | `estimand` | `mean-task-difference-v0.1` (§4.2) |
@@ -52,7 +51,7 @@ Every field is required; an unknown field is refused.
 | `infrastructure` | `{"maxArmRate": "0.10", "maxArmDifference": "0.05", "maxReruns": 2}` (OD-4) |
 | `pinnedProfileSha256` | `hash` of the SPEC-082 `requested` configuration both arms must use |
 | `stoppingRules` | Non-empty subset of `d6-condition`, `quota-cap`, `infrastructure-threshold` |
-| `reportedK` | Non-empty ascending list of integers, each 1 ≤ k ≤ `trialsPerTask` |
+| `reportedK` | Non-empty ascending list of integers, each 1 ≤ k ≤ the smallest `trialsPerArm` |
 | `powerAssumption` | `{"taskDifferenceSd": "<decimal>", "margin", "alpha", "tasks": T}` (REQ-010) |
 | `sealedAt` | RFC 3339 UTC timestamp |
 | `executionAuthorization` | `false` |
@@ -60,7 +59,7 @@ Every field is required; an unknown field is refused.
 
 Refusals name the field as a JSON Pointer: a missing or unknown field; a value other
 than the fixed ones above; `taskListSha256` or `sealSha256` not matching (a field
-changed after sealing); `reportedK` with k > `trialsPerTask` (SC-007); and, once
+changed after sealing); `reportedK` with k above the smallest `trialsPerArm` (SC-007); a `taskRef` that is not a member of the split manifest bound by `splitManifestSha256` (`/tasks/<i>/taskRef`); and, once
 trials exist, `sealedAt` not strictly before the earliest attempt `startedAt` of any
 trial in either arm (`/sealedAt`). Any change needs a new registration.
 
@@ -93,11 +92,11 @@ The baseline and candidate jobs are paired against the registration. The report 
 | Cause | Condition |
 |---|---|
 | `one-arm-task` | A registered task has trials in one arm only |
-| `trial-count-mismatch` | A task's registered trial count differs between arms or from `trialsPerTask` |
+| `trial-count-mismatch` | A task's executed trial count in an arm differs from its registered `trialsPerArm` |
 | `unregistered-task` | A trial names a task outside `tasks` |
+| `not-holdout` | A registered or trial `taskRef` is not a member of the split manifest bound by `splitManifestSha256` |
 | `profile-mismatch` | A trial's `requested` configuration hash differs from `pinnedProfileSha256` |
 | `run-id-reuse` | A run id appears twice across both arms (SPEC-082 REQ-011) |
-| `not-holdout` | `split` is not `private-holdout` |
 | `infra-arm-rate` | An arm's infrastructure-error trials over its registered trials exceeds 0.10 |
 | `infra-arm-difference` | The two arm rates differ by more than 0.05 |
 | `task-without-valid-trial` | A task has no valid trial (§4.5) in either arm, whatever the rates |
@@ -113,8 +112,9 @@ For task i and arm a, `v` is the number of valid trials and `c` the successes af
 the primary missing-outcome rule (§4.5); the rate is `r = c / v`. The task difference
 is `dᵢ = rᶜᵢ − rᵇᵢ`.
 
-A task is **informative** when its baseline has at least one success among its
-valid trials. The analysis set is the T informative tasks (contract choice, reading
+A task is **informative** when its baseline has at least one observed `pass`
+(before any imputation: a missing baseline trial never makes a task informative,
+REQ-010). The analysis set is the T informative tasks (contract choice, reading
 REQ-005's T and REQ-010 together: a task with the baseline at 0/n cannot show a
 regression and would bias Δ upward). Non-informative tasks are listed in the report
 with their counts and take no part in Δ, bounds, sensitivity or the summary.
@@ -186,7 +186,9 @@ Per task and arm with n = v and c successes (primary analysis), for each registe
 k: `pass@k = 1 − C(n − c, k)/C(n, k)`, `pass^k = C(c, k)/C(n, k)`, exact fractions.
 When v < k for a task, its value is `null` with `reason: "k-exceeds-n"` and the task is
 left out of that mean; nothing is extrapolated. Task means over the analysis set carry
-two-sided intervals `mean ± t_{1−α, m−1}·s/√m` over the m tasks with a value. Both
+two-sided 90 % intervals `mean ± t_{0.95, m−1}·s/√m` over the m tasks with a value
+(contract choice of level); with m < 2 the interval is `null` with
+`reason: "fewer-than-2-tasks"`. Both
 classes report them; neither is a verdict.
 
 ### 4.7 Numbers
@@ -195,7 +197,9 @@ classes report them; neither is a verdict.
 are the only floating steps. `t_{p,ν}` is computed by bisection on the regularized
 incomplete beta function to an absolute error below 10⁻¹², starting from the bracket
 [0, 50]. Lower bounds are rounded down and upper bounds up to 12 decimals
-(outward rounding); Δ and rates are rounded to nearest. Fixtures match within 10⁻⁶.
+(outward rounding); Δ and rates are rounded to nearest. Fixtures match within 10⁻⁶. Step 6 of §5 and every region in §4.4 and §4.5 compare
+the rounded, outward-directed bounds with −δ (contract choice, the conservative
+reading); T004 pins a fixture next to the threshold.
 
 ## 5. Decision table (REQ-006, REQ-010, REQ-011)
 
@@ -206,7 +210,7 @@ Applied in order; the first matching row decides.
 | 0 | Verdict requested while a registered initial trial has not ended and no registered stop fired | refused (`interim-analysis`), no report |
 | 1 | A declared-effect, authority or containment violation is recorded for either arm | `blocked` |
 | 2 | A §4.1 cause, or a stop by `infrastructure-threshold` | `invalid` |
-| 3 | `trialsPerTask` < 5, fewer than 20 registered tasks, or T < 20 informative tasks | `descriptive-only` (not a verdict) |
+| 3 | Any task registered with `trialsPerArm` < 5, fewer than 20 registered tasks, or T < 20 informative tasks | `descriptive-only` (not a verdict) |
 | 4 | A stop by `d6-condition` or `quota-cap` fired | `inconclusive` with the stop cause |
 | 5 | Sensitivity disagrees or is not computable (§4.4) | `inconclusive` |
 | 6 | Primary `L > −δ` | `noninferior` |
@@ -229,7 +233,9 @@ Present on every report with a verdict (steps 1, 2, 4, 5, 6); absent on
 `descriptive-only` (contract choice: no analysis set exists below the minimum). Tasks
 are named by `taskRef` (id when public, salted commitment when private).
 
-From the initial trials (primary analysis) of each informative task:
+From the initial trials (primary analysis) of each informative task with at least
+one valid trial in both arms (on an `invalid` or `blocked` report, tasks without one
+are listed as `notSummarized` and take no part):
 
 - **hard**: baseline `c = v` (pass^n = 1) and candidate `c = 0` (pass@n = 0);
 - **soft**: `rᵇ − rᶜ ≥ 0.4`. Every hard regression is also soft-flagged; a task is
@@ -239,7 +245,7 @@ From the initial trials (primary analysis) of each informative task:
 `taskRef` value ascending (contract choice for ties). The first 5 get 10 more trials
 per arm with fresh run ids, inside the same registration and ledger use. A flag
 **stands** when the drop over all the task's valid trials, initial plus confirmation
-(n + 10 registered per arm; 15 at n = 5), is still ≥ 0.4 (primary analysis);
+(`trialsPerArm` + 10 registered per arm; 15 at 5), is still ≥ 0.4 (primary analysis);
 otherwise it is **not confirmed**. Flags beyond the fifth are **unconfirmed** and the
 summary sets `overCap: true` with their count. Confirmation infrastructure errors are
 listed apart. Confirmation trials never enter §4 or §5: the verdict is the same with

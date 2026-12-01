@@ -8,7 +8,7 @@
     "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md": "347348f51e53ec349786e0bb248b5d6887756f4598080cda97a9d283e178dff6"
   },
   "outputs": {
-    "specs/083-capability-regression-evals/contracts/regression-protocol.md": "f61a424dbcca04f580ac12f07398f35ecd02d38335424f449791e8718ca0dd1f"
+    "specs/083-capability-regression-evals/contracts/regression-protocol.md": "238f9579559cbb7a3e40e909ab36664200502a79fbac592f6bf059b833036927"
   },
   "outcome": "Registration, ledger, report and acknowledgement formats; estimand over informative tasks; task-clustered t bound with the Jeffreys binomial floor; bootstrap (pcg64-v0.1, 10 000 resamples, ranks 500 and 9 500) and lineage sensitivity checks; worst-case primary with complete-case and best-case bounds; pass@k and pass^k with k > n refused; ordered decision table; regression summary with the SPEC-085 field hardStandingAfterConfirmation; claim text. Worked value: 20-task 5/5 tie gives L = -0.067586265.",
   "contractChoices": [
@@ -21,10 +21,23 @@
     "Confirmation total read as n + 10 (15 at n = 5)",
     "hardStandingAfterConfirmation counts unconfirmed over-cap flags as standing",
     "No regression summary on descriptive-only reports",
-    "Superiority refusal below 29 lineages (SPEC-049 D3 reference at delta 0.10)"
+    "Superiority refusal below 29 lineages (SPEC-049 D3 reference at delta 0.10)",
+    "Region checks compare rounded outward bounds with -delta",
+    "pass@k and pass^k mean intervals are two-sided 90 %",
+    "Per-task trialsPerArm in the registration so SC-010's 4-trial task is descriptive-only, not invalid"
   ],
-  "executedChecks": [],
+  "executedChecks": [
+    {
+      "command": "python3 scripts/validate_spec_kit.py (scratch git clone --no-local)",
+      "exitCode": 0,
+      "scope": "Structural spec gates only"
+    }
+  ],
   "executionAuthorization": false,
   "limits": "A contract, not an implementation: no value here is computed by code until T005; the worked value was checked by hand arithmetic. Contract choices are this track's readings, open to owner review.",
-  "pending": ["T004 fixtures", "T005 module", "T006 tests"]
+  "pending": [
+    "T004 fixtures",
+    "T005 module",
+    "T006 tests"
+  ]
 }
