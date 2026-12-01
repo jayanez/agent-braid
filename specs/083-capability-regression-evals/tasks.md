@@ -74,7 +74,8 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   `specs/049-harness-evaluation-learning/evaluation-protocol.md`. Verification:
   procedure_002. Planned evidence: `evidence/t008-crossref.json` with before and
   after hashes of the frozen sections (unchanged) and the expected whole-file hash
-  after the added line; obtained: none.
+  after the added line; obtained: none. Not done by owner decision 2026-12-01: the protocol file
+  is bound by whole-file hash in SPEC-049 T005 evidence; see `evidence/t008-not-done-20261201.md`.
 
 ## Phase P3 — first registration and verdict
 
