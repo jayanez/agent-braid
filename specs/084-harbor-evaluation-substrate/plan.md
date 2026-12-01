@@ -11,6 +11,9 @@
   (decision 7 of `docs/development/FOUNDER_DECISIONS_20261130.md`), which decides
   neither OD-1 nor T001. Each gate records pass or fail. Any fail records the
   substrate as infeasible (OD-6) and the later phases do not start.
+- **Verified agent image before evidence.** Harbor 0.27.0 installs claude-code at trial
+  time through an unpinned bootstrap.sh. A custom image with claude-code preinstalled and verified against the pinned release-manifest checksum is required before any Harbor result counts as evidence; no verdict may use trials with an unverified network install (owner, 2026-12-01, `evidence/owner-decisions-20261201.md`). T008 builds that image; T010 and every later
+  job use it. codex, opencode and pi are out of scope until their OD-5 turn.
 - **Thin adapter layer.** Agent Braid builds and exports Harbor job configs, checks
   pins before launch, and ingests ATIF trajectories. It does not fork or vendor
   Harbor. Harbor runs from an isolated environment chosen under OD-2.

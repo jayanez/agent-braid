@@ -40,13 +40,21 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "specs/084-harbor-evaluation-substrate/evidence/t003-runtime-pinning.json"
 FORMAT = "braid-harbor-gate/v0.1"
 PLACEHOLDER = "UNPINNED"
+OUT_OF_SCOPE = "out-of-scope"
+OD5_REASON = "OD-5 later host"
 TIMEOUT_SECONDS = 1800
 
 # Pins. Sources: runtime read from the local `docker version` on 2026-12-01 (OD-2,
-# Docker Desktop already installed); Harbor from https://pypi.org/pypi/harbor/0.27.0/json
-# read on 2026-12-01; adapter install routes from the Harbor v0.27.0 sources
-# (src/harbor/agents/installed/*.py). Adapter versions and artifact digests and the
-# images are not chosen yet: they stay PLACEHOLDER and the gate fails closed on them.
+# Docker Desktop already installed; server linux/arm64); Harbor from
+# https://pypi.org/pypi/harbor/0.27.0/json read on 2026-12-01; adapter install routes from
+# the Harbor v0.27.0 sources (src/harbor/agents/installed/*.py). Owner decision of
+# 2026-12-01 (evidence/owner-decisions-20261201.md): only claude-code and the base image
+# are pinned; the other adapters are out of scope until their OD-5 turn and a job config
+# naming them is refused. claude-code: version and the linux-arm64 binary checksum from its
+# release manifest (read 2026-12-01), the linux-x64 checksum kept as the alternative; its
+# bootstrap.sh installer is unversioned and NOT pinned (sha256 seen 2026-12-01 recorded for
+# information only). Image: the ubuntu:24.04 multi-arch index, digest read 2026-12-01 from
+# registry-1.docker.io by HEAD. Anything else unpinned stays PLACEHOLDER and fails closed.
 PINS = {
     "runtime": {
         "name": "docker-desktop",
@@ -63,16 +71,23 @@ PINS = {
         "source": "https://pypi.org/pypi/harbor/0.27.0/json",
     },
     "adapters": [
-        {"name": "claude-code", "version": PLACEHOLDER, "artifactDigest": PLACEHOLDER,
-         "installs": "https://downloads.claude.ai/claude-code-releases/bootstrap.sh"},
-        {"name": "codex", "version": PLACEHOLDER, "artifactDigest": PLACEHOLDER,
-         "installs": "npm @openai/codex"},
-        {"name": "opencode", "version": PLACEHOLDER, "artifactDigest": PLACEHOLDER,
-         "installs": "npm opencode-ai"},
-        {"name": "pi", "version": PLACEHOLDER, "artifactDigest": PLACEHOLDER,
+        {"name": "claude-code", "version": "2.1.333", "platform": "linux-arm64",
+         "artifactDigest": "sha256:98fbb6645712107686cffc5813b1cf9048611ebf5b7dcc2fe843cebf95ff75b2",
+         "alternatives": {
+             "linux-x64": "sha256:d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b"},
+         "source": "https://downloads.claude.ai/claude-code-releases/2.1.333/manifest.json",
+         "installs": "https://downloads.claude.ai/claude-code-releases/bootstrap.sh",
+         "installer": {
+             "url": "https://downloads.claude.ai/claude-code-releases/bootstrap.sh",
+             "pinned": False,
+             "sha256Seen20261201": "2c5506d110560bf618bbe88f678f2c2a0047c86a9c6585fc84976120b1de0b44",
+             "note": "unversioned; only the binary checksum from the release manifest is verified"}},
+        {"name": "codex", "scope": OUT_OF_SCOPE, "reason": OD5_REASON, "installs": "npm @openai/codex"},
+        {"name": "opencode", "scope": OUT_OF_SCOPE, "reason": OD5_REASON, "installs": "npm opencode-ai"},
+        {"name": "pi", "scope": OUT_OF_SCOPE, "reason": OD5_REASON,
          "installs": "npm @earendil-works/pi-coding-agent"},
     ],
-    "images": [PLACEHOLDER],
+    "images": ["docker.io/library/ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"],
 }
 
 EXACT_VERSION = re.compile(r"\A[0-9]+(\.[0-9]+)*([-+][0-9A-Za-z.-]+)?\Z")
@@ -109,6 +124,22 @@ def image_problem(ref) -> Optional[str]:
     return None
 
 
+def _out_of_scope(adapter) -> bool:
+    return isinstance(adapter, dict) and adapter.get("scope") == OUT_OF_SCOPE
+
+
+def _named(adapter) -> bool:
+    return isinstance(adapter, dict) and isinstance(adapter.get("name"), str) and bool(adapter["name"])
+
+
+def in_scope_adapters(pins) -> list:
+    return [a for a in pins.get("adapters") or [] if not _out_of_scope(a)]
+
+
+def out_of_scope_adapters(pins) -> list:
+    return [a for a in pins.get("adapters") or [] if _out_of_scope(a)]
+
+
 def pin_problems(pins) -> List[str]:
     problems = []
     runtime = pins.get("runtime") or {}
@@ -122,14 +153,24 @@ def pin_problems(pins) -> List[str]:
         problems.append("harbor artifact sha256 is not pinned")
     if not isinstance(harbor.get("artifact"), str) or not harbor["artifact"].endswith(".whl"):
         problems.append("harbor artifact is not a pinned wheel")
-    adapters = pins.get("adapters") or []
+    adapters = in_scope_adapters(pins)
     if not adapters:
         problems.append("no adapter is pinned")
+    every = pins.get("adapters") or []
+    problems.extend(f"adapter entry {a!r} has no name" for a in every if isinstance(a, dict) and not _named(a))
+    names = [a["name"] for a in every if _named(a)]
+    problems.extend(f"adapter {n} is listed twice" for n in sorted(set(n for n in names if names.count(n) > 1)))
+    for adapter in out_of_scope_adapters(pins):
+        reason = adapter.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            problems.append(f"out-of-scope adapter {adapter.get('name')!r} has no reason")
     for adapter in adapters:
         if not isinstance(adapter, dict):
             problems.append(f"adapter entry {adapter!r} is not an object")
             continue
         name = adapter.get("name") or "?"
+        if "scope" in adapter:
+            problems.append(f"adapter {name} scope {adapter['scope']!r} is not {OUT_OF_SCOPE!r}")
         if not isinstance(adapter.get("version"), str) or not EXACT_VERSION.match(adapter["version"]):
             problems.append(f"adapter {name} version is not an exact version")
         if not isinstance(adapter.get("artifactDigest"), str) or not ARTIFACT_DIGEST.match(adapter["artifactDigest"]):
@@ -142,9 +183,10 @@ def pin_problems(pins) -> List[str]:
 
 
 def probe_config(pins) -> dict:
-    """The Harbor-shaped job config T003 validates: every pinned agent and image."""
+    """The Harbor-shaped job config T003 validates: every in-scope pinned agent and image."""
     return {
-        "agents": [{"name": a["name"], "kwargs": {"version": a["version"]}} for a in pins["adapters"]],
+        "agents": [{"name": a["name"], "kwargs": {"version": a.get("version")}}
+                   for a in in_scope_adapters(pins) if _named(a)],
         "images": list(pins["images"]),
     }
 
@@ -164,7 +206,8 @@ def _image_refs(node):
 def config_problems(config, pins) -> List[str]:
     if not isinstance(config, dict):
         return ["job config is not a JSON object"]
-    pinned = {a["name"]: a["version"] for a in pins["adapters"]}
+    pinned = {a["name"]: a.get("version") for a in in_scope_adapters(pins) if _named(a)}
+    excluded = {a["name"]: a.get("reason") for a in out_of_scope_adapters(pins) if _named(a)}
     problems = []
     agents = config.get("agents")
     if not isinstance(agents, list) or not agents:
@@ -174,6 +217,9 @@ def config_problems(config, pins) -> List[str]:
     problems.extend(f"pinned adapter {n} is absent from the job config" for n in pinned if n not in names)
     problems.extend(f"agent {n!r} is listed twice" for n in sorted(set(x for x in names if names.count(x) > 1), key=str))
     for agent, name in zip(agents, names):
+        if name in excluded:
+            problems.append(f"agent {name} is out of scope: {excluded[name]}")
+            continue
         if name not in pinned:
             problems.append(f"agent {name!r} has no pin")
             continue
@@ -277,9 +323,13 @@ def _record(pins, config, commit, status, checks, **extra) -> dict:
         "executionAuthorization": False,
         "limits": [
             "Harbor's dependencies resolve from PyPI without hash pins; the installed set is recorded, not pinned.",
-            "Harbor 0.27.0 installs adapter CLIs at trial time from the network (claude-code: bootstrap.sh; "
-            "codex, opencode, pi: npm) without checking an artifact digest; this gate checks the pins a job "
-            "config carries, and the image or install route that enforces them is T008's.",
+            "Harbor 0.27.0 installs adapter CLIs at trial time from the network without checking an artifact "
+            "digest; claude-code's bootstrap.sh is unversioned and not pinned, and only the claude-code binary "
+            "checksum from its release manifest is pinned. No Harbor result counts as evidence until a custom "
+            "image with claude-code preinstalled and verified against that checksum is used (owner decision "
+            "2026-12-01; T008 builds it); no verdict may use trials with an unverified network install.",
+            "codex, opencode and pi are out of scope until their OD-5 turn (OD-5 later host); a job config "
+            "naming them is refused.",
             "A pass shows pins and runtime match on this machine at this time; it is not a network, credential "
             "or cost gate and authorizes no job.",
         ],
@@ -329,6 +379,8 @@ def planned_record(pins, commit) -> dict:
     return _record(pins, config, commit, "planned",
                    [_check(c, "not-run", "dry run") for c in CHECK_IDS],
                    outcome=None, pinProblems=problems, ownerCommand=OWNER_COMMAND,
+                   outOfScope=[{"name": a.get("name"), "reason": a.get("reason")}
+                               for a in out_of_scope_adapters(pins)],
                    ownerPrecondition="Docker Desktop running; network access to PyPI and the image registry; "
                                      "the --venv directory does not exist; run from the repository root "
                                      "at the merged commit.")
@@ -379,6 +431,8 @@ def main(argv=None, runner: Runner = run_command, pins=None, commit: Optional[st
         record = planned_record(pins, commit)
         if not _write(evidence, record):
             return 1
+        for adapter in record["outOfScope"]:
+            print(f"out of scope: {adapter['name']} ({adapter['reason']})")
         for problem in record["pinProblems"]:
             print(f"blocked: {problem}")
         print(f"planned record written to {evidence}")
