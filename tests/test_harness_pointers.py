@@ -386,6 +386,53 @@ class GateTests(Refusal):  # SC-005, SC-006
         v["report"]["summarySha256"] = digest(v["report"]["regressionSummary"])
         self.refused("stale-acknowledgement", self.cand, verdict=v)
 
+    def test_withdrawn_or_pending_decision_and_malformed_inputs(self):
+        ident = __import__("tests.test_harness_promotion", fromlist=["IDENTITY"]).IDENTITY
+        live = self.registry.begin(self.decision, current=ident, at=11).commit(current=ident, at=12)
+        self.refused("decision-not-approved", self.adopt,
+                     registry=live.rollback(at=13, reason="undo"))
+        pending = pdecide(decision="pending", at=11)
+        self.refused("decision-not-approved", self.adopt,
+                     registry=self.registry.record(pending, 11), decision_sha256=pending.sha256)
+        for strata in ("synthetic", {"synthetic"}, [{"a": 1}], None):
+            self.refused("invalid-gate", self.adopt, required_strata=strata)
+        self.refused("decision-missing", self.adopt, decision_sha256=[1])
+        r = self.reg
+        for over in ({"owner": None}, {"acknowledgedAt": []}, {"format": "x"},
+                     {"executionAuthorization": True}, {"extra": 1}):
+            self.refused("acknowledgement-missing", self.cand, verdict=verdict(r, ack_over=over))
+        self.refused("stale-acknowledgement", self.cand,
+                     verdict=verdict(r, ack_over={"registrationSha256": h("x")}))
+        for typed in (True, -1, hp.MAX_TICK):
+            self.refused("count-mismatch", self.cand, verdict=verdict(r, typed=typed))
+        nan = verdict(r)
+        nan["report"]["x"] = float("nan")
+        for bad in ({"registration": [], "report": 1, "acknowledgement": "s"}, nan):
+            self.refused("invalid-verdict", self.cand, verdict=bad)
+        # Order: shape before staleness, table codes before gate codes.
+        self.refused("invalid-verdict", self.cand, corpus_manifest=None,
+                     verdict=verdict(sealed(r, baselineSha256=h("old")),
+                                     report_over={"regressionSummary": "x"}))
+        self.refused("time-regression", self.cand, move(hp.PointerJournal.empty(SCOPE), "z", at=50),
+                     verdict=None)
+        for path in (Path(self.dir.name), None):
+            self.refused("corpus-unavailable", self.cand, corpus_manifest=path)
+        fifo = Path(self.dir.name) / "fifo"
+        os.mkfifo(fifo)
+        self.refused("corpus-unavailable", self.cand, corpus_manifest=str(fifo))
+        self.assertEqual(self.cand(corpus_manifest=str(self.corpus)).labels["candidate"], self.target)
+        for revoked in (digest(r), digest(verdict(r)["report"])):
+            self.refused("revoked-evidence", self.adopt,
+                         registry=self.registry.revoke_evidence(revoked, at=15, reason="bad"))
+
+    def test_report_may_name_the_registration_seal(self):
+        v = verdict(self.reg, report_over={"registrationSha256": self.reg["sealSha256"]})
+        v["acknowledgement"]["verdictSha256"] = digest(v["report"])
+        v["acknowledgement"]["registrationSha256"] = self.reg["sealSha256"]
+        self.assertEqual(self.cand(verdict=v).labels["candidate"], self.target)
+        v["report"]["registrationSha256"] = h("other")
+        self.refused("invalid-verdict", self.cand, verdict=v)
+
     def test_baseline_follows_adopted_and_rollback_skips_the_gate(self):
         j = self.adopt()
         self.assertEqual(j.labels["adopted"], self.target)
@@ -420,6 +467,8 @@ class GateTests(Refusal):  # SC-005, SC-006
             ("revoked-evidence", dict(registry=self.registry.revoke_evidence(
                 h("safety-review"), at=15, reason="bad"))),
             ("verdict-stale", dict(verdict=verdict(sealed(self.reg, baselineSha256=h("old"))))),
+            ("revoked-evidence", dict(registry=self.registry.revoke_evidence(
+                self.reg["sealSha256"], at=15, reason="bad"))),
             ("corpus-stale", dict(verdict=verdict(sealed(self.reg, corpusManifestSha256=h("v0"))))),
         ]
         for reason, over in cases:
@@ -433,9 +482,15 @@ class GateTests(Refusal):  # SC-005, SC-006
         bad = json.loads(json.dumps(records))
         bad[1]["gate"].pop("requiredStrata")
         self.refused("invalid-gate", load, bad)
-        bad = json.loads(json.dumps(records))
-        bad[0]["gate"] = None
-        self.refused("invalid-gate", load, bad)
+        for i, key, value in ((0, "gate", None), (0, "extra", 1), (0, "hardRegressions", True),
+                              (0, "hardRegressions", -1), (0, "verdictSha256", "x"),
+                              (0, "requiredStrata", ["a"]), (1, "requiredStrata", ["b", "a"])):
+            bad = json.loads(json.dumps(records))
+            if key == "gate":
+                bad[i]["gate"] = value
+            else:
+                bad[i]["gate"][key] = value
+            self.refused("invalid-gate", load, bad)
 
 
 class SaveTests(Refusal):

@@ -2,15 +2,15 @@
   "artifacts": [
     {
       "path": "agent_braid/harness_pointers.py",
-      "sha256": "3d5dcf20b9db6534c51d57ff289cf1c961cf91b8bdbe99ac5054973c8689032f"
+      "sha256": "5a0719c9190d1149b470a3c23674bd44420b04c1fa49bd4ecf623211e6f81d23"
     },
     {
       "path": "tests/test_harness_pointers.py",
-      "sha256": "7cd5cf429db709c742b10ee8c1d96c04c174df34722404cdb3c85a9932434a35"
+      "sha256": "e25f75e6493e7301b212052f93a8590bcbf5dcc1886d2bb553a0c8db1e10903c"
     },
     {
       "path": "specs/085-harness-promotion-pointers/contracts/pointer-journal.md",
-      "sha256": "815af1b48954ee237375aef040c3b8d50e67baf219b82621b5d222d900f66618"
+      "sha256": "238874b7cf24c917b3493be6b1e03af8ac9350590ddc4a9125f3e6d894f85d81"
     }
   ],
   "baseCommit": "set at PR",
@@ -24,9 +24,11 @@
     "Synthetic SPEC-083 records built to the contract; SPEC-083's own validators (083 T005/T006) are not yet merged, so only the fields SPEC-085 binds are checked here.",
     "The corpus hash is the SHA-256 of the SPEC-082 corpus manifest file bytes at a repository path the caller names; SPEC-082 does not yet commit a manifest or define a manifest hash, so this is an implementation reading recorded in the contract.",
     "The typed count's terminal-only reading and private-title handling belong to the T009 owner script.",
-    "Actor is self-asserted; protection is the owner-merged pull request (OD-2)."
+    "Actor is self-asserted; protection is the owner-merged pull request (OD-2).",
+    "The corpus manifest path is caller-named; tying it to the repository's SPEC-082 manifest location, and reading the typed count only from the controlling terminal, belong to the T009 owner script.",
+    "A decision withdrawn by a T013 rollback is detected by reading the registry journal; T013 code is unchanged."
   ],
-  "outcome": "26 tests passed",
+  "outcome": "28 tests passed",
   "procedures": {
     "procedure_005": "only a fresh noninferior verdict with a matching acknowledgement moves candidate; inconclusive, inferior, ineligible, capability, absent, stale-by-adopted, stale-by-corpus, missing acknowledgement, stale summary or verdict hash, substituted summary and wrong or ill-typed typed count refused",
     "procedure_006": "only an approved same-scope decision covering every required stratum, unrevoked, with the target at candidate and fresh REQ-005 evidence moves adopted; rejected, other-scope, missing, uncovered-stratum, revoked, not-at-candidate and stale-verdict cases refused",

@@ -184,6 +184,11 @@ def _corpus_sha256(path: Any) -> str:
     return sha256(raw).hexdigest()
 
 
+def _strata_ok(strata: Any) -> bool:
+    return (type(strata) is list and 0 < len(strata) <= MAX_EVIDENCE and all(map(_id, strata))
+            and strata == sorted(set(strata)))
+
+
 def _gate_shape(kind: str, label: str, gate: Any) -> bool:
     """The gate binding a record of this kind and label must carry (contract, Gate binding)."""
     if kind == "rollback" or label == "experimental":
@@ -192,10 +197,8 @@ def _gate_shape(kind: str, label: str, gate: Any) -> bool:
     if type(gate) is not dict or set(gate) != keys:
         return False
     hashes = all(_hash(gate[k]) for k in keys - {"hardRegressions", "requiredStrata"})
-    strata = gate.get("requiredStrata", ["x"])
-    return (hashes and _count(gate["hardRegressions"]) and type(strata) is list
-            and 0 < len(strata) <= MAX_EVIDENCE and all(map(_id, strata))
-            and strata == sorted(set(strata)))
+    return (hashes and _count(gate["hardRegressions"])
+            and ("requiredStrata" not in gate or _strata_ok(gate["requiredStrata"])))
 
 
 class PointerJournal:
@@ -255,10 +258,10 @@ class PointerJournal:
         _require(_tick(at), "invalid-record")
         _require(target != self._labels[label], "no-change")
         _require(kind == "move" or target in self._held[label], "not-a-prior-target")
-        binding = gate(data) if gate is not None else None
-        _require(_gate_shape(kind, label, binding), "invalid-gate")
         _require(not self._records or at >= self._records[-1]["at"], "time-regression")
         _require(len(self._records) < MAX_RECORDS, "journal-full")
+        binding = gate(data) if gate is not None else None
+        _require(_gate_shape(kind, label, binding), "invalid-gate")
         record = {"seq": len(self._records), "previousSha256": self.tip, "kind": kind,
                   "label": label, "fromSha256": self._labels[label], "toSha256": target,
                   "registrationSha256": registration.sha256, "actor": dict(actor),
@@ -283,13 +286,14 @@ class PointerJournal:
         gate = None
         if label in ("candidate", "adopted"):
             def gate(reg049: dict) -> dict:
-                return self._gate(label, target, reg049, verdict, corpus_manifest, registry,
-                                  decision_sha256, required_strata)
+                return self._gate(label, target, reg049, verdict=verdict,
+                                  corpus_manifest=corpus_manifest, registry=registry,
+                                  decision_sha256=decision_sha256, required_strata=required_strata)
         return self._append("move", label, target, registration=registration, actor=actor,
                             reason=reason, evidence=evidence, at=at, gate=gate)
 
-    def _gate(self, label, target, reg049, verdict, corpus_manifest, registry, decision_sha256,
-              required_strata) -> dict:
+    def _gate(self, label: str, target: str, reg049: dict, *, verdict: Any, corpus_manifest: Any,
+              registry: Any, decision_sha256: Any, required_strata: Any) -> dict:
         if label == "adopted":
             _require(self._labels["candidate"] == target, "not-at-candidate")
         _require(verdict is not None, "verdict-missing")
@@ -305,22 +309,25 @@ class PointerJournal:
                  "invalid-verdict")
         _require(type(report) is dict and report.get("format") == REGRESSION_REPORT, "invalid-verdict")
         _require(report.get("class") == "regression", "no-regression-verdict")
-        _require(report.get("registrationSha256") == _digest(reg)
+        # SPEC-083 does not say whether the report names the whole registration's hash or
+        # its seal; both bind the same verified content, so either is accepted.
+        _require(report.get("registrationSha256") in (_digest(reg), reg["sealSha256"])
                  and report.get("executionAuthorization") is False, "invalid-verdict")
         _require(report.get("result") == "noninferior" and report.get("promotionEligible") is True,
                  "verdict-not-noninferior")
+        summary = report.get("regressionSummary")
+        _require(type(summary) is dict and _hash(report.get("summarySha256"))
+                 and report["summarySha256"] == _digest(summary)
+                 and _count(summary.get("hardStandingAfterConfirmation")), "invalid-verdict")
         baseline = self._labels["adopted"] or reg049["arms"]["A"]["candidateSha256"]  # OD-5 (a)
         _require(reg["candidateSha256"] == target and reg["baselineSha256"] == baseline,
                  "verdict-stale")
         corpus = _corpus_sha256(corpus_manifest)
         _require(reg["corpusManifestSha256"] == corpus, "corpus-stale")
-        summary = report.get("regressionSummary")
-        _require(type(summary) is dict and _hash(report.get("summarySha256"))
-                 and report["summarySha256"] == _digest(summary)
-                 and _count(summary.get("hardStandingAfterConfirmation")), "invalid-verdict")
-        _require(ack is not None, "acknowledgement-missing")
         _require(type(ack) is dict and set(ack) == ACK_KEYS and ack["format"] == REGRESSION_ACK
-                 and ack["executionAuthorization"] is False, "acknowledgement-missing")
+                 and ack["executionAuthorization"] is False and _id(ack["owner"])
+                 and type(ack["acknowledgedAt"]) is str and 0 < len(ack["acknowledgedAt"]) <= 64,
+                 "acknowledgement-missing")
         verdict_sha = _digest(report)
         _require(ack["verdictSha256"] == verdict_sha and ack["summarySha256"] == report["summarySha256"]
                  and ack["registrationSha256"] == report["registrationSha256"], "stale-acknowledgement")
@@ -333,15 +340,17 @@ class PointerJournal:
         _require(type(registry) is ProfileRegistry and registry.scope == self._scope, "scope-mismatch")
         _require(_hash(decision_sha256) and decision_sha256 in registry.decisions, "decision-missing")
         d = registry.decisions[decision_sha256]
-        _require(d["decision"] == "approved", "decision-not-approved")
+        withdrawn = any(e["event"] == "rolled-back" and e["subject"] == decision_sha256
+                        for e in registry.journal)  # T013 refuses to begin it again
+        _require(d["decision"] == "approved" and not withdrawn, "decision-not-approved")
         _require(d["profile"]["candidateSha256"] == target and d["profile"]["scope"] == self._scope,
                  "decision-mismatch")
         strata = _plain(required_strata, "invalid-gate")
-        _require(type(strata) is list and 0 < len(strata) <= MAX_EVIDENCE
-                 and all(map(_id, strata)) and strata == sorted(set(strata)), "invalid-gate")
+        _require(_strata_ok(strata), "invalid-gate")
         _require(all(d["regression"].get(s) == "noninferior" for s in strata), "stratum-not-covered")
         cited = {decision_sha256, d["registrationSha256"], d["evaluationSha256"],
-                 d["costReportSha256"], *d["evidenceSha256s"], verdict_sha, report["summarySha256"]}
+                 d["costReportSha256"], *d["evidenceSha256s"], verdict_sha, report["summarySha256"],
+                 reg["sealSha256"], _digest(reg), corpus}
         _require(not cited & registry.revoked, "revoked-evidence")
         return {**binding, "decisionSha256": decision_sha256, "requiredStrata": strata}
 
