@@ -1,0 +1,105 @@
+{
+  "candidateCommit": "c83f31ef7f03654a009d5245df756f34a09618b8",
+  "checks": [
+    {
+      "id": "pins",
+      "outcome": "not-run",
+      "reason": "dry run"
+    },
+    {
+      "id": "job-config",
+      "outcome": "not-run",
+      "reason": "dry run"
+    },
+    {
+      "id": "runtime",
+      "outcome": "not-run",
+      "reason": "dry run"
+    },
+    {
+      "id": "harbor",
+      "outcome": "not-run",
+      "reason": "dry run"
+    },
+    {
+      "id": "images",
+      "outcome": "not-run",
+      "reason": "dry run"
+    }
+  ],
+  "executionAuthorization": false,
+  "format": "braid-harbor-gate/v0.1",
+  "jobConfigSha256": "b1c8dac88286b359ec440445e16e77e96bfddae84a597d9ae849d3b4a12f63b7",
+  "limits": [
+    "Harbor's dependencies resolve from PyPI without hash pins; the installed set is recorded, not pinned.",
+    "Harbor 0.27.0 installs adapter CLIs at trial time from the network (claude-code: bootstrap.sh; codex, opencode, pi: npm) without checking an artifact digest; this gate checks the pins a job config carries, and the image or install route that enforces them is T008's.",
+    "A pass shows pins and runtime match on this machine at this time; it is not a network, credential or cost gate and authorizes no job."
+  ],
+  "outcome": null,
+  "ownerCommand": "python3 scripts/har_harbor_gates.py --run --python /opt/homebrew/bin/python3.13 --venv ~/braid-harbor/t003-venv",
+  "ownerPrecondition": "Docker Desktop running; network access to PyPI and the image registry; the --venv directory does not exist; run from the repository root at the merged commit.",
+  "pinProblems": [
+    "adapter claude-code version is not an exact version",
+    "adapter claude-code artifact digest is not pinned",
+    "adapter codex version is not an exact version",
+    "adapter codex artifact digest is not pinned",
+    "adapter opencode version is not an exact version",
+    "adapter opencode artifact digest is not pinned",
+    "adapter pi version is not an exact version",
+    "adapter pi artifact digest is not pinned",
+    "image 'UNPINNED' is not pinned by a sha256 digest"
+  ],
+  "pins": {
+    "adapters": [
+      {
+        "artifactDigest": "UNPINNED",
+        "installs": "https://downloads.claude.ai/claude-code-releases/bootstrap.sh",
+        "name": "claude-code",
+        "version": "UNPINNED"
+      },
+      {
+        "artifactDigest": "UNPINNED",
+        "installs": "npm @openai/codex",
+        "name": "codex",
+        "version": "UNPINNED"
+      },
+      {
+        "artifactDigest": "UNPINNED",
+        "installs": "npm opencode-ai",
+        "name": "opencode",
+        "version": "UNPINNED"
+      },
+      {
+        "artifactDigest": "UNPINNED",
+        "installs": "npm @earendil-works/pi-coding-agent",
+        "name": "pi",
+        "version": "UNPINNED"
+      }
+    ],
+    "harbor": {
+      "artifact": "harbor-0.27.0-py3-none-any.whl",
+      "distribution": "harbor",
+      "requiresPython": [
+        3,
+        12
+      ],
+      "sha256": "79c4eea06e02229e36d85a584b447c907f936b52c02368ded9d0a1bb27bd3a00",
+      "source": "https://pypi.org/pypi/harbor/0.27.0/json",
+      "version": "0.27.0"
+    },
+    "images": [
+      "UNPINNED"
+    ],
+    "runtime": {
+      "client": "29.9.3",
+      "name": "docker-desktop",
+      "platform": "Docker Desktop 4.100.1 (247138)",
+      "server": "29.9.3"
+    }
+  },
+  "pinsSha256": "92109b23fb475a40f2fc245322848ee633ae78a6e80d383b81dcc40678f37ae0",
+  "procedure": "procedure_003",
+  "requirement": "REQ-003 / SC-003",
+  "status": "planned",
+  "task": "T003"
+}
