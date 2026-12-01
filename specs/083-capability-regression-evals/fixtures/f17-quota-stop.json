@@ -3,6 +3,7 @@
     "causes": [
       "stop:quota-cap"
     ],
+    "promotionEligible": false,
     "result": "inconclusive"
   },
   "fixture": "f17-quota-stop",

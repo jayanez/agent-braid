@@ -37,6 +37,7 @@
       "seTask": "0.013465057943",
       "upper": "-0.002334062288"
     },
+    "promotionEligible": true,
     "result": "noninferior"
   },
   "fixture": "f24-near-threshold",

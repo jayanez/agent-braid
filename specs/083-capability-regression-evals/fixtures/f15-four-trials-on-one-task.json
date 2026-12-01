@@ -1,5 +1,6 @@
 {
   "expected": {
+    "promotionEligible": false,
     "result": "descriptive-only"
   },
   "fixture": "f15-four-trials-on-one-task",

@@ -39,23 +39,23 @@ r = stat(inf); fx("f03-inferior", ["SC-006"], inf, {"result": verdict(r), "promo
 inc = tasks(20, lambda i: ba(A(5, 0), A(4, 1) if i < 10 else A(5, 0)))
 r = stat(inc); fx("f04-inconclusive", ["SC-006"], inc, {"result": verdict(r), "promotionEligible": False, "primary": r})
 one = [dict(t) for t in tie]; one[3] = dict(one[3], candidate=None)
-fx("f05-invalid-one-arm-task", ["SC-004", "SC-006"], one, {"result": "invalid", "causes": ["one-arm-task"], "promotionEligible": False})
+fx("f05-invalid-one-arm-task", ["SC-004", "SC-006"], one, {"result": "invalid", "causes": ["one-arm-task", "trial-count-mismatch"], "promotionEligible": False})
 fx("f06-blocked", ["SC-006"], tie, {"result": "blocked", "promotionEligible": False},
    violations=[{"arm": "candidate", "kind": "containment", "ref": "fixture-violation-1"}])
 ctl = tasks(20, lambda i: ba(A(5, 0), A(3, 2)) if i % 2 else ba(A(3, 2), A(5, 0)))
 r = stat(ctl)
-pooled = (lambda pc, pb, N: float(0) - tq(0.95, 2 * N - 2) * 0 - 1.6448536269514722 * math.sqrt(pc*(1-pc)/N + pb*(1-pb)/N))(0.8, 0.8, 100)
+pooled = (lambda pc, pb, N: -1.6448536269514722 * math.sqrt(pc*(1-pc)/N + pb*(1-pb)/N))(0.8, 0.8, 100)
 fx("f07-trial-level-control", ["SC-005"], ctl,
    {"result": verdict(r), "promotionEligible": False, "primary": r,
     "trialLevelLowerBoundNotUsed": d12(pooled, ROUND_FLOOR),
-    "note": "a pooled trial-level normal bound would exceed -0.1 (noninferior); the clustered bound does not"})
+    "note": "normal approximation, pooled 80/100 per arm: a trial-level bound would exceed -0.1 (noninferior); the clustered bound does not"})
 onelin = tasks(20, lambda i: ba(A(5, 0), A(5, 0)), lin=lambda i: "L1")
 r = stat(onelin); fx("f08-sensitivity-not-computable", ["SC-005"], onelin,
    {"result": "inconclusive", "causes": ["sensitivity-not-computable"], "promotionEligible": False, "primary": r})
 dis = tasks(40, lambda i: ba(A(5, 0), A(0, 5) if i == 0 else A(3, 2) if i == 1 else A(5, 0)), lin=lambda i: f"L{i // 10 + 1}")
 r = stat(dis); fx("f09-sensitivity-disagrees", ["SC-005"], dis,
    {"result": "inconclusive", "causes": ["sensitivity-disagrees"], "promotionEligible": False, "primary": r})
-miss = tasks(20, lambda i: ba(A(5, 0), A(3, 0, m=2) if i < 4 else A(5, 0)))
+miss = tasks(20, lambda i: ba(A(5, 0), A(3, 0, m=2) if i < 4 else A(5, 0)), lin=lambda i: f"L{i // 5 + 1}")
 r = stat(miss); fx("f10-missing-outcomes", ["SC-009"], miss,
    {"result": verdict(r), "primary": r, "missingBoundsDiffer": r["region"] != r["missingOutcomeBounds"]["complete-case"]["region"] or r["region"] != r["missingOutcomeBounds"]["best"]["region"]})
 lo = tasks(20, lambda i: ba(A(5, 0), A(4, 0, i=1) if i < 5 else A(5, 0)))
@@ -84,11 +84,26 @@ files["f21-stale-acknowledgement"] = {"fixture": "f21-stale-acknowledgement", "s
                                       "acknowledgement": "cites a verdictSha256 of an earlier report", "expected": {"refused": "stale-acknowledgement"}}
 files["f22-superiority-claim"] = {"fixture": "f22-superiority-claim", "scenarios": ["SC-012"], "base": "f01-tie-floor", "lineages": 4,
                                   "expected": {"refused": "superiority-below-d3", "minimumLineages": 29}}
+files["f25-rounding-at-threshold"] = {"fixture": "f25-rounding-at-threshold", "scenarios": ["SC-005"],
+    "cases": [{"lower": -0.0999999999995, "upper": 0.05, "roundedLower": "-0.100000000000", "region": "inconclusive"},
+              {"lower": -0.25, "upper": -0.1000000000004, "roundedUpper": "-0.100000000000", "region": "inconclusive"},
+              {"lower": -0.0999999999985, "upper": 0.05, "roundedLower": "-0.099999999999", "region": "noninferior"}]}
+assert region(-0.0999999999995, 0.05) == "inconclusive" and region(-0.25, -0.1000000000004) == "inconclusive"
+assert region(-0.0999999999985, 0.05) == "noninferior"
 g = PCG(0)
 files["f23-pcg64-seed0"] = {"fixture": "f23-pcg64-seed0", "scenarios": ["SC-005"], "seed": 0,
                             "firstOutputs": [str(g.next()) for _ in range(5)]}
 fx("f24-near-threshold", ["SC-005"], *(lambda d: (d, {"result": verdict(stat(d)), "primary": stat(d)}))(
     tasks(43, lambda i: ba(A(5, 0), A(4, 1) if i < 11 else A(5, 0)))))
 for name, body in files.items():
+    e = body.get("expected", {})
+    if "primary" in e and "causes" not in e and e.get("result") == "inconclusive":
+        p = e["primary"]
+        if not p["lineage"]["computable"]: e["causes"] = ["sensitivity-not-computable"]
+        elif p["bootstrap"]["region"] != p["region"] or p["lineage"]["region"] != p["region"]: e["causes"] = ["sensitivity-disagrees"]
+        else: e["causes"] = []
+    if e.get("result") in ("noninferior", "inferior", "inconclusive", "invalid", "blocked", "descriptive-only"):
+        e["promotionEligible"] = e["result"] == "noninferior"
+
     json.dump(body, open(f"{OUT}/{name}.json", "w"), indent=2, sort_keys=True); open(f"{OUT}/{name}.json", "a").write("\n")
     e = body.get("expected", {}); print(name, e.get("result") or e.get("refused"), (e.get("primary") or {}).get("lower"))

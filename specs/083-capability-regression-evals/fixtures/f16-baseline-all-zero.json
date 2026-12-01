@@ -1,6 +1,7 @@
 {
   "expected": {
     "informativeTasks": 0,
+    "promotionEligible": false,
     "result": "descriptive-only"
   },
   "fixture": "f16-baseline-all-zero",

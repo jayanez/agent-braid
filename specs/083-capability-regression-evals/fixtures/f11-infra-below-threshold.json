@@ -47,6 +47,7 @@
       "seTask": "0.000000000000",
       "upper": "0.069554473318"
     },
+    "promotionEligible": true,
     "result": "noninferior"
   },
   "fixture": "f11-infra-below-threshold",

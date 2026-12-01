@@ -1,6 +1,7 @@
 {
   "expected": {
-    "note": "a pooled trial-level normal bound would exceed -0.1 (noninferior); the clustered bound does not",
+    "causes": [],
+    "note": "normal approximation, pooled 80/100 per arm: a trial-level bound would exceed -0.1 (noninferior); the clustered bound does not",
     "primary": {
       "T": 20,
       "bootstrap": {

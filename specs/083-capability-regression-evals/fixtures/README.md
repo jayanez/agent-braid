@@ -36,6 +36,7 @@ upper bounds up (contract §4.7). Tests compare within 10⁻⁶ and compare regi
 | f22-superiority-claim | SC-012 | refused `superiority-below-d3` at 4 lineages |
 | f23-pcg64-seed0 | SC-005 | first five `pcg64-v0.1` outputs for seed 0 |
 | f24-near-threshold | SC-005 | primary lower bound −0.099991519107, just above −δ |
+| f25-rounding-at-threshold | SC-005 | region checks on bounds within 10⁻¹² of −δ: outward rounding decides |
 
 Method: the expected values come from a reference calculator written for this task
 from the contract, independent of the module

@@ -1,5 +1,6 @@
 {
   "expected": {
+    "causes": [],
     "missingBoundsDiffer": true,
     "primary": {
       "T": 20,
@@ -13,9 +14,9 @@
         "computable": true,
         "delta": "-0.080000000000",
         "lineages": 4,
-        "lower": "-0.080000000000",
-        "region": "noninferior",
-        "upper": "-0.080000000000"
+        "lower": "-0.268269074785",
+        "region": "inconclusive",
+        "upper": "0.108269074785"
       },
       "lower": "-0.154595821814",
       "missingOutcomeBounds": {
@@ -38,6 +39,7 @@
       "seTask": "0.036706517419",
       "upper": "-0.005404178186"
     },
+    "promotionEligible": false,
     "result": "inconclusive"
   },
   "fixture": "f10-missing-outcomes",
@@ -77,7 +79,7 @@
         "missing": 2,
         "pass": 3
       },
-      "lineage": "L2",
+      "lineage": "L1",
       "taskRef": {
         "taskId": "t01"
       },
@@ -96,7 +98,7 @@
         "missing": 2,
         "pass": 3
       },
-      "lineage": "L3",
+      "lineage": "L1",
       "taskRef": {
         "taskId": "t02"
       },
@@ -115,7 +117,7 @@
         "missing": 2,
         "pass": 3
       },
-      "lineage": "L4",
+      "lineage": "L1",
       "taskRef": {
         "taskId": "t03"
       },
@@ -172,7 +174,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L3",
+      "lineage": "L2",
       "taskRef": {
         "taskId": "t06"
       },
@@ -191,7 +193,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L4",
+      "lineage": "L2",
       "taskRef": {
         "taskId": "t07"
       },
@@ -210,7 +212,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L1",
+      "lineage": "L2",
       "taskRef": {
         "taskId": "t08"
       },
@@ -267,7 +269,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L4",
+      "lineage": "L3",
       "taskRef": {
         "taskId": "t11"
       },
@@ -286,7 +288,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L1",
+      "lineage": "L3",
       "taskRef": {
         "taskId": "t12"
       },
@@ -305,7 +307,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L2",
+      "lineage": "L3",
       "taskRef": {
         "taskId": "t13"
       },
@@ -362,7 +364,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L1",
+      "lineage": "L4",
       "taskRef": {
         "taskId": "t16"
       },
@@ -381,7 +383,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L2",
+      "lineage": "L4",
       "taskRef": {
         "taskId": "t17"
       },
@@ -400,7 +402,7 @@
         "missing": 0,
         "pass": 5
       },
-      "lineage": "L3",
+      "lineage": "L4",
       "taskRef": {
         "taskId": "t18"
       },

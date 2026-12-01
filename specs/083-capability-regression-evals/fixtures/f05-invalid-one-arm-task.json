@@ -1,7 +1,8 @@
 {
   "expected": {
     "causes": [
-      "one-arm-task"
+      "one-arm-task",
+      "trial-count-mismatch"
     ],
     "promotionEligible": false,
     "result": "invalid"

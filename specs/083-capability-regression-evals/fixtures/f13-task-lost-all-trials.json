@@ -13,6 +13,7 @@
         100
       ]
     },
+    "promotionEligible": false,
     "result": "invalid"
   },
   "fixture": "f13-task-lost-all-trials",

@@ -1,6 +1,7 @@
 {
   "expected": {
     "informativeTasks": 19,
+    "promotionEligible": false,
     "result": "descriptive-only"
   },
   "fixture": "f14-19-informative",
