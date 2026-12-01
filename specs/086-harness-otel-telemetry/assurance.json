@@ -304,11 +304,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t011-noninterference.json",
           "test_file": "specs/086-harness-otel-telemetry/validation-plan.md",
           "test_name": "procedure_010",
-          "then": "their outputs and exit codes equal the emission-off run, and each loss is counted.",
+          "then": "their outputs and exit codes equal the emission-off run, each loss is counted, and the measured overhead stays within the REQ-009 limits.",
           "when": "harness commands run"
         }
       ],
-      "text": "Noninterference. A fault while writing spans never changes harness records, output or exit codes. Overhead is measured and losses are counted."
+      "text": "Noninterference. A fault while writing spans never changes harness records, output or exit codes. Overhead is measured and losses are counted. Overhead limits: `agent-braid trace derive` takes at most 1 ms per record, and span files add at most 5 ms to any other harness command, both as median in-process wall time over the T011 procedure (owner decision 2026-12-01, see `evidence/owner-decisions-20261201-req009.md`)."
     },
     {
       "id": "REQ-010",
@@ -346,7 +346,7 @@
       "id": "REQ-012",
       "scenarios": [
         {
-          "given": "the harness trace commands and the converter",
+          "given": "the top-level `agent-braid trace` commands and the converter",
           "id": "SC-013",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t010.json",

@@ -24,7 +24,7 @@ the T010 tests. Decided by [ADR 0047](../../../docs/adr/0047-harness-otel-genai-
 |---|---|---|
 | Journal (SPEC-048) | `agent_braid/harness_journal.py`, format `braid-harness-journal/v0.1` | `attemptId`, `kind` (`start`, `checkpoint`, `terminal`, `reconciled`), `at` (integer Unix seconds), `manifestSha256`, `state`, `outcome` (reconciled only), sha256 of the `start` record bytes |
 | Observation (SPEC-048) | `agent_braid/harness_observation.py`, format `braid-harness-observation/v0.1` | `attemptId`, `events[].kind`, `terminal`, `loss` |
-| Evaluation (SPEC-049) | `agent_braid/harness_evaluation.py` | registration `profileSha256`, `arms.<arm>.candidateSha256`; report `registrationSha256`, `cells[].attemptId`, `cells[].arm`, `cells[].outcome` |
+| Evaluation (SPEC-049) | `agent_braid/harness_evaluation.py` | registration `profileSha256`, `arms.<arm>.candidateSha256`; report `registrationSha256`, `rows[].attemptId`, `rows[].arm`, `rows[].outcome` |
 | Trial record (SPEC-082) | `schemas/0.3.0-experimental/harness-trial-record.schema.json`, `agent_braid/harness_trials.py` | `trialId`, attempt `attempt` number, `outcome`, `infraSubclass`, `startedAt`, `elapsedSeconds`, sha256 of the trial record bytes |
 
 No other field is read. Free-text, path, argument, message and artifact fields are
@@ -38,10 +38,10 @@ attempt are never merged: they come from different producers (SPEC-084 and the
 SPEC-048 laboratory) and each yields its own span. The workflow span's source is the
 evaluation report (`registrationSha256`).
 
-**Binding.** A journal attempt is bound when exactly one `cells[]` entry of a supplied
+**Binding.** A journal attempt is bound when exactly one `rows[]` entry of a supplied
 evaluation report has `attemptId` equal to its `attemptId`; then `gen_ai.agent.id`
 comes from the report's registration `profileSha256` and `gen_ai.agent.version` from
-`arms[cells[].arm].candidateSha256`. Zero matches: unbound (gaps `agent.id`,
+`arms[rows[].arm].candidateSha256`. Zero matches: unbound (gaps `agent.id`,
 `agent.version`). More than one match: the conversion refuses with
 `binding_ambiguous`. SPEC-082 trial records carry no registration or candidate field,
 so trial attempts are always unbound in v0.1.
@@ -203,7 +203,7 @@ time.
 "Join by UTC day and operation" is only a side-by-side of separately aggregated
 series: agent spans per UTC day beside SPEC-047 harness calls per UTC day. No v0.1 span
 has a SPEC-047 operation, so every harness operation is reported as unmatched; no cell
-is attributed to a span and no span to a cell. The `harness trace` group itself records
+is attributed to a span and no span to a cell. The top-level `agent-braid trace` group itself records
 no SPEC-047 operation (plan, Dispatch).
 
 ## 9. Conversion report
