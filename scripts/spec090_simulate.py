@@ -2038,6 +2038,10 @@ def pilot_sizing(pilot: dict, params: dict) -> dict:
     """Confirmation and elimination slice sizes from the pilot (REQ-009) under the OD-11 option, per OD-4 cap."""
     margin = params['margin']
     target = margin + params['target_gap']
+    if target > pilot['discordanceUpper']:
+        raise stats.SizingError('target-exceeds-discordance-bound',
+                                f'target advantage {target} exceeds the pilot discordance upper bound '
+                                f'{pilot["discordanceUpper"]} (REQ-009)')
     common = dict(rule=OD11_OPTION['rule'], test=OD11_OPTION['test'], gamma=OD11_OPTION['gamma'],
                   challengers=params['challengers'], power=params['power'], margin=margin, target=target,
                   discordance_upper=pilot['discordanceUpper'], family_alpha=params['family_alpha'],
@@ -2079,6 +2083,9 @@ def pilot_sizing(pilot: dict, params: dict) -> dict:
 def _all(args: argparse.Namespace) -> dict:
     pilot = load_pilot(args.pilot)
     parser = build_parser()
+    selection = MODES['selection']
+    tokens, _ = _params_tokens(parser, ROOT / selection.default_params)
+    pilot_sizing(pilot, vars(parser.parse_args(tokens + ['--selection'])))   # refuse before any simulation runs
     rhos = [pilot['rho'], *pilot['rhoInterval']]
     out = {'pilot': pilot,
            'rhoMapping': 'the pilot ICC(1) of per-prompt valid outcomes (shipped arm) is used as the marginal rho; '

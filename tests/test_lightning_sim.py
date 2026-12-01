@@ -1818,6 +1818,16 @@ class PilotRerunTests(unittest.TestCase):
         self.assertIn('refused', err.getvalue())
         self.assertFalse(path.with_name('out.json').exists())
 
+    def test_a_target_above_the_discordance_bound_is_refused_before_any_simulation(self):
+        path = self._pilot(lambda r: r['estimates']['sizingInput'].update(discordance=0.05, discordance_upper=0.1))
+        modes = {k: (sim.Mode(m.help, m.required, lambda a: self.fail('ran a simulation'), m.default_params)
+                     if k in sim.PILOT_MODES else m) for k, m in sim.MODES.items()}
+        with mock.patch.object(sim, 'MODES', modes), redirect_stderr(io.StringIO()) as err, \
+                self.assertRaises(SystemExit):
+            sim.main(['--all', '--pilot', str(path), '--out', str(path.with_name('out.json'))])
+        self.assertIn('exceeds the pilot discordance upper bound', err.getvalue())
+        self.assertFalse(path.with_name('out.json').exists())
+
     def test_pilot_is_refused_outside_all(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             sim.main(['--check', '--seed', '1', '--replicates', '2', '--prompts', '10', '--classes', '2',
