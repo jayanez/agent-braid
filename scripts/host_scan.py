@@ -5,7 +5,7 @@ The scan walks every ``*.py`` file under ``agent_braid/`` and ``scripts/`` and r
 set and dictionary (by its keys) whose direct elements hold two or more host identifiers (``codex``,
 ``claude``, ``claude-code``, ``opencode``) as string constants. Each collection is classified against
 the plan of SPEC-087 (``specs/087-host-registry/plan.md``): a numbered plan site, matched on its path,
-kind, host values and every other element, or one of the ten exception files with its recorded reason.
+kind, host values and every other element, or one of the exception files with its recorded reason.
 A collection that is neither is unclassified and fails the scan, so a site that gains any element,
 including a new host name, stops matching. T002 records the baseline with it; T007 reuses it.
 

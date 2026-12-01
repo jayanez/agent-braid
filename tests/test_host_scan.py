@@ -2,7 +2,7 @@
 """SPEC-087 T002: the host scan finds literal host collections and classifies them against the plan.
 
 Structural checks of ``scripts/host_scan.py``; they do not run a host. The tree test pins the plan's
-count (34 site and 29 exception collections) and fails on any unclassified collection. Each mutation
+count (34 site collections; 34 exception collections: the plan's 29 and the SPEC-080 driver's 5) and fails on any unclassified collection. Each mutation
 control changes one input and expects the scan, the derivation or the comparison to report it.
 """
 import contextlib
