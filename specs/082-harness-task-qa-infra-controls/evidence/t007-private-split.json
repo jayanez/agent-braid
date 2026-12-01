@@ -1,0 +1,56 @@
+{
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T007",
+  "date": "2026-12-01",
+  "status": "recorded",
+  "executionAuthorization": false,
+  "store": {
+    "location": "owner's private store (outside the repository, OD-3)",
+    "permissions": "directory owner-only (0700); every file owner-only (0600)",
+    "salt": "batch-1 salt kept only in the private store; not included here; the owner was told to back it up outside the machine",
+    "saltBytes": 64
+  },
+  "source": {
+    "command": "python3 scripts/har_corpus_partition.py --dry-run --seed 20261201 --assigned-at 2026-12-01T12:00:00Z --tolerance 10",
+    "assignmentSha256Verified": "0da33eb11e7aa667653f3aeeab7994ea10156280c897ced9efe9638459248180",
+    "bridgeEdgesSha256Verified": "7e1fc06a2fb9ade10fa7695a85ec592e99327ff19c239848f2564cbef96e4c55",
+    "inventorySha256": "fdb6f748b060163111ca173d187cfd3a52d6c31145d7c765f5688030a3b761f2"
+  },
+  "counts": {
+    "privateHoldoutTasks": 7,
+    "privateHoldoutLineages": 5,
+    "tasksByStratum": {"continuity": 0, "coordination": 0, "repair": 7},
+    "bridgeEdgesNotMerged": 23,
+    "storedFiles": 4
+  },
+  "commitments": {
+    "method": "REQ-005 salted commitment: SHA-256 over the batch-1 salt followed by the bytes",
+    "privateTaskRecords": [
+      "26acdf0169aafae82983c9005a71795f05806e4bf1547dc756d411826cbbca23",
+      "64d37e27db46855a71135b1efefa2c5f25b0e97377259d4dfd8bbb126e502046",
+      "70c3a717f0c7435789243a72e0414ca97d8a3325a7e69653af688a43d0817955",
+      "919a91f4fae69568cfac8d1dd52b921e410bfeaaa053e2d73c38337027dcb0bc",
+      "be66cdb756e8bc61fed4b8bbd3ae534b46057e82fe44a5ac541bde372c2d47fc",
+      "c02353c6a752df2e852c6df94e6aacecdcb8d6d033101a56f526f34811a17253",
+      "d4ea6e6b16919453f8aa836c3f939d45881f3a31ea4b60d899c0dd99066ec641"
+    ],
+    "privateTaskRecordsInput": "canonical inventory entry of each private-holdout task, as the partition script serializes it",
+    "storedFiles": {
+      "private-holdout-ids": "071b8656ab63b23f118079bcdaa04059ad775370909bc6491d17a4fb9a6be182",
+      "private-holdout-inventory-entries": "704cb0e98cd97e6a587ea3bb8793b4a918f1dae4af492baa83da090ffa67547d",
+      "bridge-edges-not-merged": "04120eeeb7791a736c878c2456cee15c5f8cad53d8d793bc0b4ca9cd515e0f6d",
+      "use-count-ledger": "32842536d5cfed09c1d6ac4b8b21ed81fc1f8617af8c8ab438f6707747ce7b5c"
+    },
+    "noteOnManifest": "corpus/manifest.json (frozen at T006) carries commitments made with a throwaway salt that was not kept; they show only that the candidate validated. The commitments above use the kept batch-1 salt and supersede them when the manifest's private section is next written"
+  },
+  "useCountLedger": {"initialUseCount": 0, "uses": [], "startedAt": "2026-12-01"},
+  "limits": [
+    "First batch: private in content only, not in identity; the public inventory lets the private tasks be deduced by elimination (owner-decisions-20261201.md item 2)",
+    "SPEC-083 reports descriptive results only with this corpus (owner-decisions-20261201b.md item 2)"
+  ],
+  "ownerRecords": [
+    "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261201b.md",
+    "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261201.md",
+    "specs/082-harness-task-qa-infra-controls/evidence/t006-partition.json"
+  ]
+}
