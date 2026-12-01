@@ -273,9 +273,9 @@ Report fields: `format`, `class` (`regression` or `capability`),
 `descriptive-only`), `causes`, `promotionEligible`, `analysisSet` (T, informative and
 non-informative task lists), `primary`, `sensitivity`, `missingOutcomeBounds`,
 `missingBoundsDiffer`, `infrastructure` (per-arm counts, rates and lost tasks),
-`passAtK`, `passHatK`, `regressionSummary`, `summarySha256`, `claimText`,
+`passK` (per arm and registered k: per-task and mean `passAtK` and `passHatK`), `regressionSummary`, `summarySha256`, `claimText`,
 `executionAuthorization: false`. `verdictSha256 = hash(report)`. A capability report
-carries `class: capability`, `passAtK`, `passHatK` and the counts only.
+carries `class: capability`, `passK` and the counts only.
 
 ## 8. Acknowledgement (REQ-006)
 

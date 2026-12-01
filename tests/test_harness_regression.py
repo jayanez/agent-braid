@@ -35,8 +35,8 @@ def fixture(name):
 class Builder:
     """Expands per-task counts into SPEC-082 trial records with globally fresh run ids."""
 
-    def __init__(self):
-        self.n = 0
+    def __init__(self, start=0):
+        self.n = start
 
     def attempt(self, outcome):
         self.n += 1
@@ -65,7 +65,7 @@ def registration(tasks, **overrides):
         "sensitivity": {"bootstrap": {"resamples": 10000, "generator": "pcg64-v0.1", "seed": 0},
                         "lineage": "lineage-mean-t-v0.1"},
         "pinnedProfileSha256": reg.digest(S.config()), "stoppingRules": ["d6-condition", "quota-cap", "infrastructure-threshold"],
-        "reportedK": [1, 2, 3], "powerAssumption": {"taskDifferenceSd": "0.3", "margin": "0.10", "alpha": "0.05", "tasks": 20},
+        "reportedK": [1, 2, 3], "powerAssumption": {"taskDifferenceSd": "0.3", "margin": "0.10", "alpha": "0.05", "tasks": len(tasks)},
         "sealedAt": "2026-11-29T00:00:00Z", "taskListSha256": "", "sealSha256": ""}
     body.update(overrides)
     return reg.seal(body)
@@ -85,7 +85,7 @@ def ledger(*seals, leak=False):
 def run(m, name, **kw):
     """Analyze one fixture with module ``m``; keyword overrides tweak the call."""
     fx = fixture(name)
-    tasks = fx["tasks"]
+    tasks = kw.pop("tasks", fx["tasks"])
     b = Builder()
     base, cand = [], []
     for t in tasks:
@@ -108,11 +108,6 @@ def run(m, name, **kw):
 
 def close(a, b):
     return abs(float(a) - float(b)) <= TOL
-
-
-def same_block(got, want):
-    return all(close(got[k], want[k]) if k not in ("region", "computable", "lineages", "T") else got[k] == want[k]
-               for k in want if k in got) and set(want) - {"bootstrap", "lineage", "missingOutcomeBounds"} <= set(got) | {"bootstrap", "lineage"}
 
 
 # --- Cases: (name, check(module) -> problem or None) --------------------------------
@@ -144,6 +139,8 @@ def check_verdict_fixture(name):
             if lin["computable"] != want["computable"] or (want["computable"] and (
                     lin["region"] != want["region"] or not close(lin["lower"], want["lower"]))):
                 return "lineage"
+            if set(p["missingOutcomeBounds"]) != {"complete-case", "best"} or set(report["missingOutcomeBounds"]) != {"complete-case", "best"}:
+                return "missing bound keys"
             for analysis, w in p["missingOutcomeBounds"].items():
                 g = report["missingOutcomeBounds"][analysis]
                 if g["region"] != w["region"] or not close(g["lower"], w["lower"]) or not close(g["delta"], w["delta"]):
@@ -156,8 +153,10 @@ def check_verdict_fixture(name):
                     return f"infrastructure {arm}"
         if "informativeTasks" in e and report["analysisSet"]["T"] != e["informativeTasks"]:
             return "informative count"
-        if e["result"] == "descriptive-only" and "regressionSummary" in report:
-            return "summary on descriptive-only"
+        if e["result"] == "descriptive-only" and ("regressionSummary" in report or report["passK"] is None):
+            return "summary or missing pass@k on descriptive-only"
+        if (report["claimText"] is None) == (e["result"] == "noninferior"):
+            return "claim text presence"
         return None
     return check
 
@@ -186,7 +185,7 @@ def check_confirmation_never_changes_verdict(m):
     # Same counts, different confirmation outcomes: the verdict and bounds must not move.
     flipped = copy.deepcopy(fx["confirmationTrials"])
     flipped["t01"]["candidate"] = {"pass": 0, "fail": 10, "missing": 0, "infra": 0}
-    b = Builder()
+    b = Builder(start=900000)
     conf = {k: {arm: b.trials(k, v[arm], f"x-{arm[0]}") for arm in v} for k, v in flipped.items()}
     c = run(m, "f02-noninferior-with-regressions", confirmation=conf)[0]
     if (a["result"], a["primary"]) != (c["result"], c["primary"]):
@@ -207,13 +206,14 @@ def check_over_cap(m):
             counts[arm][t["taskRef"]["taskId"]] = {"missing": 0, "infra": 0, **t[arm]}
     conf = {f"t{i:02d}": {"baseline": b.trials(f"t{i:02d}", {"pass": 10, "fail": 0}, "cb"),
                           "candidate": b.trials(f"t{i:02d}", {"pass": 10, "fail": 0}, "cc")} for i in range(5)}
-    s = m.regression_summary(counts, [t["taskRef"]["taskId"] for t in tasks], conf, RULE)
+    kw = dict(profile=reg.digest(S.config()), used_run_ids=[])
+    s = m.regression_summary(counts, [t["taskRef"]["taskId"] for t in tasks], conf, RULE, **kw)
     if (s["overCap"], s["unconfirmedCount"], s["softStandingAfterConfirmation"], s["hardStandingAfterConfirmation"]) != (True, 2, 2, 0):
         return f"over cap {s}"
     if [t["confirmation"] for t in s["tasks"]] != ["not-confirmed"] * 5 + ["unconfirmed"] * 2:
         return "statuses"
     try:
-        m.regression_summary(counts, [t["taskRef"]["taskId"] for t in tasks], {}, RULE)
+        m.regression_summary(counts, [t["taskRef"]["taskId"] for t in tasks], {}, RULE, **kw)
         return "missing confirmation accepted"
     except reg.RegressionError as error:
         return None if error.code == "confirmation-missing" else error.code
@@ -278,7 +278,7 @@ def registration_cases():
             reg.seal({**tie_reg(), "tasks": [{**tie_reg()["tasks"][0], "taskRef": {"name": "t00"}}]}), members()))),
         ("edited after seal", refuses("changed-after-seal", lambda m: m.validate_registration({**tie_reg(), "registrationId": "reg-2"}, members()))),
         ("task list edited", refuses("changed-after-seal", lambda m: m.validate_registration(
-            {**tie_reg(), "tasks": tie_reg()["tasks"][:19]}, members()))),
+            {**tie_reg(), "tasks": [{**tie_reg()["tasks"][0], "lineage": "L9"}] + tie_reg()["tasks"][1:]}, members()))),
         ("late seal", refuses("sealed-after-start", lambda m: run(m, "f01-tie-floor", reg={"sealedAt": "2026-12-01T00:00:00Z"}))),
         ("sound registration", lambda m: m.validate_registration(tie_reg(), members())),
     ]
@@ -295,10 +295,12 @@ def ledger_cases():
     bad_kind = ledger("1" * 64)
     bad_kind[0]["registrationSha256"] = None
     return [
-        ("sixth use", refuses("ledger-exhausted", lambda m: m.check_can_seal(five, SPLIT))),
+        ("sixth use", refuses(fixture("f20-ledger-sixth-use")["expected"]["refused"], lambda m: m.check_can_seal(
+            ledger(*[f"{i:064x}" for i in range(fixture("f20-ledger-sixth-use")["priorUses"])]), SPLIT))),
         ("fifth use allowed", lambda m: m.check_can_seal(five[:4], SPLIT)),
         ("other split ignored", lambda m: m.check_can_seal(five, "f" * 64)),
-        ("after leak", refuses("ledger-leak", lambda m: m.check_can_seal(ledger("1" * 64, leak=True), SPLIT))),
+        ("after leak", refuses(fixture("f20-ledger-sixth-use")["afterLeak"]["refused"], lambda m: m.check_can_seal(
+            ledger(*["1" * 64] * fixture("f20-ledger-sixth-use")["afterLeak"]["priorUses"], leak=True), SPLIT))),
         ("broken chain", refuses("ledger-chain", lambda m: m.check_can_seal(broken, SPLIT))),
         ("sequence gap", refuses("ledger-chain", lambda m: m.check_can_seal(gap, SPLIT))),
         ("use without registration", refuses("ledger-chain", lambda m: m.check_can_seal(bad_kind, SPLIT))),
@@ -435,23 +437,38 @@ def reader_cases():
         report = run(m, "f02-noninferior-with-regressions")[0]
         m.check_acknowledgement(report, ack_for(m, report, format="x"))
 
+    def superiority_below(m):
+        f = fixture("f22-superiority-claim")
+        report = run(m, f["base"])[0]
+        if report["analysisSet"]["lineages"] != f["lineages"]:
+            return "lineage count"
+        try:
+            m.check_superiority_claim(report)
+        except reg.RegressionError as error:
+            return None if (error.code, error.claimText) == (f["expected"]["refused"], report["claimText"]) else error.code
+        return "accepted"
+
     def claim(m):
-        report = run(m, "f01-tie-floor")[0]
-        text = report["claimText"]
-        if not text or not text.startswith("No worse than the baseline by more than δ = 0.10 on corpus " + "d" * 64):
+        report, r = run(m, "f01-tie-floor")[:2]
+        if report["claimText"] != (f"No worse than the baseline by more than δ = 0.10 on corpus {r['corpusManifestSha256']}, "
+                                   f"split {SPLIT} and profile {r['pinnedProfileSha256']}."):
             return "claim text"
         if run(m, "f04-inconclusive")[0]["claimText"] is not None:
             return "claim on inconclusive"
         return None
     return [
         ("acknowledgement accepted", good_ack),
-        ("stale verdict hash", refuses("stale-acknowledgement", stale)),
+        ("stale verdict hash", refuses(fixture("f21-stale-acknowledgement")["expected"]["refused"], stale)),
         ("stale summary hash", refuses("stale-acknowledgement", stale_summary)),
         ("typed count differs", refuses("hard-count-mismatch", wrong_count)),
         ("ack on inconclusive", refuses("not-noninferior", not_noninferior)),
         ("ack format", refuses("acknowledgement", bad_format)),
-        ("superiority below D3", refuses("superiority-below-d3", lambda m: m.check_superiority_claim(run(m, "f01-tie-floor")[0], 4))),
-        ("superiority never granted", refuses("superiority-not-granted", lambda m: m.check_superiority_claim({}, 29))),
+        ("superiority below D3", superiority_below),
+        ("superiority at D3 still refused", refuses("superiority-not-granted", lambda m: m.check_superiority_claim(
+            {"analysisSet": {"lineages": fixture("f22-superiority-claim")["expected"]["minimumLineages"]}}))),
+        ("superiority one below D3", refuses("superiority-below-d3", lambda m: m.check_superiority_claim(
+            {"analysisSet": {"lineages": fixture("f22-superiority-claim")["expected"]["minimumLineages"] - 1}}))),
+        ("D3 constant", lambda m: None if m.D3_LINEAGES == fixture("f22-superiority-claim")["expected"]["minimumLineages"] else "d3"),
         ("claim text", claim),
         ("no verdict promotion", refuses("no regression verdict", lambda m: m.check_promotion_evidence(run(m, "f14-19-informative")[0]))),
         ("eligible noninferior", lambda m: m.check_promotion_evidence(run(m, "f01-tie-floor")[0])),
@@ -461,15 +478,59 @@ def reader_cases():
 def stop_cases():
     return [
         ("quota stop", check_verdict_fixture("f17-quota-stop")),
-        ("interim refused", refuses("interim-analysis", lambda m: run(m, "f18-interim-refusal"))),
+        ("interim refused", refuses(fixture("f18-interim-refusal")["expected"]["refused"], lambda m: run(m, "f18-interim-refusal"))),
         ("unregistered stop", refuses("unregistered-stop", lambda m: run(m, "f17-quota-stop", reg={"stoppingRules": ["d6-condition"]}))),
         ("blocked beats invalid", lambda m: None if run(m, "f05-invalid-one-arm-task", violations=[
             {"arm": "candidate", "kind": "authority", "ref": "x"}])[0]["result"] == "blocked" else "precedence"),
         ("bad violation", refuses("violation", lambda m: run(m, "f01-tie-floor", violations=[{"arm": "x", "kind": "authority"}]))),
         ("invalid beats descriptive", lambda m: None if run(m, "f14-19-informative", ledger=[])[0]["result"] == "invalid" else "precedence"),
+        ("late fractional seal", refuses("sealed-after-start", lambda m: run(m, "f01-tie-floor", reg={"sealedAt": "2026-11-30T10:00:00.500000Z"}))),
+        ("bad seal timestamp", refuses("timestamp", lambda m: m.validate_registration(resealed("sealedAt", "yesterday"), members()))),
+        ("naive seal timestamp", refuses("timestamp", lambda m: m.validate_registration(resealed("sealedAt", "2026-11-29T00:00:00"), members()))),
+        ("power assumption", refuses("power-assumption", lambda m: m.validate_registration(
+            resealed("powerAssumption", {"taskDifferenceSd": "0.3", "margin": "0.10", "alpha": "0.05", "tasks": 19}), members()))),
+        ("infra exactly at limits is valid", infra_boundary),
+        ("blocked without confirmation", blocked_unconfirmed),
+        ("reused confirmation run id", refuses("confirmation-trials", reused_confirmation)),
+        ("complete-case lists exclusions", complete_case_excluded),
         ("invalid trial record", refuses("schema-required", lambda m: m.analyze(tie_reg(), [{"format": "x"}], [], split_members=members(),
                                                                          ledger=[], all_trials_ended=True))),
     ]
+
+
+def infra_boundary(m):
+    tasks = copy.deepcopy(fixture("f01-tie-floor")["tasks"])
+    for i, t in enumerate(tasks):
+        t["candidate"] = {"pass": 3, "fail": 0, "infra": 2} if i < 5 else {"pass": 5, "fail": 0}
+        t["baseline"] = {"pass": 4, "fail": 0, "infra": 1} if i < 5 else {"pass": 5, "fail": 0}
+    report = run(m, "f01-tie-floor", tasks=tasks)[0]
+    return None if report["result"] != "invalid" and report["infrastructure"]["candidate"] == {"infraTrials": 10, "registered": 100} else f"{report['result']} {report['causes']}"
+
+
+def blocked_unconfirmed(m):
+    report = run(m, "f03-inferior", violations=[{"arm": "candidate", "kind": "declared-effect", "ref": "x"}], confirmation={})[0]
+    s = report["regressionSummary"]
+    ok = (report["result"], report["causes"]) == ("blocked", ["violation:declared-effect"]) and \
+        {t["confirmation"] for t in s["tasks"]} == {"not-run", "unconfirmed"} and s["softStandingAfterConfirmation"] == 20
+    return None if ok else f"{report['result']} {s['softStandingAfterConfirmation']}"
+
+
+def reused_confirmation(m):
+    report, r, base, cand = run(m, "f02-noninferior-with-regressions")
+    b = Builder(start=900000)
+    conf = {k: {arm: b.trials(k, v[arm], f"y-{arm[0]}") for arm in v}
+            for k, v in fixture("f02-noninferior-with-regressions")["confirmationTrials"].items()}
+    conf["t00"]["candidate"][0]["attempts"][0]["runId"] = base[0]["attempts"][0]["runId"]
+    m.analyze(r, base, cand, split_members={f"t{i:02d}" for i in range(40)}, ledger=ledger(r["sealSha256"]),
+              all_trials_ended=True, confirmation=conf)
+
+
+def complete_case_excluded(m):
+    tasks = copy.deepcopy(fixture("f01-tie-floor")["tasks"])
+    tasks[0]["candidate"] = {"pass": 0, "fail": 0, "missing": 5}
+    report = run(m, "f01-tie-floor", tasks=tasks)[0]
+    cc = report["missingOutcomeBounds"]["complete-case"]
+    return None if cc["excluded"] == ["t00"] and cc["computable"] and report["missingOutcomeBounds"]["best"]["excluded"] == [] else str(cc)
 
 
 def arithmetic_cases():
@@ -551,7 +612,7 @@ class MutationControlTests(unittest.TestCase):
         self.assertEqual(sites, PINNED_SITES)
 
 
-PINNED_SITES = 83  # a new or removed guard must change this on purpose
+PINNED_SITES = 85  # a new or removed guard must change this on purpose
 
 
 if __name__ == "__main__":

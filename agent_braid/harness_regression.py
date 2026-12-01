@@ -14,11 +14,13 @@ grants anything or moves a promotion label (``executionAuthorization`` is false)
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from fractions import Fraction
 from hashlib import sha256
 import json
 import math
+from typing import NoReturn
 
 from .harness_task_corpus import CorpusError
 from .harness_trials import PINNED_RULE_SHA256, validate_trial
@@ -53,6 +55,7 @@ FIELDS = frozenset(FIXED) | {
     "sealedAt", "sealSha256"}
 INFRA_RATE, INFRA_DIFFERENCE = Fraction(1, 10), Fraction(1, 20)  # OD-4
 RESAMPLES = 10000
+BOOT_LOWER_RANK, BOOT_UPPER_RANK = 500, 9500  # 1-based: ceil(alpha B), ceil((1 - alpha) B)
 
 
 class RegressionError(ValueError):
@@ -125,15 +128,31 @@ def validate_registration(reg: Mapping, split_members: Iterable[str]) -> None:
     smallest = min(t["trialsPerArm"] for t in tasks)
     _require(isinstance(ks, list) and ks and all(type(k) is int and 1 <= k <= smallest for k in ks)
              and ks == sorted(set(ks)), "k-exceeds-n", "/reportedK")
+    power = reg["powerAssumption"]
+    _require(isinstance(power, Mapping) and set(power) == {"taskDifferenceSd", "margin", "alpha", "tasks"}
+             and power["margin"] == "0.10" and power["alpha"] == "0.05" and power["tasks"] == len(tasks),
+             "power-assumption", "/powerAssumption")
+    _instant(reg["sealedAt"], "/sealedAt")
     _require(reg["taskListSha256"] == digest(tasks), "changed-after-seal", "/taskListSha256")
     body = {k: v for k, v in reg.items() if k != "sealSha256"}
     _require(reg["sealSha256"] == digest(body), "changed-after-seal", "/sealSha256")
 
 
+def _instant(text, pointer: str) -> datetime:
+    """An RFC 3339 timestamp with an explicit offset, as an aware datetime."""
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        raise RegressionError("timestamp", pointer) from None
+    _require(moment.utcoffset() is not None, "timestamp", pointer)
+    return moment
+
+
 def check_seal_time(reg: Mapping, trials: Iterable[Mapping]) -> None:
-    """The seal must precede the first attempt of any trial (RFC 3339 UTC strings compare in order)."""
-    starts = [a["startedAt"] for t in trials for a in t["attempts"]]
-    _require(not starts or reg["sealedAt"] < min(starts), "sealed-after-start", "/sealedAt")
+    """The seal must precede the first attempt of any trial, compared as instants."""
+    sealed = _instant(reg["sealedAt"], "/sealedAt")
+    starts = [_instant(a["startedAt"], "/trials") for t in trials for a in t["attempts"]]
+    _require(not starts or sealed < min(starts), "sealed-after-start", "/sealedAt")
 
 
 def ledger_uses(entries: Iterable[Mapping], split: str) -> tuple[list[str], bool]:
@@ -251,17 +270,19 @@ def _counts(arm: Mapping, analysis: str, side: str) -> tuple[int, int]:
     return arm["pass"] + missing * imputed_success, arm["pass"] + arm["fail"] + missing
 
 
+def _jeffreys_variance(c: int, v: int) -> float:
+    p = (c + 0.5) / (v + 1)
+    return p * (1 - p) / v
+
+
 def primary_bound(rows: list) -> dict:
     """Δ and the task-clustered bound with the Jeffreys floor over (lineage, (cc, vc), (cb, vb)) rows."""
     T = len(rows)
     diffs = [Fraction(cc, vc) - Fraction(cb, vb) for _, (cc, vc), (cb, vb) in rows]
     mean = sum(diffs, Fraction(0)) / T
 
-    def term(c, v):
-        p = (c + 0.5) / (v + 1)
-        return p * (1 - p) / v
     se_task = _sd(diffs) / math.sqrt(T)
-    se_floor = math.sqrt(sum(term(*cand) + term(*base) for _, cand, base in rows)) / T
+    se_floor = math.sqrt(sum(_jeffreys_variance(*cand) + _jeffreys_variance(*base) for _, cand, base in rows)) / T
     q = t_quantile(1 - ALPHA, T - 1)
     return {"T": T, "seTask": decimal12(se_task), "seFloor": decimal12(se_floor), "q": decimal12(q),
             **_bounds(mean, max(se_task, se_floor), q), "_diffs": diffs}
@@ -272,8 +293,8 @@ def bootstrap(diffs: list, seed: int) -> dict:
     scale = math.lcm(*(d.denominator for d in diffs))  # exact integer sums, one division per bound
     scaled = [d.numerator * (scale // d.denominator) for d in diffs]
     sums = sorted(sum(scaled[rng.below(T)] for _ in range(T)) for _ in range(RESAMPLES))
-    lower = float(Fraction(sums[math.ceil(ALPHA * RESAMPLES) - 1], scale * T))
-    upper = float(Fraction(sums[math.ceil((1 - ALPHA) * RESAMPLES) - 1], scale * T))
+    lower = float(Fraction(sums[BOOT_LOWER_RANK - 1], scale * T))
+    upper = float(Fraction(sums[BOOT_UPPER_RANK - 1], scale * T))
     return {"lower": decimal12(lower, ROUND_FLOOR), "upper": decimal12(upper, ROUND_CEILING),
             "region": region(lower, upper)}
 
@@ -292,7 +313,7 @@ def lineage_check(rows: list, diffs: list) -> dict:
 
 # --- Pairing (contract §4.1) ----------------------------------------------------------
 
-def _arm_counts(records: list[Mapping], pinned: str) -> dict[str, dict]:
+def _arm_counts(records: list[Mapping]) -> dict[str, dict]:
     tally: dict[str, dict] = {}
     for record in records:
         outcome = {"pass": "pass", "fail": "fail", "infra-error": "infra", "not-attempted": "missing"}[record["outcome"]]
@@ -332,7 +353,8 @@ def _validity_causes(reg, arms, counts, split_members, ledger) -> list[str]:
         causes.add("run-id-reuse")
     if any(digest(t["requested"]) != reg["pinnedProfileSha256"] for arm in arms.values() for t in arm):
         causes.add("profile-mismatch")
-    rates = {arm: Fraction(sum(c["infra"] for c in counts[arm].values()), max(1, len(arms[arm]))) for arm in arms}
+    registered_trials = sum(registered.values())
+    rates = {arm: Fraction(sum(c["infra"] for c in counts[arm].values()), registered_trials) for arm in arms}
     if any(rate > INFRA_RATE for rate in rates.values()):
         causes.add("infra-arm-rate")
     if abs(rates["baseline"] - rates["candidate"]) > INFRA_DIFFERENCE:
@@ -353,7 +375,16 @@ def _drop(base: Mapping, cand: Mapping):
     return Fraction(cb, vb) - Fraction(cc, vc), (cb, vb), (cc, vc)
 
 
-def regression_summary(counts: Mapping, keys: list[str], confirmation: Mapping, pinned: str) -> dict:
+def regression_summary(counts: Mapping, keys: list[str], confirmation: Mapping, pinned: str, *,
+                       profile: str, used_run_ids: Iterable[str], required: bool = True) -> dict:
+    """Graded per-task regressions with confirmation trials (§6).
+
+    Confirmation trials must be fresh (no run id seen before), on the pinned profile and
+    exactly ``CONFIRM_TRIALS`` per arm. ``required`` is false only for blocked or invalid
+    reports, whose confirmation trials may never have run: a flag without them is ``not-run``
+    and still stands.
+    """
+    seen = set(used_run_ids)
     flagged, skipped = [], []
     for key in keys:
         base, cand = counts["baseline"].get(key), counts["candidate"].get(key)
@@ -369,13 +400,21 @@ def regression_summary(counts: Mapping, keys: list[str], confirmation: Mapping, 
             flag["confirmation"] = "unconfirmed"
             continue
         extra = confirmation.get(flag["taskKey"])
-        _require(extra is not None, "confirmation-missing", f"/confirmation/{flag['taskKey']}")
+        _require(extra is not None or not required, "confirmation-missing", f"/confirmation/{flag['taskKey']}")
+        if extra is None:
+            flag["confirmation"] = "not-run"
+            continue
         both = {}
         for arm in ("baseline", "candidate"):
             records = _validated(extra[arm], pinned, f"confirmation/{flag['taskKey']}/{arm}")
-            _require(len(records) == CONFIRM_TRIALS and all(task_key(r["taskRef"]) == flag["taskKey"] for r in records),
+            ids = [a["runId"] for r in records for a in r["attempts"]]
+            _require(len(records) == CONFIRM_TRIALS and all(task_key(r["taskRef"]) == flag["taskKey"]
+                                                             and digest(r["requested"]) == profile for r in records)
+                     and len(set(ids)) == len(ids) and seen.isdisjoint(ids),
                      "confirmation-trials", f"/confirmation/{flag['taskKey']}/{arm}")
-            more = _arm_counts(records, pinned)[flag["taskKey"]]
+            seen.update(ids)
+            flag.setdefault("confirmationInfraErrors", {})[arm] = sum(r["outcome"] == "infra-error" for r in records)
+            more = _arm_counts(records)[flag["taskKey"]]
             both[arm] = {k: counts[arm][flag["taskKey"]][k] + more[k] for k in more}
         drop = _drop(both["baseline"], both["candidate"])[0]
         flag["confirmationDrop"] = str(drop)
@@ -392,6 +431,7 @@ def regression_summary(counts: Mapping, keys: list[str], confirmation: Mapping, 
 # --- Analysis (contract §4, §5, §7) ---------------------------------------------------
 
 def _rows(counts, keys, analysis):
+    """(lineage, candidate counts, baseline counts) per task with a valid trial in both arms."""
     rows, lineage = [], counts["_lineage"]
     for key in keys:
         cand = _counts(counts["candidate"][key], analysis, "candidate")
@@ -438,46 +478,57 @@ def analyze(registration: Mapping, baseline: Iterable[Mapping], candidate: Itera
     violations = list(violations)
     for i, v in enumerate(violations):
         _require(v.get("arm") in ("baseline", "candidate") and v.get("kind") in VIOLATION_KINDS, "violation", f"/violations/{i}")
-    counts = {arm: _arm_counts(records, pinned) for arm, records in arms.items()}
+    counts = {arm: _arm_counts(records) for arm, records in arms.items()}
     counts["_lineage"] = {task_key(t["taskRef"]): t["lineage"] for t in registration["tasks"]}
     keys = [task_key(t["taskRef"]) for t in registration["tasks"]]
     causes = _validity_causes(registration, arms, counts, members, ledger)
     if stop == "infrastructure-threshold":
         causes.append("stop:infrastructure-threshold")
     informative = [k for k in keys if counts["baseline"].get(k, {}).get("pass", 0) >= 1]
-    infra = {arm: {"infraTrials": sum(c["infra"] for c in counts[arm].values()), "registered": len(arms[arm])}
+    infra = {arm: {"infraTrials": sum(c["infra"] for c in counts[arm].values()),
+                   "registered": sum(t["trialsPerArm"] for t in registration["tasks"])}
              for arm in arms}
     report = {"format": REPORT, "class": "regression", "registrationSha256": registration["sealSha256"],
-              "causes": causes, "infrastructure": infra, "analysisSet": {"T": len(informative),
-              "informative": informative, "nonInformative": [k for k in keys if k not in informative]},
-              "claimText": None, "executionAuthorization": False}
-    descriptive = (min(t["trialsPerArm"] for t in registration["tasks"]) < MIN_TRIALS or len(keys) < MIN_TASKS
-                   or len(informative) < MIN_TASKS)
+              "baselineJob": next((t["jobId"] for t in arms["baseline"]), None),
+              "candidateJob": next((t["jobId"] for t in arms["candidate"]), None),
+              "causes": causes, "infrastructure": infra,
+              "analysisSet": {"T": len(informative), "informative": informative,
+                              "nonInformative": [k for k in keys if k not in informative],
+                              "lineages": len({counts["_lineage"][k] for k in informative})},
+              "passK": None, "claimText": None, "executionAuthorization": False}
+    summary_args = dict(profile=registration["pinnedProfileSha256"],
+                        used_run_ids=[a["runId"] for arm in arms.values() for t in arm for a in t["attempts"]])
     if violations:
         report.update(result="blocked", causes=sorted({f"violation:{v['kind']}" for v in violations}))
-    elif causes:
+        return _finish(report, regression_summary(counts, informative, confirmation or {}, pinned, required=False,
+                                                  **summary_args))
+    if causes:
         report.update(result="invalid")
-    elif descriptive:
-        report.update(result="descriptive-only", causes=[])
-    if report.get("result") in ("blocked", "invalid"):
-        summary = regression_summary(counts, informative, confirmation or {}, pinned)
-        return _finish(report, summary)
-    report["passK"] = _pass_k(counts, informative or keys, registration["reportedK"]) if not descriptive else None
-    if descriptive:
-        report.update(promotionEligible=False)
+        return _finish(report, regression_summary(counts, informative, confirmation or {}, pinned, required=False,
+                                                  **summary_args))
+    report["passK"] = _pass_k(counts, informative or keys, registration["reportedK"])
+    if (min(t["trialsPerArm"] for t in registration["tasks"]) < MIN_TRIALS or len(keys) < MIN_TASKS
+            or len(informative) < MIN_TASKS):
+        report.update(result="descriptive-only", causes=[], promotionEligible=False)
         return report
-    primary = primary_bound(_rows(counts, informative, "primary"))
-    diffs = primary.pop("_diffs")
     rows = _rows(counts, informative, "primary")
+    primary = primary_bound(rows)
+    diffs = primary.pop("_diffs")
     sensitivity = {"bootstrap": bootstrap(diffs, registration["sensitivity"]["bootstrap"]["seed"]),
                    "lineage": lineage_check(rows, diffs)}
     bounds = {}
     for analysis in ("complete-case", "best"):
-        other = primary_bound(_rows(counts, informative, analysis))
-        other.pop("_diffs")
-        bounds[analysis] = {k: other[k] for k in ("delta", "lower", "upper", "region")}
+        other_rows = _rows(counts, informative, analysis)
+        excluded = sorted(set(informative) - {k for k in informative if all(
+            _counts(counts[arm][k], analysis, arm)[1] for arm in ("baseline", "candidate"))})
+        if len(other_rows) < 2:
+            bounds[analysis] = {"computable": False, "excluded": excluded}
+            continue
+        other = primary_bound(other_rows)
+        bounds[analysis] = {"computable": True, "excluded": excluded,
+                            **{k: other[k] for k in ("delta", "lower", "upper", "region")}}
     report.update(primary=primary, sensitivity=sensitivity, missingOutcomeBounds=bounds,
-                  missingBoundsDiffer=any(b["region"] != primary["region"] for b in bounds.values()))
+                  missingBoundsDiffer=any(b.get("region") != primary["region"] for b in bounds.values()))
     if stop is not None:
         report.update(result="inconclusive", causes=[f"stop:{stop}"])
     elif not sensitivity["lineage"]["computable"]:
@@ -487,10 +538,14 @@ def analyze(registration: Mapping, baseline: Iterable[Mapping], candidate: Itera
     else:
         report.update(result=primary["region"], causes=[])
     if report["result"] == "noninferior":
-        report["claimText"] = (f"No worse than the baseline by more than δ = 0.10 on corpus "
-                               f"{registration['corpusManifestSha256']}, split {registration['splitManifestSha256']} "
-                               f"and profile {registration['pinnedProfileSha256']}.")
-    return _finish(report, regression_summary(counts, informative, confirmation or {}, pinned))
+        report["claimText"] = claim_text(registration)
+    return _finish(report, regression_summary(counts, informative, confirmation or {}, pinned, **summary_args))
+
+
+def claim_text(registration: Mapping) -> str:
+    """The only claim a noninferior verdict supports (REQ-012)."""
+    return (f"No worse than the baseline by more than δ = 0.10 on corpus {registration['corpusManifestSha256']}, "
+            f"split {registration['splitManifestSha256']} and profile {registration['pinnedProfileSha256']}.")
 
 
 def _finish(report: dict, summary: dict) -> dict:
@@ -502,7 +557,7 @@ def _finish(report: dict, summary: dict) -> dict:
 def capability_report(registration_tasks: Iterable[Mapping], records: Iterable[Mapping], ks: Iterable[int],
                       pinned: str = PINNED_RULE_SHA256) -> dict:
     """A capability report: counts, pass@k and pass^k for one arm; never a verdict (REQ-002)."""
-    tally = _arm_counts(_validated(records, pinned, "capability"), pinned)
+    tally = _arm_counts(_validated(records, pinned, "capability"))
     keys = [task_key(t["taskRef"]) for t in registration_tasks]
     _require(all(k in tally for k in keys), "registration-mismatch")
     table = _pass_k({"baseline": tally, "candidate": tally}, keys, list(ks))["candidate"]
@@ -531,7 +586,13 @@ def check_acknowledgement(report: Mapping, ack: Mapping) -> None:
              "hard-count-mismatch")
 
 
-def check_superiority_claim(report: Mapping, lineages: int) -> str:
-    """Refuse a superiority or utility claim from a regression report; return the bounded claim text."""
-    _require(lineages >= D3_LINEAGES, "superiority-below-d3")
-    raise RegressionError("superiority-not-granted")
+def check_superiority_claim(report: Mapping) -> NoReturn:
+    """Refuse a superiority or utility claim drafted from a regression report (REQ-012).
+
+    The refusal carries the report's bounded claim text as ``claimText`` to show instead.
+    """
+    lineages = report["analysisSet"]["lineages"]
+    code = "superiority-below-d3" if lineages < D3_LINEAGES else "superiority-not-granted"
+    error = RegressionError(code, "/analysisSet/lineages")
+    error.claimText = report.get("claimText")
+    raise error
