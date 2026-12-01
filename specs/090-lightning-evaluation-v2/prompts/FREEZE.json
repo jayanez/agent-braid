@@ -1,0 +1,27 @@
+{
+ "schema": "braid-lightning-spec090-freeze/v0.1",
+ "specification": "SPEC-090",
+ "entries": {
+  "audit": {
+   "task": "T021",
+   "path": "specs/090-lightning-evaluation-v2/prompts/audit.json",
+   "sha256": "1c787eb438977e1128986a824d396fbc4591481969c76cac67a0eb11d24b6e7a",
+   "sliceDigest": "sha256:69c6abebd1bb9480358b74fe0f4db13d1b30b5790b1de60950ca3157d45aa879",
+   "size": 128,
+   "generator": {
+    "script": "scripts/spec090_build_audit.py",
+    "seed": 90021,
+    "classPlan": {
+     "disjoint-parallel": 26,
+     "overlap-write": 19,
+     "dependency-order": 19,
+     "read-only-shared": 13,
+     "kind-choice-probe": 25,
+     "analyze-tempting": 13,
+     "git-branch": 13
+    }
+   },
+   "developCommit": "e665e80b45fd36cce5ef34f4fd2e4adf094de2c6"
+  }
+ }
+}
