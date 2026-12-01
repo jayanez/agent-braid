@@ -50,8 +50,11 @@
   `refused`, `error` and the others) stay distinct from attempt outcome classes and
   span status. The mapping contract fixes the UTC-day basis of a span and the handling
   of operations with no counterpart.
-- **Dispatch.** The `trace` group is dispatched outside the SPEC-047 `observe` wrapper
-  that `agent_braid/cli.py` applies to every harness subcommand, so no `harness-trace`
+- **Dispatch.** The `trace` group is a top-level command, `agent-braid trace`, outside the
+  SPEC-047 `observe` wrapper that `agent_braid/cli.py` applies to every harness subcommand
+  (owner answer of 2026-12-01, "Comando de nivel superior (Recomendado)"; it was first
+  planned as `agent-braid harness trace`, which would have changed the SPEC-049 pinned
+  harness help). So no `harness-trace`
   operation is recorded and the closed vocabulary (`HARNESS_OPERATIONS`) is unchanged.
   Under OD-2 the explicit mode of REQ-005 is the operator running the offline
   derivation command of the `trace` group; no other harness command writes spans,
@@ -87,8 +90,8 @@ consent decision (OD-1, OD-7).
 - New: `agent_braid/harness_otel.py` (converter and allowlist serializer),
   `agent_braid/harness_otel_store.py` (private store, retention, purge),
   `agent_braid/harness_otel_export.py` (OTLP/HTTP JSON export).
-- Changed: `agent_braid/harness_cli.py` (a `trace` subcommand group),
-  `agent_braid/cli.py` (dispatch of the `trace` group outside the SPEC-047 wrapper),
+- Changed: `agent_braid/cli.py` (the top-level `trace` group, outside the SPEC-047
+  wrapper; parser and commands live in `agent_braid/harness_otel_store.py`),
   `agent_braid/telemetry_audit.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`.
 - Changed only in its `telemetry audit-logs` route (owner answer OQ-1, 2026-11-30):

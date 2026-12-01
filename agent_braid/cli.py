@@ -90,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     add_forecast_parser(subparsers)
     from .harness_cli import add_parser as add_harness_parser
     add_harness_parser(subparsers)
+    from .harness_otel_store import add_parser as add_trace_parser
+    add_trace_parser(subparsers)
     from .ownership_cli import add_parser as add_ownership_parser
     add_ownership_parser(subparsers)
     from .view_cli import add_parser as add_view_parser
@@ -214,6 +216,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "lightning":
         from .lightning_cli import run as run_lightning
         return run_lightning(args)
+    if args.command == "trace":
+        # SPEC-086: top-level, outside every SPEC-047 wrapper; records no telemetry operation.
+        from .harness_otel_store import run as run_trace
+        return run_trace(args)
     if args.command == "harness":
         from .harness_cli import run as run_harness
         from .tooling_telemetry import observe

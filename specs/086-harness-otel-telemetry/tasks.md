@@ -64,15 +64,18 @@ Every result keeps `executionAuthorization: false`.
   `evidence/owner-code-authorization-20261201.md`. Target files: `agent_braid/harness_otel.py`.
   Verification: procedure_004, procedure_014. Planned evidence: `evidence/t006.json`;
   obtained: none.
-- [ ] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `harness trace` commands.
+- [ ] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `trace` commands.
   Off by default; `OTEL_*` ignored; skills cannot enable it. Under OD-2 the explicit
   mode is the operator running the derivation command; no other harness command
   writes spans, including with `--telemetry local` or `OTEL_*` set; the `trace` group
-  bypasses the SPEC-047 `observe` wrapper (plan, Dispatch).
+  bypasses the SPEC-047 `observe` wrapper (plan, Dispatch). Amended 2026-12-01 (owner
+  answer "Comando de nivel superior (Recomendado)", `evidence/owner-code-authorization-20261201.md`):
+  the group is the top-level `agent-braid trace` command, not `agent-braid harness trace`, so
+  the SPEC-049 pinned harness help (`tests/test_harness_cli.py`) is unchanged.
   Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer).
   Dependencies: T006, OD-1. Target files: `agent_braid/harness_otel_store.py`,
-  `agent_braid/harness_cli.py`, `agent_braid/cli.py`. Verification: procedure_006. Planned evidence:
-  `evidence/t007.json`; obtained: none.
+  `agent_braid/cli.py`. Verification: procedure_006. Planned evidence:
+  `evidence/t007.json`; obtained: that record (2026-12-01).
 - [ ] T008 (REQ-006 / SC-007 REQ-014 / SC-015): Implement the opt-in OTLP/HTTP JSON export with pending-batch retry and deduplication.
   Loopback only under OD-5 (literal `127.0.0.1` or `[::1]`, no name resolution, no
   proxy); no redirects; bounded body. A failed or unacknowledged batch stays pending;
