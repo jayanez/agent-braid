@@ -165,7 +165,7 @@ class SpanStore:
             names = sorted(p.name for p in root.iterdir())
         except OSError:
             raise StoreError("store-unavailable") from None
-        if len(names) > MAX_FILES + 2:
+        if len(names) > 2 * MAX_FILES + 2:  # a span file and its marker each, lock, one temp
             raise StoreError("store-full")
         entries = []
         for name in names:
@@ -296,31 +296,33 @@ class SpanStore:
         that file pending and stops the pass. A success writes the file's marker, so the file
         is never resent; a retry of a pending file sends the same bytes and span ids.
         """
-        sent, root_exists = 0, _safe(self.directory, directory=True).exists()
-        if not root_exists:
+        if not _safe(self.directory, directory=True).exists():
             return {"sent": 0, "pending": 0}
+        sent = 0
         with self._locked() as root:
             entries = self._entries(root)
             names = {path.name for path, _ in entries}
             pending = [path for path, day in entries
                        if day is not None and _is_span(path) and _marker(path).name not in names]
             for index, path in enumerate(pending):
+                remaining = len(pending) - index
                 try:
                     data = _read(path, MAX_FILE_BYTES, "store-unsafe")
-                except OSError:
-                    raise ExportStopped("store-unavailable", sent, len(pending) - index) from None
-                try:
                     send(data)
+                except OSError:
+                    _fsync_directory(root)
+                    raise ExportStopped("store-unavailable", sent, remaining) from None
                 except StoreError as exc:
-                    raise ExportStopped(exc.reason, sent, len(pending) - index) from None
+                    _fsync_directory(root)
+                    raise ExportStopped(exc.reason, sent, remaining) from None
                 try:
                     os.close(os.open(_marker(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL
                                      | os.O_NOFOLLOW, 0o600))
                 except OSError:
-                    # Delivered but unrecorded: a later pass resends it (same ids; the
-                    # receiver deduplicates). Reported, never hidden.
-                    raise ExportStopped("marker-write-failed", sent + 1,
-                                        len(pending) - index - 1) from None
+                    # Delivered but unrecorded: it stays pending and a later pass resends it
+                    # (same ids; the receiver deduplicates). Reported, never hidden.
+                    _fsync_directory(root)
+                    raise ExportStopped("marker-write-failed", sent + 1, remaining) from None
                 sent += 1
             _fsync_directory(root)
         return {"sent": sent, "pending": 0}

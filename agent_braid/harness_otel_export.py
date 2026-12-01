@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+from typing import Callable
 from urllib.parse import urlsplit
 
 from .harness_otel_store import MAX_FILE_BYTES, SpanStore, StoreError
@@ -34,10 +35,12 @@ def endpoint(url: str) -> tuple[str, int, str]:
     """``(host, port, path)`` of a literal loopback ``http://`` URL; anything else refuses."""
     try:
         parts = urlsplit(url)
-        port = parts.port or 80
+        port = 80 if parts.port is None else parts.port
     except ValueError:
         raise StoreError("endpoint-invalid") from None
-    if parts.scheme != "http" or parts.username or parts.password or parts.query or parts.fragment:
+    if (parts.scheme != "http" or parts.username or parts.password or parts.query
+            or parts.fragment or port == 0 or not url.isascii()
+            or any(ord(c) < 33 or ord(c) == 127 for c in url)):
         raise StoreError("endpoint-invalid")
     host = parts.netloc.rsplit("@", 1)[-1]
     literal = host[1:host.index("]")] if host.startswith("[") else host.split(":", 1)[0]
@@ -50,7 +53,7 @@ def endpoint(url: str) -> tuple[str, int, str]:
     return literal, port, parts.path or "/"
 
 
-def _sender(host: str, port: int, path: str):
+def _sender(host: str, port: int, path: str) -> Callable[[bytes], None]:
     def send(body: bytes) -> None:
         if len(body) > MAX_BODY_BYTES:
             raise StoreError("body-too-large")
@@ -65,10 +68,9 @@ def _sender(host: str, port: int, path: str):
             raise StoreError("endpoint-unreachable") from None
         finally:
             connection.close()
-        if 300 <= status < 400:
-            raise StoreError("redirect-refused")
-        if not 200 <= status < 300:
-            raise StoreError("endpoint-refused")
+        if 200 <= status < 300:
+            return
+        raise StoreError("redirect-refused" if 300 <= status < 400 else "endpoint-refused")
     return send
 
 

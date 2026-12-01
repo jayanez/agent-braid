@@ -10,6 +10,7 @@ from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+import os
 import socket
 import threading
 import unittest
@@ -19,6 +20,11 @@ from agent_braid import harness_otel_export as export
 from agent_braid import harness_otel_store as store
 from agent_braid.cli import main
 from tests.test_harness_otel_store import Base
+
+
+def otel_file(n: int) -> bytes:
+    from agent_braid import harness_otel as otel
+    return otel.serialize([], service_version=f"0.1.{n}")
 
 
 class Listener:
@@ -140,6 +146,78 @@ class ExportTests(Base):
         self.assertEqual(self.export(receiver.url)[0], 0)
         self.assertEqual(receiver.posts, 1)
 
+    def test_full_store_of_exported_files_stays_usable(self):
+        """Markers do not count against the span-file cap: status, export and purge still run."""
+        receiver = self.listener()
+        target = store.SpanStore(self.spans)
+        with mock.patch.object(store, "MAX_FILES", 3):
+            for n in range(3):
+                target.write(otel_file(n))
+            self.assertEqual(self.export(receiver.url)[1]["export"]["sent"], 3)
+            self.assertEqual(target.summary()["exportedFiles"], 3)
+            self.assertEqual(self.export(receiver.url)[0], 0)
+            self.assertEqual(target.purge()["removedFiles"], 3)
+
+    def test_stopped_pass_keeps_sent_files_marked_and_retries_only_the_rest(self):
+        """procedure_007 across files: one 2xx, then a refusal; the retry sends only the second."""
+        target = store.SpanStore(self.spans)
+        target.write(otel_file(1))
+        target.write(otel_file(2))
+        receiver = self.listener()
+        real = receiver.mode
+
+        def flip(*args):
+            receiver.mode = "refuse" if receiver.posts >= 1 else real
+        original = export._sender
+
+        def sender(host, port, path):
+            send = original(host, port, path)
+
+            def wrapped(body):
+                flip()
+                send(body)
+            return wrapped
+        with mock.patch.object(export, "_sender", sender):
+            code, out = self.export(receiver.url)
+        self.assertEqual((code, out["reason"], out["export"]), (2, "endpoint-refused",
+                                                                 {"sent": 1, "pending": 1}))
+        self.assertEqual(len(list(self.spans.glob("*" + store.EXPORTED_SUFFIX))), 1)
+        receiver.mode, posts = "ok", receiver.posts
+        self.assertEqual(self.export(receiver.url)[1]["export"], {"sent": 1, "pending": 0})
+        self.assertEqual(receiver.posts, posts + 1)
+
+    def test_status_is_checked_before_the_marker(self):
+        """Mutation control: a sender that ignores the status marks a refused file as sent."""
+        self.derive()
+        refused = self.listener("refuse")
+        with mock.patch.object(export, "_sender", lambda *a: (lambda body: None)):
+            self.assertEqual(self.export(refused.url)[1]["export"]["pending"], 0)
+
+    def test_marker_write_failure_is_reported_and_the_file_stays_pending(self):
+        self.derive()
+        receiver = self.listener()
+        real = store.os.open
+
+        def no_marker(path, flags, *args, **kwargs):
+            if str(path).endswith(store.EXPORTED_SUFFIX):
+                raise OSError(28, "No space left on device")
+            return real(path, flags, *args, **kwargs)
+        with mock.patch.object(store.os, "open", no_marker):
+            code, out = self.export(receiver.url)
+        self.assertEqual((code, out["reason"], out["export"]), (2, "marker-write-failed",
+                                                                 {"sent": 1, "pending": 1}))
+        self.assertEqual(self.export(receiver.url)[0], 0)
+        self.assertEqual(receiver.duplicates(), len(set(receiver.ids)))  # resent, same ids
+
+    def test_otel_environment_never_redirects_export(self):
+        decoy, receiver = self.listener(), self.listener()
+        self.derive()
+        with mock.patch.dict(os.environ, {"OTEL_EXPORTER_OTLP_ENDPOINT": decoy.url,
+                                          "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": decoy.url,
+                                          "http_proxy": decoy.url, "HTTP_PROXY": decoy.url}):
+            self.assertEqual(self.export(receiver.url)[0], 0)
+        self.assertEqual((decoy.posts, receiver.posts), (0, 1))
+
     def test_body_bound(self):
         receiver = self.listener()
         self.derive()
@@ -150,6 +228,14 @@ class ExportTests(Base):
         with mock.patch.object(export, "MAX_BODY_BYTES", size):
             self.assertEqual(self.export(receiver.url)[0], 0)  # at the bound: sent
         self.assertEqual(receiver.posts, 1)
+        # Control: the over-bound body is refused only by the guard; without it, it is sent.
+        target = store.SpanStore(self.spans)
+        target.write(otel_file(9))
+        big = len(otel_file(9))
+        with mock.patch.object(export, "MAX_BODY_BYTES", big - 1):
+            self.assertEqual(self.export(receiver.url)[1]["reason"], "body-too-large")
+        self.assertEqual(self.export(receiver.url)[0], 0)
+        self.assertEqual(receiver.posts, 2)
 
 
 class EndpointTests(unittest.TestCase):
@@ -157,7 +243,8 @@ class EndpointTests(unittest.TestCase):
               "http://10.0.0.1:4318/", "http://[::ffff:127.0.0.1]:4318/", "http://127.1:4318/",
               "http://0.0.0.0:4318/", "https://127.0.0.1:4318/", "http://user@127.0.0.1:4318/",
               "http://127.0.0.1:4318/?q=1", "http://[0:0::1]:4318/", "http://127.0.0.2:4318/",
-              "ftp://127.0.0.1/", "http://127.0.0.1:99999/", "not a url")
+              "ftp://127.0.0.1/", "http://127.0.0.1:99999/", "not a url", "http://127.0.0.1:0/",
+              "http://127.0.0.1:4318/\u00e9", "http://127.0.0.1:4318/a b", "http://[::1%lo0]:4318/")
 
     def test_denied_destinations_never_reach_a_resolver_or_socket(self):
         with mock.patch.object(socket, "getaddrinfo", side_effect=AssertionError) as resolver, \
@@ -175,10 +262,14 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(export.endpoint("http://[::1]:4318/v1/traces"), ("::1", 4318, "/v1/traces"))
 
     def test_loopback_guard_control(self):
-        """Mutation control: widening the allowed set lets a name through to the dialer."""
+        """Mutation control: with the allowed set widened, the dialer spy does see the call."""
         with mock.patch.object(export, "LOOPBACK", (*export.LOOPBACK,
-                                                    export.ipaddress.ip_address("10.0.0.1"))):
-            self.assertEqual(export.endpoint("http://10.0.0.1:4318/")[0], "10.0.0.1")
+                                                    export.ipaddress.ip_address("10.0.0.1"))), \
+                mock.patch.object(socket, "create_connection", side_effect=OSError) as dial:
+            send = export._sender(*export.endpoint("http://10.0.0.1:4318/"))
+            with self.assertRaises(store.StoreError):
+                send(b"{}")
+        self.assertEqual(dial.call_count, 1)
 
     def test_otel_variables_are_never_read(self):
         source = (export.__file__, store.__file__)
