@@ -211,8 +211,8 @@ class AuditAndCliTests(Fixture):
     def test_cli_json_uses_store_report_and_never_writes(self):
         self.write('-p1', [line('debug', 'Calling MCP tool: workspaces')])
         before = sorted(p.name for p in Path(self._tmp.name).rglob('*'))
-        with patch('agent_braid.tooling_telemetry.Store') as store:
-            store.return_value.report.return_value = report_rows()
+        with patch.object(audit, 'read_store_report', return_value=report_rows()), \
+                patch.object(audit, 'span_section', return_value={'status': 'not-read'}):
             code, out, _ = self.run_cli('--cache-root', str(self.cache), '--since', '2026-11-01', '--format', 'json')
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)['schema'], audit.SCHEMA)
@@ -220,12 +220,144 @@ class AuditAndCliTests(Fixture):
 
     def test_cli_degrades_when_store_is_unusable_and_refuses_bad_date(self):
         self.write('-p1', [line('debug', 'Calling MCP tool: workspaces')])
-        with patch('agent_braid.tooling_telemetry.Store', side_effect=__import__('sqlite3').DatabaseError('private path')):
+        with patch.object(audit, 'read_store_report', side_effect=ValueError('private path')), \
+                patch.object(audit, 'span_section', return_value={'status': 'not-read'}):
             code, out, _ = self.run_cli('--cache-root', str(self.cache), '--since', '2026-11-01', '--format', 'json')
         self.assertEqual(json.loads(out)['reconciliation']['status'], 'unavailable')
         code, out, err = self.run_cli('--since', 'yesterday')
-        self.assertEqual((code, out), (2, ''))
-        self.assertNotIn('yesterday', err)
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out), {'schema': audit.SCHEMA, 'status': 'refused', 'reason': 'invalid-date',
+                                           'executionAuthorization': False})  # SPEC-086 OQ-1: structured
+        self.assertNotIn('yesterday', out + err)
+
+
+class SpanAuditTests(unittest.TestCase):
+    """SPEC-086 T009 (procedure_011, procedure_014): the narrowed audit-logs route is read-only."""
+
+    def setUp(self):
+        from agent_braid import harness_otel, harness_otel_store, tooling_telemetry
+        self.otel, self.spans_mod, self.telemetry = harness_otel, harness_otel_store, tooling_telemetry
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve() / 'home'
+        self.home.mkdir(mode=0o700)
+        env = patch.dict(os.environ, {'HOME': str(self.home)})
+        env.start()
+        self.addCleanup(env.stop)
+        today = tooling_telemetry.today()
+        with patch.object(tooling_telemetry, 'today', return_value=today - datetime.timedelta(days=40)):
+            tooling_telemetry.Store().record('cli', 'analyze', 'ok', 3)  # expired by now: kept on disk
+        tooling_telemetry.Store().record('cli', 'analyze', 'ok', 3)
+        store = harness_otel_store.SpanStore()
+        for n in range(2):
+            store.write(harness_otel.serialize([], service_version=f'0.1.{n}', resource={'host.name': 'x'}))
+        self.cache = self.home / 'cache'
+        self.cache.mkdir()
+
+    def snapshot(self):
+        root = self.home / '.local'
+        return sorted((str(p.relative_to(root)), p.read_bytes() if p.is_file() else None) for p in root.rglob('*'))
+
+    def run_cli(self, *argv):
+        parser = __import__('argparse').ArgumentParser()
+        tooling_telemetry_cli.add_parser(parser.add_subparsers(dest='command', required=True))
+        args = parser.parse_args(['telemetry', 'audit-logs', '--format', 'json', '--cache-root', str(self.cache), *argv])
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = tooling_telemetry_cli.run(args)
+        return code, json.loads(out.getvalue())
+
+    def test_reports_span_counts_and_writes_nothing_and_opens_no_socket(self):
+        before = self.snapshot()
+        import socket
+        with patch.object(socket.socket, 'connect', side_effect=AssertionError('socket')) as connect, \
+                patch.object(socket, 'create_connection', side_effect=AssertionError('socket')) as dial:
+            code, out = self.run_cli()
+        self.assertEqual((code, out['status']), (0, 'ok'))
+        self.assertIs(out['executionAuthorization'], False)
+        spans = out['spans']
+        self.assertEqual((spans['status'], spans['files'], spans['pendingExportFiles'], spans['droppedAttributes']),
+                         ('ok', 2, 2, 2))
+        self.assertIn('spans-pending-export', out['alerts'])
+        self.assertTrue(any('trace derive' in item for item in out['cannotSee']))
+        self.assertEqual(self.snapshot(), before)  # no retention pass, no lock, no journal
+        self.assertEqual((connect.call_count, dial.call_count), (0, 0))
+
+    def test_retention_control_the_old_route_would_write(self):
+        """Mutation control: the pre-T009 read (Store().report()) deletes the expired cell."""
+        before = self.snapshot()
+        self.telemetry.Store().report()
+        self.assertNotEqual(self.snapshot(), before)
+
+    def test_expired_rows_are_left_out_not_deleted(self):
+        report = audit.read_store_report()
+        cutoff = (self.telemetry.today() - datetime.timedelta(days=audit.RETENTION_DAYS - 1)).isoformat()
+        self.assertTrue(report['rows'])
+        self.assertTrue(all(row['day'] >= cutoff for row in report['rows']))
+
+    def test_unusable_span_store_is_reported_unavailable(self):
+        root = self.spans_mod.default_directory()
+        (root / 'notes.txt').write_text('x')
+        code, out = self.run_cli()
+        self.assertEqual((code, out['spans']['status'], out['spans']['reason']), (0, 'unavailable', 'store-unsafe'))
+        self.assertIs(out['executionAuthorization'], False)
+
+    def test_span_store_os_error_is_a_span_section_reason_not_a_log_refusal(self):
+        from agent_braid import harness_otel_store
+        with patch.object(harness_otel_store.SpanStore, 'summary', side_effect=OSError('private /path')):
+            code, out = self.run_cli()
+        self.assertEqual((code, out['status'], out['spans']['status'], out['spans']['reason']),
+                         (0, 'ok', 'unavailable', 'store-unavailable'))
+        self.assertNotIn('private', json.dumps(out))
+
+    def test_foreign_or_corrupt_store_is_unavailable_and_untouched(self):
+        db = self.telemetry.default_directory() / 'metrics.sqlite3'
+        for content in (b'not a database' * 100, None):
+            with self.subTest(garbage=content is not None):
+                if content is None:
+                    import sqlite3
+                    db.unlink()
+                    con = sqlite3.connect(db)
+                    con.execute('PRAGMA application_id=7')
+                    con.execute('CREATE TABLE t (x)')
+                    con.commit()
+                    con.close()
+                else:
+                    db.write_bytes(content)
+                os.chmod(db, 0o600)
+                before = self.snapshot()
+                with self.assertRaises(ValueError):
+                    audit.read_store_report()
+                code, out = self.run_cli()
+                self.assertEqual((code, out['reconciliation']['status']), (0, 'unavailable'))
+                self.assertIs(out['executionAuthorization'], False)
+                self.assertEqual(self.snapshot(), before)  # no -journal, -wal or -shm created
+
+    def test_exported_counts_and_text_render(self):
+        from agent_braid import harness_otel_store
+        root = harness_otel_store.default_directory()
+        span = sorted(root.glob('*' + harness_otel_store.SPAN_SUFFIX))[0]
+        marker = root / (span.name[:-len(harness_otel_store.SPAN_SUFFIX)] + harness_otel_store.EXPORTED_SUFFIX)
+        marker.touch(mode=0o600)
+        code, out = self.run_cli()
+        self.assertEqual((out['spans']['exportedFiles'], out['spans']['pendingExportFiles']), (1, 1))
+        text = audit.render_text(out)
+        self.assertIn('1 pending export, 1 exported', text)
+        unavailable = dict(out, spans={'status': 'unavailable', 'reason': 'store-unsafe',
+                                       'mode': 'derivation-command-only'})
+        self.assertIn('Spans: unavailable (store-unsafe)', audit.render_text(unavailable))
+
+    def test_unavailable_section_carries_no_counts(self):
+        (self.spans_mod.default_directory() / 'notes.txt').write_text('x')
+        section = audit.span_section()
+        self.assertEqual(set(section), {'status', 'reason', 'mode'})
+
+    def test_refusals_are_structured(self):
+        with patch.object(audit, 'audit', side_effect=OSError('private /path')):
+            code, out = self.run_cli()
+        self.assertEqual((code, out['status'], out['reason']), (2, 'refused', 'logs-unreadable'))
+        self.assertIs(out['executionAuthorization'], False)
+        self.assertNotIn('private', json.dumps(out))
 
 
 if __name__ == '__main__':

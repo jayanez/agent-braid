@@ -113,8 +113,8 @@ class ConsentTests(Base):
 
     def test_skills_cannot_enable_derivation(self):
         root = Path(__file__).resolve().parent.parent / "integrations"
-        for path in root.rglob("SKILL.md"):
-            self.assertNotIn("trace derive", path.read_text(), path)
+        for path in root.rglob("SKILL.md"):  # a skill may name the command, never run it
+            self.assertNotRegex(path.read_text(), r'"<bundledCli>"\s+trace\b', path)
 
     def test_derivation_never_changes_its_sources(self):
         before = snapshot(self.journal) | {"trial": self.trial.read_bytes()}

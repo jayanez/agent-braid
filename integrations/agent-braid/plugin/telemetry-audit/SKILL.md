@@ -14,7 +14,7 @@ This audit runs on the bundled CLI, never as an MCP tool, so it still works when
 1. Use the bundled launcher and registry home from the setup skill: read `plugin-status` if the MCP is up, otherwise use the plugin's installed `launch` path and the user's registry home. Never guess a path from a source repository and never install Python or Node.
 2. Run `"<bundledCli>" telemetry status --format json` and `"<bundledCli>" telemetry report --format json`. Consent `off` or an empty store means there is nothing to reconcile; say so and do not enable consent from this skill.
 3. Run `"<bundledCli>" plugin doctor --home "<registryHome>" --plugin-root "<installedRoot>"` for stale or quarantined worktree roots and unsafe workspaces.
-4. Run `"<bundledCli>" telemetry audit-logs --format json` (optionally `--since YYYY-MM-DD`; the default is the last seven UTC days). It reads only this plugin's host MCP logs (`mcp-logs-plugin-agent-braid-agent-braid/*.jsonl` under the host CLI cache), keeps closed-vocabulary classes, hashes session ids and compares log calls with the store's `calls`. It prints to the terminal and writes nothing.
+4. Run `"<bundledCli>" telemetry audit-logs --format json` (optionally `--since YYYY-MM-DD`; the default is the last seven UTC days). It reads only this plugin's host MCP logs (`mcp-logs-plugin-agent-braid-agent-braid/*.jsonl` under the host CLI cache), keeps closed-vocabulary classes, hashes session ids and compares log calls with the store's `calls`. It reads the store without its lock or retention pass, also reads the local span store's counts, prints to the terminal and writes nothing. Every result, a refusal included, is JSON with `executionAuthorization: false`; a refusal carries only a fixed `reason`.
 
 ## Report
 
@@ -25,9 +25,10 @@ Answer from the returned numbers, each with its UTC day and source:
 - `refusal-reason` distribution and `reconnect-required` frequency, from the store report. The host log spells out only `reconnect-required` and shows one generic summary for other router refusals, so the store is the only source of the exact bucket;
 - stale or quarantined roots, from `plugin doctor`;
 - host-versus-store reconciliation, from `reconciliation.rows`. Quote each flagged gap (log calls, store calls, failed on each side) and the `alerts` list. `plugin-status` and `workspaces` gaps before the store started counting them are expected and must be labelled so;
+- span files per UTC day, dropped-attribute counts and exported versus pending files, from `spans` (mode `derivation-command-only`). An `unavailable` span section is reported with its reason, never as zero. This skill never derives, exports or purges spans: `trace derive`, `trace export` and `trace purge` are the operator's own commands;
 - finish with the audit's `cannotSee` list verbatim: what telemetry cannot observe is part of the answer.
 
-Raise an alert to the user when `alerts` contains `startup-refusals`, `reconciliation-gap` or `store-empty`. An alert is a prompt to inspect, never a verdict. Do not claim causality (a gap does not say why), approval, safety or that a refusal was wrong. Keep unknown, unavailable and refused results visible; an unavailable store comparison is not agreement.
+Raise an alert to the user when `alerts` contains `startup-refusals`, `reconciliation-gap`, `store-empty` or `spans-pending-export`. An alert is a prompt to inspect, never a verdict. Do not claim causality (a gap does not say why), approval, safety or that a refusal was wrong. Keep unknown, unavailable and refused results visible; an unavailable store comparison is not agreement.
 
 ## Refuse
 
