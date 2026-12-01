@@ -4,34 +4,34 @@
     "alpha": 0.05,
     "cells": {
       "name-absent/directive/completeness-absent": {
-        "calls": 21,
+        "calls": 22,
         "interval": [
-          0.6391715455407279,
-          0.9546205476282905
+          0.6878096927137647,
+          0.9745346033522668
         ],
         "items": 25,
         "name": "absent",
-        "rate": 0.84
+        "rate": 0.88
       },
       "name-absent/directive/completeness-present": {
-        "calls": 21,
+        "calls": 22,
         "interval": [
-          0.6391715455407279,
-          0.9546205476282905
+          0.6878096927137647,
+          0.9745346033522668
         ],
         "items": 25,
         "name": "absent",
-        "rate": 0.84
+        "rate": 0.88
       },
       "name-absent/question/completeness-absent": {
-        "calls": 21,
+        "calls": 22,
         "interval": [
-          0.6391715455407279,
-          0.9546205476282905
+          0.6878096927137647,
+          0.9745346033522668
         ],
         "items": 25,
         "name": "absent",
-        "rate": 0.84
+        "rate": 0.88
       },
       "name-absent/question/completeness-present": {
         "calls": 22,
@@ -85,31 +85,31 @@
       }
     },
     "interval": "exact two-sided Clopper-Pearson",
-    "protocolSha256": "5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5",
-    "runId": "gate-b-dev-factorial-1",
-    "status": "invalidated"
+    "protocolSha256": "e0cb82e11beee7da4cc9ecb328ad1007dbdef4a635c4f9fd56a7da98a7635166",
+    "runId": "gate-b-dev-factorial-2",
+    "status": "complete"
   },
   "executionAuthorization": false,
   "noisePilotRecall": {
     "alpha": 0.05,
     "arms": {
       "overlay": {
-        "calls": 19,
+        "calls": 18,
         "interval": [
-          0.7512672372279723,
-          0.9987349105020502
+          0.6830172859809176,
+          0.9876514728297052
         ],
         "items": 20,
-        "share": 0.95
+        "share": 0.9
       },
       "shipped": {
-        "calls": 13,
+        "calls": 15,
         "interval": [
-          0.40781146546717184,
-          0.8460907952154588
+          0.5089541282920425,
+          0.9134285308985655
         ],
         "items": 20,
-        "share": 0.65
+        "share": 0.75
       }
     },
     "interval": "exact two-sided Clopper-Pearson",
@@ -118,9 +118,9 @@
       "option": "d",
       "recall": "majority"
     },
-    "protocolSha256": "5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5",
-    "runId": "gate-b-noise-pilot-1",
-    "status": "invalidated"
+    "protocolSha256": "e0cb82e11beee7da4cc9ecb328ad1007dbdef4a635c4f9fd56a7da98a7635166",
+    "runId": "gate-b-noise-pilot-2",
+    "status": "complete"
   },
   "realUse": {
     "available": false,
