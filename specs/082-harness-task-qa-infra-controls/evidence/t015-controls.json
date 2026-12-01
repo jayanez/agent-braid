@@ -1,0 +1,36 @@
+{
+  "candidateBinding": "Current source/input hashes; no frozen implementation commit claimed",
+  "disposition": "Completed: negative controls on a synthetic job under, at and over the OD-5 threshold show infra errors are never counted as 0, a fail or a pass, and the job turns invalid over the threshold",
+  "executedChecks": [
+    {
+      "command": ".venv-speckit/bin/python -m unittest tests.test_harness_trials.InfraThresholdControlTests",
+      "exitCode": 0,
+      "scope": "Python 3.13.11; also passes on Python 3.9.6. A 20-trial synthetic job runs end to end through the frozen rule (classify), the run-id register (start and accept), the trial validator and summarize, with injected faults: under (1 of 20, plus a provider error recovered by a rerun): complete, 1 infra apart, pass rate 10/19, bounds 10/20 and 11/20; at (2 of 20, exactly 10 %): complete; over (3 of 20, no lost task): invalid; a lost task at exactly 10 % (ten tasks of two trials): invalid by the lost-task rule alone; three reruns-then-pass count once each; a quota stop with later trials not attempted: stopped under, invalid over; 2 infra of 20 registered with 2 not attempted: stopped, so the threshold divides by registered trials. Every summary is checked against an independent recomputation from the records.",
+      "testsRun": 9
+    },
+    {
+      "command": "tests.test_harness_trials InfraThresholdControlTests.test_wrong_accounting_is_caught",
+      "exitCode": 0,
+      "scope": "Negative control: three variants of the module whose tally counts infra errors as a fail, as a pass or as zero each break the recomputation check, and each lets the over-threshold job escape the invalid state, which the real module does not."
+    }
+  ],
+  "executionAuthorization": false,
+  "inputs": {
+    "agent_braid/harness_task_corpus.py": "585ec9404a2a6a96a23f046d9c0c692a1a6c13915864274dd9507d7a419abca8",
+    "agent_braid/harness_trials.py": "ac8a674d5b03121f4fb0a079fb3e08f6aa33d07ea60222db623c5e2b3308f5a6",
+    "schemas/0.3.0-experimental/harness-trial-record.schema.json": "40378ddd677025931767b3041bf2563fc9221e8f55e241da4808cc07e8fc9e43",
+    "specs/082-harness-task-qa-infra-controls/spec.md": "5111e801701b2f39936766a4e5496b06d066d4dc7040514fa699c5605ad238a3"
+  },
+  "limits": "Synthetic jobs only; no SPEC-084 trial has run. The injected faults are observations given to the frozen rule, not real host or provider failures. The quota-stop state has two causes in these controls (the quota-stop trial and the not-attempted trials); the T014 cases isolate each. Pre-PR reviews are Claude subagents, not independent or human review.",
+  "method": "Actual offline unittest execution",
+  "outcome": "SC-009 holds on synthetic jobs: infra errors are counted apart, excluded from the agent denominator and shown in two-sided bounds; the OD-5 threshold divides infra-error trials by registered trials; over 10 %, or with a task that lost all its trials, the job is invalid whatever else stopped it; otherwise a quota stop leaves the job stopped; a trial with an infra attempt and a later pass counts once, as a pass. executionAuthorization false.",
+  "outputs": {
+    "tests/test_harness_trials.py": "40e5620df6f308790047e28f80d9271229e30bb4eba56dd1f88240ef499ac756"
+  },
+  "pending": [
+    "Real trial records from SPEC-084",
+    "Stable pr-profile result recorded in the pull request"
+  ],
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T015"
+}
