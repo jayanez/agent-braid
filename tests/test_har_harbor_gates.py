@@ -13,10 +13,12 @@ import copy
 from hashlib import sha256
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -506,10 +508,70 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(self.evidence.read_text())["status"], "passed")
 
-    def test_committed_evidence_is_the_current_dry_run_plan(self):
+    @staticmethod
+    def evidence_problems(record, plan) -> list:
+        """Why a committed record is neither the current plan nor a well-formed run of its pins."""
+        status = record.get("status")
+        if status == "planned":
+            return [] if record == plan else ["planned record differs from the current dry-run plan"]
+        if status != "passed":
+            return [f"unexpected status {status!r}"]
+        problems = [f"{key} differs from the current plan" for key in ("pins", "pinsSha256", "jobConfigSha256")
+                    if record.get(key) != plan.get(key)]
+        if record.get("pinsSha256") != gates.canonical_sha256(record.get("pins")):
+            problems.append("pinsSha256 does not hash the recorded pins")
+        checks = record.get("checks") or []
+        if [c.get("id") for c in checks] != list(gates.CHECK_IDS):
+            problems.append("checks are not the gate's checks")
+        if any(c.get("outcome") != "pass" for c in checks) or record.get("outcome") != "pass":
+            problems.append("a check did not pass")
+        if record.get("executionAuthorization") is not False:
+            problems.append("executionAuthorization is not false")
+        text = json.dumps(record)
+        if "/Users/" in text or "/home/" in text:
+            problems.append("record carries an absolute home path")
+        return problems
+
+    def test_committed_evidence_is_the_current_plan_or_a_passed_run_of_its_pins(self):
         committed = json.loads(gates.EVIDENCE.read_text())
-        self.assertEqual(committed["status"], "planned")
-        self.assertEqual(committed["pinsSha256"], gates.canonical_sha256(gates.PINS))
+        plan = gates.planned_record(gates.PINS, committed["candidateCommit"])
+        self.assertEqual(self.evidence_problems(committed, plan), [])
+
+    def test_evidence_check_rejects_tampered_or_mismatched_records(self):
+        committed = json.loads(gates.EVIDENCE.read_text())
+        plan = gates.planned_record(gates.PINS, committed["candidateCommit"])
+        base = committed if committed["status"] == "passed" else dict(
+            plan, status="passed", outcome="pass",
+            checks=[{"id": c, "outcome": "pass", "reason": ""} for c in gates.CHECK_IDS])
+        tampers = [
+            lambda r: r.update(pinsSha256="0" * 64),
+            lambda r: r.update(jobConfigSha256="0" * 64),
+            lambda r: r["pins"]["harbor"].update(version="9.9.9"),
+            lambda r: r["checks"][-1].update(outcome="fail"),
+            lambda r: r.update(executionAuthorization=True),
+            lambda r: r.update(venv="/Users/someone/braid-harbor/t003-venv"),
+            lambda r: r.update(venv="/home/someone/braid-harbor/t003-venv"),
+            lambda r: r.update(status="failed"),
+        ]
+        for tamper in tampers:
+            record = json.loads(json.dumps(base))
+            tamper(record)
+            self.assertNotEqual(self.evidence_problems(record, plan), [])
+        changed_plan = json.loads(json.dumps(plan))
+        changed_plan["limits"] = ["edited"]
+        self.assertNotEqual(self.evidence_problems(changed_plan, plan), [])
+
+    def test_writer_records_a_home_venv_as_home_relative(self):
+        home = Path("/Users/someone")
+        self.assertEqual(gates.display_path(home / "braid-harbor/t003-venv", home), "~/braid-harbor/t003-venv")
+        self.assertEqual(gates.display_path(Path("/opt/venv"), home), "/opt/venv")
+        pins = complete_pins()
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp).resolve()
+            with mock.patch.dict(os.environ, {"HOME": str(fake_home)}):
+                record = gates.run_gate(FakeRunner(pins), pins, "/x", fake_home / "braid-harbor/t003-venv", "c" * 40)
+        self.assertEqual(record["status"], "passed", record)
+        self.assertEqual(record["venv"], "~/braid-harbor/t003-venv")
 
 
 if __name__ == "__main__":
