@@ -92,10 +92,13 @@ class ScanSourceTest(unittest.TestCase):
 
 
 class ClassifyTest(unittest.TestCase):
-    # Plan sites T006 replaced with registry queries. Site 5 (held), 21 (SPEC-080 mutation control reads its
-    # literal; pinned by tests/test_host_registry_sites.py), 26 and the T005 sites remain literal.
-    REPLACED = [(2, "tuple"), (3, "tuple"), (4, "list"), (6, "list"), (22, "tuple"), (22, "tuple"), (25, "tuple")]
-    # Site 22 has two replaced collections (HOSTS and GATED_HOSTS); site 4 keeps its _PROFILES dict.
+    # Plan sites T005 and T006 replaced with registry queries. Site 5 (held by SPEC-080), 21 (SPEC-080 mutation
+    # control reads its literal) and the feature-owned tables (4:dict, 11, 12, 13, 19, 20, 23, 24) remain
+    # literal, pinned by tests/test_host_registry_sites.py.
+    REPLACED = [(2, "tuple"), (3, "tuple"), (4, "list"), (6, "list"), (7, "set"), (8, "tuple"), (9, "tuple"),
+                (10, "set"), (14, "tuple"), (14, "tuple"), (15, "tuple"), (15, "tuple"), (16, "tuple"),
+                (17, "tuple"), (18, "tuple"), (22, "tuple"), (22, "tuple"), (25, "tuple"), (26, "tuple")]
+    # Sites 14, 15 and 22 have two replaced collections each; site 4 keeps its _PROFILES dict.
 
     def test_tree_matches_the_plan(self):
         result = host_scan.classify(tree())

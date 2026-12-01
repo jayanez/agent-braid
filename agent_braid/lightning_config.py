@@ -17,12 +17,13 @@ from pathlib import Path, PurePosixPath
 import re
 import tempfile
 
+from . import host_registry
 from . import plugin_registry as registry
 
 SCHEMA = 'braid-lightning-config/v0.1'
 PREVIEW_SCHEMA = 'braid-lightning-init-preview/v0.1'
 MAX_BYTES = 64 * 1024
-HOSTS = ('claude-code', 'opencode')
+HOSTS = host_registry.stored('lightning-run')
 
 # (kind, argument, default). Kinds: const, enum, int, bool, path, sha|null, subset (unique, non-empty unless noted).
 FIELDS = {

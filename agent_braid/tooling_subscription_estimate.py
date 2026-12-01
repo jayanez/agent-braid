@@ -16,6 +16,8 @@ import re
 from types import MappingProxyType
 from typing import Any, Mapping
 
+from . import host_registry
+
 SCHEMA = "agent-braid-m45-subscription-estimate-v1"
 REGISTRATION_FIELD = "subscriptionAllocationUpperBound"
 METHOD_ID = "m45-nominal-28day-active-time-upper-bound-v1"
@@ -25,7 +27,7 @@ MAX_ACTIVE_TIME_OBSERVATION_AGE_SECONDS = 60
 MAX_ACTIVE_TIME_FUTURE_SKEW_SECONDS = 0
 RESERVATION_EUR = Decimal("5.045")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
-_HOSTS = frozenset({"codex", "claude-code"})
+_HOSTS = frozenset(host_registry.stored("tooling-measurement"))
 
 
 class EstimateError(ValueError):
