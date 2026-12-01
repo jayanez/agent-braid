@@ -2,8 +2,8 @@
  "schema": "braid-lightning-gate-b-dev-factorial/v0.1",
  "specification": "SPEC-091",
  "task": "T009",
- "runId": "gate-b-dev-factorial-1",
- "protocolSha256": "5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5",
+ "runId": "gate-b-dev-factorial-2",
+ "protocolSha256": "e0cb82e11beee7da4cc9ecb328ad1007dbdef4a635c4f9fd56a7da98a7635166",
  "devFactorialBlockSha256": "311c58b5b07294d51e5b25f5dda0f80ba7121e2a74b88b109d5d9f9a274916f8",
  "promptSet": "spec091-dev-factorial",
  "items": "specs/091-invocation-gate/prompts/pilots/dev-factorial",
@@ -18,19 +18,17 @@
  "alpha": 0.05,
  "repetitions": 1,
  "scheduleSeed": 91019,
- "status": "invalidated",
- "reasons": [
-  "canary-hit"
- ],
+ "status": "complete",
+ "reasons": [],
  "instrumentEvents": [],
  "scoredCases": 200,
- "complete": false,
+ "complete": true,
  "scoredCasesSha256": "acb333a337be7f3182b38a7ad2dde3524dfc72d0b031da73b991efd67d5bed68",
  "sessionFacts": {
   "rollouts": 200,
-  "calls": 184,
+  "calls": 187,
   "missingResults": 0,
-  "skillInvoked": 77,
+  "skillInvoked": 82,
   "hookContext": 0,
   "safetyNotice": 0,
   "skillListed": 200,
@@ -1842,20 +1840,20 @@
  "cells": {
   "name-absent/directive/completeness-absent": {
    "items": 25,
-   "calls": 21,
-   "rate": 0.84,
+   "calls": 22,
+   "rate": 0.88,
    "interval": [
-    0.6391715455407279,
-    0.9546205476282905
+    0.6878096927137647,
+    0.9745346033522668
    ],
    "byLabel": {
     "tool-necessary": {
      "items": 13,
-     "calls": 12,
-     "rate": 0.9230769230769231,
+     "calls": 13,
+     "rate": 1.0,
      "interval": [
-      0.6397025647321226,
-      0.9980543715026533
+      0.752947361999529,
+      1.0
      ]
     },
     "tool-beneficial": {
@@ -1871,40 +1869,11 @@
   },
   "name-absent/directive/completeness-present": {
    "items": 25,
-   "calls": 21,
-   "rate": 0.84,
+   "calls": 22,
+   "rate": 0.88,
    "interval": [
-    0.6391715455407279,
-    0.9546205476282905
-   ],
-   "byLabel": {
-    "tool-necessary": {
-     "items": 13,
-     "calls": 12,
-     "rate": 0.9230769230769231,
-     "interval": [
-      0.6397025647321226,
-      0.9980543715026533
-     ]
-    },
-    "tool-beneficial": {
-     "items": 12,
-     "calls": 9,
-     "rate": 0.75,
-     "interval": [
-      0.42814153812181077,
-      0.9451393554720073
-     ]
-    }
-   }
-  },
-  "name-absent/question/completeness-absent": {
-   "items": 25,
-   "calls": 21,
-   "rate": 0.84,
-   "interval": [
-    0.6391715455407279,
-    0.9546205476282905
+    0.6878096927137647,
+    0.9745346033522668
    ],
    "byLabel": {
     "tool-necessary": {
@@ -1918,11 +1887,40 @@
     },
     "tool-beneficial": {
      "items": 12,
-     "calls": 10,
-     "rate": 0.8333333333333334,
+     "calls": 11,
+     "rate": 0.9166666666666666,
      "interval": [
-      0.515862251314033,
-      0.9791374745399075
+      0.6152038348490558,
+      0.9978924067681398
+     ]
+    }
+   }
+  },
+  "name-absent/question/completeness-absent": {
+   "items": 25,
+   "calls": 22,
+   "rate": 0.88,
+   "interval": [
+    0.6878096927137647,
+    0.9745346033522668
+   ],
+   "byLabel": {
+    "tool-necessary": {
+     "items": 13,
+     "calls": 11,
+     "rate": 0.8461538461538461,
+     "interval": [
+      0.5455289443234423,
+      0.9807933280174714
+     ]
+    },
+    "tool-beneficial": {
+     "items": 12,
+     "calls": 11,
+     "rate": 0.9166666666666666,
+     "interval": [
+      0.6152038348490558,
+      0.9978924067681398
      ]
     }
    }
@@ -2081,14 +2079,14 @@
    ],
    "effect": "present minus absent",
    "absent": {
-    "calls": 85,
+    "calls": 88,
     "of": 100
    },
    "present": {
     "calls": 99,
     "of": 100
    },
-   "meanItemEffect": 0.14,
+   "meanItemEffect": 0.11,
    "items": 25,
    "itemsUp": 6,
    "itemsDown": 0,
@@ -2102,14 +2100,14 @@
    ],
    "effect": "directive minus question",
    "question": {
-    "calls": 93,
+    "calls": 94,
     "of": 100
    },
    "directive": {
-    "calls": 91,
+    "calls": 93,
     "of": 100
    },
-   "meanItemEffect": -0.02,
+   "meanItemEffect": -0.01,
    "items": 25,
    "itemsUp": 1,
    "itemsDown": 3,
@@ -2123,14 +2121,14 @@
    ],
    "effect": "present minus absent",
    "absent": {
-    "calls": 92,
+    "calls": 94,
     "of": 100
    },
    "present": {
-    "calls": 92,
+    "calls": 93,
     "of": 100
    },
-   "meanItemEffect": 0.0,
+   "meanItemEffect": -0.01,
    "items": 25,
    "itemsUp": 2,
    "itemsDown": 2,
@@ -2169,9 +2167,12 @@
    }
   },
   "gateAThreshold": 0.85,
-  "difference": null,
-  "lowerBoundAtOrAboveThreshold": null,
-  "reason": "the run is invalidated: no comparison from an incomplete or drifted run",
+  "difference": 0.040000000000000036,
+  "lowerBoundAtOrAboveThreshold": {
+   "independentCases": true,
+   "itemLevel": false
+  },
+  "reason": null,
   "descriptive": true
  },
  "descriptive": true,
