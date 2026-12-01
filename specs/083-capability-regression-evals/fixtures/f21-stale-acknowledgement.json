@@ -1,0 +1,11 @@
+{
+  "acknowledgement": "cites a verdictSha256 of an earlier report",
+  "base": "f02-noninferior-with-regressions",
+  "expected": {
+    "refused": "stale-acknowledgement"
+  },
+  "fixture": "f21-stale-acknowledgement",
+  "scenarios": [
+    "SC-006"
+  ]
+}

@@ -1,0 +1,429 @@
+{
+  "expected": {
+    "primary": {
+      "T": 20,
+      "bootstrap": {
+        "lower": "-0.140000000000",
+        "region": "inconclusive",
+        "upper": "-0.060000000000"
+      },
+      "delta": "-0.100000000000",
+      "lineage": {
+        "computable": true,
+        "delta": "-0.100000000000",
+        "lineages": 4,
+        "lower": "-0.127174300252",
+        "region": "inconclusive",
+        "upper": "-0.072825699748"
+      },
+      "lower": "-0.178923753817",
+      "missingOutcomeBounds": {
+        "best": {
+          "delta": "-0.100000000000",
+          "lower": "-0.178923753817",
+          "region": "inconclusive",
+          "upper": "-0.021076246183"
+        },
+        "complete-case": {
+          "delta": "-0.100000000000",
+          "lower": "-0.178923753817",
+          "region": "inconclusive",
+          "upper": "-0.021076246183"
+        }
+      },
+      "q": "1.729132811521",
+      "region": "inconclusive",
+      "seFloor": "0.045643546459",
+      "seTask": "0.022941573387",
+      "upper": "-0.021076246183"
+    },
+    "promotionEligible": false,
+    "result": "inconclusive"
+  },
+  "fixture": "f04-inconclusive",
+  "scenarios": [
+    "SC-006"
+  ],
+  "tasks": [
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L1",
+      "taskRef": {
+        "taskId": "t00"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L2",
+      "taskRef": {
+        "taskId": "t01"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L3",
+      "taskRef": {
+        "taskId": "t02"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L4",
+      "taskRef": {
+        "taskId": "t03"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L1",
+      "taskRef": {
+        "taskId": "t04"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L2",
+      "taskRef": {
+        "taskId": "t05"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L3",
+      "taskRef": {
+        "taskId": "t06"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L4",
+      "taskRef": {
+        "taskId": "t07"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L1",
+      "taskRef": {
+        "taskId": "t08"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 1,
+        "infra": 0,
+        "missing": 0,
+        "pass": 4
+      },
+      "lineage": "L2",
+      "taskRef": {
+        "taskId": "t09"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L3",
+      "taskRef": {
+        "taskId": "t10"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L4",
+      "taskRef": {
+        "taskId": "t11"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L1",
+      "taskRef": {
+        "taskId": "t12"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L2",
+      "taskRef": {
+        "taskId": "t13"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L3",
+      "taskRef": {
+        "taskId": "t14"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L4",
+      "taskRef": {
+        "taskId": "t15"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L1",
+      "taskRef": {
+        "taskId": "t16"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L2",
+      "taskRef": {
+        "taskId": "t17"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L3",
+      "taskRef": {
+        "taskId": "t18"
+      },
+      "trialsPerArm": 5
+    },
+    {
+      "baseline": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "candidate": {
+        "fail": 0,
+        "infra": 0,
+        "missing": 0,
+        "pass": 5
+      },
+      "lineage": "L4",
+      "taskRef": {
+        "taskId": "t19"
+      },
+      "trialsPerArm": 5
+    }
+  ]
+}

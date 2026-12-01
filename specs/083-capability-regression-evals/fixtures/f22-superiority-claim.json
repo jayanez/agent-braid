@@ -1,0 +1,12 @@
+{
+  "base": "f01-tie-floor",
+  "expected": {
+    "minimumLineages": 29,
+    "refused": "superiority-below-d3"
+  },
+  "fixture": "f22-superiority-claim",
+  "lineages": 4,
+  "scenarios": [
+    "SC-012"
+  ]
+}

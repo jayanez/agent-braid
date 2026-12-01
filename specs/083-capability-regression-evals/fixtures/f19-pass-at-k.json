@@ -1,0 +1,146 @@
+{
+  "fixture": "f19-pass-at-k",
+  "n": 5,
+  "refused": {
+    "k": 6,
+    "n": 5,
+    "reason": "k-exceeds-n"
+  },
+  "scenarios": [
+    "SC-007"
+  ],
+  "values": {
+    "c0": {
+      "k1": {
+        "passAtK": "0",
+        "passHatK": "0"
+      },
+      "k2": {
+        "passAtK": "0",
+        "passHatK": "0"
+      },
+      "k3": {
+        "passAtK": "0",
+        "passHatK": "0"
+      },
+      "k4": {
+        "passAtK": "0",
+        "passHatK": "0"
+      },
+      "k5": {
+        "passAtK": "0",
+        "passHatK": "0"
+      }
+    },
+    "c1": {
+      "k1": {
+        "passAtK": "1/5",
+        "passHatK": "1/5"
+      },
+      "k2": {
+        "passAtK": "2/5",
+        "passHatK": "0"
+      },
+      "k3": {
+        "passAtK": "3/5",
+        "passHatK": "0"
+      },
+      "k4": {
+        "passAtK": "4/5",
+        "passHatK": "0"
+      },
+      "k5": {
+        "passAtK": "1",
+        "passHatK": "0"
+      }
+    },
+    "c2": {
+      "k1": {
+        "passAtK": "2/5",
+        "passHatK": "2/5"
+      },
+      "k2": {
+        "passAtK": "7/10",
+        "passHatK": "1/10"
+      },
+      "k3": {
+        "passAtK": "9/10",
+        "passHatK": "0"
+      },
+      "k4": {
+        "passAtK": "1",
+        "passHatK": "0"
+      },
+      "k5": {
+        "passAtK": "1",
+        "passHatK": "0"
+      }
+    },
+    "c3": {
+      "k1": {
+        "passAtK": "3/5",
+        "passHatK": "3/5"
+      },
+      "k2": {
+        "passAtK": "9/10",
+        "passHatK": "3/10"
+      },
+      "k3": {
+        "passAtK": "1",
+        "passHatK": "1/10"
+      },
+      "k4": {
+        "passAtK": "1",
+        "passHatK": "0"
+      },
+      "k5": {
+        "passAtK": "1",
+        "passHatK": "0"
+      }
+    },
+    "c4": {
+      "k1": {
+        "passAtK": "4/5",
+        "passHatK": "4/5"
+      },
+      "k2": {
+        "passAtK": "1",
+        "passHatK": "3/5"
+      },
+      "k3": {
+        "passAtK": "1",
+        "passHatK": "2/5"
+      },
+      "k4": {
+        "passAtK": "1",
+        "passHatK": "1/5"
+      },
+      "k5": {
+        "passAtK": "1",
+        "passHatK": "0"
+      }
+    },
+    "c5": {
+      "k1": {
+        "passAtK": "1",
+        "passHatK": "1"
+      },
+      "k2": {
+        "passAtK": "1",
+        "passHatK": "1"
+      },
+      "k3": {
+        "passAtK": "1",
+        "passHatK": "1"
+      },
+      "k4": {
+        "passAtK": "1",
+        "passHatK": "1"
+      },
+      "k5": {
+        "passAtK": "1",
+        "passHatK": "1"
+      }
+    }
+  }
+}
