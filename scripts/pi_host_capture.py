@@ -271,7 +271,8 @@ def snapshot(real_home: Path) -> dict[str, dict[str, str] | None]:
 
 
 def scan_summary(text: str, forbidden: Sequence[str]) -> list[str]:
-    hits = [f"secret pattern {p.pattern[:12]}" for p in SECRET_PATTERNS if p.search(text)]
+    # Report a pattern by its index only, so no pattern text reaches the console.
+    hits = [f"secret pattern #{i}" for i, p in enumerate(SECRET_PATTERNS) if p.search(text)]
     if ABSOLUTE_PATH.search(text):
         hits.append("absolute path")
     hits += ["forbidden local string" for f in forbidden if f and f in text]
