@@ -60,7 +60,8 @@ Every result keeps `executionAuthorization: false`.
 - [ ] T006 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-008 / SC-009 REQ-013 / SC-014): Implement the pure converter and the allowlist serializer.
   No file, network or clock access inside the converter; ids derived from record
   hashes. Dependencies: T003, T005 and a recorded owner authorization of code (spec,
-  Status). Target files: `agent_braid/harness_otel.py`.
+  Status). Owner code authorization for T006 only: 2026-12-01,
+  `evidence/owner-code-authorization-20261201.md`. Target files: `agent_braid/harness_otel.py`.
   Verification: procedure_004, procedure_014. Planned evidence: `evidence/t006.json`;
   obtained: none.
 - [ ] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `harness trace` commands.
