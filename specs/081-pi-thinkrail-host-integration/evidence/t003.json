@@ -1,0 +1,35 @@
+{
+  "candidateBinding": "Current source hashes; no frozen implementation commit claimed",
+  "executedChecks": [
+    {
+      "command": "python3 -m unittest tests.test_pi_host_capture",
+      "exitCode": 0,
+      "scope": "procedure_002 script part: dry run runs only --version with empty stdin in a disposable HOME and detects a real-configuration write; real mode env built from scratch (HOME, LANG, NO_COLOR, PATH, TMPDIR); sign-in location presence-only with refusals (missing, mode, real home, under ~/.pi); binary pinned by hash at its resolved target, refusals (relative, writable, bad version); raw output private 0700 outside the checkout; canaries in command metadata (binary directory), JSON keys, session values, stdout and stderr absent from the summary and present in raw output; summary scan blocks secrets, absolute paths and local strings with no evidence written; real roots snapshotted before Pi first runs and after, symlinked roots followed, a change or a raw secret writes no evidence; MCP row observed only with the direct-client control and an observed config location; negative-control skill name; failed probe, control or prompt leaves rows unobserved and exits 2; timeout kills the prompt; a crash mid-capture still compares the real roots.",
+      "testsRun": 29
+    },
+    {
+      "command": "python3 scripts/host_scan.py check",
+      "exitCode": 0,
+      "scope": "no new literal host collection"
+    }
+  ],
+  "executionAuthorization": false,
+  "inputs": {
+    "scripts/har_codex_capture.py": "7d91dc5a229542cbf1d8c8d2847e70c3b27e56fd396a160b9deea835ac5205e5",
+    "specs/081-pi-thinkrail-host-integration/tasks.md": "079e9c24463667400645cfb79d06512140bab0577de8f9b52744adb9a8a2f662",
+    "specs/081-pi-thinkrail-host-integration/validation-plan.md": "f1efc22ab3d0b7ce2abb93fe05ae36fd8ddee4e31697b5d36685d787ef5ba1a2"
+  },
+  "limits": "Fake binary only; no Pi or ThinkRail binary was run or installed. Every Pi location, flag, package format and the sign-in file path come from vendor documentation and are unverified until T004. Lowercase data keys and path parts that look like schema names are kept verbatim; only the user name and local paths are blocked by the summary scan. The repository diff and image secret scan happen at commit time (T004), not in the script. A real-configuration write reverted before the after snapshot is not detected. Pre-PR reviews are Claude subagents, not independent or human review.",
+  "method": "Actual offline unittest execution with a fake pi binary",
+  "outcome": "scripts/pi_host_capture.py: one-command Pi capture with --dry-run; Pi rows install-local, install-git, skill-loading, mcp-core, config-paths, session-jsonl-shape driven in a disposable HOME; install-npm and the three ThinkRail rows stay unobserved by design; redacted summary to evidence/pi-capture/.",
+  "outputs": {
+    "scripts/pi_host_capture.py": "f2e27fc9549e3c93db24f67d764ed351d85045d0f2e259dfe34e8af3c3d72237",
+    "tests/test_pi_host_capture.py": "8ea002363c26635e5aa66e87252600f43568707021e9cd568680ad1dbf05f7ab"
+  },
+  "pending": [
+    "T004 owner capture run (needs its own owner yes)",
+    "ThinkRail owner runbook in an isolated profile"
+  ],
+  "spec": "081-pi-thinkrail-host-integration",
+  "task": "SPEC-081/T003"
+}
