@@ -30,7 +30,7 @@ keeps `executionAuthorization` false.
 
 ## Phase P1 — observation
 
-- [ ] T003 (REQ-002 / SC-002 REQ-014 / SC-015 REQ-015 / SC-016): Write the one-command Pi and ThinkRail capture script with a dry-run mode and a disposable profile.
+- [x] T003 (REQ-002 / SC-002 REQ-014 / SC-015 REQ-015 / SC-016): Write the one-command Pi and ThinkRail capture script with a dry-run mode and a disposable profile.
   Modelled on `scripts/har_codex_capture.py` (#1421): pinned binary hash and
   version, environment built from scratch, raw output private (mode 0700), redacted
   shape summary with hashes. Sign-in: the owner signs in once, in their own
@@ -41,7 +41,7 @@ keeps `executionAuthorization` false.
   works. Tests use a fake binary that records its argv and stdin, so a dry run that
   invokes a prompt fails. Dependencies: T001, T002. Target files: `scripts/pi_host_capture.py`,
   `tests/test_pi_host_capture.py`. Verification: procedure_002, then `quick`.
-  Planned evidence: `evidence/t003.json`; obtained: none.
+  Planned evidence: `evidence/t003.json`; obtained: that file (2026-12-01, #1867): `scripts/pi_host_capture.py` with `--dry-run`, Pi rows driven in a disposable HOME; the T004 owner capture run is not done.
 - [ ] T004 (REQ-002 / SC-002 SC-003 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Owner runs the capture; commit the redacted Pi and ThinkRail matrix and amend the spec where a row contradicts it.
   Rows: `pi install` from npm, Git and local path; skill and extension loading; Pi
   core `mcp.json` support; configuration and session paths; session JSONL shape;

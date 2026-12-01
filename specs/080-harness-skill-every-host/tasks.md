@@ -88,9 +88,9 @@ configuration or publishes before T015.
   `evidence/heldout-codex.json`, `evidence/heldout-opencode.json`. Verification:
   procedure_008. Before the first run, refuse any prompt that shares five or more
   consecutive words with `SKILL.md`. Planned evidence: those three files; obtained: none.
-- [ ] T011 (REQ-009 / SC-009): Test telemetry: without a telemetry request no command carries `--telemetry local`; with one under OD-5 (a), `harness-*` counts rise by the calls made and store no record, path, hash or argument.
+- [x] T011 (REQ-009 / SC-009): Test telemetry: without a telemetry request no command carries `--telemetry local`; with one under OD-5 (a), `harness-*` counts rise by the calls made and store no record, path, hash or argument.
   Dependencies: T003, T001 (OD-5). Target files: `tests/test_harness_skill.py`.
-  Verification: procedure_009. Planned evidence: `evidence/t011.json`; obtained: none.
+  Verification: procedure_009. Planned evidence: `evidence/t011.json`; obtained: that file (2026-11-30, #1853): no telemetry flag without a request; counts rise with no record, path, hash or argument; mutation controls fail as expected.
 
 ## Phase P4 — release decision
 

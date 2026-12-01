@@ -31,33 +31,33 @@ records the owner decisions. `executionAuthorization` is false throughout.
 
 ## Phase P1 — format and module (unpublished)
 
-- [ ] T003 (REQ-002 / SC-002 REQ-004 / SC-004): Write the `braid-harness-pointers/v0.1` journal format: record fields, hash chain, bounds and fixed reason codes.
+- [x] T003 (REQ-002 / SC-002 REQ-004 / SC-004): Write the `braid-harness-pointers/v0.1` journal format: record fields, hash chain, bounds and fixed reason codes.
   Dependencies: T001 (OD-1, OD-6); T002. Target files:
   `specs/085-harness-promotion-pointers/contracts/pointer-journal.md`.
   Verification: procedure_002 and procedure_004. Planned evidence: `evidence/t003-format.json`;
-  obtained: none.
-- [ ] T004 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-004 / SC-004): Implement replay, owner-only moves and the extend-only atomic save.
+  obtained: `evidence/t003-format.json` (2026-12-01, #1870): the `braid-harness-pointers/v0.1` journal format.
+- [x] T004 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-004 / SC-004): Implement replay, owner-only moves and the extend-only atomic save.
   Dependencies: T003. Target files: `agent_braid/harness_pointers.py`,
   `tests/test_harness_pointers.py`. `agent_braid/harness_promotion.py` unchanged.
   Verification: procedure_002, procedure_003 and procedure_004, then `quick`. Planned evidence:
-  `evidence/t004-module.json`; obtained: none.
-- [ ] T005 (REQ-005 / SC-005 REQ-006 / SC-006): Implement the evidence gates for `candidate` and `adopted` against SPEC-083 verdicts and T013 decisions.
+  `evidence/t004-module.json`; obtained: `evidence/t004-module.json` (2026-12-01, #1874): replay and owner-only moves; 16 tests passed.
+- [x] T005 (REQ-005 / SC-005 REQ-006 / SC-006): Implement the evidence gates for `candidate` and `adopted` against SPEC-083 verdicts and T013 decisions.
   Dependencies: T004; SPEC-083 verdict format approved; T001 (OD-5).
   The `adopted` gate follows REQ-006 as amended 2026-11-30 (same-scope decision,
   required strata, no revoked evidence); the corpus hash is read from the SPEC-082
   corpus record in the repository, never from the caller.
   Target files: `agent_braid/harness_pointers.py`, `tests/test_harness_pointers.py`.
   Verification: procedure_005 and procedure_006, then `quick`. Planned evidence:
-  `evidence/t005-gates.json`; obtained: none.
-- [ ] T006 (REQ-007 / SC-007): Implement rollback as a repoint with revocation checks per OD-4.
+  `evidence/t005-gates.json`; obtained: `evidence/t005-gates.json` (2026-12-01, #1879): evidence gates for candidate and adopted; 28 tests passed.
+- [x] T006 (REQ-007 / SC-007): Implement rollback as a repoint with revocation checks per OD-4.
   Dependencies: T004; T001 (OD-4). Target files: `agent_braid/harness_pointers.py`,
   `tests/test_harness_pointers.py`. Verification: procedure_007, then `quick`.
-  Planned evidence: `evidence/t006-rollback.json`; obtained: none.
-- [ ] T007 (REQ-003 / SC-003 REQ-009 / SC-009 REQ-010 / SC-010): Add negative controls: agent and automatic-policy actors refused, no caller moves a label from an evaluation result, a move writes only the journal.
+  Planned evidence: `evidence/t006-rollback.json`; obtained: `evidence/t006-rollback.json` (2026-12-01, #1877): rollback as a repoint; 21 tests passed.
+- [x] T007 (REQ-003 / SC-003 REQ-009 / SC-009 REQ-010 / SC-010): Add negative controls: agent and automatic-policy actors refused, no caller moves a label from an evaluation result, a move writes only the journal.
   Dependencies: T005 T006. Target files: `tests/test_harness_pointers.py`.
   One mutation control per guard. Verification: procedure_003 and the module-level
   controls of procedure_009 (its end-to-end run through the owner script belongs to T009). Planned evidence:
-  `evidence/t007-controls.json`; obtained: none.
+  `evidence/t007-controls.json`; obtained: `evidence/t007-controls.json` (2026-12-01, #1880): negative controls; 32 tests passed.
 
 ## Phase P2 — surfaces
 

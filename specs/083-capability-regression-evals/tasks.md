@@ -28,7 +28,7 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
 
 ## Phase P1 — contract and fixtures
 
-- [ ] T003 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007): Write the protocol contract: registration and report record formats,
+- [x] T003 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007): Write the protocol contract: registration and report record formats,
   mandatory fields, estimand, uncertainty method with the binomial floor and
   informative-task rule, the sealed sensitivity methods, the use ledger, the
   regression summary, decision table and claim text.
@@ -36,8 +36,8 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   `specs/083-capability-regression-evals/contracts/regression-protocol.md`.
   Verification: procedure_002, procedure_003 and procedure_006 applied as a contract
   review. Planned evidence: `evidence/t003-contract.json`;
-  obtained: none.
-- [ ] T004 (REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007 REQ-008 / SC-008 REQ-009 / SC-009 REQ-010 / SC-010): Author hand-computed fixtures: one per verdict region,
+  obtained: `evidence/t003-contract.json` (2026-12-01, #1871): registration, ledger, report and acknowledgement formats and the bound.
+- [x] T004 (REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007 REQ-008 / SC-008 REQ-009 / SC-009 REQ-010 / SC-010): Author hand-computed fixtures: one per verdict region,
   pass@k and pass^k values, a trial-level-versus-clustered control, missing-outcome
   bounds, infrastructure errors below and above threshold, a task with no valid
   trial in one arm, the minimum-sample edge (19 informative tasks; 4 trials; baseline
@@ -46,7 +46,7 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   acknowledgement with a stale hash, and a sixth ledger use. Dependencies: T003. Target files:
   `specs/083-capability-regression-evals/fixtures/`. Verification: procedure_005 to
   procedure_010 (expected values only).
-  Planned evidence: `evidence/t004-fixtures.json` with fixture hashes; obtained: none.
+  Planned evidence: `evidence/t004-fixtures.json` with fixture hashes; obtained: `evidence/t004-fixtures.json` (2026-12-01, #1876): 25 hand-computed fixtures covering SC-004 to SC-012.
 
 ## Phase P2 — implementation (offline)
 

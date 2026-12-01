@@ -24,32 +24,32 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P1 — formats
 
-- [ ] T003 (REQ-002 / SC-002 REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011): Write the four versioned schemas: task record, corpus manifest, QA record and trial
+- [x] T003 (REQ-002 / SC-002 REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011): Write the four versioned schemas: task record, corpus manifest, QA record and trial
   record, with the closed stratum, partition, QA status and infra-error vocabularies.
   Dependencies: T001 (OD-2, OD-5). Target files:
   `schemas/0.3.0-experimental/harness-task.schema.json`,
   `harness-corpus-manifest.schema.json`, `harness-task-qa.schema.json`,
   `harness-trial-record.schema.json`. Verification: procedure_002, procedure_010.
-  Planned evidence: `evidence/t003.json`; obtained: none.
-- [ ] T004 (REQ-002 / SC-002 REQ-004 / SC-004 REQ-005 / SC-005): Implement the corpus validator: record shape, hashes, lineage-partition coherence,
+  Planned evidence: `evidence/t003.json`; obtained: that file (2026-11-30, #1846): the four versioned experimental schemas.
+- [x] T004 (REQ-002 / SC-002 REQ-004 / SC-004 REQ-005 / SC-005): Implement the corpus validator: record shape, hashes, lineage-partition coherence,
   SPEC-049 D1 rules (resolved L3 accepted), origin-specific provenance,
   partition-after-outcome refusal and the REQ-005 private scan (plain identity
   hashes, task ids, long private lines, salted commitments only); one mutation
   control per guard. Dependencies: T003. Target files:
   `agent_braid/harness_task_corpus.py`, `tests/test_harness_task_corpus.py`.
   Verification: procedure_002, procedure_004, procedure_005, then `quick`. Planned
-  evidence: `evidence/t004.json`; obtained: none.
+  evidence: `evidence/t004.json`; obtained: that file (2026-11-30, #1852): `agent_braid/harness_task_corpus.py` with one mutation control per guard.
 
 ## Phase P2 — corpus construction
 
-- [ ] T005 (REQ-003 / SC-003): Freeze the selection rule by SHA-256, then inventory merged PRs from local Git
+- [x] T005 (REQ-003 / SC-003): Freeze the selection rule by SHA-256, then inventory merged PRs from local Git
   history read-only; list every inspected PR as candidate or excluded with a reason
   and record yield. The rule fixes the test-and-fixture path rule, the pre-fix
   application and the counted failure classes (REQ-003). Dependencies: T001 (OD-1,
   OD-2). Target files:
   `scripts/har_corpus_inventory.py`, `corpus/selection-rule.md`,
   `corpus/inventory.json`. Verification: procedure_003. Planned evidence:
-  `evidence/t005-inventory.json`; obtained: none.
+  `evidence/t005-inventory.json`; obtained: `evidence/t005-inventory.json` (2026-11-30, #1859): selection rule v0.2 frozen by SHA-256; 736 merged PRs listed as candidate or excluded with a reason.
 - [ ] T006 (REQ-004 / SC-004): Assign lineages and partitions (stratified, recorded seed) before any candidate
   outcome, with lineages computed as connected components of recorded relation edges
   and unresolved pairs merged; carry L1–L4 with SPEC-049 D1 rules; owner freezes the
@@ -99,18 +99,18 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P4 — infrastructure controls
 
-- [ ] T014 (REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011): Implement the trial-record validator, the frozen infra classification rule, the run-id
+- [x] T014 (REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011): Implement the trial-record validator, the frozen infra classification rule, the run-id
   register with per-trial nonces and provenance-bound results, the REQ-009 accounting
   and stop precedence, and the summary bounds; test on synthetic trial fixtures only,
   with one mutation control per guard. Dependencies: T003, OD-5. Target files:
   `agent_braid/harness_trials.py`, `tests/test_harness_trials.py`. Verification:
   procedure_009, procedure_010, procedure_011, then `quick`. Planned evidence:
-  `evidence/t014.json`; obtained: none.
-- [ ] T015 (REQ-009 / SC-009): Negative controls: a synthetic job with injected infra errors at, under and over
+  `evidence/t014.json`; obtained: that file (2026-11-30, #1855): trial validator, frozen infra rule pinned by SHA-256, run-id register and accounting.
+- [x] T015 (REQ-009 / SC-009): Negative controls: a synthetic job with injected infra errors at, under and over
   the OD-5 threshold; show infra errors are never counted as 0 or pass and the job
   turns `invalid` over the threshold. Dependencies: T014. Target files:
   `tests/test_harness_trials.py`. Verification: procedure_009. Planned evidence:
-  `evidence/t015-controls.json`; obtained: none.
+  `evidence/t015-controls.json`; obtained: `evidence/t015-controls.json` (2026-11-30, #1861): SC-009 holds on synthetic jobs at, under and over the OD-5 threshold.
 
 ## Phase P5 — freeze and handoff
 

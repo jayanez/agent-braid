@@ -25,21 +25,21 @@ Every result keeps `executionAuthorization: false`.
   reading) were answered by the owner on 2026-11-30 with the recommended options
   (`evidence/owner-decisions-20261130.md`); REQ-005, REQ-006 and SC-007 were amended
   and the SC-001 disposition is "amended".
-- [ ] T003 (REQ-011 / SC-012): Draft the ADR for the OTel output contract and the export path (Proposed).
+- [x] T003 (REQ-011 / SC-012): Draft the ADR for the OTel output contract and the export path (Proposed).
   Covers the store location, the egress path and the AT-2026-004 move (OD-7). Reconciles
   the track's current `nextDecision` (a monthly radar review of convention and privacy
   stability) and its ingest-scoped capability delta with the egress path of this spec
   (T002 finding S86-013). Dependencies: T001. Target files: `docs/adr/` (new ADR). Verification:
-  procedure_012. Planned evidence: `evidence/t003-adr-draft.md`; obtained: none.
+  procedure_012. Planned evidence: `evidence/t003-adr-draft.md`; obtained: that file (2026-12-01, #1869): ADR 0047 drafted as Proposed.
 
 ## Phase P1 — contract
 
-- [ ] T004 (REQ-002 / SC-003): Pin one semantic-conventions-genai revision: commit, date, schema URL and license.
+- [x] T004 (REQ-002 / SC-003): Pin one semantic-conventions-genai revision: commit, date, schema URL and license.
   Record the source pin and the refusal codes for unknown or missing pins.
   Dependencies: T001. Target files: `specs/086-harness-otel-telemetry/source-pins.json`.
   Verification: procedure_003. Planned evidence: `evidence/t004-pin.json`;
-  obtained: none.
-- [ ] T005 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-007 / SC-008 REQ-008 / SC-009): Write the mapping contract `agent-braid-otel-genai/v0.1`.
+  obtained: that file (2026-12-01, #1872): semantic-conventions-genai v0.1.0 pinned with refusal codes.
+- [x] T005 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-007 / SC-008 REQ-008 / SC-009): Write the mapping contract `agent-braid-otel-genai/v0.1`.
   Span model, attribute allowlist, closed values (OD-3), outcome and `error.type`
   classes, conformance gaps, and the SPEC-047 mapping table. It also fixes, from the
   T002 triage: per span attribute, the verified source record and the gap behavior
@@ -53,7 +53,7 @@ Every result keeps `executionAuthorization: false`.
   `specs/086-harness-otel-telemetry/contracts/otel-genai-mapping.md`. Verification:
   contract review against the inputs of procedure_004, procedure_005, procedure_008
   and procedure_009 (the procedures themselves run in T010). Planned evidence:
-  `evidence/t005-contract-review.md`; obtained: none.
+  `evidence/t005-contract-review.md`; obtained: that file (2026-12-01, #1875): contract `agent-braid-otel-genai/v0.1` reviewed.
 
 ## Phase P2 — implementation (unreleased)
 

@@ -11,24 +11,24 @@ plan on 2026-11-27 (T001), so the tasks from T002 on may start.
 - [x] T001 (REQ-001 / SC-001): Owner review of spec and plan, including the capability names in the plan's membership table.
   Dependencies: none. Target files: none. Verification: procedure_001. Planned
   evidence: owner review record; obtained: `evidence/owner-decisions-20261127.md`.
-- [ ] T002 (REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007): Record the differential baseline from `develop` at 2a524884.
+- [x] T002 (REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007): Record the differential baseline from `develop` at 2a524884.
   Write the AST scan `scripts/host_scan.py` (tuples, lists, sets and dictionaries with two
   or more host identifiers in `agent_braid/` and `scripts/`) and generate from it every
   capability's members and order, every surface's stored spelling, the SHA-256 of
   `hosts.json`, and the outputs of the fixture commands of each surface in the plan.
   Fail if the scan finds a collection that is neither a plan site nor an exception.
   Requires T001. Target files: `scripts/host_scan.py`, `specs/087-host-registry/evidence/`. Verification: procedure_005, procedure_006, procedure_007.
-  Planned evidence: `evidence/t002-baseline.json`; obtained: none.
+  Planned evidence: `evidence/t002-baseline.json`; obtained: that file (2026-11-30, #1857): `scripts/host_scan.py` baseline at 2a524884.
 
 ## Phase P1 — registry
 
-- [ ] T003 (REQ-003 / SC-003 REQ-011 / SC-011 REQ-014 / SC-014): Implement `agent_braid/host_registry.py` and its unit tests.
+- [x] T003 (REQ-003 / SC-003 REQ-011 / SC-011 REQ-014 / SC-014): Implement `agent_braid/host_registry.py` and its unit tests.
   Closed identifiers, alias, surfaces, capabilities and the pure query functions of the
   plan; no file, network, environment or clock access; no qualification or
   authorization field. Requires T001 and T002. Target files:
   `agent_braid/host_registry.py`, `tests/test_host_registry.py`. Verification:
   procedure_003, procedure_011, procedure_014. Planned evidence: `evidence/t003.json`;
-  obtained: none.
+  obtained: that file (2026-11-30, #1860): `agent_braid/host_registry.py`; outcome pass, equal to the T002 baseline.
 - [ ] T004 (REQ-004 / SC-004 REQ-005 / SC-005): Normalize aliases at every host input and route stored spellings through the registry.
   Inputs call `normalize` before use; outputs call `spelling`; existing refusal codes
   stay. Requires T003. Target files: the input and output paths of sites 2, 3, 7, 16, 25

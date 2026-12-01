@@ -9,7 +9,7 @@ administrative decision, not a scientific finding, review or acceptance.
 
 Each source names its predecessor, so the chain is
 2026-10-31 → 2026-11-01 → 2026-11-07 → 2026-11-08 → 2026-11-10 →
-2026-11-30. The earlier
+2026-11-30 → 2026-12-01. The earlier
 [pending-closure packet](PENDING_CLOSURE_20261021.md) of 2026-10-21 is historical.
 
 | Date | # | Decision (scope as recorded in the source) | Spec | Source |
@@ -95,6 +95,11 @@ Each source names its predecessor, so the chain is
 | 2026-11-30 | 40 | SPEC-086 OQ-4: AT-2026-004 delta amended to egress at T015 | SPEC-086 | same |
 | 2026-11-30 | 41 | SPEC-086 OQ-5: SC-001 disposition "amended" | SPEC-086 | same |
 | 2026-11-30 | 42 | SPEC-086: loopback limited to literal `127.0.0.1` or `[::1]` | SPEC-086 | same |
+| 2026-12-01 | 1 | SPEC-087 host-scan exception for `scripts/spec080_heldout_runs.py` (extends OD-5 of 2026-11-27; #1863) | SPEC-087, SPEC-080 | [FOUNDER_DECISIONS_20261201.md](FOUNDER_DECISIONS_20261201.md) |
+| 2026-12-01 | 2 | SPEC-086: code authorized for T006 only; T007 onward needs a separate authorization | SPEC-086 | same |
+| 2026-12-01 | 3 | SPEC-083 T008 not done: the SPEC-049 protocol line is not added (supersedes 2026-11-30 decision 10); SC-002 stays without whole-file hash evidence | SPEC-083, SPEC-049 | same |
+| 2026-12-01 | 4 | SPEC-085 corpus hash = SHA-256 of the corpus manifest file bytes | SPEC-085 | same |
+| 2026-12-01 | 5 | A SPEC-083 report names the registration seal hash; the SPEC-085 gate accepts only that | SPEC-083, SPEC-085 | same |
 
 The 2026-11-08 record also points to program decisions L1–L5 in the
 [BL program](../../specs/070-braid-lightning-foundations/program.md).
