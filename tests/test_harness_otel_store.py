@@ -191,9 +191,10 @@ class StoreGuardTests(Base):
                 target.write(self.valid("y"))
             self.assertEqual(caught.exception.reason, "store-full")
         with mock.patch.object(store, "MAX_FILES", 1):
-            with self.assertRaises(store.StoreError):
+            with self.assertRaises(store.StoreError) as caught:
                 target.write(self.valid("y"))
-        target.write(self.valid("y"))  # control: within bounds it is stored
+            self.assertEqual(caught.exception.reason, "store-full")
+        self.assertTrue(target.write(self.valid("y"))["created"])  # control: same input, bound lifted
 
     def test_retention_on_write_and_read_only_summary(self):
         target = store.SpanStore(self.spans)
@@ -246,6 +247,77 @@ class StoreGuardTests(Base):
         self.assertNotIn(str(self.base), json.dumps(out))
         self.assertEqual(out["store"]["droppedAttributes"],
                          store._dropped(self.files()[0].read_bytes()))
+
+
+class LossAndControlTests(Base):
+    """REQ-009 loss paths and the remaining guard mutation controls."""
+
+    def valid(self, marker: str = "x") -> bytes:
+        return otel.serialize([], service_version="0.1.0+" + sha256(marker.encode()).hexdigest()[:8])
+
+    def test_unavailable_and_busy_stores_are_counted_losses(self):
+        def broken(*args, **kwargs):
+            raise OSError(13, "Permission denied")
+        with mock.patch.object(Path, "mkdir", broken):
+            code, out = self.derive()
+        self.assertEqual((code, out["reason"], out["loss"]), (2, "store-unavailable", {"spans": 2, "files": 1}))
+        import fcntl
+        self.assertEqual(self.derive()[0], 0)
+        lock = os.open(self.spans / "store.lock", os.O_RDWR)
+        self.addCleanup(os.close, lock)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        code, out = self.cli("trace", "derive", "--trial", str(self.trial))
+        self.assertEqual((code, out["reason"], out["loss"]["spans"]), (2, "store-busy", 1))
+
+    def test_unlink_failure_refuses_as_json_not_a_traceback(self):
+        self.derive()
+        with mock.patch.object(Path, "unlink", side_effect=OSError(1, "nope")):
+            code, out = self.cli("trace", "purge")
+        self.assertEqual((code, out["reason"]), (2, "store-unavailable"))
+        self.assertIs(out["executionAuthorization"], False)
+
+    def test_purge_checks_every_name_before_deleting(self):
+        self.derive()
+        (self.spans / "notes.txt").write_text("x")
+        code, out = self.cli("trace", "purge")
+        self.assertEqual((code, out["reason"]), (2, "store-unsafe"))
+        self.assertEqual(len(self.files()), 1)
+
+    def test_guard_controls_for_repository_and_file_checks(self):
+        repo = self.base / "repo"
+        (repo / ".git").mkdir(parents=True)
+        with mock.patch.object(store, "_safe", lambda path, directory=False: Path(path)):
+            store.SpanStore(repo / "spans").write(self.valid())  # control: unsafe place accepted
+        with mock.patch.object(otel, "check_file", lambda data: None):
+            store.SpanStore(self.spans).write(b'{"resourceSpans":[]}\n')  # control: unpinned accepted
+
+    def test_stale_temp_file_is_removed_on_write(self):
+        target = store.SpanStore(self.spans)
+        target.write(self.valid())
+        stale = self.spans / (".tmp-" + "0" * 32)
+        stale.write_bytes(b"partial")
+        os.chmod(stale, 0o600)
+        target.write(self.valid("y"))
+        self.assertFalse(stale.exists())
+
+    def test_rename_done_but_directory_fsync_failed_is_stored_not_lost(self):
+        real = os.fsync
+        calls = []
+
+        def fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                raise OSError(5, "I/O error")
+            return real(fd)
+        with mock.patch.object(store.os, "fsync", fsync):
+            out = store.SpanStore(self.spans).write(self.valid())
+        self.assertEqual((out["created"], out["durable"]), (True, False))
+
+    def test_oversize_input_has_an_input_reason(self):
+        big = self.base / "big.json"
+        big.write_bytes(b" " * (store.MAX_RECORD_BYTES + 1))
+        code, out = self.cli("trace", "derive", "--trial", str(big))
+        self.assertEqual((code, out["reason"]), (2, "input-too-large"))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
   "artifacts": [
     {
       "path": "agent_braid/harness_otel_store.py",
-      "sha256": "c4a1d3693163ebec64afe973a91e8b3405de9c4e28fd232e3510a49d27d7bb40"
+      "sha256": "00d3920426da35244a66cd26044d311ca06998aedb809286b565aae4a6a6e4dc"
     },
     {
       "path": "agent_braid/cli.py",
@@ -10,7 +10,7 @@
     },
     {
       "path": "tests/test_harness_otel_store.py",
-      "sha256": "bb9abe3a3910ad295ee38af4abbb6d72ca4de24e4626e640f02f202a0c8498ae"
+      "sha256": "2ff24e2afcfe07c354d7e44187f19e487998b0a4dea02243631a9b5d787c6591"
     }
   ],
   "baseCommit": "f2a723d96333c89517f416310920463cab1a1651",
@@ -24,11 +24,11 @@
     "Purge removes local span files only; exported copies cannot be recalled.",
     "Commands are top-level `agent-braid trace` per the owner answer of 2026-12-01; mapping contract section 8 still names the `harness trace` group (wording only)."
   ],
-  "outcome": "84 tests passed (15 new in tests/test_harness_otel_store.py)",
+  "outcome": "91 tests passed (22 new in tests/test_harness_otel_store.py)",
   "procedures": {
     "procedure_006": "default, OTEL_* variables, and harness capabilities/evidence/inspect with --telemetry local leave the span store absent; only `trace derive` writes, into a 0700 directory with 0600 files beside the SPEC-047 store; no skill text names `trace derive`; mutation controls: patching out the path guard lets an unsafe store be written, patching out the retention check keeps an expired file",
     "procedure_008 (route part)": "`trace derive` creates no SPEC-047 store and no harness-trace cell; control: a harness command with --telemetry local does create it",
-    "procedure_010 (partial, T011 completes)": "unsafe store and disk-full writes refuse with the lost span count; no temporary file is left",
+    "procedure_010 (partial, T011 completes)": "unsafe, unavailable (mkdir refused), busy (lock held) and disk-full stores refuse with the lost span count; a stored file whose directory fsync failed is reported created with durable false, not lost; no temporary file is left",
     "procedure_013 (input part)": "a host OTLP document given as a trial or observation is refused with invalid-input and no store write"
   },
   "task": "T007"

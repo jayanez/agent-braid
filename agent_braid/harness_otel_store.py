@@ -12,6 +12,7 @@ not recalled. Every result keeps ``executionAuthorization: false``.
 """
 from __future__ import annotations
 
+import argparse
 from contextlib import contextmanager
 from datetime import date, timedelta
 from hashlib import sha256
@@ -22,7 +23,6 @@ import re
 import secrets
 import stat
 import time
-import argparse
 from typing import Any, Iterator, Sequence
 
 from . import __version__, harness_otel as otel, tooling_telemetry
@@ -59,6 +59,14 @@ class StoreError(ValueError):
         super().__init__(reason)
 
 
+class DerivationLoss(StoreError):
+    """The conversion succeeded but its span file was not stored; ``spans`` were lost."""
+
+    def __init__(self, reason: str, spans: int):
+        super().__init__(reason)
+        self.loss = {"spans": spans, "files": 1}
+
+
 def default_directory() -> Path:
     """Beside the SPEC-047 store (``.../agent-braid/telemetry``), never inside it."""
     return tooling_telemetry.default_directory().parent / "otel-spans"
@@ -89,18 +97,21 @@ def _expired(day: date, today: date) -> bool:
     return not today - timedelta(days=RETENTION_DAYS - 1) <= day <= today
 
 
-def _read(path: Path, limit: int) -> bytes:
+def _read(path: Path, limit: int, reason: str) -> bytes:
+    """Bounded read of one regular, non-symlink file; ``reason`` names an oversize refusal."""
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         info = os.fstat(descriptor)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
-            raise StoreError("store-unsafe")
+        if not stat.S_ISREG(info.st_mode):
+            raise StoreError("store-unsafe" if reason == "store-unsafe" else "input-unreadable")
+        if info.st_size > limit:
+            raise StoreError(reason)
         with os.fdopen(descriptor, "rb", closefd=False) as stream:
             data = stream.read(limit + 1)
     finally:
         os.close(descriptor)
     if len(data) > limit:
-        raise StoreError("store-unsafe")
+        raise StoreError(reason)
     return data
 
 
@@ -119,15 +130,24 @@ class SpanStore:
     def __init__(self, directory: Path | None = None):
         self.directory = directory if directory is not None else default_directory()
 
-    def _entries(self, root: Path) -> Iterator[tuple[Path, date | None]]:
-        names = sorted(p.name for p in root.iterdir())
+    def _entries(self, root: Path) -> list[tuple[Path, date | None]]:
+        """Checked temp and span files (the lock file is skipped); any other name refuses."""
+        try:
+            names = sorted(p.name for p in root.iterdir())
+        except OSError:
+            raise StoreError("store-unavailable") from None
         if len(names) > MAX_FILES + 2:
             raise StoreError("store-full")
+        entries = []
         for name in names:
-            if name != LOCK_NAME and _TEMP.fullmatch(name) is None and _day(name) is None:
+            day = _day(name)
+            if name == LOCK_NAME:
+                _safe(root / name)
+                continue
+            if day is None and _TEMP.fullmatch(name) is None:
                 raise StoreError("store-unsafe")
-            path = _safe(root / name)
-            yield path, _day(name)
+            entries.append((_safe(root / name), day))
+        return entries
 
     @contextmanager
     def _locked(self) -> Iterator[Path]:
@@ -168,22 +188,22 @@ class SpanStore:
         today = _today()
         with self._locked() as root:
             expired, kept_bytes, kept = 0, 0, 0
-            for path, day in list(self._entries(root)):
-                if day is None:
-                    if path.name != LOCK_NAME:
-                        path.unlink()  # a temp file left by an interrupted write
-                    continue
-                if _expired(day, today):
-                    path.unlink()
-                    expired += 1
-                else:
-                    kept_bytes += path.stat().st_size
-                    kept += 1
+            try:
+                for path, day in self._entries(root):
+                    if day is None or _expired(day, today):
+                        path.unlink()  # a temp file left by an interrupted write, or expired
+                        expired += day is not None
+                    else:
+                        kept_bytes += path.stat().st_size
+                        kept += 1
+            except OSError:
+                raise StoreError("store-unavailable") from None
             name = f"{today.isoformat()}-{sha256(data).hexdigest()}.otlp.json"
             target = root / name
+            result = {"file": name, "created": False, "expiredRemoved": expired}
             if target.exists():
                 _safe(target)
-                return {"file": name, "created": False, "expiredRemoved": expired}
+                return result
             if kept >= MAX_FILES or kept_bytes + len(data) > MAX_STORE_BYTES:
                 raise StoreError("store-full")
             temp = root / f".tmp-{secrets.token_hex(16)}"
@@ -197,18 +217,24 @@ class SpanStore:
                 finally:
                     os.close(descriptor)
                 os.rename(temp, target)
-                directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-                try:
-                    os.fsync(directory)
-                finally:
-                    os.close(directory)
             except OSError:
                 try:
                     temp.unlink()
                 except OSError:
                     pass
                 raise StoreError("store-write-failed") from None
-            return {"file": name, "created": True, "expiredRemoved": expired}
+            # The file is in the store from here on; a failed directory fsync only weakens
+            # its durability across a crash, so it is reported, not counted as a loss.
+            result.update(created=True, durable=True)
+            try:
+                directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
+            except OSError:
+                result["durable"] = False
+            return result
 
     def summary(self) -> dict:
         """Read-only counts: no directory, lock or file is created, changed or removed."""
@@ -220,11 +246,14 @@ class SpanStore:
         for path, day in self._entries(root):
             if day is None:
                 continue
-            data = _read(path, MAX_FILE_BYTES)
+            try:
+                data = _read(path, MAX_FILE_BYTES, "store-unsafe")
+            except OSError:
+                raise StoreError("store-unavailable") from None
             try:
                 otel.check_file(data)
                 dropped += _dropped(data)
-            except (otel.OtelError, ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError):  # OtelError is a ValueError
                 raise StoreError("store-unsafe") from None
             size += len(data)
             per_day[day.isoformat()] = per_day.get(day.isoformat(), 0) + 1
@@ -239,25 +268,23 @@ class SpanStore:
         removed = 0
         if root.exists():
             with self._locked() as root:
-                for path, day in list(self._entries(root)):
-                    if path.name != LOCK_NAME:
+                for path, day in self._entries(root):  # every name is checked before any delete
+                    try:
                         path.unlink()
-                        removed += day is not None
+                    except OSError:
+                        raise StoreError("store-unavailable") from None
+                    removed += day is not None
         return {"removedFiles": removed, "externalCopies": "not-removed"}
 
 
 # --- derivation inputs (read-only) ----------------------------------------------------
 
 
-def _bytes(path: Path) -> bytes:
+def _json(path: Path, form: str | None = None) -> tuple[dict, bytes]:
     try:
-        return _read(Path(path), MAX_RECORD_BYTES)
+        raw = _read(Path(path), MAX_RECORD_BYTES, "input-too-large")
     except OSError:
         raise StoreError("input-unreadable") from None
-
-
-def _json(path: Path, form: str | None = None) -> tuple[dict, bytes]:
-    raw = _bytes(path)
     try:
         value = parse_json(raw)
     except InvalidDecision:
@@ -340,14 +367,6 @@ def derive(*, journals: Sequence[Path] = (), observations: Sequence[Path] = (),
     except StoreError as exc:
         raise DerivationLoss(exc.reason, spans) from None
     return {"stored": stored, "conversion": report, "limits": LIMITS}
-
-
-class DerivationLoss(StoreError):
-    """The conversion succeeded but its span file was not stored; ``spans`` were lost."""
-
-    def __init__(self, reason: str, spans: int):
-        super().__init__(reason)
-        self.loss = {"spans": spans, "files": 1}
 
 
 # --- `agent-braid trace` (top level; owner answer of 2026-12-01) ---------------------
