@@ -1,0 +1,103 @@
+{
+  "sourcePinsVersion": "0.1.0-experimental",
+  "retrievedAt": "2026-12-01",
+  "method": "Plain HTTPS GET of the GitHub REST API and raw.githubusercontent.com at an immutable commit; documentation only. No package installed, no code run.",
+  "mappingVersion": "agent-braid-otel-genai/v0.1",
+  "pin": {
+    "id": "otel-semconv-genai-v0.1.0",
+    "repository": "open-telemetry/semantic-conventions-genai",
+    "tag": "v0.1.0",
+    "commit": "d0e74ba6c48bcc4ded473b1828a8212f06b23753",
+    "commitDate": "2026-11-21T00:27:32Z",
+    "releasePublishedAt": "2026-11-21T00:29:01Z",
+    "schemaUrl": "https://opentelemetry.io/schemas/semconv-genai-dev/0.1.0-dev",
+    "schemaUrlSource": "model/manifest.yaml at the pinned commit (schema_url); recorded verbatim, not resolved",
+    "stability": "development",
+    "dependsOn": {
+      "repository": "open-telemetry/semantic-conventions",
+      "schemaUrl": "https://opentelemetry.io/schemas/1.45.0"
+    },
+    "license": "Apache-2.0"
+  },
+  "upstreamNotes": [
+    "v0.1.0 merges the separate invoke_workflow span into the invoke_agent internal span; gen_ai.operation.name stays invoke_workflow (CHANGELOG v0.1.0). The mapping contract (T005) maps the SPEC-086 evaluation-run span accordingly."
+  ],
+  "refusalCodes": {
+    "pin_missing": "span file has no convention pin",
+    "pin_unknown": "span file pin differs from the pin id, commit or schema URL above",
+    "mapping_version_missing": "span file has no mapping version",
+    "mapping_version_unknown": "span file mapping version is not agent-braid-otel-genai/v0.1"
+  },
+  "documents": [
+    {
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/LICENSE",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "status": "retrieved"
+    },
+    {
+      "path": "model/manifest.yaml",
+      "url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/model/manifest.yaml",
+      "bytes": 627,
+      "sha256": "be1d131c3d9f1c9d06bcee4540266d1ebd93b44ddd1afd4b1a1a4c3d092e5e88",
+      "status": "retrieved"
+    },
+    {
+      "path": "docs/gen-ai/gen-ai-agent-spans.md",
+      "url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/gen-ai-agent-spans.md",
+      "bytes": 51801,
+      "sha256": "0d2db04dd642e52c73eadf7b05b3ae1586d6ab99462c94a9c31e5cebff0e01ff",
+      "status": "retrieved"
+    },
+    {
+      "path": "docs/gen-ai/client-invoke-agent.md",
+      "url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/client-invoke-agent.md",
+      "bytes": 52195,
+      "sha256": "a127b08159e25bf05b67e82856adca62d85282c32412a01acde07a71547d17c6",
+      "status": "retrieved"
+    },
+    {
+      "path": "docs/gen-ai/execute-tool.md",
+      "url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/execute-tool.md",
+      "bytes": 69249,
+      "sha256": "7a72f0d602c6d023944d1e43f54caba53b4eeb2987ac46f6c272746d526d15f3",
+      "status": "retrieved"
+    },
+    {
+      "path": "docs/gen-ai/gen-ai-spans.md",
+      "url": "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/gen-ai-spans.md",
+      "bytes": 49206,
+      "sha256": "d5903bcc51af6458ac99ef213392a0674f223d6f237446dcff19545f256557a8",
+      "status": "retrieved"
+    }
+  ],
+  "retrievedUrls": [
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/commits/main",
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/commits/v0.1.0",
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/git/ref/tags/v0.1.0",
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/releases?per_page=3",
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/license",
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/contents/?ref=main",
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/contents/model?ref=v0.1.0",
+    "https://api.github.com/repos/open-telemetry/semantic-conventions-genai/contents/docs/gen-ai?ref=d0e74ba6c48bcc4ded473b1828a8212f06b23753",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/v0.1.0/versions.env",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/v0.1.0/CHANGELOG.md",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/v0.1.0/model/manifest.yaml",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/v0.1.0/LICENSE",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/LICENSE",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/model/manifest.yaml",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/gen-ai-agent-spans.md",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/client-invoke-agent.md",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/execute-tool.md",
+    "https://raw.githubusercontent.com/open-telemetry/semantic-conventions-genai/d0e74ba6c48bcc4ded473b1828a8212f06b23753/docs/gen-ai/gen-ai-spans.md"
+  ],
+  "outsideUpstream": [
+    "https://opentelemetry.io/schemas/gen-ai/0.1.0 (one GET, HTTP 404; a guessed schema location, not used)"
+  ],
+  "limits": [
+    "The conventions are status Development; a newer revision needs a reviewed mapping diff and a new mapping version (REQ-002, ADR 0047).",
+    "main was at 81b5d438 (2026-11-25) when read; the release tag was pinned instead of main.",
+    "executionAuthorization stays false."
+  ]
+}

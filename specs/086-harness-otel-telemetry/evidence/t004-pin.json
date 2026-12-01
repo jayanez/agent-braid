@@ -1,0 +1,17 @@
+{
+  "task": "T004",
+  "procedure": "procedure_003 (inputs only; the refusal test runs in T010)",
+  "date": "2026-12-01",
+  "sourcePins": "specs/086-harness-otel-telemetry/source-pins.json",
+  "sourcePinsSha256": "70dc6c8fa5320a1b976747763ef4559deeb51251c816fe4115fe61bc66cb9fd7",
+  "pinId": "otel-semconv-genai-v0.1.0",
+  "commit": "d0e74ba6c48bcc4ded473b1828a8212f06b23753",
+  "refusalCodes": [
+    "pin_missing",
+    "pin_unknown",
+    "mapping_version_missing",
+    "mapping_version_unknown"
+  ],
+  "limits": "Pin recorded by a derived track; no reader or refusal is implemented yet. executionAuthorization false.",
+  "executionAuthorization": false
+}
