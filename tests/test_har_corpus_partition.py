@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""SPEC-082 T006 (REQ-004 / SC-004): seeded, stratified lineage and partition assignment.
+
+Lineages are the connected components of the REQ-004 relation edges, every candidate
+gets a stratum with its evidence, whole lineages are assigned per stratum with a
+recorded seed, a target that cannot be met refuses, and the dry-run manifest candidate
+passes the T004 validator. Nothing here freezes an assignment.
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import har_corpus_partition as part  # noqa: E402
+from agent_braid import harness_task_corpus as corpus  # noqa: E402
+
+PROPORTIONS = {"discovery": 40, "holdout": 40, "private-holdout": 20}
+SEED = 20261201
+
+
+def entry(pr: int, specs=(), modules=("tests/test_a.py",)) -> dict:
+    return {"status": "candidate", "pr": pr, "subject": f"fix: change {pr} (#{pr})",
+            "specFeatures": sorted(specs), "testModules": sorted(m for m in modules if "/test_" in m),
+            "preFixCommit": f"{pr:040x}", "fixCommit": f"{pr + 1:040x}", "mergeDate": "2026-10-01"}
+
+
+def tasks_for(entries, extra_paths=None) -> list[dict]:
+    extra_paths = extra_paths or {}
+    return [part.task_input(e, sorted(set(e["testModules"]) | set(extra_paths.get(e["pr"], ()))))
+            for e in entries]
+
+
+def spread(n: int) -> list[dict]:
+    """n unrelated candidates: distinct spec features and test modules."""
+    return [entry(100 + i, specs=(f"{100 + i:03d}",), modules=(f"tests/test_m{i}.py",)) for i in range(n)]
+
+
+class EdgeTests(unittest.TestCase):
+    def test_shared_spec_feature_is_an_edge(self):
+        tasks = tasks_for([entry(1, ("061",), ("tests/test_a.py",)), entry(2, ("061",), ("tests/test_b.py",))])
+        edges = part.build_edges(tasks)
+        self.assertEqual([(e["from"], e["to"], e["relation"]) for e in edges], [("pr-1", "pr-2", "shared-spec")])
+        self.assertIn("061", edges[0]["evidence"])
+
+    def test_shared_test_module_and_fixture_file_are_edges(self):
+        tasks = tasks_for([entry(1, (), ("tests/test_a.py",)), entry(2, (), ("tests/test_a.py",)),
+                           entry(3, (), ("tests/test_c.py",)), entry(4, (), ("tests/test_d.py",))],
+                          extra_paths={3: ["tests/fixtures/x.json"], 4: ["tests/fixtures/x.json"]})
+        edges = part.build_edges(tasks)
+        self.assertEqual({(e["from"], e["to"], e["relation"]) for e in edges},
+                         {("pr-1", "pr-2", "shared-fixture"), ("pr-3", "pr-4", "shared-fixture")})
+
+    def test_unrelated_candidates_have_no_edge(self):
+        self.assertEqual(part.build_edges(tasks_for(spread(3))), [])
+
+    def test_lineages_are_transitive_components(self):
+        # 1-2 share a spec, 2-3 share a module, 4 stands alone: two lineages.
+        tasks = tasks_for([entry(1, ("010",), ("tests/test_a.py",)), entry(2, ("010",), ("tests/test_b.py",)),
+                           entry(3, ("020",), ("tests/test_b.py",)), entry(4, ("030",), ("tests/test_d.py",))])
+        lineages = part.build_lineages(tasks, part.build_edges(tasks))
+        self.assertEqual([sorted(l["taskIds"]) for l in lineages], [["pr-1", "pr-2", "pr-3"], ["pr-4"]])
+
+    def test_relation_paths_outside_tests_are_refused(self):
+        with self.assertRaises(part.PartitionError) as caught:
+            part.task_input(entry(1), ["agent_braid/x.py"])
+        self.assertEqual(caught.exception.code, "relation-path-outside-tests")
+
+
+class StratumTests(unittest.TestCase):
+    def test_repository_history_fix_is_repair_with_evidence(self):
+        stratum, evidence = part.stratum_of(entry(5))
+        self.assertEqual(stratum, "repair")
+        self.assertIn("fix", evidence)
+
+    def test_non_fix_or_non_candidate_is_refused(self):
+        for bad in ({**entry(5), "subject": "feat: x (#5)"}, {**entry(5), "status": "excluded"}):
+            with self.assertRaises(part.PartitionError) as caught:
+                part.stratum_of(bad)
+            self.assertEqual(caught.exception.code, "stratum-undecidable")
+
+    def test_mixed_stratum_lineage_is_refused(self):
+        lineage = {"lineageId": "lineage-01", "taskIds": ["a", "b"], "spec049Lineages": []}
+        with self.assertRaises(part.PartitionError) as caught:
+            part.lineage_stratum(lineage, {"a": "repair", "b": "continuity"})
+        self.assertEqual(caught.exception.code, "lineage-mixes-strata")
+
+
+class AssignmentTests(unittest.TestCase):
+    def lineages(self, sizes, stratum="repair", labels=None):
+        labels = labels or {}
+        out, n = [], 0
+        for i, size in enumerate(sizes):
+            ids = [f"t{n + k:03d}" for k in range(size)]
+            n += size
+            out.append({"lineageId": f"lineage-{i:02d}", "taskIds": ids, "stratum": stratum,
+                        "spec049Lineages": labels.get(i, [])})
+        return out
+
+    def test_same_seed_same_assignment_and_whole_lineages(self):
+        lin = self.lineages([1] * 10)
+        first = part.assign(lin, PROPORTIONS, SEED, tolerance=10)
+        self.assertEqual(first, part.assign(lin, PROPORTIONS, SEED, tolerance=10))
+        counts = part.task_counts(lin, first)
+        self.assertEqual(counts, {"discovery": 4, "holdout": 4, "private-holdout": 2, "unassigned": 0})
+
+    def test_seed_changes_which_lineages_but_not_the_counts(self):
+        lin = self.lineages([1] * 10)
+        a, b = (part.assign(lin, PROPORTIONS, s, tolerance=10) for s in (1, 2))
+        self.assertNotEqual(a, b)
+        self.assertEqual(part.task_counts(lin, a), part.task_counts(lin, b))
+
+    def test_strata_are_assigned_separately(self):
+        lin = self.lineages([1] * 5) + [
+            {**l, "lineageId": f"c-{l['lineageId']}", "taskIds": [f"c{t}" for t in l["taskIds"]],
+             "stratum": "continuity"} for l in self.lineages([1] * 5)]
+        result = part.assign(lin, PROPORTIONS, SEED, tolerance=20)
+        for stratum in ("repair", "continuity"):
+            chosen = [result[l["lineageId"]] for l in lin if l["stratum"] == stratum]
+            self.assertEqual(sorted(chosen).count("discovery"), 2, stratum)
+            self.assertEqual(sorted(chosen).count("holdout"), 2, stratum)
+
+    def test_one_dominant_lineage_refuses_with_counts(self):
+        lin = self.lineages([20, 4, 4, 2, 1, 1, 1, 1, 1, 1, 1])
+        with self.assertRaises(part.PartitionError) as caught:
+            part.assign(lin, PROPORTIONS, SEED, tolerance=10)
+        self.assertEqual(caught.exception.code, "target-unmet")
+        self.assertIn("discovery", caught.exception.detail)
+
+    def test_wider_tolerance_accepts_the_same_input(self):
+        lin = self.lineages([20, 4, 4, 2, 1, 1, 1, 1, 1, 1, 1])
+        counts = part.task_counts(lin, part.assign(lin, PROPORTIONS, SEED, tolerance=20))
+        self.assertEqual(sum(counts.values()), 37)
+        self.assertGreater(counts["private-holdout"], 0)
+
+    def test_partition_left_empty_refuses(self):
+        with self.assertRaises(part.PartitionError) as caught:
+            part.assign(self.lineages([1, 1]), PROPORTIONS, SEED, tolerance=100)
+        self.assertEqual(caught.exception.code, "target-unmet")
+
+    def test_unresolved_l3_stays_unassigned_and_l4_unqualified_is_not_held_out(self):
+        lin = self.lineages([1] * 10, labels={0: ["L3"], 1: ["L4"]})
+        for seed in range(30):
+            result = part.assign(lin, PROPORTIONS, seed, tolerance=15, l3_status="unresolved", l4_qualifies=False)
+            self.assertEqual(result["lineage-00"], "unassigned")
+            self.assertNotEqual(result["lineage-01"], "holdout")
+
+    def test_bad_inputs_refuse(self):
+        lin = self.lineages([1] * 10)
+        cases = [({"discovery": 50, "holdout": 40, "private-holdout": 20}, SEED, "proportions-not-100"),
+                 (PROPORTIONS, -1, "invalid-seed"), (PROPORTIONS, 2 ** 64, "invalid-seed"),
+                 (PROPORTIONS, True, "invalid-seed")]
+        for proportions, seed, code in cases:
+            with self.assertRaises(part.PartitionError) as caught:
+                part.assign(lin, proportions, seed, tolerance=10)
+            self.assertEqual(caught.exception.code, code)
+
+
+class ManifestTests(unittest.TestCase):
+    def build(self, n=10, tolerance=10):
+        entries = spread(n)
+        return part.build_proposal(entries, {e["pr"]: e["testModules"] for e in entries}, seed=SEED,
+                                   proportions=PROPORTIONS, tolerance=tolerance,
+                                   selection_rule_sha256="a" * 64, assigned_at="2026-12-01T00:00:00Z")
+
+    def test_manifest_candidate_is_draft_and_validator_accepted(self):
+        proposal = self.build()
+        manifest = proposal["manifestCandidate"]
+        corpus.validate_manifest(manifest)
+        self.assertEqual(manifest["status"], "draft")
+        self.assertFalse(manifest["executionAuthorization"])
+        self.assertEqual(manifest["assignment"]["seed"], SEED)
+
+    def test_private_tasks_never_appear_in_public_fields(self):
+        proposal = self.build()
+        manifest = proposal["manifestCandidate"]
+        public_ids = {t["taskId"] for t in manifest["tasks"]}
+        private = proposal["privateTaskIds"]
+        self.assertEqual(len(private), 2)
+        self.assertFalse(public_ids & set(private))
+        text = json.dumps(manifest)
+        for task_id in private:
+            self.assertNotIn(f'"{task_id}"', text)
+        self.assertEqual(sum(manifest["privateHoldout"]["countsByStratum"].values()), 2)
+
+    def test_summary_has_counts_and_no_subjects(self):
+        proposal = self.build()
+        summary = json.dumps(proposal["summary"])
+        self.assertNotIn("fix:", summary)
+        self.assertEqual(proposal["summary"]["tasksByPartition"]["private-holdout"], 2)
+        self.assertEqual(proposal["summary"]["lineageSizes"], [1] * 10)
+        self.assertEqual(len(proposal["summary"]["evidenceSha256"]["strata"]), 64)
+
+
+class CliTests(unittest.TestCase):
+    def test_cli_requires_dry_run_and_seed(self):
+        for argv in (["--seed", "1"], ["--dry-run"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                part.main(argv)
+
+    def test_cli_refuses_output_inside_the_repository(self):
+        with self.assertRaises(part.PartitionError) as caught:
+            part.check_output(ROOT / "specs/082-harness-task-qa-infra-controls/corpus/manifest.json")
+        self.assertEqual(caught.exception.code, "output-inside-repository")
+
+
+if __name__ == "__main__":
+    unittest.main()
