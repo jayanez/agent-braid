@@ -202,6 +202,8 @@ class SpanStore:
                     if time.monotonic() >= deadline:
                         raise StoreError("store-busy") from None
                     time.sleep(0.001)
+                except OSError:  # e.g. ENOLCK on a network file system: a counted loss
+                    raise StoreError("store-unavailable") from None
             yield root
         finally:
             os.close(descriptor)
