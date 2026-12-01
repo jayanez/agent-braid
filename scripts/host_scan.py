@@ -135,7 +135,8 @@ SITES = (
     Site(26, "agent_braid/view_loom.py", "tuple", ("claude", "codex"), "viewer-hosts", True, ("'braid'", "'other'")),
 )
 
-# The ten exception files of the plan, each with the reason the owner confirmed at T001 (OD-5).
+# The ten exception files of the plan, each with the reason the owner confirmed at T001 (OD-5), and the
+# SPEC-080 held-out driver the owner added on 2026-12-01.
 _SPEC069 = ("SPEC-069 and SPEC-072 measurement driver: host-keyed tables and REQUIRED_HOSTS tied to recorded "
             "held-out evidence; SPEC-088 migrates what it touches.")
 _SPEC_KIT = "Spec Kit agent integrations (codex, claude assistants of the Spec Kit tooling), not Agent Braid hosts."
@@ -150,6 +151,8 @@ EXCEPTIONS = {
     "scripts/test_spec_kit_integration.py": _SPEC_KIT,
     "scripts/validate_spec_kit.py": _SPEC_KIT,
     "scripts/validate_m0_closure.py": _SPEC_KIT,
+    # Owner answer of 2026-12-01, extending the OD-5 list of 2026-11-27.
+    "scripts/spec080_heldout_runs.py": "SPEC-080 measurement driver; migrates to the registry later.",
 }
 
 # The two modules that own host lists by definition: the registry (T003) and this scan's own record of

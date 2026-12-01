@@ -88,7 +88,8 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(result["unclassified"], [])
         self.assertEqual(result["missing"], [])
         self.assertEqual(len(result["sites"]), 34)
-        self.assertEqual(len(result["exceptions"]), 29)
+        # 29 plan exceptions plus the 5 collections of scripts/spec080_heldout_runs.py (owner, 2026-12-01).
+        self.assertEqual(len(result["exceptions"]), 34)
         self.assertEqual({item.path for item in result["exceptions"]}, set(host_scan.EXCEPTIONS))
 
     def test_loose_list_is_unclassified(self):
