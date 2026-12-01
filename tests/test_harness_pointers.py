@@ -300,11 +300,11 @@ def verdict(reg=None, *, result="noninferior", eligible=True, hard=1, typed=None
     summary = {"hardInitialCount": 2, "hardStandingAfterConfirmation": hard,
                "tasks": [{"taskRef": "c" * 64}]}
     report = {"format": hp.REGRESSION_REPORT, "class": "regression",
-              "registrationSha256": digest(reg), "result": result,
+              "registrationSha256": reg["sealSha256"], "result": result,
               "promotionEligible": eligible, "regressionSummary": summary,
               "summarySha256": digest(summary), "executionAuthorization": False}
     report.update(report_over or {})
-    acknowledgement = {"format": hp.REGRESSION_ACK, "registrationSha256": digest(reg),
+    acknowledgement = {"format": hp.REGRESSION_ACK, "registrationSha256": reg["sealSha256"],
                        "verdictSha256": digest(report), "summarySha256": report["summarySha256"],
                        "hardStandingAfterConfirmation": hard if typed is None else typed,
                        "acknowledgedAt": "2026-12-01T00:00:00Z", "owner": "founder",
@@ -427,12 +427,16 @@ class GateTests(Refusal):  # SC-005, SC-006
             self.refused("revoked-evidence", self.adopt,
                          registry=self.registry.revoke_evidence(revoked, at=15, reason="bad"))
 
-    def test_report_may_name_the_registration_seal(self):
-        v = verdict(self.reg, report_over={"registrationSha256": self.reg["sealSha256"]})
+    def test_report_must_name_the_registration_seal(self):
+        # Owner decision 2026-12-01: only the seal hash binds a report to its registration.
+        whole = digest(self.reg)
+        self.assertNotEqual(whole, self.reg["sealSha256"])
+        v = verdict(self.reg, report_over={"registrationSha256": whole})
         v["acknowledgement"]["verdictSha256"] = digest(v["report"])
-        v["acknowledgement"]["registrationSha256"] = self.reg["sealSha256"]
-        self.assertEqual(self.cand(verdict=v).labels["candidate"], self.target)
+        v["acknowledgement"]["registrationSha256"] = whole
+        self.refused("registration-not-seal", self.cand, verdict=v)
         v["report"]["registrationSha256"] = h("other")
+        v["acknowledgement"]["verdictSha256"] = digest(v["report"])
         self.refused("invalid-verdict", self.cand, verdict=v)
 
     def test_baseline_follows_adopted_and_rollback_skips_the_gate(self):

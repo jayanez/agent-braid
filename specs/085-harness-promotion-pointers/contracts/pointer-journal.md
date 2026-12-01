@@ -169,6 +169,7 @@ checks `not-at-candidate` first, then the `candidate` codes, then the rest.
 | `verdict-missing` | no SPEC-083 verdict is given |
 | `invalid-verdict` | the registration, report or summary is malformed, its seal or hashes do not match, or the report is not bound to that registration |
 | `no-regression-verdict` | the report is a capability report |
+| `registration-not-seal` | the report names the hash of the whole SPEC-083 registration instead of its `sealSha256` |
 | `verdict-not-noninferior` | the result is not `noninferior` or `promotionEligible` is not true |
 | `verdict-stale` | the registration's candidate is not the target, or its baseline is not the replayed `adopted` hash (the SPEC-049 arm-A candidate when `adopted` is empty) |
 | `corpus-unavailable` | the SPEC-082 corpus manifest file cannot be read as a regular, non-linked file |
@@ -183,9 +184,12 @@ checks `not-at-candidate` first, then the `candidate` codes, then the rest.
 
 `scope-mismatch`, `invalid-gate` and `revoked-evidence` keep their meaning above. The
 corpus hash is the SHA-256 of the manifest file bytes, read by the module from the
-repository path; a caller never supplies it. The report's `registrationSha256` may be
-either the hash of the whole SPEC-083 registration or its verified `sealSha256` (the
-SPEC-083 contract does not fix which). `requiredStrata` are named by the owner in the
+repository path; a caller never supplies it (confirmed by the owner on 2026-12-01,
+[owner-decisions-20261201.md](../evidence/owner-decisions-20261201.md); if SPEC-082
+T016 later defines another manifest hash, this rule aligns then). The report's
+`registrationSha256` must be the registration's verified `sealSha256`, the hash the
+owner signs at SPEC-083 T009; any other value, including the hash of the whole
+registration, refuses (confirmed by the owner on 2026-12-01, same record). `requiredStrata` are named by the owner in the
 record's gate and reviewed in the move's pull request; no specification fixes them.
 A move to `adopted` checks its own fresh verdict; it need not be the one bound on the
 `candidate` record. Replay checks the gate's shape only; the T009 required CI check re-evaluates its

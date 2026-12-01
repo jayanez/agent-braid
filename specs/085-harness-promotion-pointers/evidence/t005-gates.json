@@ -22,7 +22,8 @@
   },
   "limits": [
     "Synthetic SPEC-083 records built to the contract; SPEC-083's own validators (083 T005/T006) are not yet merged, so only the fields SPEC-085 binds are checked here.",
-    "The corpus hash is the SHA-256 of the SPEC-082 corpus manifest file bytes at a repository path the caller names; SPEC-082 does not yet commit a manifest or define a manifest hash, so this is an implementation reading recorded in the contract.",
+    "The corpus hash is the SHA-256 of the SPEC-082 corpus manifest file bytes at a repository path the caller names; confirmed by the owner on 2026-12-01 (evidence/owner-decisions-20261201.md); if SPEC-082 T016 later defines another manifest hash, align then.",
+    "A report names its registration by the registration's sealSha256 only; a whole-registration hash refuses registration-not-seal. Confirmed by the owner on 2026-12-01 (evidence/owner-decisions-20261201.md); this follow-up is outside the recorded T005 run.",
     "The typed count's terminal-only reading and private-title handling belong to the T009 owner script.",
     "Actor is self-asserted; protection is the owner-merged pull request (OD-2).",
     "The corpus manifest path is caller-named; tying it to the repository's SPEC-082 manifest location, and reading the typed count only from the controlling terminal, belong to the T009 owner script.",
