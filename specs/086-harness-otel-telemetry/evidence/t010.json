@@ -1,0 +1,54 @@
+{
+  "artifacts": [
+    {
+      "path": "tests/test_harness_otel.py",
+      "sha256": "8267b3bef94d955c7664ccc73b8d84fac5d9827b2e7d54e20ae968ebd531396a"
+    },
+    {
+      "path": "tests/test_harness_otel_store.py",
+      "sha256": "ae3ec2b1408ee96cbc86a8e562e1a15c160091022694195fbc786cc1c27fd79c"
+    },
+    {
+      "path": "tests/test_harness_otel_export.py",
+      "sha256": "54ff4034318988560773e32df82935fe5a5edd80564c73919e992ea445794cde"
+    },
+    {
+      "path": "tests/test_telemetry_audit.py",
+      "sha256": "0f63ec9b38eddeee29523b528efaa3d293f9cd11c610e8b84daebfeef17a08e8"
+    },
+    {
+      "path": "tests/test_harness_cli_telemetry.py",
+      "sha256": "08610b2176ef2bfb3923f40d9a4ea145271e60303b5507243ba4470b9eb0b4d7"
+    },
+    {
+      "path": "agent_braid/harness_otel_store.py",
+      "sha256": "0d5988bb1750fbbd4aa8e2173c491812e2ba6f13db62c433aa0a0cfd797c6122"
+    }
+  ],
+  "baseCommit": "52081337d514e0a7d9e70130c9c65202abb47fec",
+  "command": "python -m unittest tests.test_harness_otel tests.test_harness_otel_store tests.test_harness_otel_export tests.test_telemetry_audit tests.test_harness_cli_telemetry",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "guards": {
+    "OTEL_* refusal (procedure_006, 007)": "ConsentTests with OTEL_* set; test_harness_otel_export decoy-listener test",
+    "allowlist (procedure_005)": "tests/test_harness_otel.py test_report_counts_drops_and_mutation_controls_notice_a_removed_check",
+    "consent (procedure_006)": "test_harness_otel_store ConsentTests; controls: path guard and retention patched off",
+    "false execution authorization (procedure_014)": "GuardTests.test_every_result_success_or_refusal_has_false_execution_authorization; test_harness_otel per-span check; test_telemetry_audit refusals; control: a command value claiming executionAuthorization true is overridden (run() now writes the field last)",
+    "host exporter and host ingest absence (procedure_013)": "GuardTests.test_host_exporter_configuration_is_never_written, control: a derive patched to write host settings is caught; ConsentTests host OTLP input refused",
+    "loopback limit (procedure_015)": "test_harness_otel_export EndpointTests, control: widened loopback set reaches the dialer spy",
+    "no invented times (procedure_004)": "tests/test_harness_otel.py untimed and missing-start cases",
+    "no promotion or grant (procedure_016)": "GuardTests.test_no_promotion_or_grant_is_written_or_called, control: a derive patched to call ProfileRegistry.record is caught; test_dashboard_and_score_inputs_are_refused",
+    "pin check (procedure_003)": "tests/test_harness_otel.py pin refusal codes; test_harness_otel_store GuardTests.test_unknown_pin_in_the_store_is_refused_by_status_and_export, control: check_file patched off accepts it",
+    "read-only audit (procedure_011)": "test_telemetry_audit SpanAuditTests, control: the old Store().report() path writes",
+    "store isolation (procedure_008)": "GuardTests.test_spec047_store_is_unchanged_by_every_trace_command; ConsentTests route control"
+  },
+  "limits": [
+    "Mutation controls patch one guard at a time in-process; they are not a mutation-testing tool run.",
+    "procedure_009 and procedure_010 are covered by T006 and T011 respectively; procedure_012 is T015.",
+    "`quick` was not run locally (escalates to the full suite); CI `validate` is the profile evidence.",
+    "Absence guards with no code to remove carry detector controls only: OTEL_* refusal (no environment read exists; the export decoy-listener test is the behavioural check), no invented times (T006 converter tests), host OTLP ingest refusal and dashboard/score refusal (input validators shared with harness records).",
+    "The SPEC-047 isolation test patches nothing; its route control is ConsentTests.test_store_sits_beside_the_spec047_store_and_records_no_trace_cell."
+  ],
+  "outcome": "OK (6 new guard tests in tests/test_harness_otel_store.py; earlier suites unchanged)",
+  "task": "T010"
+}
