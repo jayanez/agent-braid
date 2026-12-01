@@ -79,7 +79,6 @@ EXACT_VERSION = re.compile(r"\A[0-9]+(\.[0-9]+)*([-+][0-9A-Za-z.-]+)?\Z")
 SHA256_HEX = re.compile(r"\A[0-9a-f]{64}\Z")
 ARTIFACT_DIGEST = re.compile(r"\A(sha256:[0-9a-f]{64}|sha512-[A-Za-z0-9+/]{86}==)\Z")
 IMAGE = re.compile(r"\A[a-z0-9][a-z0-9._/:-]*@sha256:[0-9a-f]{64}\Z")
-IMAGE_KEYS = ("docker_image", "image", "images")
 LATER_GATES = ("T006", "T005", "T004")
 CHECK_IDS = ("pins", "job-config", "runtime", "harbor", "images")
 
@@ -127,6 +126,9 @@ def pin_problems(pins) -> List[str]:
     if not adapters:
         problems.append("no adapter is pinned")
     for adapter in adapters:
+        if not isinstance(adapter, dict):
+            problems.append(f"adapter entry {adapter!r} is not an object")
+            continue
         name = adapter.get("name") or "?"
         if not isinstance(adapter.get("version"), str) or not EXACT_VERSION.match(adapter["version"]):
             problems.append(f"adapter {name} version is not an exact version")
@@ -150,7 +152,7 @@ def probe_config(pins) -> dict:
 def _image_refs(node):
     if isinstance(node, dict):
         for key, value in node.items():
-            if key in IMAGE_KEYS:
+            if key.endswith(("image", "images")):
                 yield from (value if isinstance(value, list) else [value])
             else:
                 yield from _image_refs(value)
@@ -168,12 +170,15 @@ def config_problems(config, pins) -> List[str]:
     if not isinstance(agents, list) or not agents:
         problems.append("job config names no agent")
         agents = []
-    for agent in agents:
-        name = agent.get("name") if isinstance(agent, dict) else None
+    names = [a.get("name") if isinstance(a, dict) else None for a in agents]
+    problems.extend(f"pinned adapter {n} is absent from the job config" for n in pinned if n not in names)
+    problems.extend(f"agent {n!r} is listed twice" for n in sorted(set(x for x in names if names.count(x) > 1), key=str))
+    for agent, name in zip(agents, names):
         if name not in pinned:
             problems.append(f"agent {name!r} has no pin")
             continue
-        version = (agent.get("kwargs") or {}).get("version")
+        kwargs = agent.get("kwargs")
+        version = kwargs.get("version") if isinstance(kwargs, dict) else None
         if version != pinned[name]:
             problems.append(f"agent {name} version {version!r} does not match the pin {pinned[name]!r}")
     for ref in _image_refs(config):
@@ -334,8 +339,15 @@ def _refuse(message: str) -> int:
     return 2
 
 
-def _write(path: Path, record: dict) -> None:
-    path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+def _write(path: Path, record: dict) -> bool:
+    text = json.dumps(record, indent=2, sort_keys=True) + "\n"
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as error:
+        print(f"ERROR: record not written to {path}: {error}; the record follows", file=sys.stderr)
+        print(text, file=sys.stderr)
+        return False
+    return True
 
 
 def _head() -> str:
@@ -354,13 +366,19 @@ def main(argv=None, runner: Runner = run_command, pins=None, commit: Optional[st
     if evidence.exists():
         try:
             status = json.loads(evidence.read_text(encoding="utf-8")).get("status")
-        except (ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError):
             return _refuse(f"{evidence} is unreadable; not overwritten")
         if status != "planned":
             return _refuse(f"{evidence} already holds a final {status!r} record")
+    if commit is None:
+        try:
+            commit = _head()
+        except GateError as error:
+            return _refuse(f"cannot read the candidate commit: {error}")
     if not args.run:
-        record = planned_record(pins, commit or _head())
-        _write(evidence, record)
+        record = planned_record(pins, commit)
+        if not _write(evidence, record):
+            return 1
         for problem in record["pinProblems"]:
             print(f"blocked: {problem}")
         print(f"planned record written to {evidence}")
@@ -375,8 +393,9 @@ def main(argv=None, runner: Runner = run_command, pins=None, commit: Optional[st
         return _refuse(f"--venv {venv} is inside the repository")
     if venv.exists():
         return _refuse(f"--venv {venv} already exists; choose a new directory")
-    record = run_gate(runner, pins, args.python, venv, commit or _head())
-    _write(evidence, record)
+    record = run_gate(runner, pins, args.python, venv, commit)
+    if not _write(evidence, record):
+        return 1
     print(f"T003 {record['status']}: {evidence}")
     for check in record["checks"]:
         print(f"  {check['id']}: {check['outcome']} {check['reason']}".rstrip())

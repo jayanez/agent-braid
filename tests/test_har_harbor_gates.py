@@ -111,6 +111,8 @@ class PinTests(unittest.TestCase):
     def test_image_references(self):
         self.assertIsNone(gates.image_problem(IMAGE))
         self.assertIsNone(gates.image_problem("ghcr.io/o/r:1.0@" + DIGEST))
+        self.assertEqual(gates._repo_digest("localhost:5000/x:1@" + DIGEST), ("localhost:5000/x", DIGEST))
+        self.assertEqual(gates._repo_digest("python:3.13@" + DIGEST), gates._repo_digest(IMAGE))
         for bad in ("python:latest", "python", "python:3.13", "python@sha256:abc",
                     "python@" + DIGEST.upper(), gates.PLACEHOLDER, ""):
             self.assertIsNotNone(gates.image_problem(bad), bad)
@@ -176,6 +178,26 @@ class ConfigTests(unittest.TestCase):
             config = gates.probe_config(pins)
             mutate(config)
             self.assertTrue(gates.config_problems(config, pins))
+
+    def test_unexpected_image_key_missing_or_duplicate_agent_refuses(self):
+        pins = complete_pins()
+        config = gates.probe_config(pins)
+        config["environment"] = {"base_image": "python:latest"}
+        self.assertTrue(gates.config_problems(config, pins))
+        config = gates.probe_config(pins)
+        config["agents"].pop()
+        self.assertTrue(gates.config_problems(config, pins))
+        config = gates.probe_config(pins)
+        config["agents"].append(dict(config["agents"][0]))
+        self.assertTrue(gates.config_problems(config, pins))
+        config = gates.probe_config(pins)
+        config["agents"][0]["kwargs"] = ["1.2.3"]
+        self.assertTrue(gates.config_problems(config, pins))
+
+    def test_non_object_adapter_pin_refuses(self):
+        pins = complete_pins()
+        pins["adapters"].append("x")
+        self.assertTrue(gates.pin_problems(pins))
 
     def test_non_mapping_config_refuses(self):
         self.assertTrue(gates.config_problems([], complete_pins()))
@@ -374,6 +396,26 @@ class CliTests(unittest.TestCase):
         record = gates.run_gate(FakeRunner(pins), pins, "/x", self.dir / "venv", "c" * 40, config=config)
         self.assertEqual(record["status"], "failed")
         self.assertEqual(record["checks"][1]["outcome"], "fail")
+
+    def test_unwritable_evidence_prints_the_record(self):
+        pins = complete_pins()
+        code, _, err = self.main("--run", "--python", "/x", "--venv", str(self.dir / "venv"),
+                                 "--evidence", str(self.dir / "missing" / "t003.json"),
+                                 runner=FakeRunner(pins), pins=pins)
+        self.assertEqual(code, 1)
+        self.assertIn('"status": "passed"', err)
+
+    def test_unreadable_existing_record_refuses(self):
+        for text in ("garbage", "[]"):
+            self.evidence.write_text(text)
+            code, _, _ = self.main("--evidence", str(self.evidence))
+            self.assertEqual(code, 2)
+            self.assertEqual(self.evidence.read_text(), text)
+
+    def test_run_without_python_or_venv_refuses(self):
+        code, _, _ = self.main("--run", "--evidence", str(self.evidence), pins=complete_pins())
+        self.assertEqual(code, 2)
+        self.assertFalse(self.evidence.exists())
 
     def test_run_writes_the_gate_record(self):
         pins = complete_pins()
