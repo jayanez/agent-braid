@@ -23,7 +23,7 @@
     "docs": "docs/tooling/NATIVE_PLUGINS.md and docs/tooling/PLUGIN_PACKAGE_README.md (copied into the package as README.md) say that local builds from develop package harness as an eighth skill and that it is in no published release until REQ-008 and REQ-010 pass. Release-history paragraphs for alpha.6 and alpha.7 keep their seven-skill wording."
   },
   "filesChanged": [
-    {"path": "scripts/build_native_plugin.py", "sha256": "70f2f72c24efafa5467262a2a5d083f79824df4c54f8730974673019719638b4"},
+    {"path": "scripts/build_native_plugin.py", "sha256": "9e0c9a7a6f0c916c91eebcf8968f0f2414858751aa9e16eb2ce539cbd092ffd0"},
     {"path": "integrations/agent-braid/plugin/opencode/index.js", "sha256": "47b28e5655a3e0528f4255107081350a517ed0dc1abfbf199c4481ec5a91005b"},
     {"path": "agent_braid/plugin_opencode.py", "sha256": "5a5ab5525d6c4a7761d817ab455898ac5e6306f756c73ca2d17145b13980f2ab"},
     {"path": "docs/tooling/NATIVE_PLUGINS.md", "sha256": "a2e8cf2c0f6094b40e98826b331ccc4416ebe7a88e749755a675f8f551cc78a1"},

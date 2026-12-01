@@ -74,7 +74,7 @@ def copy_tracked_opencode_entry(destination):
 
 
 SKILL_SUBSTITUTIONS = {f'agent-braid-{x}': x for x in ('analyze', 'plan', 'evidence', 'execute', 'recover')}
-# Plugin-only skills ship verbatim from integrations/agent-braid/plugin/<name>/ (SPEC-080 T005 adds harness).
+# Plugin-only skills ship verbatim from integrations/agent-braid/plugin/<name>/.
 PLUGIN_ONLY_SKILLS = ('setup', 'telemetry-audit', 'harness')
 PACKAGED_SKILL_NAMES = frozenset(SKILL_SUBSTITUTIONS.values()) | frozenset(PLUGIN_ONLY_SKILLS)
 NAME_PATTERN = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
