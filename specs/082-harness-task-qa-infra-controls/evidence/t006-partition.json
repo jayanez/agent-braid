@@ -117,147 +117,7 @@
       "shared-fixture": 7,
       "shared-spec": 16
     },
-    "edgesNotMerged": [
-      {
-        "from": "private:fa94f7bdaa828efc66de72180ca5c306f530318d7e82ec39aa3a6f872a6be1b9",
-        "to": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "relation": "shared-spec",
-        "evidence": "052"
-      },
-      {
-        "from": "private:564339cd71f6451da43471a82ad84012bc4a8c53f2b1f209f01a4bbf658a224c",
-        "to": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "relation": "shared-spec",
-        "evidence": "052"
-      },
-      {
-        "from": "pr-959",
-        "to": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "pr-959",
-        "to": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "relation": "shared-fixture",
-        "evidence": "tests/test_harness_qualification_probes.py"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1045",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1048",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1048",
-        "relation": "shared-fixture",
-        "evidence": "tests/test_harness_qualification_probes.py"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1049",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1049",
-        "relation": "shared-fixture",
-        "evidence": "tests/test_harness_containment_macos.py"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1069",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1069",
-        "relation": "shared-fixture",
-        "evidence": "tests/test_harness_containment_macos.py"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1077",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1077",
-        "relation": "shared-fixture",
-        "evidence": "tests/test_harness_containment_macos.py"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1084",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1084",
-        "relation": "shared-fixture",
-        "evidence": "tests/test_harness_containment_macos.py, tests/test_harness_qualification_probes.py"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1134",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1134",
-        "relation": "shared-fixture",
-        "evidence": "tests/test_harness_qualification_probes.py"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1299",
-        "relation": "shared-spec",
-        "evidence": "066"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1363",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1397",
-        "relation": "shared-spec",
-        "evidence": "065"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "private:ab6b072f49df73c78189df779fc050a48df97227a832fb59accf81024234fd28",
-        "relation": "shared-spec",
-        "evidence": "052"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1477",
-        "relation": "shared-spec",
-        "evidence": "067"
-      },
-      {
-        "from": "private:93c0694fcf69d193076f0388afcd36c4cce515edf39cae6bb3931656a03151c1",
-        "to": "pr-1488",
-        "relation": "shared-spec",
-        "evidence": "067"
-      }
-    ],
-    "endpointNotation": "A public endpoint is its task id. A private-holdout endpoint is 'private:' followed by SHA-256 over the per-corpus secret salt and the task id bytes (REQ-005); the salt is in the private store, never in the repository",
+    "edgesNotMergedRecord": "Counts and the bridgeEdges evidence hash only: the bridge is in private-holdout, so its edge list (with endpoints and evidence) stays out of the public tree (REQ-005); re-running the recorded command reproduces the list and its hash",
     "noteOnProposal": "The proposal text placed the bridge's single-task lineage in holdout; the reproduced assignment (same hashes and counts) places it in private-holdout. The counts 15/15/7 and every hash are unchanged"
   },
   "privacy": {
@@ -281,6 +141,11 @@
       "command": "REQ-005 marker scan (harness_task_corpus.private_markers / check_public) over the manifest and this record",
       "exitCode": 0,
       "scope": "No private task id found in the public files written by T006"
+    },
+    {
+      "command": "privateHoldout.commitments = sorted(harness_task_corpus.commitment(salt, canonical JSON of each private candidate's inventory entry))",
+      "exitCode": 0,
+      "scope": "Replaces the script's throwaway salt with the per-corpus salt generated for the private store; verifiable only against the private store (T007)"
     }
   ],
   "inputs": {
