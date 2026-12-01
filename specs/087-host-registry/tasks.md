@@ -29,12 +29,12 @@ plan on 2026-11-27 (T001), so the tasks from T002 on may start.
   `agent_braid/host_registry.py`, `tests/test_host_registry.py`. Verification:
   procedure_003, procedure_011, procedure_014. Planned evidence: `evidence/t003.json`;
   obtained: that file (2026-11-30, #1860): `agent_braid/host_registry.py`; outcome pass, equal to the T002 baseline.
-- [ ] T004 (REQ-004 / SC-004 REQ-005 / SC-005): Normalize aliases at every host input and route stored spellings through the registry.
+- [x] T004 (REQ-004 / SC-004 REQ-005 / SC-005): Normalize aliases at every host input and route stored spellings through the registry.
   Inputs call `normalize` before use; outputs call `spelling`; existing refusal codes
   stay. Requires T003. Target files: the input and output paths of sites 2, 3, 7, 16, 25
   and 4 in the plan, including the `--host` options of `plugin_cli`, `tooling_cli` and
   `view_cli`. Verification: procedure_004, procedure_005. Planned evidence:
-  `evidence/t004.json`; obtained: none.
+  `evidence/t004.json`; obtained: that file (2026-12-01, #1865).
 
 ## Phase P2 — replace the sites
 
@@ -49,7 +49,7 @@ plan on 2026-11-27 (T001), so the tasks from T002 on may start.
   `agent_braid/tooling_incremental_usage.py`, `agent_braid/lightning_schema.py`,
   `agent_braid/lightning_export.py`, their tests. Verification: procedure_002,
   procedure_006, procedure_009. Planned evidence: `evidence/t005.json`; obtained: none.
-- [ ] T006 (REQ-002 / SC-002 REQ-008 / SC-008 REQ-009 / SC-009 REQ-013 / SC-013 REQ-015 / SC-015): Replace the harness, viewer, plugin CLI, installer and packaging-script sites and add the `hosts.json` consistency test.
+- [x] T006 (REQ-002 / SC-002 REQ-008 / SC-008 REQ-009 / SC-009 REQ-013 / SC-013 REQ-015 / SC-015): Replace the harness, viewer, plugin CLI, installer and packaging-script sites and add the `hosts.json` consistency test.
   Sites 1 to 6 and 21 to 26 of the plan. `hosts.json` is not edited; harness
   qualification rows and gates are not changed; viewer labels `braid` and `other` stay
   in the viewer. Requires T004. Target files: `agent_braid/plugin_cli.py`,
@@ -59,7 +59,7 @@ plan on 2026-11-27 (T001), so the tasks from T002 on may start.
   `agent_braid/tooling_install.py`, `scripts/build_native_plugin.py`,
   `scripts/reproduce_native_plugin.py`, their tests. Verification: procedure_002,
   procedure_008, procedure_013, procedure_015. Planned evidence: `evidence/t006.json`;
-  obtained: none.
+  obtained: that file (2026-12-01, #1868).
 - [ ] T007 (REQ-002 / SC-002 REQ-010 / SC-010): Add the guard test against loose host lists.
   Reuses `scripts/host_scan.py`; the exception list is the ten files of the plan, each
   with its reason; a fixture proves it reports a new loose list. Requires T005 and T006.

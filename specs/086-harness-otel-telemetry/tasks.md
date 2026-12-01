@@ -57,14 +57,14 @@ Every result keeps `executionAuthorization: false`.
 
 ## Phase P2 — implementation (unreleased)
 
-- [ ] T006 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-008 / SC-009 REQ-013 / SC-014): Implement the pure converter and the allowlist serializer.
+- [x] T006 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-008 / SC-009 REQ-013 / SC-014): Implement the pure converter and the allowlist serializer.
   No file, network or clock access inside the converter; ids derived from record
   hashes. Dependencies: T003, T005 and a recorded owner authorization of code (spec,
   Status). Owner code authorization for T006 only: 2026-12-01,
   `evidence/owner-code-authorization-20261201.md`. Target files: `agent_braid/harness_otel.py`.
   Verification: procedure_004, procedure_014. Planned evidence: `evidence/t006.json`;
-  obtained: none.
-- [ ] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `trace` commands.
+  obtained: merged in #1878 (2026-12-01): `agent_braid/harness_otel.py` and `tests/test_harness_otel.py`; no `evidence/t006.json` file was committed.
+- [x] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `trace` commands.
   Off by default; `OTEL_*` ignored; skills cannot enable it. Under OD-2 the explicit
   mode is the operator running the derivation command; no other harness command
   writes spans, including with `--telemetry local` or `OTEL_*` set; the `trace` group
@@ -75,8 +75,8 @@ Every result keeps `executionAuthorization: false`.
   Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer).
   Dependencies: T006, OD-1. Target files: `agent_braid/harness_otel_store.py`,
   `agent_braid/cli.py`. Verification: procedure_006. Planned evidence:
-  `evidence/t007.json`; obtained: that record (2026-12-01).
-- [ ] T008 (REQ-006 / SC-007 REQ-014 / SC-015): Implement the opt-in OTLP/HTTP JSON export with pending-batch retry and deduplication.
+  `evidence/t007.json`; obtained: that record (2026-12-01, #1888).
+- [x] T008 (REQ-006 / SC-007 REQ-014 / SC-015): Implement the opt-in OTLP/HTTP JSON export with pending-batch retry and deduplication.
   Loopback only under OD-5 (literal `127.0.0.1` or `[::1]`, no name resolution, no
   proxy); no redirects; bounded body. A failed or unacknowledged batch stays pending;
   a retry keeps the same span ids; no batch is resent after a success response
@@ -84,8 +84,8 @@ Every result keeps `executionAuthorization: false`.
   Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer).
   Dependencies: T007, OD-5.
   Target files: `agent_braid/harness_otel_export.py`. Verification: procedure_007,
-  procedure_015. Planned evidence: `evidence/t008.json`; obtained: that record (2026-12-01).
-- [ ] T009 (REQ-010 / SC-011 REQ-013 / SC-014): Extend `telemetry audit-logs` and the `telemetry-audit` skill with a read-only span section.
+  procedure_015. Planned evidence: `evidence/t008.json`; obtained: that record (2026-12-01, #1891).
+- [x] T009 (REQ-010 / SC-011 REQ-013 / SC-014): Extend `telemetry audit-logs` and the `telemetry-audit` skill with a read-only span section.
   Every audit result, success or refusal, is structured and keeps
   `executionAuthorization: false`; today `audit()` returns no such field and an
   invalid input gets a text-only refusal (T002 finding S86-015). The owner allowed
@@ -95,7 +95,7 @@ Every result keeps `executionAuthorization: false`.
   Target files: `agent_braid/telemetry_audit.py`, the `audit-logs` route in
   `agent_braid/tooling_telemetry_cli.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`. Verification:
-  procedure_011, procedure_014. Planned evidence: `evidence/t009.json`; obtained: that record (2026-12-01).
+  procedure_011, procedure_014. Planned evidence: `evidence/t009.json`; obtained: that record (2026-12-01, #1892).
 - [ ] T010 (REQ-002 / SC-003 REQ-003 / SC-004 REQ-004 / SC-005 REQ-005 / SC-006 REQ-006 / SC-007 REQ-007 / SC-008 REQ-008 / SC-009 REQ-010 / SC-011 REQ-012 / SC-013 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Tests with one mutation control per guard.
   Guards: pin check, allowlist, no invented times, consent, `OTEL_*` refusal,
   loopback limit, store isolation, host exporter and host ingest absence,
