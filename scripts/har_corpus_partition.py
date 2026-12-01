@@ -281,7 +281,9 @@ def build_proposal(entries: list[Mapping], test_paths: Mapping[int, Iterable[str
                            "assignment": _digest(partitions)},
         "status": "draft", "executionAuthorization": False,
     }
-    return {"summary": summary, "manifestCandidate": manifest, "privateTaskIds": private_ids}
+    # The REQ-004 amendment's unmerged edges, with their evidence, for the T006 record.
+    return {"summary": summary, "manifestCandidate": manifest, "privateTaskIds": private_ids,
+            "bridge": {"taskIds": bridges, "edgesNotMerged": bridge_edges}}
 
 
 # --- command ------------------------------------------------------------------------------

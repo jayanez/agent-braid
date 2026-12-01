@@ -260,6 +260,33 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(summary["lineageSizes"], [1] * 10)
         corpus.validate_manifest(proposal["manifestCandidate"])
         self.assertTrue(all("pr-1" not in (e["from"], e["to"]) for e in proposal["manifestCandidate"]["edges"]))
+        self.assertEqual(proposal["bridge"]["taskIds"], ["pr-1"])
+        recorded = proposal["bridge"]["edgesNotMerged"]
+        self.assertEqual([e["evidence"] for e in recorded], ["010", "020"])
+        self.assertEqual(summary["evidenceSha256"]["bridgeEdges"], part._digest(recorded))
+        self.assertEqual(summary["bridgeSpecFeatureCounts"], [2])
+
+    def test_no_bridge_changes_nothing(self):
+        entries = spread(10)
+        proposal = part.build_proposal(entries, {e["pr"]: e["testModules"] for e in entries}, seed=SEED,
+                                       proportions=PROPORTIONS, tolerance=10, selection_rule_sha256="a" * 64,
+                                       assigned_at="2026-12-01T00:00:00Z")
+        self.assertEqual(proposal["summary"]["bridgeCandidates"], 0)
+        self.assertEqual(proposal["bridge"], {"taskIds": [], "edgesNotMerged": []})
+
+    def test_negative_control_unresolved_edge_disqualifies(self):
+        tasks = self.hub()
+        edges = part.build_edges(tasks) + [{"from": "pr-1", "to": "pr-2", "relation": "unresolved", "evidence": "?"}]
+        self.assertEqual(part.bridge_candidates(tasks, edges), [])
+
+    def test_two_bridges_stop_the_proposal(self):
+        entries = [entry(1, ("010",), ("tests/test_a.py",)), entry(2, ("010", "020"), ("tests/test_b.py",)),
+                   entry(3, ("020", "030"), ("tests/test_c.py",)), entry(4, ("030",), ("tests/test_d.py",))] + spread(6)
+        with self.assertRaises(part.PartitionError) as caught:
+            part.build_proposal(entries, {e["pr"]: e["testModules"] for e in entries}, seed=SEED,
+                                proportions=PROPORTIONS, tolerance=10, selection_rule_sha256="a" * 64,
+                                assigned_at="2026-12-01T00:00:00Z")
+        self.assertEqual(caught.exception.code, "bridge-not-unique")
 
 
 class ManifestTests(unittest.TestCase):
