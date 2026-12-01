@@ -1,0 +1,121 @@
+{
+  "schema": "agent-braid-spec087-task-evidence/v1",
+  "task": "T005",
+  "requirements": [
+    "REQ-002",
+    "REQ-006",
+    "REQ-009"
+  ],
+  "procedures": [
+    "procedure_002",
+    "procedure_006",
+    "procedure_009"
+  ],
+  "candidateCommit": "66631d381727efe61940a50158df2c096f96ddde",
+  "python": "3.12.13",
+  "files": {
+    "agent_braid/tooling_hosts.py": "7179c160e1ccf9a2d20211efd939f0257aa2450cb611dcd51bf1e7eb7c68589a",
+    "agent_braid/tooling_evaluation.py": "3b062904ce9c3ab7d82c98357a950a701a229537e5ff2d1b52d9fbd7dd73534a",
+    "agent_braid/tooling_human_audit.py": "605e6b6597174d8a3f28fd46e9dac2c6b62fff7ebea915a07051ad390cd38ee1",
+    "agent_braid/tooling_subscription_estimate.py": "ca5bfab3c9da285e31a997facf7f281786378b28d915c80f750529dbb093e143",
+    "agent_braid/tooling_host_events.py": "3619a94b686a007b4b1d5934f816c0d45fd7ab36e508f1806125741263c0f521",
+    "agent_braid/tooling_incremental_usage.py": "35fa3e334d88f4a2b569916ad3eab005a4e9bc5017bdf44e6378d710603d05e4",
+    "agent_braid/lightning_config.py": "809996d4a7520b1f40bc9bced2991ccb4282d0380b6c1c22b2d1cd2b0cd3ca1d",
+    "agent_braid/lightning_schema.py": "3d5126923b9e8661f30ed6ffe511f2a0e63525b81c9d16e5661315323e8cf53f",
+    "agent_braid/lightning_export.py": "c7cb13e58a7781b82d1a355ccc6176401800fe31f250e0ae9ac6730e5e73b9ac",
+    "agent_braid/view_loom.py": "4e5ab3c29623fda359114e548a78954525b619a392d151af0d81a01003e4d613",
+    "scripts/host_scan.py": "62a797b47d93619403ee2d16b3bf9b4dc2b0d88ccc0852a980973d11f39611c4",
+    "tests/test_host_registry_sites.py": "de32270417f9d4fe9aa7f5c80403bff4491b0f4bae7cd6187a07b92d6b8ba4e9",
+    "tests/test_host_scan.py": "7e4829fb72ef6445c89c17cf5489b7bb09da56aabc2be1680b510f4afc6ecbd6",
+    "tests/test_lightning_cli.py": "dd3c741af593758754a263c179d0c93c454c653f6c858278e7faff5741733bd4",
+    "tests/test_spec075_boundaries.py": "d3cc232aa3f887ef42fc341078286d151591e5e86e23346580e29c20d55a69b0"
+  },
+  "sites": {
+    "replaced": {
+      "7": "tooling_hosts._SUPPORTED_HOSTS = frozenset(stored('tooling-measurement')); the parser host is spelling(plan.host, 'host-events')",
+      "8": "tooling_evaluation.HOSTS = stored('tooling-measurement')",
+      "9": "tooling_human_audit.HOSTS = stored('tooling-measurement')",
+      "10": "tooling_subscription_estimate._HOSTS = frozenset(stored('tooling-measurement'))",
+      "14": "tooling_host_events Host = Literal[stored('host-events')]; membership test reads stored('host-events')",
+      "15": "tooling_incremental_usage Host = Literal[stored('host-events')]; membership test reads stored('host-events')",
+      "16": "lightning_config.HOSTS = stored('lightning-run')",
+      "17": "lightning_schema.HOSTS = stored('lightning-run')",
+      "18": "lightning_export terms-decision host membership = stored('lightning-run')",
+      "26": "view_loom.HOSTS = ('braid', *stored('viewer-hosts'), 'other') (deferred from T006 while the Lightning pilots ran)"
+    },
+    "pinned": {
+      "11": "tooling_subscription._AUTH keys = stored('tooling-measurement')",
+      "12": "tooling_interface_observer._ORIGINS keys = stored('tooling-measurement')",
+      "13": "tooling_model_identity provider, authentication and domain tables (inline) keys = stored('tooling-measurement'), checked on the source",
+      "19": "lightning_runner.CREDENTIALS keys and the inline fake-binary and binary tables = stored('lightning-run')",
+      "20": "lightning_hosts.META_TOOLS and PARSERS keys = stored('lightning-tool-classes')"
+    },
+    "notReplaced": {
+      "5": "scripts/build_native_plugin.py: owned by SPEC-080 (#1847); not edited by T005"
+    }
+  },
+  "boundaryAllowlists": "tests/test_lightning_cli.py (BoundaryTests, BL2BoundaryTests) and tests/test_spec075_boundaries.py name host_registry as an allowed local import: it is standard library only and reads, writes and launches nothing",
+  "unitTests": {
+    "command": "python -m unittest -v tests.test_host_registry_sites",
+    "outcome": "pass",
+    "tests": [
+      "test_a_capability_change_is_reported",
+      "test_a_key_without_the_capability_is_reported",
+      "test_adapter_passes_the_host_events_spelling_to_the_parser",
+      "test_an_inline_key_without_the_capability_is_reported",
+      "test_file_is_unchanged_and_equals_the_registry",
+      "test_gate_set_excludes_opencode",
+      "test_host_events_conversion_is_the_registry_spelling",
+      "test_inline_key_sets_equal_their_capability",
+      "test_key_sets_equal_their_capability",
+      "test_membership_sites_refuse_hosts_outside_their_capability",
+      "test_registry_spelling_change_is_reported",
+      "test_replaced_and_pinned_sites_hold_the_registry_answer",
+      "test_replaced_sites_hold_the_registry_answer",
+      "test_replaced_sites_read_the_registry",
+      "test_terms_decision_refuses_a_host_without_lightning_run",
+      "test_viewer_labels_are_viewer_vocabulary"
+    ]
+  },
+  "existingSuites": {
+    "modules": "every tests/test_*.py importing a touched module, host_registry or host_scan (105 modules), with jsonschema available",
+    "tests": 2523,
+    "outcome": "pass"
+  },
+  "fixtureComparison": {
+    "command": "python scripts/host_scan.py baseline --root <checkout of candidateCommit> --compare evidence/t002-baseline.json --replaced 2 3 4:list 6 7 8 9 10 14 15 16 17 18 22 25 26",
+    "before": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
+    "after": "66631d381727efe61940a50158df2c096f96ddde",
+    "identical": false,
+    "differences": [
+      "exceptions"
+    ],
+    "argparseExempt": [],
+    "aliasAccepted": [],
+    "aliasIndistinct": [],
+    "capabilityFromRegistry": {
+      "host-events": {
+        "members": [
+          "codex",
+          "claude-code"
+        ],
+        "storedSpelling": [
+          "codex",
+          "claude"
+        ],
+        "orderObservedAt": [
+          "agent_braid/host_registry.py"
+        ],
+        "sites": []
+      }
+    },
+    "explainedDifferences": {
+      "exceptions": "scripts/spec080_heldout_runs.py added to the scan exceptions by the owner on 2026-12-01 (#1863, extends OD-5); no site, capability, spelling, hosts.json or fixture differs."
+    }
+  },
+  "limits": [
+    "Structural and differential checks at one commit; no host was run.",
+    "Every host-events site is now a registry query, so the record takes that capability from the tree's host_registry and checks it against the plan table instead of observing it at a site.",
+    "Literal[...] built from a registry call is a runtime alias; static type checkers cannot evaluate it (the repository runs none)."
+  ]
+}
