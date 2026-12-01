@@ -15,7 +15,12 @@
   failure; network, native-host and skipped tests are excluded). The SPEC-049 L1–L4
   cases join as `synthetic` with origin-specific provenance, their existing lineage
   ids and D1 rules. Lineages are the connected components of recorded relation edges
-  (REQ-004). Lineage and partition are assigned before any candidate outcome.
+  (REQ-004). Lineage and partition are assigned before any candidate outcome. Owner
+  amendment of 2026-12-01: the one candidate whose shared spec features alone connect
+  otherwise separate lineages is its own lineage (REQ-004 states the criterion). The
+  first batch's private split is private in content only, not in identity: the public
+  inventory lists every candidate, so later batches draw private tasks from a source
+  that never appears in it (`evidence/owner-decisions-20261201.md`).
 - **QA is deterministic where it can be.** Oracle, no-op and exploit probes run
   locally with no model. Only the exploit agent needs a model; it waits for SPEC-084
   gates (OD-6). Until then a task that passed the local checks is `qa-incomplete` and is not

@@ -90,6 +90,40 @@ def build_edges(tasks: list[Mapping]) -> list[dict]:
     return edges
 
 
+def bridge_candidates(tasks: list[Mapping], edges: list[Mapping]) -> list[str]:
+    """The candidate the REQ-004 amendment of 2026-12-01 keeps as its own lineage, if any.
+
+    A candidate qualifies when it has no ``shared-pr`` or ``unresolved`` edge and, once it
+    is removed from the graph, its ``shared-spec`` neighbours alone lie in two or more
+    lineages: its shared spec features connect otherwise separate lineages. The owner
+    amended REQ-004 for one such candidate, so more than one refuses
+    (``bridge-not-unique``) instead of widening the exception. Each candidate is tested
+    against the full graph; qualification never cascades.
+    """
+    ids = [t["taskId"] for t in sorted(tasks, key=lambda t: t["pr"])]
+    bridges = []
+    for node in ids:
+        touching = [e for e in edges if node in (e["from"], e["to"])]
+        if any(e["relation"] in ("shared-pr", "unresolved") for e in touching):
+            continue
+        spec_neighbours = {e["to"] if e["from"] == node else e["from"]
+                           for e in touching if e["relation"] == "shared-spec"}
+        groups = corpus.components((t for t in ids if t != node),
+                                   [e for e in edges if node not in (e["from"], e["to"])])
+        if sum(1 for g in groups if g & spec_neighbours) >= 2:
+            bridges.append(node)
+    if len(bridges) > 1:
+        raise PartitionError("bridge-not-unique", f"{len(bridges)} candidates meet the bridge criterion")
+    return bridges
+
+
+def split_bridge_edges(edges: list[Mapping], bridges: Iterable[str]) -> tuple[list[Mapping], list[Mapping]]:
+    """Edges that build lineages, and every edge of the bridge, recorded but not merged."""
+    marked = set(bridges)
+    kept = [e for e in edges if not marked & {e["from"], e["to"]}]
+    return kept, [e for e in edges if marked & {e["from"], e["to"]}]
+
+
 def build_lineages(tasks: list[Mapping], edges: list[Mapping]) -> list[dict]:
     groups = corpus.components((t["taskId"] for t in tasks), edges)
     order = {t["taskId"]: t["pr"] for t in tasks}
@@ -184,7 +218,9 @@ def build_proposal(entries: list[Mapping], test_paths: Mapping[int, Iterable[str
     """Edges, lineages, strata, the seeded assignment, a validator-accepted draft manifest
     candidate and a count-only summary. ``privateTaskIds`` is for the caller's eyes only."""
     tasks = [task_input(e, test_paths[e["pr"]]) for e in entries]
-    edges = build_edges(tasks)
+    all_edges = build_edges(tasks)
+    bridges = bridge_candidates(tasks, all_edges)
+    edges, bridge_edges = split_bridge_edges(all_edges, bridges)
     lineages = build_lineages(tasks, edges)
     strata = {task_id(e["pr"]): stratum_of(e) for e in entries}
     for lineage in lineages:
@@ -233,9 +269,14 @@ def build_proposal(entries: list[Mapping], test_paths: Mapping[int, Iterable[str
         "lineageSizesByPartition": {p: sorted((len(l["taskIds"]) for l in lineages if partitions[l["lineageId"]] == p),
                                               reverse=True) for p in PARTITIONS},
         "tasksByStratum": {s: sum(v[0] == s for v in strata.values()) for s in counts_by_stratum},
+        "bridgeRule": "REQ-004 amendment 2026-12-01: a unique spec bridge is its own lineage",
+        "bridgeCandidates": len(bridges), "bridgeEdgesNotMerged": {r: sum(e["relation"] == r for e in bridge_edges)
+                                 for r in ("shared-spec", "shared-fixture")},
+        "bridgeSpecFeatureCounts": sorted((len(t["specFeatures"]) for t in tasks if t["taskId"] in bridges),
+                                          reverse=True),
         "edgesByRelation": {r: sum(e["relation"] == r for e in edges)
                             for r in ("shared-pr", "shared-spec", "shared-fixture", "unresolved")},
-        "evidenceSha256": {"edges": _digest(edges), "lineages": _digest([l["taskIds"] for l in lineages]),
+        "evidenceSha256": {"edges": _digest(edges), "bridgeEdges": _digest(bridge_edges), "lineages": _digest([l["taskIds"] for l in lineages]),
                            "strata": _digest({t: list(v) for t, v in strata.items()}),
                            "assignment": _digest(partitions)},
         "status": "draft", "executionAuthorization": False,
