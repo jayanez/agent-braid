@@ -309,9 +309,10 @@ class PointerJournal:
                  "invalid-verdict")
         _require(type(report) is dict and report.get("format") == REGRESSION_REPORT, "invalid-verdict")
         _require(report.get("class") == "regression", "no-regression-verdict")
-        # SPEC-083 does not say whether the report names the whole registration's hash or
-        # its seal; both bind the same verified content, so either is accepted.
-        _require(report.get("registrationSha256") in (_digest(reg), reg["sealSha256"])
+        # Owner decision 2026-12-01 (SPEC-083 amendment): a report names its registration's
+        # seal only; the whole-registration hash is refused with its own code.
+        _require(report.get("registrationSha256") != _digest(reg), "registration-not-seal")
+        _require(report.get("registrationSha256") == reg["sealSha256"]
                  and report.get("executionAuthorization") is False, "invalid-verdict")
         _require(report.get("result") == "noninferior" and report.get("promotionEligible") is True,
                  "verdict-not-noninferior")

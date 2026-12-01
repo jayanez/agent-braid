@@ -269,13 +269,20 @@ The summary does not block on its own (OD-6). `summarySha256 = hash(summary)`.
 ## 7. Report and hashes
 
 Report fields: `format`, `class` (`regression` or `capability`),
-`registrationSha256`, `baselineJob`, `candidateJob`, `result` (a verdict or
+`registrationSha256` (the registration's `sealSha256`, see the amendment below), `baselineJob`, `candidateJob`, `result` (a verdict or
 `descriptive-only`), `causes`, `promotionEligible`, `analysisSet` (T, informative and
 non-informative task lists), `primary`, `sensitivity`, `missingOutcomeBounds`,
 `missingBoundsDiffer`, `infrastructure` (per-arm counts, rates and lost tasks),
 `passAtK`, `passHatK`, `regressionSummary`, `summarySha256`, `claimText`,
 `executionAuthorization: false`. `verdictSha256 = hash(report)`. A capability report
 carries `class: capability`, `passAtK`, `passHatK` and the counts only.
+
+**Amendment 2026-12-01 (owner decision).** A report's `registrationSha256`, and the
+acknowledgement's (§8), is the `sealSha256` of its registration (§1), the hash the owner
+signs at T009, never the hash of the whole registration record. SPEC-085 refuses a
+whole-registration hash (`registration-not-seal`) and any other value
+(`invalid-verdict`). Record:
+[owner-decisions-20261201.md](../../085-harness-promotion-pointers/evidence/owner-decisions-20261201.md).
 
 ## 8. Acknowledgement (REQ-006)
 
