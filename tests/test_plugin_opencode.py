@@ -67,6 +67,15 @@ class OpenCodeDoctorTests(unittest.TestCase):
         self.assertEqual(finding['winner'], {'source': 'project-opencode', 'path': str(high)})
         self.assertEqual([d['path'] for d in finding['definitions']], [str(low), str(high)])
 
+    def test_a_user_harness_skill_collides_with_the_packaged_one(self):
+        # SPEC-080 T005: harness is the eighth packaged skill; control: an unpackaged name is ignored.
+        skill(self.project / '.opencode' / 'skills', 'inspect')
+        self.assertEqual(self.diagnose()['findings'], [])
+        path = skill(self.project / '.opencode' / 'skills', 'harness')
+        finding, = self.diagnose()['findings']
+        self.assertEqual((finding['code'], finding['skillId'], finding['winner']['path']),
+                         ('collision', 'harness', str(path)))
+
     def test_documented_order_between_home_locations_and_ancestors(self):
         skill(self.home / '.claude' / 'skills', 'execute')
         agents = skill(self.home / '.agents' / 'skills', 'execute')

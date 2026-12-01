@@ -12,7 +12,8 @@ from unittest import mock
 
 from agent_braid.plugin_package import inventory, verify_package
 from scripts import build_native_plugin
-from scripts.build_native_plugin import OPENCODE_SOURCE, VERSION, assemble, check_package_names, opencode_package_json
+from scripts.build_native_plugin import (OPENCODE_SOURCE, ROOT, VERSION, assemble, check_package_names,
+                                         opencode_package_json)
 
 OPENCODE_FILES = {'package.json', 'opencode/index.js'}
 HOST_READ_EXACT = ('plugin.json', '.claude-plugin/plugin.json', 'mcp.json', '.mcp.json', 'launch')
@@ -116,6 +117,18 @@ class OpenCodeBuildTests(unittest.TestCase):
         for value in (old, new):
             value['correspondingSource'].pop('sha256')
         self.assertEqual({key: value for key, value in new.items() if key != 'hosts'}, old)
+
+    def test_eight_skills_and_a_byte_identical_harness_skill_in_every_layout(self):
+        # SPEC-080 T005 (SC-005): one skills tree serves Claude Code, Codex and OpenCode; the
+        # OpenCode target only adds files, so both layouts must carry the same eight skills.
+        eight = {'analyze', 'plan', 'evidence', 'execute', 'recover', 'setup', 'telemetry-audit', 'harness'}
+        source = (ROOT / 'integrations/agent-braid/plugin/harness/SKILL.md').read_bytes()
+        for market in (self.with_target, self.without_target):
+            with self.subTest(market=market.parent.name):
+                plugin = market / 'plugins/agent-braid'
+                self.assertEqual({x.name for x in (plugin / 'skills').iterdir()}, eight)
+                self.assertEqual((plugin / 'skills/harness/SKILL.md').read_bytes(), source)
+                self.assertEqual(verify_package(plugin)['status'], 'verified')
 
     def test_build_without_the_target_emits_no_opencode_file(self):
         plugin = self.without_target / 'plugins/agent-braid'
