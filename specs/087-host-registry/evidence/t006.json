@@ -1,0 +1,101 @@
+{
+  "schema": "agent-braid-spec087-task-evidence/v1",
+  "task": "T006",
+  "requirements": [
+    "REQ-002",
+    "REQ-008",
+    "REQ-009",
+    "REQ-013",
+    "REQ-015"
+  ],
+  "procedures": [
+    "procedure_002",
+    "procedure_008",
+    "procedure_013",
+    "procedure_015"
+  ],
+  "candidateCommit": "fc1abfab54d9f33b0b7203b8ac1f186cb2559e08",
+  "python": "3.12.13",
+  "files": {
+    "agent_braid/plugin_cli.py": "def3f5608bed0f70b99f9eb33af65bfbdce42336ce58be941e25c386f4f2e28e",
+    "agent_braid/tooling_cli.py": "9ffd2416b125f8772ed8074be598819dc200acfe6bf7bd884674a3130852fa93",
+    "agent_braid/tooling_install.py": "2325cf8f053043e02d8a26bd3b4c4bb7e324d2654c3c1cb3ca4cda83f413d457",
+    "agent_braid/harness_components.py": "2d0aaf188753c10512c883c020080cad78a11cd0b7bb34967497b879928f6808",
+    "agent_braid/view_cli.py": "1552dc4a2a75285bc6c856e3b836f913831a1558058ec431a0e0cdfa2ba66a89",
+    "scripts/reproduce_native_plugin.py": "7788b0ba0afed838b7aa96275511c4b4049e7b07f15f5bf1b60318490009b4fc",
+    "scripts/host_scan.py": "5a3f4851547e7ccbaf59cbc00b6417dc98bf84fcf2116982a632c129dbc167b2",
+    "tests/test_host_registry_sites.py": "bf100fd3e9a1e85fa5cff287cf1393a637587915df788ccebca679aa7fe730b3",
+    "tests/test_host_scan.py": "273edf5215a4710817028cec335c7c9d34ac660a7bea7801288245ea7b0d5b12"
+  },
+  "sites": {
+    "replaced": {
+      "2": "plugin_cli --host choices = stored('plugin-assets')",
+      "3": "tooling_cli --host choices = stored('plugin-assets')",
+      "4:list": "tooling_install hosts.json equality = list(stored('plugin-assets'))",
+      "6": "reproduce_native_plugin provenance hosts = list(stored('plugin-assets'))",
+      "22": "harness_components HOSTS = stored('harness-inventory'), GATED_HOSTS = stored('harness-gated')",
+      "25": "view_cli HOSTS = stored('viewer-hosts')"
+    },
+    "pinned": {
+      "4:dict": "tooling_install._PROFILES keys = stored('plugin-assets'), in order",
+      "21": "harness_hosts.GATED_HOSTS stays literal: tests/test_harness_host_inventory.py (SPEC-080 T006 evidence) mutates its text, and SC-013 requires the harness tests to run unchanged; pinned to stored('harness-gated')",
+      "23": "harness_components.HOST_SUPPORT keys = stored('harness-inventory'), in order",
+      "24": "harness_hooks._MODELED keys = stored('harness-gated')"
+    },
+    "deferredWithT005": {
+      "5": "scripts/build_native_plugin.py: held by the HAR orchestrator; Lightning pilot runs import package_skill, inventory and verify_package from it",
+      "26": "agent_braid/view_loom.py: lazily imported by lightning_runner (via lightning_adapter) during the pilot runs; not cleared"
+    },
+    "hostsJson": "unchanged (sha256 equals the T002 record) and equal to stored('plugin-assets'); never edited (OD-1)"
+  },
+  "unitTests": {
+    "command": "python -m unittest -v tests.test_host_registry_sites",
+    "outcome": "pass",
+    "tests": [
+      "test_a_capability_change_is_reported",
+      "test_a_key_without_the_capability_is_reported",
+      "test_key_sets_equal_their_capability",
+      "test_file_is_unchanged_and_equals_the_registry",
+      "test_registry_spelling_change_is_reported",
+      "test_gate_set_excludes_opencode",
+      "test_replaced_and_pinned_sites_hold_the_registry_answer",
+      "test_replaced_sites_read_the_registry",
+      "test_viewer_labels_are_viewer_vocabulary"
+    ]
+  },
+  "existingSuites": {
+    "modules": "every tests/test_*.py importing a touched module, host_registry or host_scan (50 modules)",
+    "tests": 1672,
+    "outcome": "pass"
+  },
+  "pilotArmTests": {
+    "modules": "tests matching spec090_pilot|spec091_pilot|package_skill (9 modules)",
+    "tests": 232,
+    "outcome": "pass",
+    "note": "scripts/build_native_plugin.py, lightning_*.py and view_loom.py are unchanged"
+  },
+  "fixtureComparison": {
+    "command": "python scripts/host_scan.py baseline --root <checkout of candidateCommit> --compare evidence/t002-baseline.json --replaced 2 3 4:list 6 22 25",
+    "before": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
+    "after": "fc1abfab54d9f33b0b7203b8ac1f186cb2559e08",
+    "identical": false,
+    "differences": [
+      "exceptions"
+    ],
+    "argparseExempt": [],
+    "aliasAccepted": [
+      "fixture tooling-configure-claude-code: same output as tooling-configure-claude",
+      "fixture view-env-claude-code: same output as view-env-claude"
+    ],
+    "aliasIndistinct": [
+      "fixture plugin-legacy-claude-code: same output as plugin-legacy-claude (also plugin-legacy-codex, plugin-legacy-opencode)"
+    ],
+    "explainedDifferences": {
+      "exceptions": "scripts/spec080_heldout_runs.py added to the scan exceptions by the owner on 2026-12-01 (#1863, extends OD-5); no site, capability, spelling, hosts.json or fixture differs."
+    }
+  },
+  "limits": [
+    "Structural and differential checks at one commit; no host was run.",
+    "plugin legacy output does not depend on the host with an empty home (aliasIndistinct); tests/test_host_inputs.py checks args.host directly."
+  ]
+}

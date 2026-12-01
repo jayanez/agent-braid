@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts import host_scan
 
@@ -24,6 +25,14 @@ EVIDENCE = ROOT / "specs" / "087-host-registry" / "evidence"
 @functools.cache
 def tree():
     return tuple(host_scan.scan(ROOT))
+
+
+def baseline_tree():
+    """The collections of the tree the T002 baseline recorded (site and exception files)."""
+    value = _record("t002-baseline.json")
+    rows = value["sites"] + [row for entry in value["exceptions"].values() for row in entry["collections"]]
+    return tuple(host_scan.Collection(row["path"], row["line"], row["kind"], row["context"], tuple(row["values"]),
+                                      tuple(row.get("extra", ()))) for row in rows)
 
 
 @functools.cache
@@ -83,24 +92,30 @@ class ScanSourceTest(unittest.TestCase):
 
 
 class ClassifyTest(unittest.TestCase):
+    # Plan sites T006 replaced with registry queries. Site 5 (held), 21 (SPEC-080 mutation control reads its
+    # literal; pinned by tests/test_host_registry_sites.py), 26 and the T005 sites remain literal.
+    REPLACED = [(2, "tuple"), (3, "tuple"), (4, "list"), (6, "list"), (22, "tuple"), (22, "tuple"), (25, "tuple")]
+    # Site 22 has two replaced collections (HOSTS and GATED_HOSTS); site 4 keeps its _PROFILES dict.
+
     def test_tree_matches_the_plan(self):
         result = host_scan.classify(tree())
         self.assertEqual(result["unclassified"], [])
-        self.assertEqual(result["missing"], [])
-        self.assertEqual(len(result["sites"]), 34)
+        self.assertEqual([(site.site, site.kind) for site in result["missing"]], self.REPLACED)
+        self.assertEqual(len(result["sites"]), 34 - len(self.REPLACED))
         self.assertEqual(len(result["exceptions"]), 34)  # 29 + 5 in scripts/spec080_heldout_runs.py
+        self.assertIn(5, {site.site for _, site in result["sites"]})  # deferred: scripts/build_native_plugin.py
         self.assertEqual({item.path for item in result["exceptions"]}, set(host_scan.EXCEPTIONS))
 
     def test_loose_list_is_unclassified(self):
         # Mutation control (REQ-010): a new loose list in a new file or in a site file is reported.
         extra = found("X = ('codex', 'claude-code')\n", "agent_braid/new_module.py")
         extra += found("Y = ('claude', 'codex')\n", "agent_braid/view_cli.py")
-        result = host_scan.classify([*tree(), *extra])
+        result = host_scan.classify([*baseline_tree(), *extra])
         self.assertEqual([(item.path, item.values) for item in result["unclassified"]], [
             ("agent_braid/new_module.py", ("codex", "claude-code")), ("agent_braid/view_cli.py", ("claude", "codex"))])
 
     def _replace(self, path, source):
-        collections = [item for item in tree() if item.path != path] + found(source, path)
+        collections = [item for item in baseline_tree() if item.path != path] + found(source, path)
         return host_scan.classify(collections)
 
     def test_changed_site_values_are_unclassified_and_the_site_missing(self):
@@ -120,6 +135,11 @@ class ClassifyTest(unittest.TestCase):
         result = self._replace("agent_braid/view_loom.py", "HOSTS = ('claude', 'codex', 'other')\n")
         self.assertEqual([site.site for site in result["missing"]], [26])
 
+    def test_recorded_tree_matches_the_plan(self):
+        result = host_scan.classify(baseline_tree())
+        self.assertEqual((len(result["sites"]), len(result["exceptions"]), result["unclassified"], result["missing"]),
+                         (34, 29, [], []))
+
     def test_owner_modules_are_not_scanned(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -131,7 +151,7 @@ class ClassifyTest(unittest.TestCase):
 
 class DeriveTest(unittest.TestCase):
     def setUp(self):
-        self.matched = host_scan.classify(tree())["sites"]
+        self.matched = host_scan.classify(baseline_tree())["sites"]
 
     def test_capabilities_equal_the_plan_table(self):
         derived = host_scan.derive_capabilities(self.matched)
@@ -261,6 +281,21 @@ class CompareTest(unittest.TestCase):
                                **self._output_of("view-env-claude"))
         self.assertEqual(result["differences"], ["fixture view-env-claude-code: definition changed"])
 
+    def test_replaced_sites_are_not_differences_but_others_are(self):
+        after = record()
+        after["sites"] = [row for row in after["sites"] if row["site"] not in (2, 25)
+                          and (row["site"], row["kind"]) != (4, "list")]
+        after["replacedSites"] = ["2", "25", "4:list"]
+        self.assertTrue(host_scan.compare(record(), after)["identical"])
+        after["sites"] = [row for row in after["sites"] if row["site"] != 3]
+        self.assertEqual(host_scan.compare(record(), after)["differences"], ["sites"])
+
+    def test_sites_replaced_only_in_the_earlier_record_are_reported(self):
+        before = record()
+        before["sites"] = [row for row in before["sites"] if row["site"] != 25]
+        before["replacedSites"] = ["25"]
+        self.assertEqual(host_scan.compare(before, record())["differences"], ["sites"])
+
     def test_missing_fixture_and_record_sections_are_reported(self):
         after = record()
         after["fixtures"] = [row for row in after["fixtures"] if row["id"] != "view-env-bogus"]
@@ -270,6 +305,43 @@ class CompareTest(unittest.TestCase):
         after["environment"]["python"] = "3.99.0"
         self.assertEqual(host_scan.compare(record(), after)["differences"], [
             "environment", "sites", "surfaces", "hostsJson", "fixture view-env-bogus: present in one record only"])
+
+
+class BaselineAfterModeTest(unittest.TestCase):
+    """The ``--replaced`` checks of ``baseline``, on the recorded tree with one or more sites removed."""
+
+    def _baseline(self, drop, replaced):
+        collections = [item for item in baseline_tree()
+                       if not any((item.path, item.kind) == pair for pair in drop)]
+        with mock.patch.object(host_scan, "_dirty", return_value=False), \
+                mock.patch.object(host_scan, "scan", return_value=collections), \
+                mock.patch.object(host_scan, "scan_outside", return_value=[]), \
+                mock.patch.object(host_scan, "run_fixtures", return_value=[]), \
+                mock.patch.object(host_scan, "_git", return_value="0" * 40):
+            return host_scan.baseline(ROOT, Path("/nonexistent"), frozenset(replaced))
+
+    VIEW = ("agent_braid/view_cli.py", "tuple")
+    PROFILES_LIST = ("agent_braid/tooling_install.py", "list")
+
+    def test_named_replacements_are_recorded(self):
+        value = self._baseline([self.VIEW, self.PROFILES_LIST], ["25", "4:list"])
+        self.assertEqual(value["replacedSites"], ["25", "4:list"])
+        self.assertNotIn(25, {row["site"] for row in value["sites"]})
+
+    def test_a_missing_site_not_named_fails(self):
+        with self.assertRaisesRegex(host_scan.ScanError, "plan sites not found: site 25"):
+            self._baseline([self.VIEW], [])
+
+    def test_a_token_naming_a_literal_collection_fails(self):
+        # "4" also names the _PROFILES dict, which is still literal; "26" names a site that is still literal.
+        for token in ("4", "26", "4:dict", "4:set", "99"):
+            with self.subTest(token=token), self.assertRaisesRegex(host_scan.ScanError, "still literal or unknown"):
+                self._baseline([self.PROFILES_LIST], ["4:list", token] if token != "4" else [token])
+
+    def test_a_malformed_token_fails(self):
+        for token in ("x", "2:", " 2", "2:lsit", "0"):
+            with self.subTest(token=token), self.assertRaisesRegex(host_scan.ScanError, "not N or N:kind"):
+                self._baseline([self.VIEW], ["25", token])
 
 
 class CommandLineTest(unittest.TestCase):

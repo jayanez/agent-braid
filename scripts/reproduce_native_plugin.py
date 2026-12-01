@@ -152,7 +152,8 @@ def run(args):
         covered = json.loads((plugin / 'package-inventory.json').read_text())['files']
         assert len(opencode_files) == 2, 'OpenCode package is incomplete'
         assert all(name in covered for name in opencode_files), 'OpenCode files not inventoried'
-        assert json.loads((plugin / 'provenance.json').read_text())['hosts'] == ['codex', 'claude', 'opencode']
+        from agent_braid.host_registry import stored  # the candidate's own registry (SPEC-087)
+        assert json.loads((plugin / 'provenance.json').read_text())['hosts'] == list(stored('plugin-assets'))
     selection = ['--source-root', roots[0], '--source-root', roots[1]]
     preview = json.loads(command([launch, 'plugin', 'setup', *selection]))
     assert not Path(env['AGENT_BRAID_HOME']).exists(), 'Preview wrote application state'
