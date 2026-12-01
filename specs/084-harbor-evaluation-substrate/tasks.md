@@ -35,7 +35,7 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
 
 ## Phase P1 — feasibility gates
 
-- [ ] T003 (REQ-003 / SC-003): Runtime and pinning gate: check Docker or Podman per OD-2, pin Harbor, adapter
+- [x] T003 (REQ-003 / SC-003): Runtime and pinning gate: check Docker or Podman per OD-2, pin Harbor, adapter
   versions and image digests; refuse floating tags and missing or mismatched pins.
   Scope (owner, 2026-12-01): only claude-code and the base image are pinned; codex, opencode
   and pi are out of scope until their OD-5 turn and a job config naming them is refused;
@@ -44,7 +44,7 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
   decision 7 of `docs/development/FOUNDER_DECISIONS_20261130.md`; it decides neither
   OD-1 nor T001). Target files: `scripts/har_harbor_gates.py`.
   Verification: procedure_003.
-  Planned evidence: `evidence/t003-runtime-pinning.json`; obtained: none.
+  Planned evidence: `evidence/t003-runtime-pinning.json`; obtained: that file (2026-12-01, #1896): status passed.
 - [ ] T004 (REQ-002 / SC-002): Credential gate: authenticate inside one trial container by the OD-3 method; scan
   every SC-002 surface for credential material.
   Dependencies: T003, T006 and T005 passed (owner, OQ-1, 2026-11-30), T001 (OD-3), a recorded provider-terms check for the chosen

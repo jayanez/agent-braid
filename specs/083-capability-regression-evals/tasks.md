@@ -50,18 +50,18 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
 
 ## Phase P2 — implementation (offline)
 
-- [ ] T005 (REQ-003 / SC-003 REQ-004 / SC-004 REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007 REQ-008 / SC-008 REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011): Implement the offline module: seal validation, pairing,
+- [x] T005 (REQ-003 / SC-003 REQ-004 / SC-004 REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007 REQ-008 / SC-008 REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011): Implement the offline module: seal validation, pairing,
   estimators, missing-outcome bounds, infrastructure handling, decision and stop
   handling. No clock, host, model or network access. Dependencies: T004. Target
   files: `agent_braid/harness_regression.py`. Verification: procedure_003 to
   procedure_011. Planned
-  evidence: `evidence/t005.json`; obtained: none.
-- [ ] T006 (REQ-003 / SC-003 REQ-004 / SC-004 REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007 REQ-008 / SC-008 REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011 REQ-012 / SC-012): Tests over every T004 fixture with one mutation control per
+  evidence: `evidence/t005.json`; obtained: `evidence/t005.json` (2026-12-01, #1883).
+- [x] T006 (REQ-003 / SC-003 REQ-004 / SC-004 REQ-005 / SC-005 REQ-006 / SC-006 REQ-007 / SC-007 REQ-008 / SC-008 REQ-009 / SC-009 REQ-010 / SC-010 REQ-011 / SC-011 REQ-012 / SC-012): Tests over every T004 fixture with one mutation control per
   guard (seal, pairing, clustering, margin, missing outcomes, threshold, minimum
   sample, interim refusal, claim text). Dependencies: T005. Target files:
   `tests/test_harness_regression.py`. Verification: procedure_003 to procedure_012,
   then `quick`.
-  Planned evidence: `evidence/t006.json`; obtained: none.
+  Planned evidence: `evidence/t006.json`; obtained: `evidence/t006.json` (2026-12-01, #1883).
 - [ ] T007 (REQ-002 / SC-002 REQ-012 / SC-012): Read-only CLI view: `evaluation-summary`
   recognizes the regression report and shows class, verdict and bounded claim text;
   update `docs/tooling/HARNESSING.md`. Coordinate the command list with SPEC-080.

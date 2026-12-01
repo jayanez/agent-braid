@@ -50,7 +50,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `scripts/har_corpus_inventory.py`, `corpus/selection-rule.md`,
   `corpus/inventory.json`. Verification: procedure_003. Planned evidence:
   `evidence/t005-inventory.json`; obtained: `evidence/t005-inventory.json` (2026-11-30, #1859): selection rule v0.2 frozen by SHA-256; 736 merged PRs listed as candidate or excluded with a reason.
-- [ ] T006 (REQ-004 / SC-004): Assign lineages and partitions (stratified, recorded seed) before any candidate
+- [x] T006 (REQ-004 / SC-004): Assign lineages and partitions (stratified, recorded seed) before any candidate
   outcome, with lineages computed as connected components of recorded relation edges
   and unresolved pairs merged; carry L1–L4 with SPEC-049 D1 rules; apply the REQ-004
   owner amendment of 2026-12-01 (the one spec bridge is its own lineage, more than one
@@ -58,13 +58,13 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   not in identity; owner freezes the assignment.
   Dependencies: T004 T005, OD-7. Target files: `corpus/manifest.json`.
   Verification: procedure_004. Planned evidence: `evidence/t006-partition.json`;
-  obtained: none.
-- [ ] T007 (REQ-005 / SC-005): Set up the private held-out store outside the repository per OD-3; commit only
+  obtained: that file (2026-12-01, #1897): assignment frozen, 15/15/7 (discovery, holdout, private-holdout).
+- [x] T007 (REQ-005 / SC-005): Set up the private held-out store outside the repository per OD-3; commit only
   salted commitments (salt kept in the private store), counts and strata; start the
   use-count ledger at zero. Dependencies: T006,
   OD-3. Target files: `corpus/manifest.json` (private section),
   `evidence/t007-private-split.json`. Verification: procedure_005. Planned evidence:
-  `evidence/t007-private-split.json`; obtained: none.
+  `evidence/t007-private-split.json`; obtained: `evidence/t007-private-split.json` (2026-12-01, #1898): private split recorded; descriptive-only for this corpus.
 - [ ] T008 (REQ-002 / SC-002): Construct each task: statement without solution leak, initial-state commit,
   fail-to-pass and pass-to-pass oracle, reference-solution hash, resource budget,
   canary id, rights basis, origin-specific provenance. Dependencies: T006 T007.
