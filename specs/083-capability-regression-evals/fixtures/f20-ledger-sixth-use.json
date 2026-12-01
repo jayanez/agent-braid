@@ -1,0 +1,15 @@
+{
+  "afterLeak": {
+    "leak": true,
+    "priorUses": 1,
+    "refused": "ledger-leak"
+  },
+  "expected": {
+    "refused": "ledger-exhausted"
+  },
+  "fixture": "f20-ledger-sixth-use",
+  "priorUses": 5,
+  "scenarios": [
+    "SC-004"
+  ]
+}

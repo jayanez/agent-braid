@@ -1,0 +1,26 @@
+{
+  "cases": [
+    {
+      "lower": -0.0999999999995,
+      "region": "inconclusive",
+      "roundedLower": "-0.100000000000",
+      "upper": 0.05
+    },
+    {
+      "lower": -0.25,
+      "region": "inconclusive",
+      "roundedUpper": "-0.100000000000",
+      "upper": -0.1000000000004
+    },
+    {
+      "lower": -0.0999999999985,
+      "region": "noninferior",
+      "roundedLower": "-0.099999999999",
+      "upper": 0.05
+    }
+  ],
+  "fixture": "f25-rounding-at-threshold",
+  "scenarios": [
+    "SC-005"
+  ]
+}
