@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from agent_braid import harness_pointers as hp
 from agent_braid.harness_evaluation import Registration
@@ -19,6 +20,10 @@ SCOPE = "task-001"
 
 def h(name: str) -> str:
     return sha256(name.encode()).hexdigest()
+
+
+def ev(path: str) -> dict:
+    return {"path": path, "sha256": h(path)}
 
 
 BASE = Cohort(4).register()
@@ -86,13 +91,12 @@ class MoveTests(Refusal):
 
     def test_reason_evidence_tick_and_change_bounds(self):
         j = move(hp.PointerJournal.empty(SCOPE), "a")
-        for bad in ("", "x" * 513, "line\nbreak", 5):
+        for bad in ("", "x" * 513, "line\nbreak", "\ud800", 5):
             self.refused("invalid-reason", move, j, "b", reason=bad, at=11)
         move(j, "b", reason="x" * 512, at=11)
-        ev = lambda p: {"path": p, "sha256": h(p)}
         for bad in ([ev(f"e/{i:02}") for i in range(17)], [ev("b"), ev("a")], [ev("a"), ev("a")],
                     [ev("/abs")], [ev("a/../b")], [ev("a//b")], [ev("a\\b")], [{"path": "a"}],
-                    [{"path": "a", "sha256": "x"}], "nope"):
+                    [{"path": "a", "sha256": "x"}], None, 5, {}, [{"path": "a\udfff", "sha256": h("a")}], "nope"):
             self.refused("invalid-evidence", move, j, "b", evidence=bad, at=11)
         move(j, "b", evidence=[ev(f"e/{i:02}") for i in range(16)], at=11)
         self.refused("invalid-record", move, j, "b", at=-1)
@@ -103,12 +107,27 @@ class MoveTests(Refusal):
         j = hp.PointerJournal.empty(SCOPE)
         for label in ("candidate", "adopted"):
             self.refused("invalid-gate", move, j, "a", label=label)
+            self.refused("invalid-hash", j.move, label, "ABC", registration=registration("a"),
+                         actor=OWNER, reason="r", at=1)
+            self.refused("actor-not-owner", move, j, "a", label=label, actor=None)
+            self.refused("automatic-promotion-disabled", move, j, "a", label=label,
+                         actor={"kind": "automatic-policy", "id": "policy"})
 
     def test_journal_full(self):
         j = hp.PointerJournal.empty(SCOPE)
         for i in range(hp.MAX_RECORDS):
             j = move(j, f"c{i % 2}", at=i)
         self.refused("journal-full", move, j, "z", at=hp.MAX_RECORDS)
+
+    def test_size_cap_refuses_a_journal_load_would_refuse(self):
+        big = [ev(f"{i:02}/" + "p" * 250) for i in range(16)]
+        j = hp.PointerJournal.empty(SCOPE)
+        with self.assertRaises(hp.PointerError) as ctx:
+            for i in range(hp.MAX_RECORDS):
+                j = move(j, f"c{i % 2}", at=i, reason="r" * 512, evidence=big)
+        self.assertEqual(ctx.exception.reason, "journal-full")
+        self.assertLessEqual(len(j.to_bytes()), hp.MAX_BYTES)
+        self.assertEqual(hp.PointerJournal.from_bytes(j.to_bytes()).to_bytes(), j.to_bytes())
 
 
 class ReplayTests(Refusal):
@@ -163,6 +182,28 @@ class ReplayTests(Refusal):
         self.assertEqual(self.load(r + [back]).labels["experimental"], h("a"))
         self.refused("broken-chain", self.load, r + [dict(back, toSha256=h("never"))])
         self.refused("invalid-journal", self.load, [r[0]] * (hp.MAX_RECORDS + 1))
+        adopted = dict(back, label="adopted", fromSha256=None)
+        self.refused("broken-chain", self.load, r + [adopted])
+
+    def test_replay_boundaries_and_code_order(self):
+        r0 = self.records[0]
+        for key, value in (("at", hp.MAX_TICK), ("at", True), ("evidence", None),
+                           ("actor", {"kind": "automatic-policy", "id": "p"})):
+            self.refused("invalid-record", self.load, [dict(r0, **{key: value})])
+        self.refused("invalid-record", self.load, ["x"])
+        self.refused("invalid-journal", self.load, {"0": r0})
+        self.refused("broken-chain", self.load, [dict(r0, previousSha256=h("x"))])
+        self.refused("broken-chain", self.load, [dict(r0, fromSha256=h("x"))])
+        self.refused("invalid-record", self.load, [dict(r0, seq=5, extra=1)])  # shape first
+        self.refused("invalid-gate", self.load, [dict(r0, seq=5, gate={})])  # gate before chain
+        nested: list = []
+        for _ in range(5000):
+            nested = [nested]
+        self.refused("invalid-journal", self.load, nested)
+        self.refused("invalid-journal", hp.PointerJournal.from_bytes,
+                     canonical({"format": hp.POINTER_FORMAT, "scope": SCOPE, "records": [], "x": 1}))
+        self.assertIsNone(hp.PointerJournal.empty(SCOPE).tip)
+        self.refused("unknown-label", self.journal.held, "prod")
 
 
 class SaveTests(Refusal):
@@ -196,6 +237,25 @@ class SaveTests(Refusal):
         link.symlink_to(target)
         self.refused("journal-unavailable", hp.load, link)
         self.refused("invalid-journal", hp.save, target, object())
+        fifo = Path(self.dir.name) / "fifo.json"
+        os.mkfifo(fifo)
+        self.refused("journal-unavailable", hp.load, fifo)
+
+    def test_save_refuses_corrupt_store_linked_lock_and_lock_failure(self):
+        self.path.write_bytes(b"{")
+        self.refused("invalid-json", hp.save, self.path, self.one)
+        self.assertEqual(self.path.read_bytes(), b"{")
+        other = Path(self.dir.name) / "other.json"
+        Path(str(other) + ".lock").symlink_to(Path(self.dir.name) / "elsewhere")
+        self.refused("journal-unavailable", hp.save, other, self.one)
+        with mock.patch.object(hp.fcntl, "flock", side_effect=OSError):
+            self.refused("journal-unavailable", hp.save, Path(self.dir.name) / "x.json", self.one)
+        hp.save(self.path.with_name("ok.json"), self.one)
+        with mock.patch.object(hp.os, "replace", side_effect=OSError):
+            self.refused("journal-unavailable", hp.save, self.path.with_name("ok.json"),
+                         move(self.one, "b", at=11))
+        self.assertEqual(hp.load(self.path.with_name("ok.json")).to_bytes(), self.one.to_bytes())
+        self.assertFalse([n for n in os.listdir(self.dir.name) if ".tmp-" in n])
 
 
 class BoundaryTests(unittest.TestCase):

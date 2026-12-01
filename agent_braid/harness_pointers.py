@@ -48,7 +48,7 @@ MAX_PATH = 256
 MAX_TICK = 1 << 40
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
-_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\ud800-\udfff]")  # surrogates cannot encode
 _RECORD_KEYS = {"seq", "previousSha256", "kind", "label", "fromSha256", "toSha256",
                 "registrationSha256", "actor", "reason", "evidence", "gate", "at",
                 "executionAuthorization"}
@@ -198,22 +198,26 @@ class PointerJournal:
         _require(_tick(at), "invalid-record")
         _require(target != self._labels[label], "no-change")
         _require(kind == "move" or target in self._held[label], "not-a-prior-target")
+        # T005 adds the candidate and adopted gates; until then they are refused here.
+        _require(kind == "rollback" or label == "experimental", "invalid-gate")
         _require(not self._records or at >= self._records[-1]["at"], "time-regression")
         _require(len(self._records) < MAX_RECORDS, "journal-full")
         record = {"seq": len(self._records), "previousSha256": self.tip, "kind": kind,
                   "label": label, "fromSha256": self._labels[label], "toSha256": target,
-                  "registrationSha256": registration.sha256, "actor": thaw(actor),
+                  "registrationSha256": registration.sha256, "actor": dict(actor),
                   "reason": reason, "evidence": evidence, "gate": None, "at": at,
                   "executionAuthorization": False}
-        return PointerJournal(self._scope, thaw(self._records) + [record])
+        journal = PointerJournal(self._scope, thaw(self._records) + [record])
+        _require(len(journal.to_bytes()) <= MAX_BYTES, "journal-full")  # load would refuse it
+        return journal
 
     def move(self, label: str, target: str, *, registration: Registration, actor: Any,
              reason: str, evidence: Any = (), at: int) -> "PointerJournal":
         """Point ``label`` at ``target`` for a human owner; gated labels wait for T005."""
-        _require(label in LABELS, "unknown-label")
-        _require(label == "experimental", "invalid-gate")
         return self._append("move", label, target, registration=registration, actor=actor,
-                            reason=reason, evidence=list(evidence), at=at)
+                            reason=reason,
+                            evidence=list(evidence) if type(evidence) in (list, tuple) else evidence,
+                            at=at)
 
     # --- codec -----------------------------------------------------------------------
 
@@ -259,6 +263,7 @@ def load(path: Path) -> PointerJournal:
 def save(path: Path, journal: PointerJournal) -> None:
     """Atomically replace ``path`` unless the stored records are not a prefix of the new ones."""
     _require(type(journal) is PointerJournal, "invalid-journal")
+    _require(len(journal.to_bytes()) <= MAX_BYTES, "journal-full")
     path = Path(path)
     try:
         lock = os.open(path.with_name(path.name + ".lock"),
@@ -266,7 +271,10 @@ def save(path: Path, journal: PointerJournal) -> None:
     except OSError:
         raise PointerError("journal-unavailable") from None
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        except OSError:
+            raise PointerError("journal-unavailable") from None
         if os.path.lexists(path):
             stored = load(path)
             _require(stored.scope == journal.scope
