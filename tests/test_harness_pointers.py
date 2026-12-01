@@ -3,6 +3,8 @@
 from hashlib import sha256
 import json
 import os
+import sys
+import types
 from pathlib import Path
 import tempfile
 import unittest
@@ -555,6 +557,219 @@ class BoundaryTests(unittest.TestCase):
         callers = [p for p in Path(hp.__file__).parent.rglob("*.py")
                    if p.name != "harness_pointers.py" and "harness_pointers" in p.read_text()]
         self.assertEqual(callers, [])
+
+
+
+# --- T007 negative controls (SC-003, SC-009, SC-010) ---------------------------------
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _holds(check, mod) -> bool:
+    """True when the guard holds; its own refusal with another code counts as broken.
+
+    Any other exception propagates, so a mutant that fails to build or run for an
+    unrelated reason fails the test instead of counting as detected.
+    """
+    try:
+        return bool(check(mod))
+    except mod.PointerError:
+        return False
+
+
+def actor_guard(mod) -> bool:
+    """An agent actor is refused."""
+    try:
+        mod.PointerJournal.empty(SCOPE).move("experimental", h("a"), registration=registration("a"),
+                                             actor={"kind": "agent", "id": "bot"}, reason="r", at=1)
+    except mod.PointerError as exc:
+        return exc.reason == "actor-not-owner"
+    return False
+
+
+def automatic_guard(mod) -> bool:
+    """An automatic-policy actor is refused."""
+    try:
+        mod.PointerJournal.empty(SCOPE).move("experimental", h("a"), registration=registration("a"),
+                                             actor={"kind": "automatic-policy", "id": "p"},
+                                             reason="r", at=1)
+    except mod.PointerError as exc:
+        return exc.reason == "automatic-promotion-disabled"
+    return False
+
+
+def authority_guard(mod) -> bool:
+    """Every record and view says executionAuthorization false."""
+    j = mod.PointerJournal.empty(SCOPE).move("experimental", h("a"), registration=registration("a"),
+                                             actor=OWNER, reason="r", at=1)
+    return j.executionAuthorization is False and all(
+        r["executionAuthorization"] is False for r in j.records)
+
+
+def gate_guard(mod) -> bool:
+    """A candidate move without a verdict is refused."""
+    try:
+        mod.PointerJournal.empty(SCOPE).move("candidate", h("a"), registration=registration("a"),
+                                             actor=OWNER, reason="r", at=1)
+    except mod.PointerError as exc:
+        return exc.reason == "verdict-missing"
+    return False
+
+
+def extend_guard(mod) -> bool:
+    """A save that drops the stored tip is refused."""
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "p.json"
+        one = mod.PointerJournal.empty(SCOPE).move("experimental", h("a"),
+                                                   registration=registration("a"), actor=OWNER,
+                                                   reason="r", at=1)
+        two = one.move("experimental", h("b"), registration=registration("b"), actor=OWNER,
+                       reason="r", at=2)
+        mod.save(path, two)
+        try:
+            mod.save(path, one)
+        except mod.PointerError as exc:
+            return exc.reason == "concurrent-update"
+        return False
+
+
+# guard check, source fragment, mutated fragment
+MUTATIONS = (
+    (actor_guard, ('_require(actor["kind"] == "human" and _id(actor["id"]), "actor-not-owner")',),
+     ('_require(_id(actor["id"]), "actor-not-owner")',)),
+    (automatic_guard, ('_require(actor["kind"] != "automatic-policy", "automatic-promotion-disabled")',),
+     ("pass",)),
+    # Two sites, the writer and the replay validator, so the view check is what kills it.
+    (authority_guard, ('"gate": binding, "at": at,\n                  "executionAuthorization": False}',
+                       'and _tick(r["at"]) and r["executionAuthorization"] is False'),
+     ('"gate": binding, "at": at,\n                  "executionAuthorization": True}',
+      'and _tick(r["at"])')),
+    (gate_guard, ('_require(verdict is not None, "verdict-missing")',), ("return {}",)),
+    (extend_guard, ('_require(stored.scope == journal.scope\n'
+                    '                     and journal.records[:len(stored.records)] == stored.records,\n'
+                    '                     "concurrent-update")',), ("pass",)),
+)
+
+
+SCANNED = ("agent_braid", "scripts", "integrations", "research")
+
+
+def pointer_users(root: Path) -> list[str]:
+    """Files under the scanned trees that reference the pointer module, except itself."""
+    users = []
+    for top in SCANNED:
+        assert (root / top).is_dir(), top  # a missing tree must not read as "no caller"
+        for p in sorted((root / top).rglob("*")):
+            rel = p.relative_to(root).as_posix()
+            if (p.is_file() and p.suffix in (".py", ".sh", ".toml", ".json", ".md")
+                    and rel != "agent_braid/harness_pointers.py"
+                    and "harness_pointers" in p.read_text(errors="replace")):
+                users.append(rel)
+    return users
+
+
+WRITE_EVENTS: list[list] = []  # active recorders; an audit hook cannot be removed
+
+
+def _audit(event: str, args: tuple) -> None:
+    if not WRITE_EVENTS:
+        return
+    record = WRITE_EVENTS[-1]
+    if event == "open" and isinstance(args[0], (str, bytes, os.PathLike)):
+        mode, flags = args[1], args[2]
+        writes = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
+            isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT))
+        if writes:
+            record.append(("open", os.fsdecode(args[0])))
+    elif event == "os.rename":  # raised by os.rename and os.replace
+        record.append(("replace-src", os.fsdecode(args[0])))
+        record.append(("replace-dst", os.fsdecode(args[1])))
+    elif event in ("os.remove", "os.mkdir", "os.rmdir", "os.truncate", "os.chmod", "os.symlink"):
+        record.append((event, os.fsdecode(args[0])))
+
+
+sys.addaudithook(_audit)
+
+
+def FORBID(*_args, **_kwargs):
+    raise AssertionError("a pointer operation called a SPEC-049 T013 registry writer")
+
+
+def mutant(source: str):
+    module = types.ModuleType("agent_braid._pointers_mutant")
+    module.__package__ = "agent_braid"
+    sys.modules[module.__name__] = module
+    try:
+        exec(compile(source, "harness_pointers_mutant.py", "exec"), module.__dict__)
+    finally:
+        sys.modules.pop(module.__name__, None)
+    return module
+
+
+class ControlTests(unittest.TestCase):
+    def test_each_guard_holds_and_its_mutation_is_detected(self):
+        source = Path(hp.__file__).read_text()
+        identity = mutant(source)  # the exec harness itself works
+        for check, originals, mutated in MUTATIONS:
+            with self.subTest(guard=check.__name__):
+                self.assertTrue(_holds(check, hp))
+                self.assertTrue(_holds(check, identity))
+                text = source
+                for original, replacement in zip(originals, mutated):
+                    self.assertEqual(text.count(original), 1, "mutation anchor moved")
+                    text = text.replace(original, replacement)
+                self.assertFalse(_holds(check, mutant(text)))
+
+    def test_no_code_path_moves_a_label(self):  # SC-003, SC-010
+        self.assertEqual(pointer_users(REPO), [])
+        from agent_braid import harness_promotion
+        self.assertIs(harness_promotion.AUTOMATIC_PROMOTION, False)
+        assessment = REPO / "specs/049-harness-evaluation-learning/auto-promotion-assessment.md"
+        self.assertIn("Disposition: **deferred**", assessment.read_text())
+
+    def test_caller_scan_finds_a_planted_caller(self):  # control for the scan above
+        with tempfile.TemporaryDirectory() as d:
+            for top in SCANNED:
+                (Path(d) / top).mkdir()
+            (Path(d) / "agent_braid" / "harness_pointers.py").write_text("# the module itself")
+            (Path(d) / "scripts" / "evaluate.py").write_text(
+                "from agent_braid.harness_pointers import PointerJournal\n")
+            self.assertEqual(pointer_users(Path(d)), ["scripts/evaluate.py"])
+            (Path(d) / "research").rmdir()
+            with self.assertRaises(AssertionError):
+                pointer_users(Path(d))
+
+    def test_move_rollback_and_save_write_only_the_journal_lock_and_temp(self):  # SC-009
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            registry = ProfileRegistry.empty(SCOPE)
+            registry_path = root / "registry.json"
+            registry_path.write_bytes(registry.to_bytes())
+            before = registry_path.read_bytes()
+            path = root / "pointers.json"
+            events: list = []
+            WRITE_EVENTS.append(events)
+            try:
+                with mock.patch.multiple(ProfileRegistry, record=FORBID, begin=FORBID,
+                                         commit=FORBID, abort=FORBID, rollback=FORBID,
+                                         revoke_evidence=FORBID):
+                    j = move(move(hp.PointerJournal.empty(SCOPE), "a"), "b", at=11)
+                    j = j.rollback("experimental", h("a"), registration=registration("a"),
+                                   registry=registry, actor=OWNER, reason="r", at=20)
+                    hp.save(path, j)
+            finally:
+                WRITE_EVENTS.remove(events)
+            targets = [(kind, Path(t).resolve()) for kind, t in events]
+            self.assertTrue(targets)
+            for kind, target in targets:
+                self.assertEqual(target.parent, root, (kind, target))
+                self.assertTrue(target.name in ("pointers.json.lock", "pointers.json")
+                                or target.name.startswith(".pointers.json.tmp-"), (kind, target))
+            self.assertEqual([t.name for k, t in targets if k == "replace-dst"], ["pointers.json"])
+            self.assertEqual(sorted(p.name for p in root.iterdir()),
+                             ["pointers.json", "pointers.json.lock", "registry.json"])
+            self.assertEqual(registry_path.read_bytes(), before)
+            self.assertTrue(all(r["executionAuthorization"] is False for r in j.records))
 
 
 if __name__ == "__main__":

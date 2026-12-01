@@ -1,0 +1,38 @@
+{
+  "artifacts": [
+    {
+      "path": "tests/test_harness_pointers.py",
+      "sha256": "6dd98c930f15bed89c07292ab38e4fa5e364c5fd8b9cf8644f90e5e02c94be02"
+    }
+  ],
+  "baseCommit": "0edcf1aad8bd9c65b385c5f2315bcabb27145f65",
+  "command": "python3 -m unittest tests.test_harness_pointers",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic fixtures only; no real label moved.",
+    "End-to-end effects of the owner script (branch, commit, push, pull request, private titles) belong to T009.",
+    "The caller search is textual; a dynamic import would evade it. AUTOMATIC_PROMOTION and the T008 disposition are asserted statically, without a planted mutation."
+  ],
+  "mutationControls": [
+    "actor-not-owner guard removed: accepted, detected",
+    "automatic-policy guard removed: accepted, detected",
+    "executionAuthorization true at writer and replay validator: detected by the view check",
+    "candidate verdict gate bypassed: accepted, detected",
+    "extend-only save check removed: truncating save accepted, detected",
+    "identity mutant (unchanged source) holds every guard"
+  ],
+  "outcome": "32 tests passed",
+  "procedure_009_method": "audit hook (open with write intent, os.rename/replace, remove, mkdir, rmdir, truncate, chmod, symlink) around move, rollback and save; T013 registry writers patched to raise",
+  "procedures": {
+    "procedure_003": "agent and automatic-policy actors refused; no file under agent_braid, scripts, integrations or research (.py/.sh/.toml/.json/.md) references harness_pointers, and a planted caller in a fixture tree is found; AUTOMATIC_PROMOTION false; SPEC-049 T008 disposition deferred",
+    "procedure_009": "module level: move, rollback and save write only the journal (via one replace), its .lock file and a .tmp- file; no T013 registry writer is called; the registry file is byte-identical; executionAuthorization false on every record"
+  },
+  "requirements": [
+    "REQ-003",
+    "REQ-009",
+    "REQ-010"
+  ],
+  "spec": "SPEC-085",
+  "task": "T007"
+}
