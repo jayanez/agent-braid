@@ -18,7 +18,7 @@ import tempfile
 import tomllib
 from typing import Callable
 
-from . import jsonc
+from . import host_registry, jsonc
 
 SCHEMA = "agent-braid-installation/v0.1"
 MAX_CONFIG = 2 * 1024 * 1024
@@ -298,6 +298,12 @@ class Selection:
     enable_runtime: bool = False
     grant_store: Path | None = None
     telemetry: str = "off"
+
+    def __post_init__(self) -> None:
+        # SPEC-087 REQ-004: either spelling selects the host; receipts keep the stored spelling (REQ-005).
+        stored = host_registry.stored_input(self.host, "plugin-assets")
+        if stored is not None:
+            object.__setattr__(self, "host", stored)
 
     def paths(self) -> tuple[Path, Path, Path]:
         _require(self.telemetry in {"off", "local"}, "telemetry mode must be off or local")

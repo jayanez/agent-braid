@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "agent_braid" / "host_registry.py"
 BASELINE = ROOT / "specs" / "087-host-registry" / "evidence" / "t002-baseline.json"
 PUBLIC = {"IDENTIFIERS", "SURFACES", "CAPABILITIES", "CAPABILITY_SURFACES", "HOSTS", "Host", "normalize", "host",
-          "hosts_with", "spelling", "stored", "from_spelling", "stored_input"}
+          "hosts_with", "spelling", "stored", "from_spelling", "stored_input", "input_type"}
 
 
 class IdentifiersTest(unittest.TestCase):
@@ -223,7 +223,7 @@ class PurityTest(unittest.TestCase):
     def test_public_names_and_vocabulary(self):
         # REQ-014: no query or field named or documented as qualification, observation or authorization.
         names = {name for name in vars(registry) if not name.startswith("_")} - {"annotations", "dataclass",
-                                                                                 "MappingProxyType", "Mapping"}
+                                                                                 "MappingProxyType", "Mapping", "Callable"}
         self.assertEqual(names, PUBLIC)
         self.assertEqual({field.name for field in dataclasses.fields(registry.Host)},
                          {"id", "aliases", "spellings", "capabilities"})

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Mapping
+from typing import Callable, Mapping
 
 IDENTIFIERS = ("codex", "claude-code", "opencode")
 SURFACES = ("plugin-assets", "harness", "viewer", "host-events", "lightning", "tooling")
@@ -139,3 +139,18 @@ def stored_input(value: object, capability: str) -> str | None:
     if identifier not in members:
         return None
     return spelling(identifier, CAPABILITY_SURFACES[capability])
+
+
+def input_type(capability: str) -> Callable[[str], str]:
+    """An argparse ``type`` for a ``--host`` option of a ``capability`` site; use it with ``choices``.
+
+    Either spelling of a member becomes the capability's stored spelling. Any other value is returned
+    unchanged, so the option's ``choices`` (the capability's ``stored`` spellings) refuse it with the
+    same text and exit status as before (REQ-004, REQ-005). Without ``choices`` nothing is refused.
+    """
+    hosts_with(capability)  # refuse an unknown capability when the parser is built
+
+    def to_stored(value: str) -> str:
+        return stored_input(value, capability) or value
+
+    return to_stored

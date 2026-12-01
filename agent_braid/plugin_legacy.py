@@ -4,11 +4,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from . import host_registry
 from .plugin_registry import RegistryError, _pairs, _safe
 from .tooling_install import Selection, _load_receipt, plan, apply, opencode_home
 
 
 def selection(host, receipt, destination=None):
+    host = host_registry.stored_input(host, 'plugin-assets') or host  # SPEC-087 REQ-004
     receipt = _safe(Path(receipt), directory=False)
     if receipt.stat().st_size > 2 * 1024 * 1024:
         raise RegistryError('Legacy receipt exceeds its size bound')
@@ -30,6 +32,7 @@ def selection(host, receipt, destination=None):
 
 
 def inventory(host, destination=None):
+    host = host_registry.stored_input(host, 'plugin-assets') or host  # SPEC-087 REQ-004
     if destination is not None:
         directory = Path(destination) / 'receipts'
     elif host == 'codex':

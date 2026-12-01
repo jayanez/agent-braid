@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import sys
 
+from . import host_registry
 from . import plugin_registry as registry
 
 
@@ -33,7 +34,8 @@ def add_parser(subparsers):
             command.add_argument('--lightning', choices=('off', 'lab'), help='persist Braid Lightning laboratory consent; default off')
             command.add_argument('--prune-stale', action='store_true', help='preview removing missing worktree roots and dropping unsafe workspace registrations')
         if name == 'legacy':
-            command.add_argument('--host', choices=('codex', 'claude', 'opencode'), required=True)
+            command.add_argument('--host', type=host_registry.input_type('plugin-assets'),
+                                 choices=('codex', 'claude', 'opencode'), required=True)
             command.add_argument('--receipt', type=Path)
             command.add_argument('--destination', type=Path, help='explicit alternate legacy host root')
             command.add_argument('--apply', action='store_true')

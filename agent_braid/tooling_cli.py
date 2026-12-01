@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 import sys
 
+from . import host_registry
+
 
 def _strict_json(text):
     def pairs(items):
@@ -34,7 +36,8 @@ def add_parser(subparsers):
     serve.add_argument("--worktree-root", type=Path, action="append", default=[])
     for name in ("configure", "install", "doctor", "update", "uninstall"):
         command = commands.add_parser(name, help=f"{name} selected receipt-owned host assets")
-        command.add_argument("--host", choices=("codex", "claude", "opencode"), required=True)
+        command.add_argument("--host", type=host_registry.input_type("plugin-assets"),
+                             choices=("codex", "claude", "opencode"), required=True)
         command.add_argument("--scope", choices=("user", "project"), required=True)
         command.add_argument("--source-root", type=Path, required=True)
         command.add_argument("--result-root", type=Path, required=True)
