@@ -10,7 +10,7 @@ one `error.type` per SPEC-082 infrastructure subclass (S86-012, §5); the UTC-da
 and unmatched operations (S86-003, §8); id change under a new pin or mapping version
 (S86-008, §6).
 
-Input fields were read on develop the same day from the modules named in §2. Findings
+Input fields were read on develop the same day from the modules named in §2; the review added the anchor, binding, precedence, loss and time rules. Findings
 recorded in the contract: observation events have no times (no `execute_tool` span in
 v0.1), no record carries a host (always a gap), and no tool-name field exists (every
 tool is `other`).
