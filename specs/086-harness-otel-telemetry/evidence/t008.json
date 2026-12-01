@@ -1,0 +1,32 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_otel_export.py",
+      "sha256": "4da51303fe99467ea96ff3ad692dd9bbd2c943eea33443a0160c15ad026d941d"
+    },
+    {
+      "path": "agent_braid/harness_otel_store.py",
+      "sha256": "f1ed69a8b8646bdfa8ff632f2edb29bc46525b048c234c6362c9c2b53aebce3b"
+    },
+    {
+      "path": "tests/test_harness_otel_export.py",
+      "sha256": "9ef70c59bdf06a55c26e49a12083e0e5df5c185507554e479b8cc70990b00bcb"
+    }
+  ],
+  "baseCommit": "030e7adb5ed92412c257304907875cbcbe4d705a",
+  "command": "python -m unittest tests.test_harness_otel_export tests.test_harness_otel_store tests.test_harness_otel tests.test_harness_cli",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Standard-library listeners bound to 127.0.0.1 and ::1 in the test process only; nothing leaves the machine, and listeners record span ids and counts, never values.",
+    "Success means an HTTP 2xx status; an OTLP partial-success body is not parsed in v0.1.",
+    "If the success marker cannot be written after a 2xx, the result says so (marker-write-failed) and a later pass resends the same bytes; the receiver deduplicates by id.",
+    "The withheld-acknowledgement listener closes the connection after reading the body; T013 records a dedicated receipt."
+  ],
+  "outcome": "OK (12 new tests in tests/test_harness_otel_export.py, store tests unchanged and passing)",
+  "procedures": {
+    "procedure_007": "derive sends nothing; export sends each pending file once and a second pass sends nothing; refused (503), unreachable and withheld-acknowledgement endpoints leave the file pending; the retry carries the same span ids and the receiver that kept the withheld body counts them as duplicates; control: removing the success marker makes the file resend",
+    "procedure_015": "localhost, names, other IPv4/IPv6 addresses, IPv4-mapped and non-canonical IPv6, https, userinfo and query URLs refuse with no getaddrinfo or create_connection call; 127.0.0.1 and [::1] listeners receive the POST; a 307 is not followed and the destination gets no request; a body at the bound is sent and one byte over refuses and stays pending; control: widening the loopback set lets an address through"
+  },
+  "task": "T008"
+}

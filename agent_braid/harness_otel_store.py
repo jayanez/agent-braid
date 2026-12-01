@@ -23,7 +23,7 @@ import re
 import secrets
 import stat
 import time
-from typing import Any, Iterator, Sequence
+from typing import Any, Callable, Iterator, Sequence
 
 from . import __version__, harness_otel as otel, tooling_telemetry
 from .harness_evaluation import REGISTRATION_FORMAT, REPORT_FORMAT
@@ -41,7 +41,8 @@ MAX_FILES = tooling_telemetry.MAX_BATCHES
 RETENTION_DAYS = 30
 LOCK_WAIT_SECONDS = tooling_telemetry.LOCK_WAIT_SECONDS
 LOCK_NAME = "store.lock"
-_NAME = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})-([0-9a-f]{64})\.otlp\.json\Z")
+_NAME = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})-([0-9a-f]{64})\.(otlp\.json|exported)\Z")
+SPAN_SUFFIX, EXPORTED_SUFFIX = ".otlp.json", ".exported"  # an empty marker: sent and acknowledged
 _TEMP = re.compile(r"\.tmp-[0-9a-f]{32}\Z")
 LIMITS = [
     "spans are derived offline from harness records by `trace derive` only; no other "
@@ -65,6 +66,14 @@ class DerivationLoss(StoreError):
     def __init__(self, reason: str, spans: int):
         super().__init__(reason)
         self.loss = {"spans": spans, "files": 1}
+
+
+class ExportStopped(StoreError):
+    """An export pass stopped; ``sent`` files were acknowledged and ``pending`` remain."""
+
+    def __init__(self, reason: str, sent: int, pending: int):
+        super().__init__(reason)
+        self.counts = {"sent": sent, "pending": pending}
 
 
 def default_directory() -> Path:
@@ -91,6 +100,26 @@ def _day(name: str) -> date | None:
         return date.fromisoformat(match[1])
     except ValueError:
         return None
+
+
+def _is_span(path: Path) -> bool:
+    return path.name.endswith(SPAN_SUFFIX)
+
+
+def _marker(path: Path) -> Path:
+    return path.with_name(path.name[: -len(SPAN_SUFFIX)] + EXPORTED_SUFFIX)
+
+
+def _fsync_directory(root: Path) -> bool:
+    try:
+        directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    except OSError:
+        return False
+    return True
 
 
 def _expired(day: date, today: date) -> bool:
@@ -192,8 +221,8 @@ class SpanStore:
                 for path, day in self._entries(root):
                     if day is None or _expired(day, today):
                         path.unlink()  # a temp file left by an interrupted write, or expired
-                        expired += day is not None
-                    else:
+                        expired += day is not None and _is_span(path)
+                    elif _is_span(path):
                         kept_bytes += path.stat().st_size
                         kept += 1
             except OSError:
@@ -225,15 +254,7 @@ class SpanStore:
                 raise StoreError("store-write-failed") from None
             # The file is in the store from here on; a failed directory fsync only weakens
             # its durability across a crash, so it is reported, not counted as a loss.
-            result.update(created=True, durable=True)
-            try:
-                directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-                try:
-                    os.fsync(directory)
-                finally:
-                    os.close(directory)
-            except OSError:
-                result["durable"] = False
+            result.update(created=True, durable=_fsync_directory(root))
             return result
 
     def summary(self) -> dict:
@@ -241,11 +262,16 @@ class SpanStore:
         root = _safe(self.directory, directory=True)
         if not root.exists():
             return {"present": False, "files": 0, "bytes": 0, "filesPerDay": {},
-                    "expiredFiles": 0, "droppedAttributes": 0}
+                    "expiredFiles": 0, "droppedAttributes": 0, "exportedFiles": 0,
+                    "pendingExportFiles": 0}
         today, per_day, size, expired, dropped = _today(), {}, 0, 0, 0
-        for path, day in self._entries(root):
-            if day is None:
+        entries = self._entries(root)
+        markers = {path.name for path, _ in entries if path.name.endswith(EXPORTED_SUFFIX)}
+        exported = 0
+        for path, day in entries:
+            if day is None or not _is_span(path):
                 continue
+            exported += _marker(path).name in markers
             try:
                 data = _read(path, MAX_FILE_BYTES, "store-unsafe")
             except OSError:
@@ -260,7 +286,44 @@ class SpanStore:
             expired += _expired(day, today)
         return {"present": True, "files": sum(per_day.values()), "bytes": size,
                 "filesPerDay": dict(sorted(per_day.items())), "expiredFiles": expired,
-                "droppedAttributes": dropped}
+                "droppedAttributes": dropped, "exportedFiles": exported,
+                "pendingExportFiles": sum(per_day.values()) - exported}
+
+    def export(self, send: Callable[[bytes], None]) -> dict:
+        """Offer each pending span file to ``send`` once, oldest name first.
+
+        ``send`` returns only after a success response; any ``StoreError`` it raises leaves
+        that file pending and stops the pass. A success writes the file's marker, so the file
+        is never resent; a retry of a pending file sends the same bytes and span ids.
+        """
+        sent, root_exists = 0, _safe(self.directory, directory=True).exists()
+        if not root_exists:
+            return {"sent": 0, "pending": 0}
+        with self._locked() as root:
+            entries = self._entries(root)
+            names = {path.name for path, _ in entries}
+            pending = [path for path, day in entries
+                       if day is not None and _is_span(path) and _marker(path).name not in names]
+            for index, path in enumerate(pending):
+                try:
+                    data = _read(path, MAX_FILE_BYTES, "store-unsafe")
+                except OSError:
+                    raise ExportStopped("store-unavailable", sent, len(pending) - index) from None
+                try:
+                    send(data)
+                except StoreError as exc:
+                    raise ExportStopped(exc.reason, sent, len(pending) - index) from None
+                try:
+                    os.close(os.open(_marker(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                                     | os.O_NOFOLLOW, 0o600))
+                except OSError:
+                    # Delivered but unrecorded: a later pass resends it (same ids; the
+                    # receiver deduplicates). Reported, never hidden.
+                    raise ExportStopped("marker-write-failed", sent + 1,
+                                        len(pending) - index - 1) from None
+                sent += 1
+            _fsync_directory(root)
+        return {"sent": sent, "pending": 0}
 
     def purge(self) -> dict:
         """Delete every local span file; exported copies are not removed."""
@@ -273,7 +336,7 @@ class SpanStore:
                         path.unlink()
                     except OSError:
                         raise StoreError("store-unavailable") from None
-                    removed += day is not None
+                    removed += day is not None and _is_span(path)
         return {"removedFiles": removed, "externalCopies": "not-removed"}
 
 
@@ -387,6 +450,10 @@ def add_parser(subparsers) -> None:
                                help="SPEC-049 evaluation report and its registration")
     derive_parser.add_argument("--trial", action="append", default=[], type=Path,
                                help="SPEC-082 trial record")
+    export_parser = actions.add_parser("export", help="send pending span files as OTLP/HTTP JSON "
+                                       "to a literal loopback endpoint (127.0.0.1 or [::1])")
+    export_parser.add_argument("--endpoint", required=True,
+                               help="e.g. http://127.0.0.1:4318/v1/traces; host names are refused")
     actions.add_parser("status", help="count local span files (read-only)")
     actions.add_parser("purge", help="delete every local span file; exported copies remain")
 
@@ -395,6 +462,9 @@ def _dispatch(args: argparse.Namespace) -> dict:
     if args.trace_command == "derive":
         return derive(journals=args.journal, observations=args.observation,
                       evaluations=[tuple(pair) for pair in args.evaluation], trials=args.trial)
+    if args.trace_command == "export":
+        from .harness_otel_export import export
+        return export(args.endpoint)
     if args.trace_command == "status":
         return {"store": SpanStore().summary()}
     return {"purge": SpanStore().purge()}
@@ -409,6 +479,8 @@ def run(args: argparse.Namespace) -> int:
         value = {"status": "refused", "reason": exc.reason}
         if isinstance(exc, DerivationLoss):
             value["loss"] = exc.loss
+        if isinstance(exc, ExportStopped):
+            value["export"] = exc.counts
         code = 2
     print(json.dumps({"executionAuthorization": False, **value}, sort_keys=True, allow_nan=False))
     return code
