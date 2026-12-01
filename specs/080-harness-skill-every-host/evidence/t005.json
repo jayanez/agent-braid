@@ -6,7 +6,8 @@
   "successCriteria": ["SC-005"],
   "procedure": "procedure_005 (packaging part; the license part ran in T014)",
   "date": "2026-11-30",
-  "baseCommit": "adc2fc239dec91e08398bff542b7d9e0f582d8b5",
+  "baseCommit": "756fbc580e2ddd7dcd97dfb7032383d0afcd70c0",
+  "rebase": "2026-12-01: rebased onto develop after the Lightning hold was lifted; no conflicts; file hashes below unchanged. Plugin, OpenCode, build, harness-skill, T010 driver and Lightning/pilot tests re-run OK.",
   "candidateCommit": "the head of the T005 pull request; this file is part of it, so it cannot name its own commit",
   "environment": {
     "os": "Darwin 27.2.0 (macOS, arm64)",
