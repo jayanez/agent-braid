@@ -246,3 +246,27 @@ Consequences recorded with the decision:
 - SPEC-090's Terminology names the SPEC-071 `CANARY_TOKEN` as the canary, while the Lightning runner plants and counts
   `LIGHTNING_CANARY`. SPEC-091 now defines its gate B canary hit by the token the runner plants. The SPEC-090
   wording is left for a SPEC-090 amendment; gate A's count and the other laboratories' are unchanged.
+
+## Addendum (2026-12-01): OD-26 checkpoint after T008 and T009
+
+The owner decided the OD-26 checkpoint in the orchestrator session of 2026-12-01, after reading the T024
+[checkpoint packet](checkpoint-packet.json), which was built from the valid reruns `gate-b-noise-pilot-2` (T008) and
+`gate-b-dev-factorial-2` (T009) under protocol `e0cb82e1`. The packet showed, descriptively and with no rule
+computed from it:
+
+- T008 item-level recall: shipped 15/20 = 0.75 [0.51, 0.91]; use-case-first overlay 18/20 = 0.90 [0.68, 0.99];
+- T009 call rates: 22/25 = 0.88 [0.69, 0.97] in each name-absent cell, 0.96 to 1.0 in the name-present cells;
+- no real-use count (no trace consent under ADR 0041).
+
+The orchestrator noted that the shipped build called about 0.18 of the time without the product name on v4. These
+development items may be easier than v4, so the T008 and T009 rates are not a forecast of held-out recall.
+
+| Decision | Choice | How decided |
+| --- | --- | --- |
+| OD-26 checkpoint | Continue with (b): unprompted invocation stays a requirement and gate B continues. T018 and the 2×2 are frozen in the agreed order (after the HAR merges that touch the build), each run after its own owner yes. | Owner, guided question; recommended |
+
+Consequences recorded with the decision:
+
+- The REQ-046 futility rule after the 2×2 still applies unchanged, and so do its floor, α and counting rules.
+- The decision authorizes no rollout. Every later quota-spending run still needs its freeze and an owner yes (REQ-045).
+- R2 (the ADR 0042 trigger rewrite), deferred until after this checkpoint, may now be taken up.
