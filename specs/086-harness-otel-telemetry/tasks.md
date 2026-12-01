@@ -69,6 +69,7 @@ Every result keeps `executionAuthorization: false`.
   mode is the operator running the derivation command; no other harness command
   writes spans, including with `--telemetry local` or `OTEL_*` set; the `trace` group
   bypasses the SPEC-047 `observe` wrapper (plan, Dispatch).
+  Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer).
   Dependencies: T006, OD-1. Target files: `agent_braid/harness_otel_store.py`,
   `agent_braid/harness_cli.py`, `agent_braid/cli.py`. Verification: procedure_006. Planned evidence:
   `evidence/t007.json`; obtained: none.
@@ -77,6 +78,7 @@ Every result keeps `executionAuthorization: false`.
   proxy); no redirects; bounded body. A failed or unacknowledged batch stays pending;
   a retry keeps the same span ids; no batch is resent after a success response
   (REQ-006 as amended 2026-11-30).
+  Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer).
   Dependencies: T007, OD-5.
   Target files: `agent_braid/harness_otel_export.py`. Verification: procedure_007,
   procedure_015. Planned evidence: `evidence/t008.json`; obtained: none.
@@ -86,7 +88,7 @@ Every result keeps `executionAuthorization: false`.
   invalid input gets a text-only refusal (T002 finding S86-015). The owner allowed
   on 2026-11-30 a narrow change to the `audit-logs` route only: read-only aggregate
   read without the retention pass, structured refusal, `executionAuthorization: false`
-  everywhere. Dependencies: T007.
+  everywhere. Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer). Dependencies: T007.
   Target files: `agent_braid/telemetry_audit.py`, the `audit-logs` route in
   `agent_braid/tooling_telemetry_cli.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`. Verification:
@@ -94,7 +96,7 @@ Every result keeps `executionAuthorization: false`.
 - [ ] T010 (REQ-002 / SC-003 REQ-003 / SC-004 REQ-004 / SC-005 REQ-005 / SC-006 REQ-006 / SC-007 REQ-007 / SC-008 REQ-008 / SC-009 REQ-010 / SC-011 REQ-012 / SC-013 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Tests with one mutation control per guard.
   Guards: pin check, allowlist, no invented times, consent, `OTEL_*` refusal,
   loopback limit, store isolation, host exporter and host ingest absence,
-  `false` execution authorization, no promotion or grant from spans. Dependencies: T006 to T009. Target files:
+  `false` execution authorization, no promotion or grant from spans. Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer). Dependencies: T006 to T009. Target files:
   `tests/test_harness_otel.py`, `tests/test_harness_otel_store.py`,
   `tests/test_harness_otel_export.py`, `tests/test_telemetry_audit.py`,
   `tests/test_harness_cli_telemetry.py`. Verification: procedure_003 to
@@ -104,7 +106,7 @@ Every result keeps `executionAuthorization: false`.
   Faults are injected into the span writes of the derivation command, the only span
   writer under OD-2. The measured overhead is reported; the owner decides whether a
   limit applies and its value after this measurement and before T015 (decision 11 of
-  `docs/development/FOUNDER_DECISIONS_20261130.md`). Dependencies: T007. Target files: `tests/test_harness_otel_store.py`.
+  `docs/development/FOUNDER_DECISIONS_20261130.md`). Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer). Dependencies: T007. Target files: `tests/test_harness_otel_store.py`.
   Verification: procedure_010. Planned evidence: `evidence/t011-noninterference.json`;
   obtained: none.
 
