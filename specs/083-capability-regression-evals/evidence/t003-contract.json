@@ -1,0 +1,30 @@
+{
+  "task": "SPEC-083/T003",
+  "spec": "083-capability-regression-evals",
+  "method": "Contract written from spec.md REQ-002 to REQ-012, OD-1 to OD-6, the T002 triage and the SPEC-082 trial record schema; reviewed against procedure_002, procedure_003 and procedure_006 as a contract review",
+  "inputs": {
+    "specs/083-capability-regression-evals/spec.md": "ed3a88a43d806983a73448b1459c098efaa04c2202c46e0eb89c75c48c3511a2",
+    "schemas/0.3.0-experimental/harness-trial-record.schema.json": "40378ddd677025931767b3041bf2563fc9221e8f55e241da4808cc07e8fc9e43",
+    "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261130.md": "347348f51e53ec349786e0bb248b5d6887756f4598080cda97a9d283e178dff6"
+  },
+  "outputs": {
+    "specs/083-capability-regression-evals/contracts/regression-protocol.md": "f61a424dbcca04f580ac12f07398f35ecd02d38335424f449791e8718ca0dd1f"
+  },
+  "outcome": "Registration, ledger, report and acknowledgement formats; estimand over informative tasks; task-clustered t bound with the Jeffreys binomial floor; bootstrap (pcg64-v0.1, 10 000 resamples, ranks 500 and 9 500) and lineage sensitivity checks; worst-case primary with complete-case and best-case bounds; pass@k and pass^k with k > n refused; ordered decision table; regression summary with the SPEC-085 field hardStandingAfterConfirmation; claim text. Worked value: 20-task 5/5 tie gives L = -0.067586265.",
+  "contractChoices": [
+    "Analysis set is the informative tasks only",
+    "Invalid reports list every cause",
+    "Bootstrap percentile ranks ceil(alpha B) and ceil((1 - alpha) B)",
+    "pcg64-v0.1 generator constants and rejection sampling",
+    "Informative set fixed by the primary analysis for all three missing-outcome analyses",
+    "Confirmation ties broken by taskRef ascending",
+    "Confirmation total read as n + 10 (15 at n = 5)",
+    "hardStandingAfterConfirmation counts unconfirmed over-cap flags as standing",
+    "No regression summary on descriptive-only reports",
+    "Superiority refusal below 29 lineages (SPEC-049 D3 reference at delta 0.10)"
+  ],
+  "executedChecks": [],
+  "executionAuthorization": false,
+  "limits": "A contract, not an implementation: no value here is computed by code until T005; the worked value was checked by hand arithmetic. Contract choices are this track's readings, open to owner review.",
+  "pending": ["T004 fixtures", "T005 module", "T006 tests"]
+}
