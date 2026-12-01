@@ -228,19 +228,24 @@ class PointerJournal:
         Refused ``revoked-evidence`` when the same-scope T013 ``registry`` revoked any
         evidence cited by an earlier record that set ``label`` to ``target`` or by this
         request; a cited T013 decision hash is expanded to the evidence it cites.
-        ``registry`` is only read.
+        ``registry`` is only read and must be the authoritative same-scope T013 registry:
+        a cited decision it does not hold is checked as a bare hash, not expanded. Only
+        records of the same ``label`` count; expansion is one level, as T013 decisions
+        cite evidence, not other decisions.
         """
-        _require(type(registry) is ProfileRegistry, "scope-mismatch")
-        _require(registry.scope == self._scope, "scope-mismatch")
+        _require(type(registry) is ProfileRegistry and registry.scope == self._scope,
+                 "scope-mismatch")
         evidence = list(evidence) if type(evidence) in (list, tuple) else evidence
+        # _append checks the move rules first; the revocation check reads the built record.
         journal = self._append("rollback", label, target, registration=registration, actor=actor,
                                reason=reason, evidence=evidence, at=at)
-        new = journal.records[-1]
-        cited = {e["sha256"] for r in self._records if r["label"] == label and r["toSha256"] == target
-                 for e in r["evidence"]} | {r["registrationSha256"] for r in self._records
-                                            if r["label"] == label and r["toSha256"] == target}
-        cited |= {e["sha256"] for e in new["evidence"]} | {new["registrationSha256"]}
-        for decision in [registry.decisions[c] for c in cited if c in registry.decisions]:
+        sources = [r for r in self._records if r["label"] == label and r["toSha256"] == target]
+        cited: set[str] = set()
+        for record in [*sources, journal.records[-1]]:
+            cited.add(record["registrationSha256"])
+            cited.update(e["sha256"] for e in record["evidence"])
+        decisions = [registry.decisions[c] for c in cited if c in registry.decisions]
+        for decision in decisions:  # one level: a decision's own citations are leaves
             cited |= {decision["registrationSha256"], decision["evaluationSha256"],
                       decision["costReportSha256"], *decision["evidenceSha256s"]}
         _require(not cited & registry.revoked, "revoked-evidence")

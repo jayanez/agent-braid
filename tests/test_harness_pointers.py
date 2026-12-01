@@ -224,13 +224,13 @@ class RollbackTests(Refusal):  # SC-007
         return self.journal.rollback("experimental", h(name), **args)
 
     def test_valid_prior_target_is_recorded_as_rollback(self):
-        before = self.journal.records
+        before, stored = self.journal.records, self.registry.to_bytes()
         j = self.back("a")
         self.assertEqual(j.labels["experimental"], h("a"))
         self.assertEqual((j.records[-1]["kind"], j.records[-1]["fromSha256"]), ("rollback", h("c")))
         self.assertEqual(j.records[:3], before)  # history kept
         self.assertEqual(hp.PointerJournal.from_bytes(j.to_bytes()).labels, j.labels)
-        self.assertEqual(self.registry.to_bytes(), ProfileRegistry.empty(SCOPE).record(self.decision, 10).to_bytes())
+        self.assertEqual(self.registry.to_bytes(), stored)
 
     def test_revoked_evidence_refused_directly_and_through_a_decision(self):
         direct = self.registry.revoke_evidence(h("plain"), at=15, reason="bad")
@@ -243,6 +243,32 @@ class RollbackTests(Refusal):  # SC-007
         self.refused("revoked-evidence", self.back, "b", registry=own, evidence=[ev("mine")])
         reg = self.registry.revoke_evidence(registration("b").sha256, at=15, reason="bad")
         self.refused("revoked-evidence", self.back, "b", registry=reg)
+
+    def test_every_expanded_decision_field_counts(self):
+        d = self.decision.to_dict()
+        for field in ("registrationSha256", "evaluationSha256", "costReportSha256"):
+            with self.subTest(field=field):
+                reg = self.registry.revoke_evidence(d[field], at=15, reason="bad")
+                stored = reg.to_bytes()
+                self.refused("revoked-evidence", self.back, "a", registry=reg)
+                self.assertEqual(reg.to_bytes(), stored)
+
+    def test_any_earlier_record_to_the_target_counts(self):
+        # a@E1 (registration R1), b, a@E2 (R2 via rollback), c; then roll back to a.
+        j = self.journal.rollback("experimental", h("a"), registration=registration("a"),
+                                  registry=self.registry, actor=OWNER, reason="r", at=13,
+                                  evidence=[ev("from-rollback")])
+        j = move(j, "c", at=14)
+        for revoked in (h("from-rollback"), self.decision.sha256):
+            with self.subTest(revoked=revoked):
+                reg = self.registry.revoke_evidence(revoked, at=15, reason="bad")
+                self.refused("revoked-evidence", j.rollback, "experimental", h("a"),
+                             registration=registration("a"), registry=reg, actor=OWNER,
+                             reason="r", at=20)
+        r1 = BASE.sha256  # never used by a pointer record: an unrelated revocation passes
+        self.journal.rollback("experimental", h("a"), registration=registration("a"),
+                              registry=self.registry.revoke_evidence(r1, at=15, reason="x"),
+                              actor=OWNER, reason="r", at=20)
 
     def test_rollback_refusals(self):
         self.refused("not-a-prior-target", self.back, "never")
