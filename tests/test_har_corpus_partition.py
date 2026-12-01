@@ -161,6 +161,36 @@ class AssignmentTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, code)
 
 
+class GuardTests(unittest.TestCase):
+    def test_non_finite_or_out_of_range_tolerance_refuses(self):
+        lin = AssignmentTests.lineages(None, [1] * 10)
+        for tolerance in (float("nan"), float("inf"), -1, 101):
+            with self.assertRaises(part.PartitionError) as caught:
+                part.assign(lin, PROPORTIONS, SEED, tolerance=tolerance)
+            self.assertEqual(caught.exception.code, "invalid-tolerance")
+
+    def test_unqualified_l4_never_held_out_and_qualified_may_be(self):
+        lin = AssignmentTests.lineages(None, [1, 1], labels={0: ["L4"], 1: ["L4"]})
+        only_holdout = {"discovery": 50, "holdout": 50, "private-holdout": 0}
+        with self.assertRaises(part.PartitionError):
+            part.assign(lin, only_holdout, SEED, tolerance=10, l4_qualifies=False)
+        result = part.assign(lin, only_holdout, SEED, tolerance=10, l4_qualifies=True)
+        self.assertEqual(sorted(result.values()), ["discovery", "holdout"])
+
+    def test_related_private_pair_leaks_into_no_public_field(self):
+        entries = [entry(1, ("061",), ("tests/test_a.py",)), entry(2, ("061",), ("tests/test_b.py",))] + spread(8)
+        # Largest lineage first goes to the largest target, here private-holdout.
+        proposal = part.build_proposal(entries, {e["pr"]: e["testModules"] for e in entries}, seed=SEED,
+                                       proportions={"discovery": 20, "holdout": 20, "private-holdout": 60},
+                                       tolerance=10, selection_rule_sha256="a" * 64,
+                                       assigned_at="2026-12-01T00:00:00Z")
+        self.assertIn("pr-1", proposal["privateTaskIds"])
+        self.assertEqual(proposal["summary"]["edgesByRelation"]["shared-spec"], 1)
+        text = json.dumps(proposal["manifestCandidate"])
+        self.assertNotIn('"pr-1"', text)
+        self.assertNotIn('"pr-2"', text)
+
+
 class ManifestTests(unittest.TestCase):
     def build(self, n=10, tolerance=10):
         entries = spread(n)

@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import random
@@ -34,7 +35,6 @@ import har_corpus_inventory as inventory  # noqa: E402
 INVENTORY = inventory.CORPUS / "inventory.json"
 METHOD = "stratified-by-lineage/v0.1"
 PARTITIONS = ("discovery", "holdout", "private-holdout")
-PUBLIC = ("discovery", "holdout")
 REPAIR_EVIDENCE = ("repository-history candidate: one fix-type pull request (selection rule step 2) "
                    "whose single fixing commit carries a counted fail-to-pass test (step 13)")
 
@@ -123,7 +123,9 @@ def lineage_stratum(lineage: Mapping, strata: Mapping[str, str]) -> str:
 # --- seeded stratified assignment ---------------------------------------------------------
 
 
-def _check_inputs(proportions: Mapping[str, int], seed) -> None:
+def _check_inputs(proportions: Mapping[str, int], seed, tolerance) -> None:
+    if type(tolerance) not in (int, float) or not (math.isfinite(tolerance) and 0 <= tolerance <= 100):
+        raise PartitionError("invalid-tolerance", repr(tolerance))
     if set(proportions) != set(PARTITIONS) or sum(proportions.values()) != 100 \
             or any(type(v) is not int or v < 0 for v in proportions.values()):
         raise PartitionError("proportions-not-100", json.dumps(proportions, sort_keys=True))
@@ -138,7 +140,7 @@ def assign(lineages: list[Mapping], proportions: Mapping[str, int], seed: int, t
     PARTITIONS order. SPEC-049 D1: an unresolved L3 stays unassigned and an unqualified L4
     is never held out. Refuses when a partition with a positive share ends empty or its
     task share misses the target by more than ``tolerance`` percentage points."""
-    _check_inputs(proportions, seed)
+    _check_inputs(proportions, seed, tolerance)
     rng = random.Random(seed)
     keys = {l["lineageId"]: rng.random() for l in sorted(lineages, key=lambda l: l["lineageId"])}
     result: dict[str, str] = {}
@@ -210,6 +212,7 @@ def build_proposal(entries: list[Mapping], test_paths: Mapping[int, Iterable[str
         "lineages": [{"lineageId": l["lineageId"], "partition": partitions[l["lineageId"]],
                       "spec049Lineages": l["spec049Lineages"], "taskIds": l["taskIds"]}
                      for l in lineages if l not in private],
+        # Edges never cross lineages, so both ends of an edge share its partition.
         "edges": [e for e in edges if e["from"] not in private_ids],
         "tasks": public_tasks,
         "privateHoldout": {
@@ -274,19 +277,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--proportions takes three integers like 40/40/20")
     if not re.fullmatch(corpus.TIMESTAMP, args.assigned_at):
         parser.error("--assigned-at must be UTC YYYY-MM-DDTHH:MM:SSZ")
-    data = json.loads(INVENTORY.read_bytes())
-    if data["selectionRuleSha256"] != inventory.check_rule():
-        raise PartitionError("selection-rule-mismatch", "inventory and frozen rule disagree")
-    entries = [e for e in data["entries"] if e["status"] == "candidate"]
-    output = check_output(args.output) if args.output else None
     try:
+        raw = INVENTORY.read_bytes()
+        data = json.loads(raw)
+        if data["selectionRuleSha256"] != inventory.check_rule():
+            raise PartitionError("selection-rule-mismatch", "inventory and frozen rule disagree")
+        entries = [e for e in data["entries"] if e["status"] == "candidate"]
+        output = check_output(args.output) if args.output else None
         proposal = build_proposal(entries, {e["pr"]: changed_test_paths(e) for e in entries}, seed=args.seed,
                                   proportions=dict(zip(PARTITIONS, parts)), tolerance=args.tolerance,
                                   selection_rule_sha256=data["selectionRuleSha256"], assigned_at=args.assigned_at)
     except PartitionError as error:
         print(json.dumps({"refused": error.code, "detail": error.detail}), file=sys.stderr)
         return 2
-    proposal["summary"]["inventorySha256"] = sha256(INVENTORY.read_bytes()).hexdigest()
+    proposal["summary"]["inventorySha256"] = sha256(raw).hexdigest()
     if output:
         output.write_text(json.dumps(proposal, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(proposal["summary"], indent=2, sort_keys=True))
