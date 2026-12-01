@@ -32,6 +32,8 @@ def complete_pins():
     pins = copy.deepcopy(gates.PINS)
     pins["harbor"]["sha256"] = WHEEL_SHA
     for adapter in pins["adapters"]:
+        if adapter.get("scope") == gates.OUT_OF_SCOPE:
+            continue
         adapter["version"] = "1.2.3"
         adapter["artifactDigest"] = "sha256:" + "b" * 64
     pins["images"] = [IMAGE]
@@ -99,11 +101,46 @@ class FakeRunner:
 
 
 class PinTests(unittest.TestCase):
-    def test_committed_pins_fail_closed_on_placeholders(self):
-        problems = gates.pin_problems(gates.PINS)
-        self.assertTrue(any("claude-code" in p and "version" in p for p in problems))
-        self.assertTrue(any("image" in p for p in problems))
-        self.assertFalse(any(p.startswith("harbor") for p in problems), problems)
+    def test_committed_pins_are_complete(self):
+        self.assertEqual(gates.pin_problems(gates.PINS), [])
+
+    def test_committed_claude_code_pin_matches_the_release_manifest(self):
+        claude = gates.in_scope_adapters(gates.PINS)
+        self.assertEqual([a["name"] for a in claude], ["claude-code"])
+        pin = claude[0]
+        self.assertEqual(pin["version"], "2.1.333")
+        self.assertEqual(pin["platform"], "linux-arm64")
+        self.assertEqual(pin["artifactDigest"],
+                         "sha256:98fbb6645712107686cffc5813b1cf9048611ebf5b7dcc2fe843cebf95ff75b2")
+        self.assertEqual(pin["alternatives"]["linux-x64"],
+                         "sha256:d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b")
+        self.assertEqual(pin["source"],
+                         "https://downloads.claude.ai/claude-code-releases/2.1.333/manifest.json")
+        self.assertIs(pin["installer"]["pinned"], False)
+        self.assertEqual(gates.PINS["images"], [
+            "docker.io/library/ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"])
+
+    def test_out_of_scope_adapters_are_reported_not_unpinned(self):
+        out = gates.out_of_scope_adapters(gates.PINS)
+        self.assertEqual(len(out), 3)
+        self.assertNotIn("claude-code", [a["name"] for a in out])
+        for adapter in out:
+            self.assertEqual(adapter["reason"], gates.OD5_REASON)
+            self.assertNotIn("version", adapter)
+
+    def test_out_of_scope_without_reason_or_unknown_scope_refuses(self):
+        pins = complete_pins()
+        pins["adapters"][1].pop("reason")
+        self.assertTrue(any("reason" in p for p in gates.pin_problems(pins)))
+        pins = complete_pins()
+        pins["adapters"][1]["scope"] = "later"
+        self.assertTrue(any("scope" in p for p in gates.pin_problems(pins)))
+
+    def test_every_adapter_out_of_scope_refuses(self):
+        pins = complete_pins()
+        for adapter in pins["adapters"]:
+            adapter["scope"], adapter["reason"] = gates.OUT_OF_SCOPE, gates.OD5_REASON
+        self.assertTrue(any("no adapter" in p for p in gates.pin_problems(pins)))
 
     def test_complete_pins_pass(self):
         self.assertEqual(gates.pin_problems(complete_pins()), [])
@@ -143,7 +180,7 @@ class PinTests(unittest.TestCase):
 
     def test_npm_integrity_is_an_accepted_artifact_digest(self):
         pins = complete_pins()
-        pins["adapters"][1]["artifactDigest"] = "sha512-" + "A" * 86 + "=="
+        pins["adapters"][0]["artifactDigest"] = "sha512-" + "A" * 86 + "=="
         self.assertEqual(gates.pin_problems(pins), [])
 
     def test_no_image_pinned_refuses(self):
@@ -156,6 +193,18 @@ class ConfigTests(unittest.TestCase):
     def test_probe_config_matches_its_pins(self):
         pins = complete_pins()
         self.assertEqual(gates.config_problems(gates.probe_config(pins), pins), [])
+
+    def test_probe_config_names_only_in_scope_adapters(self):
+        names = [a["name"] for a in gates.probe_config(gates.PINS)["agents"]]
+        self.assertEqual(names, ["claude-code"])
+
+    def test_out_of_scope_agent_in_a_job_config_refuses(self):
+        pins = complete_pins()
+        for adapter in gates.out_of_scope_adapters(pins):
+            config = gates.probe_config(pins)
+            config["agents"].append({"name": adapter["name"], "kwargs": {"version": "1.0.0"}})
+            problems = gates.config_problems(config, pins)
+            self.assertTrue(any("out of scope" in p and gates.OD5_REASON in p for p in problems), problems)
 
     def test_floating_or_unpinned_image_refuses(self):
         pins = complete_pins()
@@ -347,12 +396,20 @@ class CliTests(unittest.TestCase):
 
     def test_dry_run_runs_nothing_and_writes_a_planned_record(self):
         code, out, _ = self.main("--evidence", str(self.evidence))
-        self.assertEqual(code, 1)  # the committed pins still hold placeholders
+        self.assertEqual(code, 0)
         record = json.loads(self.evidence.read_text())
         self.assertEqual(record["status"], "planned")
         self.assertEqual(record["outcome"], None)
-        self.assertTrue(record["pinProblems"])
+        self.assertEqual(record["pinProblems"], [])
+        self.assertEqual(sorted(a["reason"] for a in record["outOfScope"]), [gates.OD5_REASON] * 3)
         self.assertIn("--run", record["ownerCommand"])
+        self.assertIn("out of scope", out)
+
+    def test_dry_run_with_placeholder_pins_exits_one(self):
+        pins = complete_pins()
+        pins["images"] = [gates.PLACEHOLDER]
+        code, out, _ = self.main("--evidence", str(self.evidence), pins=pins)
+        self.assertEqual(code, 1)
         self.assertIn("blocked", out)
 
     def test_dry_run_with_complete_pins_exits_zero(self):
@@ -361,8 +418,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(json.loads(self.evidence.read_text())["pinProblems"], [])
 
     def test_run_refuses_placeholder_pins_without_writing(self):
+        pins = complete_pins()
+        pins["adapters"][0]["version"] = gates.PLACEHOLDER
         code, _, err = self.main("--run", "--python", "/opt/py/python3.13",
-                                 "--venv", str(self.dir / "venv"), "--evidence", str(self.evidence))
+                                 "--venv", str(self.dir / "venv"), "--evidence", str(self.evidence), pins=pins)
         self.assertEqual(code, 2)
         self.assertIn("REFUSED", err)
         self.assertFalse(self.evidence.exists())
@@ -392,7 +451,7 @@ class CliTests(unittest.TestCase):
 
     def test_malformed_job_config_is_a_recorded_failure(self):
         pins = complete_pins()
-        config = {"agents": [{"name": "codex", "kwargs": "1.2.3"}]}
+        config = {"agents": [{"name": "claude-code", "kwargs": "1.2.3"}]}
         record = gates.run_gate(FakeRunner(pins), pins, "/x", self.dir / "venv", "c" * 40, config=config)
         self.assertEqual(record["status"], "failed")
         self.assertEqual(record["checks"][1]["outcome"], "fail")

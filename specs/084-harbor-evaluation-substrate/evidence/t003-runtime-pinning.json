@@ -1,5 +1,5 @@
 {
-  "candidateCommit": "1fc73d0279b8ed54dd815041c0034e5d5d996c4d",
+  "candidateCommit": "25dbea9ce2f0e370cd8212b977da72b82fe19f3a",
   "checks": [
     {
       "id": "pins",
@@ -29,51 +29,67 @@
   ],
   "executionAuthorization": false,
   "format": "braid-harbor-gate/v0.1",
-  "jobConfigSha256": "b1c8dac88286b359ec440445e16e77e96bfddae84a597d9ae849d3b4a12f63b7",
+  "jobConfigSha256": "f33357dc2e4bc940f9d80456de1ac46cec23474b514bdd4e823a40ba5577da76",
   "limits": [
     "Harbor's dependencies resolve from PyPI without hash pins; the installed set is recorded, not pinned.",
-    "Harbor 0.27.0 installs adapter CLIs at trial time from the network (claude-code: bootstrap.sh; codex, opencode, pi: npm) without checking an artifact digest; this gate checks the pins a job config carries, and the image or install route that enforces them is T008's.",
+    "Harbor 0.27.0 installs adapter CLIs at trial time from the network without checking an artifact digest; claude-code's bootstrap.sh is unversioned and not pinned, and only the claude-code binary checksum from its release manifest is pinned. No Harbor result counts as evidence until a custom image with claude-code preinstalled and verified against that checksum is used (owner decision 2026-12-01; T008 builds it); no verdict may use trials with an unverified network install.",
+    "codex, opencode and pi are out of scope until their OD-5 turn (OD-5 later host); a job config naming them is refused.",
     "A pass shows pins and runtime match on this machine at this time; it is not a network, credential or cost gate and authorizes no job."
+  ],
+  "outOfScope": [
+    {
+      "name": "codex",
+      "reason": "OD-5 later host"
+    },
+    {
+      "name": "opencode",
+      "reason": "OD-5 later host"
+    },
+    {
+      "name": "pi",
+      "reason": "OD-5 later host"
+    }
   ],
   "outcome": null,
   "ownerCommand": "python3 scripts/har_harbor_gates.py --run --python /opt/homebrew/bin/python3.13 --venv ~/braid-harbor/t003-venv",
   "ownerPrecondition": "Docker Desktop running; network access to PyPI and the image registry; the --venv directory does not exist; run from the repository root at the merged commit.",
-  "pinProblems": [
-    "adapter claude-code version is not an exact version",
-    "adapter claude-code artifact digest is not pinned",
-    "adapter codex version is not an exact version",
-    "adapter codex artifact digest is not pinned",
-    "adapter opencode version is not an exact version",
-    "adapter opencode artifact digest is not pinned",
-    "adapter pi version is not an exact version",
-    "adapter pi artifact digest is not pinned",
-    "image 'UNPINNED' is not pinned by a sha256 digest"
-  ],
+  "pinProblems": [],
   "pins": {
     "adapters": [
       {
-        "artifactDigest": "UNPINNED",
+        "alternatives": {
+          "linux-x64": "sha256:d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b"
+        },
+        "artifactDigest": "sha256:98fbb6645712107686cffc5813b1cf9048611ebf5b7dcc2fe843cebf95ff75b2",
+        "installer": {
+          "note": "unversioned; only the binary checksum from the release manifest is verified",
+          "pinned": false,
+          "sha256Seen20261201": "2c5506d110560bf618bbe88f678f2c2a0047c86a9c6585fc84976120b1de0b44",
+          "url": "https://downloads.claude.ai/claude-code-releases/bootstrap.sh"
+        },
         "installs": "https://downloads.claude.ai/claude-code-releases/bootstrap.sh",
         "name": "claude-code",
-        "version": "UNPINNED"
+        "platform": "linux-arm64",
+        "source": "https://downloads.claude.ai/claude-code-releases/2.1.333/manifest.json",
+        "version": "2.1.333"
       },
       {
-        "artifactDigest": "UNPINNED",
         "installs": "npm @openai/codex",
         "name": "codex",
-        "version": "UNPINNED"
+        "reason": "OD-5 later host",
+        "scope": "out-of-scope"
       },
       {
-        "artifactDigest": "UNPINNED",
         "installs": "npm opencode-ai",
         "name": "opencode",
-        "version": "UNPINNED"
+        "reason": "OD-5 later host",
+        "scope": "out-of-scope"
       },
       {
-        "artifactDigest": "UNPINNED",
         "installs": "npm @earendil-works/pi-coding-agent",
         "name": "pi",
-        "version": "UNPINNED"
+        "reason": "OD-5 later host",
+        "scope": "out-of-scope"
       }
     ],
     "harbor": {
@@ -88,7 +104,7 @@
       "version": "0.27.0"
     },
     "images": [
-      "UNPINNED"
+      "docker.io/library/ubuntu@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b"
     ],
     "runtime": {
       "client": "29.9.3",
@@ -97,7 +113,7 @@
       "server": "29.9.3"
     }
   },
-  "pinsSha256": "92109b23fb475a40f2fc245322848ee633ae78a6e80d383b81dcc40678f37ae0",
+  "pinsSha256": "1c38277a539eb135ec3031d36ace6424026e42a696a684a9b6853e42ebdaac45",
   "procedure": "procedure_003",
   "requirement": "REQ-003 / SC-003",
   "status": "planned",

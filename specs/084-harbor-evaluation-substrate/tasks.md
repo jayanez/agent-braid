@@ -37,6 +37,9 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
 
 - [ ] T003 (REQ-003 / SC-003): Runtime and pinning gate: check Docker or Podman per OD-2, pin Harbor, adapter
   versions and image digests; refuse floating tags and missing or mismatched pins.
+  Scope (owner, 2026-12-01): only claude-code and the base image are pinned; codex, opencode
+  and pi are out of scope until their OD-5 turn and a job config naming them is refused;
+  claude-code's bootstrap.sh stays unpinned, only its binary checksum is verified.
   Dependencies: T001 (OD-2), T002, owner go for the isolated install (given 2026-11-30,
   decision 7 of `docs/development/FOUNDER_DECISIONS_20261130.md`; it decides neither
   OD-1 nor T001). Target files: `scripts/har_harbor_gates.py`.
@@ -76,6 +79,7 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
 
 - [ ] T008 (REQ-005 / SC-005 REQ-011 / SC-011): Job config builder: one container per trial, `-k`, resources, model, effort,
   fresh run id, SPEC-082 task ids, candidate hash check inside the container, export.
+  It builds the trial image: a custom image with claude-code preinstalled and verified against the pinned release-manifest checksum is required before any Harbor result counts as evidence; no verdict may use trials with an unverified network install (owner, 2026-12-01, `evidence/owner-decisions-20261201.md`).
   Dependencies: T007 feasible. Target files: `agent_braid/harness_harbor.py`,
   `tests/test_harness_harbor.py`. Verification: procedure_008, then `quick`.
   Planned evidence: `evidence/t008-adapter.json`; obtained: none.
@@ -92,6 +96,7 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
 - [ ] T010 (REQ-005 / SC-005): Run one small job on the first OD-5 host after an owner go; rerun it from its
   exported config. A smoke run: its trials are not part of the shadow agreement data or
   of a registered SPEC-083 comparison. Dependencies: T008 T009, SPEC-082 corpus available.
+  Its trials use the T008 image: a custom image with claude-code preinstalled and verified against the pinned release-manifest checksum is required before any Harbor result counts as evidence; no verdict may use trials with an unverified network install (owner, 2026-12-01, `evidence/owner-decisions-20261201.md`).
   Target files: `scripts/har_harbor_job.py`. Verification: procedure_010.
   Planned evidence: `evidence/t010-job.json`, `evidence/t010-rerun.json`; obtained: none.
 - [ ] T011 (REQ-010 / SC-010): Negative controls: blocked network, missing credential, stale image, one trial
