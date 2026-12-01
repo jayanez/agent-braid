@@ -86,8 +86,8 @@ ABSENT_SKILL = "braid-capture-absent"  # negative control: never packaged, must 
 PROMPT = ("Reply with only the names of the skills available to you, one per line. "
           "Do not run any tool and do not modify anything.")
 SERVER_NAME = "braid-capture-fixture"
-PACKAGE_JSON = {"name": "braid-capture-fixture", "version": "0.0.0", "private": True,
-                "keywords": ["pi-package"], "pi": {"skills": ["./skills"]}}
+PACKAGE_JSON = json.dumps({"name": "braid-capture-fixture", "version": "0.0.0", "private": True,
+                           "keywords": ["pi-package"], "pi": {"skills": ["./skills"]}}, indent=2) + "\n"
 SKILL_MD = (f"---\nname: {PROBE_SKILL}\ndescription: Capture fixture skill; does nothing.\n---\n\n"
             "Fixture for the SPEC-081 capture. It has no instructions.\n")
 FIXTURE_SERVER = """import json, pathlib, sys
@@ -111,6 +111,14 @@ VERSION = re.compile(r"(?:[a-z][a-z-]{0,30} )?v?\d+\.\d+\.\d+[0-9A-Za-z.+-]{0,40
 # schema names (lowercase start, letters and underscores); any other key is data and is hashed.
 ENUM_KEYS = frozenset({"type", "role", "status"})
 ENUM_VALUE = re.compile(r"[a-z][a-z0-9_.]{0,40}\Z")
+# Enumerated values copied verbatim only from this list; any other value of those keys is hashed.
+ENUM_ALLOWED = frozenset({
+    "session", "message", "model_change", "thinking_level_change", "compaction", "custom", "label",
+    "user", "assistant", "system", "tool", "toolResult", "bashExecution", "text", "thinking", "image",
+    "toolCall", "tool_use", "tool_result", "agent_start", "agent_end", "turn_start", "turn_end",
+    "message_start", "message_update", "message_end", "tool_execution_start", "tool_execution_end",
+    "ok", "error", "completed", "failed", "aborted", "stop", "length",
+})
 SCHEMA_KEY = re.compile(r"[a-z][A-Za-z_]{0,40}\Z")
 PATH_PART = re.compile(r"\.?[a-z][a-z0-9._-]{0,40}\Z")
 SECRET_PATTERNS = tuple(re.compile(p) for p in (
@@ -166,11 +174,11 @@ def child_env(launcher: Path, home: Path, tmp: Path) -> dict[str, str]:
 
 
 def run(argv: list[str], env: dict[str, str], cwd: Path,
-        timeout: float | None = None) -> tuple[int | str, bytes, bytes]:
+        timeout: float = 0) -> tuple[int | str, bytes, bytes]:
     process = subprocess.Popen(argv, env=env, cwd=cwd, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     try:
-        out, err = process.communicate(timeout=RUN_TIMEOUT_SECONDS if timeout is None else timeout)
+        out, err = process.communicate(timeout=timeout or RUN_TIMEOUT_SECONDS)
         return process.returncode, out, err
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
@@ -205,8 +213,10 @@ def shape(value: Any, depth: int = 0) -> Any:
         out: dict[str, Any] = {}
         for key in sorted(value):
             item = value[key]
-            if key in ENUM_KEYS and type(item) is str and ENUM_VALUE.fullmatch(item):
+            if key in ENUM_KEYS and type(item) is str and item in ENUM_ALLOWED:
                 out[key] = "=" + item
+            elif key in ENUM_KEYS and type(item) is str:
+                out[key] = f"=<value:{sha256(item.encode())[:12]}>"
             else:
                 out[_key(key)] = shape(item, depth + 1)
         return out
@@ -252,13 +262,18 @@ def tree(root: Path) -> dict[str, str]:
 
 
 def snapshot(real_home: Path) -> dict[str, dict[str, str] | None]:
-    return {label: (tree(real_home / rel) if (real_home / rel).exists() else None)
-            for label, rel in REAL_ROOTS}
+    """Each real root's tree; a root that is a link is followed (dotfile managers link these)."""
+    out: dict[str, dict[str, str] | None] = {}
+    for label, rel in REAL_ROOTS:
+        root = real_home / rel
+        out[label] = tree(root.resolve()) if root.exists() else None
+    return out
 
 
 def scan_summary(text: str, forbidden: Sequence[str]) -> list[str]:
     hits = [f"secret pattern {p.pattern[:12]}" for p in SECRET_PATTERNS if p.search(text)]
-    hits += ["absolute path" for _ in [0] if ABSOLUTE_PATH.search(text)]
+    if ABSOLUTE_PATH.search(text):
+        hits.append("absolute path")
     hits += ["forbidden local string" for f in forbidden if f and f in text]
     return hits
 
@@ -276,6 +291,7 @@ def raw_secret_hits(directory: Path) -> tuple[int, int]:
 def private_dir(base: Path, stamp: str) -> Path:
     base.mkdir(mode=0o700, parents=True, exist_ok=True)
     base.chmod(0o700)
+    base.parent.chmod(0o700)
     target = base / stamp
     target.mkdir(mode=0o700)
     return target
@@ -302,7 +318,7 @@ def mcp_control(server: Path, marker: Path) -> dict[str, Any]:
 def make_fixtures(scratch: Path) -> dict[str, Path]:
     package = scratch / "package"
     (package / "skills" / PROBE_SKILL).mkdir(parents=True)
-    (package / "package.json").write_text(json.dumps(PACKAGE_JSON, indent=2) + "\n")
+    (package / "package.json").write_text(PACKAGE_JSON)
     (package / "skills" / PROBE_SKILL / "SKILL.md").write_text(SKILL_MD)
     server = scratch / "fixture_server.py"
     server.write_text(FIXTURE_SERVER)
@@ -313,9 +329,8 @@ def make_git_fixture(package: Path, scratch: Path) -> Path | None:
     """A local Git repository holding the fixture package; ``None`` if Git cannot build it."""
     repo = scratch / "gitpkg"
     env = {"PATH": SYSTEM_PATH, "HOME": str(scratch), "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8"}
-    steps = [["-C", str(repo), "add", "-A"],
-             ["-C", str(repo), "-c", "user.name=capture", "-c", "user.email=capture@invalid",
-              "commit", "-q", "-m", "fixture"]]
+    steps = [["add", "-A"], ["-c", "user.name=capture", "-c", "user.email=capture@invalid",
+                             "commit", "-q", "-m", "fixture"]]
     try:
         subprocess.run([GIT, "init", "-q", str(repo)], env=env, check=True, capture_output=True, timeout=60)
         for path in package.rglob("*"):
@@ -325,7 +340,7 @@ def make_git_fixture(package: Path, scratch: Path) -> Path | None:
             else:
                 target.write_bytes(path.read_bytes())
         for step in steps:
-            subprocess.run([GIT, *step], env=env, check=True, capture_output=True, timeout=60)
+            subprocess.run([GIT, "-C", str(repo), *step], env=env, check=True, capture_output=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
     return repo
@@ -348,7 +363,7 @@ def capture(launcher: Path, env: dict[str, str], home: Path, work: Path, scratch
     """Drive the Pi rows; return rows, the redacted profile paths and whether a probe failed."""
     fixtures = make_fixtures(scratch)
     pi = str(launcher)
-    failed = False
+    failed = False  # a probe exited non-zero, a control failed or a fixture could not be built
     rows: list[dict[str, Any]] = []
 
     def step(name: str, argv: list[str]) -> tuple[int | str, bytes]:
@@ -368,6 +383,7 @@ def capture(launcher: Path, env: dict[str, str], home: Path, work: Path, scratch
                     limits="fixture package with one skill; package layout from vendor documentation"))
     repo = make_git_fixture(fixtures["package"], scratch)
     if repo is None:
+        failed = True
         rows.append(row("install-git", "pi install git:<fixture-repo-url>", observed=False,
                         limits="fixture Git repository could not be built; nothing ran"))
     else:
@@ -390,6 +406,7 @@ def capture(launcher: Path, env: dict[str, str], home: Path, work: Path, scratch
     code, out = step("prompt", [pi, "--mode", "json", "-p", PROMPT])
     prompt_ok = code == 0
     listed, absent_listed = PROBE_SKILL.encode() in out, ABSENT_SKILL.encode() in out
+    failed = failed or absent_listed
     rows.append(row("skill-loading", "pi --mode json -p <prompt>", code,
                     observed=prompt_ok and not absent_listed,
                     observation={"probeSkillListed": listed},
@@ -399,10 +416,12 @@ def capture(launcher: Path, env: dict[str, str], home: Path, work: Path, scratch
     mcp_control_ok = control["passed"] and location_observed
     control["configLocationObserved"] = location_observed
     control["passed"] = mcp_control_ok
+    failed = failed or not mcp_control_ok
     rows.append(row("mcp-core", "pi --mode json -p <prompt> with <profile>/.pi/agent/mcp.json", code,
                     observed=prompt_ok and mcp_control_ok,
                     observation={"coreReadsMcpJson": pi_marker.is_file()}, control=control,
-                    limits="one location and format from vendor documentation; ThinkRail is probed separately"))
+                    limits="one location and format from vendor documentation; read after Pi exits, so a server "
+                           "Pi would start only on first tool use is not seen; ThinkRail is probed separately"))
     sessions = sorted(p for p in set(tree(home)) - set(before_prompt) if p.endswith(".jsonl"))
     session_shapes: list[dict[str, Any]] = []
     unparsed = 0
@@ -413,7 +432,7 @@ def capture(launcher: Path, env: dict[str, str], home: Path, work: Path, scratch
         session_shapes += found
         unparsed += bad
     rows.append(row("session-jsonl-shape", "pi --mode json -p <prompt>", code,
-                    observed=prompt_ok and bool(sessions),
+                    observed=prompt_ok and bool(session_shapes),
                     observation={"files": [redact_path(Path(p)) for p in sessions], "shapes": session_shapes,
                                  "unparsedLines": unparsed},
                     limits="one short session; keys that are not schema names are hashed"))
@@ -426,8 +445,7 @@ def capture(launcher: Path, env: dict[str, str], home: Path, work: Path, scratch
         rows.append(row(name, None, observed=False,
                         limits="ThinkRail is a GUI; observed only by the owner runbook in an isolated profile"))
     (raw_dir / "profile.json").write_text(json.dumps(final, indent=2, sort_keys=True))
-    order = {name: i for i, name in enumerate(ROWS)}
-    rows.sort(key=lambda r: order[r["row"]])
+    rows.sort(key=lambda r: ROWS.index(r["row"]))
     return rows, {"files": len([p for p in final if final[p] != "dir"])}, failed
 
 
@@ -458,6 +476,7 @@ def main(argv: Sequence[str] | None = None, *, auth_dir: Path = AUTH_DIR, privat
             path.mkdir(mode=0o700)
         (work / "README.txt").write_text("capture fixture project\n")
         env = child_env(launcher, home, tmp)
+        before = snapshot(real_home)  # before Pi runs at all, so a first-launch write is seen
         try:
             check_outside(scratch, "disposable profile")
             check_outside(private_base, "private raw output")
@@ -468,26 +487,36 @@ def main(argv: Sequence[str] | None = None, *, auth_dir: Path = AUTH_DIR, privat
         print(json.dumps({"binary": binary, "rows": list(ROWS),
                           "realRoots": [label for label, _ in REAL_ROOTS]}, indent=2))
         if args.dry_run:
+            changed = compare(before, snapshot(real_home))["changed"]
+            if changed:
+                print(f"STOP: real configuration changed during the dry run: {', '.join(changed)}",
+                      file=sys.stderr)
+                return 2
             print("dry run: checks passed; no prompt was sent")
             return 0
         (home / AUTH_FILE).parent.mkdir(parents=True, exist_ok=True)
         (home / AUTH_FILE).symlink_to(auth_dir / AUTH_FILE)
-        before = snapshot(real_home)
-        raw_dir = private_dir(private_base, stamp)
-        (raw_dir / "real-before.json").write_text(json.dumps(before, indent=2, sort_keys=True))
-        rows, profile, failed = capture(launcher, env, home, work, scratch, raw_dir)
+        try:
+            raw_dir = private_dir(private_base, stamp)
+            (raw_dir / "real-before.json").write_text(json.dumps(before, indent=2, sort_keys=True))
+            rows, profile, failed = capture(launcher, env, home, work, scratch, raw_dir)
+        except (OSError, subprocess.SubprocessError) as exc:
+            changed = compare(before, snapshot(real_home))["changed"]
+            print(f"STOP: capture failed ({type(exc).__name__}: {exc}); no evidence written; "
+                  f"real configuration changed: {', '.join(changed) or 'none'}", file=sys.stderr)
+            return 2 if changed else 1
         after = snapshot(real_home)
         (raw_dir / "real-after.json").write_text(json.dumps(after, indent=2, sort_keys=True))
         real = compare(before, after)
         files, hits = raw_secret_hits(raw_dir)
         forbidden = [str(real_home), str(scratch), str(ROOT), str(launcher), str(launcher.resolve()),
-                     str(auth_dir), str(private_base), "/" + real_home.name + "/"]
+                     str(auth_dir), str(private_base), real_home.name]
     record = {
         "format": FORMAT, "task": "SPEC-081/T004 (script T003)", "capturedAt": stamp, "binary": binary,
         "profile": "disposable HOME, removed afterwards; environment built from scratch",
         "auth": "dedicated sign-in location linked into the disposable profile; presence checked, never read",
         "promptSha256": sha256(PROMPT.encode()),
-        "fixture": {"package.json": sha256((json.dumps(PACKAGE_JSON, indent=2) + "\n").encode()),
+        "fixture": {"package.json": sha256(PACKAGE_JSON.encode()),
                     "SKILL.md": sha256(SKILL_MD.encode()), "server": sha256(FIXTURE_SERVER.encode())},
         "rows": rows, "profileFiles": profile["files"], "realConfiguration": real,
         "rawLocation": "~/" + str(raw_dir.relative_to(real_home)) if raw_dir.is_relative_to(real_home)
@@ -496,12 +525,19 @@ def main(argv: Sequence[str] | None = None, *, auth_dir: Path = AUTH_DIR, privat
         "redaction": "row statuses, schema-like key names, value types, enumerated type/role/status values, "
                      "redacted profile-relative paths and hashes only; no assistant text, command output, "
                      "absolute path, user name or identifier",
+        "secretScanScope": "this summary (blocking) and the private raw files (counted); the repository "
+                           "diff and any image are scanned when the evidence is committed (T004)",
         "limits": ["Pi locations, flags and package format are vendor documentation, unverified",
                    "ThinkRail rows need the owner runbook in an isolated profile"],
         "executionAuthorization": False,
     }
     text = json.dumps(record, indent=2, sort_keys=True) + "\n"
     problems = scan_summary(text, forbidden)
+    if real["changed"] or hits:
+        print(f"STOP: real configuration changed ({', '.join(real['changed']) or 'none'}) or raw files hold "
+              f"{hits} secret-pattern match(es); no evidence written; raw output kept privately",
+              file=sys.stderr)
+        return 2
     if problems:
         print(f"STOP: summary scan failed ({', '.join(sorted(set(problems)))}); no evidence written",
               file=sys.stderr)
@@ -511,7 +547,7 @@ def main(argv: Sequence[str] | None = None, *, auth_dir: Path = AUTH_DIR, privat
     target.write_text(text)
     print(f"wrote {target.relative_to(ROOT) if target.is_relative_to(ROOT) else target.name}")
     print(f"sha256 {sha256(target.read_bytes())}")
-    return 2 if failed or real["changed"] or hits else 0
+    return 2 if failed else 0
 
 
 if __name__ == "__main__":

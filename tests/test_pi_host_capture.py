@@ -40,7 +40,7 @@ with open(os.path.join(here, "calls.log"), "a") as f:
                         "home": os.environ.get("HOME"), "cwd": os.getcwd()}) + "\n")
 home = os.environ["HOME"]
 agent = os.path.join(home, ".pi", "agent")
-if "touchreal" in mode and args[:1] != ["--version"]:
+if ("touchreal" in mode and args[:1] != ["--version"]) or ("touchversion" in mode and args == ["--version"]):
     real = read("realhome")
     os.makedirs(os.path.join(real, ".pi"), exist_ok=True)
     open(os.path.join(real, ".pi", "touched"), "w").write("x")
@@ -201,11 +201,13 @@ class CaptureTests(unittest.TestCase):
 
     def test_secret_in_raw_output_is_counted_not_copied_and_exits_two(self):
         self.mode("leak")
-        code, _, _ = self.run_main()
+        code, _, err = self.run_main()
         self.assertEqual(code, 2)
-        text, record = self.record()
-        self.assertGreater(record["rawSecretScan"]["hits"], 0)
-        self.assertNotIn("sk-aaaa", text)
+        self.assertIn("1 secret-pattern match", err)
+        self.assertNotIn("sk-aaaa", err)
+        self.assertFalse(self.evidence.exists())
+        raw = b"".join(p.read_bytes() for p in self.private.rglob("*") if p.is_file())
+        self.assertIn(b"sk-aaaa", raw)
 
     def test_absent_core_mcp_reader_is_observed_only_with_passing_control(self):
         self.mode("nomcp")
@@ -217,7 +219,8 @@ class CaptureTests(unittest.TestCase):
     def test_failed_mcp_control_leaves_row_unobserved(self):
         self.mode("nomcp")
         with mock.patch.object(capture, "FIXTURE_SERVER", "import sys\nsys.exit(0)\n"):
-            self.run_main()
+            code, _, _ = self.run_main()
+        self.assertEqual(code, 2)
         row = self.rows(self.record()[1])["mcp-core"]
         self.assertEqual(row["status"], "unobserved")
         self.assertFalse(row["control"]["passed"])
@@ -225,7 +228,8 @@ class CaptureTests(unittest.TestCase):
 
     def test_skill_row_unobserved_when_negative_control_fails(self):
         self.mode("echoall")
-        self.run_main()
+        code, _, _ = self.run_main()
+        self.assertEqual(code, 2)
         row = self.rows(self.record()[1])["skill-loading"]
         self.assertEqual(row["status"], "unobserved")
         self.assertFalse(row["control"]["passed"])
@@ -255,11 +259,32 @@ class CaptureTests(unittest.TestCase):
 
     def test_write_to_real_configuration_is_reported(self):
         self.mode("touchreal")
-        code, _, _ = self.run_main()
+        code, _, err = self.run_main()
         self.assertEqual(code, 2)
-        text, record = self.record()
-        self.assertEqual(record["realConfiguration"]["changed"], ["pi-config"])
-        self.assertNotIn("touched", text)
+        self.assertIn("real configuration changed (pi-config)", err)
+        self.assertFalse(self.evidence.exists())
+
+    def test_write_to_symlinked_real_root_is_reported(self):
+        target = self.real_home.parent / "dotfiles-pi"
+        (self.real_home / ".pi").rename(target)
+        (self.real_home / ".pi").symlink_to(target)
+        self.mode("touchreal")
+        code, _, err = self.run_main()
+        self.assertEqual(code, 2)
+        self.assertIn("pi-config", err)
+
+    def test_dry_run_detects_a_real_configuration_write(self):
+        self.mode("touchversion")
+        code, _, err = self.run_main("--dry-run")
+        self.assertEqual(code, 2)
+        self.assertIn("changed during the dry run: pi-config", err)
+
+    def test_crash_mid_capture_still_compares_and_writes_no_evidence(self):
+        with mock.patch.object(capture, "make_fixtures", side_effect=OSError("disk")):
+            code, _, err = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("real configuration changed: none", err)
+        self.assertFalse(self.evidence.exists())
 
     def assert_stops(self, reason, *argv, pi=None):
         code, _, err = self.run_main(*argv, pi=pi)
@@ -317,6 +342,18 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("planted", err)
         self.assertFalse(self.evidence.exists())
+
+    def test_unlisted_enum_value_is_hashed(self):
+        shaped = capture.shape({"type": "canaryenumvalue", "role": "user"})
+        self.assertNotIn("canaryenumvalue", json.dumps(shaped))
+        self.assertEqual(shaped["role"], "=user")
+
+    def test_bare_user_name_in_summary_is_blocked(self):
+        self.assertTrue(capture.scan_summary('{"k": ".pi/agent/realhome"}', ["realhome"]))
+
+    def test_auth_dir_under_real_pi_refused(self):
+        self.auth = self.real_home / ".pi" / "agent"
+        self.assert_stops("never the real home")
 
     def test_shape_redacts_data_keys_and_free_text(self):
         value = {"type": "message", "role": "assistant", "text": "free text", "CanaryKeyZ3": 1,
