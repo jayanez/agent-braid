@@ -1,7 +1,10 @@
 # SPEC-091 T008 and T009 gate B pilots: owner runbook
 
-The owner decides, signs in and says yes; every other step is one command of `scripts/spec091_pilot_run.py`. Nothing
-here has run yet. No step spends quota before step 4, and step 4 refuses unless steps 2 and 3 are on `develop`.
+The owner decides, signs in and says yes; every other step is one command of `scripts/spec091_pilot_run.py`. The first
+runs (`gate-b-noise-pilot-1`, `gate-b-dev-factorial-1`, 2026-11-30/12-01) were invalidated by canary hits that the
+gate B canary rule then counted from tool results; the rule was amended before any rerun (T001 addendum of 2026-12-01),
+the pilots are re-frozen and rerun under new run ids, and the first stores are kept and never rescored. No step
+spends quota before step 4, and step 4 refuses unless steps 2 and 3 are on `develop`.
 
 | Step | Who | Spends quota | Command |
 | --- | --- | --- | --- |
@@ -76,8 +79,8 @@ Precondition: the freeze PR is merged. Only the owner writes these lines, each d
 protocol sha256 that step 2 printed, in `specs/091-invocation-gate/evidence/owner-yes.md`:
 
 ```text
-- YYYY-MM-DD SPEC-091 T008 run=gate-b-noise-pilot-1 protocol=<protocol sha256>
-- YYYY-MM-DD SPEC-091 T009 run=gate-b-dev-factorial-1 protocol=<protocol sha256>
+- YYYY-MM-DD SPEC-091 T008 run=gate-b-noise-pilot-2 protocol=<protocol sha256>
+- YYYY-MM-DD SPEC-091 T009 run=gate-b-dev-factorial-2 protocol=<protocol sha256>
 ```
 
 A yes for one pilot does not open the other. Commit them through a PR so the yes is on `develop`.
@@ -97,11 +100,11 @@ unset ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GEMINI_API_KEY GOOGLE_API_K
 ```
 
 ```bash
-python3.13 -m scripts.spec091_pilot_run run --task T008 --run-id gate-b-noise-pilot-1 --co-skills-dir ~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills
+python3.13 -m scripts.spec091_pilot_run run --task T008 --run-id gate-b-noise-pilot-2 --co-skills-dir ~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills
 ```
 
 ```bash
-python3.13 -m scripts.spec091_pilot_run run --task T009 --run-id gate-b-dev-factorial-1 --co-skills-dir ~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills
+python3.13 -m scripts.spec091_pilot_run run --task T009 --run-id gate-b-dev-factorial-2 --co-skills-dir ~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills
 ```
 
 **What one session runs:** T008, 180 scored rollouts plus 20 drift anchor rollouts; T009, 200 plus 20. A rollout
@@ -114,11 +117,11 @@ and model. **Hold:** `"action": "hold"` means the anchors drifted (OD-19); ask t
 ## 5. Report (no quota)
 
 ```bash
-python3.13 -m scripts.spec091_pilot_run report --task T008 --run-id gate-b-noise-pilot-1 --write
+python3.13 -m scripts.spec091_pilot_run report --task T008 --run-id gate-b-noise-pilot-2 --write
 ```
 
 ```bash
-python3.13 -m scripts.spec091_pilot_run report --task T009 --run-id gate-b-dev-factorial-1 --write
+python3.13 -m scripts.spec091_pilot_run report --task T009 --run-id gate-b-dev-factorial-2 --write
 ```
 
 They write `evidence/noise-pilot.json` and `evidence/dev-factorial.json`. Commit them through a PR. Any outcome is a

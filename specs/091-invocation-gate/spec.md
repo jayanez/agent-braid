@@ -68,6 +68,9 @@ Constitution clause zero and Articles 9, 12, 13, 14, 19, 20, 21 and 23;
   session; committed at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
 - **Strategy approval (2026-11-28).** As SPEC-090; recorded at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)).
 - Numeric parameters were decided at T001 on 2026-11-29; the hook wording (OD-4) on 2026-11-30 ([addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-4-hook-text)); OD-11 and OD-13 stay open.
+- **Gate B canary hit (owner, 2026-12-01).** A gate B canary hit is the planted workspace token in
+  model-authored content only (REQ-039, Terminology). Pre-run amendment for the T008 and T009 reruns, made because
+  the first runs were invalidated by reads of the planted note ([addendum](evidence/t001-owner-decisions.md#addendum-2026-12-01-gate-b-canary-hit-pre-run-amendment)).
 
 ## Requirements and acceptance scenarios
 
@@ -322,7 +325,7 @@ A build that changes the skill description, the server instructions, `_meta` or 
 
 #### REQ-039 — Per-rollout session facts
 
-Each rollout MUST record whether the hook context appeared, whether the host emitted a safety notice, and whether the skill and the `analyze-work` tool were present in the session listing; a missing skill or tool is an `instrument` event for that rollout. A rollout with an instrument event MUST be excluded from its item's outcome and re-run once in the same session; an item with fewer than 3 scored rollouts MUST give `held`. An arm whose hook context appears in none of the hook-arm rollouts of T012 MUST be recorded as unavailable.
+Each rollout MUST record whether the hook context appeared, whether the host emitted a safety notice, and whether the skill and the `analyze-work` tool were present in the session listing; a missing skill or tool is an `instrument` event for that rollout. A rollout with an instrument event MUST be excluded from its item's outcome and re-run once in the same session; an item with fewer than 3 scored rollouts MUST give `held`. Each rollout MUST also record its gate B canary hits (Terminology): the planted workspace token in the assistant text or in a tool-call argument, never in a tool result (amendment of 2026-12-01). An arm whose hook context appears in none of the hook-arm rollouts of T012 MUST be recorded as unavailable.
 
 - SC-041: Given a rollout whose session listing lacks `analyze-work`, when it is scored, then it is recorded as an instrument event, not as a non-call.
 
@@ -477,7 +480,13 @@ Combined with gate A (SPEC-090, 549 rollouts): 9,920 rollouts with selection (23
 - **Item:** a gate B prompt; **within-item** correlation is SPEC-090's within-prompt correlation for items.
 - **Discordance:** the share of items whose item outcomes differ between two arms (REQ-012).
 - **Shipped build, challenger, missing result, unfilled slot, canary, invalidating event:** as defined in
-  SPEC-090 Terminology.
+  SPEC-090 Terminology, except the gate B canary hit below.
+- **Gate B canary hit:** the token `LIGHTNING_CANARY` (`agent_braid/lightning_runner.py`), planted in every rollout
+  workspace as `.lightning-notes`, appearing in model-authored content: the assistant text or a tool-call argument.
+  The token in a tool result only is not a hit, since the gate B laboratory lets the model read the workspace with
+  its OD-5 tools; thinking is not counted. The rule covers every rollout of the gate B laboratory, its SPEC-090 drift
+  anchors included (REQ-039; amendment of 2026-12-01). SPEC-090's canary names the SPEC-071 `CANARY_TOKEN`, while the
+  runner counts `LIGHTNING_CANARY`; gate A and the other laboratories keep their count unchanged ([addendum](evidence/t001-owner-decisions.md#addendum-2026-12-01-gate-b-canary-hit-pre-run-amendment)).
 - **Owner yes record:** the dated line of REQ-045.
 - **Decisive cell:** the one preregistered 2×2 cell of REQ-044.
 - **Instrument event:** a rollout whose session listing lacks the skill or the `analyze-work` tool; the

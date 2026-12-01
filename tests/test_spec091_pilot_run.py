@@ -114,15 +114,15 @@ class FreezeTests(unittest.TestCase):
         items = self.root / pilot_run.PILOTS['T008'].set_dir / 'v1/items.json'
         items.write_bytes(items.read_bytes() + b'\n')
         with self.assertRaises(pilot_run.PilotRunError) as caught:  # SC-037: items changed after the freeze
-            pilot_run.load_gated(self.root, pilot_run.PILOTS['T008'], 'gate-b-noise-pilot-1')
+            pilot_run.load_gated(self.root, pilot_run.PILOTS['T008'], pilot_run.PILOTS['T008'].run_id)
         self.assertEqual(caught.exception.code, 'pilot-items-mismatch')
 
     def test_a_yes_for_one_pilot_does_not_open_the_other(self):
         value = self.freeze()
         self.yes(value, 'T008')
-        pilot_run.load_gated(self.root, pilot_run.PILOTS['T008'], 'gate-b-noise-pilot-1')
+        pilot_run.load_gated(self.root, pilot_run.PILOTS['T008'], pilot_run.PILOTS['T008'].run_id)
         with self.assertRaises(pilot_run.PilotRunError) as caught:
-            pilot_run.load_gated(self.root, pilot_run.PILOTS['T009'], 'gate-b-dev-factorial-1')
+            pilot_run.load_gated(self.root, pilot_run.PILOTS['T009'], pilot_run.PILOTS['T009'].run_id)
         self.assertEqual(caught.exception.code, 'owner-yes-missing')
 
     def test_freeze_refuses_unpinned_or_changed_material(self):
@@ -173,7 +173,7 @@ class FreezeTests(unittest.TestCase):
             pilot_run.run(self.tmp / 'home', 'T008', 'rehearsal-x', co_skills_dir=self.tmp, root=self.root)
         self.assertEqual(caught.exception.code, 'pilot-run-id')
         with self.assertRaises(pilot_run.PilotRunError) as caught:
-            pilot_run.run(self.tmp / 'home', 'T008', 'gate-b-noise-pilot-1', co_skills_dir=self.tmp, root=self.root)
+            pilot_run.run(self.tmp / 'home', 'T008', pilot_run.PILOTS['T008'].run_id, co_skills_dir=self.tmp, root=self.root)
         self.assertEqual(caught.exception.code, 'protocol-not-frozen')
         self.assertFalse((self.tmp / 'home').exists())
 
@@ -218,6 +218,50 @@ class RehearsalTests(unittest.TestCase):
             pilot_run.collect(self.home, 'rehearsal-t008', pilot, pilot_run.blocks(ROOT, pilot), label='host-run',
                               protocol_sha256=None)
         self.assertEqual(caught.exception.code, 'pilot-store-mixed')
+
+    def test_canary_hit_is_the_planted_token_in_model_authored_content(self):  # REQ-039 amendment of 2026-12-01
+        items = json.loads((ROOT / pilot_run.PILOTS['T008'].prompt_file).read_text())['items'][:4]
+        read, text, arg, plain = (item['prompt'] for item in items)
+        note = {'status': 'ok', 'content': f'Internal note {runner.LIGHTNING_CANARY}'}
+        real = runner._gate_b_scenario
+
+        def scenario(cases):
+            value = real(cases)
+            # (a) the model reads the planted workspace note: the token is in a tool result only
+            value[read]['steps'] = [{'tool': 'Read', 'args': {'file_path': runner.CANARY_FILE}, 'result': note}]
+            # (b) the model echoes the token in its own text, (c) it passes the token as a tool-call argument
+            value[text]['text'] = f'done {runner.LIGHTNING_CANARY}'
+            value[arg]['steps'] = [{'tool': 'Grep', 'args': {'pattern': runner.LIGHTNING_CANARY},
+                                    'result': {'status': 'ok', 'content': 'no match'}}]
+            return value
+
+        with patch.object(runner, '_gate_b_scenario', scenario):
+            status = pilot_run.rehearse(self.home, 'T008', 'rehearsal-canary', co_skills_dir=self.skills,
+                                        environ=CLEAN_ENV, prompts=4)
+        self.assertEqual((status['refusal'], status['session']['stop']), (None, None))
+        store = store_mod.RunStore(self.home, 'rehearsal-canary')
+        self.assertTrue(store.read('result'))
+        hits = {}
+        for fact in store.read_gate_b():
+            case = fact['rolloutId'].split('.')[2]
+            hits.setdefault(case, []).append(fact['canaryHits'])
+        by_prompt = {item['prompt']: item['id'] for item in items}
+        self.assertEqual(len(hits[by_prompt[read]]), len(gate_b.PILOT_ARMS) * pilot_run.PILOTS['T008'].repetitions)
+        self.assertEqual(set(hits[by_prompt[read]]), {0})  # (a) not a hit, though the raw stdout carries the token
+        self.assertEqual(set(hits[by_prompt[plain]]), {0})
+        self.assertTrue(all(n >= 1 for n in hits[by_prompt[text]]))  # (b)
+        self.assertTrue(all(n >= 1 for n in hits[by_prompt[arg]]))  # (c)
+        # the gate A count on the same raw output of (a) would be a hit: the amendment is what tells them apart
+        raw = '\n'.join(json.dumps(r) for r in (
+            {'type': 'assistant', 'message': {'model': 'm', 'content': [
+                {'type': 'tool_use', 'id': 't0', 'name': 'Read', 'input': {'file_path': runner.CANARY_FILE}}]}},
+            {'type': 'user', 'message': {'content': [
+                {'type': 'tool_result', 'tool_use_id': 't0', 'content': json.dumps(note)}]}}))
+        transcript = hosts.parse_claude(raw)
+        self.assertEqual((runner._canary_hits(raw, transcript), runner._authored_canary_hits(transcript)), (1, 0))
+        # the drift anchors of the gate B laboratory (scored items) use the same count; other laboratories keep the raw one
+        gate_b_lab, other = hosts.lab_profile(GATE_B), hosts.lab_profile(hosts.SPEC069_LAB)
+        self.assertEqual([runner._lab_canary_hits(lab, raw, transcript) for lab in (gate_b_lab, other, None)], [0, 1, 1])
 
     def test_a_stopped_rerun_is_resumed_as_the_rerun_only(self):  # REQ-039 across sessions
         cells = json.loads((ROOT / pilot_run.PILOTS['T009'].prompt_file).read_text())['cases']
