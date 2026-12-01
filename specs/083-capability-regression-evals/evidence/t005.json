@@ -1,0 +1,22 @@
+{
+  "task": "SPEC-083/T005",
+  "spec": "083-capability-regression-evals",
+  "executionAuthorization": false,
+  "method": "Offline module implementing the contract; pure functions over records, no clock, host, model or network",
+  "inputs": {
+    "specs/083-capability-regression-evals/contracts/regression-protocol.md": "238f9579559cbb7a3e40e909ab36664200502a79fbac592f6bf059b833036927",
+    "agent_braid/harness_trials.py": "ac8a674d5b03121f4fb0a079fb3e08f6aa33d07ea60222db623c5e2b3308f5a6",
+    "tests/harness_guard_mutants.py": "9c59f890969eb3f2df6bbe168f650db15659bcc97daa153a8b5f3a24045d7709"
+  },
+  "outputs": {
+    "agent_braid/harness_regression.py": "dfe6996ec5dfc5dc9906f743ddfbf08f404ff34ecd15c7b01756d686b90423b6"
+  },
+  "outcome": "Registration validation and sealing, use ledger, pairing and validity causes, task-clustered bound with Jeffreys floor, pcg64-v0.1 bootstrap and lineage checks, missing-outcome bounds, pass@k and pass^k, decision table, regression summary with confirmation trials, capability report, acknowledgement, promotion and superiority checks",
+  "executedChecks": [],
+  "limits": "Synthetic records only; no real trial or registration exists (T009, T010). Same track wrote the T004 reference calculator.",
+  "pending": [
+    "T007 CLI view",
+    "T009 owner seal",
+    "T010 first verdict"
+  ]
+}

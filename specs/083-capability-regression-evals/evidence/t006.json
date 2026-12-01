@@ -1,0 +1,32 @@
+{
+  "task": "SPEC-083/T006",
+  "spec": "083-capability-regression-evals",
+  "executionAuthorization": false,
+  "method": "Actual offline unittest execution over every T004 fixture expanded into SPEC-082 trial records",
+  "inputs": {
+    "specs/083-capability-regression-evals/contracts/regression-protocol.md": "238f9579559cbb7a3e40e909ab36664200502a79fbac592f6bf059b833036927",
+    "agent_braid/harness_trials.py": "ac8a674d5b03121f4fb0a079fb3e08f6aa33d07ea60222db623c5e2b3308f5a6",
+    "tests/harness_guard_mutants.py": "9c59f890969eb3f2df6bbe168f650db15659bcc97daa153a8b5f3a24045d7709",
+    "specs/083-capability-regression-evals/fixtures": "see evidence/t004-fixtures.json"
+  },
+  "outputs": {
+    "tests/test_harness_regression.py": "6e89fa79b4c01dd153a0049dea4b6140b5779c9beb6028d5eab56026f9d3c6dd"
+  },
+  "executedChecks": [
+    {
+      "command": "python3 -m unittest tests.test_harness_regression tests.test_harness_trials",
+      "exitCode": 0,
+      "scope": "17 tests; every fixture case plus registration, ledger, pairing, infrastructure, pass@k, reader and stop cases"
+    },
+    {
+      "command": "tests.test_harness_regression MutationControlTests (tests/harness_guard_mutants.py)",
+      "exitCode": 0,
+      "scope": "Each of the module's 83 guards removed and negated; some case fails on every mutant; count pinned"
+    }
+  ],
+  "outcome": "All fixture values match within 1e-6 and regions exactly; no surviving mutant",
+  "limits": "Synthetic records only; reviews are Claude subagents, not independent human review.",
+  "pending": [
+    "pr profile on CI"
+  ]
+}
