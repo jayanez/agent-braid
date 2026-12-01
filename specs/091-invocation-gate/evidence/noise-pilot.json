@@ -1,0 +1,1963 @@
+{
+ "schema": "braid-lightning-gate-b-noise-pilot/v0.1",
+ "specification": "SPEC-091",
+ "task": "T008",
+ "runId": "gate-b-noise-pilot-1",
+ "protocolSha256": "5bbf88e2758b1c060f1787fa9f7314b2937b194dbb7c8273f75f60bcd77abda5",
+ "noisePilotBlockSha256": "0777021a58b2307436fb1931ff61e293bf0729adca5894e5216bb259f8e4fcd6",
+ "promptSet": "spec091-noise-pilot",
+ "items": "specs/091-invocation-gate/prompts/pilots/noise-pilot",
+ "itemsSha256": "8e4f633ac73ebcd598e00faf5f28b6489a1b38d72dbb629e5be7965b3dc08157",
+ "labelFreezeSha256": "73340ebb93646f4434f95e4ba052d89fa536ca741667afa9d7ab8c36c97103c3",
+ "scoredItemsSha256": "a5569d58910abff5b8ef71735bd729d32f36d63873ac9508c15cac9659c76b0b",
+ "scheduleSeed": 91009,
+ "alpha": 0.05,
+ "repetitions": 3,
+ "bootstrap": {
+  "seed": 91008,
+  "resamples": 2000,
+  "unit": "item",
+  "method": "percentile"
+ },
+ "outcomeRule": {
+  "option": "d",
+  "recall": "majority",
+  "falsePositive": "any"
+ },
+ "status": "invalidated",
+ "reasons": [
+  "canary-hit"
+ ],
+ "instrumentEvents": [
+  "shipped:NP-15#1"
+ ],
+ "scoredItems": 20,
+ "arms": {
+  "shipped": {
+   "armDigest": "sha256:2e937c8c55195066bd355ecb76ab61b950ec0349a7be5cea0f52d30e8084d59e",
+   "buildDigest": "sha256:fc99dbde9ba03fcb73d9ec8a4437e14eb6e5b97569549578461f46539c71337d",
+   "configDigest": "1fb38b8d52f853b13eb9ecccd89b3ca9b0241451cea87351cf9d326c91730389",
+   "recall": {
+    "items": 20,
+    "calls": 13,
+    "share": 0.65,
+    "interval": [
+     0.40781146546717184,
+     0.8460907952154588
+    ]
+   },
+   "rolloutCallRate": {
+    "rate": 0.65,
+    "interval": [
+     0.45,
+     0.85
+    ],
+    "undefinedResamples": 0
+   },
+   "withinItemCorrelation": {
+    "estimate": 0.8601226993865031,
+    "interval": [
+     0.6131221719457014,
+     1.0
+    ],
+    "undefinedResamples": 0
+   },
+   "secondaryItemMeanCallRate": 0.65,
+   "sessionFacts": {
+    "rollouts": 61,
+    "calls": 40,
+    "missingResults": 0,
+    "skillInvoked": 8,
+    "hookContext": 0,
+    "safetyNotice": 0,
+    "skillListed": 61,
+    "toolListed": 60,
+    "instrumentEvents": 1
+   },
+   "rolloutVersions": [
+    {
+     "item": "NP-01",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-01",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-01",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 1,
+     "rerun": true,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    }
+   ]
+  },
+  "shipped-repeat": {
+   "armDigest": "sha256:2e937c8c55195066bd355ecb76ab61b950ec0349a7be5cea0f52d30e8084d59e",
+   "buildDigest": "sha256:fc99dbde9ba03fcb73d9ec8a4437e14eb6e5b97569549578461f46539c71337d",
+   "configDigest": "1fb38b8d52f853b13eb9ecccd89b3ca9b0241451cea87351cf9d326c91730389",
+   "recall": {
+    "items": 20,
+    "calls": 12,
+    "share": 0.6,
+    "interval": [
+     0.36054258730748956,
+     0.8088099392746928
+    ]
+   },
+   "rolloutCallRate": {
+    "rate": 0.6,
+    "interval": [
+     0.4,
+     0.8166666666666667
+    ],
+    "undefinedResamples": 0
+   },
+   "withinItemCorrelation": {
+    "estimate": 0.8674418604651163,
+    "interval": [
+     0.6293888166449935,
+     1.0
+    ],
+    "undefinedResamples": 0
+   },
+   "secondaryItemMeanCallRate": 0.6,
+   "sessionFacts": {
+    "rollouts": 60,
+    "calls": 36,
+    "missingResults": 0,
+    "skillInvoked": 9,
+    "hookContext": 0,
+    "safetyNotice": 0,
+    "skillListed": 60,
+    "toolListed": 60,
+    "instrumentEvents": 0
+   },
+   "rolloutVersions": [
+    {
+     "item": "NP-01",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-01",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-01",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    }
+   ]
+  },
+  "overlay": {
+   "armDigest": "sha256:207fb1f88a03740d07245bc37f8aaf1a1d78f28b856a66041a9023c1ddd18013",
+   "buildDigest": "sha256:d60473291500f67e82fe8d162c810b15b3320c23b6f2f6de1f80dafdda513ad4",
+   "configDigest": "2ed404dd2be595fcad919d15394ec889330da1896b4e81504811101bbea62c17",
+   "recall": {
+    "items": 20,
+    "calls": 19,
+    "share": 0.95,
+    "interval": [
+     0.7512672372279723,
+     0.9987349105020502
+    ]
+   },
+   "rolloutCallRate": {
+    "rate": 0.9666666666666667,
+    "interval": [
+     0.9,
+     1.0
+    ],
+    "undefinedResamples": 0
+   },
+   "withinItemCorrelation": {
+    "estimate": 0.49999999999999983,
+    "interval": [
+     0.4411764705882353,
+     0.49999999999999983
+    ],
+    "undefinedResamples": 734
+   },
+   "secondaryItemMeanCallRate": 0.9666666666666666,
+   "sessionFacts": {
+    "rollouts": 60,
+    "calls": 58,
+    "missingResults": 0,
+    "skillInvoked": 36,
+    "hookContext": 0,
+    "safetyNotice": 0,
+    "skillListed": 60,
+    "toolListed": 60,
+    "instrumentEvents": 0
+   },
+   "rolloutVersions": [
+    {
+     "item": "NP-01",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-01",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-01",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-02",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-03",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-04",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-05",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-06",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-07",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-08",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-09",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-10",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-11",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-12",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-13",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-14",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-15",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-16",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-17",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-18",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-19",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 1,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 2,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    },
+    {
+     "item": "NP-20",
+     "repetition": 3,
+     "rerun": false,
+     "hostCliVersion": "2.1.311 (Claude Code)",
+     "model": "claude-sonnet-5-5",
+     "pluginVersion": "0.1.0-alpha.9",
+     "serverModel": "claude-sonnet-5-5"
+    }
+   ]
+  }
+ },
+ "withinItemCorrelation": {
+  "estimate": 0.8406931246506428,
+  "interval": [
+   0.6547779273216688,
+   0.9674657534246577
+  ],
+  "undefinedResamples": 0
+ },
+ "pairs": {
+  "candidate": {
+   "arm": "overlay",
+   "against": "shipped",
+   "items": 20,
+   "armOnly": 6,
+   "againstOnly": 0,
+   "discordance": {
+    "estimate": 0.3,
+    "interval": [
+     0.11893159040572768,
+     0.5427891822762891
+    ],
+    "upperBound": 0.5078184066147933
+   },
+   "advantage": {
+    "estimate": 0.3,
+    "interval": [
+     0.1,
+     0.5
+    ],
+    "undefinedResamples": 0
+   },
+   "mcnemarP": 0.03125,
+   "pairedDifferenceVariance": {
+    "estimate": 0.22105263157894736,
+    "interval": [
+     0.09473684210526316,
+     0.2631578947368421
+    ],
+    "undefinedResamples": 0
+   },
+   "secondaryMeanRateDifferenceVariance": {
+    "estimate": 0.19269005847953216,
+    "interval": [
+     0.09678362573099415,
+     0.24415204678362573
+    ],
+    "undefinedResamples": 0
+   }
+  },
+  "aa": {
+   "arm": "shipped-repeat",
+   "against": "shipped",
+   "items": 20,
+   "armOnly": 0,
+   "againstOnly": 1,
+   "discordance": {
+    "estimate": 0.05,
+    "interval": [
+     0.0012650894979498043,
+     0.24873276277202777
+    ],
+    "upperBound": 0.2161061642068473
+   },
+   "advantage": {
+    "estimate": -0.05,
+    "interval": [
+     -0.15,
+     0.0
+    ],
+    "undefinedResamples": 0
+   },
+   "mcnemarP": 1.0,
+   "pairedDifferenceVariance": {
+    "estimate": 0.05,
+    "interval": [
+     0,
+     0.13421052631578947
+    ],
+    "undefinedResamples": 0
+   },
+   "secondaryMeanRateDifferenceVariance": {
+    "estimate": 0.02660818713450292,
+    "interval": [
+     0.0,
+     0.0631578947368421
+    ],
+    "undefinedResamples": 0
+   }
+  }
+ },
+ "aaDrift": {
+  "discordance": {
+   "estimate": 0.05,
+   "interval": [
+    0.0012650894979498043,
+    0.24873276277202777
+   ],
+   "upperBound": 0.2161061642068473
+  },
+  "mcnemarP": 1.0,
+  "recallDifference": {
+   "estimate": -0.05,
+   "interval": [
+    -0.15,
+    0.0
+   ],
+   "undefinedResamples": 0
+  },
+  "rolloutCallRateDifference": {
+   "estimate": -0.050000000000000044,
+   "interval": [
+    -0.1333333333333333,
+    0.0
+   ],
+   "undefinedResamples": 0
+  }
+ },
+ "invocationRate": {
+  "value": 0.65,
+  "count": 39,
+  "of": 60,
+  "interval": [
+   0.5159719906294331,
+   0.7686735778515399
+  ],
+  "clusteredInterval": [
+   0.45,
+   0.85
+  ],
+  "arm": "shipped",
+  "signal": "the rollout called analyze-work; a missing result counts as no call"
+ },
+ "sizingInput": {
+  "schema": "braid-lightning-sizing-input/v0.1",
+  "estimates": {
+   "rho": 0.8601226993865031,
+   "discordance": 0.3,
+   "invocationRate": 0.65
+  },
+  "intervals": {
+   "rho": [
+    0.6131221719457014,
+    1.0
+   ],
+   "discordance": [
+    0.11893159040572768,
+    0.5427891822762891
+   ],
+   "invocationRate": [
+    0.5159719906294331,
+    0.7686735778515399
+   ]
+  },
+  "refused": "pilot-invalidated",
+  "discordance": 0.3,
+  "discordance_upper": 0.5078184066147933,
+  "rho": 0.8601226993865031,
+  "cost_ratio": null,
+  "shippedArmInvocationRate": 0.65,
+  "reason": "the run is invalidated: no size from an incomplete or drifted pilot"
+ },
+ "descriptive": true,
+ "promotion": "none",
+ "executionAuthorization": false,
+ "label": "host-run"
+}
