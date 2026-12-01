@@ -13,6 +13,7 @@ import io
 import json
 import os
 from pathlib import Path
+import socket
 import sys
 import tempfile
 import unittest
@@ -318,6 +319,115 @@ class LossAndControlTests(Base):
         big.write_bytes(b" " * (store.MAX_RECORD_BYTES + 1))
         code, out = self.cli("trace", "derive", "--trial", str(big))
         self.assertEqual((code, out["reason"]), (2, "input-too-large"))
+
+
+class GuardTests(Base):
+    """SPEC-086 T010: remaining guards across the trace commands, each with a mutation control."""
+
+    def trace(self, *argv) -> tuple[int, dict]:
+        return self.cli("trace", *argv)
+
+    def all_commands(self):
+        """Every trace command once, against a refusing loopback port (no listener)."""
+        with socket.socket() as probe:  # a free loopback port with no listener
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        return [self.derive(), self.trace("status"),
+                self.trace("export", "--endpoint", f"http://127.0.0.1:{port}/v1/traces"),
+                self.trace("export", "--endpoint", "http://localhost:4318/"),
+                self.trace("derive"), self.trace("purge")]
+
+    def test_every_result_success_or_refusal_has_false_execution_authorization(self):
+        """procedure_014 and procedure_016: no result authorizes execution."""
+        results = self.all_commands()
+        self.assertEqual({code for code, _ in results}, {0, 2})
+        for _, out in results:
+            self.assertIs(out["executionAuthorization"], False)
+        # Mutation control: a command value claiming authority is overridden, never passed on.
+        with mock.patch.object(store, "_dispatch", return_value={"executionAuthorization": True}):
+            self.assertIs(self.trace("status")[1]["executionAuthorization"], False)
+
+    def test_no_promotion_or_grant_is_written_or_called(self):
+        """procedure_016: snapshot plus a spy on every registry mutation."""
+        from agent_braid import harness_promotion
+        called = []
+        spies = [mock.patch.object(harness_promotion.ProfileRegistry, name,
+                                   lambda *a, _n=name, **k: called.append(_n))
+                 for name in ("record", "begin", "commit")]
+        for spy in spies:
+            spy.start()
+            self.addCleanup(spy.stop)
+        before = snapshot(self.base / "journal")
+        self.all_commands()
+        self.assertEqual(called, [])
+        self.assertEqual(snapshot(self.base / "journal"), before)
+        # Mutation control: a trace command that touched the registry would be caught.
+        real = store.derive
+        with mock.patch.object(store, "derive", lambda **k: (
+                harness_promotion.ProfileRegistry.record(None), real(**k))[1]):
+            self.derive()
+        self.assertEqual(called, ["record"])
+
+    def test_dashboard_and_score_inputs_are_refused(self):
+        """procedure_016: a dashboard or score document is not a harness record."""
+        for name, value in (("dashboard", {"panels": [], "verdict": "promote"}),
+                            ("score", {"score": 0.97, "candidateSha256": "a" * 64})):
+            path = self.base / f"{name}.json"
+            path.write_bytes(canonical(value))
+            for flag in ("--trial", "--observation"):
+                with self.subTest(name=name, flag=flag):
+                    code, out = self.cli("trace", "derive", "--journal", str(self.journal), flag, str(path))
+                    self.assertEqual((code, out["reason"]), (2, "invalid-input"))
+        self.assertFalse(self.spans.exists())
+
+    def test_host_exporter_configuration_is_never_written(self):
+        """procedure_013: fake Claude Code and Codex configurations stay byte-identical."""
+        claude, codex = self.home / ".claude" / "settings.json", self.home / ".codex" / "config.toml"
+        for path, text in ((claude, '{"env": {}}'), (codex, "model = 'x'\n")):
+            path.parent.mkdir(mode=0o700)
+            path.write_text(text)
+        def host_configs():
+            return snapshot(self.home / ".claude") | snapshot(self.home / ".codex")
+        before = host_configs()
+        with mock.patch.dict(os.environ, OTEL_ENV):
+            self.all_commands()
+        self.assertEqual(host_configs(), before)
+        # Mutation control: a trace command that wrote host exporter settings would be caught.
+        real = store.derive
+        with mock.patch.object(store, "derive", lambda **k: (
+                claude.write_text('{"env": {"OTEL_TRACES_EXPORTER": "otlp"}}'), real(**k))[1]):
+            self.derive()
+        self.assertNotEqual(host_configs(), before)
+
+    def test_spec047_store_is_unchanged_by_every_trace_command(self):
+        """procedure_008: SPEC-047 bytes identical with trace emission on; no span id or hash inside."""
+        telemetry.Store().record("cli", "analyze", "ok", 2)
+        report = telemetry.Store().report()["rows"]  # SPEC-047's own read commits; snapshot after
+        before = snapshot(self.metrics)
+        self.all_commands()
+        self.derive()  # all_commands ends with purge; leave one span file on disk to inspect
+        self.assertEqual(snapshot(self.metrics), before)
+        self.assertEqual(telemetry.Store().report()["rows"], report)
+        data = b"".join(snapshot(self.metrics).values())
+        [span_file] = self.files()
+        for span in json.loads(span_file.read_bytes())["resourceSpans"][0]["scopeSpans"][0]["spans"]:
+            self.assertNotIn(span["spanId"].encode(), data)
+            self.assertNotIn(span["traceId"].encode(), data)
+        self.assertNotIn(b"harness-trace", data)
+
+    def test_unknown_pin_in_the_store_is_refused_by_status_and_export(self):
+        """procedure_003 at the store boundary; control: with the pin check off it is accepted."""
+        self.derive()
+        [path] = self.files()
+        raw = path.read_bytes().replace(otel.PIN_ID.encode(), b"otel-semconv-genai-v9.9.9")
+        os.unlink(path)
+        bad = path.with_name(path.name[:11] + sha256(raw).hexdigest() + store.SPAN_SUFFIX)
+        bad.write_bytes(raw)
+        os.chmod(bad, 0o600)
+        code, out = self.trace("status")
+        self.assertEqual((code, out["reason"]), (2, "store-unsafe"))
+        with mock.patch.object(otel, "check_file", lambda data: None):
+            self.assertEqual(self.trace("status")[0], 0)
 
 
 if __name__ == "__main__":

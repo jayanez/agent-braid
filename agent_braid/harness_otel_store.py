@@ -484,5 +484,6 @@ def run(args: argparse.Namespace) -> int:
         if isinstance(exc, ExportStopped):
             value["export"] = exc.counts
         code = 2
-    print(json.dumps({"executionAuthorization": False, **value}, sort_keys=True, allow_nan=False))
+    # Last, so no command value can override it (REQ-013).
+    print(json.dumps({**value, "executionAuthorization": False}, sort_keys=True, allow_nan=False))
     return code
