@@ -231,9 +231,9 @@ In the orchestrator session of 2026-12-01 the owner chose to fix the instrument 
 
 | Decision | Choice | How decided |
 | --- | --- | --- |
-| Gate B canary hit | The planted workspace token in model-authored content only: the assistant text or a tool-call argument. The token in a tool result only is not a hit. The note stays planted, so the workspace bytes are unchanged. | Owner, 2026-12-01; recommended |
+| Gate B canary hit | The planted workspace token in model-authored content only: the assistant text or a tool-call argument. The token in a tool result only is not a hit; thinking is not counted. It applies to every rollout of the gate B laboratory, the SPEC-090 drift anchors included, since they read the same workspace (the first runs' 20 anchor rollouts each recorded no hit). The note stays planted, so the workspace bytes are unchanged. | Owner, 2026-12-01; recommended |
 | First runs | Kept as recorded, with their invalidated verdicts; never rescored under the new rule. | Owner, 2026-12-01; recommended |
-| Rerun | Both pilots re-frozen jointly with the #1840 values (model, host CLI, drift anchors, items, cells, arms) and run under new ids `gate-b-noise-pilot-2` and `gate-b-dev-factorial-2`, each after its own owner yes line naming the new protocol sha256. | Owner, 2026-12-01; recommended |
+| Rerun | Both pilots re-frozen jointly with the #1840 values (plugin commit, model, host CLI, drift anchors, items, cells and arm definitions) and run under new ids `gate-b-noise-pilot-2` and `gate-b-dev-factorial-2`, each after its own owner yes line naming the new protocol sha256. | Owner, 2026-12-01; recommended |
 
 Consequences recorded with the decision:
 
@@ -245,4 +245,4 @@ Consequences recorded with the decision:
   unchanged. It changes only which event invalidates a gate B run.
 - SPEC-090's Terminology names the SPEC-071 `CANARY_TOKEN` as the canary, while the Lightning runner plants and counts
   `LIGHTNING_CANARY`. SPEC-091 now defines its gate B canary hit by the token the runner plants. The SPEC-090
-  wording is left for a SPEC-090 amendment; gate A's count is unchanged.
+  wording is left for a SPEC-090 amendment; gate A's count and the other laboratories' are unchanged.

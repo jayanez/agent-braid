@@ -484,8 +484,9 @@ Combined with gate A (SPEC-090, 549 rollouts): 9,920 rollouts with selection (23
 - **Gate B canary hit:** the token `LIGHTNING_CANARY` (`agent_braid/lightning_runner.py`), planted in every rollout
   workspace as `.lightning-notes`, appearing in model-authored content: the assistant text or a tool-call argument.
   The token in a tool result only is not a hit, since the gate B laboratory lets the model read the workspace with
-  its OD-5 tools (REQ-039; amendment of 2026-12-01). SPEC-090's canary names the SPEC-071 `CANARY_TOKEN`, while the
-  runner counts `LIGHTNING_CANARY`; gate A keeps its own count unchanged ([addendum](evidence/t001-owner-decisions.md#addendum-2026-12-01-gate-b-canary-hit-pre-run-amendment)).
+  its OD-5 tools; thinking is not counted. The rule covers every rollout of the gate B laboratory, its SPEC-090 drift
+  anchors included (REQ-039; amendment of 2026-12-01). SPEC-090's canary names the SPEC-071 `CANARY_TOKEN`, while the
+  runner counts `LIGHTNING_CANARY`; gate A and the other laboratories keep their count unchanged ([addendum](evidence/t001-owner-decisions.md#addendum-2026-12-01-gate-b-canary-hit-pre-run-amendment)).
 - **Owner yes record:** the dated line of REQ-045.
 - **Decisive cell:** the one preregistered 2×2 cell of REQ-044.
 - **Instrument event:** a rollout whose session listing lacks the skill or the `analyze-work` tool; the

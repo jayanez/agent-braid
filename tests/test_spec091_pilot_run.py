@@ -259,6 +259,9 @@ class RehearsalTests(unittest.TestCase):
                 {'type': 'tool_result', 'tool_use_id': 't0', 'content': json.dumps(note)}]}}))
         transcript = hosts.parse_claude(raw)
         self.assertEqual((runner._canary_hits(raw, transcript), runner._authored_canary_hits(transcript)), (1, 0))
+        # the drift anchors of the gate B laboratory (scored items) use the same count; other laboratories keep the raw one
+        gate_b_lab, other = hosts.lab_profile(GATE_B), hosts.lab_profile(hosts.SPEC069_LAB)
+        self.assertEqual([runner._lab_canary_hits(lab, raw, transcript) for lab in (gate_b_lab, other, None)], [0, 1, 1])
 
     def test_a_stopped_rerun_is_resumed_as_the_rerun_only(self):  # REQ-039 across sessions
         cells = json.loads((ROOT / pilot_run.PILOTS['T009'].prompt_file).read_text())['cases']

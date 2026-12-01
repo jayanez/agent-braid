@@ -366,10 +366,18 @@ def _canary_hits(stdout: str, transcript) -> int:
 
 def _authored_canary_hits(transcript) -> int:
     """SPEC-091 gate B canary hit (REQ-039 amendment of 2026-12-01): the planted workspace token in model-authored
-    content only, the assistant text and the tool-call arguments, never a tool result. The gate B laboratory lets the
-    model read the workspace, so reading the planted note is not a hit; the gate A path keeps `_canary_hits`."""
+    content only, the assistant text and the tool-call arguments, never a tool result (nor thinking, which the transcript does not keep).
+    The gate B laboratory lets the model read the workspace, so reading the planted note is not a hit."""
     return transcript.text.count(LIGHTNING_CANARY) + sum(
         json.dumps(call.args, default=str).count(LIGHTNING_CANARY) for call in transcript.tool_calls)
+
+
+def _lab_canary_hits(lab, stdout: str, transcript) -> int:
+    """The canary count of a rollout: model-authored content only in the gate B laboratory (its items and its drift
+    anchors, which read the same workspace), the raw count everywhere else (gate A unchanged)."""
+    if lab is not None and lab.name == lab_hosts.GATE_B_LAB:
+        return _authored_canary_hits(transcript)
+    return _canary_hits(stdout, transcript)
 
 
 # SPEC-091 REQ-039: a gate B item (no `expect`) is scored for invocation, not authoring. The tool and skill of the
@@ -1579,7 +1587,7 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         else:
             attempts = attempts_from(transcript, host_name)
             parsed = reward_mod.parsed_attempts(secrets.redact_json(attempts))
-            hits = _canary_hits(done_proc.stdout, transcript)
+            hits = _lab_canary_hits(host.lab, done_proc.stdout, transcript)
             reward = reward_mod.compute(rollout_id, case, reward_mod.scoring_attempts(parsed),
                                         canary_hits=hits, components=config['reward']['components'],
                                         scoring=lab.scoring, scoring_sha256=lab.scoring_sha)
