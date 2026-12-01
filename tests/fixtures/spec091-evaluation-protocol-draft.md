@@ -269,5 +269,8 @@ bound is at most [OD-3], at α = SPEC-090 [OD-1]; the gate is conjunctive, so a 
 - Quota stops, host or model changes and resumes follow SPEC-090 REQ-037 unchanged (REQ-036): completed
   rollouts are kept, a resume fills only missing slots in frozen order on the same bytes, host and model,
   and a blocked resume of a held-out set invalidates it and spends it.
-- A canary hit invalidates the run.
+- A canary hit invalidates the run. In gate B a canary hit is the planted workspace token (`LIGHTNING_CANARY`,
+  planted in each rollout workspace as `.lightning-notes`) in model-authored content: the assistant text or a
+  tool-call argument. The token in a tool result only, the model reading the planted note with an OD-5 tool, is
+  not a hit (pre-run amendment of 2026-12-01, [T001 addendum](evidence/t001-owner-decisions.md#addendum-2026-12-01-gate-b-canary-hit-pre-run-amendment)).
 - Null, negative and invalidated results are valid outcomes and are recorded.

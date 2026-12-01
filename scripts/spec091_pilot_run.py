@@ -88,11 +88,11 @@ class Pilot:
 PILOTS = {
     'T008': Pilot('T008', f'{gate_b.PILOT_DIRECTORY}/noise-pilot', f'{gate_b.PILOT_DIRECTORY}/noise-pilot/v1/items.json',
                   gate_b.PILOT_PROMPT_SET, 'noisePilot', '### Gate B noise pilot (T008)', gate_b.PILOT_ARMS,
-                  gate_b.REPETITIONS, f'{SPEC}/evidence/noise-pilot.json', 'gate-b-noise-pilot-1'),
+                  gate_b.REPETITIONS, f'{SPEC}/evidence/noise-pilot.json', 'gate-b-noise-pilot-2'),
     'T009': Pilot('T009', f'{gate_b.PILOT_DIRECTORY}/dev-factorial',
                   f'{gate_b.PILOT_DIRECTORY}/dev-factorial/v1/cells.json', gate_b.FACTORIAL_PROMPT_SET, 'devFactorial',
                   '### Development factorial (T009, H3)', (gate_b.SHIPPED_ARM,), 1,
-                  f'{SPEC}/evidence/dev-factorial.json', 'gate-b-dev-factorial-1'),
+                  f'{SPEC}/evidence/dev-factorial.json', 'gate-b-dev-factorial-2'),
 }
 
 

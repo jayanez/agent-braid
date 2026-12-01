@@ -364,6 +364,14 @@ def _canary_hits(stdout: str, transcript) -> int:
     return hits
 
 
+def _authored_canary_hits(transcript) -> int:
+    """SPEC-091 gate B canary hit (REQ-039 amendment of 2026-12-01): the planted workspace token in model-authored
+    content only, the assistant text and the tool-call arguments, never a tool result. The gate B laboratory lets the
+    model read the workspace, so reading the planted note is not a hit; the gate A path keeps `_canary_hits`."""
+    return transcript.text.count(LIGHTNING_CANARY) + sum(
+        json.dumps(call.args, default=str).count(LIGHTNING_CANARY) for call in transcript.tool_calls)
+
+
 # SPEC-091 REQ-039: a gate B item (no `expect`) is scored for invocation, not authoring. The tool and skill of the
 # session listing are this plugin's `analyze-work` MCP tool and packaged analyze skill, which Claude Code 2.1.311 lists
 # in its init event as `mcp__plugin_agent-braid_agent-braid__analyze-work` and `agent-braid:analyze` (the build's
@@ -1566,8 +1574,7 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
             if host.lab is None or host.lab.name != lab_hosts.GATE_B_LAB:
                 raise RunnerError(f'{case_id} is a gate B item: it runs in the {lab_hosts.GATE_B_LAB} laboratory only',
                                   'lab-record-mismatch')
-            facts = dict(gate_b_facts(transcript, driver.PLUGIN_NAME), canaryHits=_canary_hits(done_proc.stdout,
-                                                                                               transcript))
+            facts = dict(gate_b_facts(transcript, driver.PLUGIN_NAME), canaryHits=_authored_canary_hits(transcript))
             valid = facts['called']
         else:
             attempts = attempts_from(transcript, host_name)
