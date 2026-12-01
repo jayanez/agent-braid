@@ -9,21 +9,23 @@
     "procedure_004",
     "procedure_005"
   ],
-  "candidateCommit": "8017929bd5f6ae9e56e5c1127720b6d6035814b7",
+  "candidateCommit": "d8f490c90e890d5dd960611c61d8fae015a5d9c0",
   "python": "3.12.13",
   "files": {
-    "agent_braid/host_registry.py": "715d7bde10497726e49aed881e91de1f9fb2795e0806252b032856a7fb59b928",
+    "agent_braid/host_registry.py": "f3b1668960969a3f5f38c4261ec6dbccaf15550e82e3ba4d7443102717a26f80",
     "agent_braid/plugin_cli.py": "a9a85c217f1b4c3016d36f1ce2917d856ca9382560dfed263208a2873167a882",
     "agent_braid/tooling_cli.py": "95ccc15a2a8b292122005fb5adccbcc06b198e1c32e393ef4d11a73a98620478",
     "agent_braid/view_cli.py": "7b4b5dc2195fb9e28d42d0816d6bbcad5994bff8394937372f7c09705ba0d861",
     "agent_braid/tooling_install.py": "6f0d0dd4003f41d2f469b65c9eba0476e3aa884cde1099519d780d590fc81aec",
-    "tests/test_host_inputs.py": "3e604ded6a9115d4f573aa264b6cd4eec02217f235601bdb37862a805990a454"
+    "tests/test_host_inputs.py": "edfaf28ccb73c418f34dc658e1b74abe83407b82630c8a071af6b1bae0dcda7e",
+    "agent_braid/plugin_legacy.py": "5562fecd01ca668b187ba3b42d1e24151edd9b1b6c4b5900275c8503e428b790"
   },
   "inputs": {
     "plugin legacy --host": "plugin-assets",
     "tooling configure|install|doctor|update|uninstall --host": "plugin-assets",
     "view env --host": "viewer-hosts",
-    "tooling_install.Selection.host": "plugin-assets"
+    "tooling_install.Selection.host": "plugin-assets",
+    "plugin_legacy.selection/inventory host": "plugin-assets"
   },
   "deferredToT005": [
     "site 7 agent_braid/tooling_hosts.py (tooling-measurement input and host-events conversion)",
@@ -33,20 +35,26 @@
     "command": "python -m unittest -v tests.test_host_inputs",
     "outcome": "pass",
     "tests": [
+      "test_alias_of_an_unsupported_host_is_not_accepted",
       "test_both_spellings_select_the_stored_spelling",
+      "test_doctor_opencode_option_still_refuses_claude",
+      "test_each_option_uses_its_capability",
       "test_help_keeps_the_stored_choices",
       "test_input_type_refuses_an_unknown_capability",
       "test_refusals_match_the_literal_option",
-      "test_both_spellings_select_the_stored_spelling",
-      "test_unknown_values_are_kept_for_the_existing_refusal"
+      "test_legacy_selection_matches_either_spelling",
+      "test_selection_stores_either_spelling",
+      "test_unknown_values_keep_the_existing_refusal"
     ]
   },
   "fixtureComparison": {
     "command": "python scripts/host_scan.py baseline --root <checkout of candidateCommit> --compare evidence/t002-baseline.json",
     "before": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
-    "after": "8017929bd5f6ae9e56e5c1127720b6d6035814b7",
-    "identical": true,
-    "differences": [],
+    "after": "d8f490c90e890d5dd960611c61d8fae015a5d9c0",
+    "identical": false,
+    "differences": [
+      "exceptions"
+    ],
     "argparseExempt": [],
     "aliasAccepted": [
       "fixture tooling-configure-claude-code: same output as tooling-configure-claude",
@@ -54,7 +62,10 @@
     ],
     "aliasIndistinct": [
       "fixture plugin-legacy-claude-code: same output as plugin-legacy-claude (also plugin-legacy-codex, plugin-legacy-opencode)"
-    ]
+    ],
+    "explainedDifferences": {
+      "exceptions": "scripts/spec080_heldout_runs.py added to the scan exceptions by the owner on 2026-12-01 (#1863, extends OD-5); no other exception, site, capability, spelling, hosts.json or fixture differs."
+    }
   },
   "limits": [
     "plugin legacy output does not depend on the host with an empty home, so its alias fixture is indistinct; the unit tests check args.host directly.",
