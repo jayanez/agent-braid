@@ -23,8 +23,8 @@
   "method": "Actual offline unittest execution with a fake pi binary",
   "outcome": "scripts/pi_host_capture.py: one-command Pi capture with --dry-run; Pi rows install-local, install-git, skill-loading, mcp-core, config-paths, session-jsonl-shape driven in a disposable HOME; install-npm and the three ThinkRail rows stay unobserved by design; redacted summary to evidence/pi-capture/.",
   "outputs": {
-    "scripts/pi_host_capture.py": "6ee20318da01686344f7fe7c506865ebe30d0907d6cc9fb5baf7975374a6e506",
-    "tests/test_pi_host_capture.py": "634296ba78a1e88c644bcce19e14a0b7d766bbbdfa5f77cf7e9195e54a892fd4"
+    "scripts/pi_host_capture.py": "9487db19014fe3bb17b7f37b24ad71e3e825386049555ba6c85c7b58d580bf3b",
+    "tests/test_pi_host_capture.py": "8ea002363c26635e5aa66e87252600f43568707021e9cd568680ad1dbf05f7ab"
   },
   "pending": [
     "T004 owner capture run (needs its own owner yes)",

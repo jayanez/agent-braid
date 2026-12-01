@@ -279,7 +279,7 @@ def scan_summary(text: str, forbidden: Sequence[str]) -> list[str]:
     return hits
 
 
-def raw_secret_hits(directory: Path) -> tuple[int, int]:
+def raw_pattern_matches(directory: Path) -> tuple[int, int]:
     files = hits = 0
     for path in sorted(directory.rglob("*")):
         if path.is_file():
@@ -509,7 +509,7 @@ def main(argv: Sequence[str] | None = None, *, auth_dir: Path = AUTH_DIR, privat
         after = snapshot(real_home)
         (raw_dir / "real-after.json").write_text(json.dumps(after, indent=2, sort_keys=True))
         real = compare(before, after)
-        files, hits = raw_secret_hits(raw_dir)
+        files, hits = raw_pattern_matches(raw_dir)
         forbidden = [str(real_home), str(scratch), str(ROOT), str(launcher), str(launcher.resolve()),
                      str(auth_dir), str(private_base), real_home.name]
     record = {
@@ -535,9 +535,8 @@ def main(argv: Sequence[str] | None = None, *, auth_dir: Path = AUTH_DIR, privat
     text = json.dumps(record, indent=2, sort_keys=True) + "\n"
     problems = scan_summary(text, forbidden)
     if real["changed"] or hits:
-        print(f"STOP: real configuration changed ({', '.join(real['changed']) or 'none'}) or raw files hold "
-              f"{hits} secret-pattern match(es); no evidence written; raw output kept privately",
-              file=sys.stderr)
+        print(f"STOP: real configuration changed ({', '.join(real['changed']) or 'none'}) or a raw file "
+              "matches a secret pattern; no evidence written; raw output kept privately", file=sys.stderr)
         return 2
     if problems:
         print(f"STOP: summary scan failed ({', '.join(sorted(set(problems)))}); no evidence written",

@@ -203,7 +203,7 @@ class CaptureTests(unittest.TestCase):
         self.mode("leak")
         code, _, err = self.run_main()
         self.assertEqual(code, 2)
-        self.assertIn("1 secret-pattern match", err)
+        self.assertIn("matches a secret pattern", err)
         self.assertNotIn("sk-aaaa", err)
         self.assertFalse(self.evidence.exists())
         raw = b"".join(p.read_bytes() for p in self.private.rglob("*") if p.is_file())
