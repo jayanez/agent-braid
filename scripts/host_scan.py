@@ -38,6 +38,7 @@ import ast
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -51,6 +52,7 @@ from typing import Callable, Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
 SCAN_DIRECTORIES = ("agent_braid", "scripts")
+REGISTRY = "agent_braid/host_registry.py"
 HOST_VALUES = frozenset({"codex", "claude", "claude-code", "opencode"})
 ALIASES = {"claude": "claude-code"}
 HOSTS_JSON = "integrations/agent-braid/hosts.json"
@@ -158,7 +160,7 @@ EXCEPTIONS = {
 # The two modules that own host lists by definition: the registry (T003) and this scan's own record of
 # the plan. Their collections are not scanned.
 OWNERS = {
-    "agent_braid/host_registry.py": "The host registry (SPEC-087 T003): the one place that names the hosts.",
+    REGISTRY: "The host registry (SPEC-087 T003): the one place that names the hosts.",
     "scripts/host_scan.py": "This scan's own record of the plan's sites, membership table and fixtures.",
 }
 
@@ -294,11 +296,24 @@ def classify(collections: Iterable[Collection], sites: tuple[Site, ...] = SITES,
     return {"sites": matched, "exceptions": excepted, "unclassified": unclassified, "missing": remaining}
 
 
-def derive_capabilities(matched: list[tuple[Collection, Site]]) -> dict:
-    """Members, order and stored spelling of each capability as observed at its sites, checked against the table."""
+def derive_capabilities(matched: list[tuple[Collection, Site]], registry=None,
+                        from_registry: frozenset[str] = frozenset()) -> dict:
+    """Members, order and stored spelling of each capability as observed at its sites, checked against the table.
+
+    A capability named in ``from_registry`` (every one of its plan sites replaced by a registry query) has no
+    literal site left; its members and spelling are read from ``registry`` (the scanned tree's
+    ``host_registry`` module) and checked against the table instead.
+    """
     derived = {}
     for name, (members, spelling) in CAPABILITIES.items():
         rows = [(item, site) for item, site in matched if site.capability == name]
+        if not rows and name in from_registry and registry is not None:
+            answer = (tuple(registry.hosts_with(name)), tuple(registry.stored(name)))
+            if answer != (members, spelling):
+                raise ScanError(f"capability {name}: the registry answers {answer}, not the plan table")
+            derived[name] = {"members": list(members), "storedSpelling": list(spelling),
+                             "orderObservedAt": [REGISTRY], "sites": []}
+            continue
         if not rows:
             raise ScanError(f"capability {name}: no site found")
         expected = dict(zip(members, spelling))
@@ -324,6 +339,30 @@ def derive_capabilities(matched: list[tuple[Collection, Site]]) -> dict:
             "sites": sorted({site.site for _, site in rows}),
         }
     return derived
+
+
+def load_registry(root: Path):
+    """The ``host_registry`` module of the tree at ``root`` (standard library only; it reads nothing)."""
+    name = "_host_scan_registry"
+    spec = importlib.util.spec_from_file_location(name, root / REGISTRY)
+    if spec is None or spec.loader is None:
+        raise ScanError(f"{root / REGISTRY}: cannot load the host registry")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses resolve the module's annotations through sys.modules
+    try:
+        spec.loader.exec_module(module)
+    except (OSError, SyntaxError) as exc:
+        raise ScanError(f"{root / REGISTRY}: cannot load the host registry: {exc}") from None
+    finally:
+        sys.modules.pop(name, None)
+    return module
+
+
+def fully_replaced(replaced: Iterable[str]) -> frozenset[str]:
+    """The capabilities every plan site collection of which a ``replaced`` token names."""
+    tokens = tuple(replaced)
+    return frozenset(name for name in CAPABILITIES
+                     if all(_is_replaced(tokens, site.site, site.kind) for site in SITES if site.capability == name))
 
 
 def derive_surfaces(capabilities: dict) -> dict:
@@ -549,7 +588,8 @@ def baseline(root: Path, fixture_root: Path, replaced: frozenset[str] = frozense
                    or not any(_replaced(token, site.site, site.kind) for site in result["missing"]))
     if still:
         raise ScanError(f"collections named as replaced are still literal or unknown: {still}")
-    capabilities = derive_capabilities(result["sites"])
+    from_registry = fully_replaced(replaced)
+    capabilities = derive_capabilities(result["sites"], load_registry(root) if from_registry else None, from_registry)
     hosts_json = (root / HOSTS_JSON).read_bytes()
     hosts_value = json.loads(hosts_json)["hosts"]
     if hosts_value != capabilities["plugin-assets"]["storedSpelling"]:
