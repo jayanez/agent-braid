@@ -5,7 +5,7 @@
       "sha256": "6dd98c930f15bed89c07292ab38e4fa5e364c5fd8b9cf8644f90e5e02c94be02"
     }
   ],
-  "baseCommit": "set at PR",
+  "baseCommit": "0edcf1aad8bd9c65b385c5f2315bcabb27145f65",
   "command": "python3 -m unittest tests.test_harness_pointers",
   "executionAuthorization": false,
   "format": "braid-har-task-evidence/v0.1",
