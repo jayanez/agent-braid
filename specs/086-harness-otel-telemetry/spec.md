@@ -7,7 +7,9 @@ the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md) (2026-11
 published by this specification's first PR. Code waits for owner approval. The T001
 owner review is recorded (2026-11-24, [record](evidence/t001-owner-review.md)); it
 authorizes no code. The owner answered the T002 questions on 2026-11-30 and recorded
-the spec's SC-001 disposition as "amended" ([record](evidence/owner-decisions-20261130.md)).
+the spec's SC-001 disposition as "amended" ([record](evidence/owner-decisions-20261130.md)). On 2026-12-01 the owner authorized code
+for T006 only, the pure converter ([record](evidence/owner-code-authorization-20261201.md));
+T007 onward needs a separate authorization.
 
 ## Purpose and scope
 

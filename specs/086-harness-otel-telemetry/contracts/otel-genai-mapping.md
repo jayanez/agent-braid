@@ -105,6 +105,7 @@ No `host.*`, `process.*`, `os.*`, `user.*` or `telemetry.sdk.*` key.
 | `agent_braid.source_sha256` | all | `sha256:<hex>` of the source record bytes | source record | never absent |
 | `agent_braid.tool.untimed_count` | agent | int | observation events with `kind == tool` | 0 |
 | `agent_braid.observation.loss_count` | agent | int: `len(missingSeq) + len(duplicateSeq) + malformedEvents + len(transportErrors)` (`terminalEvents` excluded) | observation `loss` | omitted |
+| `agent_braid.not_attempted_count` | workflow | int | report cells with outcome `not-attempted` | 0 |
 | `agent_braid.conformance_gaps` | all | sorted list of closed gap names | converter | empty list omitted |
 | `agent_braid.otel.dropped_count` | all | int | serializer | 0 omitted |
 | `agent_braid.execution_authorization` | all | `false` | constant (REQ-013) | never absent |
@@ -210,4 +211,16 @@ no SPEC-047 operation (plan, Dispatch).
 Beside the span file the converter returns counts only: spans per kind, gaps per gap
 name, dropped attributes, untimed tool events, attempts without a start time, attempts
 bound and unbound to a registration (H1 identity retention is reported over bound
-records with the unbound count beside it, OQ-3), and `executionAuthorization: false`.
+records with the unbound count beside it, OQ-3), evaluation cells that are
+`not-attempted` and cells that match no supplied attempt, trials with no attempt, and
+`executionAuthorization: false`.
+
+**Malformed input refuses, never guesses.** An absent time is a gap; a present but
+malformed value (a non-integer `at`, a `startedAt` not in the schema format, an
+`elapsedSeconds` that is not `null` or a finite non-negative number, an end before its
+start, an end record whose `kind` is not `terminal` or `reconciled`, a terminal state
+off the §4 list, a malformed `loss` or `events`, a non-hex hash, an unknown arm,
+outcome or subclass) refuses the whole conversion with `invalid_record`. Duplicate
+attempt ids, journal anchors, trial ids or trial attempt numbers refuse with
+`duplicate_id`. A journal attempt bound to a `not-attempted` cell refuses with
+`invalid_record`.
