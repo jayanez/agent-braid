@@ -3,6 +3,8 @@
 from hashlib import sha256
 import json
 import os
+import sys
+import types
 from pathlib import Path
 import tempfile
 import unittest
@@ -559,3 +561,146 @@ class BoundaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- T007 negative controls (SC-003, SC-009, SC-010) ---------------------------------
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _holds(fn) -> bool:
+    """A guard holds only if its check returns true; any error counts as broken."""
+    try:
+        return bool(fn())
+    except Exception:  # a mutant raises its own PointerError class
+        return False
+
+
+def actor_guard(mod) -> bool:
+    """An agent actor is refused."""
+    try:
+        mod.PointerJournal.empty(SCOPE).move("experimental", h("a"), registration=registration("a"),
+                                             actor={"kind": "agent", "id": "bot"}, reason="r", at=1)
+    except mod.PointerError as exc:
+        return exc.reason == "actor-not-owner"
+    return False
+
+
+def automatic_guard(mod) -> bool:
+    """An automatic-policy actor is refused."""
+    try:
+        mod.PointerJournal.empty(SCOPE).move("experimental", h("a"), registration=registration("a"),
+                                             actor={"kind": "automatic-policy", "id": "p"},
+                                             reason="r", at=1)
+    except mod.PointerError as exc:
+        return exc.reason == "automatic-promotion-disabled"
+    return False
+
+
+def authority_guard(mod) -> bool:
+    """Every record and view says executionAuthorization false."""
+    j = mod.PointerJournal.empty(SCOPE).move("experimental", h("a"), registration=registration("a"),
+                                             actor=OWNER, reason="r", at=1)
+    return j.executionAuthorization is False and all(
+        r["executionAuthorization"] is False for r in j.records)
+
+
+def gate_guard(mod) -> bool:
+    """A candidate move without a verdict is refused."""
+    try:
+        mod.PointerJournal.empty(SCOPE).move("candidate", h("a"), registration=registration("a"),
+                                             actor=OWNER, reason="r", at=1)
+    except mod.PointerError as exc:
+        return exc.reason == "verdict-missing"
+    return False
+
+
+def extend_guard(mod) -> bool:
+    """A save that drops the stored tip is refused."""
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "p.json"
+        one = mod.PointerJournal.empty(SCOPE).move("experimental", h("a"),
+                                                   registration=registration("a"), actor=OWNER,
+                                                   reason="r", at=1)
+        two = one.move("experimental", h("b"), registration=registration("b"), actor=OWNER,
+                       reason="r", at=2)
+        mod.save(path, two)
+        try:
+            mod.save(path, one)
+        except mod.PointerError as exc:
+            return exc.reason == "concurrent-update"
+        return False
+
+
+# guard check, source fragment, mutated fragment
+MUTATIONS = (
+    (actor_guard, '_require(actor["kind"] == "human" and _id(actor["id"]), "actor-not-owner")',
+     '_require(_id(actor["id"]), "actor-not-owner")'),
+    (automatic_guard, '_require(actor["kind"] != "automatic-policy", "automatic-promotion-disabled")',
+     'pass'),
+    (authority_guard, '"gate": binding, "at": at,\n                  "executionAuthorization": False}',
+     '"gate": binding, "at": at,\n                  "executionAuthorization": True}'),
+    (gate_guard, '_require(verdict is not None, "verdict-missing")', 'return {}'),
+    (extend_guard, '"concurrent-update")', '"concurrent-update") if False else None'),
+)
+
+
+def mutant(source: str):
+    module = types.ModuleType("agent_braid._pointers_mutant")
+    module.__package__ = "agent_braid"
+    sys.modules[module.__name__] = module
+    try:
+        exec(compile(source, "harness_pointers_mutant.py", "exec"), module.__dict__)
+    finally:
+        sys.modules.pop(module.__name__, None)
+    return module
+
+
+class ControlTests(unittest.TestCase):
+    def test_each_guard_holds_and_its_mutation_is_detected(self):
+        source = Path(hp.__file__).read_text()
+        for check, original, mutated in MUTATIONS:
+            with self.subTest(guard=check.__name__):
+                self.assertTrue(check(hp))
+                self.assertEqual(source.count(original), 1, "mutation anchor moved")
+                self.assertFalse(_holds(lambda: check(mutant(source.replace(original, mutated)))))
+
+    def test_no_code_path_moves_a_label(self):  # SC-003, SC-010
+        users = sorted(str(p.relative_to(REPO)) for top in ("agent_braid", "scripts", "integrations",
+                                                            "research")
+                       for p in (REPO / top).rglob("*.py")
+                       if p.name != "harness_pointers.py" and "harness_pointers" in p.read_text())
+        self.assertEqual(users, [])
+        from agent_braid import harness_promotion
+        self.assertIs(harness_promotion.AUTOMATIC_PROMOTION, False)
+        assessment = (REPO / "specs/049-harness-evaluation-learning/auto-promotion-assessment.md")
+        self.assertIn("Disposition: **deferred**", assessment.read_text())
+
+    def test_move_and_save_write_only_the_journal_lock_and_temp(self):  # SC-009, SC-012
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            registry_path = root / "registry.json"
+            registry = ProfileRegistry.empty(SCOPE)
+            registry_path.write_bytes(registry.to_bytes())
+            path = root / "pointers.json"
+            opened: list[str] = []
+            real_open = os.open
+
+            def spy(name, flags, *args):
+                if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT):
+                    opened.append(Path(name).name)
+                return real_open(name, flags, *args)
+
+            before = registry_path.read_bytes()
+            j = move(move(hp.PointerJournal.empty(SCOPE), "a"), "b", at=11)
+            j = j.rollback("experimental", h("a"), registration=registration("a"),
+                           registry=registry, actor=OWNER, reason="r", at=20)
+            with mock.patch.object(hp.os, "open", spy):
+                hp.save(path, j)
+            self.assertEqual(sorted(p.name for p in root.iterdir()),
+                             ["pointers.json", "pointers.json.lock", "registry.json"])
+            self.assertEqual(registry_path.read_bytes(), before)
+            self.assertEqual(opened[0], "pointers.json.lock")
+            self.assertTrue(all(n == "pointers.json.lock" or n.startswith(".pointers.json.tmp-")
+                                for n in opened), opened)
+            self.assertTrue(all(r["executionAuthorization"] is False for r in j.records))

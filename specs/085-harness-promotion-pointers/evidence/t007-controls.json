@@ -1,0 +1,36 @@
+{
+  "artifacts": [
+    {
+      "path": "tests/test_harness_pointers.py",
+      "sha256": "54569193e82516d52d4da0de1ac60fe8e1f33b3296d47e24d11927c7a0078ec4"
+    }
+  ],
+  "baseCommit": "set at PR",
+  "command": "python3 -m unittest tests.test_harness_pointers",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic fixtures only; no real label moved.",
+    "End-to-end effects of the owner script (branch, commit, push, pull request, private titles) belong to T009.",
+    "The caller search is textual over the named trees; a dynamic import would evade it."
+  ],
+  "mutationControls": [
+    "actor-not-owner guard removed: detected",
+    "automatic-policy guard removed: detected",
+    "executionAuthorization set true: detected",
+    "candidate verdict gate bypassed: detected",
+    "extend-only save check disabled: detected"
+  ],
+  "outcome": "31 tests passed",
+  "procedures": {
+    "procedure_003": "agent and automatic-policy actors refused; no module under agent_braid, scripts, integrations or research references harness_pointers; AUTOMATIC_PROMOTION false; SPEC-049 T008 disposition deferred",
+    "procedure_009": "module level: a move, rollback and save write only the journal, its .lock file and a .tmp- file; the T013 registry file is byte-identical; executionAuthorization false on every record"
+  },
+  "requirements": [
+    "REQ-003",
+    "REQ-009",
+    "REQ-010"
+  ],
+  "spec": "SPEC-085",
+  "task": "T007"
+}
