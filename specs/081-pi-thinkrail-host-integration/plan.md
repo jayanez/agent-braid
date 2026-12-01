@@ -26,7 +26,9 @@ Observe first, then design, then build, as SPEC-068 did for OpenCode.
    host registry as unqualified, offline only.
 4. **Observe the candidate and release.** Run the native observation runbook on the
    built candidate in disposable profiles; release only after alpha.10 and an
-   explicit owner decision (OD-7).
+   explicit owner decision (OD-7). T011 freezes the mandatory rows bound to the
+   candidate artifact hash, and T012 refuses release when one is unobserved (owner
+   answer of 2026-11-30, `evidence/owner-decisions-20261130.md`).
 
 ## Constitutional check
 
@@ -80,7 +82,8 @@ No MUST conflict found. No SHOULD deviation recorded.
   It stays unchanged because native Pi sessions are out of scope.
 - `docs/tooling/NATIVE_PLUGINS.md`, `docs/tooling/INSTALL.md`,
   `docs/tooling/HOSTS.md`, README quick start: Pi and ThinkRail rows and the
-  no-permission-layer limit.
+  no-permission-layer limit. The limit goes only in Pi-only material and these docs;
+  the shared setup skill stays byte-identical (SC-008 as amended 2026-11-30).
 - Tests: plugin build, installer profile, doctor, host-list consistency.
 
 ## Phases
@@ -111,4 +114,6 @@ No MUST conflict found. No SHOULD deviation recorded.
 - Documentation phase: revert the PR.
 - Code phase: the Pi target is additive. Rollback is reinstalling the previous
   plugin release; `agent-braid tooling uninstall --host pi` removes receipt-owned
-  entries only. Other hosts' bytes are unchanged (SC-004), so they need no rollback.
+  entries only; a modified receipt-owned entry is kept and reported as a residual
+  (SC-006 as amended 2026-11-30). Other hosts' bytes are unchanged (SC-004), so they
+  need no rollback.

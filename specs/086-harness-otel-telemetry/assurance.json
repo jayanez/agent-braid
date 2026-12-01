@@ -243,7 +243,7 @@
           "when": "a harness command runs under each"
         }
       ],
-      "text": "Local first, with SPEC-047 consent. Emission is off by default and needs an explicit local mode chosen by the operator. Skills never enable it. Spans go to a private store outside any repository (0700 directory, 0600 files, no links), bounded in size, with 30 UTC-day retention and an explicit purge."
+      "text": "Local first, explicit derivation consent. Emission is off by default and needs an explicit local mode chosen by the operator. Under OD-2 that mode, and its consent, is the operator running the offline derivation command; no other harness command writes spans, including one run with the SPEC-047 `--telemetry local` flag or with `OTEL_*` variables set. Skills never enable it. Spans go to a private store outside any repository (0700 directory, 0600 files, no links), bounded in size, with 30 UTC-day retention and an explicit purge (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`)."
     },
     {
       "id": "REQ-006",
@@ -255,11 +255,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t008.json; evidence/t010.json; evidence/t013-loopback-receipt.json",
           "test_file": "specs/086-harness-otel-telemetry/validation-plan.md",
           "test_name": "procedure_007",
-          "then": "spans arrive only with it, a refused or unreachable endpoint leaves the batch pending, and a retry delivers each span once.",
+          "then": "spans arrive only with it, a refused or unreachable endpoint or a withheld acknowledgement leaves the batch pending, a retry carries the same span ids, and no batch is resent after a success response (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).",
           "when": "export runs with and without the explicit command"
         }
       ],
-      "text": "Opt-in OTLP export. Export is a separate command that reads local span files and sends OTLP/HTTP JSON to an endpoint the operator names. It never runs during a harness run. A failed export keeps the batch for retry; a re-export does not duplicate spans."
+      "text": "Opt-in OTLP export. Export is a separate command that reads local span files and sends OTLP/HTTP JSON to an endpoint the operator names, within the loopback limit of REQ-014 (OD-5). It never runs during a harness run. A failed export or a missing acknowledgement keeps the batch pending for retry; a retry carries the same span ids, a batch is never resent after a success response, and a receiver may see a duplicate and drop it by id (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`)."
     },
     {
       "id": "REQ-007",
@@ -407,6 +407,6 @@
     }
   ],
   "scientific_limits": "Engineering, not a research protocol. The OTel GenAI conventions are status Development and may change; conformance is to one pinned revision only. H1 is checked on committed fixtures only; no claim of compatibility with any backend. A loopback receipt shows attribute names, not backend behavior. A Codex review is independent model review, not human review or approval.",
-  "scope": "Draft mapping contract agent-braid-otel-genai/v0.1 from harness records to OTel GenAI invoke_agent and execute_tool spans with gen_ai.agent.version set to the candidate hash; a private local span store under SPEC-047 consent rules; redaction of all content by default; opt-in loopback OTLP/HTTP JSON export; a SPEC-047 mapping that leaves that store unchanged; telemetry-audit coverage. Documentation only: nothing implemented, exported or published.",
+  "scope": "Draft mapping contract agent-braid-otel-genai/v0.1 from harness records to OTel GenAI invoke_agent and execute_tool spans with gen_ai.agent.version set to the candidate hash; a private local span store under explicit derivation consent; redaction of all content by default; opt-in loopback OTLP/HTTP JSON export; a SPEC-047 mapping that leaves that store unchanged; telemetry-audit coverage. Documentation only: nothing implemented, exported or published.",
   "stage": "draft"
 }

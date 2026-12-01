@@ -22,7 +22,9 @@ Every result keeps `executionAuthorization: false`.
   plan, tasks and validation plan; 6 confirmed with an owner decision needed (S86-005,
   S86-006, S86-010, S86-013, S86-015, S86-018); 1 info confirmation; none rejected.
   Six owner questions (OQ-1 to OQ-6) and one owner confirmation (the literal loopback
-  reading) are pending in the record.
+  reading) were answered by the owner on 2026-11-30 with the recommended options
+  (`evidence/owner-decisions-20261130.md`); REQ-005, REQ-006 and SC-007 were amended
+  and the SC-001 disposition is "amended".
 - [ ] T003 (REQ-011 / SC-012): Draft the ADR for the OTel output contract and the export path (Proposed).
   Covers the store location, the egress path and the AT-2026-004 move (OD-7). Reconciles
   the track's current `nextDecision` (a monthly radar review of convention and privacy
@@ -71,18 +73,21 @@ Every result keeps `executionAuthorization: false`.
   `evidence/t007.json`; obtained: none.
 - [ ] T008 (REQ-006 / SC-007 REQ-014 / SC-015): Implement the opt-in OTLP/HTTP JSON export with pending-batch retry and deduplication.
   Loopback only under OD-5 (literal `127.0.0.1` or `[::1]`, no name resolution, no
-  proxy); no redirects; bounded body. Retry semantics for a delivery whose
-  acknowledgement is lost wait for the owner answer to T002 finding S86-010.
+  proxy); no redirects; bounded body. A failed or unacknowledged batch stays pending;
+  a retry keeps the same span ids; no batch is resent after a success response
+  (REQ-006 as amended 2026-11-30).
   Dependencies: T007, OD-5.
   Target files: `agent_braid/harness_otel_export.py`. Verification: procedure_007,
   procedure_015. Planned evidence: `evidence/t008.json`; obtained: none.
 - [ ] T009 (REQ-010 / SC-011 REQ-013 / SC-014): Extend `telemetry audit-logs` and the `telemetry-audit` skill with a read-only span section.
   Every audit result, success or refusal, is structured and keeps
   `executionAuthorization: false`; today `audit()` returns no such field and an
-  invalid input gets a text-only refusal (T002 finding S86-015). Whether the
-  `audit-logs` route in `agent_braid/tooling_telemetry_cli.py` may change for this
-  waits for the owner answer to T002 findings S86-005 and S86-015. Dependencies: T007.
-  Target files: `agent_braid/telemetry_audit.py`,
+  invalid input gets a text-only refusal (T002 finding S86-015). The owner allowed
+  on 2026-11-30 a narrow change to the `audit-logs` route only: read-only aggregate
+  read without the retention pass, structured refusal, `executionAuthorization: false`
+  everywhere. Dependencies: T007.
+  Target files: `agent_braid/telemetry_audit.py`, the `audit-logs` route in
+  `agent_braid/tooling_telemetry_cli.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`. Verification:
   procedure_011, procedure_014. Planned evidence: `evidence/t009.json`; obtained: none.
 - [ ] T010 (REQ-002 / SC-003 REQ-003 / SC-004 REQ-004 / SC-005 REQ-005 / SC-006 REQ-006 / SC-007 REQ-007 / SC-008 REQ-008 / SC-009 REQ-010 / SC-011 REQ-012 / SC-013 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Tests with one mutation control per guard.
@@ -105,12 +110,14 @@ Every result keeps `executionAuthorization: false`.
 ## Phase P3 — measurement and decision
 
 - [ ] T012 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-011 / SC-012): Run the H1 fixture check on committed SPEC-048/049 records.
-  Report identity retention, outcome-class retention, redaction and conformance-gap
-  rates. A miss is a negative result, not tuned away. Dependencies: T010. Target
+  Report identity retention (over bound records, with the unbound count beside it),
+  outcome-class retention, redaction and conformance-gap rates. A miss is a negative result, not tuned away. Dependencies: T010. Target
   files: none. Verification: procedure_004 and procedure_005 on the fixture set; the
   H1 report is an input of procedure_012, which completes only with T015. Planned evidence:
   `evidence/t012-h1-fixtures.json`; obtained: none.
 - [ ] T013 (REQ-006 / SC-007 REQ-014 / SC-015): Record a loopback OTLP receipt with a standard-library listener (attribute names only, never values).
+  The listener includes a variant that stores the body and withholds the
+  acknowledgement, recording duplicate-id counts, never span values.
   Dependencies: T008. Target files: none. Verification: procedure_007,
   procedure_015. Planned
   evidence: `evidence/t013-loopback-receipt.json`; obtained: none.
@@ -120,7 +127,8 @@ Every result keeps `executionAuthorization: false`.
   `evidence/t014-docs.md`; obtained: none.
 - [ ] T015 (REQ-011 / SC-012): Record the adoption decision: ADR outcome, T012 result, owner decision and release (OD-8), or "not adopted".
   Update AT-2026-004 only after the decision, with the ADR disposition and the bounded
-  decision recorded in the entry. Dependencies: T003, T011 (and the owner's overhead
+  decision recorded in the entry; the same update amends its capability delta from
+  ingest to the egress path, keeping OD-7 (owner answer OQ-4, 2026-11-30). Dependencies: T003, T011 (and the owner's overhead
   decision that follows it), T012, T013. Target
   files: `research/adoption/2026-09-initial-triage.json`. Verification:
   procedure_012. Planned evidence: `evidence/t015-adoption.json`; obtained: none.

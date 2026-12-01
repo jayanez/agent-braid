@@ -182,7 +182,13 @@
         "(c) Keep both files unchanged and accept that audit-logs applies the SPEC-047 retention pass and refuses in text; SC-011 'writes nothing' and SC-014 would then not hold for the audit."
       ],
       "recommendation": "(a)",
-      "reason": "REQ-007 constrains the store, batch format, vocabulary and consent, not these two files; (a) meets REQ-010, SC-011 and SC-014 as written with the smallest change, while (b) amends a requirement and (c) leaves two scenarios failing."
+      "reason": "REQ-007 constrains the store, batch format, vocabulary and consent, not these two files; (a) meets REQ-010, SC-011 and SC-014 as written with the smallest change, while (b) amends a requirement and (c) leaves two scenarios failing.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Cambio estrecho de esa ruta (Recomendado)",
+        "record": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-2",
@@ -196,7 +202,13 @@
         "(c) Drop retry after an ambiguous delivery (at most once), losing spans the receiver did not store."
       ],
       "recommendation": "(a)",
-      "reason": "Exactly-once cannot be achieved by the sender alone; (a) is testable with the standard-library listener and loses nothing, (b) makes the claim depend on receivers v0.1 does not control, and (c) trades duplicates for silent loss."
+      "reason": "Exactly-once cannot be achieved by the sender alone; (a) is testable with the standard-library listener and loses nothing, (b) makes the claim depend on receivers v0.1 does not control, and (c) trades duplicates for silent loss.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Mismos ids, el receptor deduplica (Recomendado)",
+        "record": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-3",
@@ -210,7 +222,13 @@
         "(c) Emit no invoke_agent span for an unbound attempt."
       ],
       "recommendation": "(a)",
-      "reason": "It keeps OD-3 and REQ-003's 'never guessed' rule; (b) changes an owner decision and can read as a candidate identity it is not, and (c) hides attempts and their infrastructure errors."
+      "reason": "It keeps OD-3 and REQ-003's 'never guessed' rule; (b) changes an owner decision and can read as a candidate identity it is not, and (c) hides attempts and their infrastructure errors.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Hueco marcado, sin sustituto (Recomendado)",
+        "record": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-4",
@@ -223,7 +241,13 @@
         "(b) Open a separate egress track for this spec and keep AT-2026-004 at watch for ingest (SPEC-061 owns viewer ingest)."
       ],
       "recommendation": "(a)",
-      "reason": "OD-7 already names AT-2026-004; (a) honors it while making the recorded scope match what is adopted. (b) is cleaner if ingest adoption should stay a separate decision, but it amends OD-7."
+      "reason": "OD-7 already names AT-2026-004; (a) honors it while making the recorded scope match what is adopted. (b) is cleaner if ingest adoption should stay a separate decision, but it amends OD-7.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Aceptar las cinco (Recomendado)",
+        "record": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-5",
@@ -237,7 +261,13 @@
         "(c) Leave SC-001 open until code authorization."
       ],
       "recommendation": "(a)",
-      "reason": "The spec text changed after the reviewed candidate, so 'amended' is accurate; recording it with the answers to OQ-1 to OQ-4 closes SC-001 in one owner step."
+      "reason": "The spec text changed after the reviewed candidate, so 'amended' is accurate; recording it with the answers to OQ-1 to OQ-4 closes SC-001 in one owner step.",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Aceptar las cinco (Recomendado)",
+        "record": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md"
+      }
     },
     {
       "id": "OQ-6",
@@ -252,7 +282,13 @@
         "(c) Keep both texts as they are; the plan, tasks and procedures carry the readings."
       ],
       "recommendation": "(a)",
-      "reason": "Reviewers and the assurance record read the requirement text; (a) removes the ambiguity S86-001 shows (SPEC-047 --telemetry local read as span consent), the REQ-006/REQ-014 mismatch and the heading tension, without changing a recorded decision (OD-2, OD-5)."
+      "reason": "Reviewers and the assurance record read the requirement text; (a) removes the ambiguity S86-001 shows (SPEC-047 --telemetry local read as span consent), the REQ-006/REQ-014 mismatch and the heading tension, without changing a recorded decision (OD-2, OD-5).",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Enmendar ambos (Recomendado)",
+        "record": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md"
+      }
     }
   ],
   "summary": {
@@ -274,7 +310,13 @@
     {
       "item": "Stricter loopback derivation (S86-011)",
       "text": "Loopback means a literal 127.0.0.1 or [::1] host; localhost and other host names, IPv4-mapped IPv6 addresses, name resolution and proxies are refused. This reads REQ-014's '(127.0.0.1 or ::1)' literally; it is carried in plan.md (Export), T008 and procedure_015, and is to be confirmed by the owner together with the answers to OQ-1 to OQ-6.",
-      "recommendation": "confirm"
+      "recommendation": "confirm",
+      "answeredBy": {
+        "owner": "jayanez (founder)",
+        "date": "2026-11-30",
+        "selected": "Aceptar las cinco (Recomendado)",
+        "record": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261130.md"
+      }
     }
   ]
 }

@@ -194,7 +194,13 @@
     "(b) Add that scenario now, before T004, so both branches are specified up front.",
     "(c) Re-decide OD-3 now as (c) stop if no core MCP reader is observed."
    ],
-   "recommendation": "(a): OD-3 is already provisional until T004, and specifying a branch that the observation may rule out would be invented work; the gate before T007 keeps the gap from reaching code."
+   "recommendation": "(a): OD-3 is already provisional until T004, and specifying a branch that the observation may rule out would be invented work; the gate before T007 keeps the gap from reaching code.",
+   "answeredBy": {
+    "owner": "jayanez (founder)",
+    "date": "2026-11-30",
+    "selected": "Esperar a la captura T004 (Recomendado)",
+    "record": "specs/081-pi-thinkrail-host-integration/evidence/owner-decisions-20261130.md"
+   }
   },
   {
    "id": "OQ-T002-2",
@@ -207,7 +213,13 @@
     "(b) As (a), but also add one host-neutral sentence on hosts without a permission layer to the shared setup skill, accepting a byte change for Codex, Claude Code and OpenCode and amending REQ-011 to say so.",
     "(c) Keep REQ-011 literal and isolate every Pi change outside shared files, including a separate host list, which duplicates the host metadata."
    ],
-   "recommendation": "(a): it keeps the three released hosts' skill bytes identical (REQ-003, REQ-011) and only names the host-list addition that the feature cannot avoid; it needs a dated amendment of REQ-011's exception wording and of SC-008's 'appears in setup'."
+   "recommendation": "(a): it keeps the three released hosts' skill bytes identical (REQ-003, REQ-011) and only names the host-list addition that the feature cannot avoid; it needs a dated amendment of REQ-011's exception wording and of SC-008's 'appears in setup'.",
+   "answeredBy": {
+    "owner": "jayanez (founder)",
+    "date": "2026-11-30",
+    "selected": "Solo la entrada de hosts.json (Recomendado)",
+    "record": "specs/081-pi-thinkrail-host-integration/evidence/owner-decisions-20261130.md"
+   }
   },
   {
    "id": "OQ-T002-3",
@@ -220,7 +232,13 @@
     "(b) A separate thinkrail row, unqualified and offline only, with its own refusal test.",
     "(c) Decide in the Pi surface ADR (OD-6) after T004."
    ],
-   "recommendation": "(c) with (a) as the default to test: the host identity depends on what T004 shows about how ThinkRail runs Pi, and OD-6 already defers the surface ADR; record the default now so procedure_006 can be written."
+   "recommendation": "(c) with (a) as the default to test: the host identity depends on what T004 shows about how ThinkRail runs Pi, and OD-6 already defers the surface ADR; record the default now so procedure_006 can be written.",
+   "answeredBy": {
+    "owner": "jayanez (founder)",
+    "date": "2026-11-30",
+    "selected": "Decidir en la ADR de Pi (Recomendado)",
+    "record": "specs/081-pi-thinkrail-host-integration/evidence/owner-decisions-20261130.md"
+   }
   },
   {
    "id": "OQ-T002-4",
@@ -233,7 +251,13 @@
     "(b) Keep OQ-1 open and the exit criteria as they are; T006 cannot complete its verification until then.",
     "(c) Drop the npm part, since OD-1 (a) already excludes npm, and keep only the tool and contract comparison."
    ],
-   "recommendation": "(a): it is mechanical, uses artifacts that already exist, and the T001 record asked the track to draft a method; without it REQ-012 stays unverified while the exit criteria could be met."
+   "recommendation": "(a): it is mechanical, uses artifacts that already exist, and the T001 record asked the track to draft a method; without it REQ-012 stays unverified while the exit criteria could be met.",
+   "answeredBy": {
+    "owner": "jayanez (founder)",
+    "date": "2026-11-30",
+    "selected": "Método redactado (Recomendado)",
+    "record": "specs/081-pi-thinkrail-host-integration/evidence/owner-decisions-20261130.md"
+   }
   },
   {
    "id": "OQ-T002-5",
@@ -245,7 +269,13 @@
     "(a) T011 freezes, bound to the candidate artifact hash, a list of mandatory rows (Pi package install and skill load, ThinkRail package install and skill import, and the MCP or fallback route selected by OD-3) and conditional rows; T012 refuses release when a mandatory row is unobserved or any row is contradicted, and the owner decision cites the same hash.",
     "(b) Keep the current rule (only contradictions block) and list unobserved rows as limits in the release record."
    ],
-   "recommendation": "(a): REQ-008 says the candidate is observed in Pi and ThinkRail before release, which the current rule does not enforce; binding rows and decision to one hash also closes the gap between the observed and the released artifact. OD-7 stays deferred."
+   "recommendation": "(a): REQ-008 says the candidate is observed in Pi and ThinkRail before release, which the current rule does not enforce; binding rows and decision to one hash also closes the gap between the observed and the released artifact. OD-7 stays deferred.",
+   "answeredBy": {
+    "owner": "jayanez (founder)",
+    "date": "2026-11-30",
+    "selected": "Filas obligatorias (Recomendado)",
+    "record": "specs/081-pi-thinkrail-host-integration/evidence/owner-decisions-20261130.md"
+   }
   },
   {
    "id": "OQ-T002-6",
@@ -257,7 +287,13 @@
     "(a) Amend SC-006 by a dated amendment to: install and update refuse with changed_digest; uninstall retains the modified entry as a reported residual with its bytes unchanged. This matches agent_braid/tooling_install.py:892-896 (changed_digest) and :849-855 (residual 'modified server entry retained') and the agent-braid-tooling/v0.2 contract that REQ-012 freezes.",
     "(b) Keep SC-006 literal (uninstall also refuses), which needs a behaviour change of the installer that REQ-012's frozen tooling contract forbids."
    ],
-   "recommendation": "(a): it describes the behaviour every existing host already has under SPEC-042, keeps the user's modified bytes on uninstall, and is the only option compatible with REQ-012; (b) would contradict REQ-012."
+   "recommendation": "(a): it describes the behaviour every existing host already has under SPEC-042, keeps the user's modified bytes on uninstall, and is the only option compatible with REQ-012; (b) would contradict REQ-012.",
+   "answeredBy": {
+    "owner": "jayanez (founder)",
+    "date": "2026-11-30",
+    "selected": "Enmendar SC-006 al comportamiento real (Recomendado)",
+    "record": "specs/081-pi-thinkrail-host-integration/evidence/owner-decisions-20261130.md"
+   }
   }
  ],
  "summary": {

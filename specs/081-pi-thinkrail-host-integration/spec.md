@@ -4,8 +4,8 @@
 owner decision of 2026-11-22 in the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md)).
 
 **Status:** draft, documentation only; owner review of 2026-11-30 recorded (T001),
-OD-6, OD-7 and OQ-1 still open; Codex review triaged (T002, six findings wait for an
-owner decision); nothing implemented, observed, installed or
+OD-6 and OD-7 still open; Codex review triaged (T002); the owner answered its six
+questions and OQ-1 on 2026-11-30 (`evidence/owner-decisions-20261130.md`); nothing implemented, observed, installed or
 published. Every Pi and ThinkRail fact below comes from vendor documentation read
 once on 2026-11-22 and is unverified until REQ-002 observes it.
 
@@ -44,7 +44,8 @@ Exclusions (each is a requirement with its own REQ ID):
   per-call approval is never an operator grant. `executionAuthorization` stays
   false on every advisory result (REQ-010).
 - No change to the bytes Codex, Claude Code or OpenCode read from the shared
-  plugin artifact, other than added entries in inventory and provenance (REQ-011).
+  plugin artifact, other than added entries in inventory and provenance and Pi's
+  added entry in `integrations/agent-braid/hosts.json` (REQ-011).
 - No new MCP tool; no change to the `agent-braid-plugin/v0.2` or
   `agent-braid-tooling/v0.2` contracts; no npm publication without OD-1 (REQ-012).
 - No write to the owner's real Pi, ThinkRail or Gentle AI configuration during
@@ -101,9 +102,10 @@ CLIs, `install.sh` and `integrations/agent-braid/hosts.json` name Pi; the harnes
 host registry lists Pi as unqualified, offline only.
 
 - **SC-006:** Given a Pi configuration with foreign entries, when install, update
-  and uninstall run, then only receipt-owned entries change, a modified owned entry
-  refuses with a stable code, and the harness registry refuses any native Pi
-  session.
+  and uninstall run, then only receipt-owned entries change, install and update
+  refuse a modified owned entry with `changed_digest`, uninstall keeps that entry with
+  its bytes unchanged and reports it as a residual, and the harness registry refuses
+  any native Pi session (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 **REQ-006 Read-only diagnosis.** `plugin doctor --host pi` reports, without writing,
 skill and server collisions across the Pi discovery locations, duplicate skills that
@@ -115,14 +117,18 @@ multi-host configurator such as Gentle AI removed or rewrote.
   monitor, then each finding is reported with its source path and no file changes.
 
 **REQ-007 No added authority on a host without permissions.** Pi has no permission
-layer by design. The package, its documentation and setup state that Agent Braid
-adds no execution authority, that execution still needs an operator grant, and that
-isolation is the operator's responsibility (for example ThinkRail worktrees or a
-container).
+layer by design. Pi-only material (the Pi package's own files and the Pi section of
+`docs/tooling/INSTALL.md`) and `docs/tooling/NATIVE_PLUGINS.md` state that Agent
+Braid adds no execution authority, that execution still needs an operator grant, and
+that isolation is the operator's responsibility (for example ThinkRail worktrees or a
+container); the shared setup skill stays unchanged (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 - **SC-008:** Given the built package, when its skills, setup text and any
-  extension are inspected, then none issues a grant, none claims a sandbox, and the
-  no-permission-layer limit appears in setup and `docs/tooling/NATIVE_PLUGINS.md`.
+  extension are inspected, then none issues a grant, none claims a sandbox, the
+  no-permission-layer limit appears in Pi-only material (the Pi package's own files,
+  the Pi section of `docs/tooling/INSTALL.md`) and in
+  `docs/tooling/NATIVE_PLUGINS.md`, and the shared setup skill is unchanged (amended
+  2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 **REQ-008 Native observation and conditional release.** The built candidate is
 observed in Pi and ThinkRail in disposable profiles before release. The first
@@ -149,11 +155,15 @@ ThinkRail per-call approval MUST NOT be treated as an operator grant, and
 
 **REQ-011 Other hosts' bytes unchanged.** The integration MUST NOT change the bytes
 Codex, Claude Code or OpenCode read from the shared plugin artifact, other than added
-entries in inventory and provenance.
+entries in inventory and provenance, including Pi's added host entry in
+`integrations/agent-braid/hosts.json` and the digests it changes (wheel, provenance,
+inventory) (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 - **SC-012:** Given a build with the Pi target and the same build without it, when the
   files read by Codex, Claude Code and OpenCode are compared, then they are
-  byte-identical, except added entries in inventory and provenance.
+  byte-identical, except added entries in inventory and provenance, including Pi's
+  added host entry in `integrations/agent-braid/hosts.json` and the digests it changes
+  (wheel, provenance, inventory) (amended 2026-11-30, owner, see `evidence/owner-decisions-20261130.md`).
 
 **REQ-012 No new tool, contract or publication.** The integration MUST NOT add an MCP
 tool, MUST NOT change the `agent-braid-plugin/v0.2` or `agent-braid-tooling/v0.2`
@@ -188,8 +198,14 @@ enter the repository; only a redacted shape with hashes is committed.
 
 Owner review recorded 2026-11-30 (T001, `evidence/t001-owner-review.md`): OD-1 to OD-5
 answered with the recommended option, OD-2, OD-3 and OD-5 provisional until the real
-capture (T004); OD-6 and OD-7 deferred; OQ-1 open, owner pending. The options offered
-stay listed below.
+capture (T004); OD-6 and OD-7 deferred. The options offered stay listed below.
+On 2026-11-30 (`evidence/owner-decisions-20261130.md`) the owner answered the T002 questions and OQ-1, each
+with the recommended option: OD-3 (a) waits for T004, and only if Pi has no core MCP
+reader does T005, before T007, add a Pi-only setup scenario under REQ-004 tested with
+MCP absent; whether ThinkRail is its own host is decided in the OD-6 ADR after T004,
+with "ThinkRail is the Pi host" as the default tested by procedure_006; OQ-1 is
+closed by the procedure_010 method; T011 freezes mandatory rows that T012 needs
+observed.
 
 - **OD-1 Channel.** (a) Git install from `plugin-dist` with the bundled runtime, as
   SPEC-068 D3; (b) npm package; (c) local path only. Recommended: (a) first, since it
@@ -208,10 +224,6 @@ stay listed below.
   T004, cited by ADR 0044 portability tiers.
 - **OD-7 Release.** Recommended: the first alpha after alpha.10 whose candidate
   passes REQ-008.
-- **OQ-1 Check for REQ-012.** Which procedure shows that no MCP tool was added, the
-  `agent-braid-plugin/v0.2` and `agent-braid-tooling/v0.2` contracts are unchanged and
-  no npm publication happened? No source defines it; procedure_010 is a placeholder.
-  Owner: the owner.
 
 ## Non-functional requirements
 
@@ -268,10 +280,11 @@ Assumption: the owner runs the capture in a disposable profile with their own si
 
 ## Exit criteria
 
-Verification is complete when each of procedure_001 to procedure_009 in the
+Verification is complete when each of procedure_001 to procedure_010 in the
 [validation plan](validation-plan.md) has obtained evidence, passing or failing,
 recorded against its task in [tasks.md](tasks.md), and the release decision (T012)
-exists. procedure_010 (REQ-012) has no defined method until OQ-1 is answered. A no-go
+exists. procedure_010 (REQ-012) is part of these exit criteria (method accepted
+2026-11-30). A no-go
 is a valid outcome (REQ-008).
 
 ## Dependencies

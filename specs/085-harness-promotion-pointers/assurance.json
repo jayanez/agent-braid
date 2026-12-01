@@ -231,17 +231,17 @@
       "id": "REQ-006",
       "scenarios": [
         {
-          "given": "a target with all axes approved, one axis pending, one rejected, or a target not currently at candidate",
+          "given": "a target with an approved SPEC-049 T013 decision of the same scope covering every required stratum, a decision that is pending, rejected, of another scope or candidate, or missing a required stratum, a decision with revoked cited evidence, or a target not currently at candidate",
           "id": "SC-006",
           "obtained_evidence": [],
           "planned_evidence": "evidence/t005-gates.json: candidate-bound procedure record with command, input hashes, exit, expected and actual outcome, negative controls and limits.",
           "test_file": "specs/085-harness-promotion-pointers/validation-plan.md",
           "test_name": "procedure_006",
-          "then": "only the first case is accepted.",
+          "then": "only the first case is accepted (amended 2026-11-30, owner, see evidence/owner-decisions-20261130.md).",
           "when": "adopted is moved"
         }
       ],
-      "text": "Evidence gate for adopted. Moving adopted requires, in addition to REQ-005, that candidate currently points to the target hash and that a T013 human decision approved exists for that hash on every axis in its scope."
+      "text": "Evidence gate for adopted. Moving adopted requires, in addition to REQ-005, that candidate currently points to the target hash and one SPEC-049 T013 decision approved, recorded in the registry of the same scope, whose profile candidate hash and scope equal the target and the pointer scope, whose regression map covers the required stratum set named in the move's evidence, and none of whose cited evidence is revoked (amended 2026-11-30, owner, see evidence/owner-decisions-20261130.md)."
     },
     {
       "id": "REQ-007",
@@ -269,7 +269,7 @@
           "planned_evidence": "evidence/t008-cli-view.json: candidate-bound procedure record with command, input hashes, exit, expected and actual outcome, negative controls and limits.",
           "test_file": "specs/085-harness-promotion-pointers/validation-plan.md",
           "test_name": "procedure_008",
-          "then": "it writes nothing, its output lists the three labels and any divergence, and no skill instruction invokes a write.",
+          "then": "with telemetry off it writes nothing, with --telemetry local it writes only the user-local telemetry store outside the repository, its output lists the three labels and any divergence, and no skill instruction invokes a write (amended 2026-11-30, owner, see evidence/owner-decisions-20261130.md).",
           "when": "the CLI view runs under a write monitor"
         }
       ],
@@ -285,11 +285,11 @@
           "planned_evidence": "evidence/t009-script.json: candidate-bound procedure record with command, input hashes, exit, expected and actual outcome, negative controls and limits.",
           "test_file": "specs/085-harness-promotion-pointers/validation-plan.md",
           "test_name": "procedure_009",
-          "then": "only the pointer journal changes and every output has executionAuthorization exactly false.",
+          "then": "the only effects are the pointer journal, the save's .lock file and temporary file, and the owner script's branch, commit, push and pull request, and every output has executionAuthorization exactly false (amended 2026-11-30, owner, see evidence/owner-decisions-20261130.md).",
           "when": "it is applied under a filesystem monitor"
         }
       ],
-      "text": "A label grants nothing. Moving any label writes only the pointer journal. It begins no T013 transaction, activates nothing and changes no host file."
+      "text": "A label grants nothing. The only effects of moving any label are the pointer journal, the save's .lock file and temporary file, and the owner script's branch, commit, push and pull request. It begins no SPEC-049 T013 transaction, activates nothing and changes no host file (amended 2026-11-30, owner, see evidence/owner-decisions-20261130.md)."
     },
     {
       "id": "REQ-010",

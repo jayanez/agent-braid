@@ -74,6 +74,27 @@ Each source names its predecessor, so the chain is
 | 2026-11-30 | 19 | SPEC-084 OQ-5: effort and tools folded into the SPEC-065 re-qualification; unmatched shadow is `blocked` | SPEC-084, SPEC-065 | same |
 | 2026-11-30 | 20 | SPEC-084 OQ-6: only a SPEC-065 containment run adopts SPEC-050 §13 | SPEC-084, SPEC-050 | same |
 | 2026-11-30 | 21 | SPEC-084 OQ-7: one owner go per task (config hash, scope, maximum runs) | SPEC-084 | same |
+| 2026-11-30 | 22 | SPEC-081 OQ-T002-1: wait for T004 before specifying the no-MCP fallback | SPEC-081 | same |
+| 2026-11-30 | 23 | SPEC-081 OQ-T002-2: only Pi's `hosts.json` entry may change shared bytes; REQ-011 and SC-008 amended | SPEC-081 | same |
+| 2026-11-30 | 24 | SPEC-081 OQ-T002-3: ThinkRail's host identity decided in the OD-6 ADR; Pi host by default | SPEC-081 | same |
+| 2026-11-30 | 25 | SPEC-081 OQ-T002-4 and OQ-1: procedure_010 method accepted, joins the exit criteria | SPEC-081 | same |
+| 2026-11-30 | 26 | SPEC-081 OQ-T002-5: mandatory native rows bound to the candidate hash gate release | SPEC-081 | same |
+| 2026-11-30 | 27 | SPEC-081 OQ-T002-6: SC-006 amended to install/update refusal and uninstall residual | SPEC-081 | same |
+| 2026-11-30 | 28 | SPEC-085 OQ-1: required CI check on the journal merge boundary | SPEC-085 | same |
+| 2026-11-30 | 29 | SPEC-085 OQ-2: `adopted` gate is one same-scope T013 decision covering required strata; REQ-006 and SC-006 amended | SPEC-085 | same |
+| 2026-11-30 | 30 | SPEC-085 OQ-3: corpus hash read from the repository; fresh or stale per pointer | SPEC-085 | same |
+| 2026-11-30 | 31 | SPEC-085 OQ-4: typed count is the post-confirmation count; SPEC-083 n + 10 follow-up | SPEC-085 | same |
+| 2026-11-30 | 32 | SPEC-085 OQ-6: owner script does branch, commit, push and pull request; SC-009 amended | SPEC-085 | same |
+| 2026-11-30 | 33 | SPEC-085 OQ-7: count read from the controlling terminal only | SPEC-085 | same |
+| 2026-11-30 | 34 | SPEC-085 OQ-5: view writes only the user-local telemetry store when opted in; SC-008 amended | SPEC-085 | same |
+| 2026-11-30 | 35 | SPEC-085 OC-1: divergence rule confirmed as written | SPEC-085 | same |
+| 2026-11-30 | 36 | SPEC-086 OQ-2: same ids on retry, receiver deduplicates; REQ-006 and SC-007 amended | SPEC-086 | same |
+| 2026-11-30 | 37 | SPEC-086 OQ-1: narrow change of the `telemetry audit-logs` route | SPEC-086 | same |
+| 2026-11-30 | 38 | SPEC-086 OQ-3: flagged gap with no substitute for unbound attempts | SPEC-086 | same |
+| 2026-11-30 | 39 | SPEC-086 OQ-6: REQ-005 and REQ-006 amended | SPEC-086 | same |
+| 2026-11-30 | 40 | SPEC-086 OQ-4: AT-2026-004 delta amended to egress at T015 | SPEC-086 | same |
+| 2026-11-30 | 41 | SPEC-086 OQ-5: SC-001 disposition "amended" | SPEC-086 | same |
+| 2026-11-30 | 42 | SPEC-086: loopback limited to literal `127.0.0.1` or `[::1]` | SPEC-086 | same |
 
 The 2026-11-08 record also points to program decisions L1–L5 in the
 [BL program](../../specs/070-braid-lightning-foundations/program.md).
