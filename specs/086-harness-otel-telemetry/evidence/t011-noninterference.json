@@ -1,0 +1,70 @@
+{
+  "artifacts": [
+    {
+      "path": "tests/test_harness_otel_store.py",
+      "sha256": "9e6961e94f9da2dc708a4455d357cc83d1121924e6e8d0075f85171fd959e5aa"
+    },
+    {
+      "path": "specs/086-harness-otel-telemetry/evidence/t011-measure.py",
+      "sha256": "bf8f35bd8bce5e09667f2b1959dab24e6a464d686b446353b96e4e0e6bc0a2a0"
+    },
+    {
+      "path": "agent_braid/harness_otel_store.py",
+      "sha256": "fd45ecd876ef3c1461b84b55bc4f0963632b5b6f13a7a847b044b520cf45f2a2"
+    }
+  ],
+  "baseCommit": "6953c13814579bab9cf791cc0fdeca691889366c",
+  "command": "python -m unittest tests.test_harness_otel_store; REPEATS=200 python specs/086-harness-otel-telemetry/evidence/t011-measure.py",
+  "environment": {
+    "date": "2026-12-01",
+    "machine": "Apple M3 Pro, 12 cores",
+    "python": "3.12 (repository .venv)"
+  },
+  "executionAuthorization": false,
+  "faults": {
+    "control": "three mutations each make the fault test fail: a write fault reported as success, a derivation that changes a source record, and a harness command whose output depends on span files",
+    "effect": "for every fault the journal and trial source records stay byte-identical, and harness capabilities (with and without --telemetry local), inspect and validate of a manifest, and evidence of this spec directory, all of which succeed, give the same exit code, stdout and stderr as the emission-off run (no span store); the same holds with span files present",
+    "full-disk": "fsync raises ENOSPC: refusal store-write-failed, loss {spans: 2, files: 1}",
+    "no-locks": "flock raises ENOLCK: refusal store-unavailable, loss {spans: 2, files: 1} (previously an uncaught OSError; fixed in harness_otel_store.py)",
+    "oversize": "file bound lowered below the span file: refusal span-file-too-large, loss {spans: 2, files: 1}",
+    "unsafe-store": "0755 span directory: refusal store-unsafe, loss {spans: 2, files: 1}"
+  },
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "In-process timings with a warm interpreter; process start-up and disk cache effects are excluded.",
+    "Synthetic SPEC-082 trial records only; journal-heavy inputs may cost differently per record.",
+    "One machine, one run; medians are not a performance guarantee.",
+    "Runs with span files always follow runs without them; order effects are not controlled and no variance figure is reported."
+  ],
+  "outcome": "OK (3 new noninterference tests with mutation controls; overhead measured and reported, no limit set)",
+  "overhead": {
+    "deriveMedianMsPerRecord": 0.4096,
+    "harnessCommands": {
+      "capabilities": {
+        "medianMsWithSpanFiles": 3.7016,
+        "medianMsWithoutSpanFiles": 3.6741,
+        "outputAndExitIdentical": true
+      },
+      "capabilities-telemetry-local": {
+        "medianMsWithSpanFiles": 5.7988,
+        "medianMsWithoutSpanFiles": 6.1359,
+        "outputAndExitIdentical": true
+      },
+      "evidence": {
+        "medianMsWithSpanFiles": 8.27,
+        "medianMsWithoutSpanFiles": 8.3546,
+        "outputAndExitIdentical": true
+      },
+      "inspect-manifest": {
+        "medianMsWithSpanFiles": 4.775,
+        "medianMsWithoutSpanFiles": 4.7566,
+        "outputAndExitIdentical": true
+      }
+    },
+    "reading": "The derivation command costs about 0.41 ms per record (50 synthetic trial records per run, in-process, median of 200; an earlier run on the same machine gave 0.44). Harness commands run no span code; their medians with and without span files differ by at most 0.34 ms (span files present was the faster side in that case), and output and exit codes are identical.",
+    "records": 50,
+    "repeats": 200
+  },
+  "ownerDecision": "No limit is set here. Whether REQ-009 gets an overhead limit, and its value, is the owner's decision after this measurement and before T015 (decision 11 of docs/development/FOUNDER_DECISIONS_20261130.md).",
+  "task": "T011"
+}

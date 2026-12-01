@@ -6,8 +6,9 @@ give a different, unsafe result, so a test that cannot fail is caught.
 """
 from __future__ import annotations
 
-from contextlib import redirect_stdout
+from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
 from datetime import timedelta
+import errno
 from hashlib import sha256
 import io
 import json
@@ -428,6 +429,104 @@ class GuardTests(Base):
         self.assertEqual((code, out["reason"]), (2, "store-unsafe"))
         with mock.patch.object(otel, "check_file", lambda data: None):
             self.assertEqual(self.trace("status")[0], 0)
+
+
+class NoninterferenceTests(Base):
+    """SPEC-086 T011 (REQ-009 / SC-010, procedure_010): span-write faults never change harness results."""
+
+    def setUp(self):
+        super().setUp()
+        from tests.test_harness_manifest import make_manifest
+        self.manifest = self.base / "manifest.json"
+        self.manifest.write_bytes(canonical(make_manifest()))
+        self.spec = Path(__file__).resolve().parent.parent / "specs" / "086-harness-otel-telemetry"
+
+    def harness_runs(self) -> list:
+        """Harness commands that read real records and succeed, plus one under --telemetry local."""
+        runs = []
+        for argv in (["capabilities"], ["--telemetry", "local", "capabilities"],
+                     ["inspect", str(self.manifest)], ["validate", str(self.manifest)],
+                     ["evidence", str(self.spec)]):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = main(["harness", *argv])
+            runs.append((tuple(argv), code, out.getvalue(), err.getvalue()))
+        return runs
+
+    def sources(self) -> dict:
+        return snapshot(self.journal) | {"trial": self.trial.read_bytes()}
+
+    def faults(self):
+        @contextmanager
+        def unsafe():
+            self.spans.mkdir(parents=True, exist_ok=True)
+            os.chmod(self.spans, 0o755)
+            try:
+                yield
+            finally:
+                os.chmod(self.spans, 0o700)
+        full = OSError(errno.ENOSPC, "No space left on device")
+        return [("full-disk", "store-write-failed", lambda: mock.patch.object(store.os, "fsync", side_effect=full)),
+                ("unsafe-store", "store-unsafe", unsafe),
+                ("oversize", "span-file-too-large", lambda: mock.patch.object(store, "MAX_FILE_BYTES", 10)),
+                ("no-locks", "store-unavailable",
+                 lambda: mock.patch("fcntl.flock", side_effect=OSError(errno.ENOLCK, "No locks available")))]
+
+    def check_faults(self, subtests: bool = True) -> None:
+        baseline = self.harness_runs()  # emission-off run: no span store exists
+        self.assertFalse(self.spans.exists())
+        self.assertTrue(all(code == 0 for _, code, _, _ in baseline))
+        before = self.sources()
+        for name, reason, fault in self.faults():
+            with self.subTest(fault=name) if subtests else nullcontext():
+                with fault():
+                    code, out = self.derive()
+                self.assertEqual((code, out["reason"]), (2, reason))
+                self.assertEqual(out["loss"], {"spans": 2, "files": 1})  # counted, never silent
+                self.assertIs(out["executionAuthorization"], False)
+                self.assertEqual(self.sources(), before)
+                self.assertEqual(self.harness_runs(), baseline)
+
+    def test_faults_change_no_source_record_or_harness_result_and_every_loss_is_counted(self):
+        self.check_faults()
+
+    def test_harness_results_equal_with_and_without_span_files(self):
+        baseline = self.harness_runs()
+        self.assertEqual(self.derive()[0], 0)
+        self.assertTrue(self.files())
+        self.assertEqual(self.harness_runs(), baseline)
+
+    def test_mutation_controls(self):
+        """Each guard the fault test relies on, broken in turn, makes that test fail."""
+        real_write, real_derive = store.SpanStore.write, store.derive
+
+        def swallowing(self_, data):  # a write fault reported as success
+            try:
+                return real_write(self_, data)
+            except store.StoreError:
+                return {"file": None, "created": False}
+
+        def touching_journal(**kwargs):  # a derivation that changes a source record
+            (self.journal / "attempt-1.start.json").write_bytes(b"{}")
+            return real_derive(**kwargs)
+        from agent_braid import harness_cli
+
+        real_capabilities = harness_cli._capabilities
+
+        def spans_change_capabilities():  # a harness command that sees span files
+            value = real_capabilities()
+            return dict(value, spans=self.spans.exists())
+        for name, patcher in (("loss reported as success", mock.patch.object(store.SpanStore, "write", swallowing)),
+                              ("harness output changed", mock.patch.object(
+                                  harness_cli, "_capabilities", spans_change_capabilities)),
+                              ("source record changed", mock.patch.object(store, "derive", touching_journal))):
+            with self.subTest(mutation=name), patcher:
+                with self.assertRaises((AssertionError, KeyError)):
+                    self.check_faults(subtests=False)
+            if self.spans.exists():
+                os.chmod(self.spans, 0o700)
+                store.SpanStore(self.spans).purge()
+        # The last mutation leaves a corrupt journal; it is the final one on purpose.
 
 
 if __name__ == "__main__":
