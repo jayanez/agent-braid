@@ -2,7 +2,7 @@
   "artifacts": [
     {
       "path": "tests/test_harness_pointers.py",
-      "sha256": "54569193e82516d52d4da0de1ac60fe8e1f33b3296d47e24d11927c7a0078ec4"
+      "sha256": "6dd98c930f15bed89c07292ab38e4fa5e364c5fd8b9cf8644f90e5e02c94be02"
     }
   ],
   "baseCommit": "set at PR",
@@ -12,19 +12,21 @@
   "limits": [
     "Synthetic fixtures only; no real label moved.",
     "End-to-end effects of the owner script (branch, commit, push, pull request, private titles) belong to T009.",
-    "The caller search is textual over the named trees; a dynamic import would evade it."
+    "The caller search is textual; a dynamic import would evade it. AUTOMATIC_PROMOTION and the T008 disposition are asserted statically, without a planted mutation."
   ],
   "mutationControls": [
-    "actor-not-owner guard removed: detected",
-    "automatic-policy guard removed: detected",
-    "executionAuthorization set true: detected",
-    "candidate verdict gate bypassed: detected",
-    "extend-only save check disabled: detected"
+    "actor-not-owner guard removed: accepted, detected",
+    "automatic-policy guard removed: accepted, detected",
+    "executionAuthorization true at writer and replay validator: detected by the view check",
+    "candidate verdict gate bypassed: accepted, detected",
+    "extend-only save check removed: truncating save accepted, detected",
+    "identity mutant (unchanged source) holds every guard"
   ],
-  "outcome": "31 tests passed",
+  "outcome": "32 tests passed",
+  "procedure_009_method": "audit hook (open with write intent, os.rename/replace, remove, mkdir, rmdir, truncate, chmod, symlink) around move, rollback and save; T013 registry writers patched to raise",
   "procedures": {
-    "procedure_003": "agent and automatic-policy actors refused; no module under agent_braid, scripts, integrations or research references harness_pointers; AUTOMATIC_PROMOTION false; SPEC-049 T008 disposition deferred",
-    "procedure_009": "module level: a move, rollback and save write only the journal, its .lock file and a .tmp- file; the T013 registry file is byte-identical; executionAuthorization false on every record"
+    "procedure_003": "agent and automatic-policy actors refused; no file under agent_braid, scripts, integrations or research (.py/.sh/.toml/.json/.md) references harness_pointers, and a planted caller in a fixture tree is found; AUTOMATIC_PROMOTION false; SPEC-049 T008 disposition deferred",
+    "procedure_009": "module level: move, rollback and save write only the journal (via one replace), its .lock file and a .tmp- file; no T013 registry writer is called; the registry file is byte-identical; executionAuthorization false on every record"
   },
   "requirements": [
     "REQ-003",
