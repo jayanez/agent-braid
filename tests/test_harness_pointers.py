@@ -12,7 +12,9 @@ from agent_braid import harness_pointers as hp
 from agent_braid.harness_evaluation import Registration
 from agent_braid.system_one import canonical, digest
 
+from agent_braid.harness_promotion import ProfileRegistry
 from tests.test_harness_evaluation import Cohort, edited
+from tests.test_harness_promotion import decide as pdecide
 
 OWNER = {"kind": "human", "id": "founder"}
 SCOPE = "task-001"
@@ -206,6 +208,80 @@ class ReplayTests(Refusal):
         self.refused("unknown-label", self.journal.held, "prod")
 
 
+class RollbackTests(Refusal):  # SC-007
+    def setUp(self):
+        self.decision = pdecide(evidence=[h("safety-review")])
+        self.registry = ProfileRegistry.empty(SCOPE).record(self.decision, 10)
+        j = move(hp.PointerJournal.empty(SCOPE), "a",
+                 evidence=[{"path": "t013/decision.json", "sha256": self.decision.sha256}])
+        j = move(j, "b", at=11, evidence=[ev("plain")])
+        self.journal = move(j, "c", at=12)
+
+    def back(self, name, *, registry=None, at=20, **over):
+        args = dict(registration=registration(name), registry=registry or self.registry,
+                    actor=OWNER, reason="undo", at=at)
+        args.update(over)
+        return self.journal.rollback("experimental", h(name), **args)
+
+    def test_valid_prior_target_is_recorded_as_rollback(self):
+        before, stored = self.journal.records, self.registry.to_bytes()
+        j = self.back("a")
+        self.assertEqual(j.labels["experimental"], h("a"))
+        self.assertEqual((j.records[-1]["kind"], j.records[-1]["fromSha256"]), ("rollback", h("c")))
+        self.assertEqual(j.records[:3], before)  # history kept
+        self.assertEqual(hp.PointerJournal.from_bytes(j.to_bytes()).labels, j.labels)
+        self.assertEqual(self.registry.to_bytes(), stored)
+
+    def test_revoked_evidence_refused_directly_and_through_a_decision(self):
+        direct = self.registry.revoke_evidence(h("plain"), at=15, reason="bad")
+        self.refused("revoked-evidence", self.back, "b", registry=direct)
+        self.back("a", registry=direct)
+        through = self.registry.revoke_evidence(h("safety-review"), at=15, reason="bad")
+        self.refused("revoked-evidence", self.back, "a", registry=through)
+        self.back("b", registry=through)
+        own = self.registry.revoke_evidence(h("mine"), at=15, reason="bad")
+        self.refused("revoked-evidence", self.back, "b", registry=own, evidence=[ev("mine")])
+        reg = self.registry.revoke_evidence(registration("b").sha256, at=15, reason="bad")
+        self.refused("revoked-evidence", self.back, "b", registry=reg)
+
+    def test_every_expanded_decision_field_counts(self):
+        d = self.decision.to_dict()
+        for field in ("registrationSha256", "evaluationSha256", "costReportSha256"):
+            with self.subTest(field=field):
+                reg = self.registry.revoke_evidence(d[field], at=15, reason="bad")
+                stored = reg.to_bytes()
+                self.refused("revoked-evidence", self.back, "a", registry=reg)
+                self.assertEqual(reg.to_bytes(), stored)
+
+    def test_any_earlier_record_to_the_target_counts(self):
+        # a@E1 (registration R1), b, a@E2 (R2 via rollback), c; then roll back to a.
+        j = self.journal.rollback("experimental", h("a"), registration=registration("a"),
+                                  registry=self.registry, actor=OWNER, reason="r", at=13,
+                                  evidence=[ev("from-rollback")])
+        j = move(j, "c", at=14)
+        for revoked in (h("from-rollback"), self.decision.sha256):
+            with self.subTest(revoked=revoked):
+                reg = self.registry.revoke_evidence(revoked, at=15, reason="bad")
+                self.refused("revoked-evidence", j.rollback, "experimental", h("a"),
+                             registration=registration("a"), registry=reg, actor=OWNER,
+                             reason="r", at=20)
+        r1 = BASE.sha256  # never used by a pointer record: an unrelated revocation passes
+        self.journal.rollback("experimental", h("a"), registration=registration("a"),
+                              registry=self.registry.revoke_evidence(r1, at=15, reason="x"),
+                              actor=OWNER, reason="r", at=20)
+
+    def test_rollback_refusals(self):
+        self.refused("not-a-prior-target", self.back, "never")
+        self.refused("no-change", self.back, "c")
+        self.refused("scope-mismatch", self.back, "a", registry=ProfileRegistry.empty("other"))
+        self.refused("scope-mismatch", self.back, "a", registry=object())
+        self.refused("actor-not-owner", self.back, "a", actor={"kind": "agent", "id": "bot"})
+        self.refused("time-regression", self.back, "a", at=1)
+        self.refused("not-a-prior-target", self.journal.rollback, "candidate", h("a"),
+                     registration=registration("a"), registry=self.registry, actor=OWNER,
+                     reason="r", at=20)
+
+
 class SaveTests(Refusal):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -261,7 +337,9 @@ class SaveTests(Refusal):
 class BoundaryTests(unittest.TestCase):
     def test_module_does_not_touch_t013_or_promote(self):  # REQ-010, REQ-012
         source = Path(hp.__file__).read_text()
-        self.assertNotIn("harness_promotion", source)
+        for writer in (".record(", ".begin(", ".commit(", ".abort(", ".revoke_evidence(",
+                       "harness_promotion import save", "promotion.save("):
+            self.assertNotIn(writer, source)
         self.assertNotIn("AUTOMATIC_PROMOTION = True", source)
         callers = [p for p in Path(hp.__file__).parent.rglob("*.py")
                    if p.name != "harness_pointers.py" and "harness_pointers" in p.read_text()]

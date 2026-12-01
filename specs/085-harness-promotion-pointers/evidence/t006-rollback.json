@@ -1,0 +1,31 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_pointers.py",
+      "sha256": "7a098ae92467c0dddfa80aedd40eac76d498bf29adc9a580907c1f7e2e57f2f6"
+    },
+    {
+      "path": "tests/test_harness_pointers.py",
+      "sha256": "4efd31f7b675835ef4404a36990b010298341bf949ef8b7162c884c8299616c9"
+    }
+  ],
+  "baseCommit": "4c33788ad6c46285048b8b7e67e2622d9b1e66b7",
+  "command": "python3 -m unittest tests.test_harness_pointers",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic fixtures only; no real label moved.",
+    "Rollback after a baseline change or corpus refresh is not re-gated by construction (OD-4); the gate-bearing records that would make that observable arrive with T005.",
+    "Actor is self-asserted; protection is the owner-merged pull request (OD-2).",
+    "The registry is caller-supplied; a cited decision it does not hold is checked only as a bare hash. The T009 owner script and CI check load the repository's same-scope registry."
+  ],
+  "outcome": "21 tests passed",
+  "procedures": {
+    "procedure_007": "valid prior target recorded as rollback with history kept; target revoked directly, through a cited T013 decision, through its registration or through the request's own evidence refused revoked-evidence; never-held target refused not-a-prior-target; other-scope registry refused scope-mismatch; registry bytes unchanged; the after-baseline-change and after-corpus-refresh cases wait for T005 gate records (see limits)"
+  },
+  "requirements": [
+    "REQ-007"
+  ],
+  "spec": "SPEC-085",
+  "task": "T006"
+}
