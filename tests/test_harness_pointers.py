@@ -1,0 +1,212 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""SPEC-085 pointer journal controls; offline doubles only, no host, model or real label."""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+from agent_braid import harness_pointers as hp
+from agent_braid.harness_evaluation import Registration
+from agent_braid.system_one import canonical, digest
+
+from tests.test_harness_evaluation import Cohort, edited
+
+OWNER = {"kind": "human", "id": "founder"}
+SCOPE = "task-001"
+
+
+def h(name: str) -> str:
+    return sha256(name.encode()).hexdigest()
+
+
+BASE = Cohort(4).register()
+
+
+def registration(name: str):
+    """A registration whose arm-C candidate is ``h(name)``, bytes recomputed."""
+    arms = BASE.to_dict()["arms"]
+    arms["C"] = {**arms["C"], "candidateSha256": h(name)}
+    return edited(BASE, Registration, arms=arms)
+
+
+def move(journal, name, *, label="experimental", at=10, **over):
+    args = dict(registration=registration(name), actor=OWNER, reason="try it",
+                evidence=[{"path": "specs/x/evidence.json", "sha256": h("ev")}], at=at)
+    args.update(over)
+    return journal.move(label, h(name), **args)
+
+
+class Refusal(unittest.TestCase):
+    def refused(self, reason, fn, /, *args, **kwargs):
+        with self.assertRaises(hp.PointerError) as ctx:
+            fn(*args, **kwargs)
+        self.assertEqual(ctx.exception.reason, reason)
+
+
+class MoveTests(Refusal):
+    def test_owner_move_appends_one_chained_record(self):
+        empty = hp.PointerJournal.empty(SCOPE)
+        one = move(empty, "a")
+        two = move(one, "b", at=11)
+        self.assertEqual(two.labels, {"experimental": h("b"), "candidate": None, "adopted": None})
+        r0, r1 = two.records
+        self.assertIsNone(r0["previousSha256"])
+        self.assertEqual(r1["previousSha256"], digest(r0))
+        self.assertEqual((r1["seq"], r1["fromSha256"], r1["kind"]), (1, h("a"), "move"))
+        self.assertEqual(r1["registrationSha256"], registration("b").sha256)
+        self.assertIs(r1["executionAuthorization"], False)
+        self.assertIs(two.executionAuthorization, False)
+        self.assertEqual(two.tip, digest(r1))
+        self.assertEqual(two.held("experimental"), {h("a"), h("b")})
+        self.assertEqual(empty.records, ())  # immutable
+
+    def test_label_hash_and_registration_refusals(self):  # SC-002
+        j = hp.PointerJournal.empty(SCOPE)
+        self.refused("unknown-label", j.move, "production", h("a"), registration=registration("a"),
+                     actor=OWNER, reason="r", at=1)
+        self.refused("invalid-hash", j.move, "experimental", "ABC", registration=registration("a"),
+                     actor=OWNER, reason="r", at=1)
+        self.refused("unregistered-candidate", move, j, "a", registration=registration("other"))
+        self.refused("unregistered-candidate", move, j, "a", registration=object())
+        forged = registration("a")
+        object.__setattr__(forged, "canonical_bytes", forged.canonical_bytes + b" ")
+        self.refused("unregistered-candidate", move, j, "a", registration=forged)
+        self.assertEqual(j.records, ())
+
+    def test_only_human_owner_moves(self):  # SC-003
+        j = hp.PointerJournal.empty(SCOPE)
+        self.refused("actor-not-owner", move, j, "a", actor={"kind": "agent", "id": "bot"})
+        self.refused("automatic-promotion-disabled", move, j, "a",
+                     actor={"kind": "automatic-policy", "id": "policy"})
+        self.refused("actor-not-owner", move, j, "a", actor=None)
+        self.refused("actor-not-owner", move, j, "a", actor={"kind": "human"})
+        self.refused("actor-not-owner", move, j, "a", actor={"kind": "human", "id": "x y"})
+
+    def test_reason_evidence_tick_and_change_bounds(self):
+        j = move(hp.PointerJournal.empty(SCOPE), "a")
+        for bad in ("", "x" * 513, "line\nbreak", 5):
+            self.refused("invalid-reason", move, j, "b", reason=bad, at=11)
+        move(j, "b", reason="x" * 512, at=11)
+        ev = lambda p: {"path": p, "sha256": h(p)}
+        for bad in ([ev(f"e/{i:02}") for i in range(17)], [ev("b"), ev("a")], [ev("a"), ev("a")],
+                    [ev("/abs")], [ev("a/../b")], [ev("a//b")], [ev("a\\b")], [{"path": "a"}],
+                    [{"path": "a", "sha256": "x"}], "nope"):
+            self.refused("invalid-evidence", move, j, "b", evidence=bad, at=11)
+        move(j, "b", evidence=[ev(f"e/{i:02}") for i in range(16)], at=11)
+        self.refused("invalid-record", move, j, "b", at=-1)
+        self.refused("time-regression", move, j, "b", at=9)
+        self.refused("no-change", move, j, "a", at=11)
+
+    def test_gated_labels_wait_for_t005(self):
+        j = hp.PointerJournal.empty(SCOPE)
+        for label in ("candidate", "adopted"):
+            self.refused("invalid-gate", move, j, "a", label=label)
+
+    def test_journal_full(self):
+        j = hp.PointerJournal.empty(SCOPE)
+        for i in range(hp.MAX_RECORDS):
+            j = move(j, f"c{i % 2}", at=i)
+        self.refused("journal-full", move, j, "z", at=hp.MAX_RECORDS)
+
+
+class ReplayTests(Refusal):
+    def setUp(self):
+        j = hp.PointerJournal.empty(SCOPE)
+        for i, name in enumerate("abc"):
+            j = move(j, name, at=10 + i)
+        self.journal = j
+        self.records = json.loads(j.to_bytes())["records"]
+
+    def load(self, records, scope=SCOPE):
+        return hp.PointerJournal(scope, records)
+
+    def test_round_trip_is_canonical(self):
+        raw = self.journal.to_bytes()
+        self.assertEqual(hp.PointerJournal.from_bytes(raw).to_bytes(), raw)
+        self.refused("non-canonical", hp.PointerJournal.from_bytes, raw + b"\n")
+        self.refused("invalid-json", hp.PointerJournal.from_bytes, b"{")
+        self.refused("invalid-journal", hp.PointerJournal.from_bytes,
+                     canonical({"format": "other", "scope": SCOPE, "records": []}))
+        self.refused("invalid-journal", hp.PointerJournal.from_bytes,
+                     canonical({"format": hp.POINTER_FORMAT, "scope": "bad scope", "records": []}))
+
+    def test_edit_delete_reorder_refuse_broken_chain(self):  # SC-004
+        edit = [dict(r) for r in self.records]
+        edit[0]["reason"] = "rewritten"
+        self.refused("broken-chain", self.load, edit)
+        self.refused("broken-chain", self.load, self.records[1:])
+        self.refused("broken-chain", self.load, [self.records[0], self.records[2]])
+        self.refused("broken-chain", self.load, [self.records[1], self.records[0], self.records[2]])
+        relabel = [dict(r) for r in self.records]
+        relabel[2] = {**relabel[2], "fromSha256": h("a")}
+        self.refused("broken-chain", self.load, relabel)
+
+    def test_record_shape_gate_and_time(self):
+        bad = dict(self.records[0], extra=1)
+        self.refused("invalid-record", self.load, [bad])
+        for key, value in (("executionAuthorization", True), ("label", "prod"), ("toSha256", "x"),
+                           ("actor", {"kind": "agent", "id": "bot"}), ("reason", ""), ("seq", True)):
+            self.refused("invalid-record", self.load, [dict(self.records[0], **{key: value})])
+        self.refused("invalid-gate", self.load, [dict(self.records[0], gate={})])
+        self.refused("invalid-gate", self.load, [dict(self.records[0], label="adopted")])
+        late = [dict(r) for r in self.records[:2]]
+        late[0]["at"] = 50
+        late[1]["previousSha256"] = digest(late[0])
+        self.refused("time-regression", self.load, late)
+
+    def test_rollback_record_needs_a_prior_target(self):
+        r = self.records
+        back = {**r[2], "seq": 3, "previousSha256": digest(r[2]), "kind": "rollback",
+                "fromSha256": h("c"), "toSha256": h("a"), "at": 20}
+        self.assertEqual(self.load(r + [back]).labels["experimental"], h("a"))
+        self.refused("broken-chain", self.load, r + [dict(back, toSha256=h("never"))])
+        self.refused("invalid-journal", self.load, [r[0]] * (hp.MAX_RECORDS + 1))
+
+
+class SaveTests(Refusal):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "pointers.json"
+        self.one = move(hp.PointerJournal.empty(SCOPE), "a")
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_save_extends_and_refuses_lost_updates(self):
+        hp.save(self.path, self.one)
+        two = move(self.one, "b", at=11)
+        hp.save(self.path, two)
+        self.assertEqual(hp.load(self.path).to_bytes(), two.to_bytes())
+        self.refused("concurrent-update", hp.save, self.path, self.one)  # truncation
+        rival = move(self.one, "c", at=11)
+        self.refused("concurrent-update", hp.save, self.path, rival)  # race from same base
+        self.refused("concurrent-update", hp.save, self.path, hp.PointerJournal.empty("other"))
+        self.assertEqual(hp.load(self.path).to_bytes(), two.to_bytes())
+        self.assertEqual(sorted(os.listdir(self.dir.name)), ["pointers.json", "pointers.json.lock"])
+
+    def test_load_refuses_unavailable_files(self):
+        self.refused("journal-unavailable", hp.load, self.path)
+        os.mkdir(self.path)
+        self.refused("journal-unavailable", hp.load, self.path)
+        link = Path(self.dir.name) / "link.json"
+        target = Path(self.dir.name) / "real.json"
+        hp.save(target, self.one)
+        link.symlink_to(target)
+        self.refused("journal-unavailable", hp.load, link)
+        self.refused("invalid-journal", hp.save, target, object())
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_module_does_not_touch_t013_or_promote(self):  # REQ-010, REQ-012
+        source = Path(hp.__file__).read_text()
+        self.assertNotIn("harness_promotion", source)
+        self.assertNotIn("AUTOMATIC_PROMOTION = True", source)
+        callers = [p for p in Path(hp.__file__).parent.rglob("*.py")
+                   if p.name != "harness_pointers.py" and "harness_pointers" in p.read_text()]
+        self.assertEqual(callers, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

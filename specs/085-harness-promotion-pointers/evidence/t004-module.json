@@ -1,0 +1,35 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_pointers.py",
+      "sha256": "2c4efe179dfaa8721941b5f5be95aa2a1a3c127b4106307e4ff063c384596f65"
+    },
+    {
+      "path": "tests/test_harness_pointers.py",
+      "sha256": "8663091b70ca9a6a2b75fcd1976368aed79f8c04c10c2552e57351fc0b3923c7"
+    }
+  ],
+  "baseCommit": "23cba7ccfef11e6245ee2d9b3392a249d4ceed39",
+  "command": "python3 -m unittest tests.test_harness_pointers",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic fixtures only; no real label moved.",
+    "candidate and adopted moves refuse invalid-gate until T005; rollback API is T006.",
+    "Load alone cannot detect a dropped or edited tip record; save and the T009 CI check cover it.",
+    "Actor is self-asserted; protection is the owner-merged pull request (OD-2)."
+  ],
+  "outcome": "13 tests passed",
+  "procedures": {
+    "procedure_002": "unknown label, malformed hash, unregistered or forged registration refused; journal unchanged",
+    "procedure_003": "agent, automatic-policy, missing and malformed actors refused; module has no caller",
+    "procedure_004": "edit, delete, reorder, from-hash edit refuse broken-chain; truncation, race and scope change refuse concurrent-update on save"
+  },
+  "requirements": [
+    "REQ-002",
+    "REQ-003",
+    "REQ-004"
+  ],
+  "spec": "SPEC-085",
+  "task": "T004"
+}

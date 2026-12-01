@@ -1,0 +1,298 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Owner-moved harness promotion pointers (SPEC-085); offline, no authority.
+
+``PointerJournal`` is one SPEC-049 T013 scope's append-only, hash-chained journal in
+the ``braid-harness-pointers/v0.1`` format
+(``specs/085-harness-promotion-pointers/contracts/pointer-journal.md``). Three closed
+labels, ``experimental``, ``candidate`` and ``adopted``, each name one immutable
+candidate hash or nothing. Their state is derived only by replaying the journal, so a
+decoded journal is checked by the same rules that produced it; every operation returns
+a new value.
+
+Only a human actor moves a label: an agent or missing actor is refused
+``actor-not-owner`` and an automatic-policy actor ``automatic-promotion-disabled``.
+The actor is self-asserted; protection comes from the owner-merged pull request
+(SPEC-085 OD-2). A move target must be the arm-C candidate of a verified SPEC-049 T003
+registration. ``experimental`` needs no gate; ``candidate`` and ``adopted`` need the
+evidence gates of T005 and are refused ``invalid-gate`` until then.
+
+``save`` replaces the file atomically under an exclusive lock and refuses a journal
+that does not extend the stored one, so a concurrent update is never lost; the lock
+file stays beside the journal and the locking is POSIX-only. The caller supplies
+ticks; nothing here reads a clock, host, model or network. A label grants nothing:
+``executionAuthorization`` is false on every record and view, and no SPEC-049 T013
+registry is read or written by a move.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+import fcntl
+from hashlib import sha256
+import os
+from pathlib import Path
+import re
+import secrets
+import stat
+from typing import Any
+
+from .harness_evaluation import REGISTRATION_FORMAT, Registration
+from .system_one import InvalidDecision, MAX_BYTES, canonical, digest, freeze, parse_json, thaw
+
+POINTER_FORMAT = "braid-harness-pointers/v0.1"
+LABELS = ("experimental", "candidate", "adopted")
+KINDS = ("move", "rollback")
+MAX_RECORDS = 256
+MAX_EVIDENCE = 16
+MAX_REASON = 512
+MAX_PATH = 256
+MAX_TICK = 1 << 40
+_HASH = re.compile(r"[0-9a-f]{64}\Z")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_RECORD_KEYS = {"seq", "previousSha256", "kind", "label", "fromSha256", "toSha256",
+                "registrationSha256", "actor", "reason", "evidence", "gate", "at",
+                "executionAuthorization"}
+
+
+class PointerError(ValueError):
+    """Sanitized refusal carrying a fixed reason code only."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
+
+
+def _require(condition: bool, reason: str) -> None:
+    if not condition:
+        raise PointerError(reason)
+
+
+def _hash(value: Any) -> bool:
+    return type(value) is str and _HASH.fullmatch(value) is not None
+
+
+def _id(value: Any) -> bool:
+    return type(value) is str and _ID.fullmatch(value) is not None
+
+
+def _tick(value: Any) -> bool:
+    return type(value) is int and 0 <= value < MAX_TICK
+
+
+def _path(value: Any) -> bool:
+    return (type(value) is str and 0 < len(value) <= MAX_PATH and "\\" not in value
+            and not _CONTROL.search(value)
+            and all(part not in ("", ".", "..") for part in value.split("/")))
+
+
+def _check_actor(actor: Any) -> None:
+    _require(type(actor) is dict and set(actor) == {"kind", "id"}, "actor-not-owner")
+    _require(actor["kind"] != "automatic-policy", "automatic-promotion-disabled")
+    _require(actor["kind"] == "human" and _id(actor["id"]), "actor-not-owner")
+
+
+def _check_reason(reason: Any) -> None:
+    _require(type(reason) is str and 0 < len(reason) <= MAX_REASON
+             and not _CONTROL.search(reason), "invalid-reason")
+
+
+def _check_evidence(evidence: Any) -> None:
+    _require(type(evidence) is list and len(evidence) <= MAX_EVIDENCE
+             and all(type(e) is dict and set(e) == {"path", "sha256"} and _path(e["path"])
+                     and _hash(e["sha256"]) for e in evidence), "invalid-evidence")
+    paths = [e["path"] for e in evidence]
+    _require(paths == sorted(set(paths)), "invalid-evidence")
+
+
+def _plain(value: Any, reason: str) -> Any:
+    try:
+        return thaw(value)
+    except RecursionError:
+        raise PointerError(reason) from None
+
+
+def _replay(records: list) -> tuple[dict[str, str | None], dict[str, frozenset[str]]]:
+    """Derive the labels and the hashes each label held, refusing any invalid record."""
+    labels: dict[str, str | None] = dict.fromkeys(LABELS)
+    held: dict[str, set[str]] = {label: set() for label in LABELS}
+    previous, last = None, 0
+    for index, r in enumerate(records):
+        _require(type(r) is dict and set(r) == _RECORD_KEYS, "invalid-record")
+        _require(type(r["seq"]) is int and r["kind"] in KINDS and r["label"] in LABELS
+                 and (r["previousSha256"] is None or _hash(r["previousSha256"]))
+                 and (r["fromSha256"] is None or _hash(r["fromSha256"]))
+                 and _hash(r["toSha256"]) and _hash(r["registrationSha256"])
+                 and _tick(r["at"]) and r["executionAuthorization"] is False, "invalid-record")
+        try:
+            _check_actor(r["actor"])
+            _check_reason(r["reason"])
+            _check_evidence(r["evidence"])
+        except PointerError:
+            raise PointerError("invalid-record") from None
+        # T005 defines the candidate and adopted gate bindings; until then only gate-free
+        # records (experimental moves and rollbacks) are valid.
+        _require(r["gate"] is None and (r["kind"] == "rollback" or r["label"] == "experimental"),
+                 "invalid-gate")
+        _require(r["seq"] == index and r["previousSha256"] == previous, "broken-chain")
+        label, target = r["label"], r["toSha256"]
+        _require(r["fromSha256"] == labels[label] and target != labels[label], "broken-chain")
+        _require(r["kind"] == "move" or target in held[label], "broken-chain")
+        _require(r["at"] >= last, "time-regression")
+        labels[label], last, previous = target, r["at"], digest(r)
+        held[label].add(target)
+    return labels, {label: frozenset(hashes) for label, hashes in held.items()}
+
+
+class PointerJournal:
+    """Immutable pointer journal of one T013 scope; every operation returns a new one."""
+
+    def __init__(self, scope: str, records: Any):
+        _require(_id(scope), "invalid-journal")
+        records = _plain(records, "invalid-journal")
+        _require(type(records) is list and len(records) <= MAX_RECORDS, "invalid-journal")
+        self._labels, self._held = _replay(records)
+        self._scope, self._records = scope, freeze(records)
+
+    @classmethod
+    def empty(cls, scope: str) -> "PointerJournal":
+        return cls(scope, [])
+
+    @property
+    def scope(self) -> str:
+        return self._scope
+
+    @property
+    def records(self) -> tuple[Mapping[str, Any], ...]:
+        return self._records
+
+    @property
+    def labels(self) -> dict[str, str | None]:
+        return dict(self._labels)
+
+    @property
+    def tip(self) -> str | None:
+        return digest(self._records[-1]) if self._records else None
+
+    @property
+    def executionAuthorization(self) -> bool:
+        return False
+
+    def held(self, label: str) -> frozenset[str]:
+        """Every hash ``label`` has named, the current one included."""
+        _require(label in LABELS, "unknown-label")
+        return self._held[label]
+
+    def _append(self, kind: str, label: str, target: Any, *, registration: Any, actor: Any,
+                reason: Any, evidence: Any, at: Any) -> "PointerJournal":
+        _require(label in LABELS, "unknown-label")
+        _require(_hash(target), "invalid-hash")
+        _require(type(registration) is Registration
+                 and canonical(registration.data) == registration.canonical_bytes, "unregistered-candidate")
+        data = registration.to_dict()
+        _require(data.get("format") == REGISTRATION_FORMAT
+                 and data["arms"]["C"]["candidateSha256"] == target, "unregistered-candidate")
+        _check_actor(actor)
+        _check_reason(reason)
+        evidence = _plain(evidence, "invalid-evidence")
+        _check_evidence(evidence)
+        _require(_tick(at), "invalid-record")
+        _require(target != self._labels[label], "no-change")
+        _require(kind == "move" or target in self._held[label], "not-a-prior-target")
+        _require(not self._records or at >= self._records[-1]["at"], "time-regression")
+        _require(len(self._records) < MAX_RECORDS, "journal-full")
+        record = {"seq": len(self._records), "previousSha256": self.tip, "kind": kind,
+                  "label": label, "fromSha256": self._labels[label], "toSha256": target,
+                  "registrationSha256": registration.sha256, "actor": thaw(actor),
+                  "reason": reason, "evidence": evidence, "gate": None, "at": at,
+                  "executionAuthorization": False}
+        return PointerJournal(self._scope, thaw(self._records) + [record])
+
+    def move(self, label: str, target: str, *, registration: Registration, actor: Any,
+             reason: str, evidence: Any = (), at: int) -> "PointerJournal":
+        """Point ``label`` at ``target`` for a human owner; gated labels wait for T005."""
+        _require(label in LABELS, "unknown-label")
+        _require(label == "experimental", "invalid-gate")
+        return self._append("move", label, target, registration=registration, actor=actor,
+                            reason=reason, evidence=list(evidence), at=at)
+
+    # --- codec -----------------------------------------------------------------------
+
+    def to_bytes(self) -> bytes:
+        return canonical({"format": POINTER_FORMAT, "scope": self._scope, "records": self._records})
+
+    @property
+    def sha256(self) -> str:
+        return sha256(self.to_bytes()).hexdigest()
+
+    @classmethod
+    def from_bytes(cls, raw: bytes) -> "PointerJournal":
+        """Accept only the exact canonical bytes ``to_bytes`` would produce."""
+        try:
+            value = parse_json(raw)
+        except InvalidDecision:
+            raise PointerError("invalid-json") from None
+        _require(type(value) is dict and set(value) == {"format", "scope", "records"}
+                 and value["format"] == POINTER_FORMAT, "invalid-journal")
+        journal = cls(value["scope"], value["records"])
+        _require(journal.to_bytes() == raw, "non-canonical")
+        return journal
+
+
+# --- persistence --------------------------------------------------------------------
+
+
+def load(path: Path) -> PointerJournal:
+    """Read a regular, non-linked journal file; a FIFO or directory is refused, not opened."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        raise PointerError("journal-unavailable") from None
+    try:
+        with os.fdopen(fd, "rb") as handle:
+            _require(stat.S_ISREG(os.fstat(handle.fileno()).st_mode), "journal-unavailable")
+            raw = handle.read(MAX_BYTES + 1)
+    except OSError:
+        raise PointerError("journal-unavailable") from None
+    return PointerJournal.from_bytes(raw)
+
+
+def save(path: Path, journal: PointerJournal) -> None:
+    """Atomically replace ``path`` unless the stored records are not a prefix of the new ones."""
+    _require(type(journal) is PointerJournal, "invalid-journal")
+    path = Path(path)
+    try:
+        lock = os.open(path.with_name(path.name + ".lock"),
+                       os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError:
+        raise PointerError("journal-unavailable") from None
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.lexists(path):
+            stored = load(path)
+            _require(stored.scope == journal.scope
+                     and journal.records[:len(stored.records)] == stored.records,
+                     "concurrent-update")
+        temp = path.with_name(f".{path.name}.tmp-{secrets.token_hex(8)}")
+        try:
+            fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        except OSError:
+            raise PointerError("journal-unavailable") from None
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(journal.to_bytes())
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp, path)
+            directory = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        except OSError:
+            temp.unlink(missing_ok=True)
+            raise PointerError("journal-unavailable") from None
+        except BaseException:
+            temp.unlink(missing_ok=True)
+            raise
+    finally:
+        os.close(lock)
