@@ -146,6 +146,8 @@ EXCEPTIONS = {
     "scripts/spec069_host_probe.py": _SPEC069,
     "scripts/run_m45_skills_acceptance.py": "Closed M4.5 acceptance checklist producer bound to recorded receipts.",
     "scripts/spec066_t030_receipt.py": "Receipt field names (claudeCode, codex, opencode), not a host collection.",
+    # Owner decision of 2026-12-01 (extends OD-5 of 2026-11-27): measurement driver; migrates to the registry later.
+    "scripts/spec080_heldout_runs.py": "SPEC-080 held-out measurement driver, like the SPEC-069 drivers; migrates to the registry later.",
     "scripts/spec_kit.py": _SPEC_KIT,
     "scripts/test_spec_kit_integration.py": _SPEC_KIT,
     "scripts/validate_spec_kit.py": _SPEC_KIT,
