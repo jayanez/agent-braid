@@ -18,7 +18,7 @@ import unittest
 from unittest import mock
 
 from agent_braid import (harness_components, harness_hooks, harness_hosts, host_registry, lightning_config,
-                         lightning_hosts, lightning_runner, lightning_schema, tooling_evaluation, tooling_host_events,
+                         lightning_export, lightning_hosts, lightning_runner, lightning_schema, tooling_evaluation, tooling_host_events,
                          tooling_hosts, tooling_human_audit, tooling_incremental_usage, tooling_install,
                          tooling_interface_observer, tooling_subscription, tooling_subscription_estimate, view_cli,
                          view_loom)
@@ -66,14 +66,14 @@ def inline_table_problems(sources=None):
     A dictionary is host-keyed when two or more of its keys are host spellings (the scan's definition); a
     key that is not a host spelling (``extra``) is a difference too. ``sources`` maps a path to its text.
     """
-    problems = []
+    problems, sources = [], sources or {}
     for path, (capability, count) in INLINE_TABLES.items():
-        source = (sources or {}).get(path) or (ROOT / path).read_text(encoding="utf-8")
+        source = sources.get(path) or (ROOT / path).read_text(encoding="utf-8")
+        expected = set(host_registry.stored(capability))
         tables = [item for item in host_scan.scan_source(source, path)[0] if item.kind == "dict"]
         if len(tables) != count:
             problems.append(f"{path}: {len(tables)} tables")
-        problems += [f"{path}:{item.line}" for item in tables
-                     if item.extra or set(item.values) != set(host_registry.stored(capability))]
+        problems += [f"{path}:{item.line}" for item in tables if item.extra or set(item.values) != expected]
     return problems
 
 
@@ -159,16 +159,61 @@ class T005SitesTest(unittest.TestCase):
         self.assertEqual({host: host_registry.spelling(host, "host-events") for host in tooling_hosts._SUPPORTED_HOSTS},
                          {"codex": "codex", "claude-code": "claude"})
 
+    def test_adapter_passes_the_host_events_spelling_to_the_parser(self):
+        # Plan row 7, behaviourally: a completed run hands parse_host_events the host-events spelling of its
+        # tooling host (claude-code -> claude, codex -> codex), as the old conditional did.
+        import dataclasses as dc
+        import sys
+        import tempfile
+        import types
+        from tests import test_tooling_hosts as fixtures
+
+        raw = b'{"type":"turn.completed","usage":{}}\n'
+        outcome = types.SimpleNamespace(status="completed", launched=True, returncode=0, group_cleanup="clean")
+        fake_supervisor = types.SimpleNamespace(ProcessRequest=lambda **kwargs: kwargs,
+                                                FilePin=tooling_hosts.FilePin)
+        for host, expected in (("codex", "codex"), ("claude-code", "claude")):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as directory:
+                admission, config = fixtures._inputs(Path(directory))
+                plan = dc.replace(tooling_hosts.prepare_host_launch(admission, config), host=host)
+                adapter = tooling_hosts.HostSessionAdapter(
+                    plan, verifier=fixtures.AllowVerifier(), observer=lambda *_: None, caps=object(),
+                    supervisor=lambda *_: outcome, outcome_reader=lambda _outcome: raw)
+                with mock.patch.dict(sys.modules, {"agent_braid.tooling_supervisor": fake_supervisor}), \
+                        mock.patch.object(tooling_host_events, "parse_host_events",
+                                          side_effect=tooling_host_events.HostEventError("stop")) as parse:
+                    with self.assertRaises(tooling_host_events.HostEventError):
+                        adapter.execute(admission)
+                self.assertEqual(parse.call_args.args[0], expected)
+
     def test_membership_sites_refuse_hosts_outside_their_capability(self):
         # Procedure_006: a query for a capability a host does not have returns no such host.
         for host in ("claude-code", "opencode", "bogus"):
             with self.subTest(host=host):
-                with self.assertRaises(tooling_host_events.HostEventError):
+                with self.assertRaisesRegex(tooling_host_events.HostEventError, "^unsupported host$"):
                     tooling_host_events.parse_host_events(host, b"", version="1.0.0")
-                with self.assertRaises(tooling_incremental_usage.IncrementalUsageError):
+                with self.assertRaisesRegex(tooling_incremental_usage.IncrementalUsageError, "^unsupported host$"):
                     tooling_incremental_usage.IncrementalUsageObserver(host)
         self.assertNotIn("codex", lightning_config.HOSTS)
         self.assertNotIn("opencode", tooling_evaluation.HOSTS)
+
+    def test_terms_decision_refuses_a_host_without_lightning_run(self):
+        # Plan row 18: a terms decision for a registry host outside lightning-run (codex) is refused; opencode
+        # is accepted. The record is read through a stub, so no file or plugin home is used.
+        record = {"schema": lightning_export.TERMS_SCHEMA, "provider": "SYNTHETIC test provider (not real)",
+                  "models": ["synthetic-model-1"], "terms": {"version": "synthetic-terms-0"},
+                  "reviewedOn": "2027-01-01", "validUntil": "2027-06-30", "outcome": "permits-training"}
+
+        def load(host):
+            raw = json.dumps({**record, "host": host}).encode()
+            with mock.patch.object(lightning_export, "_read_private_record", return_value=raw), \
+                    mock.patch.object(lightning_export.config, "directory", return_value=ROOT):
+                return lightning_export.load_terms_decision(None, "terms/synthetic.json", today="2027-01-15")
+
+        self.assertEqual(load("opencode")["host"], "opencode")
+        with self.assertRaises(lightning_export.ExportError) as caught:
+            load("codex")
+        self.assertEqual(caught.exception.code, "terms-gate-missing")
 
 
 class FeatureTablesTest(unittest.TestCase):
@@ -180,15 +225,16 @@ class FeatureTablesTest(unittest.TestCase):
 
     def test_an_inline_key_without_the_capability_is_reported(self):
         # Mutation control (procedure_009): an inline table that gains or loses a host is reported.
-        identity, runner = "agent_braid/tooling_model_identity.py", "agent_braid/lightning_runner.py"
-        source = (ROOT / identity).read_text(encoding="utf-8")
-        grown = source.replace('{"codex": "openai", "claude-code": "anthropic"}',
-                               '{"codex": "openai", "claude-code": "anthropic", "pi": "x"}')
-        source = (ROOT / runner).read_text(encoding="utf-8")
-        shrunk = source.replace("shutil.which({'claude-code': 'claude', 'opencode': 'opencode'}[host])",
-                                "shutil.which({'claude-code': 'claude', 'codex': 'codex'}[host])")
-        self.assertEqual(inline_table_problems({identity: grown}), [f"{identity}:93"])
-        self.assertEqual(len(inline_table_problems({runner: shrunk})), 1)
+        for path, old, new in (
+                ("agent_braid/tooling_model_identity.py", '{"codex": "openai", "claude-code": "anthropic"}',
+                 '{"codex": "openai", "claude-code": "anthropic", "pi": "x"}'),
+                ("agent_braid/lightning_runner.py",
+                 "shutil.which({'claude-code': 'claude', 'opencode': 'opencode'}[host])",
+                 "shutil.which({'claude-code': 'claude', 'codex': 'codex'}[host])")):
+            with self.subTest(path=path):
+                source = (ROOT / path).read_text(encoding="utf-8")
+                line = source[:source.index(old)].count("\n") + 1
+                self.assertEqual(inline_table_problems({path: source.replace(old, new)}), [f"{path}:{line}"])
         patched = {**host_registry.CAPABILITIES, "lightning-run": ("claude-code",)}
         with mock.patch.object(host_registry, "CAPABILITIES", patched):
             self.assertEqual(len(inline_table_problems()), 3)
