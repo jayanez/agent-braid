@@ -14,7 +14,7 @@
     "procedure_013",
     "procedure_015"
   ],
-  "candidateCommit": "c1e546554bd8ac16f248188b2142bf4fe3e1886f",
+  "candidateCommit": "fc1abfab54d9f33b0b7203b8ac1f186cb2559e08",
   "python": "3.12.13",
   "files": {
     "agent_braid/plugin_cli.py": "def3f5608bed0f70b99f9eb33af65bfbdce42336ce58be941e25c386f4f2e28e",
@@ -23,9 +23,9 @@
     "agent_braid/harness_components.py": "2d0aaf188753c10512c883c020080cad78a11cd0b7bb34967497b879928f6808",
     "agent_braid/view_cli.py": "1552dc4a2a75285bc6c856e3b836f913831a1558058ec431a0e0cdfa2ba66a89",
     "scripts/reproduce_native_plugin.py": "7788b0ba0afed838b7aa96275511c4b4049e7b07f15f5bf1b60318490009b4fc",
-    "scripts/host_scan.py": "e657b90ebf3b36e1f1679fe029bcd7c4af998c0a914637485f581da237914561",
+    "scripts/host_scan.py": "5a3f4851547e7ccbaf59cbc00b6417dc98bf84fcf2116982a632c129dbc167b2",
     "tests/test_host_registry_sites.py": "bf100fd3e9a1e85fa5cff287cf1393a637587915df788ccebca679aa7fe730b3",
-    "tests/test_host_scan.py": "fbbf1eeb4b70897cecd2fc1b4c8c41a9620011edc40b059c293985988c0916d8"
+    "tests/test_host_scan.py": "273edf5215a4710817028cec335c7c9d34ac660a7bea7801288245ea7b0d5b12"
   },
   "sites": {
     "replaced": {
@@ -77,9 +77,11 @@
   "fixtureComparison": {
     "command": "python scripts/host_scan.py baseline --root <checkout of candidateCommit> --compare evidence/t002-baseline.json --replaced 2 3 4:list 6 22 25",
     "before": "85d17bc5c703cdcb63d8c34836fc014e0d012a53",
-    "after": "c1e546554bd8ac16f248188b2142bf4fe3e1886f",
-    "identical": true,
-    "differences": [],
+    "after": "fc1abfab54d9f33b0b7203b8ac1f186cb2559e08",
+    "identical": false,
+    "differences": [
+      "exceptions"
+    ],
     "argparseExempt": [],
     "aliasAccepted": [
       "fixture tooling-configure-claude-code: same output as tooling-configure-claude",
@@ -87,7 +89,10 @@
     ],
     "aliasIndistinct": [
       "fixture plugin-legacy-claude-code: same output as plugin-legacy-claude (also plugin-legacy-codex, plugin-legacy-opencode)"
-    ]
+    ],
+    "explainedDifferences": {
+      "exceptions": "scripts/spec080_heldout_runs.py added to the scan exceptions by the owner on 2026-12-01 (#1863, extends OD-5); no site, capability, spelling, hosts.json or fixture differs."
+    }
   },
   "limits": [
     "Structural and differential checks at one commit; no host was run.",
