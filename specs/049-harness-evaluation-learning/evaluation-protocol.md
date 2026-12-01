@@ -9,6 +9,8 @@ cohort separately. The D2 numeric caps were set by a second founder decision on
 Useful-improvement thresholds stay open until a measured baseline exists. No
 calibration/training is required.
 
+2026-11-30: the distinction between capability and regression evaluations and the regression decision rule are specified in SPEC-083; no frozen value of this protocol changes.
+
 ## Questions and comparators
 
 Co-primary questions: does the method improve correct long-task completion and

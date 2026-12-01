@@ -1,0 +1,13 @@
+{
+  "task": "SPEC-083/T008",
+  "spec": "083-capability-regression-evals",
+  "authority": "Founder decision 10 in docs/development/FOUNDER_DECISIONS_20261130.md (2026-11-30) approving the exact line",
+  "method": "One dated line added after the status paragraph, outside the frozen section; frozen section = bytes from the heading '## Frozen protocol (T002)' to end of file",
+  "file": "specs/049-harness-evaluation-learning/evaluation-protocol.md",
+  "addedLine": "2026-11-30: the distinction between capability and regression evaluations and the regression decision rule are specified in SPEC-083; no frozen value of this protocol changes.",
+  "frozenSectionSha256": {"before": "469880b8c5581c015079371d299aa5a8c684f4759adc41bd40fdeab279589593", "after": "469880b8c5581c015079371d299aa5a8c684f4759adc41bd40fdeab279589593"},
+  "wholeFileSha256": {"before": "379d2b86dcd78a0c346c2e29bba579d62b8426a293d3f3d2b2a653360605f0dc", "expectedAfter": "043cfe29db8e2567838be82445463acc1cc188fcc27a2679462db302f49487de"},
+  "outcome": "Frozen-section hash unchanged; the added line (and its blank separator) is the only difference to the file",
+  "executionAuthorization": false,
+  "limits": "Hashes cover UTF-8 bytes of the file in this commit; no SPEC-049 value or freeze record is changed."
+}
