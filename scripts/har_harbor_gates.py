@@ -128,6 +128,10 @@ def _out_of_scope(adapter) -> bool:
     return isinstance(adapter, dict) and adapter.get("scope") == OUT_OF_SCOPE
 
 
+def _named(adapter) -> bool:
+    return isinstance(adapter, dict) and isinstance(adapter.get("name"), str) and bool(adapter["name"])
+
+
 def in_scope_adapters(pins) -> list:
     return [a for a in pins.get("adapters") or [] if not _out_of_scope(a)]
 
@@ -152,9 +156,14 @@ def pin_problems(pins) -> List[str]:
     adapters = in_scope_adapters(pins)
     if not adapters:
         problems.append("no adapter is pinned")
+    every = pins.get("adapters") or []
+    problems.extend(f"adapter entry {a!r} has no name" for a in every if isinstance(a, dict) and not _named(a))
+    names = [a["name"] for a in every if _named(a)]
+    problems.extend(f"adapter {n} is listed twice" for n in sorted(set(n for n in names if names.count(n) > 1)))
     for adapter in out_of_scope_adapters(pins):
-        if not isinstance(adapter.get("reason"), str) or not adapter["reason"]:
-            problems.append(f"out-of-scope adapter {adapter.get('name') or '?'} has no reason")
+        reason = adapter.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            problems.append(f"out-of-scope adapter {adapter.get('name')!r} has no reason")
     for adapter in adapters:
         if not isinstance(adapter, dict):
             problems.append(f"adapter entry {adapter!r} is not an object")
@@ -176,7 +185,8 @@ def pin_problems(pins) -> List[str]:
 def probe_config(pins) -> dict:
     """The Harbor-shaped job config T003 validates: every in-scope pinned agent and image."""
     return {
-        "agents": [{"name": a["name"], "kwargs": {"version": a["version"]}} for a in in_scope_adapters(pins)],
+        "agents": [{"name": a["name"], "kwargs": {"version": a.get("version")}}
+                   for a in in_scope_adapters(pins) if _named(a)],
         "images": list(pins["images"]),
     }
 
@@ -196,8 +206,8 @@ def _image_refs(node):
 def config_problems(config, pins) -> List[str]:
     if not isinstance(config, dict):
         return ["job config is not a JSON object"]
-    pinned = {a["name"]: a["version"] for a in in_scope_adapters(pins)}
-    excluded = {a["name"]: a["reason"] for a in out_of_scope_adapters(pins)}
+    pinned = {a["name"]: a.get("version") for a in in_scope_adapters(pins) if _named(a)}
+    excluded = {a["name"]: a.get("reason") for a in out_of_scope_adapters(pins) if _named(a)}
     problems = []
     agents = config.get("agents")
     if not isinstance(agents, list) or not agents:

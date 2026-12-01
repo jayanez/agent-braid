@@ -136,6 +136,29 @@ class PinTests(unittest.TestCase):
         pins["adapters"][1]["scope"] = "later"
         self.assertTrue(any("scope" in p for p in gates.pin_problems(pins)))
 
+    def test_malformed_adapter_names_or_reasons_refuse_without_crashing(self):
+        cases = [
+            {"scope": gates.OUT_OF_SCOPE, "reason": "x"},
+            {"name": ["a"], "scope": gates.OUT_OF_SCOPE, "reason": "x"},
+            {"name": "claude-code", "scope": gates.OUT_OF_SCOPE, "reason": "x"},
+            {"name": "codex", "scope": gates.OUT_OF_SCOPE, "reason": "x"},
+            {"name": "aider", "scope": gates.OUT_OF_SCOPE, "reason": "  "},
+            {"name": "aider", "scope": "Out-of-scope", "reason": "x"},
+            {"version": "1.2.3", "artifactDigest": "sha256:" + "b" * 64},
+        ]
+        for entry in cases:
+            pins = complete_pins()
+            pins["adapters"].append(entry)
+            self.assertTrue(gates.pin_problems(pins), entry)
+            gates.config_problems(gates.probe_config(pins), pins)  # must not raise
+            gates.planned_record(pins, "c" * 40)
+
+    def test_config_naming_only_an_out_of_scope_agent_refuses(self):
+        pins = complete_pins()
+        problems = gates.config_problems({"agents": [{"name": "codex", "kwargs": {"version": "1"}}]}, pins)
+        self.assertTrue(any("absent" in p for p in problems))
+        self.assertTrue(any("out of scope" in p for p in problems))
+
     def test_every_adapter_out_of_scope_refuses(self):
         pins = complete_pins()
         for adapter in pins["adapters"]:
