@@ -132,11 +132,14 @@ classes only, no score and no verdict.
   and no span has a score or verdict attribute.
 
 **REQ-009 Noninterference.** A fault while writing spans never changes harness
-records, output or exit codes. Overhead is measured and losses are counted.
+records, output or exit codes. Overhead is measured and losses are counted. Overhead limits:
+`agent-braid trace derive` takes at most 1 ms per record, and span files add at most 5 ms
+to any other harness command, both as median in-process wall time over the T011 procedure
+(owner decision 2026-12-01, see `evidence/owner-decisions-20261201-req009.md`).
 
 - **SC-010:** Given injected write faults (full disk, unsafe store, oversize), when
   harness commands run, then their outputs and exit codes equal the emission-off run,
-  and each loss is counted.
+  each loss is counted, and the measured overhead stays within the REQ-009 limits.
 
 **REQ-010 Audit coverage.** `telemetry-audit` and `telemetry audit-logs` report the
 span mode, span files per UTC day, dropped-attribute counts and export state, and list
@@ -159,7 +162,7 @@ fails, the spec closes with a recorded "not adopted" outcome. That is a valid re
 **REQ-012 No host exporter or host ingest.** This specification MUST NOT configure
 host exporters (Claude Code, Codex) or ingest host OTLP. SPEC-061 owns viewer ingest.
 
-- **SC-013:** Given the harness trace commands and the converter, when a code search and the trace-command tests run, then no
+- **SC-013:** Given the top-level `agent-braid trace` commands and the converter, when a code search and the trace-command tests run, then no
   path writes a host exporter setting and no path ingests host OTLP.
 
 **REQ-013 No execution authority.** Every span MUST carry
@@ -205,8 +208,9 @@ Operational and quality constraints, each with its source:
   retry carries the same span ids and no batch is resent after a success response; a
   receiver may deduplicate by id (REQ-006).
 - Noninterference: a span-write fault never changes harness records, output or exit
-  codes; overhead is measured and losses are counted (REQ-009). The overhead limit is
-  an open question.
+  codes; overhead is measured and losses are counted (REQ-009); `agent-braid trace derive`
+  stays within 1 ms per record and span files add at most 5 ms to any other harness
+  command (owner decision 2026-12-01).
 - Read-only audit: no write and no socket (REQ-010).
 
 ## Security and privacy
@@ -328,12 +332,12 @@ T015 adoption or "not adopted" record is written. Passing checks are not approva
 - OD-8 Release: which alpha carries emission and which carries export. Owner: the
   founder, who decided on 2026-11-24 to name them when the code and its tests are
   ready (T015).
-- REQ-009 overhead: whether an overhead limit applies and its value; the requirement
-  only says overhead is measured. Owner: the founder, who decided on 2026-11-30 the
-  order (decision 11 of
-  [FOUNDER_DECISIONS_20261130.md](../../docs/development/FOUNDER_DECISIONS_20261130.md)):
-  T011 measures first, then the owner decides whether a limit applies and its value,
-  before the T015 adoption decision. No limit is set until then.
+
+Resolved: REQ-009 overhead (decided 2026-12-01, after the T011 measurement, in the order
+of decision 11 of
+[FOUNDER_DECISIONS_20261130.md](../../docs/development/FOUNDER_DECISIONS_20261130.md)):
+1 ms per record for `agent-braid trace derive`, at most 5 ms added to any other harness
+command ([record](evidence/owner-decisions-20261201-req009.md)).
 
 ## Dependencies
 
