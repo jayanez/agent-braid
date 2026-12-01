@@ -1,0 +1,35 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_otel_store.py",
+      "sha256": "00d3920426da35244a66cd26044d311ca06998aedb809286b565aae4a6a6e4dc"
+    },
+    {
+      "path": "agent_braid/cli.py",
+      "sha256": "e9836b7aa6f8d75c220e03e5ec53f7980587752f0518a9220847c084c453b0bc"
+    },
+    {
+      "path": "tests/test_harness_otel_store.py",
+      "sha256": "2ff24e2afcfe07c354d7e44187f19e487998b0a4dea02243631a9b5d787c6591"
+    }
+  ],
+  "baseCommit": "f2a723d96333c89517f416310920463cab1a1651",
+  "command": "python -m unittest tests.test_harness_otel_store tests.test_harness_cli tests.test_harness_cli_telemetry tests.test_harness_otel",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic journal and trial fixtures in a temporary private HOME; no real harness run.",
+    "Bounds are the SPEC-047 ones (1 MiB per file, 10 MiB per store, 2048 files) under OD-1; the mapping contract states no separate store bound.",
+    "Thirty UTC dates are applied on write and purge only; status reports expired files without deleting them.",
+    "Purge removes local span files only; exported copies cannot be recalled.",
+    "Commands are top-level `agent-braid trace` per the owner answer of 2026-12-01; mapping contract section 8 still names the `harness trace` group (wording only)."
+  ],
+  "outcome": "91 tests passed (22 new in tests/test_harness_otel_store.py)",
+  "procedures": {
+    "procedure_006": "default, OTEL_* variables, and harness capabilities/evidence/inspect with --telemetry local leave the span store absent; only `trace derive` writes, into a 0700 directory with 0600 files beside the SPEC-047 store; no skill text names `trace derive`; mutation controls: patching out the path guard lets an unsafe store be written, patching out the retention check keeps an expired file",
+    "procedure_008 (route part)": "`trace derive` creates no SPEC-047 store and no harness-trace cell; control: a harness command with --telemetry local does create it",
+    "procedure_010 (partial, T011 completes)": "unsafe, unavailable (mkdir refused), busy (lock held) and disk-full stores refuse with the lost span count; a stored file whose directory fsync failed is reported created with durable false, not lost; no temporary file is left",
+    "procedure_013 (input part)": "a host OTLP document given as a trial or observation is refused with invalid-input and no store write"
+  },
+  "task": "T007"
+}

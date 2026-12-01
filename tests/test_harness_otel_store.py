@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""SPEC-086 T007: private span store, derivation consent, retention and purge (procedure_006).
+
+Each guard has a mutation control: the guard is patched out and the same test input must then
+give a different, unsafe result, so a test that cannot fail is caught.
+"""
+from __future__ import annotations
+
+from contextlib import redirect_stdout
+from datetime import timedelta
+from hashlib import sha256
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from agent_braid import harness_journal as journal
+from agent_braid import harness_otel as otel
+from agent_braid import harness_otel_store as store
+from agent_braid import tooling_telemetry as telemetry
+from agent_braid.cli import main
+from agent_braid.system_one import canonical
+from tests.test_harness_journal import NOW, fixture_bytes, reservation_for
+from tests.test_harness_lab import manifest_for
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_harness_task_schemas as S  # noqa: E402  (fixtures only)
+from agent_braid.harness_trials import PINNED_RULE_SHA256  # noqa: E402
+
+OTEL_ENV = {"OTEL_TRACES_EXPORTER": "otlp", "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318",
+            "OTEL_SDK_DISABLED": "false"}
+
+
+def snapshot(root: Path) -> dict:
+    if not root.exists():
+        return {}
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name).resolve()
+        os.chmod(self.base, 0o700)
+        self.home = self.base / "home"
+        self.home.mkdir(mode=0o700)
+        patcher = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.spans = self.home / ".local" / "share" / "agent-braid" / "otel-spans"
+        self.metrics = self.home / ".local" / "share" / "agent-braid" / "telemetry"
+        self.journal = self.base / "journal"
+        self.journal.mkdir(mode=0o700)
+        manifest = manifest_for(fixture_bytes(str(self.base / "e"), str(self.base / "p")))
+        journal.begin_attempt(self.journal, manifest, attempt_id="attempt-1",
+                              reservation=reservation_for(manifest), now=NOW)
+        journal.reconcile_attempt(self.journal, manifest, attempt_id="attempt-1", now=NOW + 5)
+        self.trial = self.base / "trial.json"
+        self.trial.write_bytes(canonical(S.trial(classificationRuleSha256=PINNED_RULE_SHA256)))
+
+    def cli(self, *argv) -> tuple[int, dict]:
+        """``trace ...`` runs the top-level group; anything else is a ``harness`` command."""
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(list(argv) if argv[0] == "trace" else ["harness", *argv])
+        return code, json.loads(out.getvalue())
+
+    def derive(self, *extra) -> tuple[int, dict]:
+        return self.cli("trace", "derive", "--journal", str(self.journal), "--trial", str(self.trial), *extra)
+
+    def files(self) -> list[Path]:
+        return sorted(p for p in self.spans.iterdir() if p.name.endswith(".otlp.json"))
+
+
+class ConsentTests(Base):
+    def test_only_the_derivation_command_writes_spans(self):
+        """procedure_006: default, OTEL_* and every other harness command with --telemetry local."""
+        with mock.patch.dict(os.environ, OTEL_ENV):
+            for argv in (("capabilities",), ("--telemetry", "local", "capabilities"),
+                         ("--telemetry", "local", "evidence", str(self.base)),
+                         ("--telemetry", "local", "inspect", str(self.trial)),
+                         ("trace", "status"), ("trace", "purge")):
+                with self.subTest(argv=argv):
+                    self.cli(*argv)
+                    self.assertFalse(self.spans.exists())
+            code, out = self.derive()
+        self.assertEqual(code, 0, out)
+        self.assertIs(out["executionAuthorization"], False)
+        self.assertEqual(out["conversion"]["spans"]["invoke_agent"], 2)
+        [path] = self.files()
+        otel.check_file(path.read_bytes())
+        self.assertEqual(os.stat(self.spans).st_mode & 0o777, 0o700)
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        self.assertNotIn(b"OTEL", path.read_bytes())
+        self.assertNotIn(b"127.0.0.1", path.read_bytes())
+
+    def test_store_sits_beside_the_spec047_store_and_records_no_trace_cell(self):
+        """procedure_008 (route part): the top-level `trace` group has no SPEC-047 wrapper."""
+        self.assertEqual(store.default_directory().parent, telemetry.default_directory().parent)
+        self.assertNotEqual(store.default_directory(), telemetry.default_directory())
+        code, _ = self.cli("trace", "derive", "--journal", str(self.journal))
+        self.assertEqual(code, 0)
+        self.assertFalse(self.metrics.exists())  # no harness-trace cell, store never opened
+        self.cli("--telemetry", "local", "capabilities")
+        self.assertTrue(self.metrics.exists())  # control: the wrapper does record other commands
+        report = telemetry.Store().report()
+        self.assertNotIn("harness-trace", json.dumps(report))
+
+    def test_skills_cannot_enable_derivation(self):
+        root = Path(__file__).resolve().parent.parent / "integrations"
+        for path in root.rglob("SKILL.md"):
+            self.assertNotIn("trace derive", path.read_text(), path)
+
+    def test_derivation_never_changes_its_sources(self):
+        before = snapshot(self.journal) | {"trial": self.trial.read_bytes()}
+        self.assertEqual(self.derive()[0], 0)
+        self.assertEqual(snapshot(self.journal) | {"trial": self.trial.read_bytes()}, before)
+
+    def test_host_otlp_and_unknown_records_are_refused_without_a_store_write(self):
+        """procedure_013 (input part): a host OTLP document is not a harness record."""
+        host = self.base / "host.json"
+        host.write_bytes(canonical({"resourceSpans": [{"resource": {"attributes": []}}]}))
+        for flag in ("--trial", "--observation"):
+            with self.subTest(flag=flag):
+                code, out = self.cli("trace", "derive", "--journal", str(self.journal), flag, str(host))
+                self.assertEqual((code, out["reason"]), (2, "invalid-input"))
+                self.assertFalse(self.spans.exists())
+        code, out = self.cli("trace", "derive")
+        self.assertEqual((code, out["reason"]), (2, "no-input"))
+
+
+class StoreGuardTests(Base):
+    def test_identical_derivation_is_stored_once(self):
+        self.derive()
+        code, out = self.derive()
+        self.assertEqual(code, 0)
+        self.assertFalse(out["stored"]["created"])
+        self.assertEqual(len(self.files()), 1)
+
+    def test_unsafe_store_refuses_and_counts_the_loss(self):
+        """REQ-009: a store failure is a counted loss, never silent; mutation: guard removed."""
+        self.spans.parent.mkdir(parents=True, mode=0o700)
+        self.spans.mkdir(mode=0o755)
+        code, out = self.derive()
+        self.assertEqual((code, out["reason"]), (2, "store-unsafe"))
+        self.assertEqual(out["loss"], {"spans": 2, "files": 1})
+        self.assertIs(out["executionAuthorization"], False)
+        with mock.patch.object(store, "_safe", lambda path, directory=False: Path(path)):
+            self.assertEqual(self.derive()[0], 0)  # control: without the guard it writes
+
+    def test_repository_ancestor_and_symlinks_are_refused(self):
+        repo = self.base / "repo"
+        (repo / ".git").mkdir(parents=True)
+        os.symlink(self.base / "elsewhere", self.base / "link")
+        for directory in (repo / "spans", self.base / "link" / "spans"):
+            with self.subTest(directory=directory):
+                with self.assertRaises(store.StoreError) as caught:
+                    store.SpanStore(directory).write(self.valid())
+                self.assertEqual(caught.exception.reason, "store-unsafe")
+
+    def valid(self, marker: str = "x") -> bytes:
+        """A pinned, empty span file; distinct markers give distinct bytes."""
+        return otel.serialize([], service_version="0.1.0+" + sha256(marker.encode()).hexdigest()[:8])
+
+    def test_unknown_or_unpinned_files_are_refused(self):
+        target = store.SpanStore(self.spans)
+        with self.assertRaises(store.StoreError) as caught:
+            target.write(b'{"resourceSpans":[]}\n')
+        self.assertEqual(caught.exception.reason, "invalid-span-file")
+        target.write(self.valid())
+        (self.spans / "notes.txt").write_text("x")
+        os.chmod(self.spans / "notes.txt", 0o600)
+        for call in (lambda: target.write(self.valid("y")), target.summary):
+            with self.assertRaises(store.StoreError) as caught:
+                call()
+            self.assertEqual(caught.exception.reason, "store-unsafe")
+
+    def test_size_bounds(self):
+        target = store.SpanStore(self.spans)
+        with self.assertRaises(store.StoreError) as caught:
+            target.write(b" " * (store.MAX_FILE_BYTES + 1))
+        self.assertEqual(caught.exception.reason, "span-file-too-large")
+        target.write(self.valid())
+        with mock.patch.object(store, "MAX_STORE_BYTES", len(self.valid()) + 1):
+            with self.assertRaises(store.StoreError) as caught:
+                target.write(self.valid("y"))
+            self.assertEqual(caught.exception.reason, "store-full")
+        with mock.patch.object(store, "MAX_FILES", 1):
+            with self.assertRaises(store.StoreError) as caught:
+                target.write(self.valid("y"))
+            self.assertEqual(caught.exception.reason, "store-full")
+        self.assertTrue(target.write(self.valid("y"))["created"])  # control: same input, bound lifted
+
+    def test_retention_on_write_and_read_only_summary(self):
+        target = store.SpanStore(self.spans)
+        old = telemetry.today() - timedelta(days=store.RETENTION_DAYS)
+        with mock.patch.object(store, "_today", return_value=old):
+            target.write(self.valid("old"))
+        before = snapshot(self.spans)
+        summary = target.summary()
+        self.assertEqual((summary["files"], summary["expiredFiles"]), (1, 1))
+        self.assertEqual(snapshot(self.spans), before)  # read-only: nothing removed
+        out = target.write(self.valid("new"))
+        self.assertEqual(out["expiredRemoved"], 1)
+        self.assertEqual(target.summary()["expiredFiles"], 0)
+        with mock.patch.object(store, "_today", return_value=old + timedelta(days=1)):
+            target.write(self.valid("edge"))  # day 30 of 30 is kept
+        with mock.patch.object(store, "_today", return_value=old):
+            target.write(self.valid("old2"))
+        with mock.patch.object(store, "_expired", return_value=False):  # control: guard removed
+            self.assertEqual(target.write(self.valid("z"))["expiredRemoved"], 0)
+        self.assertEqual(target.summary()["expiredFiles"], 1)
+        self.assertEqual(target.write(self.valid("w"))["expiredRemoved"], 1)
+
+    def test_absent_store_summary_creates_nothing(self):
+        self.assertEqual(store.SpanStore(self.spans).summary()["present"], False)
+        self.assertFalse(self.spans.exists())
+
+    def test_disk_full_is_a_counted_loss_and_leaves_no_temp_file(self):
+        def full(*args, **kwargs):
+            raise OSError(28, "No space left on device")
+        with mock.patch.object(store.os, "fsync", full):
+            code, out = self.derive()
+        self.assertEqual((code, out["reason"], out["loss"]["spans"]), (2, "store-write-failed", 2))
+        self.assertEqual([p.name for p in self.spans.iterdir()], ["store.lock"])
+
+    def test_purge_removes_local_files_only(self):
+        self.derive()
+        code, out = self.cli("trace", "purge")
+        self.assertEqual(code, 0)
+        self.assertEqual(out["purge"], {"removedFiles": 1, "externalCopies": "not-removed"})
+        self.assertEqual(self.files(), [])
+        self.assertTrue(self.journal.exists() and self.trial.exists())
+
+    def test_status_reports_counts(self):
+        self.derive()
+        code, out = self.cli("trace", "status")
+        self.assertEqual(code, 0)
+        today = telemetry.today().isoformat()
+        self.assertEqual(out["store"]["filesPerDay"], {today: 1})
+        self.assertIs(out["executionAuthorization"], False)
+        self.assertNotIn(str(self.base), json.dumps(out))
+        self.assertEqual(out["store"]["droppedAttributes"],
+                         store._dropped(self.files()[0].read_bytes()))
+
+
+class LossAndControlTests(Base):
+    """REQ-009 loss paths and the remaining guard mutation controls."""
+
+    def valid(self, marker: str = "x") -> bytes:
+        return otel.serialize([], service_version="0.1.0+" + sha256(marker.encode()).hexdigest()[:8])
+
+    def test_unavailable_and_busy_stores_are_counted_losses(self):
+        def broken(*args, **kwargs):
+            raise OSError(13, "Permission denied")
+        with mock.patch.object(Path, "mkdir", broken):
+            code, out = self.derive()
+        self.assertEqual((code, out["reason"], out["loss"]), (2, "store-unavailable", {"spans": 2, "files": 1}))
+        import fcntl
+        self.assertEqual(self.derive()[0], 0)
+        lock = os.open(self.spans / "store.lock", os.O_RDWR)
+        self.addCleanup(os.close, lock)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        code, out = self.cli("trace", "derive", "--trial", str(self.trial))
+        self.assertEqual((code, out["reason"], out["loss"]["spans"]), (2, "store-busy", 1))
+
+    def test_unlink_failure_refuses_as_json_not_a_traceback(self):
+        self.derive()
+        with mock.patch.object(Path, "unlink", side_effect=OSError(1, "nope")):
+            code, out = self.cli("trace", "purge")
+        self.assertEqual((code, out["reason"]), (2, "store-unavailable"))
+        self.assertIs(out["executionAuthorization"], False)
+
+    def test_purge_checks_every_name_before_deleting(self):
+        self.derive()
+        (self.spans / "notes.txt").write_text("x")
+        code, out = self.cli("trace", "purge")
+        self.assertEqual((code, out["reason"]), (2, "store-unsafe"))
+        self.assertEqual(len(self.files()), 1)
+
+    def test_guard_controls_for_repository_and_file_checks(self):
+        repo = self.base / "repo"
+        (repo / ".git").mkdir(parents=True)
+        with mock.patch.object(store, "_safe", lambda path, directory=False: Path(path)):
+            store.SpanStore(repo / "spans").write(self.valid())  # control: unsafe place accepted
+        with mock.patch.object(otel, "check_file", lambda data: None):
+            store.SpanStore(self.spans).write(b'{"resourceSpans":[]}\n')  # control: unpinned accepted
+
+    def test_stale_temp_file_is_removed_on_write(self):
+        target = store.SpanStore(self.spans)
+        target.write(self.valid())
+        stale = self.spans / (".tmp-" + "0" * 32)
+        stale.write_bytes(b"partial")
+        os.chmod(stale, 0o600)
+        target.write(self.valid("y"))
+        self.assertFalse(stale.exists())
+
+    def test_rename_done_but_directory_fsync_failed_is_stored_not_lost(self):
+        real = os.fsync
+        calls = []
+
+        def fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                raise OSError(5, "I/O error")
+            return real(fd)
+        with mock.patch.object(store.os, "fsync", fsync):
+            out = store.SpanStore(self.spans).write(self.valid())
+        self.assertEqual((out["created"], out["durable"]), (True, False))
+
+    def test_oversize_input_has_an_input_reason(self):
+        big = self.base / "big.json"
+        big.write_bytes(b" " * (store.MAX_RECORD_BYTES + 1))
+        code, out = self.cli("trace", "derive", "--trial", str(big))
+        self.assertEqual((code, out["reason"]), (2, "input-too-large"))
+
+
+if __name__ == "__main__":
+    unittest.main()
