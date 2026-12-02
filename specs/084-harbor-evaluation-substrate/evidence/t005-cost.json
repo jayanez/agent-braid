@@ -1,5 +1,5 @@
 {
-  "candidateCommit": "a6ca347fc4c60b1f592897fb38cdb72b6f91705d",
+  "candidateCommit": "21a2013468df4b8938710c2fdec2b8e7a345653b",
   "checks": [
     {
       "id": "run",
@@ -47,7 +47,8 @@
   "limits": [
     "The account is bound by a gate-level envelope until the SPEC-065 re-qualification adds the field to the quota record (decision 16); harness_quota.py is read, not changed.",
     "No trial runs between the readings because T004 has not passed; the settle step checks the stop rules on real readings with no use in between.",
-    "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not infeasibility."
+    "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not infeasibility.",
+    "The record keeps an unsalted sha256 of the account label; a guessable label (an email address) can be recovered from it, so the label should be opaque."
   ],
   "offlineProblems": {
     "routes": []
@@ -59,7 +60,7 @@
     "command": "python3 scripts/har_harbor_gates.py --gate T005 --run --readings ~/braid-harbor/t005-readings.json",
     "maxRuns": 1,
     "preconditions": [
-      "T003 and T006 passed",
+      "T003 and T006 passed for the current pins and T006 config",
       "the owner's go for T005 naming configSha256, scope (one gate run, no trial) and maximum runs (1)",
       "the owner's answers to the open T005 questions (account label, cohort state)",
       "~/braid-harbor/t005-readings.json typed by the owner: {credentialAccount, cohort, pre, post}, where pre and post are {account, reading} and each reading is the operator-typed usage card (harness_quota format); the post reading is taken after the pre reading, and the command runs within five minutes of the pre reading"

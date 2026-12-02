@@ -26,8 +26,8 @@ PROBE = Path(__file__).with_name("probe.sh")
 
 def _probe_command(config: dict, phase: str) -> str:
     words = [phase, config["nonce"]]
-    for name, host, port in config["targets"][phase]:
-        words += [name, host, str(port)]
+    for name, address, port, host in config["targets"][phase]:
+        words += [name, address, str(port), host]
     return "bash -c " + shlex.quote(PROBE.read_text(encoding="utf-8")) + " probe.sh " + " ".join(
         shlex.quote(w) for w in words)
 
@@ -43,8 +43,14 @@ class ProbeAgent(BaseAgent):
     async def _probe(self, environment: BaseEnvironment, phase: str) -> None:
         config = json.loads(Path(os.environ["BRAID_T006_CONFIG"]).read_text(encoding="utf-8"))
         result = await environment.exec(_probe_command(config, phase), timeout_sec=300)
-        (Path(self.logs_dir) / f"probe-{phase}.jsonl").write_text(result.stdout or "", encoding="utf-8")
-        (Path(self.logs_dir) / f"probe-{phase}.exit").write_text(str(result.return_code), encoding="utf-8")
+        raw = result.stdout or ""
+        # Harbor merges docker compose warnings into stdout; keep the probe's own lines for the
+        # gate and the whole output beside them.
+        lines = [line for line in raw.splitlines() if line.startswith('{"phase":')]
+        logs = Path(self.logs_dir)
+        (logs / f"probe-{phase}.jsonl").write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+        (logs / f"probe-{phase}.raw").write_text(raw, encoding="utf-8")
+        (logs / f"probe-{phase}.exit").write_text(str(result.return_code), encoding="utf-8")
 
     async def setup(self, environment: BaseEnvironment) -> None:
         await self._probe(environment, "install")

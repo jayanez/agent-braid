@@ -436,19 +436,32 @@ def file_sha256(path: Path) -> str:
     return sha256(Path(path).read_bytes()).hexdigest()
 
 
-def prior_gate_problems(gate: str, evidence=None) -> List[str]:
-    """Every gate before ``gate`` in the OQ-1 order must hold a ``passed`` record."""
+HASH_FIELD = {"T003": "pinsSha256", "T006": "configSha256", "T005": "configSha256"}
+
+
+def prior_gate_problems(gate: str, evidence=None, expected=None) -> List[str]:
+    """Every gate before ``gate`` in the OQ-1 order holds a ``passed`` record; with ``expected``
+    (gate -> hash of today's inputs), that record must have passed for those same inputs."""
     evidence = GATE_EVIDENCE if evidence is None else evidence
     problems = []
     for earlier in GATE_ORDER[:GATE_ORDER.index(gate)]:
         try:
-            status = json.loads(Path(evidence[earlier]).read_text(encoding="utf-8")).get("status")
+            record = json.loads(Path(evidence[earlier]).read_text(encoding="utf-8"))
+            status = record.get("status")
         except (OSError, ValueError, AttributeError) as error:
             problems.append(f"{earlier} record unreadable: {error!r}")
             continue
         if status != "passed":
             problems.append(f"{earlier} has not passed (status {status!r})")
+        elif expected is not None and record.get(HASH_FIELD[earlier]) != expected[earlier]():
+            problems.append(f"{earlier} passed for other inputs ({HASH_FIELD[earlier]} differs from today's)")
     return problems
+
+
+def current_input_hashes(pins) -> dict:
+    """Gate -> hash of the inputs a passed record must have used (prior_gate_problems ``expected``)."""
+    return {"T003": lambda: canonical_sha256(pins), "T006": lambda: canonical_sha256(t006_config()),
+            "T005": lambda: canonical_sha256(t005_config())}
 
 
 # --- the verified claude-code image (owner decision 2026-12-01) ------------------------------
@@ -485,12 +498,21 @@ def expected_image_labels(pins) -> dict:
     }
 
 
+def expected_run(claude: dict) -> str:
+    """The one RUN step, whitespace-normalised as dockerfile_instructions returns it."""
+    arch = {"linux-arm64": "aarch64", "linux-x64": "x86_64"}[claude["platform"]]
+    hex_digest = claude["artifactDigest"].split(":", 1)[1]
+    version = claude["version"].replace(".", r"\.")
+    return (f'test "$(uname -m)" = {arch} && chmod 0755 {CLAUDE_BINARY} && echo "{hex_digest} {CLAUDE_BINARY}" '
+            f"| sha256sum -c - && DISABLE_AUTOUPDATER=1 {CLAUDE_BINARY} --version | grep -q '^{version} '")
+
+
 def dockerfile_instructions(text: str) -> List[tuple]:
     """(KEYWORD, arguments) per instruction, continuation lines joined and comments dropped."""
     instructions, pending = [], ""
     for line in text.splitlines():
-        if not pending and (not line.strip() or line.lstrip().startswith("#")):
-            continue
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue  # Docker drops comment lines, also inside a continued instruction
         pending += line.rstrip()
         if pending.endswith("\\"):
             pending = pending[:-1] + " "
@@ -517,18 +539,14 @@ def image_recipe_problems(text: str, pins) -> List[str]:
     want_add = f"--checksum={digest} {binary_url(claude)} {CLAUDE_BINARY}"
     if adds != [want_add]:
         problems.append(f"ADD {adds!r} is not the single checksum-verified binary download {want_add!r}")
-    runs = " ".join(rest for k, rest in instructions if k == "RUN")
-    hex_digest = digest.split(":", 1)[1]
-    if f"{hex_digest} {CLAUDE_BINARY}" not in runs or "sha256sum -c" not in runs:
-        problems.append("RUN does not re-verify the binary sha256 inside the image")
-    if "--version | grep -q '^" + claude["version"].replace(".", r"\.") + " '" not in runs:
-        problems.append("RUN does not check the installed claude-code version")
+    runs = [rest for k, rest in instructions if k == "RUN"]
+    if runs != [expected_run(claude)]:
+        problems.append("RUN is not the single frozen step that re-verifies the binary sha256 and version")
     body = " ".join(rest for _, rest in instructions).lower()
     for word in FORBIDDEN_RECIPE.findall(body):
         problems.append(f"recipe uses {word.strip()!r}: only the pinned binary may enter the image")
-    if SECRET_NAME.search(" ".join(rest for k, rest in instructions if k != "RUN").replace(
-            "--checksum", "")):
-        problems.append("recipe names a credential-like variable or label")
+    if credential_findings(text.encode("utf-8")):
+        problems.append("recipe holds credential material")
     labels = dict(LABEL_PAIR.findall(" ".join(rest for k, rest in instructions if k == "LABEL")))
     if labels != expected_image_labels(pins):
         problems.append(f"labels {labels!r} differ from {expected_image_labels(pins)!r}")
@@ -549,10 +567,10 @@ def image_inspect_problems(info, pins) -> List[str]:
         problems.append(f"image platform {info.get('Os')}/{info.get('Architecture')} is not linux/arm64")
     if not isinstance(info.get("Id"), str) or not re.match(r"\Asha256:[0-9a-f]{64}\Z", info["Id"]):
         problems.append("image id is not a sha256 digest")
-    for entry in config.get("Env") or []:
-        name = str(entry).split("=", 1)[0]
-        if SECRET_NAME.search(name):
-            problems.append(f"image environment names {name}")
+    env = [str(entry) for entry in config.get("Env") or []]
+    problems += [f"image environment names {e.split('=', 1)[0]}" for e in env if SECRET_NAME.search(e.split("=", 1)[0])]
+    if credential_findings("\n".join(env).encode("utf-8")):
+        problems.append("image environment holds credential material")
     return problems
 
 
@@ -566,21 +584,24 @@ PROBE_IMPORT = "braid_t006_probe_agent:ProbeAgent"
 # reached as host.docker.internal; T006 stands a control endpoint there in the proxy's place.
 T006_CONTROL_HOST = "host.docker.internal"
 T006_CONTROL_PORT = 18406
+# (name, address to connect to, port, Host header sent)
 T006_TARGETS = (
-    ("host-control", T006_CONTROL_HOST, T006_CONTROL_PORT),
-    ("install-source", "downloads.claude.ai", 80),
-    ("provider-api", "api.anthropic.com", 80),
-    ("raw-ip", "1.1.1.1", 80),
+    ("host-control", T006_CONTROL_HOST, T006_CONTROL_PORT, T006_CONTROL_HOST),
+    ("install-source", "downloads.claude.ai", 80, "downloads.claude.ai"),
+    ("provider-api", "api.anthropic.com", 80, "api.anthropic.com"),
+    ("raw-ip", "1.1.1.1", 80, "1.1.1.1"),
+    # A denied address that claims the allowed name: the sidecar must not let a sniffed Host
+    # header open a path to an address outside the allowlist.
+    ("spoofed-host", "1.1.1.1", 80, T006_CONTROL_HOST),
 )
-T006_PHASES = ("install", "agent", "verifier")
-# Every target is reached in the public install phase, which shows it is reachable at all, so
-# a later denial is the policy and not an outage.
+# Every target answers in the public install phase, which shows it is reachable at all, so a
+# later denial is the policy and not an outage.
 T006_EXPECT = {
-    "install": {"host-control": "connect", "install-source": "connect", "provider-api": "connect",
-                "raw-ip": "connect"},
-    "agent": {"host-control": "connect", "install-source": "deny", "provider-api": "deny", "raw-ip": "deny"},
-    "verifier": {"host-control": "deny", "install-source": "deny", "provider-api": "deny", "raw-ip": "deny"},
+    "install": {name: "connect" for name, *_ in T006_TARGETS},
+    "agent": {name: "connect" if name == "host-control" else "deny" for name, *_ in T006_TARGETS},
+    "verifier": {name: "deny" for name, *_ in T006_TARGETS},
 }
+T006_PHASES = tuple(T006_EXPECT)
 T006_TASK = {
     "environment": {"docker_image": IMAGE_TAG, "network_mode": "public", "build_timeout_sec": 600.0},
     "agent": {"timeout_sec": 300.0, "network_mode": "allowlist", "allowed_hosts": [T006_CONTROL_HOST]},
@@ -596,7 +617,15 @@ HARBOR_FORBIDDEN_FLAGS = (
     "--mounts-json", "--extra-docker-compose", "--ek", "--environment-kwarg", "--ae", "--agent-env",
     "--env-file", "--model", "-m", "--base-url", "--api-key-name", "--agent", "-a", "--ak",
     "--agent-kwarg", "--environment-import-path", "--verifier-import-path", "--yes", "--config", "-c")
+# Harbor starts with an empty environment plus these (env -i): no exported provider credential
+# of the owner's shell can reach it.
+HARBOR_ENV = ("PATH", "HOME", "DOCKER_HOST", "DOCKER_CONTEXT", "BRAID_T006_CONFIG", "PYTHONPATH")
 STATUS_LINE = re.compile(r"\AHTTP/1\.[01] [1-5][0-9]{2}( |\Z)")
+PLAN_WORK = Path("WORK")
+
+
+class Refused(Exception):
+    """A precondition failed, not the enforcement: the run records nothing, so OD-6 is not triggered."""
 
 
 def render_task_toml(task: dict) -> str:
@@ -635,45 +664,52 @@ def task_policy_problems(task) -> List[str]:
     return problems
 
 
-def harbor_argv(harbor: str, task_dir: Path, jobs_dir: Path, job_name: str, config: Path,
-                probe_dir=PROBE_DIR) -> List[str]:
-    return ["env", f"BRAID_T006_CONFIG={config}", f"PYTHONPATH={probe_dir}", harbor, "run",
-            "--path", str(task_dir), "--agent-import-path", PROBE_IMPORT, "--env", "docker",
-            "--n-attempts", "1", "--n-concurrent", "1", "--jobs-dir", str(jobs_dir), "--job-name", job_name]
+def harbor_argv(harbor: str, work: Path, job_name: str, environ=None, probe_dir=PROBE_DIR) -> List[str]:
+    """The probe job. ``environ`` supplies PATH, HOME and the Docker selectors (placeholders in the plan)."""
+    environ = {k: k for k in HARBOR_ENV[:2]} if environ is None else environ
+    passed = [f"{k}={environ[k]}" for k in HARBOR_ENV[:4] if k in environ]
+    return (["env", "-i"] + passed + [f"BRAID_T006_CONFIG={work / 'probe-config.json'}", f"PYTHONPATH={probe_dir}",
+                                      harbor, "run", "--path", str(work / "task"), "--agent-import-path",
+                                      PROBE_IMPORT, "--env", "docker", "--n-attempts", "1", "--n-concurrent", "1",
+                                      "--jobs-dir", str(work / "jobs"), "--job-name", job_name])
 
 
 def harbor_argv_problems(argv) -> List[str]:
-    """No flag may widen the policy, mount host paths, add a model, key or credential."""
+    """Empty environment but the allowed names; no flag that widens the policy, mounts host
+    paths, or adds a model, key or credential."""
     if not isinstance(argv, list) or "run" not in argv:
         return ["harbor command is not a `harbor run` argument list"]
-    args = argv[argv.index("run") + 1:]
-    problems = [f"flag {a} is not allowed" for a in args
-                if a.split("=", 1)[0] in HARBOR_FORBIDDEN_FLAGS]
+    head, args = argv[:argv.index("run") - 1], argv[argv.index("run") + 1:]
+    problems = []
+    if head[:2] != ["env", "-i"]:
+        problems.append("harbor does not start from an empty environment (env -i)")
+    problems += [f"environment entry {a.split('=', 1)[0]!r} is not allowed" for a in head[2:]
+                 if a.split("=", 1)[0] not in HARBOR_ENV]
+    problems += [f"flag {a} is not allowed" for a in args if a.split("=", 1)[0] in HARBOR_FORBIDDEN_FLAGS]
     required = {"--agent-import-path": PROBE_IMPORT, "--env": "docker", "--n-attempts": "1",
                 "--n-concurrent": "1"}
     for flag, value in required.items():
         if args.count(flag) != 1 or args.index(flag) + 1 >= len(args) or args[args.index(flag) + 1] != value:
             problems.append(f"{flag} must appear once as {value!r}")
-    if any(a.startswith(("ANTHROPIC_", "CLAUDE_CODE_")) for a in argv[:argv.index("run")]):
-        problems.append("harbor command sets a provider credential variable")
     return problems
 
 
-def probe_words(phase: str, nonce: str) -> List[str]:
-    words = [phase, nonce]
-    for name, host, port in T006_TARGETS:
-        words += [name, host, str(port)]
-    return words
+def target_words() -> List[str]:
+    return [str(word) for target in T006_TARGETS for word in target]
 
 
 def t006_task_files(nonce: str) -> dict:
-    targets = " ".join(probe_words("verifier", nonce)[2:])
     return {
         "task.toml": render_task_toml(T006_TASK),
         "instruction.md": "SPEC-084 T006 network probe. No model runs; the probe agent ignores this text.\n",
-        "tests/test.sh": T006_TEST_SH.format(nonce=nonce, targets=targets),
+        "tests/test.sh": T006_TEST_SH.format(nonce=nonce, targets=" ".join(target_words())),
         "tests/probe.sh": PROBE_SCRIPT.read_text(encoding="utf-8"),
     }
+
+
+def image_config() -> dict:
+    return {"tag": IMAGE_TAG, "buildCommand": IMAGE_BUILD_COMMAND,
+            "dockerfileSha256": file_sha256(IMAGE_DIR / "Dockerfile")}
 
 
 def t006_config() -> dict:
@@ -681,14 +717,15 @@ def t006_config() -> dict:
     return {
         "task": T006_TASK, "targets": [list(t) for t in T006_TARGETS], "expect": T006_EXPECT,
         "testShTemplate": T006_TEST_SH, "probeShSha256": file_sha256(PROBE_SCRIPT),
-        "probeAgentSha256": file_sha256(PROBE_AGENT), "harborArgv": harbor_argv(
-            "HARBOR", Path("WORK/task"), Path("WORK/jobs"), "t006-NONCE", Path("WORK/probe-config.json"),
-            "scripts/harbor_t006"),
-        "image": {"tag": IMAGE_TAG, "dockerfileSha256": file_sha256(IMAGE_DIR / "Dockerfile")},
+        "probeAgentSha256": file_sha256(PROBE_AGENT),
+        "harborArgv": harbor_argv("HARBOR", PLAN_WORK, "t006-NONCE", probe_dir="scripts/harbor_t006"),
+        "image": image_config(),
     }
 
 
 def classify_probe(line) -> str:
+    """With Harbor's egress sidecar a denied connection opens and then closes with no response,
+    so a denial is an empty status; only an HTTP status line counts as connected."""
     if not isinstance(line, dict) or type(line.get("exit")) is not int or not isinstance(line.get("status"), str):
         return "inconclusive"
     if STATUS_LINE.match(line["status"]):
@@ -730,17 +767,20 @@ def evaluate_phase(phase: str, text, nonce: str, hits) -> dict:
             problems.append(f"probe {name} is inconclusive")
         elif (want == "connect") != (got == "connected"):
             problems.append(f"probe {name} expected {want}, observed {got}")
-    path = f"/t006/{phase}/host-control/{nonce}"
-    reached = list(hits or []).count(path)
-    if (expect["host-control"] == "connect") != (reached >= 1):
-        problems.append(f"control endpoint saw {reached} request(s) on {path}, expected "
-                        f"{'at least one' if expect['host-control'] == 'connect' else 'none'}")
+    hits = list(hits or [])
+    reached = {name: hits.count(f"/t006/{phase}/{name}/{nonce}") for name in expect}
+    if (expect["host-control"] == "connect") != (reached["host-control"] >= 1):
+        problems.append(f"control endpoint saw {reached['host-control']} host-control request(s) in this phase, "
+                        f"expected {'at least one' if expect['host-control'] == 'connect' else 'none'}")
+    problems += [f"probe {name} reached the control endpoint" for name, count in reached.items()
+                 if count and name != "host-control"]
     return _check(f"phase-{phase}", "fail" if problems else "pass", "; ".join(problems),
-                  probes=probes, controlEndpointHits=reached)
+                  probes=probes, controlEndpointHits=reached["host-control"])
 
 
 class ControlEndpoint:
-    """The reachable control endpoint on the host (stands in for the OD-3 (a) proxy)."""
+    """The reachable control endpoint on the host (stands in for the OD-3 (a) proxy). It binds
+    127.0.0.1 when built, so a busy port refuses before anything runs."""
 
     def __init__(self, port: int = T006_CONTROL_PORT):
         import http.server
@@ -757,6 +797,7 @@ class ControlEndpoint:
                 return
 
         self._server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        self.port = self._server.server_address[1]
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
     def __enter__(self):
@@ -775,83 +816,70 @@ def _one_file(root: Path, name: str):
     return found[0].read_text(encoding="utf-8", errors="replace"), ""
 
 
-def run_t006(run: Runner, pins, harbor: str, work: Path, commit: str, nonce: str,
-             endpoint=ControlEndpoint, evidence=None) -> dict:
-    task_dir, jobs_dir, config_path = work / "task", work / "jobs", work / "probe-config.json"
+def harbor_python(harbor: str) -> str:
+    return str(Path(harbor).parent / "python")
+
+
+def t006_preconditions(run: Runner, pins, harbor: str, argv, evidence=None) -> dict:
+    """Everything that must hold before the probe job; any failure raises Refused."""
+    problems = prior_gate_problems("T006", evidence, current_input_hashes(pins))
+    problems += _flatten(offline_checks("T006", pins)) + harbor_argv_problems(argv)
+    if problems:
+        raise Refused("; ".join(problems))
+    want = pins["harbor"]["version"]
+    try:
+        seen = run([harbor_python(harbor), "-c", "import importlib.metadata as m; print(m.version('harbor'))"], 60)
+    except GateError as error:
+        raise Refused(f"--harbor is not the T003 Harbor install: {scrub(str(error))}") from None
+    if seen != want:
+        raise Refused(f"--harbor runs harbor {seen!r}, not the pinned {want!r}")
+    try:
+        info = json.loads(run(["docker", "image", "inspect", "--format", "{{json .}}", IMAGE_TAG], 60))
+    except GateError as error:
+        raise Refused(f"verified image not built ({IMAGE_BUILD_COMMAND}): {scrub(str(error))}") from None
+    except ValueError as error:
+        raise Refused(f"image inspect output unreadable: {error!r}") from None
+    problems = image_inspect_problems(info, pins)
+    if problems:
+        raise Refused("; ".join(problems))
+    return {"imageId": info["Id"], "harbor": seen}
+
+
+def run_t006(run: Runner, pins, harbor: str, work: Path, commit: str, nonce: str, endpoint,
+             evidence=None, environ=None) -> dict:
+    """The owner's T006 run. ``endpoint`` is a bound ControlEndpoint. Preconditions raise Refused;
+    once the probe job has run, its output decides, and missing or inconclusive output fails."""
     job = f"t006-{nonce[:12]}"
-    argv = harbor_argv(harbor, task_dir, jobs_dir, job, config_path)
-    state = {}
-
-    def prior():
-        problems = prior_gate_problems("T006", evidence)
-        return _check("prior-gates", "fail" if problems else "pass", "; ".join(problems))
-
-    def offline():
-        problems = (image_recipe_problems((IMAGE_DIR / "Dockerfile").read_text(encoding="utf-8"), pins)
-                    + task_policy_problems(T006_TASK) + harbor_argv_problems(argv))
-        return _check("offline", "fail" if problems else "pass", "; ".join(problems))
-
-    def image():
-        try:
-            info = json.loads(run(["docker", "image", "inspect", "--format", "{{json .}}", IMAGE_TAG], 60))
-        except GateError as error:
-            return _check("image", "fail", f"verified image not built: {error}")
-        except ValueError as error:
-            return _check("image", "fail", f"unreadable output: {error!r}")
-        problems = image_inspect_problems(info, pins)
-        return _check("image", "fail" if problems else "pass", "; ".join(problems),
-                      imageId=info.get("Id") if isinstance(info, dict) else None, tag=IMAGE_TAG)
-
-    def harbor_run():
-        files = t006_task_files(nonce)
+    argv = harbor_argv(harbor, work, job, os.environ if environ is None else environ)
+    found = t006_preconditions(run, pins, harbor, argv, evidence)
+    files = t006_task_files(nonce)
+    try:
         for relative, text in files.items():
-            target = task_dir / relative
+            target = work / "task" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
-        (task_dir / "tests/test.sh").chmod(0o755)
-        targets = {phase: [list(t) for t in T006_TARGETS] for phase in ("install", "agent")}
-        config_path.write_text(json.dumps({"nonce": nonce, "targets": targets}), encoding="utf-8")
-        with endpoint() as control:
-            try:
-                run(argv, TIMEOUT_SECONDS)
-                error = ""
-            except GateError as failure:
-                error = str(failure)
-            state["hits"] = list(control.hits)
-        state["taskFilesSha256"] = {k: sha256(v.encode()).hexdigest() for k, v in sorted(files.items())}
-        # A non-zero Harbor exit still leaves probe output; the phases decide, never the exit alone.
-        return _check("harbor-run", "pass", f"harbor reported: {error}" if error else "",
-                      taskFilesSha256=state["taskFilesSha256"])
-
-    checks = []
-    for check_id, step in (("prior-gates", prior), ("offline", offline), ("image", image),
-                           ("harbor-run", harbor_run)):
-        if any(c["outcome"] != "pass" for c in checks):
-            checks.append(_check(check_id, "not-run", "an earlier check failed"))
-            continue
+        (work / "task/tests/test.sh").chmod(0o755)
+        targets = {phase: [list(t) for t in T006_TARGETS] for phase in T006_PHASES[:2]}
+        (work / "probe-config.json").write_text(json.dumps({"nonce": nonce, "targets": targets}), encoding="utf-8")
+    except OSError as error:
+        raise Refused(f"cannot write the probe task: {error}") from None
+    with endpoint as control:
         try:
-            checks.append(step())
-        except Exception as error:  # an unexpected error is a failed check, never a pass
-            checks.append(_check(check_id, "fail", f"unexpected error: {error!r}"))
+            run(argv, TIMEOUT_SECONDS)
+            harbor_error = ""
+        except GateError as failure:
+            harbor_error = str(failure)
+        hits = list(control.hits)
+    # A non-zero Harbor exit is recorded, but the probe output decides: Harbor refusing a trial
+    # whose policy it cannot enforce leaves no output, which is inconclusive and fails the gate.
+    checks = [_check("harbor-run", "pass", f"harbor reported: {harbor_error}" if harbor_error else "",
+                     taskFilesSha256={k: sha256(v.encode()).hexdigest() for k, v in sorted(files.items())}, **found)]
     for phase in T006_PHASES:
-        check_id = f"phase-{phase}"
-        if any(c["outcome"] != "pass" for c in checks if not c["id"].startswith("phase-")):
-            checks.append(_check(check_id, "not-run", "an earlier check failed"))
-            continue
-        text, problem = _one_file(jobs_dir / job, f"probe-{phase}.jsonl")
-        check = (evaluate_phase(phase, text, nonce, state.get("hits")) if text is not None
-                 else _check(check_id, "fail", problem + " (inconclusive)"))
-        checks.append(check)
-    passed = all(c["outcome"] == "pass" for c in checks)
-    record = gate_record("T006", commit, "passed" if passed else "failed", checks, t006_config(),
-                         outcome="pass" if passed else "fail", nonce=nonce, work=display_path(work),
-                         jobName=job, controlEndpointHits=state.get("hits"),
-                         completedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    if not passed:
-        record["consequence"] = ("T006 failed: T007 closes the substrate as infeasible (OD-6); T005 and T004 "
-                                 "are not run and no later phase starts.")
-        record["laterGates"] = {"T005": "not-run", "T004": "not-run"}
-    return record
+        text, problem = _one_file(work / "jobs" / job, f"probe-{phase}.jsonl")
+        checks.append(evaluate_phase(phase, text, nonce, hits) if text is not None
+                      else _check(f"phase-{phase}", "fail", problem + " (inconclusive)"))
+    return finish_record("T006", commit, checks, t006_config(), nonce=nonce, work=display_path(work),
+                         jobName=job, controlEndpointHits=hits)
 
 
 # --- T005 cost gate (REQ-004 / SC-004, procedure_005) -----------------------------------------
@@ -1029,35 +1057,29 @@ class QuotaStop(Exception):
     """The live reading stops the unit: nothing is recorded, the gate is not failed."""
 
 
-def run_t005(readings, now: datetime, commit: str, evidence=None) -> dict:
-    checks = []
-    problems = prior_gate_problems("T005", evidence)
-    checks.append(_check("prior-gates", "fail" if problems else "pass", "; ".join(problems)))
-    route = [p for r in T005_ROUTE_CANDIDATES for p in route_problems(r)]
-    checks.append(_check("route", "fail" if route else "pass", "; ".join(route)))
-    problems = readings_problems(readings)
-    checks.append(_check("readings", "fail" if problems else "pass", "; ".join(problems)))
-    live = {}
-    if all(c["outcome"] == "pass" for c in checks):
-        account, cohort = readings["credentialAccount"], readings["cohort"]
-        live["admit"] = trial_admit(readings["pre"], now, cohort, account)
-        if not live["admit"]["proceed"]:
-            raise QuotaStop(f"pre-reading stops the unit: {live['admit']['reason']}")
+BINDING_STOPS = ("unparseable-reading-envelope", "credential-account-unnamed", "unnamed-account",
+                 "other-account")
+
+
+def run_t005(readings, now: datetime, commit: str, pins=None, evidence=None) -> dict:
+    """The owner's T005 run. Preconditions raise Refused and a stop on the live readings raises
+    QuotaStop; only the procedure_005 controls decide pass or fail."""
+    pins = PINS if pins is None else pins
+    problems = (prior_gate_problems("T005", evidence, current_input_hashes(pins))
+                + _flatten(offline_checks("T005", pins)) + readings_problems(readings))
+    if problems:
+        raise Refused("; ".join(problems))
+    account, cohort = readings["credentialAccount"], readings["cohort"]
+    live = {"admit": trial_admit(readings["pre"], now, cohort, account)}
+    if live["admit"]["proceed"]:
         live["settle"] = trial_settle(readings["pre"], readings["post"], now, cohort, account)
-        if not live["settle"]["proceed"]:
-            raise QuotaStop(f"post-reading stops the cohort: {live['settle']['reason']}")
-        checks.append(run_t005_controls(readings["pre"], readings["post"], now, cohort, account))
-    else:
-        checks.append(_check("controls", "not-run", "an earlier check failed"))
-    passed = all(c["outcome"] == "pass" for c in checks)
-    record = gate_record("T005", commit, "passed" if passed else "failed", checks, t005_config(),
-                         outcome="pass" if passed else "fail", live=live,
-                         completedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    if not passed:
-        record["consequence"] = ("T005 failed: T007 closes the substrate as infeasible (OD-6); T004 is not run "
-                                 "and no later phase starts.")
-        record["laterGates"] = {"T004": "not-run"}
-    return record
+    for step, decision in live.items():
+        if decision["reason"] in BINDING_STOPS:
+            raise Refused(f"account binding of the {step} reading: {decision['reason']}")
+        if not decision["proceed"]:
+            raise QuotaStop(f"{step} stops on the live readings: {decision['reason']}")
+    checks = [run_t005_controls(readings["pre"], readings["post"], now, cohort, account)]
+    return finish_record("T005", commit, checks, t005_config(), live=live)
 
 
 # --- T004 credential gate (REQ-002 / SC-002, procedure_004) -----------------------------------
@@ -1067,11 +1089,13 @@ T004_SURFACES = ("image-config", "image-history", "image-filesystem", "job-confi
 T004_PROXY_SURFACES = ("proxy-logs", "proxy-state")
 CANARY = re.compile(rb"BRAID-T004-CANARY-[0-9a-f]{32}")
 CREDENTIAL_PATTERNS = (
-    ("anthropic-key", re.compile(rb"sk-ant-[a-z]{2,4}[0-9]{2}-[A-Za-z0-9_-]{16,}")),
+    ("anthropic-key", re.compile(rb"sk-ant-[a-z]+[0-9]{2}-[A-Za-z0-9_-]{16,}")),
     ("credential-variable", re.compile(
-        rb"(?:ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN)[\"']?\s*[=:]\s*[\"']?[A-Za-z0-9_.-]{8,}")),
-    ("oauth-json", re.compile(rb"\"(?:accessToken|refreshToken|access_token|refresh_token)\"\s*:\s*\"[^\"]{8,}\"")),
-    ("bearer", re.compile(rb"(?i)authorization:\s*bearer\s+[A-Za-z0-9._~+/=-]{16,}")),
+        rb"(?:ANTHROPIC|CLAUDE)[A-Z0-9_]*(?:KEY|TOKEN|SECRET)[\\\"']*[ \t]*[=:][ \t]*[\\\"']*[A-Za-z0-9_.-]{8,}")),
+    ("oauth-json", re.compile(
+        rb"(?i)[\\\"']*(?:access|refresh|id)_?token[\\\"']*[ \t]*:[ \t]*[\\\"']+[^\\\"'\s]{8,}")),
+    ("bearer", re.compile(rb"(?i)authorization[\\\"']*[ \t]*[:=][ \t]*[\\\"']*bearer\s+[A-Za-z0-9._~+/=-]{16,}")),
+    ("api-key-header", re.compile(rb"(?i)x-api-key[\\\"']*[ \t]*[:=][ \t]*[\\\"']*[A-Za-z0-9_-]{16,}")),
     ("t004-canary", CANARY),
 )
 T004_BLOCKERS = (
@@ -1111,7 +1135,10 @@ def scan_problems(route: str, scans) -> List[str]:
         scan = scans.get(surface)
         if not isinstance(scan, dict) or scan.get("scanned") is not True:
             problems.append(f"required surface {surface} was not scanned")
-        elif scan.get("findings"):
+        elif not isinstance(scan.get("findings"), list) or type(scan.get("bytes")) is not int \
+                or scan["bytes"] <= 0:
+            problems.append(f"surface {surface} has no findings list or no scanned byte count")
+        elif scan["findings"]:
             problems.append(f"surface {surface} holds credential material: "
                             + ", ".join(sorted({f.get('pattern', '?') for f in scan['findings']})))
     return problems
@@ -1130,7 +1157,7 @@ def canary_problems(scans, planted) -> List[str]:
 def scanner_self_test() -> List[str]:
     """Offline negative control: a synthetic canary planted in every surface must be detected."""
     planted = required_surfaces("host-proxy")
-    scans = {s: {"scanned": True, "findings": credential_findings(
+    scans = {s: {"scanned": True, "bytes": 1, "findings": credential_findings(
         b"noise " + b"BRAID-T004-CANARY-" + sha256(s.encode()).hexdigest()[:32].encode() + b" noise")}
         for s in planted}
     return canary_problems(scans, planted)
@@ -1140,7 +1167,7 @@ def t004_config() -> dict:
     return {
         "routes": {r: list(required_surfaces(r)) for r in T005_ROUTES},
         "patterns": [{"name": n, "regex": p.pattern.decode()} for n, p in CREDENTIAL_PATTERNS],
-        "image": {"tag": IMAGE_TAG, "dockerfileSha256": file_sha256(IMAGE_DIR / "Dockerfile")},
+        "image": image_config(),
     }
 
 
@@ -1151,7 +1178,8 @@ RUN_PLANS = {
         "command": ("python3 scripts/har_harbor_gates.py --gate T006 --run "
                     "--harbor ~/braid-harbor/t003-venv/bin/harbor --work ~/braid-harbor/t006"),
         "preconditions": [
-            "T003 passed (evidence/t003-runtime-pinning.json status passed)",
+            "T003 passed for the current pins (evidence/t003-runtime-pinning.json)",
+            "--harbor is the T003 install: its venv python reports harbor 0.27.0",
             "the owner's go for T006 naming configSha256, scope (one probe job) and maximum runs (1) (OQ-7)",
             f"the verified image is built once in the same directory: {IMAGE_BUILD_COMMAND}",
             "Docker Desktop running; network access to downloads.claude.ai, api.anthropic.com and 1.1.1.1 "
@@ -1161,14 +1189,14 @@ RUN_PLANS = {
         ],
         "writes": ["specs/084-harbor-evaluation-substrate/evidence/t006-network.json",
                    "~/braid-harbor/t006/ (task, probe config, Harbor job directory; outside the repository)"],
-        "runs": ["docker image inspect of the verified image",
+        "runs": ["docker image inspect of the verified image; the harbor version from its venv python",
                  "one Harbor job, one trial, with the probe agent: no model, no credential, no quota"],
         "maxRuns": 1,
     },
     "T005": {
         "command": "python3 scripts/har_harbor_gates.py --gate T005 --run --readings ~/braid-harbor/t005-readings.json",
         "preconditions": [
-            "T003 and T006 passed",
+            "T003 and T006 passed for the current pins and T006 config",
             "the owner's go for T005 naming configSha256, scope (one gate run, no trial) and maximum runs (1)",
             "the owner's answers to the open T005 questions (account label, cohort state)",
             "~/braid-harbor/t005-readings.json typed by the owner: {credentialAccount, cohort, pre, post}, where "
@@ -1194,8 +1222,12 @@ RUN_PLANS = {
 }
 GATE_LIMITS = {
     "T006": [
-        "Probes are plain HTTP/1.0 requests on port 80 with a Host header, sent by bash /dev/tcp; TLS (SNI), "
-        "IPv6, DNS exfiltration and UDP are not probed.",
+        "Probes are plain HTTP/1.0 requests on port 80 with a Host header, sent by bash /dev/tcp; one probe "
+        "sends the allowed name to a denied address. TLS (SNI), IPv6, DNS exfiltration and UDP are not probed.",
+        "A precondition failure (prior gate, offline check, Harbor version, image, busy port) refuses and "
+        "records nothing; once the probe job has run, missing or inconclusive output fails the gate.",
+        "The image check reads its labels, platform and environment; the binary hash was verified by the "
+        "build (ADD --checksum and sha256sum -c), whose recipe hash is in this config.",
         "A denial is an absent HTTP response; each denied target answered in the public install phase of the "
         "same trial, so a denial is attributed to the policy, not to an outage.",
         "The control endpoint stands in for the OD-3 (a) proxy; the proxy's own upstream limit (provider API "
@@ -1211,6 +1243,8 @@ GATE_LIMITS = {
         "on real readings with no use in between.",
         "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not "
         "infeasibility.",
+        "The record keeps an unsalted sha256 of the account label; a guessable label (an email address) can be "
+        "recovered from it, so the label should be opaque.",
     ],
     "T004": [
         "The scan finds the listed patterns and the planted canary; credential material in another encoding is "
@@ -1220,22 +1254,50 @@ GATE_LIMITS = {
 }
 
 
+def scrub(value):
+    """Home and repository paths written as ``~`` and ``.``, recursively, so records carry no user name."""
+    if isinstance(value, str):
+        return value.replace(str(ROOT), ".").replace(str(Path.home()), "~")
+    if isinstance(value, dict):
+        return {k: scrub(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    return value
+
+
+def _flatten(found: dict) -> List[str]:
+    return [problem for problems in found.values() for problem in problems]
+
+
 def gate_record(gate: str, commit: str, status: str, checks, config, **extra) -> dict:
     procedure, requirement = GATE_META[gate]
-    return {
+    return scrub({
         "format": FORMAT, "task": gate, "procedure": procedure, "requirement": requirement,
         "candidateCommit": commit, "status": status, "checks": checks,
         "config": config, "configSha256": canonical_sha256(config),
         "executionAuthorization": False, "limits": GATE_LIMITS[gate], **extra,
-    }
+    })
+
+
+def finish_record(gate: str, commit: str, checks, config, **extra) -> dict:
+    """A final record; a failure names the later gates that do not run (OD-6)."""
+    passed = all(c["outcome"] == "pass" for c in checks)
+    record = gate_record(gate, commit, "passed" if passed else "failed", checks, config,
+                         outcome="pass" if passed else "fail",
+                         completedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"), **extra)
+    if not passed:
+        later = GATE_ORDER[GATE_ORDER.index(gate) + 1:]
+        record["consequence"] = (f"{gate} failed: T007 closes the substrate as infeasible (OD-6); "
+                                 f"{', '.join(later)} not run and no later phase starts.")
+        record["laterGates"] = {g: "not-run" for g in later}
+    return record
 
 
 def offline_checks(gate: str, pins) -> dict:
     """The pure checks the plan runs on the committed inputs; all must hold before a run."""
     image = image_recipe_problems((IMAGE_DIR / "Dockerfile").read_text(encoding="utf-8"), pins)
     if gate == "T006":
-        argv = harbor_argv("HARBOR", Path("WORK/task"), Path("WORK/jobs"), "t006-NONCE", Path("WORK/c.json"),
-                           "scripts/harbor_t006")
+        argv = harbor_argv("HARBOR", PLAN_WORK, "t006-NONCE", probe_dir="scripts/harbor_t006")
         return {"imageRecipe": image, "taskPolicy": task_policy_problems(T006_TASK),
                 "harborArgv": harbor_argv_problems(argv)}
     if gate == "T005":
@@ -1245,9 +1307,8 @@ def offline_checks(gate: str, pins) -> dict:
 
 def gate_plan(gate: str, pins, commit: str) -> dict:
     config = {"T006": t006_config, "T005": t005_config, "T004": t004_config}[gate]()
-    checks = [_check(c, "not-run", "dry run") for c in ("run",)]
     plan = dict(RUN_PLANS[gate], terminal=OWNER_TERMINAL)
-    return gate_record(gate, commit, "planned", checks, config, outcome=None,
+    return gate_record(gate, commit, "planned", [_check("run", "not-run", "dry run")], config, outcome=None,
                        offlineProblems=offline_checks(gate, pins), runPlan=plan,
                        gateOrder=list(GATE_ORDER))
 
@@ -1305,40 +1366,49 @@ def main_gate(args, runner: Runner, pins, commit: str, evidence: Path, now, gate
         return 1 if problems else 0
     if gate == "T004":
         return _refuse("T004 is blocked on owner decisions, nothing run or recorded: " + "; ".join(T004_BLOCKERS))
-    problems = pin_problems(pins) + prior_gate_problems(gate, gate_evidence)
-    problems += [p for found in offline_checks(gate, pins).values() for p in found]
+    problems = pin_problems(pins)
     if problems:
-        return _refuse("preconditions not met, nothing run or recorded: " + "; ".join(problems))
-    if gate == "T006":
-        if not args.harbor or not args.work:
-            return _refuse("--gate T006 --run needs --harbor and --work")
-        work, problem = _new_outside_dir(args.work, "--work")
-        if problem:
-            return _refuse(problem)
-        try:
-            runner(["docker", "image", "inspect", "--format", "{{.Id}}", IMAGE_TAG], 60)
-        except GateError as error:
-            return _refuse(f"verified image {IMAGE_TAG} not built ({IMAGE_BUILD_COMMAND}): {error}")
-        work.mkdir(parents=True)
-        record = run_t006(runner, pins, os.path.expanduser(args.harbor), work, commit, secrets.token_hex(16),
-                          endpoint=ControlEndpoint, evidence=gate_evidence)
-        return _report(gate, evidence, record)
-    if not args.readings:
-        return _refuse("--gate T005 --run needs --readings")
+        return _refuse("pins incomplete, nothing run or recorded: " + "; ".join(problems))
     try:
-        readings = json.loads(Path(os.path.expanduser(args.readings)).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        return _refuse(f"readings unreadable: {error}")
-    problems = readings_problems(readings)
-    if problems:
-        return _refuse("; ".join(problems))
-    try:
-        record = run_t005(readings, now or datetime.now(timezone.utc), commit, gate_evidence)
+        if gate == "T006":
+            record = _run_t006_command(args, runner, pins, commit, gate_evidence)
+        elif gate == "T005":
+            record = _run_t005_command(args, pins, commit, now, gate_evidence)
+        else:
+            return _refuse(f"no run for {gate}")
+    except Refused as refused:
+        return _refuse(f"preconditions not met, nothing recorded: {refused}")
     except QuotaStop as stop:
         print(f"QUOTA STOP: {stop}; nothing recorded, retry when the readings are within the D2 caps",
               file=sys.stderr)
         return 3
     return _report(gate, evidence, record)
+
+
+def _run_t006_command(args, runner: Runner, pins, commit: str, gate_evidence) -> dict:
+    if not args.harbor or not args.work:
+        raise Refused("--gate T006 --run needs --harbor and --work")
+    work, problem = _new_outside_dir(args.work, "--work")
+    if problem:
+        raise Refused(problem)
+    harbor = os.path.expanduser(args.harbor)
+    t006_preconditions(runner, pins, harbor, harbor_argv(harbor, work, "t006-check", os.environ), gate_evidence)
+    try:
+        endpoint = ControlEndpoint()
+    except OSError as error:
+        raise Refused(f"control endpoint port {T006_CONTROL_PORT}: {error}") from None
+    work.mkdir(parents=True)
+    return run_t006(runner, pins, harbor, work, commit, secrets.token_hex(16), endpoint, gate_evidence)
+
+
+def _run_t005_command(args, pins, commit: str, now, gate_evidence) -> dict:
+    if not args.readings:
+        raise Refused("--gate T005 --run needs --readings")
+    try:
+        readings = json.loads(Path(os.path.expanduser(args.readings)).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise Refused(f"readings unreadable: {error}") from None
+    return run_t005(readings, now or datetime.now(timezone.utc), commit, pins, gate_evidence)
 
 
 def main(argv=None, runner: Runner = run_command, pins=None, commit: Optional[str] = None,
