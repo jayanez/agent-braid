@@ -34,14 +34,14 @@ configuration or publishes before T015.
   procedure_002, procedure_003, procedure_004, then `quick`. Planned evidence:
   `evidence/t004.json`; obtained: that file (2026-11-24): 14 tests, ten mutation controls; CI is the
   `pr` evidence (local `quick` stops at the environmental publication gate).
-- [ ] T005 (REQ-005 / SC-005): Package eight skills for Claude Code, Codex and OpenCode: build list, OpenCode entry, plugin tests and docs move from seven to eight; byte-identical skill in every layout.
+- [x] T005 (REQ-005 / SC-005): Package eight skills for Claude Code, Codex and OpenCode: build list, OpenCode entry, plugin tests and docs move from seven to eight; byte-identical skill in every layout.
   Dependencies: T003, T014. Target files: `scripts/build_native_plugin.py`,
   `integrations/agent-braid/plugin/opencode/index.js`, `agent_braid/plugin_opencode.py`,
   `tests/test_plugin_skill_naming.py`, `tests/test_opencode_entry.py`,
   `tests/test_plugin_update_rollback.py`, `tests/test_onboarding_docs.py`,
   `tests/test_native_plugin_build.py`, `docs/tooling/NATIVE_PLUGINS.md`.
   Verification: procedure_005, then `quick`. Planned evidence: `evidence/t005.json`;
-  obtained: none.
+  obtained: that record (2026-12-02, #1847).
 
 ## Phase P2 — host registry and OpenCode profile
 

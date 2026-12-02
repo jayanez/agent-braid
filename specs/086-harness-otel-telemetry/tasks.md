@@ -96,7 +96,7 @@ Every result keeps `executionAuthorization: false`.
   `agent_braid/tooling_telemetry_cli.py`,
   `integrations/agent-braid/plugin/telemetry-audit/SKILL.md`. Verification:
   procedure_011, procedure_014. Planned evidence: `evidence/t009.json`; obtained: that record (2026-12-01, #1892).
-- [ ] T010 (REQ-002 / SC-003 REQ-003 / SC-004 REQ-004 / SC-005 REQ-005 / SC-006 REQ-006 / SC-007 REQ-007 / SC-008 REQ-008 / SC-009 REQ-010 / SC-011 REQ-012 / SC-013 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Tests with one mutation control per guard.
+- [x] T010 (REQ-002 / SC-003 REQ-003 / SC-004 REQ-004 / SC-005 REQ-005 / SC-006 REQ-006 / SC-007 REQ-007 / SC-008 REQ-008 / SC-009 REQ-010 / SC-011 REQ-012 / SC-013 REQ-013 / SC-014 REQ-014 / SC-015 REQ-015 / SC-016): Tests with one mutation control per guard.
   Guards: pin check, allowlist, no invented times, consent, `OTEL_*` refusal,
   loopback limit, store isolation, host exporter and host ingest absence,
   `false` execution authorization, no promotion or grant from spans. Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer). Dependencies: T006 to T009. Target files:
@@ -104,14 +104,14 @@ Every result keeps `executionAuthorization: false`.
   `tests/test_harness_otel_export.py`, `tests/test_telemetry_audit.py`,
   `tests/test_harness_cli_telemetry.py`. Verification: procedure_003 to
   procedure_011, procedure_013 to procedure_016, then `quick`. Planned evidence: `evidence/t010.json`;
-  obtained: none.
-- [ ] T011 (REQ-009 / SC-010): Inject write faults and measure overhead against the emission-off run.
+  obtained: that record (2026-12-02, #1899).
+- [x] T011 (REQ-009 / SC-010): Inject write faults and measure overhead against the emission-off run.
   Faults are injected into the span writes of the derivation command, the only span
   writer under OD-2. The measured overhead is reported; the owner decides whether a
   limit applies and its value after this measurement and before T015 (decision 11 of
   `docs/development/FOUNDER_DECISIONS_20261130.md`). Owner code authorization for T007 to T011: 2026-12-01, `evidence/owner-code-authorization-20261201.md` (second answer). Dependencies: T007. Target files: `tests/test_harness_otel_store.py`.
   Verification: procedure_010. Planned evidence: `evidence/t011-noninterference.json`;
-  obtained: none.
+  obtained: that record (2026-12-02, #1901).
 
 ## Phase P3 — measurement and decision
 

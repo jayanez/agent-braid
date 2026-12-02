@@ -38,7 +38,7 @@ plan on 2026-11-27 (T001), so the tasks from T002 on may start.
 
 ## Phase P2 — replace the sites
 
-- [ ] T005 (REQ-002 / SC-002 REQ-006 / SC-006 REQ-009 / SC-009): Replace the Lightning, tooling measurement, subscription and host-event sites with capability queries.
+- [x] T005 (REQ-002 / SC-002 REQ-006 / SC-006 REQ-009 / SC-009): Replace the Lightning, tooling measurement, subscription and host-event sites with capability queries.
   Sites 7 to 20 of the plan; feature-owned tables stay and a key-set test pins
   each to its query. Requires T004. Target files: `agent_braid/tooling_hosts.py`,
   `agent_braid/tooling_host_events.py`, `agent_braid/lightning_config.py`,
@@ -48,7 +48,7 @@ plan on 2026-11-27 (T001), so the tasks from T002 on may start.
   `agent_braid/tooling_interface_observer.py`, `agent_braid/tooling_model_identity.py`,
   `agent_braid/tooling_incremental_usage.py`, `agent_braid/lightning_schema.py`,
   `agent_braid/lightning_export.py`, their tests. Verification: procedure_002,
-  procedure_006, procedure_009. Planned evidence: `evidence/t005.json`; obtained: none.
+  procedure_006, procedure_009. Planned evidence: `evidence/t005.json`; obtained: that record (2026-12-02, #1906).
 - [x] T006 (REQ-002 / SC-002 REQ-008 / SC-008 REQ-009 / SC-009 REQ-013 / SC-013 REQ-015 / SC-015): Replace the harness, viewer, plugin CLI, installer and packaging-script sites and add the `hosts.json` consistency test.
   Sites 1 to 6 and 21 to 26 of the plan. `hosts.json` is not edited; harness
   qualification rows and gates are not changed; viewer labels `braid` and `other` stay
