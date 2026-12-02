@@ -44,10 +44,13 @@ otherwise provide access to Claude through unauthorized means". It also forbids 
 the "account sign-up or log-in process".
 
 **S3, Claude Code legal and compliance.** It says OAuth is "intended exclusively for purchasers"
-of subscription plans and supports "ordinary use of Claude Code". It forbids developers to
-"collect, store, or intermediate Claude.ai credentials or session tokens". It allows "an end
-user signing in to the unmodified Claude Code binary". Plan limits "assume ordinary, individual
-usage of Claude Code".
+of subscription plans and supports "ordinary use of Claude Code". Third-party developers may not
+"route requests through Free, Pro, Max, or Ultra plan credentials" on behalf of their users.
+Developers may not "collect, store, or intermediate Claude.ai credentials or session tokens", and
+sign-in "must complete through Anthropic's own flow". The restriction does not prevent an end
+user "from signing in to the unmodified Claude Code binary" with their own subscription. Plan
+limits "assume ordinary, individual usage of Claude Code". Anthropic may enforce these
+restrictions "without prior notice".
 
 **S4, Authentication.** `claude setup-token` makes a one-year OAuth token for "CI pipelines,
 scripts, or other environments" without a browser. Claude Code reads it from
@@ -59,15 +62,15 @@ bypassed session can exfiltrate "the Claude Code credentials stored in" the cont
 
 **S6 and S7, gateways and proxies.** Claude Code supports a gateway or proxy through
 `ANTHROPIC_BASE_URL`. With a subscription login and no gateway credential, the login "remains
-the active credential". The gateway must forward `Authorization` and the OAuth capability in
-`anthropic-beta`. In that documented pattern the login stays in the client, and the gateway only
+the active credential" (S6). The gateway must forward `Authorization` and the OAuth capability in
+`anthropic-beta` (S6, with the header details in S7); stripping that capability fails the request
+with 401 (S7). In that documented pattern the login stays in the client, and the gateway only
 passes it through.
 
 ## What is clear
 
-1. A subscription may be used by Claude Code in scripts and CI with a `setup-token` token (S4),
-   and inside a container (S5). This reads as the explicit permission that S1 section 3 allows
-   for automated use of Claude Code itself.
+1. Anthropic documents a `setup-token` token for Claude Code in scripts and CI (S4), and Claude
+   Code inside a container (S5).
 2. Use must stay with the plan's owner: no sharing, no access for anyone else, no resale (S1, S2,
    S3).
 3. A paid API key (OD-3 (c)) is the route the terms prefer for products and services built for
@@ -77,11 +80,15 @@ passes it through.
 
 ## What is unclear
 
+0. **Whether S4 and S5 are the "explicit permission" of S1.** S1 section 3 allows automated
+   access where Anthropic explicitly permits it. S4 and S5 describe automated use, which suggests
+   permission for Claude Code itself, but no source says that they are that permission.
 1. **A proxy that injects the token.** The documented subscription-through-proxy pattern keeps
    the login in the client (S6, S7). The Q7 proxy instead holds the token on the host and adds
-   it to the request. S3 forbids developers to "intermediate" session tokens, and S2 names
-   "proxy" among the forbidden ways to provide access. Both clauses target giving access to
-   others; this route gives none. Whether a one-user, own-machine proxy counts as
+   it to the request. S3 forbids developers to "intermediate" session tokens and requires sign-in
+   to complete through Anthropic's own flow, and S2 names "proxy" among the forbidden ways to
+   provide access. The S3 sentence on routing requests "on behalf of their users" suggests these
+   clauses target giving access to others; this route gives none. Whether a one-user, own-machine proxy counts as
    "intermediating" is not answered by any source found.
 2. **The source of the token.** Reading Claude Code's own keychain login from a separate program
    is not described anywhere. A `setup-token` token is documented for scripts (S4), but only as
@@ -92,25 +99,31 @@ passes it through.
    client may not start without a placeholder credential. A placeholder in
    `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` is refused by the T005 route check today. How
    the client is configured is a design question for the T004 run, not a terms question, but
-   it changes what the proxy does.
+   it changes what the proxy does. A client with no login of its own would not send the OAuth
+   capability that S7 says the upstream requires, so the proxy would have to add both
+   `Authorization` and that capability. It would then stand in for the client's sign-in instead
+   of passing it through, which bears on point 1.
 
 ## Options for the owner
 
 - **A. Accept the route as own use.** Record that the terms allow it, because the use is one
   owner's own, on the owner's machine, with no access for others, and the token is a
   `setup-token` token from Anthropic's own flow. Risk: the "intermediate" and "proxy" clauses
-  are read in the owner's favour without confirmation.
-- **B. Ask Anthropic first.** S3 invites questions about permitted authentication methods
-  through its contact page. Record the question and keep T004 blocked until a written answer.
-  Cost: delay, possibly long.
+  are read in the owner's favour without confirmation, and S3 says Anthropic may enforce its
+  restrictions without prior notice, so the risk falls on the owner's account.
+- **B. Ask Anthropic first.** For questions about permitted authentication methods, S3 links to
+  a contact-sales page. Record the question and keep T004 blocked until an answer arrives. Cost:
+  delay, possibly long, and the answer may not come in writing or from a legal source.
 - **C. Close T004 as blocked.** Record that the terms do not clearly allow the route. Under Q6
-  this is an outcome, not a failure: T004 is not recorded as failed, and the substrate stays on
-  the current laboratory path until the question is answered.
+  this is an outcome, not a failure: T004 is not recorded as failed, T004 and T007 stay open,
+  and work continues on the current laboratory path meanwhile. Neither spec.md nor tasks.md
+  defines a "blocked" outcome for T007 yet; that needs its own owner question.
 
 ## Recommendation (not a decision)
 
-B, with C as the result if no written answer arrives. Unclear points 1 and 2 turn on wording
-(S2, S3) that a short written answer from Anthropic would settle. Option A rests on an
+B, with C as the result if no clear answer arrives. Unclear points 0 to 2 turn on wording
+(S1, S2, S3) that a short answer from Anthropic would settle, and S3's enforcement clause puts
+the cost of a wrong reading on the owner's account. Option A rests on an
 interpretation the sources do not confirm. If the owner prefers A, the draft suggests a
 `setup-token` token passed to the proxy by environment variable, not a token read from Claude
 Code's own keychain login. That keeps the token inside Anthropic's documented sign-in flow

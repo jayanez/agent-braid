@@ -19,8 +19,8 @@ Effects:
   stays blocked.
 - The draft is not legal advice.
 - If the terms do not allow the route, T004 closes as blocked. That is an outcome, not a
-  gate failure: it records no failed T004 and does not close the substrate under OD-6 by
-  itself.
+  gate failure: it records no failed T004. T004 and T007 then stay open; spec.md and tasks.md
+  define no "blocked" outcome for T007 yet, so that would be a separate owner question.
 
 ## Q7. The T004 credential path
 
@@ -29,7 +29,8 @@ Answer: "(a) Proxy en el host (Recomendado)"
 Effects:
 
 - OD-3 (a) applies: a minimal host-side proxy injects the credential, so the credential never
-  enters the container. The OD-3 (b) read-only mount fallback is not used.
+  enters the container. The OD-3 (b) read-only mount fallback is not chosen; it stays available
+  only by a new owner decision.
 - The proxy listens on `127.0.0.1:18406`, the endpoint T006 already reaches as
   `host.docker.internal` (Q1 of the first round).
 - Its upstream is the provider API host alone, on an explicit allowlist.
@@ -51,6 +52,7 @@ Effects:
 ## Still open
 
 - The owner's yes on the Q6 draft, or its rejection, recorded before any authentication attempt.
+- If T004 closes as blocked: whether T007 needs a "blocked" outcome, or a spec or tasks amendment.
 - Q8: the owner's go for the T004 credential use, naming the T004 `configSha256`, the scope and
   the maximum number of runs.
 
