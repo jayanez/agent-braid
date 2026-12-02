@@ -728,6 +728,8 @@ class HookTests(_Temp):
         plugin = make_build(self.base / "a", hosts=("claude", "codex", "opencode"))
         (plugin.parents[1] / ".agents/plugins").mkdir(parents=True)
         (plugin.parents[1] / ".agents/plugins/marketplace.json").write_text("{}")
+        (plugin.parents[1] / ".claude-plugin").mkdir(exist_ok=True)
+        (plugin.parents[1] / ".claude-plugin/marketplace.json").write_text("{}")
         self.assertEqual(levers.packaged_hosts(plugin), ["claude", "codex", "opencode"])
         record = levers.claude_only_package(plugin)
         self.assertEqual(record["hosts"], ["claude"])

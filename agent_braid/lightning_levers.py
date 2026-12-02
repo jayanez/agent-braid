@@ -374,6 +374,11 @@ def claude_only_package(plugin_dir) -> dict:
         removed.append(name)
     market = _marketplace_root(plugin)
     if market is not None and os.path.lexists(market / CODEX_MARKETPLACE):
+        claude_market = market / '.claude-plugin' / 'marketplace.json'
+        if not claude_market.is_file() or claude_market.is_symlink():
+            raise LeverError(f'{market} is not an assembled build output; its {CODEX_MARKETPLACE} is left in place')
+        if (market / CODEX_MARKETPLACE).is_symlink() or not (market / CODEX_MARKETPLACE).is_dir():
+            raise LeverError(f'{market / CODEX_MARKETPLACE} is not a plain directory of the build output')
         shutil.rmtree(market / CODEX_MARKETPLACE)
         removed.append(f'../../{CODEX_MARKETPLACE}')
     manifest_path = plugin / 'plugin.json'
@@ -632,7 +637,7 @@ def release_problems(plugin_dir, adr: Path = ADR_0038) -> list[str]:
         problems.append('provenance.json is unreadable')
     if 'laboratory' in provenance:
         problems.append('provenance.json marks a laboratory build, which is never releasable (REQ-025)')
-    if 'claudeOnly' in provenance:
+    elif 'claudeOnly' in provenance:
         problems.append('provenance.json marks a Claude Code-only laboratory package, which is never releasable '
                         '(REQ-025)')
     elif provenance:
