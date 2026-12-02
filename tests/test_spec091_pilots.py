@@ -1059,6 +1059,16 @@ def reading(bound):
     return {'upperBound': bound, 'noReading': None if bound is not None else 'held-share'}
 
 
+def arm(calls, items=60):
+    """A valid T018 arm reading: the exact one-sided bound of ``calls`` of ``items`` (None: no reading)."""
+    if calls is None:
+        return {'recallItems': items, 'held': 0, 'items': items, 'calls': 0, 'upperBound': None,
+                'belowFloor': None, 'noReading': 'held-share'}
+    bound = stats.clopper_pearson_upper(calls, items, 0.05)
+    return {'recallItems': items, 'held': 0, 'items': items, 'calls': calls, 'upperBound': bound,
+            'belowFloor': bound < 0.5, 'noReading': None}
+
+
 def screening_report(always, server):
     return {'schema': gate_b.SCREENING_SCHEMA, 'futility': {'alpha': 0.05, 'floor': 0.5,
                                                             'arms': {'alwaysLoad': always, 'serverInstructions': server}}}
@@ -1102,21 +1112,21 @@ class FutilityRuleTests(unittest.TestCase):
         return {cell: None if bound == 'unavailable' else reading(bound) for cell, bound in zip(gate_b.CELLS, bounds)}
 
     def test_stop_when_every_bound_read_is_below_the_floor(self):
-        rule = gate_b.futility_rule(self.cells(0.3, 0.4, 0.49, 0.2), screening_report(reading(0.4), reading(0.45)))
+        rule = gate_b.futility_rule(self.cells(0.3, 0.4, 0.49, 0.2), screening_report(arm(20), arm(20)))
         self.assertEqual(rule['outcome'], 'stop')
         self.assertEqual(rule['skippedTasks'], list(gate_b.STOPPED_TASKS))
         self.assertEqual(len(rule['bounds']), 6)  # four cells and two T018 arms
 
     def test_continue_when_any_bound_read_reaches_the_floor(self):
-        rule = gate_b.futility_rule(self.cells(0.3, 0.4, 0.49, 0.2), screening_report(reading(0.5), reading(0.1)))
-        self.assertEqual((rule['outcome'], rule['skippedTasks']), ('continue', []))  # 0.5 is at the floor
-        rule = gate_b.futility_rule(self.cells(0.3, 0.7, 0.2, 0.2), screening_report(reading(0.1), reading(0.1)))
+        rule = gate_b.futility_rule(self.cells(0.3, 0.4, 0.49, 0.2), screening_report(arm(30), arm(0)))
+        self.assertEqual((rule['outcome'], rule['skippedTasks']), ('continue', []))  # its bound is at or above 0.5
+        rule = gate_b.futility_rule(self.cells(0.3, 0.7, 0.2, 0.2), screening_report(arm(0), arm(0)))
         self.assertEqual(rule['outcome'], 'continue')
 
     def test_counting_rules_cells_and_arms_without_a_reading(self):
         # hook cells unavailable (REQ-039) and a held-share cell give no reading; the rest still decide
         rule = gate_b.futility_rule(self.cells(0.3, 'unavailable', None, 'unavailable'),
-                                    screening_report(reading(0.2), None))
+                                    screening_report(arm(5), None))
         self.assertEqual(rule['outcome'], 'stop')
         self.assertEqual(set(rule['bounds']), {'cell:current/absent', 'screening:alwaysLoad'})
         self.assertIn('cell:current/present:unavailable', rule['reasons'])
@@ -1124,7 +1134,7 @@ class FutilityRuleTests(unittest.TestCase):
         self.assertIn('screening:serverInstructions:unavailable', rule['reasons'])
         # an unavailable bound at or above the floor is not read: it cannot turn a stop into a continue
         self.assertEqual(gate_b.futility_rule(self.cells(0.2, 0.2, 0.2, 0.2),
-                                              screening_report(reading(0.2), reading(None)))['outcome'], 'stop')
+                                              screening_report(arm(5), arm(None)))['outcome'], 'stop')
 
     def test_no_outcome_when_nothing_gives_a_reading(self):
         rule = gate_b.futility_rule(self.cells(None, 'unavailable', None, 'unavailable'), None)
@@ -1133,16 +1143,23 @@ class FutilityRuleTests(unittest.TestCase):
 
     def test_refusals(self):
         self.assertEqual(code_of(self, gate_b.futility_rule, {}, None), 'cells-invalid')
-        bad = dict(screening_report(reading(0.2), reading(0.2)))
+        bad = dict(screening_report(arm(5), arm(5)))
         bad['futility'] = dict(bad['futility'], alpha=0.025)  # the alpha is pinned
         self.assertEqual(code_of(self, gate_b.futility_rule, self.cells(0.1, 0.1, 0.1, 0.1), bad),
                          'screening-report-invalid')
+        cells = self.cells(0.1, 0.1, 0.1, 0.1)
+        for broken in ('not a reading', {'upperBound': 0.2}, dict(arm(5), calls='5'), dict(arm(5), calls=61),
+                       dict(arm(5), upperBound=0.9),  # a bound that is not the exact bound of its counts
+                       dict(arm(None), noReading=None)):
+            with self.subTest(broken=broken):
+                self.assertEqual(code_of(self, gate_b.futility_rule, cells, screening_report(broken, arm(5))),
+                                 'screening-report-invalid')
 
     def test_the_factorial_report_carries_the_rule(self):  # T012: per cell bounds, T018 bounds, outcome
         item_set = gate_items(necessary=30, beneficial=30, unnecessary=60)
         run = run_record('T012')
         cells = {cell: gate_rollouts(item_set, hook=cell.endswith('/present')) for cell in gate_b.CELLS}
-        stop = screening_report(reading(0.4), reading(0.3))
+        stop = screening_report(arm(20), arm(10))
         report = gate_b.factorial(gate_protocol(decisiveCell='use-case-first/present'), record_of(run), run, item_set,
                                   cells, ledger=[], slots=[], screening_report=stop)
         futility = report['futility']
@@ -1228,6 +1245,27 @@ class Factorial2x2FreezeTests(unittest.TestCase):
         (self.root / screening_run.pilots.SIMULATION[1]).write_text('{}', 'utf-8')
         self.assertIn('freeze-analysis', {c for c, _ in freeze_2x2.check(self.root, items=False)['problems']})
 
+    def test_a_real_report_reads_only_the_frozen_t018_report(self):  # REQ-046 input bound to the T018 freeze
+        report_path = self.root / factorial_2x2_run.SCREENING_REPORT
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        value = dict(screening_report(arm(5), arm(5)), runId=gate_b.SCREENING_RUN_ID, protocolSha256='e' * 64)
+        report_path.write_text(json.dumps(value), 'utf-8')
+
+        def code():
+            with self.assertRaises(factorial_2x2_run.PilotRunError) as caught:
+                factorial_2x2_run.read_screening_report(self.root)
+            return caught.exception.code
+        self.assertEqual(code(), 'screening-report-unbound')  # no T018 freeze
+        freeze_path = self.root / gate_b.SCREENING_FREEZE
+        freeze_path.parent.mkdir(parents=True, exist_ok=True)
+        freeze_path.write_text(json.dumps({'protocolSha256': 'e' * 64}), 'utf-8')
+        self.assertEqual(factorial_2x2_run.read_screening_report(self.root)['runId'], gate_b.SCREENING_RUN_ID)
+        for change in ({'runId': 'rehearsal-x'}, {'protocolSha256': 'f' * 64}):
+            report_path.write_text(json.dumps({**value, **change}), 'utf-8')
+            self.assertEqual(code(), 'screening-report-unbound')
+        self.assertEqual(gate_b.SCREENING_RUN_ID, screening_run.RUN_ID)
+        self.assertEqual(gate_b.SCREENING_FREEZE, screening_run.FREEZE)
+
     def test_run_refuses_a_rehearsal_id_and_a_missing_screening_report(self):
         with self.assertRaises(factorial_2x2_run.PilotRunError) as caught:
             factorial_2x2_run.run(self.root / 'home', 'rehearsal-x', co_skills_dir=self.root, root=self.root)
@@ -1269,7 +1307,7 @@ class Factorial2x2RehearsalTests(unittest.TestCase):
         self.assertEqual(set(value['rehearsalStandIns']), {'decisiveCell', 'analysis'})
         self.assertIn(value['futility']['outcome'], ('stop', 'continue', 'no-outcome'))
         self.assertIn('screening-report-missing', value['futility']['reasons'])  # no T018 report: arms unread
-        stand_in = screening_report(reading(0.9), reading(0.1))
+        stand_in = screening_report(arm(50), arm(0))
         value = factorial_2x2_run.report(self.home, 'rehearsal-2x2', rehearsal=True, prompts=8, screening_report=stand_in)
         self.assertEqual(value['futility']['outcome'], 'continue')  # the stand-in alwaysLoad bound reaches 0.5
         with self.assertRaises(factorial_2x2_run.PilotRunError) as caught:

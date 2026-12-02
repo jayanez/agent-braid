@@ -64,6 +64,8 @@ ELEMENTS = (
     ('freeze-hypotheses', 'H1 and H2', ('## H1 and H2', '- **H1**', '- **H2**')),
     ('freeze-futility', 'the REQ-046 futility statement (floor, alpha, what is read, counting rules)',
      ('## REQ-046 futility rule', '**Floor:** 0.5', 'α = 0.05, unadjusted', '**Counting rules:**',
+      '**Stop** if every bound read is below 0.5', '**continue** if any bound read is at or above 0.5',
+      '**no outcome** if nothing gives a reading', 'a hook cell whose context never appears',
       *(f'`{c}`' for c in gate_b.CELLS), *(f'`{a}`' for a in gate_b.SCREENING_LEVERS),
       f'`{gate_b.SCREENING_REPORT.removeprefix(SPEC + "/")}`', 'its `futility.arms`', 'more than 10 %')),
     ('freeze-futility-refusal', 'the runner refusal after a stop (SC-057)',

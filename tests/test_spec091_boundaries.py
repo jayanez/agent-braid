@@ -199,6 +199,10 @@ OMISSIONS = (
     ('freeze-futility', '**Floor:** 0.5.'),
     ('freeze-futility', '**Counting rules:**'),
     ('freeze-futility', 'its `futility.arms`'),
+    ('freeze-futility', '**Stop** if every bound read is below 0.5'),
+    ('freeze-futility', '**continue** if any bound read is at or above 0.5'),
+    ('freeze-futility', '**no outcome** if nothing gives a reading'),
+    ('freeze-futility', 'a hook cell whose context never appears'),
     ('freeze-futility-refusal', '**Binding stop:**'),
 )
 
@@ -265,41 +269,68 @@ class FreezeCheckTests(unittest.TestCase):
 
 
 class FutilityStopTests(unittest.TestCase):
-    """SC-057: after a recorded REQ-046 stop, the runner refuses each selection and held-out task."""
+    """SC-057: after a recorded REQ-046 stop, the shared run gate refuses each selection and held-out task."""
 
-    def write(self, root, outcome):
-        path = root / gate_b.FACTORIAL_REPORT
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def write(self, outcome):
+        path = self.root / gate_b.FACTORIAL_REPORT
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({'futility': {'outcome': outcome}}), 'utf-8')
 
-    def test_a_stop_refuses_selection_and_held_out_tasks(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            for task in gate_b.STOPPED_TASKS:  # no report yet: nothing is stopped
-                gate_b.check_not_stopped(root, task)
-            self.write(root, 'stop')
-            for task in ('T013', 'T019', 'T014', 'T023', 'T021', 'T015'):
-                with self.subTest(task=task), self.assertRaises(gate_b.GateBError) as caught:
-                    gate_b.check_not_stopped(root, task)
-                self.assertEqual(caught.exception.code, 'futility-stop')
-            for task in ('T016', 'T017', 'T012'):  # the OD-12 documentation and T017 stay allowed
-                gate_b.check_not_stopped(root, task)
-            # the gate B loader refuses a stopped task before reading any gate
-            with self.assertRaises(gate_b.GateBError) as caught:
-                gate_b.load_protocol(root, runner.RunGate('SPEC-091', 'T015', 'missing/FREEZE.json'), 'r')
-            self.assertEqual(caught.exception.code, 'futility-stop')
-            for outcome in ('continue', 'no-outcome'):
-                self.write(root, outcome)
-                gate_b.check_not_stopped(root, 'T013')
+    def gate_code(self, task):
+        with self.assertRaises(runner.RunnerError) as caught:
+            runner.check_run_gate(self.root, runner.RunGate('SPEC-091', task, 'missing/FREEZE.json'), 'r')
+        return caught.exception.code
+
+    def assert_stopped(self, task):
+        self.write('stop')
+        self.assertEqual(self.gate_code(task), 'futility-stop')
+
+    def test_t013_is_refused_after_a_stop(self):
+        self.assert_stopped('T013')
+
+    def test_t019_is_refused_after_a_stop(self):
+        self.assert_stopped('T019')
+
+    def test_t014_is_refused_after_a_stop(self):
+        self.assert_stopped('T014')
+
+    def test_t023_is_refused_after_a_stop(self):
+        self.assert_stopped('T023')
+
+    def test_t021_is_refused_after_a_stop(self):
+        self.assert_stopped('T021')
+
+    def test_t015_is_refused_after_a_stop(self):
+        self.assert_stopped('T015')
+
+    def test_allowed_tasks_and_outcomes_pass_the_rule(self):  # then fail later, at the missing freeze
+        self.write('stop')
+        for task in ('T016', 'T017', 'T012'):  # the OD-12 documentation, T016 and T017 stay allowed
+            self.assertEqual(self.gate_code(task), 'protocol-not-frozen')
+        for outcome in ('continue', 'no-outcome'):
+            self.write(outcome)
+            self.assertEqual(self.gate_code('T013'), 'protocol-not-frozen')
+
+    def test_an_absent_report_before_and_after_the_2x2_freeze(self):
+        # before the T011 freeze no rule reading can exist: allowed (documented in check_not_stopped)
+        self.assertEqual(self.gate_code('T014'), 'protocol-not-frozen')
+        freeze = self.root / gate_b.FACTORIAL_FREEZE
+        freeze.parent.mkdir(parents=True, exist_ok=True)
+        freeze.write_text('{}', 'utf-8')
+        for task in gate_b.STOPPED_TASKS:  # frozen, report absent: the outcome is unknown
+            with self.subTest(task=task):
+                self.assertEqual(self.gate_code(task), 'futility-unknown')
+        self.assertEqual(self.gate_code('T017'), 'protocol-not-frozen')
 
     def test_an_unreadable_record_refuses(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / gate_b.FACTORIAL_REPORT).parent.mkdir(parents=True)
-            (root / gate_b.FACTORIAL_REPORT).write_text('{}', 'utf-8')
-            with self.assertRaises(gate_b.GateBError) as caught:
-                gate_b.check_not_stopped(root, 'T014')
-            self.assertEqual(caught.exception.code, 'futility-record-invalid')
+        (self.root / gate_b.FACTORIAL_REPORT).parent.mkdir(parents=True)
+        (self.root / gate_b.FACTORIAL_REPORT).write_text('{}', 'utf-8')
+        self.assertEqual(self.gate_code('T014'), 'futility-record-invalid')
 
 
 if __name__ == '__main__':

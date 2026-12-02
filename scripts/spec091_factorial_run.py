@@ -249,7 +249,12 @@ def read_screening_report(root: Path) -> dict:
     if not path.is_file():
         raise PilotRunError(f'{SCREENING_REPORT} does not exist: REQ-046 reads the T018 lever-arm bounds, so the 2x2 '
                             'runs after the T018 report', 'screening-report-missing')
-    return json.loads(path.read_text('utf-8'))
+    value = json.loads(path.read_text('utf-8'))
+    try:
+        gate_b.check_screening_binding(root, value)
+    except gate_b.GateBError as exc:
+        raise PilotRunError(str(exc).removeprefix(f'{exc.code}: '), exc.code) from exc
+    return value
 
 
 def run(home, run_id: str, *, co_skills_dir: Path, root: Path = ROOT, environ=None) -> dict:

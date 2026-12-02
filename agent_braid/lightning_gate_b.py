@@ -168,7 +168,6 @@ def load_protocol(root: Path, gate: runner.RunGate, run_id: str) -> tuple[GateBP
     must appear in the frozen protocol."""
     if gate.spec != SPECIFICATION or gate.task not in TASKS:
         raise GateBError(f'Gate B analysis applies to {SPECIFICATION} {", ".join(TASKS)} only', 'out-of-scope')
-    check_not_stopped(root, gate.task)  # SC-057: before the gate, so a stopped task is refused first
     record = runner.check_run_gate(root, gate, run_id)
     freeze = json.loads((root / gate.freeze).read_text())
     if 'gateB' not in freeze:
@@ -696,8 +695,43 @@ def _screening_readings(report: Mapping | None) -> tuple[dict[str, dict | None],
         reading = futility['arms'].get(name)
         if reading is None:  # recorded unavailable (plan item 9) or absent: no reading
             reasons.append(f'screening:{name}:unavailable')
+        else:
+            _check_reading(name, reading)
         out[name] = reading
     return out, reasons
+
+
+def _check_reading(name: str, reading) -> None:
+    """A T018 arm reading has the `futility_reading` shape, and its bound is the exact one-sided Clopper-Pearson upper
+    bound of its own calls and items at the pinned alpha."""
+    def bad(why: str):
+        return GateBError(f'The T018 futility reading of {name} is invalid: {why}', 'screening-report-invalid')
+    if not isinstance(reading, Mapping) or not {'items', 'calls', 'upperBound', 'noReading'} <= set(reading):
+        raise bad('not a REQ-046 reading')
+    items, calls, bound = reading['items'], reading['calls'], reading['upperBound']
+    if type(items) is not int or type(calls) is not int or not 0 <= calls <= items:
+        raise bad('calls and items must be counts with calls <= items')
+    if bound is None:
+        if not isinstance(reading['noReading'], str) or not reading['noReading']:
+            raise bad('a reading without a bound names why')
+        return
+    if type(bound) not in (int, float) or items == 0 \
+            or not math.isclose(bound, stats.clopper_pearson_upper(calls, items, FUTILITY_ALPHA), abs_tol=1e-12):
+        raise bad('its upperBound is not the exact one-sided bound of its calls and items at alpha 0.05')
+
+
+def check_screening_binding(root: Path, report: Mapping) -> None:
+    """A real T012 report or run reads only the report of the frozen T018 run: its run id and protocol sha256 must
+    equal the T018 freeze's."""
+    path = Path(root) / SCREENING_FREEZE
+    if not path.is_file():
+        raise GateBError(f'{SCREENING_FREEZE} does not exist: the T018 report is bound to no freeze',
+                         'screening-report-unbound')
+    frozen = json.loads(path.read_text('utf-8')).get('protocolSha256')
+    if not isinstance(report, Mapping) or report.get('runId') != SCREENING_RUN_ID \
+            or report.get('protocolSha256') != frozen:
+        raise GateBError(f'The T018 report is not the report of run {SCREENING_RUN_ID} under the frozen T018 protocol',
+                         'screening-report-unbound')
 
 
 def futility_rule(cell_readings: Mapping[str, Mapping | None], screening_report: Mapping | None) -> dict:
@@ -731,14 +765,26 @@ def futility_rule(cell_readings: Mapping[str, Mapping | None], screening_report:
             'note': 'a futility rule, not a gate: a bound at or above the floor supports nothing (REQ-046 (d))'}
 
 
+FACTORIAL_FREEZE = f'{PROMPT_DIRECTORY}/factorial-2x2/FREEZE.json'
+SCREENING_FREEZE = f'{PROMPT_DIRECTORY}/pilots/lever-screening/FREEZE.json'
+SCREENING_RUN_ID = 'gate-b-lever-screening-1'  # scripts/spec091_screening_run.RUN_ID
+
+
 def check_not_stopped(root: Path, task: str) -> None:
     """SC-057: refuse a selection or held-out task once `evidence/factorial-2x2.json` records a REQ-046 stop. The
-    stop is binding; resuming needs a new dated owner decision and a newly preregistered design on new data."""
+    stop is binding; resuming needs a new dated owner decision and a newly preregistered design on new data.
+
+    `lightning_runner.check_run_gate` calls this for every SPEC-091 gate. Before the T011 freeze an absent report is
+    allowed (no rule reading can exist yet); once the 2x2 is frozen, an absent T012 report refuses the stopped tasks
+    (`futility-unknown`)."""
     if task not in STOPPED_TASKS:
         return
     path = Path(root) / FACTORIAL_REPORT
     if not path.is_file():
-        return
+        if (Path(root) / FACTORIAL_FREEZE).is_file():
+            raise GateBError(f'{task} waits for the REQ-046 outcome: the 2x2 is frozen but {FACTORIAL_REPORT} does '
+                             'not exist', 'futility-unknown')
+        return  # before the T011 freeze no rule reading exists yet; these tasks also depend on T012 themselves
     try:
         outcome = json.loads(path.read_text('utf-8'))['futility']['outcome']
     except (ValueError, KeyError, TypeError) as exc:
