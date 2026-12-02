@@ -1161,14 +1161,14 @@ class FutilityRuleTests(unittest.TestCase):
         cells = {cell: gate_rollouts(item_set, hook=cell.endswith('/present')) for cell in gate_b.CELLS}
         stop = screening_report(arm(20), arm(10))
         report = gate_b.factorial(gate_protocol(decisiveCell='use-case-first/present'), record_of(run), run, item_set,
-                                  cells, ledger=[], slots=[], screening_report=stop)
+                                  cells, ledger=[], slots=[], screening_report=stop, with_futility=True)
         futility = report['futility']
         self.assertEqual(futility['outcome'], 'stop')  # nothing calls: every bound is far below 0.5
         self.assertEqual(futility['bounds']['cell:current/absent'], stats.clopper_pearson_upper(0, 60, 0.05))
         # hook cells whose context never appears give no reading (REQ-039)
         silent = dict(cells, **{c: gate_rollouts(item_set) for c in gate_b.CELLS if c.endswith('/present')})
         report = gate_b.factorial(gate_protocol(decisiveCell='use-case-first/present'), record_of(run), run, item_set,
-                                  silent, ledger=[], slots=[])
+                                  silent, ledger=[], slots=[], with_futility=True)
         self.assertIsNone(report['futility']['reads']['cell:current/present'])
         self.assertEqual(report['futility']['outcome'], 'stop')  # the two description cells still read
 

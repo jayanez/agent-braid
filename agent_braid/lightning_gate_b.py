@@ -604,12 +604,14 @@ def _interaction(outcomes, labels: Mapping[str, str], protocol: GateBProtocol) -
 
 def factorial(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[str, Mapping],
               cells: Mapping[str, Iterable[Mapping]], *, ledger: list[dict], slots: list[runner.Slot],
-              events: Iterable[str] = (), screening_report: Mapping | None = None) -> dict:
+              events: Iterable[str] = (), screening_report: Mapping | None = None,
+              with_futility: bool = False) -> dict:
     """The 2x2 report of T012: both metrics per cell, the two main effects with Holm over their recall tests and
     false-positive noninferiority per effect, the interaction with TOST and H2, and the REQ-014 criterion on the
     decisive cell against the shipped-build cell, or on the description-only comparison when the hook arm is
     unavailable (REQ-013 f, g; SC-049). Its `futility` field is the REQ-046 rule (`futility_rule`) over each cell and
-    the T018 lever arms of ``screening_report`` (none: the arms give no reading)."""
+    the T018 lever arms of ``screening_report`` (none: the arms give no reading), present only ``with_futility`` so the
+    T007 factorial journal replay keeps its committed digest."""
     if not isinstance(protocol, GateBProtocol):
         raise GateBError('The gate B protocol comes from GateBProtocol.parse', 'protocol-invalid')
     check_scope(run, record, FACTORIAL_TASK)
@@ -664,8 +666,8 @@ def factorial(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
             'hookArm': {'available': not silent, 'cellsWithoutContext': silent},
             'cells': {cell: _arm_summary(protocol, results[cell], run['arms'][cell], complete) for cell in CELLS},
             'effects': effects, 'family': family, 'interaction': interaction, 'h2': h2,
-            'heldOutCriterion': criterion, 'futility': futility, 'promotion': 'none',
-            'executionAuthorization': False}
+            'heldOutCriterion': criterion, **({'futility': futility} if with_futility else {}),
+            'promotion': 'none', 'executionAuthorization': False}
 
 
 # --- REQ-046 futility rule (T001 addendum of 2026-11-30) ----------------------------------------------------------

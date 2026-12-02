@@ -342,7 +342,7 @@ def report(home, run_id: str, *, root: Path = ROOT, rehearsal: bool = False, pro
     record = record or {k: run_value[k] for k in ('specification', 'task', 'runId', 'protocolSha256')}
     cells = {CELL_OF[name]: values for name, values in rollouts.items()}
     try:
-        value = gate_b.factorial(protocol, record, run_value, items, cells, ledger=ledger, slots=slots, events=events,
+        value = gate_b.factorial(protocol, record, run_value, items, cells, ledger=ledger, slots=slots, events=events, with_futility=True,
                                  screening_report=screening_report)
     except gate_b.GateBError as exc:
         raise PilotRunError(str(exc).removeprefix(f'{exc.code}: '), exc.code) from exc
