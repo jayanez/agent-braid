@@ -80,6 +80,11 @@ DROP_REQUEST = frozenset((
     "origin", "referer"))
 # A request carrying one of these comes from a browser page, not from the container's client.
 BROWSER_HEADERS = ("origin", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest")
+# Refusals that count toward max_refused: what the client asked for is not allowed.
+POLICY_REFUSALS = frozenset((
+    "connect-refused", "method-not-allowed", "absolute-form-refused", "host-not-allowlisted", "path-not-allowed",
+    "browser-request-refused", "malformed-request", "length-required", "bad-content-length",
+    "request-too-large"))
 # Upstream headers never returned: cookies and hop-by-hop headers (the reply is close-delimited).
 DROP_RESPONSE = frozenset((
     "set-cookie", "set-cookie2", "connection", "keep-alive", "proxy-connection", "transfer-encoding", "te",
@@ -210,7 +215,9 @@ def usable(token) -> Optional[str]:
 
 def secret_forms(secret: str) -> List[bytes]:
     """The exact token and the encodings a reflected copy commonly takes."""
-    forms = {secret, quote(secret, safe=""), quote(secret, safe="").lower(), secret.replace("/", "\\/")}
+    encoded = quote(secret, safe="")
+    lower_hex = re.sub(r"%[0-9A-F]{2}", lambda m: m.group().lower(), encoded)
+    forms = {secret, encoded, lower_hex, secret.replace("/", "\\/")}
     return sorted((f.encode("ascii") for f in forms), key=len, reverse=True)
 
 
@@ -245,7 +252,8 @@ class Scrubber:
         return data[:len(data) - keep]
 
     def flush(self) -> bytes:
-        out, self.tail = self.tail, b""
+        """The held tail is a prefix of a credential form, so it is masked, never sent as is."""
+        out, self.tail = b"*" * len(self.tail), b""
         return out
 
     def text(self, value: str) -> str:
@@ -261,6 +269,10 @@ def tls_connect(host: str, port: int, timeout: int) -> http.client.HTTPConnectio
     return http.client.HTTPSConnection(host, port, timeout=timeout, context=ssl.create_default_context())
 
 
+class ClientGone(Exception):
+    """The client stopped reading the response; not an upstream error."""
+
+
 class Refusal(Exception):
     def __init__(self, status: int, reason: str):
         super().__init__(reason)
@@ -273,6 +285,7 @@ class Counters:
     forwarded: int = 0
     refused: Dict[str, int] = field(default_factory=dict)
     upstreamErrors: int = 0
+    clientErrors: int = 0
     truncatedResponses: int = 0
     scrubbedOccurrences: int = 0
     inFlight: int = 0
@@ -288,7 +301,7 @@ class _Server(http.server.ThreadingHTTPServer):
     def process_request(self, request, client_address):
         """At most ``max_connections`` open connections; any further one is closed unanswered."""
         if not self.connection_slots.acquire(blocking=False):
-            self.proxy.refused("connection-cap", log=False)
+            self.proxy.refused("connection-cap")
             self.shutdown_request(request)
             return
         try:
@@ -322,6 +335,7 @@ class CredentialProxy:
         self.log_stream = log if log is not None else sys.stderr
         self.counters = Counters()
         self._lock = threading.Lock()
+        self._log_lock = threading.Lock()
         self._idle = threading.Condition(self._lock)
         self._stopped = threading.Event()
         self._done = threading.Event()
@@ -381,7 +395,7 @@ class CredentialProxy:
     # logging: fixed fields only, never a header value, a body or an exception message
     def log(self, event: str, **fields) -> None:
         line = json.dumps({"event": event, "at": round(time.time(), 3), **fields}, sort_keys=True)
-        with self._lock:
+        with self._log_lock:
             try:
                 self.log_stream.write(line + "\n")
                 self.log_stream.flush()
@@ -389,11 +403,13 @@ class CredentialProxy:
                 pass
 
     # accounting
-    def refused(self, reason: str, log: bool = True) -> None:
+    def refused(self, reason: str) -> None:
+        """Counts a refusal; only policy refusals (not transient 5xx, timeouts or caps) count
+        toward ``max_refused``."""
         with self._lock:
             self.counters.refused[reason] = self.counters.refused.get(reason, 0) + 1
-            total = sum(self.counters.refused.values())
-        if total >= self.config.max_refused:
+            total = sum(n for r, n in self.counters.refused.items() if r in POLICY_REFUSALS)
+        if reason in POLICY_REFUSALS and total >= self.config.max_refused:
             self.stop("max-refused")
 
     def reserve(self) -> None:
@@ -510,6 +526,8 @@ def _handler(proxy: CredentialProxy):
                     left -= len(part)
             except OSError:
                 raise Refusal(408, "client-timeout") from None
+            finally:
+                self.connection.settimeout(config.client_timeout_seconds)
             return b"".join(parts)
 
         def _body(self, started: float) -> bytes:
@@ -543,6 +561,20 @@ def _handler(proxy: CredentialProxy):
             finally:
                 proxy.release()
 
+        @staticmethod
+        def _bound(connection, deadline: float) -> None:
+            """Each upstream wait ends by the request deadline, not only by the per-read timeout."""
+            remaining = max(0.01, deadline - time.monotonic())
+            if connection.sock is not None:
+                connection.sock.settimeout(min(remaining, config.upstream_timeout_seconds))
+
+        def _send(self, data: bytes) -> None:
+            try:
+                self.wfile.write(data)
+                self.wfile.flush()
+            except OSError:
+                raise ClientGone() from None
+
         def _exchange(self, target: str, body: bytes, token: str):
             scrub = Scrubber(token)
             headers = [(k, v) for k, v in self.headers.items() if k.lower() not in DROP_REQUEST]
@@ -558,6 +590,7 @@ def _handler(proxy: CredentialProxy):
                 for name, value in headers:
                     connection.putheader(name, value)
                 connection.endheaders(body)
+                self._bound(connection, deadline)
                 response = connection.getresponse()
                 status = response.status
                 if 300 <= status < 400:
@@ -573,24 +606,29 @@ def _handler(proxy: CredentialProxy):
                 self.end_headers()
                 received = 0
                 while True:
-                    if time.monotonic() > deadline or received > config.max_response_bytes:
+                    if time.monotonic() >= deadline or received >= config.max_response_bytes:
                         with proxy._lock:
                             proxy.counters.truncatedResponses += 1
-                        proxy.log("response-cut", reason="deadline" if time.monotonic() > deadline
+                        proxy.log("response-cut", reason="deadline" if time.monotonic() >= deadline
                                   else "max-response-bytes")
                         break
-                    chunk = response.read1(CHUNK)
+                    self._bound(connection, deadline)
+                    chunk = response.read1(min(CHUNK, config.max_response_bytes - received))
                     if not chunk:
                         break
                     received += len(chunk)
                     out = scrub.feed(chunk)
                     if out:
-                        self.wfile.write(out)
-                        self.wfile.flush()
+                        self._send(out)
                         sent += len(out)
                 rest = scrub.flush()
-                self.wfile.write(rest)
+                self._send(rest)
                 sent += len(rest)
+            except ClientGone:
+                with proxy._lock:
+                    proxy.counters.clientErrors += 1
+                    proxy.counters.truncatedResponses += 1
+                proxy.log("client-error")
             except (OSError, ValueError, http.client.HTTPException) as error:
                 # The error type only: a message could quote a header value.
                 with proxy._lock:

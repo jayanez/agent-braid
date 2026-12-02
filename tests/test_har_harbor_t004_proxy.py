@@ -163,9 +163,13 @@ class ForwardingTests(ProxyCase):
         self.assertEqual(proxy.record()["scrubbedOccurrences"], 3)
 
     def test_the_credential_never_reaches_logs_records_or_stdout(self):
-        proxy = self.start()
-        replies = [self.call(proxy) for _ in range(2)] + [self.call(proxy, host="evil.example:80")]
-        written = self.everything_written(proxy, *replies)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            proxy = self.start()
+            replies = [self.call(proxy) for _ in range(2)] + [self.call(proxy, host="evil.example:80")]
+            proxy.stop("test")
+            proxy.wait(10)
+        written = self.everything_written(proxy, *replies) + out.getvalue().encode() + err.getvalue().encode()
         self.assertNotIn(TOKEN.encode(), written)
         self.assertEqual(gates.credential_findings(written), [])
         self.assertNotIn(b"x-api-key", written.lower())
@@ -302,6 +306,38 @@ class FailClosedTests(ProxyCase):
 
 
 class LimitTests(ProxyCase):
+    def test_response_byte_cap_is_exact(self):
+        proxy = self.start(replace(self.config, max_response_bytes=10))
+        status, _, body = self.call(proxy)
+        self.assertEqual((status, len(body)), (200, 10))
+        self.assertEqual(proxy.record()["truncatedResponses"], 1)
+
+    def test_transient_refusals_do_not_stop_the_proxy(self):
+        proxy = self.start(replace(self.config, max_refused=1))
+        proxy.refused("concurrency-cap")
+        proxy.refused("upstream-error")
+        self.assertIsNone(proxy.record()["stopReason"])
+        proxy.refused("path-not-allowed")
+        self.assertEqual(proxy.wait(10)["stopReason"], "max-refused")
+
+    def test_main_prints_the_record_on_stdout(self):
+        class Stub:
+            def __init__(self, config, credential, connect=None, log=None):
+                self.config, self.credential = config, credential
+
+            def start(self):
+                return self
+
+            def wait(self, timeout=None):
+                return {"format": cp.FORMAT, "stopReason": "max-requests", "forwarded": 1}
+        original = cp.CredentialProxy
+        cp.CredentialProxy = Stub
+        self.addCleanup(setattr, cp, "CredentialProxy", original)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cp.main(["--credential-env", "BRAID_T004_TOKEN"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["stopReason"], "max-requests")
+
     def test_shuts_down_after_max_requests(self):
         proxy = self.start(replace(self.config, max_requests=2))
         self.assertEqual(self.call(proxy, host="evil.example")[0], 403)  # a refusal spends no budget
@@ -431,6 +467,12 @@ class ConfigTests(unittest.TestCase):
                      "abcdefgh\\/ijklmnop+qrst="):
             self.assertNotIn(form.encode(), scrub.feed(b"<" + form.encode() + b">") + scrub.flush(), form)
         self.assertEqual(scrub.feed(b"event: done\n\n"), b"event: done\n\n")  # nothing held back
+        mixed = cp.Scrubber("AbCd/EfGh+IjKl=MnOp")
+        out = mixed.feed(b"<AbCd%2fEfGh%2bIjKl%3dMnOp>") + mixed.flush()
+        self.assertNotIn(b"AbCd", out)
+        cut = cp.Scrubber(TOKEN)  # a stream that ends inside the token sends no part of it
+        out = cut.feed(b"data: " + TOKEN[:-1].encode()) + cut.flush()
+        self.assertEqual(out, b"data: " + b"*" * (len(TOKEN) - 1))
 
 
 if __name__ == "__main__":

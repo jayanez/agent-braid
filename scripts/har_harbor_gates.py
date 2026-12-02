@@ -1117,16 +1117,19 @@ T004_BLOCKERS = (
 )
 PROXY_DIR = ROOT / "scripts/harbor_t004"
 PROXY_SCRIPT = PROXY_DIR / "credential_proxy.py"
-PROXY_COMMAND = ("read -rs BRAID_T004_TOKEN && export BRAID_T004_TOKEN && "
-                 "python3 scripts/harbor_t004/credential_proxy.py --credential-env BRAID_T004_TOKEN")
+PROXY_COMMAND = ("( read -rs BRAID_T004_TOKEN && export BRAID_T004_TOKEN && "
+                 "python3 scripts/harbor_t004/credential_proxy.py --credential-env BRAID_T004_TOKEN )")
 
 
 def _proxy():
     """The OD-3 (a) proxy module (owner, Q7, 2026-12-02); loaded from its file, never run here."""
-    if str(PROXY_DIR) not in sys.path:
-        sys.path.insert(0, str(PROXY_DIR))
-    import credential_proxy
-    return credential_proxy
+    if "credential_proxy" not in sys.modules:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("credential_proxy", PROXY_SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["credential_proxy"] = module
+        spec.loader.exec_module(module)
+    return sys.modules["credential_proxy"]
 
 
 def proxy_config() -> dict:
@@ -1310,7 +1313,8 @@ GATE_LIMITS = {
         "It forwards only plain /v1/ paths (no percent-encoding, backslash, ';' or dot segment) with GET or POST; "
         "any further path or host needs a recorded owner decision.",
         "Any local process on the Mac can use the proxy while it runs: it has no client key. Browser requests "
-        "(Origin or Sec-Fetch headers) are refused, and only forwarded requests count against maxRequests.",
+        "(Origin or Sec-Fetch headers) are refused; only forwarded requests count against maxRequests and only "
+        "policy refusals against maxRefused.",
         "Its lifetime is maxSeconds plus at most one request deadline for forwards in flight; header reading is "
         "bounded per read and by the connection cap, not by a total deadline.",
     ],
