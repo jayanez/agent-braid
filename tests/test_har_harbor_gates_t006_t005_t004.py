@@ -455,9 +455,16 @@ class CostGateTests(unittest.TestCase):
         self.assertEqual(mixed["reason"], "account-label-not-opaque")
         settle = gates.trial_settle(r["pre"], dict(r["post"], account="a@b"), NOW, r["cohort"], r["credentialAccount"])
         self.assertEqual(settle["reason"], "account-label-not-opaque")
+        only_credential = gates.trial_admit(r["pre"], NOW, r["cohort"], "a@b")
+        self.assertEqual(only_credential["reason"], "account-label-not-opaque")
+        self.assertEqual(gates.trial_admit(None, NOW, r["cohort"], "a@b")["reason"], "account-label-not-opaque")
         evidence = passed_evidence(self.dir, "T003", "T006")
-        with self.assertRaises(gates.Refused):
-            gates.run_t005(email, NOW, "c" * 40, evidence=evidence)
+        post_email = readings()
+        post_email["post"] = dict(post_email["post"], account="a@b")
+        no_pre = dict(readings(), credentialAccount="a@b", pre=None)
+        for case in (email, post_email, no_pre):
+            with self.assertRaisesRegex(gates.Refused, "account-label-not-opaque"):
+                gates.run_t005(case, NOW, "c" * 40, evidence=evidence)
 
     def test_a_stop_never_launches(self):
         launched = []

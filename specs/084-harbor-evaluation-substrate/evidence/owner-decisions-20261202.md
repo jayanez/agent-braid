@@ -42,7 +42,8 @@ Effects:
   `agent_braid/harness_quota.py` is not changed.
 - The account label is opaque, such as `plan-1`, and never an email.
 - The gate now refuses any label that contains `@` (`account-label-not-opaque`), for both the
-  credential's account and each reading's account. Such a refusal records nothing.
+  credential's account and each reading's account. The credential's label is checked before the
+  readings. Such a refusal records nothing.
 - The record keeps only the label's sha256.
 
 ## Q5. The cohort for container trials
@@ -51,7 +52,8 @@ Answer: "Cohorte Harbor propia (Recomendado)"
 
 Effects:
 
-- Container trials count against their own Harbor D2 cohort, separate from the SPEC-049 cohort ledger.
+- Container trials count against their own Harbor D2 cohort. The question's alternative,
+  sharing the SPEC-049 D2 cohort ledger, was not chosen.
 - For T005, which runs no trial and uses no unit, the cohort is typed as
   `{"unitsUsed": 0, "cohortWeeklyPercent": 0}`.
 - The cohort state for real trials is decided before T010.

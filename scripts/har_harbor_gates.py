@@ -933,14 +933,16 @@ def account_sha256(account: str) -> str:
 
 
 def _account_stop(envelope, credential_account, role: str) -> Optional[str]:
-    if envelope is None:
-        return f"missing-{role}-reading"
-    if not isinstance(envelope, dict) or set(envelope) != {"account", "reading"}:
-        return "unparseable-reading-envelope"
+    # The credential's label is checked first, so an email-looking label refuses even when a
+    # reading is missing or malformed.
     if not isinstance(credential_account, str) or not credential_account.strip():
         return "credential-account-unnamed"
     if "@" in credential_account:
         return "account-label-not-opaque"
+    if envelope is None:
+        return f"missing-{role}-reading"
+    if not isinstance(envelope, dict) or set(envelope) != {"account", "reading"}:
+        return "unparseable-reading-envelope"
     account = envelope["account"]
     if not isinstance(account, str) or not account.strip():
         return "unnamed-account"
@@ -1250,8 +1252,8 @@ GATE_LIMITS = {
         "on real readings with no use in between.",
         "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not "
         "infeasibility.",
-        "The record keeps an unsalted sha256 of the account label; the label is opaque (plan-1) and one "
-        "containing '@' refuses, but a guessable opaque label can still be recovered from its hash.",
+        "The record keeps an unsalted sha256 of the account label; a label containing '@' refuses, but any "
+        "guessable label (such as plan-1) can still be recovered from its hash.",
     ],
     "T004": [
         "The scan finds the listed patterns and the planted canary; credential material in another encoding is "
