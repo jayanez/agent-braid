@@ -14,6 +14,7 @@ import math
 import signal
 from typing import Any, Literal, Union
 
+from . import host_registry
 from .tooling_host_events import (
     MAX_COUNTER,
     MAX_DEPTH,
@@ -22,7 +23,7 @@ from .tooling_host_events import (
     MAX_STREAM_BYTES,
 )
 
-Host = Literal["claude", "codex"]
+Host = Literal[host_registry.stored("host-events")]
 SourceTimestamp = Union[str, int, float, None]
 _CLAUDE_TERMINAL = {
     "success", "error_max_turns", "error_during_execution", "error_max_budget_usd",
@@ -179,7 +180,7 @@ class IncrementalUsageObserver:
     """
 
     def __init__(self, host: Host) -> None:
-        if host not in ("claude", "codex"):
+        if host not in host_registry.stored("host-events"):
             raise IncrementalUsageError("unsupported host")
         self.host = host
         self._buffer = bytearray()

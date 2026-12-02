@@ -32,7 +32,7 @@ BLOCKED = {socket: ('socket', 'create_connection', 'socketpair', 'getaddrinfo', 
            os: ('system', 'popen', 'fork', 'forkpty', 'posix_spawn', 'posix_spawnp', 'execv', 'execve', 'execvp',
                 'execvpe', 'spawnv', 'spawnve')}
 LOCAL = {'lightning_adapter', 'lightning_config', 'lightning_redact', 'lightning_store', 'plugin_registry',
-         'trace_adapter'}  # the modules lightning_export may import
+         'trace_adapter', 'host_registry'}  # the modules lightning_export may import (host_registry: SPEC-087 T005)
 # Allow-list: every module lightning_export.py imports, top-level or lazy. Adding one needs a conscious edit here.
 STDLIB = {'__future__', 'datetime', 'hashlib', 'json', 'os', 'pathlib', 're', 'shutil', 'stat', 'tempfile'}
 CLOSURE_FORBIDDEN = ('socket', 'asyncio', 'ssl', 'http', 'http.client', 'urllib.request', 'multiprocessing')

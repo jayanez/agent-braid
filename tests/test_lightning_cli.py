@@ -132,7 +132,7 @@ class SetupTests(unittest.TestCase):
 class BoundaryTests(unittest.TestCase):
     def test_modules_import_only_stdlib_and_open_no_sockets_or_processes(self):
         allowed_local = {'lightning_config', 'lightning_schema', 'lightning_store', 'plugin_registry',
-                         'lightning_runner', 'lightning_resources', 'lightning_arm', 'lightning_adapter', 'lightning_redact', 'view_loom', 'system_one_shadow', 'trace_adapter', 'lightning_export', 'lightning_promote', 'lightning_levers'}  # SPEC-091 T006: the T004 host caps; SPEC-073: promotion preview; SPEC-075: dataset export; SPEC-074: consent gate; SPEC-071/072: the CLI delegates runs lazily; BL.0 modules launch nothing
+                         'lightning_runner', 'lightning_resources', 'lightning_arm', 'lightning_adapter', 'lightning_redact', 'view_loom', 'system_one_shadow', 'trace_adapter', 'lightning_export', 'lightning_promote', 'lightning_levers', 'host_registry'}  # SPEC-087 T005: the host lists (stdlib only); SPEC-091 T006: the T004 host caps; SPEC-073: promotion preview; SPEC-075: dataset export; SPEC-074: consent gate; SPEC-071/072: the CLI delegates runs lazily; BL.0 modules launch nothing
         for name in MODULES:
             tree = ast.parse((ROOT / 'agent_braid' / f'{name}.py').read_text())
             for node in ast.walk(tree):
@@ -176,7 +176,8 @@ BL2_ALLOWED = {'plugin_registry', 'harness_host_claude',  # SPEC-070/071 runner 
                'system_one_shadow',  # SPEC-074 REQ-006/007: episode validation and read-only day-file read
                'spec079_freeze',  # SPEC-079: the v4 freeze definition and boundary check a v4-test run applies
                'spec091_build_items',  # SPEC-091 T008: the label-freeze check a noise pilot run applies
-               'spec090_pilot'}  # SPEC-091 T008: the SPEC-090 sizing input the gate B pilot report emits
+               'spec090_pilot',  # SPEC-091 T008: the SPEC-090 sizing input the gate B pilot report emits
+               'host_registry'}  # SPEC-087 T005: the host lists; stdlib only, reads and launches nothing
 BL2_FORBIDDEN_NAMES = {'decide', 'begin', 'execute', 'recover', 'harness_promotion',
                        'import_module', '__import__'}  # no dynamic import around the static checks
 BL2_FORBIDDEN_MODULES = ('agent_braid.harness_promotion', 'agent_braid.harness_auto_promotion',

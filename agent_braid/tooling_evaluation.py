@@ -21,6 +21,7 @@ from .tooling_subscription import (
     SubscriptionError,
     policy_sha256 as _subscription_policy_sha256,
 )
+from . import host_registry
 from . import tooling_model_identity as model_identity_policy
 from . import tooling_subscription_estimate as subscription_estimate
 
@@ -32,7 +33,7 @@ REGISTRATION_SCHEMA_V4 = "agent-braid-m45-registration-v4"
 REGISTRATION_SCHEMA_V5 = "agent-braid-m45-registration-v5"
 REGISTRATION_SCHEMA_V6 = "agent-braid-m45-registration-v6"
 LEDGER_SCHEMA = "agent-braid-m45-ledger-v1"
-HOSTS = ("codex", "claude-code")
+HOSTS = host_registry.stored("tooling-measurement")
 ARMS = ("cli", "mcp-only", "mcp-plus-skills")
 JOURNEY_CLASSES = (
     "analyze-interactions",

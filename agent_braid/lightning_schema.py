@@ -18,6 +18,8 @@ import json
 import math
 import re
 
+from . import host_registry
+
 ROLLOUT_SCHEMA = 'braid-lightning-rollout/v0.1'
 EVENT_SCHEMA = 'braid-lightning-event/v0.1'
 RESULT_SCHEMA = 'braid-lightning-attempt-result/v0.1'  # SPEC-071
@@ -34,7 +36,7 @@ VALID_TRANSITIONS = {
 TERMINAL_STATES = frozenset({SUCCEEDED, FAILED})
 DEFAULT_ATTEMPT_ID = '0'
 
-HOSTS = ('claude-code', 'opencode')
+HOSTS = host_registry.stored('lightning-run')
 EVENT_TYPES = ('attempt_start', 'model_request', 'tool_call', 'reward', 'attempt_end')
 REWARD_SOURCES = ('verifier', 'fallback')
 REQUEST_STATUSES = ('ok', 'error')

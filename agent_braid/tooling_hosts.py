@@ -21,6 +21,7 @@ import tomllib
 from types import MappingProxyType
 from typing import Any, Callable, Mapping, Protocol
 
+from . import host_registry
 from . import tooling_capture as capture
 from . import tooling_evaluation as evaluation
 from . import tooling_host_events
@@ -30,7 +31,7 @@ from . import tooling_registration_v6 as source_registration
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _MAX_CLAUDE_SETTINGS_BYTES = 16 * 1024
-_SUPPORTED_HOSTS = {"codex", "claude-code"}
+_SUPPORTED_HOSTS = frozenset(host_registry.stored("tooling-measurement"))
 _SUPPORTED_ARMS = {"mcp-only", "mcp-plus-skills"}
 _SKILLS = (
     "agent-braid-analyze", "agent-braid-plan", "agent-braid-execute",
@@ -312,7 +313,7 @@ class HostSessionAdapter(tooling_sessions.SessionAdapter):
             if len(raw) > tooling_host_events.MAX_STREAM_BYTES:
                 raise HostPreparationError("host JSONL exceeds the parser byte bound")
             parsed = tooling_host_events.parse_host_events(
-                "codex" if plan.host == "codex" else "claude", raw,
+                host_registry.spelling(plan.host, "host-events"), raw,
                 version=plan.version, expected_model=plan.model,
                 expected_mcp_servers=plan.mcp_servers,
                 exit_code=returncode,

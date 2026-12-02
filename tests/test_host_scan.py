@@ -92,10 +92,13 @@ class ScanSourceTest(unittest.TestCase):
 
 
 class ClassifyTest(unittest.TestCase):
-    # Plan sites T006 replaced with registry queries. Site 5 (held), 21 (SPEC-080 mutation control reads its
-    # literal; pinned by tests/test_host_registry_sites.py), 26 and the T005 sites remain literal.
-    REPLACED = [(2, "tuple"), (3, "tuple"), (4, "list"), (6, "list"), (22, "tuple"), (22, "tuple"), (25, "tuple")]
-    # Site 22 has two replaced collections (HOSTS and GATED_HOSTS); site 4 keeps its _PROFILES dict.
+    # Plan sites T005 and T006 replaced with registry queries. Site 5 (held by SPEC-080), 21 (SPEC-080 mutation
+    # control reads its literal) and the feature-owned tables (4:dict, 11, 12, 13, 19, 20, 23, 24) remain
+    # literal, pinned by tests/test_host_registry_sites.py.
+    REPLACED = [(2, "tuple"), (3, "tuple"), (4, "list"), (6, "list"), (7, "set"), (8, "tuple"), (9, "tuple"),
+                (10, "set"), (14, "tuple"), (14, "tuple"), (15, "tuple"), (15, "tuple"), (16, "tuple"),
+                (17, "tuple"), (18, "tuple"), (22, "tuple"), (22, "tuple"), (25, "tuple"), (26, "tuple")]
+    # Sites 14, 15 and 22 have two replaced collections each; site 4 keeps its _PROFILES dict.
 
     def test_tree_matches_the_plan(self):
         result = host_scan.classify(tree())
@@ -337,6 +340,38 @@ class BaselineAfterModeTest(unittest.TestCase):
         for token in ("4", "26", "4:dict", "4:set", "99"):
             with self.subTest(token=token), self.assertRaisesRegex(host_scan.ScanError, "still literal or unknown"):
                 self._baseline([self.PROFILES_LIST], ["4:list", token] if token != "4" else [token])
+
+    HOST_EVENTS = ("agent_braid/tooling_host_events.py", "tuple")
+    INCREMENTAL = ("agent_braid/tooling_incremental_usage.py", "tuple")
+
+    def test_a_capability_without_literal_sites_is_read_from_the_registry(self):
+        # T005 replaced every host-events site (14 and 15); its row then comes from the tree's registry.
+        value = self._baseline([self.HOST_EVENTS, self.INCREMENTAL], ["14", "15"])
+        row = value["capabilities"]["host-events"]
+        self.assertEqual((row["members"], row["storedSpelling"], row["orderObservedAt"], row["sites"]),
+                         (["codex", "claude-code"], ["codex", "claude"], [host_scan.REGISTRY], []))
+        differences = host_scan.compare(record(), value)["differences"]
+        self.assertNotIn("capabilities", differences)
+        self.assertNotIn("surfaces", differences)
+
+    def test_fully_replaced_names_only_capabilities_without_a_literal_site(self):
+        self.assertEqual(host_scan.fully_replaced(["14", "15"]), {"host-events"})
+        self.assertEqual(host_scan.fully_replaced(["14"]), frozenset())
+        self.assertEqual(host_scan.fully_replaced(["7", "8", "9", "10"]), frozenset())  # 11, 12, 13 stay literal
+
+    def test_a_registry_disagreeing_with_the_plan_fails(self):
+        # Mutation control: the capability read from the registry is still checked against the plan table.
+        registry = host_scan.load_registry(ROOT)
+        patched = {**registry.CAPABILITIES, "host-events": ("claude-code", "codex")}
+        with mock.patch.object(host_scan, "load_registry", return_value=registry), \
+                mock.patch.object(registry, "CAPABILITIES", patched), \
+                self.assertRaisesRegex(host_scan.ScanError, "capability host-events: the registry answers"):
+            self._baseline([self.HOST_EVENTS, self.INCREMENTAL], ["14", "15"])
+
+    def test_a_capability_without_sites_and_not_named_replaced_fails(self):
+        with mock.patch.object(host_scan, "fully_replaced", return_value=frozenset()), \
+                self.assertRaisesRegex(host_scan.ScanError, "capability host-events: no site found"):
+            self._baseline([self.HOST_EVENTS, self.INCREMENTAL], ["14", "15"])
 
     def test_a_malformed_token_fails(self):
         for token in ("x", "2:", " 2", "2:lsit", "0"):

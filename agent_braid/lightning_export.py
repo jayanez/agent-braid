@@ -56,6 +56,7 @@ import shutil
 import stat
 import tempfile
 
+from . import host_registry
 from . import lightning_adapter as adapter
 from . import lightning_config as config
 from . import plugin_registry as registry
@@ -860,7 +861,7 @@ def load_terms_decision(home: Path | None, relative: str, *, today: str) -> dict
     terms = value['terms']
     models = value['models']
     if not isinstance(value['provider'], str) or not _TEXT.fullmatch(value['provider']) \
-            or value['host'] not in ('claude-code', 'opencode') \
+            or value['host'] not in host_registry.stored('lightning-run') \
             or not isinstance(models, list) or not models or len(models) > 64 or len(set(models)) != len(models) \
             or not all(isinstance(m, str) and _TEXT.fullmatch(m) and len(m) <= 128 for m in models) \
             or not isinstance(terms, dict) or len(terms) != 1 or not set(terms) <= {'version', 'url'} \
