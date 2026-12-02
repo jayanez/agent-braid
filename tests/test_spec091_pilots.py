@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PILOT_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/noise-pilot"
 FACTORIAL_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/dev-factorial"
 SCREENING_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/lever-screening"
+FACTORIAL_2X2_SET = ROOT / "specs/091-invocation-gate/prompts/factorial-2x2"
 PROTOCOL = ROOT / "specs/091-invocation-gate/evaluation-protocol.md"
 RUN_ID = "gate-b-noise-pilot-1"
 COMMIT = "0" * 40
@@ -1013,6 +1014,28 @@ class ScreeningAnalysisTests(unittest.TestCase):
                     {'extra': 1}):
             with self.subTest(bad=bad):
                 self.assertEqual(code_of(self, gate_b.ScreeningProtocol.parse, {**good, **bad}), 'protocol-invalid')
+
+
+class Factorial2x2PlanTests(unittest.TestCase):
+    """T011 (REQ-013, REQ-028, OD-7, OD-8): the 2×2 counts are fixed before any prompt is written."""
+
+    def test_plan_fixes_the_od7_od8_counts_before_any_item(self):
+        plan = items_mod.load_plan(FACTORIAL_2X2_SET)
+        self.assertEqual((plan["setId"], plan["purpose"]), ("spec091-factorial-2x2", "factorial-2x2"))
+        totals = {label: sum(plan["labels"][label].values()) for label in items_mod.LABELS}
+        # OD-7: 156 recall-labelled per cell (within-item, so per set); OD-8 (b): 60 tool-unnecessary
+        self.assertEqual(totals, {items_mod.NEC: 78, items_mod.BEN: 78, items_mod.UNN: 60})
+        self.assertGreaterEqual(plan["nearMiss"], 15)  # OD-8 (b): at least one quarter near-misses
+
+    def test_plan_counts_are_checked(self):  # mutation control
+        plan = json.loads((FACTORIAL_2X2_SET / "plan.json").read_text("utf-8"))
+        for value, code in (({**plan, "labels": {**plan["labels"], items_mod.NEC: {"repo-state": 77}}}, "plan-counts"),
+                            ({**plan, "nearMiss": 14}, "near-miss-share")):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp, \
+                    self.assertRaises(items_mod.ItemError) as caught:
+                (Path(tmp) / "plan.json").write_text(json.dumps(value), "utf-8")
+                items_mod.load_plan(Path(tmp))
+            self.assertEqual(caught.exception.code, code)
 
 
 if __name__ == "__main__":
