@@ -1,6 +1,6 @@
 # SPEC-091 T011: 2×2 factorial protocol (description × hook; H1, H2)
 
-Not frozen: this protocol is a draft for the T011 freeze. The owner decisions D1 to D3 below, the label freeze, the
+Not frozen: this protocol is a draft for the T011 freeze. The owner decisions D1 and D2 (2026-12-02) and D3 below, the label freeze, the
 arm digests and the frozen values are re-pinned at that freeze.
 
 This file is the T011 section of [`evaluation-protocol.md`](../../evaluation-protocol.md) ("2×2 factorial (T011,
@@ -15,6 +15,10 @@ in a dated owner yes line in `evidence/owner-yes.md` (REQ-045). No rollout prece
   in the two preregistered factorial levers (`lightning_levers.FACTORIALS['description-x-hook']`):
   `current/absent` (the shipped build), `use-case-first/absent` (the T004 use-case-first description overlay),
   `current/present` (the T005 `UserPromptSubmit` hook with the OD-4 text) and `use-case-first/present` (both).
+  All four are built from one Claude Code-only package of the pinned commit (its own `build_native_plugin`
+  without the Codex and OpenCode entries, which Claude Code does not load), because a hook build may serve no other
+  host (REQ-025); `current/absent` is the shipped code in that package, so the cells differ only in their levers
+  (REQ-006).
 - **Within-item design.** Every item runs in all four cells.
 - **Items.** The label-frozen set `prompts/factorial-2x2/v1`: OD-7, 156 recall-labelled items (78 `tool-necessary`,
   78 `tool-beneficial`); OD-8 (b), 60 `tool-unnecessary` items, 20 of them near-misses. The item plan was committed
@@ -46,7 +50,7 @@ in a dated owner yes line in `evidence/owner-yes.md` (REQ-045). No rollout prece
 
 ## Decisive cell (REQ-044)
 
-The decisive cell is `DECISIVE-CELL-D1` (owner decision D1). Its paired comparison against the shipped-build cell
+The decisive cell is `use-case-first/present` (owner decision D1, 2026-12-02). Its paired comparison against the shipped-build cell
 `current/absent`, on the same items, at the OD-19 family-wise α, is the REQ-014 criterion to proceed to a held-out
 set: the recall difference has a lower bound above zero and the exact one-sided upper bound on the paired
 false-positive difference is at or below the OD-9 margin 0.10. It is also the selection incumbent (REQ-041) and the
@@ -65,7 +69,7 @@ T011, reading each T018 arm and the T008 overlay arm, and T011 and T012 run only
 
 ## Analysis (REQ-013 (c) to (e), REQ-018, REQ-037)
 
-- **T007 analysis.** `ANALYSIS-D2` (owner decision D2), the analysis named by the T007 simulation record
+- **T007 analysis.** `exact-mcnemar` (owner decision D2, 2026-12-02), in place of the `logistic-mixed` pick of the T007 simulation record
   `evidence/sim-gate-b.json`, whose sha256 the freeze pins.
 - **Recall main effects, Holm.** One one-sided superiority test per recall main effect (description, hook) on the
   recall-labelled items, the item outcome of OD-17 (d), with Holm over the two at the OD-19 family-wise α = 0.05.
@@ -131,9 +135,9 @@ The `gateB` block of the freeze record:
   "familyAlpha": 0.05,
   "fpMargin": 0.1,
   "eta": null,
-  "decisiveCell": "DECISIVE-CELL-D1",
+  "decisiveCell": "use-case-first/present",
   "outcomeRule": "d",
-  "analysis": "ANALYSIS-D2"
+  "analysis": "exact-mcnemar"
 }
 ```
 

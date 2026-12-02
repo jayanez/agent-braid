@@ -180,7 +180,10 @@ class LeverBoundaryTests(_Temp):
 from agent_braid import lightning_gate_b as gate_b  # noqa: E402
 from scripts import spec091_freeze as freeze_2x2  # noqa: E402
 
-DRAFT_2X2 = (ROOT / freeze_2x2.PROTOCOL).read_text('utf-8')
+DRAFT_2X2 = (ROOT / freeze_2x2.PROTOCOL).read_text('utf-8')  # D1 and D2 decided on 2026-12-02
+# The same protocol with the two owner decisions open again, as placeholders: the refusals still need a test.
+PLACEHOLDER_2X2 = DRAFT_2X2.replace('"decisiveCell": "use-case-first/present"', '"decisiveCell": "DECISIVE-CELL-D1"') \
+    .replace('"analysis": "exact-mcnemar"', '"analysis": "ANALYSIS-D2"')
 # One deletion per element the T011 task line names: (expected code, text removed from the draft).
 OMISSIONS = (
     ('freeze-within-item', '**Within-item design.**'),
@@ -214,19 +217,29 @@ def codes(text, frozen=False):
 class FreezeCheckTests(unittest.TestCase):
     """T011: `python -m scripts.spec091_freeze --check` refuses a 2x2 protocol that omits any named element."""
 
+    def write_root(self, text):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / freeze_2x2.PROTOCOL).parent.mkdir(parents=True)
+        (root / freeze_2x2.PROTOCOL).write_text(text, 'utf-8')
+        return root
+
+    def test_the_placeholders_differ_from_the_decided_draft(self):
+        self.assertNotEqual(PLACEHOLDER_2X2, DRAFT_2X2)
+        self.assertEqual(PLACEHOLDER_2X2.count('DECISIVE-CELL-D1') + PLACEHOLDER_2X2.count('ANALYSIS-D2'), 2)
+
     def test_the_draft_passes_and_reports_open_decisions(self):
-        problems, open_decisions = freeze_2x2.check_text(DRAFT_2X2, frozen=False)
+        self.assertEqual(freeze_2x2.check_text(DRAFT_2X2, frozen=False), ([], []))  # decided, not frozen
+        problems, open_decisions = freeze_2x2.check_text(PLACEHOLDER_2X2, frozen=False)
         self.assertEqual(problems, [])
         self.assertEqual(open_decisions, ['D1', 'D2'])
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / freeze_2x2.PROTOCOL).parent.mkdir(parents=True)
-            (root / freeze_2x2.PROTOCOL).write_text(DRAFT_2X2, 'utf-8')
-            value = freeze_2x2.check(root, items=False)
-            self.assertEqual((value['frozen'], value['problems']), (False, []))
-            # --require-frozen fails until the freeze
-            self.assertIn('freeze-not-frozen', {c for c, _ in freeze_2x2.check(root, require_frozen=True,
-                                                                              items=False)['problems']})
+        root = self.write_root(PLACEHOLDER_2X2)
+        value = freeze_2x2.check(root, items=False)
+        self.assertEqual((value['frozen'], value['problems'], value['openDecisions']), (False, [], ['D1', 'D2']))
+        # --require-frozen fails until the freeze
+        self.assertIn('freeze-not-frozen', {c for c, _ in freeze_2x2.check(root, require_frozen=True,
+                                                                          items=False)['problems']})
 
     def test_each_omission_is_refused_with_its_code(self):  # mutation tests, one per element
         for code, phrase in OMISSIONS:
@@ -241,31 +254,37 @@ class FreezeCheckTests(unittest.TestCase):
         self.assertIn('freeze-seeded-blocks', codes(DRAFT_2X2.replace('"scheduleSeed": 91011,', '"scheduleSeed": null,')))
 
     def test_sc046_a_missing_or_placeholder_decisive_cell_is_refused(self):  # REQ-044
-        null_cell = DRAFT_2X2.replace('"decisiveCell": "DECISIVE-CELL-D1"', '"decisiveCell": null')
+        null_cell = PLACEHOLDER_2X2.replace('"decisiveCell": "DECISIVE-CELL-D1"', '"decisiveCell": null')
         self.assertIn('freeze-decisive-cell', codes(null_cell))  # refused even in a draft
-        self.assertIn('freeze-decisive-cell', codes(DRAFT_2X2, frozen=True))  # the placeholder at the freeze
-        self.assertIn('freeze-decisive-cell', codes(DRAFT_2X2.replace('"DECISIVE-CELL-D1"', '"current/absent"')))
+        self.assertIn('freeze-decisive-cell', codes(PLACEHOLDER_2X2, frozen=True))  # the placeholder at the freeze
+        self.assertIn('freeze-decisive-cell', codes(PLACEHOLDER_2X2.replace('"DECISIVE-CELL-D1"', '"current/absent"')))
+        self.assertNotIn('freeze-decisive-cell', codes(DRAFT_2X2, frozen=True))  # the decided cell is accepted
 
     def test_the_analysis_must_be_a_shipped_t007_analysis(self):  # REQ-018: in lightning_gate_b.ANALYSES
-        self.assertIn('freeze-analysis', codes(DRAFT_2X2, frozen=True))  # the placeholder at the freeze
-        self.assertIn('freeze-analysis', codes(DRAFT_2X2.replace('"ANALYSIS-D2"', '"logistic-mixed"')))
+        self.assertIn('freeze-analysis', codes(PLACEHOLDER_2X2, frozen=True))  # the placeholder at the freeze
+        self.assertIn('freeze-analysis', codes(PLACEHOLDER_2X2.replace('"ANALYSIS-D2"', '"logistic-mixed"')))
+        self.assertNotIn('freeze-analysis', codes(DRAFT_2X2))  # exact-mcnemar, owner decision D2
 
     def test_decided_text_has_no_open_decision(self):
-        decided = DRAFT_2X2.replace('DECISIVE-CELL-D1', 'use-case-first/present').replace('ANALYSIS-D2',
-                                                                                          gate_b.ANALYSES[0])
-        problems, open_decisions = freeze_2x2.check_text(decided, frozen=False)
+        problems, open_decisions = freeze_2x2.check_text(DRAFT_2X2, frozen=False)
         self.assertEqual((problems, open_decisions), ([], []))
         # frozen, the draft status line and an unpinned block are still refused
-        self.assertTrue({'freeze-not-frozen', 'freeze-factorial-block'} <= codes(decided, frozen=True))
+        self.assertTrue({'freeze-not-frozen', 'freeze-factorial-block'} <= codes(DRAFT_2X2, frozen=True))
 
     def test_the_cli_check_exit_codes(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(freeze_2x2.main(['--check']), 0)
         self.assertIn('not frozen', out.getvalue())
-        self.assertIn('D1, D2', out.getvalue())
+        self.assertIn('owner decisions open: none', out.getvalue())
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(freeze_2x2.main(['--check', '--require-frozen']), 1)
         self.assertIn('freeze-not-frozen', err.getvalue())
+        # the open decisions are reported on a placeholder protocol, which still passes the draft check
+        root = self.write_root(PLACEHOLDER_2X2)
+        with patch.object(freeze_2x2, 'ROOT', root), patch.object(freeze_2x2, 'check_items', lambda r: ([], [])), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(freeze_2x2.main(['--check']), 0)
+        self.assertIn('owner decisions open: D1, D2', out.getvalue())
 
 
 class FutilityStopTests(unittest.TestCase):

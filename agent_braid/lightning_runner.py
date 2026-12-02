@@ -1437,10 +1437,35 @@ _PINNED_BUILD = _PINNED_IMPORT + (
     "print(json.dumps({'plugin': str(plugin), 'record': record}))\n"
 )
 
+# SPEC-091 REQ-025: a hook build must be packaged for Claude Code only. The pinned commit's own build script, in its
+# own Python 3.12 environment as `build_candidate` sets it up, assembles the package without the other hosts' entries.
+_PINNED_CLAUDE_BUILD = _PINNED_IMPORT + (
+    "import subprocess\n"
+    "source, work, cache = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])\n"
+    "venv = work / 'venv312'\n"
+    "run = lambda *a, **k: subprocess.run(list(a), check=True, capture_output=True, text=True, **k)\n"
+    "run('uv', 'venv', '--python', '3.12', str(venv))\n"
+    "py = str(venv / 'bin/python')\n"
+    "run(py, '-m', 'ensurepip')\n"
+    "run(py, '-m', 'pip', 'install', '-q', 'build', '-r', str(source / 'requirements-dev.txt'))\n"
+    "platform = 'macos-arm64' if sys.platform == 'darwin' else 'linux-x86_64'\n"
+    "code = ('import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); '\n"
+    "        'from scripts import build_native_plugin as b; '\n"
+    "        'print(json.dumps(b.assemble(Path(sys.argv[2]), Path(sys.argv[3]), platforms=[sys.argv[4]], '\n"
+    "        'include_opencode=False)))')\n"
+    "out = run(py, '-c', code, str(source), str(work / 'candidate'), str(cache), platform, cwd=source).stdout\n"
+    "info = json.loads(out[out.index('{'):])\n"
+    "commit = run('git', '-C', str(source), 'rev-parse', 'HEAD').stdout.strip()\n"
+    "print(json.dumps({'plugin': info['plugin'], 'record': {'arm': 'final', 'sourceCommit': commit, "
+    "'allowDirty': False, 'sourceDirty': info['sourceDirty'], 'hosts': ['claude']}}))\n"
+)
 
-def build_pinned_plugin(commit: str, work: Path, cache: Path) -> Path:
+
+def build_pinned_plugin(commit: str, work: Path, cache: Path, *, claude_only: bool = False) -> Path:
     """The plugin of ``commit`` (SPEC-079 OD-D): a detached worktree at that commit builds its own ``final`` arm with
-    its own build script, so no byte of this checkout enters the measured plugin. The worktree is always removed."""
+    its own build script, so no byte of this checkout enters the measured plugin. The worktree is always removed.
+    ``claude_only`` packages it for Claude Code alone (no other host's entry), as a hook build needs (SPEC-091
+    REQ-025)."""
     root = checkout_root()
     source = work / 'pinned-source'
     try:
@@ -1448,7 +1473,8 @@ def build_pinned_plugin(commit: str, work: Path, cache: Path) -> Path:
         subprocess.run(['git', '-C', str(root), 'worktree', 'add', '--detach', str(source), commit],
                        check=True, capture_output=True, text=True)
         step = 'build'
-        built = subprocess.run([sys.executable, '-I', '-c', _PINNED_BUILD, str(source), str(work / 'pinned'), str(cache)],
+        script = _PINNED_CLAUDE_BUILD if claude_only else _PINNED_BUILD
+        built = subprocess.run([sys.executable, '-I', '-c', script, str(source), str(work / 'pinned'), str(cache)],
                                cwd=source, check=True, capture_output=True, text=True)
         value = json.loads(built.stdout.strip().splitlines()[-1])
         if value['record'].get('sourceCommit') != commit:
