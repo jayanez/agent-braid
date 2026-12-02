@@ -2,7 +2,7 @@
  "schema": "braid-lightning-gate-freeze/v0.1",
  "specification": "SPEC-090",
  "protocolPath": "specs/090-lightning-evaluation-v2/prompts/stop-check/protocol.md",
- "protocolSha256": "39de4396cafcb97c49d12c7d58e3cef6bbb998679a3b46dec5b29738fcdca0f4",
+ "protocolSha256": "a0b8bda946287b34bbfe3223ef27b8a9b2ecf67afd37cc859aa9fa917e7a6033",
  "simulationRecords": [
   {
    "task": "T004",
@@ -45,6 +45,11 @@
   "task": "T024",
   "pluginCommit": "d49343bbf26276d1523a8790e2ac5107e9e38c4e",
   "packagedSha256": "24829e6626b0601f05f750046f49c050e0ff054161fc87f30e76c6b2dcf03ee0",
+  "code": {
+   "agent_braid/lightning_hosts.py": "143551e2c128877eb01ee953eb50dfb6c773a0b3bd8e97275bbfcccdd33bb6eb",
+   "agent_braid/lightning_runner.py": "1278993df9d2ff5db18c1a80fff88299df57875a576fdedc83121a5d88e6f562",
+   "scripts/spec090_stop_check.py": "69420b227404825960967444a3fddb913c3522b8f497717f5c7a4a56e8ff7ecd"
+  },
   "prompts": {
    "path": "specs/090-lightning-evaluation-v2/prompts/pilot/prompts.json",
    "sha256": "e871c56fedde1ff2f301e87d37eef67d7704c363ccc9ecc01a0af02c45e61fcc"

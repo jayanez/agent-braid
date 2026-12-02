@@ -52,6 +52,24 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(fired.index(True), 5)  # the tool_result row of tu2, not plugin-status's
         self.assertTrue(all(fired[5:]))
 
+    def test_parallel_calls_fire_only_on_the_first_calls_result(self):
+        watch = hosts.FirstAttemptWatch()
+        call = {'type': 'assistant', 'message': {'id': 'm', 'model': 'm', 'content': [
+            {'type': 'tool_use', 'id': 'A', 'name': TOOL, 'input': {}},
+            {'type': 'tool_use', 'id': 'B', 'name': TOOL, 'input': {}}]}}
+        self.assertFalse(watch(json.dumps(call)))
+        self.assertFalse(watch(json.dumps({'type': 'user', 'message': {'content': [
+            {'type': 'tool_result', 'tool_use_id': 'B', 'content': 'ok'}]}})))
+        self.assertTrue(watch(json.dumps({'type': 'user', 'message': {'content': [
+            {'type': 'tool_result', 'tool_use_id': 'A', 'content': 'ok'}]}})))
+
+    def test_a_raising_watch_never_stops_the_rollout(self):
+        def broken(line):
+            raise TypeError('boom')
+        done = RunProcessTests()._run('for i in range(3): print(i, flush=True)\n', broken)
+        self.assertFalse(done.stopped)
+        self.assertEqual(done.stdout, '0\n1\n2\n')
+
     def test_ignores_other_tools_noise_and_other_plugins(self):
         watch = hosts.FirstAttemptWatch()
         for line in ('not json', '{"type": "user"}', json.dumps({'type': 'assistant', 'message': {'content': [
@@ -169,5 +187,6 @@ class StopCheckTests(unittest.TestCase):
                                                                         model=pilot_run.FAKE_PINS[1])}
             value = check.report(home, 'rehearsal-t', record=record, prompts=2, label=label)
             self.assertTrue(value['passed'], value['checks'])
+            self.assertTrue(value['checks']['stopEffective'])
             self.assertEqual(value['stoppedRollouts'], 2)
             self.assertFalse(any(row['full']['stopped'] for row in value['rows']))

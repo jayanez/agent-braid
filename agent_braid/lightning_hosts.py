@@ -476,7 +476,7 @@ class FirstAttemptWatch:
     Everything up to and including that row is what an unstopped rollout would have written."""
 
     def __init__(self, host: str = "claude-code"):
-        self.host, self.pending, self.fired = host, set(), False
+        self.host, self.first, self.fired = host, None, False
 
     def __call__(self, line: str) -> bool:
         if self.fired:
@@ -497,10 +497,11 @@ class FirstAttemptWatch:
                 continue
             if row.get("type") == "assistant" and block.get("type") == "tool_use":
                 call = ToolCall(str(block.get("name", "")), block.get("input"), None, False)
-                if tool_class(self.host, call) == "agent-braid" and short_name(call) == "analyze-work":
-                    self.pending.add(block.get("id"))
+                if self.first is None and tool_class(self.host, call) == "agent-braid" \
+                        and short_name(call) == "analyze-work" and isinstance(block.get("id"), str):
+                    self.first = block["id"]  # the scored call; later or parallel calls never end the watch
             elif row.get("type") == "user" and block.get("type") == "tool_result" \
-                    and block.get("tool_use_id") in self.pending:
+                    and self.first is not None and block.get("tool_use_id") == self.first:
                 self.fired = True
         return self.fired
 
@@ -568,7 +569,11 @@ def _run_watched(proc: subprocess.Popen, argv: list[str], timeout: int,
             if stopped.is_set():
                 break
             lines.append(line)
-            if stop_after(line):
+            try:
+                hit = stop_after(line)
+            except Exception:  # noqa: BLE001 - a broken watch never stops a rollout early; it runs to its end
+                hit = False
+            if hit:
                 stopped.set()
                 kill()
                 break

@@ -40,6 +40,8 @@ REPORT_SCHEMA = 'braid-lightning-stop-check/v0.1'
 FULL, STOP = 'full', 'stop'
 ARM_IDS = (FULL, STOP)
 REPETITIONS = 1
+# The code that implements the lever and its rule: frozen by sha256 and required on origin/develop at run time.
+CODE = ('agent_braid/lightning_hosts.py', 'agent_braid/lightning_runner.py', 'scripts/spec090_stop_check.py')
 SEED = 90024
 ALPHA = 0.05
 STATUS_DRAFT = '**Status: DRAFT, NOT FROZEN.**'
@@ -88,10 +90,12 @@ def freeze(root: Path, *, plugin_commit: str, skill_at_commit: bytes, host_cli_v
     value = drift_value(host_cli_version=host_cli_version, model=model, seed=seed)
     drift = runner.DriftProtocol.parse(value)
     frozen = {'pluginCommit': plugin_commit, 'packagedSha256': arms['digests']['packagedSha256'],
+              'code': {path: pilot_run.sha256_file(root / path) for path in CODE},
               'prompts': {'path': pilot.PROMPTS, 'sha256': pilot_run.sha256_file(root / pilot.PROMPTS)}}
     values = ['', f'- Plugin commit: `{plugin_commit}`',
               f'- Packaged analyze skill sha256 (both arms): `{frozen["packagedSha256"]}`',
               f'- Prompts `{pilot.PROMPTS}` sha256: `{frozen["prompts"]["sha256"]}`',
+              *(f'- Code `{path}` sha256: `{digest}`' for path, digest in frozen['code'].items()),
               f'- Drift block sha256: `{drift.sha256}`', '- Drift block: `' + json.dumps(value, sort_keys=True) + '`',
               *(f'- {e["task"]} simulation record `{e["path"]}` sha256: `{e["sha256"]}`' for e in entries), '']
     head, _, _ = text.partition(FROZEN_HEADING)
@@ -130,9 +134,12 @@ def run(home, run_id: str, *, root: Path = ROOT, environ: dict[str, str] | None 
         raise pilot.PilotError(f'{pilot_run.REHEARSAL} run ids are rehearsals', 'pilot-run-id')
     gate_record = runner.check_run_gate(root, GATE, run_id)
     record = load_freeze(root)
-    pilot_run.check_on_develop(root, [FREEZE, PROTOCOL, pilot.PROMPTS, *(e['path'] for e in record['simulationRecords'])])
-    drift = runner.load_drift(root, GATE)
     frozen = record['stopCheck']
+    pilot_run.check_on_develop(root, [FREEZE, PROTOCOL, pilot.PROMPTS, *CODE,
+                                      *(e['path'] for e in record['simulationRecords'])])
+    if frozen.get('code') != {path: pilot_run.sha256_file(root / path) for path in CODE}:
+        raise pilot.PilotError('The lever code differs from its frozen sha256', 'stop-check-code-changed')
+    drift = runner.load_drift(root, GATE)
     with tempfile.TemporaryDirectory(prefix='spec090-stop-check-') as work:
         shipped = runner.build_pinned_plugin(frozen['pluginCommit'], Path(work), Path(work) / 'build-cache')
         if pilot.sha256((shipped / pilot.PACKAGED).read_bytes()) != frozen['packagedSha256']:
@@ -189,7 +196,7 @@ def report(home, run_id: str, *, root: Path = ROOT, record: dict | None = None, 
                             sorted(c['id'] for c in anchors), 'development')
     verdict = runner.drift_verdict(entries, slots)
     rows, usage = [], {arm: {'outputTokens': [], 'inputTokens': [], 'durationSeconds': []} for arm in ARM_IDS}
-    unrecorded_stop = 0
+    unrecorded_stop = unstopped = 0
     for prompt in prompt_ids:
         row = {'prompt': prompt}
         for arm in ARM_IDS:
@@ -205,6 +212,8 @@ def report(home, run_id: str, *, root: Path = ROOT, record: dict | None = None, 
                         'firstAttempt': bool(result and result['parsedAttempts']), 'stopped': stopped}
             if arm == STOP and stopped and not row[arm]['firstAttempt']:
                 unrecorded_stop += 1
+            if arm == STOP and row[arm]['firstAttempt'] and not stopped:
+                unstopped += 1
             if arm == FULL and stopped:
                 raise pilot.PilotError(f'{rollout_id}: the full arm was stopped', 'stop-check-arm-mixed')
             used = entry.get('usage') or {}
@@ -218,6 +227,7 @@ def report(home, run_id: str, *, root: Path = ROOT, record: dict | None = None, 
     p_value = mcnemar_two_sided(b, c)
     checks = {'complete': verdict is None and all(slot.key in filled for slot in slots if not slot.anchor),
               'stoppedAfterRecordedAttempt': unrecorded_stop == 0,
+              'stopEffective': unstopped == 0 and any(r[STOP]['stopped'] for r in rows),
               'firstAttemptPresenceMatches': presence == 0,
               'mcnemarNotRejected': p_value >= ALPHA}
     return {'schema': REPORT_SCHEMA, 'specification': 'SPEC-090', 'task': 'T024', 'runId': run_id, 'label': label,
