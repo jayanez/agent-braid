@@ -295,6 +295,9 @@ class Transcript:
     # error it gave up on, an interruption). They never name a server model, so they are counted here, not in models.
     synthetic_messages: int = 0
     synthetic_text: str = ""  # their text (an "API Error: ..." line, a usage limit), also part of ``text``
+    # Claude Code: the ``usage`` of each server assistant message, once per message id (a message streams as several
+    # rows that repeat it). A rollout stopped before the ``result`` event has only these (SPEC-090 OD-4 measurement).
+    message_usage: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 # The model id Claude Code writes on an assistant message it made up locally instead of receiving from the API.
@@ -340,6 +343,8 @@ def parse_claude(stdout: str) -> Transcript:
                                                 if isinstance(b, dict) and b.get("type") == "text"])
             elif message.get("model"):
                 out.models.append(message["model"])
+                if isinstance(message.get("usage"), dict):
+                    out.message_usage[str(message.get("id") or len(out.message_usage))] = message["usage"]
             for block in message.get("content") or []:
                 if block.get("type") == "tool_use":
                     call = ToolCall(block.get("name", ""), block.get("input"), None, False)
@@ -437,6 +442,70 @@ def parse_envelope(call: ToolCall) -> dict[str, Any]:
     return {"status": "error" if call.is_error else "unknown", "summary": text[:300]}
 
 
+USAGE_TOKENS = (("inputTokens", "input_tokens"), ("outputTokens", "output_tokens"),
+                ("cacheReadInputTokens", "cache_read_input_tokens"),
+                ("cacheCreationInputTokens", "cache_creation_input_tokens"))
+
+
+def _count(value: Any) -> int | None:
+    return value if type(value) is int and value >= 0 else None
+
+
+def rollout_usage(transcript: Transcript) -> dict[str, Any] | None:
+    """Per-rollout token, cost and turn counts, measurement only (SPEC-090 OD-4, 2026-12-02): from the Claude Code
+    ``result`` event when the host wrote one, else summed over the server assistant messages (a rollout stopped after
+    its first attempt has no ``result`` event; cost and turns are then unknown). None when neither exists."""
+    result = transcript.usage.get("usage") if isinstance(transcript.usage.get("usage"), dict) else None
+    if result is not None:
+        cost = transcript.usage.get("total_cost_usd")
+        return {**{name: _count(result.get(key)) for name, key in USAGE_TOKENS},
+                "totalCostUsd": float(cost) if type(cost) in (int, float) and cost >= 0 else None,
+                "numTurns": _count(transcript.usage.get("num_turns")), "source": "result"}
+    if not transcript.message_usage:
+        return None
+    totals: dict[str, Any] = {}
+    for name, key in USAGE_TOKENS:
+        counts = [_count(u.get(key)) for u in transcript.message_usage.values()]
+        totals[name] = sum(counts) if all(c is not None for c in counts) else None
+    return {**totals, "totalCostUsd": None, "numTurns": None, "source": "assistant-messages"}
+
+
+class FirstAttemptWatch:
+    """Watches Claude Code ``stream-json`` lines and fires on the ``tool_result`` row of the first ``analyze-work``
+    call of this plugin: the end of the scored first attempt (SPEC-090 gate A scores only ``validFirstAttempt``).
+    Everything up to and including that row is what an unstopped rollout would have written."""
+
+    def __init__(self, host: str = "claude-code"):
+        self.host, self.first, self.fired = host, None, False
+
+    def __call__(self, line: str) -> bool:
+        if self.fired:
+            return True
+        line = line.strip()
+        if not line.startswith("{"):
+            return False
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            return False
+        message = row.get("message") if isinstance(row, dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, list):
+            return False
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if row.get("type") == "assistant" and block.get("type") == "tool_use":
+                call = ToolCall(str(block.get("name", "")), block.get("input"), None, False)
+                if self.first is None and tool_class(self.host, call) == "agent-braid" \
+                        and short_name(call) == "analyze-work" and isinstance(block.get("id"), str):
+                    self.first = block["id"]  # the scored call; later or parallel calls never end the watch
+            elif row.get("type") == "user" and block.get("type") == "tool_result" \
+                    and self.first is not None and block.get("tool_use_id") == self.first:
+                self.fired = True
+        return self.fired
+
+
 def attempts_from(transcript: Transcript, host: str) -> list[dict]:
     """The ordered analyze-work calls; plugin-status and workspaces calls are not attempts."""
     attempts = []
@@ -457,12 +526,18 @@ def attempts_from(transcript: Transcript, host: str) -> list[dict]:
 # Running processes
 # ----------------------------------------------------------------------------
 def run_process(argv: list[str], env: dict[str, str], cwd: Path, profile: Profile, protected: list[Path], sandbox: OsSandbox,
-                timeout: int, label: str, wrap: bool = True) -> subprocess.CompletedProcess:
+                timeout: int, label: str, wrap: bool = True,
+                stop_after: Callable[[str], bool] | None = None) -> subprocess.CompletedProcess:
+    """Run ``argv`` in the sandbox. With ``stop_after``, stdout is read line by line and the process group is killed
+    right after the first line for which it returns True; the result's ``stopped`` is then True and its stdout ends
+    with that line."""
     guard_leaks(label, env, argv, protected)
     full = sandbox.wrap(argv) if wrap else argv
     proc = subprocess.Popen(full, env=env, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, start_new_session=True)
     profile.track(proc.pid)
+    if stop_after is not None:
+        return _run_watched(proc, argv, timeout, stop_after)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
         timed_out = False
@@ -473,6 +548,57 @@ def run_process(argv: list[str], env: dict[str, str], cwd: Path, profile: Profil
         timed_out = True
     result = subprocess.CompletedProcess(argv, proc.returncode, stdout or "", stderr or "")
     result.timed_out = timed_out  # type: ignore[attr-defined]
+    result.stopped = False  # type: ignore[attr-defined]
+    return result
+
+
+def _run_watched(proc: subprocess.Popen, argv: list[str], timeout: int,
+                 stop_after: Callable[[str], bool]) -> subprocess.CompletedProcess:
+    import threading
+
+    lines: list[str] = []
+    errors: list[str] = []
+    stopped = threading.Event()
+
+    def kill() -> None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
+
+    def read_out() -> None:
+        for line in proc.stdout:  # type: ignore[union-attr]
+            if stopped.is_set():
+                break
+            lines.append(line)
+            try:
+                hit = stop_after(line)
+            except Exception:  # noqa: BLE001 - a broken watch never stops a rollout early; it runs to its end
+                hit = False
+            if hit:
+                stopped.set()
+                kill()
+                break
+        with contextlib.suppress(Exception):
+            proc.stdout.read()  # type: ignore[union-attr]  # drain after the kill
+
+    def read_err() -> None:
+        errors.append(proc.stderr.read())  # type: ignore[union-attr]
+
+    readers = [threading.Thread(target=read_out, daemon=True), threading.Thread(target=read_err, daemon=True)]
+    for reader in readers:
+        reader.start()
+    timed_out = False
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if not stopped.is_set():
+            timed_out = True
+        kill()
+        proc.wait()
+    for reader in readers:
+        reader.join(timeout=10)
+    result = subprocess.CompletedProcess(argv, proc.returncode, "".join(lines), "".join(errors))
+    result.timed_out = timed_out  # type: ignore[attr-defined]
+    result.stopped = stopped.is_set()  # type: ignore[attr-defined]
     return result
 
 

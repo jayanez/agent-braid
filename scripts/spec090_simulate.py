@@ -929,6 +929,13 @@ def _baseline_pick(draws: SelectionDraws, prompts: int) -> int:
     return tied[min(len(tied) - 1, int(draws.tie_break * len(tied)))]
 
 
+def _sizing_discordance(params: dict, oracle: float) -> float:
+    """The discordance the confirmation slice is sized from: the scenario's true one (an oracle pilot), or the
+    ``--sizing-discordance`` value, so a re-run sizes as a real run would from a pilot estimate (2026-12-02)."""
+    value = params.get('sizing_discordance')
+    return oracle if value is None else value
+
+
 @dataclass(frozen=True)
 class SelectionSetup:
     """One scenario's candidate model, confirmation sizing and OD-11 configurations: ``arguments`` holds each
@@ -956,7 +963,7 @@ def selection_setup(*, rho: float, correlation: float, scenario: str, cap: int, 
                             advantages=advantages)
     sizing_model = candidate_model(rho=rho, correlation=correlation, incumbent_share=params['incumbent_share'],
                                    advantages=[target])
-    q = sizing_model.discordance(1, 0)
+    q = _sizing_discordance(params, sizing_model.discordance(1, 0))
     n_conf = stats.confirmation_size(discordance=q, discordance_upper=q, family_alpha=params['family_alpha'],
                                      power=params['power'], margin=margin, target=target,
                                      max_challengers=params['max_challengers'])
@@ -1063,7 +1070,7 @@ def confirmation_test_cell(*, seed: int, rho: float, correlation: float, margin:
                             advantages=[advantage])
     sizing_model = model if truth == 'alternative' else candidate_model(
         rho=rho, correlation=correlation, incumbent_share=params['incumbent_share'], advantages=[target])
-    q = sizing_model.discordance(1, 0)
+    q = _sizing_discordance(params, sizing_model.discordance(1, 0))
     n = stats.confirmation_size(discordance=q, discordance_upper=q, family_alpha=params['family_alpha'],
                                 max_challengers=params['max_challengers'], power=params['power'], margin=margin,
                                 target=target)
@@ -2239,6 +2246,8 @@ def build_parser() -> argparse.ArgumentParser:
     select.add_argument('--race-alpha', type=_unit, help='paired racing sign-test level')
     select.add_argument('--race-batch', type=_positive, help='prompts per paired racing round')
     select.add_argument('--baseline-prompts', type=_positive, help='n of the independent-means baseline (5)')
+    select.add_argument('--sizing-discordance', type=_unit,
+                        help='size confirmation from this discordance instead of each scenario\'s true one')
     select.add_argument('--scenario', choices=SCENARIOS, nargs='+', help='selection scenarios')
     gate = parser.add_argument_group('gate B options (SPEC-091 T007; owner decisions are parameters, no default)')
     gate.add_argument('--recall-base', type=_unit, help='shipped-cell item recall (majority call)')

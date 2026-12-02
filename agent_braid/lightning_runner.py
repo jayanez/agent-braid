@@ -37,9 +37,9 @@ from . import lightning_heldout_v4 as v4_mod
 from . import lightning_hosts as lab_hosts
 from . import lightning_store as store_mod
 from .harness_host_claude import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
-from .lightning_hosts import (DeclaredLimit, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
+from .lightning_hosts import (DeclaredLimit, FirstAttemptWatch, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
                               SecretLeak, Secrets, attempts_from, guard_leaks, probe_isolation, real_config_paths,
-                              real_home, run_process, tool_class)
+                              real_home, rollout_usage, run_process, tool_class)
 from .lightning_schema import FAILED, RESULT_SCHEMA, RUNNING, SUCCEEDED, AttemptResult, new_rollout
 
 PROMPT_FILES = {'development': 'specs/069-aim-request-authoring/prompts/development.json',
@@ -544,7 +544,8 @@ class GatedSpec:
 
 
 GATED = {
-    'SPEC-090': GatedSpec('specs/090-lightning-evaluation-v2', ('T004', 'T005', 'T006', 'T007'), ('T019',), ('T020',)),
+    'SPEC-090': GatedSpec('specs/090-lightning-evaluation-v2', ('T004', 'T005', 'T006', 'T007'), ('T019',),
+                          ('T020', 'T024')),
     'SPEC-091': GatedSpec('specs/091-invocation-gate', ('T007',)),
 }
 # Prompt sets whose real runs need a gate: prompt set -> specification. Each gated split adds itself when it lands
@@ -1181,6 +1182,9 @@ class LabArm:
     skill, which its rollouts record as the candidate digest."""
     plugin_dir: Path
     candidate_sha256: str
+    # SPEC-090 OD-4 lever (2026-12-02): stop each rollout right after its first `analyze-work` result. Gate A scores
+    # only `validFirstAttempt`, which that result fixes; nothing a rollout writes before it changes.
+    stop_after_first_attempt: bool = False
 
 
 def lab_rollout_id(host: str, slot: Slot) -> str:
@@ -1348,6 +1352,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
             status['arms'][name] = {'version': hosts[name].version, 'probe': hosts[name].probe['sandbox'],
                                     'pluginVersion': hosts[name].plugin_version,
                                     'candidateSha256': arm.candidate_sha256,
+                                    'stopAfterFirstAttempt': arm.stop_after_first_attempt,
                                     'coInstalledSkills': hosts[name].co_installed}
         versions = {host.version for host in hosts.values()}
         if len(versions) != 1:
@@ -1358,7 +1363,8 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
             try:
                 outcome = _rollout(lab, hosts[slot.arm], source[slot.prompt], rollout_id=rollout_id,
                                    rep=slot.repetition, prompt_set='development' if slot.anchor else prompt_set,
-                                   prompt_sha=sha, candidate_sha=arms[slot.arm].candidate_sha256, is_train=False)
+                                   prompt_sha=sha, candidate_sha=arms[slot.arm].candidate_sha256, is_train=False,
+                                   stop_after_first_attempt=arms[slot.arm].stop_after_first_attempt)
             except (DeclaredLimit, SafetyStop) as exc:
                 status['detail'] = secrets.redact(str(exc))[:300]
                 raise SessionStop('isolation-failed') from exc
@@ -1534,7 +1540,7 @@ def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profil
 
 
 def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, prompt_set: str, prompt_sha: str,
-             candidate_sha: str, is_train: bool) -> dict:
+             candidate_sha: str, is_train: bool, stop_after_first_attempt: bool = False) -> dict:
     """One rollout through the SPEC-071 pipeline: run the host, redact, refuse on a leak, timeout, unverified route or
     denied tool, score the parsed attempts with the frozen rules, then record the rollout, result, reward event,
     metadata and (with consent) trace. A denied tool that ran raises SafetyStop. Returns what the caller acts on."""
@@ -1551,12 +1557,16 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
     refusal = stop = quota = None
     valid = False
     parsed, reward_sha, key_source, transcript_sha = [], None, None, hashlib.sha256(b'').hexdigest()
-    model = transcript = facts = None
+    model = transcript = facts = watch = None
     try:
         hooks_mod.call(hooks, 'on_rollout_start', running.to_dict())
         argv = driver.prompt_argv(host.config, case['prompt'], host.ns)
+        if stop_after_first_attempt and ('expect' not in case or host_name != 'claude-code'):
+            raise RunnerError('Stopping after the first attempt applies to gate A items on claude-code only',
+                              'config-enum')
+        watch = FirstAttemptWatch(host_name) if stop_after_first_attempt else None
         done_proc = run_process(argv, host.env, host.workspace, host.profile, lab.protected, lab.sandbox,
-                                config['rollout']['timeoutSeconds'], f'{host_name} {case_id}')
+                                config['rollout']['timeoutSeconds'], f'{host_name} {case_id}', stop_after=watch)
         redacted = secrets.redact(done_proc.stdout)
         secrets.assert_clean('transcript', redacted)
         transcript_sha = hashlib.sha256(redacted.encode()).hexdigest()
@@ -1639,7 +1649,8 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         'model': host.config.model[:128] if host.config.model else None,
         'serverModel': server_model, 'pluginVersion': host.plugin_version,
         'toolCallCount': len(transcript.tool_calls) if transcript else 0,
-        'skillInvoked': skill,
+        'skillInvoked': skill, 'usage': rollout_usage(transcript) if transcript else None,
+        'stoppedAfterFirstAttempt': bool(watch and watch.fired),
         'protocolSha256': lab.gate_record['protocolSha256'] if lab.gate_record else None})
     gate_b = 'expect' not in case and stop is None
     if gate_b:  # a missing result (refused attempt) is a non-call; its listing is what the host showed, if anything

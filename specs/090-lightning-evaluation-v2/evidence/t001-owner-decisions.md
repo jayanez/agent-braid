@@ -133,3 +133,23 @@ replacement test per round (multiplicity across rounds). The owner chose "every 
 per-round test" (recommended): each GEPA or APO round chooses its survivors by the paired
 elimination of OD-11 on the synchronized slice, and the replacement test runs once, at the
 end of the run. A follow-up PR of the selection track implements it.
+
+## Addendum (2026-12-02): quota-saving decisions before the T016 freeze
+
+T001 recorded OD-4 and OD-7 to revisit after the pilot, and OD-11's elimination rule as chosen from T006. After T019
+(PR #1905, `evidence/sim-pilot-parameters.json`) the owner asked to spend less quota without losing precision,
+robustness or speed. Four levers were put as guided questions in the orchestrator session of 2026-12-02, with evidence
+from the T019 record, the plan.md sizing formula and the pilot run stores. The model stays `claude-sonnet-5-5`
+(the owner rejected a cheaper model: it would change the estimand and invalidate the T020 sizing). Repetitions stay 3,
+the confirmation slice stays fixed-n, and effort, thinking and max-turns are unchanged (changing any of them would
+reopen T001 or need a new pilot).
+
+| OD | Decision | How decided |
+| --- | --- | --- |
+| OD-4 | Cap = 6,000 rollouts in total for gate A selection: a ceiling, spread over resumable sessions, each started only after its own owner yes. Power stays 0.80. | Owner, judgement question after T019 |
+| OD-7 | At most 1 challenger admitted to confirmation (was 3); at most 10 candidates per selection unchanged. α′ = 0.05/1 = 0.05, so the family-wise α stays 0.05 (OD-16). Confirmation slice (plan.md formula, `lightning_stats.confirmation_size`): 115 prompts at discordance 0.20, 240 at its upper bound 0.401; × 3 repetitions × 2 arms = 690 and 1,440 rollouts (was 164 prompts and 1,968 rollouts with 3 challengers). | Owner, judgement question after T019; figures re-computed |
+| OD-11 | Elimination: paired racing (was synchronized successive halving), with the OD-4 cap as its ceiling. Confirmation test unchanged: test (a), Berger–Boos with γ = 0.001. The T019-parameter simulations gave an expected elimination spend of 1,199–3,603 rollouts, against about 5,000 for halving; T016 re-simulates racing with one challenger. | Owner, judgement question after T019 |
+| Stop lever | Each gate A rollout stops right after its first `analyze-work` result, because gate A scores only `validFirstAttempt` (estimated saving 20–30 % of tokens and time). Adopted only after a small A/A check (about 20 development prompts, with and without the stop, its own freeze and owner yes) shows no change before the scored call; until then gate A rollouts run unstopped. Per-rollout usage (tokens, cost, turns) is recorded for measurement only. | Owner, judgement question after T019 |
+
+This addendum authorizes no rollout. The A/A check, T022 and T017 each still need their freeze on a `develop` commit
+and a dated owner-yes line in `evidence/owner-yes.md`.
