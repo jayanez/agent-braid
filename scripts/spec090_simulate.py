@@ -2136,7 +2136,7 @@ MODES: dict[str, Mode] = {
                       ('seed', 'replicates', 'test_replicates', 'correlation', 'incumbent_share', 'challengers',
                        'margin', 'target_gap', 'epsilon', 'test_margin', 'family_alpha', 'max_challengers',
                        'max_candidates', 'power', 'cost_ratio', 'cap', 'gamma', 'race_alpha', 'race_batch',
-                       'baseline_prompts', 'scenario', 'sizing_discordance'), _selection,
+                       'baseline_prompts', 'scenario'), _selection,
                       default_params='specs/090-lightning-evaluation-v2/evidence/sim-selection-params.json'),
     'replay': Mode('T007: decision journals of every OD-11 option on the T006 candidate model, each replayed (REQ-016)',
                    ('seed', 'replicates', 'correlation', 'incumbent_share', 'challengers', 'margin', 'target_gap',
