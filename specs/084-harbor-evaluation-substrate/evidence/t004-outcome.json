@@ -1,0 +1,24 @@
+{
+  "authenticationAttempted": false,
+  "basis": "a blocked T004 is an outcome, not a failure (owner, Q6, 2026-12-02, evidence/owner-decisions-20261202b.md)",
+  "containerRun": false,
+  "credentialUsed": false,
+  "decidedOn": "2026-12-02",
+  "executionAuthorization": false,
+  "format": "braid-harbor-gate/v0.1",
+  "isFailure": false,
+  "outcome": "blocked",
+  "ownerAnswer": "C: cerrar T004 bloqueado",
+  "procedure": "procedure_004",
+  "quotaUsed": false,
+  "reason": "terms-blocked",
+  "reasonText": "the provider terms are unresolved for proxied subscription use of the OD-3 (a) route",
+  "requirement": "REQ-002 / SC-002",
+  "sources": [
+    "specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md",
+    "specs/084-harbor-evaluation-substrate/evidence/owner-decisions-20261202c.md"
+  ],
+  "status": "blocked",
+  "t007": "open question: T007 defines no consequence of a blocked T004 (owner-decisions-20261202c.md)",
+  "task": "T004"
+}

@@ -60,3 +60,7 @@ Effects:
 
 - The owner decides as owner, not as an independent reviewer.
 - The terms draft is research by the orchestrator, not a legal opinion, and records no decision.
+
+## Later the same day
+
+The owner chose option C of the terms check: `evidence/owner-decisions-20261202c.md`.
