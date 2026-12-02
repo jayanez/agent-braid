@@ -80,9 +80,6 @@ class StopRuleTests(unittest.TestCase):
             self.assertTrue(gate_run.stop_applies(ROOT, record))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 class StopRuleV2Tests(unittest.TestCase):
     """The rule after the T016 re-freeze names the T024 v2 report and protocol; a failing, run-1 or unknown report is
@@ -201,3 +198,7 @@ class ZeroRuleWrappingTests(unittest.TestCase):
                      'None of the prompts is 0/3.', 'the gate requires that no prompt is 0/3; the reserve is not used.'):
             with self.assertRaises(freeze.FreezeError, msg=text):
                 freeze.check_protocol_text(text)
+
+
+if __name__ == '__main__':
+    unittest.main()

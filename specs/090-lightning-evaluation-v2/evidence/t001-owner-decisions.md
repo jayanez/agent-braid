@@ -187,7 +187,7 @@ unstopped; B: corrected rerun, then re-freeze T016; C: a dated deviation in the 
 This addendum authorizes no rollout. T024 v2 needs its freeze on a `develop` commit and a dated owner-yes line in
 `evidence/owner-yes.md`.
 
-## Addendum (2026-12-02): T016 re-frozen to name the passing T024 v2 check
+## Addendum (2026-12-02): T016 re-freeze to name the passing T024 v2 check
 
 The owner ran T024 v2 (`spec090-stop-check-2`, protocol sha256
 `1643291059a2b8e0b9fd5536f4591e217966afc4c2cc3aa4f9635543296859f8`, owner yes in `evidence/owner-yes.md`). Its
@@ -199,7 +199,7 @@ arm was audited on 79 rollouts and never failed to fire; mean output tokens 1,86
 
 | Item | Decision | How decided |
 | --- | --- | --- |
-| T016 re-freeze | As decided under option B above: the gate A stop rule now names the v2 report `evidence/stop-check-2.json` and the v2 protocol sha256 instead of the run-1 report and protocol `a0b8bda9…`. The re-freeze (`python -m scripts.spec090_freeze refreeze-gate-a-stop`) rewrites only that rule, the two protocol lines that state it, one dated re-freeze line, and the resulting protocol and gate-record hashes; the superseded gate A entry is kept in the new one. Nothing else changed: split 100, reserve 5, twin 20, partition seed 90013, tripwire threshold 0.85 (margin 0.10), α, τ, replacement cap, OD-4/OD-7/OD-11 values, drift block, model, host CLI version, simulation records and plugin pins are byte-identical. | Owner, option B of 2026-12-02; mechanical once T024 v2 passed |
+| T016 re-freeze | As decided under option B above, on a `develop` commit after this record merges: the gate A stop rule is to name the v2 report `evidence/stop-check-2.json` and the v2 protocol sha256 instead of the run-1 report and protocol `a0b8bda9…`. The re-freeze command (`python -m scripts.spec090_freeze refreeze-gate-a-stop`) rewrites only that rule, the two protocol lines that state it, one dated re-freeze line, and the resulting protocol and gate-record hashes; the superseded gate A entry is kept in the new one. Nothing else changes: split 100, reserve 5, twin 20, partition seed 90013, tripwire threshold 0.85 (margin 0.10), α, τ, replacement cap, OD-4/OD-7/OD-11 values, drift block, model, host CLI version, simulation records and plugin pins are byte-identical. | Owner, option B of 2026-12-02; mechanical once T024 v2 passed |
 
 This addendum authorizes no rollout. T022 and T017 each need a dated owner-yes line naming the re-frozen protocol
 sha256.
