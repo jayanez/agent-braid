@@ -565,7 +565,7 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
 # Command line
 # ----------------------------------------------------------------------------
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0], allow_abbrev=False)
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="preflight only; no session")
     mode.add_argument("--fake-hosts", action="store_true", help="pipeline self-test with scripted host turns")
@@ -631,8 +631,13 @@ def main(argv: list[str] | None = None) -> int:
         label = "measured"
     else:
         label = "probe"
-    transcripts_root = args.transcripts_dir or Path(tempfile.mkdtemp(prefix="spec080-transcripts-"))
     profile, secrets = Profile(prefix="spec080-"), Secrets()
+    if args.transcripts_dir:
+        transcripts_root = args.transcripts_dir
+    elif args.fake_hosts:  # scripted streams: removed with the profile, so a self-test leaves nothing behind
+        transcripts_root = profile.make("transcripts")
+    else:
+        transcripts_root = Path(tempfile.mkdtemp(prefix="spec080-transcripts-"))
     protected = real_config_paths(real_home())
     sandbox = OsSandbox(protected)
     written, code = {}, 0
@@ -698,6 +703,8 @@ def main(argv: list[str] | None = None) -> int:
         code = EXIT_SECRET
     finally:
         written["teardown"] = profile.teardown()
+        if not written["teardown"]["clean"]:  # a leftover profile or process is a failure, never a pass
+            code = code or EXIT_SAFETY
     print(json.dumps({"label": label, "hosts": written}))
     return code
 
