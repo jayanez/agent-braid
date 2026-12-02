@@ -111,7 +111,9 @@ class AuditSetTests(unittest.TestCase):
         self.assertIn(pilot.PROMPTS, spec_freeze.slice_files())
         self.assertNotIn(audit_build.AUDIT, spec_freeze.slice_files())
         pilot_ids = {c['id'] for c in pilot.load_prompts()['cases']}
-        self.assertEqual(pilot_ids, {e.case_id for e in CORPUS.entries if e.family == 'SPEC-090'})
+        gate_a_ids = {c['id'] for path in spec_freeze.GATE_A_FILES
+                      for c in json.loads((spec_freeze.ROOT / path).read_text('utf-8'))['cases']}
+        self.assertEqual(pilot_ids | gate_a_ids, {e.case_id for e in CORPUS.entries if e.family == 'SPEC-090'})
 
     def test_size_plan_and_shape_are_enforced(self):
         self.refused('audit-size', lambda d: d['cases'].pop())
