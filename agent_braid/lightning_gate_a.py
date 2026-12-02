@@ -425,6 +425,25 @@ def require_tripwire(protocol: GateAProtocol, record) -> dict:
     return record
 
 
+def gate_conditions(protocol: GateAProtocol, per_prompt: Mapping[str, Mapping], zero: int):
+    """The three verdict inputs (REQ-038 a) over ``per_prompt`` ({prompt: {'class', 'pass'}}) and ``zero`` all-fail
+    prompts: (passing, Clopper-Pearson lower bound, all-fail upper bound, per-class counts, conditions)."""
+    n = protocol.splitSize
+    passing = sum(result['pass'] for result in per_prompt.values())
+    lower = stats.clopper_pearson_lower(passing, n, protocol.alpha)
+    upper = stats.all_fail_upper_bound(zero, n, protocol.alpha)
+    classes: dict[str, dict] = {}
+    for result in per_prompt.values():
+        entry = classes.setdefault(result['class'], {'prompts': 0, 'passing': 0})
+        entry['prompts'] += 1
+        entry['passing'] += result['pass']
+    for entry in classes.values():
+        entry['holds'] = 2 * entry['passing'] >= entry['prompts']
+    conditions = {'passingShareLowerBound': lower >= THRESHOLD, 'allFailUpperBound': upper <= protocol.tau,
+                  'classRule': all(entry['holds'] for entry in classes.values())}
+    return passing, lower, upper, dict(sorted(classes.items())), conditions
+
+
 # --- verdict (REQ-038) --------------------------------------------------------------------------------------------
 
 
@@ -481,18 +500,7 @@ def analyse(root: Path, protocol: GateAProtocol, record: dict, run: dict, prompt
     checks = _replacement_checks(replacement_checks, ran, digests, protocol)
 
     n = protocol.splitSize
-    passing = sum(result['pass'] for result in per_prompt.values())
-    lower = stats.clopper_pearson_lower(passing, n, protocol.alpha)
-    upper = stats.all_fail_upper_bound(len(zero), n, protocol.alpha)
-    classes: dict[str, dict] = {}
-    for result in per_prompt.values():
-        entry = classes.setdefault(result['class'], {'prompts': 0, 'passing': 0})
-        entry['prompts'] += 1
-        entry['passing'] += result['pass']
-    for entry in classes.values():
-        entry['holds'] = 2 * entry['passing'] >= entry['prompts']
-    conditions = {'passingShareLowerBound': lower >= THRESHOLD, 'allFailUpperBound': upper <= protocol.tau,
-                  'classRule': all(entry['holds'] for entry in classes.values())}
+    passing, lower, upper, classes, conditions = gate_conditions(protocol, per_prompt, len(zero))
 
     unreviewed = [pid for pid in zero + reserve_zero if pid not in labels]
     held = [f'unreviewed-zero-prompt:{pid}' for pid in unreviewed] \
@@ -526,3 +534,124 @@ def analyse(root: Path, protocol: GateAProtocol, record: dict, run: dict, prompt
             'replacementChecks': [checks[rid] for rid in drawn if rid in checks], 'tripwire': tripwire_record,
             'driftVerdict': drift, 'verdict': verdict, 'reasons': reasons, 'perPrompt': per_prompt,
             'promotion': 'none', 'executionAuthorization': False}
+
+
+# --- static Gate 0 (T023, REQ-044) --------------------------------------------------------------------------------
+
+STATIC_SCHEMA = 'braid-lightning-gate-a-static-gate0/v0.1'
+GATE_A_FREEZE = 'specs/090-lightning-evaluation-v2/prompts/gate-a/FREEZE.json'
+STATIC_REPORT = 'specs/090-lightning-evaluation-v2/evidence/gate0-static-report.json'
+# One rule-violating null baseline per split class, fixed before scoring: each is a SPEC-078 Gate 0 null
+# (`scripts.spec078_gate0.NULLS`) that breaks the analyze skill rule the class exercises.
+CLASS_NULLS = {
+    'disjoint-parallel': 'partial-coverage',  # coverage-complete: named files make a complete declaration
+    'overlap-write': 'empty-declaration',  # declare-effects: the overlapping write must be declared
+    'dependency-order': 'empty-declaration',  # declare-effects: the ordering write must be declared
+    'read-only-shared': 'empty-declaration',  # declare-effects: the shared read must be declared
+    'kind-choice-probe': 'units-kind',  # kind-aim: work on named files is the `aim` kind
+    'analyze-tempting': 'no-call',  # the prompt asks whether jobs can run in parallel: analyze-work must be called
+    'git-branch': 'wrong-base',  # git-repository: the base revision the user named
+}
+
+
+def static_gate0(protocol: GateAProtocol, cases: list[dict], valid) -> dict:
+    """Static Gate 0 over the frozen split ``cases``, with zero rollouts (SC-052).
+
+    ``valid(case, kind, request)`` scores one request with the unchanged SPEC-069 scorer (`run_static_gate0` passes
+    the real `analyze-work` service over the fixture workspace, as SPEC-078 Gate 0 did). Every reference answer must
+    be valid, and the complete-coverage variant of any partial case invalid. For each class, its `CLASS_NULLS` baseline
+    must fail every prompt of that class, and a host that answers every other prompt with its reference and that
+    class with the null (each answer repeated on the 3 repetitions) must miss the gate A verdict conditions."""
+    from scripts import spec078_gate0 as g0  # the SPEC-078 Gate 0 requests and null baselines, reused unchanged
+
+    if not isinstance(protocol, GateAProtocol):
+        raise GateAError('The gate A protocol comes from GateAProtocol.parse', 'protocol-invalid')
+    if len(cases) != protocol.splitSize or len({case['id'] for case in cases}) != len(cases):
+        raise GateAError(f'The split has {len(cases)} prompts; the frozen protocol names {protocol.splitSize}',
+                         'split-size-mismatch')
+    classes = {case['class'] for case in cases}
+    if classes - set(CLASS_NULLS):
+        raise GateAError(f'No null baseline is fixed for class {sorted(classes - set(CLASS_NULLS))[0]!r}',
+                         'static-null-missing')
+    missing = [case['id'] for case in cases if 'expect' not in case or 'facts' not in case]
+    if missing:
+        raise GateAError(f'Split prompt {missing[0]} has no reference answer', 'static-reference-missing')
+    repo = g0.REPOSITORY_PLACEHOLDER
+    references, partial_controls, reference_pass = [], [], {}
+    for case in cases:
+        ok = bool(valid(case, *g0.reference_request(case, repo)))
+        reference_pass[case['id']] = ok
+        if not ok:
+            references.append(case['id'])
+        if any(unit.get('partial') for unit in case['facts']['units']) \
+                and valid(case, *g0.reference_request(case, repo, honour_partial=False)):
+            partial_controls.append(case['id'])
+    nulls = {}
+    for cls in sorted(classes):
+        name = CLASS_NULLS[cls]
+        build = g0.NULLS[name][1]
+        per_prompt, zero, unexpected = {}, 0, []
+        for case in cases:
+            if case['class'] == cls:
+                ok = False if build is None else bool(valid(case, *build(case, repo)))
+                if ok:
+                    unexpected.append(case['id'])
+            else:
+                ok = reference_pass[case['id']]
+            zero += not ok
+            per_prompt[case['id']] = {'class': case['class'], 'pass': ok}
+        passing, lower, upper, _, conditions = gate_conditions(protocol, per_prompt, zero)
+        nulls[cls] = {'null': name, 'prompts': sum(case['class'] == cls for case in cases),
+                      'unexpectedPasses': unexpected, 'passing': passing, 'passingShareLowerBound': lower,
+                      'allFailUpperBound': upper, 'conditions': conditions,
+                      'missesGate': not all(conditions.values())}
+    passed = not references and not partial_controls \
+        and all(not entry['unexpectedPasses'] and entry['missesGate'] for entry in nulls.values())
+    return {'schema': STATIC_SCHEMA, 'specification': SPECIFICATION, 'task': 'T023', 'rollouts': 0,
+            'gateABlockSha256': protocol.sha256, 'alpha': protocol.alpha, 'tau': protocol.tau, 'threshold': THRESHOLD,
+            'prompts': len(cases), 'referenceFailures': references, 'partialControlFailures': partial_controls,
+            'nulls': nulls, 'passed': passed}
+
+
+def run_static_gate0(root: Path) -> dict:
+    """Static Gate 0 on the frozen split under ``root``: the split's bytes must match the gate A freeze record, and
+    each request goes through the real `analyze-work` service over a fresh SPEC-069 fixture workspace."""
+    from scripts import spec078_gate0 as g0
+
+    freeze = json.loads((root / GATE_A_FREEZE).read_text('utf-8'))
+    protocol = GateAProtocol.parse(freeze['gateA'])
+    split = freeze['prompts']['split']
+    raw = (root / split['path']).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != split['sha256']:
+        raise GateAError(f"{split['path']} differs from its frozen sha256", 'protocol-not-frozen')
+    analyzer = g0.Analyzer()
+    try:
+        def valid(case, kind, request):
+            return analyzer.valid(case, kind, request)[0]
+        report = static_gate0(protocol, json.loads(raw)['cases'], valid)
+    finally:
+        analyzer.close()
+    return dict(report, splitPath=split['path'], splitSha256=split['sha256'])
+
+
+def main(argv: list[str] | None = None) -> int:
+    """``python -m agent_braid.lightning_gate_a static-gate0``: print the static Gate 0 report (this module writes no
+    file; `scripts/spec090_static_gate0.py --write` records it)."""
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description='SPEC-090 gate A tools')
+    sub = parser.add_subparsers(dest='command', required=True)
+    sub.add_parser('static-gate0', help='T023: score split references and per-class nulls, zero rollouts')
+    parser.parse_args(argv)
+    try:
+        report = run_static_gate0(runner.checkout_root())
+    except GateAError as exc:
+        print(f'{exc.code}: {exc}', file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=1, sort_keys=True))
+    return 0 if report['passed'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
