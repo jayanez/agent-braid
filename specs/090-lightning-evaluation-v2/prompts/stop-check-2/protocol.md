@@ -1,8 +1,6 @@
 # SPEC-090 T024 v2: corrected A/A check of the stop-after-first-attempt lever
 
-**Status: DRAFT, NOT FROZEN.** Nothing here authorizes a rollout. The freeze (`python -m scripts.spec090_stop_check_2
-freeze`) fills the last section on a develop commit; the run also needs a dated owner yes line in
-`evidence/owner-yes.md` naming this file's sha256 (REQ-045).
+**Status: FROZEN (2026-12-02).** This section authorizes no rollout by itself: the run also needs a dated owner yes line in `evidence/owner-yes.md` naming this file's sha256 (REQ-045).
 
 ## Why a second check
 
@@ -99,4 +97,23 @@ are reported as the measured saving, not tested.
 `python -m scripts.spec090_stop_check_2 freeze|rehearse|run|report`; run id `spec090-stop-check-2`; the owner's yes
 line, after the freeze PR merges: `- YYYY-MM-DD SPEC-090 T024 run=spec090-stop-check-2 protocol=<sha256 of this file>`.
 
-## Frozen values (*at freeze*)
+## Frozen values
+
+- Run id: `spec090-stop-check-2`
+- Plugin commit: `3f7aaae7c987aa921e8b8b1cbf1aa7a2db87fb6b`
+- Packaged analyze skill sha256 (both arms): `24829e6626b0601f05f750046f49c050e0ff054161fc87f30e76c6b2dcf03ee0`
+- Prompts `specs/090-lightning-evaluation-v2/prompts/stop-check-2/prompts.json` sha256: `9ef08c69bd369d0b956c1a788dc6b941a1de04f05ada6ef3df7c0c49727123d1` (100 items)
+- Code `agent_braid/lightning_hosts.py` sha256: `8ad1332ecd9ba5529c01cd9bedf72467b5f64fb88b126e0b871b0a09b41cfb24`
+- Code `agent_braid/lightning_runner.py` sha256: `a6db018d776ded05d4cfe0867861232bdd60c91d15a012eee43d0e13194ed1da`
+- Code `agent_braid/lightning_store.py` sha256: `cb07175e1a6660d60659801d7f732bda09920af017ce5ad9c3fb5f653ce858a3`
+- Code `agent_braid/lightning_schema.py` sha256: `9c6982d3680cd673a98482da26f1596c377411f1fc1820f74b2ad0ee11aa70d5`
+- Code `agent_braid/lightning_reward.py` sha256: `2443da49073dfdd28be6972b6a1f9ef1bd1dcf4583d34920fba6b0a4a5aff4e0`
+- Code `scripts/spec090_build_stop_check.py` sha256: `90d65fd8537dc054a88dcb01afe086c51cc8755256809c505a3b3d1b2c5a49bd`
+- Code `scripts/spec090_stop_check_2.py` sha256: `2c3d0c7915ec77dc317f5c009b09e34d3070d1877a79ed224deeea35d53fb5f8`
+- Rule: `{"alpha": 0.05, "critical": 2.08, "margin": 0.15, "pairs": 100, "power": {"0.05": 1.0, "0.10": 0.984, "0.15": 0.919, "0.20": 0.799, "0.30": 0.51}, "worstCaseSize": 0.03}`
+- Drift block sha256: `cf332119f044f971084b6e494ead63b0022fc9611b6c5e2dde8ea6a86cd66e95`
+- Drift block: `{"action": "hold", "allocation": "uniform", "alpha": 0.05, "anchorPrompts": 10, "anchorRepetitions": 1, "anchorRuns": 2, "autoUpdate": false, "host": "claude-code", "hostCliVersion": "2.1.311 (Claude Code)", "kind": "development", "model": "claude-sonnet-5-5", "schema": "braid-lightning-drift/v0.1", "seed": 90025}`
+- T004 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-gate-a.json` sha256: `7923b8e2fe28ad63336ec32d1b8a3a65bea1985d90fa07994f8b9b0cffb16361`
+- T005 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-all-fail.json` sha256: `32dfcdaca78c468d9af616d84ea8073df1f1fa6eeb98c2fd7548192babafa20e`
+- T006 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-selection.json` sha256: `8355b0e8d871075d656ad04f0d5a316bab2c85f30a5bf5a0c334097e44d48063`
+- T007 simulation record `specs/090-lightning-evaluation-v2/evidence/sim-replay.json` sha256: `d0e52e11b72af3321eb1f9835e1683f7b0501775187315b9617e6723f7c1d055`
