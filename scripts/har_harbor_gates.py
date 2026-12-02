@@ -1115,6 +1115,40 @@ T004_BLOCKERS = (
     "the owner's go for the credential use, naming this config hash, the scope and the maximum number of runs "
     "(Q8, OQ-7)",
 )
+# The owner closed T004 as blocked on 2026-12-02 (option C of the terms check): the provider terms are
+# unresolved for proxied subscription use. A blocked T004 is an outcome, not a failure (Q6).
+T004_OUTCOME = EVIDENCE_DIR / "t004-outcome.json"
+TERMS_BLOCKED = "terms-blocked"
+
+
+def t004_blocked_record() -> dict:
+    """The committed T004 outcome: blocked, never failed; no authentication was attempted."""
+    return {
+        "format": FORMAT, "task": "T004", "procedure": "procedure_004", "requirement": "REQ-002 / SC-002",
+        "status": "blocked", "outcome": "blocked", "reason": TERMS_BLOCKED,
+        "reasonText": "the provider terms are unresolved for proxied subscription use of the OD-3 (a) route",
+        "decidedOn": "2026-12-02",
+        "ownerAnswer": "C: cerrar T004 bloqueado",
+        "sources": ["specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md",
+                    "specs/084-harbor-evaluation-substrate/evidence/owner-decisions-20261202c.md"],
+        "authenticationAttempted": False, "credentialUsed": False, "quotaUsed": False, "containerRun": False,
+        "isFailure": False,
+        "basis": "a blocked T004 is an outcome, not a failure (owner, Q6, 2026-12-02, "
+                 "evidence/owner-decisions-20261202b.md)",
+        "t007": "open question: T007 defines no consequence of a blocked T004 (owner-decisions-20261202c.md)",
+        "executionAuthorization": False,
+    }
+
+
+def t004_blocked() -> bool:
+    """True only for the committed terms-blocked outcome; anything else falls back to the blockers."""
+    try:
+        record = json.loads(T004_OUTCOME.read_text(encoding="utf-8"))
+        return record.get("status") == "blocked" and record.get("reason") == TERMS_BLOCKED
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 PROXY_DIR = ROOT / "scripts/harbor_t004"
 PROXY_SCRIPT = PROXY_DIR / "credential_proxy.py"
 PROXY_COMMAND = ("( read -rs BRAID_T004_TOKEN && export BRAID_T004_TOKEN && "
@@ -1266,7 +1300,11 @@ RUN_PLANS = {
                           "OD-3 (a), the host-side proxy (owner, Q7, 2026-12-02, "
                           "evidence/owner-decisions-20261202b.md)"] + list(T004_BLOCKERS),
         "writes": ["specs/084-harbor-evaluation-substrate/evidence/t004-credential.json"],
-        "runs": ["refuses until the blockers are recorded: the authentication step is not implemented here",
+        "outcome": "blocked: terms-blocked, closed by the owner on 2026-12-02 (evidence/t004-outcome.json); "
+                   "--run refuses and no authentication is attempted",
+        "runs": ["refuses with terms-blocked while evidence/t004-outcome.json records the blocked outcome; "
+                 "otherwise refuses until the blockers are recorded: the authentication step is not implemented "
+                 "here",
                  f"the host-side proxy, started by the owner in its own terminal: {PROXY_COMMAND}"],
         "maxRuns": 1,
         "blockedOn": list(T004_BLOCKERS),
@@ -1301,8 +1339,8 @@ GATE_LIMITS = {
     "T004": [
         "The scan finds the listed patterns and the planted canary; credential material in another encoding is "
         "not detected.",
-        "The run is blocked on owner decisions; only the offline scanner, the surface list and the proxy are "
-        "frozen.",
+        "Closed as blocked on 2026-12-02 (terms-blocked, evidence/t004-outcome.json): --run refuses and no "
+        "authentication is attempted. Only the offline scanner, the surface list and the proxy are frozen.",
         "The proxy's tests use a fake upstream on loopback; it has never forwarded to the provider. Whether the "
         "provider accepts the injected bearer token without an OAuth value in anthropic-beta, which the proxy "
         "does not add, is not known offline.",
@@ -1429,9 +1467,15 @@ def main_gate(args, runner: Runner, pins, commit: str, evidence: Path, now, gate
         for problem in problems:
             print(f"blocked: {problem}")
         print(f"planned record written to {evidence}")
+        if gate == "T004" and t004_blocked():
+            print(f"blocked: {TERMS_BLOCKED} (evidence/t004-outcome.json); the command below refuses")
         print(f"owner command ({record['runPlan']['terminal']}):\n  {record['runPlan']['command']}")
         return 1 if problems else 0
     if gate == "T004":
+        if t004_blocked():
+            return _refuse(f"{TERMS_BLOCKED}: T004 was closed as blocked on 2026-12-02 because the provider terms "
+                           "are unresolved for proxied subscription use (evidence/t004-outcome.json); nothing run "
+                           "or recorded")
         return _refuse("T004 is blocked on owner decisions, nothing run or recorded: " + "; ".join(T004_BLOCKERS))
     problems = pin_problems(pins)
     if problems:

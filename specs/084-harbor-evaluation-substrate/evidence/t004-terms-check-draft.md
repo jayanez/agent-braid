@@ -1,6 +1,9 @@
 # SPEC-084 T004 provider-terms check (draft)
 
-Status: `draft-awaiting-owner`
+Status: `owner-decided-blocked`
+
+Owner decision of 2026-12-02: "C: cerrar T004 bloqueado" (`evidence/owner-decisions-20261202c.md`).
+T004 is closed as blocked (`evidence/t004-outcome.json`). The draft below is kept as written.
 
 Q6 of 2026-12-02 (`evidence/owner-decisions-20261202b.md`) asked the orchestrator to draft the
 provider-terms check that tasks.md T004 requires before any authentication attempt. This is

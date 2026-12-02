@@ -19,6 +19,7 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -404,6 +405,71 @@ class LimitTests(ProxyCase):
         self.assertEqual((got, json.loads(body)), (503, {"error": "concurrency-cap"}))
         self.assertEqual([r[0] for r in results], [200])
         self.assertEqual(len(slow.requests), 1)
+
+
+class T004BlockedTests(unittest.TestCase):
+    def test_committed_outcome_is_blocked_not_failed(self):
+        committed = json.loads(gates.T004_OUTCOME.read_text(encoding="utf-8"))
+        self.assertEqual(committed, gates.t004_blocked_record())
+        self.assertEqual((committed["status"], committed["reason"], committed["isFailure"]),
+                         ("blocked", "terms-blocked", False))
+        self.assertIs(committed["authenticationAttempted"], False)
+        for source in committed["sources"]:
+            self.assertTrue((ROOT / source).is_file(), source)
+
+    def test_run_refuses_with_terms_blocked_and_records_nothing(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        target = directory / "record.json"
+        evidence = {gate: directory / f"{gate}.json" for gate in gates.GATE_ORDER}
+        for gate in gates.GATE_ORDER:
+            evidence[gate].write_text(json.dumps({"status": "passed"}))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = gates.main(["--gate", "T004", "--run", "--route", "host-proxy", "--evidence", str(target)],
+                              runner=lambda *a: self.fail("ran a command"), commit="d" * 40,
+                              gate_evidence=evidence)
+        self.assertEqual(code, 2)
+        self.assertIn("REFUSED: terms-blocked", err.getvalue())
+        self.assertFalse(target.exists())
+
+    def test_without_the_outcome_the_old_blockers_apply(self):
+        """A missing or malformed outcome never opens the gate: --run falls back to the blocker refusal."""
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        target = directory / "record.json"
+        evidence = {gate: directory / f"{gate}.json" for gate in gates.GATE_ORDER}
+        for gate in gates.GATE_ORDER:
+            evidence[gate].write_text(json.dumps({"status": "passed"}))
+        original = gates.T004_OUTCOME
+        self.addCleanup(setattr, gates, "T004_OUTCOME", original)
+        outcome = directory / "outcome.json"
+        for content in (None, "garbage", "[]", json.dumps({"status": "passed"}),
+                        json.dumps({"status": "blocked", "reason": "other"})):
+            if content is None:
+                outcome.unlink(missing_ok=True)
+            else:
+                outcome.write_text(content)
+            gates.T004_OUTCOME = outcome
+            self.assertFalse(gates.t004_blocked(), content)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = gates.main(["--gate", "T004", "--run", "--route", "host-proxy", "--evidence", str(target)],
+                                  runner=lambda *a: self.fail("ran a command"), commit="d" * 40,
+                                  gate_evidence=evidence)
+            self.assertEqual(code, 2, content)
+            self.assertIn("T004 is blocked on owner decisions", err.getvalue())
+            self.assertNotIn("terms-blocked", err.getvalue())
+            self.assertFalse(target.exists())
+
+    def test_the_plan_and_dry_run_name_the_outcome(self):
+        plan = gates.gate_plan("T004", gates.PINS, "d" * 40)["runPlan"]
+        self.assertIn("terms-blocked", plan["outcome"])
+        self.assertIn("terms-blocked", plan["runs"][0])
+        target = Path(self.enterContext(tempfile.TemporaryDirectory())) / "plan.json"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            gates.main(["--gate", "T004", "--evidence", str(target)], runner=lambda *a: self.fail("ran"),
+                       commit="d" * 40)
+        self.assertIn("blocked: terms-blocked", out.getvalue())
 
 
 class ConfigTests(unittest.TestCase):
