@@ -81,3 +81,25 @@ class StopRuleTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class StopDecisionTests(unittest.TestCase):
+    def test_a_run_keeps_its_first_stop_decision(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(os.path.realpath(tmp)) / 'home'
+            self.assertTrue(gate_run._run_stop_decision(home, 'r1', True))
+            self.assertTrue(gate_run._run_stop_decision(home, 'r1', True))
+            with self.assertRaises(pilot.PilotError) as caught:
+                gate_run._run_stop_decision(home, 'r1', False)
+            self.assertEqual(caught.exception.code, 'gate-a-stop-mixed')
+
+
+class ZeroRuleWrappingTests(unittest.TestCase):
+    def test_wrapped_and_reworded_rules_are_refused(self):
+        for text in ('The gate needs that no\nprompt is 0/3 here.', 'no prompts are 0/3', 'no prompt scores 0 of 3',
+                     'None of the prompts is 0/3.', 'the gate requires that no prompt is 0/3; the reserve is not used.'):
+            with self.assertRaises(freeze.FreezeError, msg=text):
+                freeze.check_protocol_text(text)

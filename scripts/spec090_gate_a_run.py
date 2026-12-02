@@ -61,6 +61,26 @@ def stop_applies(root: Path, record: dict) -> bool:
         and value.get('protocolSha256') == rule['t024ProtocolSha256']
 
 
+def _run_stop_decision(home, run_id: str, stop: bool) -> bool:
+    """The stop rule is decided once per run, before its first session, and kept beside the run store: a resume whose
+    rule now gives another answer is refused, so one held-out run never mixes stopped and full rollouts."""
+    store = store_mod.RunStore(home, run_id)
+    path = store.root.with_name(store.root.name + '.gate-a-stop.json')
+    if path.is_file():
+        recorded = json.loads(path.read_text('utf-8')).get('stopAfterFirstAttempt')
+        if recorded is not stop:
+            raise pilot.PilotError(f'This run started with stop={recorded}; the frozen rule now gives {stop}',
+                                   'gate-a-stop-mixed')
+        return stop
+    if store.root.exists():
+        raise pilot.PilotError('This run has rollouts but no recorded stop decision', 'gate-a-stop-mixed')
+    for directory in (store.home, store.home / 'lightning', store.root.parent):
+        store_mod._private_dir(directory)
+    path.write_text(json.dumps({'runId': run_id, 'stopAfterFirstAttempt': stop}) + '\n', encoding='utf-8')
+    path.chmod(0o600)
+    return stop
+
+
 def blocks(root: Path, task: str) -> list[tuple[str, int]]:
     path, _, reps = TASKS[task]
     cases = json.loads((root / path).read_text('utf-8'))['cases']
@@ -74,7 +94,8 @@ def run(home, run_id: str, task: str, *, quota_remaining: int, root: Path = ROOT
     freeze.check_gate_a_frozen(root, require_frozen=True)
     record = load_gate(root)
     path, prompt_set, _ = TASKS[task]
-    freeze.on_develop(root, [freeze.GATE_FREEZE, record['protocolPath'], path,
+    freeze.on_develop(root, [freeze.GATE_FREEZE, record['protocolPath'], *freeze.GATE_A_FILES, freeze.OD18_RECORD,
+                             freeze.PILOT_RECORD, freeze.STOP_CHECK_FREEZE,
                              *(e['path'] for e in record['simulationRecords'])])
     protocol = gate_a.GateAProtocol.parse(record['gateA'])
     if task == 'T017':
@@ -82,7 +103,7 @@ def run(home, run_id: str, task: str, *, quota_remaining: int, root: Path = ROOT
         gate_a.require_tripwire(protocol, json.loads(report.read_text('utf-8')) if report.is_file() else None)
     drift = runner.load_drift(root, run_gate)
     arm = record['arm']
-    stop = stop_applies(root, record)
+    stop = _run_stop_decision(home, run_id, stop_applies(root, record))
     with tempfile.TemporaryDirectory(prefix=f'spec090-{task.lower()}-') as work:
         shipped = runner.build_pinned_plugin(arm['pluginCommit'], Path(work), Path(work) / 'build-cache')
         if pilot.sha256((shipped / pilot.PACKAGED).read_bytes()) != arm['packagedSha256']:
@@ -97,16 +118,23 @@ def run(home, run_id: str, task: str, *, quota_remaining: int, root: Path = ROOT
 def tripwire(home, run_id: str, *, root: Path = ROOT) -> dict:
     """The T022 tripwire record: a twin prompt invoked the plugin when its filled slot's rollout parsed an
     `analyze-work` attempt; an unfilled slot is a missing result (counts as no invocation)."""
+    frozen = freeze.check_gate_a_frozen(root, require_frozen=True)
     record = load_gate(root)
     protocol = gate_a.GateAProtocol.parse(record['gateA'])
     cases = json.loads((root / gate_build.TWIN).read_text('utf-8'))['cases']
+    twin_sha = pilot_run.sha256_file(root / gate_build.TWIN)
     store = store_mod.RunStore(home, run_id)
+    meta = {m['rolloutId']: m for m in store.read_meta()}
     filled = runner.filled_slots(store.read_sessions())
     last = {r.value['rolloutId']: r.value for r in store.read('result')}
     invoked = {}
     for case in cases:
         slot = runner.Slot(ARM, case['id'], 1)
-        result = last.get(runner.lab_rollout_id('claude-code', slot)) if slot.key in filled else None
+        rollout_id = runner.lab_rollout_id('claude-code', slot)
+        result = last.get(rollout_id) if slot.key in filled else None
+        if result is not None and (result['label'] != 'host-run' or result['promptSetSha256'] != twin_sha
+                                   or meta.get(rollout_id, {}).get('protocolSha256') != frozen['protocolSha256']):
+            raise pilot.PilotError(f'{rollout_id} is not a T022 rollout under the frozen protocol', 'twin-provenance')
         invoked[case['id']] = None if result is None else bool(result['parsedAttempts'])
     twin = [(c['id'], pilot.sha256(c['prompt'].encode())) for c in cases]
     return gate_a.tripwire(protocol, twin, invoked, run_id=run_id)

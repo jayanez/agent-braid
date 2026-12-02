@@ -171,16 +171,19 @@ def audit_items(data: dict) -> list[selection.Item]:
 # ----------------------------------------------------------------------------
 GATE_A_FILES = (gate_build.POOL, gate_build.SPLIT, gate_build.RESERVE, gate_build.TWIN)
 PROTOCOL = f'{pilot.SPEC}/evaluation-protocol.md'
-# SC-054: the rule "no prompt is 0/3" as a gate condition (any spelling of 0/3, zero of three, none at 0/3).
-_ZERO_RULE = re.compile(r'no\s+prompt\s+(?:is|may\s+be|at)\s+(?:0\s*/\s*3|zero\s+(?:of|out\s+of)\s+three)', re.I)
+# SC-054: the rule "no prompt is 0/3" as a gate condition, in any common phrasing, matched on whitespace-collapsed
+# sentences so hard wrapping cannot split it.
+_ZERO_RULE = re.compile(r'\b(?:no|none\s+of\s+the)\s+prompts?\s+(?:\w+\s+){0,4}?'
+                        r'(?:0\s*/\s*3|0\s+(?:of|out\s+of)\s+3|zero\s+(?:of|out\s+of)\s+three)', re.I)
+_ZERO_NEGATION = re.compile(r'"[^"]*"\s+(?:MUST NOT be used|is not used|is never used)', re.I)
 
 
 def check_protocol_text(text: str) -> None:
-    """SC-054: refuse a protocol that states the rule "no prompt is 0/3" (REQ-003 c). Quoting it as a refused rule
-    is allowed only inside a line that also says it is not used."""
-    for line in text.splitlines():
-        if _ZERO_RULE.search(line) and not re.search(r'MUST NOT|is not used|never used|not a gate condition', line):
-            raise FreezeError(f'The protocol states the rule "no prompt is 0/3": {line.strip()[:120]}',
+    """SC-054: refuse a protocol that states the rule "no prompt is 0/3" (REQ-003 c). A sentence may name it only as
+    a quoted rule directly followed by its negation ("... MUST NOT be used")."""
+    for sentence in re.split(r'(?<=[.;:])\s+', ' '.join(text.split())):
+        if _ZERO_RULE.search(_ZERO_NEGATION.sub('', sentence)):
+            raise FreezeError(f'The protocol states the rule "no prompt is 0/3": {sentence[:120]}',
                               'protocol-zero-rule')
 
 
@@ -425,7 +428,8 @@ def freeze_gate_a(root: Path = ROOT, *, plugin_commit: str, skill_at_commit: byt
                         for name in ('split', 'reserve', 'twin')}}
     (root / GATE_FREEZE).write_text(pilot.dump(gate), encoding='utf-8')
     record['entries']['gateA'] = {'task': 'T016', 'protocolPath': PROTOCOL, 'protocolSha256': gate['protocolSha256'],
-                                  'gateFreeze': GATE_FREEZE, 'pluginCommit': plugin_commit,
+                                  'gateFreeze': GATE_FREEZE,
+                                  'gateFreezeSha256': pilot_run.sha256_file(root / GATE_FREEZE), 'pluginCommit': plugin_commit,
                                   'files': {name: summary[name]['sha256'] for name in ('pool', 'split', 'reserve', 'twin')},
                                   'partitionSeed': gate_build.PARTITION_SEED, 'developCommit': commit}
     (root / FREEZE).write_text(pilot.dump(record), encoding='utf-8')
@@ -449,7 +453,19 @@ def check_gate_a_frozen(root: Path = ROOT, *, require_frozen: bool = False) -> d
     for sim in gate['simulationRecords']:
         if pilot_run.sha256_file(root / sim['path']) != sim['sha256']:
             raise FreezeError(f'{sim["path"]} differs from its frozen sha256', 'gate-a-hash-mismatch')
+    if pilot_run.sha256_file(root / entry['gateFreeze']) != entry['gateFreezeSha256']:
+        raise FreezeError(f'{entry["gateFreeze"]} differs from its frozen sha256', 'gate-a-hash-mismatch')
     text = (root / PROTOCOL).read_text('utf-8')
+    arm = gate['arm']
+    bound = [arm['pluginCommit'], arm['canonicalSha256'], arm['packagedSha256'],
+             arm['stopAfterFirstAttempt']['t024ProtocolSha256'], *(p['sha256'] for p in gate['prompts'].values()),
+             *(sim['sha256'] for sim in gate['simulationRecords'])]
+    if any(f'`{value}`' not in text for value in bound):
+        raise FreezeError('The gate freeze record names a value the frozen protocol does not', 'gate-a-hash-mismatch')
+    guard, trip = gate['gateA']['safeguard'], gate['gateA']['tripwire']
+    for path, digest in ((guard['path'], guard['sha256']), (trip['pilotRecordPath'], trip['pilotRecordSha256'])):
+        if pilot_run.sha256_file(root / path) != digest:
+            raise FreezeError(f'{path} differs from its frozen sha256', 'gate-a-hash-mismatch')
     from agent_braid import lightning_gate_a as gate_a
     if gate_a.GateAProtocol.parse(gate['gateA']).sha256 not in text \
             or runner_mod.DriftProtocol.parse(gate['drift']).sha256 not in text:
