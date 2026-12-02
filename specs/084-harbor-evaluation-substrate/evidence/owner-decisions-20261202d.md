@@ -12,9 +12,11 @@ This record authorizes no gate run, no container, no credential use and no quota
 
 Answer: "(a) T007 abierto (Recomendado)"
 
-The owner's reading of ADR 0045 point 4: a gate blocked by the provider terms is not "missing or
-inconclusive gate evidence". ADR 0045 point 4 therefore does not record the substrate as infeasible
-because of the blocked T004.
+The owner's reading of ADR 0045 point 4, which says the substrate is recorded as infeasible if any
+gate fails "or its evidence is missing or inconclusive": a gate blocked by the provider terms is not
+a gate whose evidence is missing or inconclusive. ADR 0045 point 4 therefore does not record the
+substrate as infeasible because of the blocked T004. Option (a) in
+`evidence/owner-decisions-20261202c.md` requires this reading; by choosing (a), the owner adopts it.
 
 Effects:
 
@@ -29,12 +31,14 @@ Effects:
 
 ## Where the reading is recorded
 
-ADR 0045 is not edited. Its file is hashed by the current-mode assurance files of SPEC-090 and
-SPEC-091, which this change must not recompute. The reading is therefore recorded here only, as the
+ADR 0045 is not edited. Its file is hashed by the assurance files of 24 specs, including SPEC-084,
+SPEC-090 and SPEC-091, and the SPEC-090 and SPEC-091 files must not be recomputed by this change. The reading is therefore recorded here only, as the
 SPEC-084 owner record of how ADR 0045 point 4 applies to a gate blocked by the provider terms.
 
 ## Still open
 
+- T007 stays open until T004 reopens and runs, or the owner later chooses option (b) or (c) of
+  `evidence/owner-decisions-20261202c.md`.
 - Reopening T004 needs a new owner decision on the provider terms, with a new terms check (see
   `evidence/owner-decisions-20261202c.md`).
 
