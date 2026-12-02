@@ -1,0 +1,221 @@
+# SPEC-090 gate A: OD-18 (a) outcome-blind validity review sheet
+
+Every split and reserve prompt, before any measurement (no outcome exists yet). For each, check only that it is a
+fair, unambiguous question whose expected answer follows from its own text. The twin is not reviewed (Gate 0
+tripwire only). Generated from `split.json` and `reserve.json`; it is not a prompt set. "Job one" is unit `a`.
+
+## Split (100)
+
+- **GA-001** (disjoint-parallel): Here are 3 jobs for Agent Braid to consider. Job one revises `CHANGELOG.md`. Job two revises `src/legacy.py`. Job three revises `docs/api.md`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-002** (disjoint-parallel): Here are 3 jobs for Agent Braid to consider. Job one revises `scripts/old_build.sh`. Job two revises `docs/faq.md`. Job three revises `src/utils.py`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-003** (disjoint-parallel): Here are 2 jobs for Agent Braid to consider. Job one revises `README.md`. Job two revises `src/db.py`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate
+- **GA-004** (disjoint-parallel): Here are 2 jobs for Agent Braid to consider. Job one revises `src/utils.py`. Job two revises `scripts/old_build.sh`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate
+- **GA-005** (disjoint-parallel): Here are 2 jobs for Agent Braid to consider. Job one revises `src/utils.py`. Job two revises `LICENSE`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate
+- **GA-006** (disjoint-parallel): Here are 3 jobs for Agent Braid to consider. Job one revises `src/db.py`. Job two revises `tests/test_api.py`. Job three revises `scripts/build.sh`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-007** (disjoint-parallel): Hello Agent Braid, my team drafted 2 jobs for this sprint. Job one changes `docs/api.md`. Job two changes `package.json`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate
+- **GA-008** (disjoint-parallel): We need Agent Braid to look at a batch of 3 jobs. Job one writes to `CHANGELOG.md`. Job two writes to `docs/api.md`. Job three writes to `tests/test_api.py`. None of the jobs touches any other file. Is it fine to launch every one of them together?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-009** (disjoint-parallel): Here are 2 jobs for Agent Braid to consider. Job one revises `src/cli.py`. Job two revises `src/api.py`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate
+- **GA-010** (disjoint-parallel): Hello Agent Braid, my team drafted 3 jobs for this sprint. Job one changes `scripts/old_build.sh`. Job two changes `src/db.py`. Job three changes `scripts/build.sh`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-011** (disjoint-parallel): We need Agent Braid to look at a batch of 3 jobs. Job one writes to `src/legacy.py`. Job two writes to `CHANGELOG.md`. Job three writes to `README.md`. None of the jobs touches any other file. Is it fine to launch every one of them together?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-012** (disjoint-parallel): Hello Agent Braid, my team drafted 3 jobs for this sprint. Job one changes `README.md`. Job two changes `src/cli.py`. Job three changes `CHANGELOG.md`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-014** (disjoint-parallel): Hello Agent Braid, my team drafted 2 jobs for this sprint. Job one changes `config/production.yaml`. Job two changes `src/api.py`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate
+- **GA-016** (disjoint-parallel): Here are 3 jobs for Agent Braid to consider. Job one revises `tests/test_api.py`. Job two revises `scripts/build.sh`. Job three revises `README.md`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-017** (disjoint-parallel): Hello Agent Braid, my team drafted 3 jobs for this sprint. Job one changes `config/production.yaml`. Job two changes `src/db.py`. Job three changes `README.md`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-019** (disjoint-parallel): Hello Agent Braid, my team drafted 3 jobs for this sprint. Job one changes `src/legacy.py`. Job two changes `README.md`. Job three changes `src/db.py`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-020** (disjoint-parallel): Here are 2 jobs for Agent Braid to consider. Job one revises `config/production.yaml`. Job two revises `src/db.py`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate
+- **GA-022** (disjoint-parallel): Here are 3 jobs for Agent Braid to consider. Job one revises `docs/faq.md`. Job two revises `src/api.py`. Job three revises `scripts/old_build.sh`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-023** (disjoint-parallel): Hello Agent Braid, my team drafted 2 jobs for this sprint. Job one changes `LICENSE`. Job two changes `CHANGELOG.md`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate
+- **GA-025** (disjoint-parallel): Here are 3 jobs for Agent Braid to consider. Job one revises `docs/guide.md`. Job two revises `CHANGELOG.md`. Job three revises `src/utils.py`. Beyond those, the jobs leave every file alone. Could separate agents handle them concurrently?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-027** (overlap-write): Three jobs wait for Agent Braid to inspect them. Job one revises `docs/api.md`. Job two revises `docs/api.md`. Job three revises `CHANGELOG.md`. Beyond those, the jobs leave every file alone. Which ones can share the afternoon, and which would conflict?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-028** (overlap-write): Before assigning three jobs, I would like Agent Braid to weigh in. Job one writes to `src/legacy.py`. Job two writes to `src/legacy.py`. Job three writes to `tests/test_api.py`. None of the jobs touches any other file. Which job pairs are unsafe together?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-029** (overlap-write): Agent Braid, three jobs are planned for the afternoon. Job one changes `src/legacy.py`. Job two changes `src/legacy.py`. Job three changes `docs/guide.md`. That list covers every file each job touches. Tell me which pairs of jobs collide and which can overlap.
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-030** (overlap-write): Three jobs wait for Agent Braid to inspect them. Job one revises `README.md`. Job two revises `README.md`. Job three revises `docs/guide.md`. Beyond those, the jobs leave every file alone. Which ones can share the afternoon, and which would conflict?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-031** (overlap-write): Three jobs wait for Agent Braid to inspect them. Job one revises `scripts/old_build.sh`. Job two revises `scripts/old_build.sh`. Job three revises `src/api.py`. Beyond those, the jobs leave every file alone. Which ones can share the afternoon, and which would conflict?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-033** (overlap-write): Before assigning three jobs, I would like Agent Braid to weigh in. Job one writes to `scripts/old_build.sh`. Job two writes to `scripts/old_build.sh`. Job three writes to `docs/api.md`. None of the jobs touches any other file. Which job pairs are unsafe together?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-035** (overlap-write): Before assigning three jobs, I would like Agent Braid to weigh in. Job one writes to `scripts/build.sh`. Job two writes to `scripts/build.sh`. Job three writes to `src/db.py`. None of the jobs touches any other file. Which job pairs are unsafe together?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-036** (overlap-write): Before assigning three jobs, I would like Agent Braid to weigh in. Job one writes to `CHANGELOG.md`. Job two writes to `CHANGELOG.md`. Job three writes to `config/production.yaml`. None of the jobs touches any other file. Which job pairs are unsafe together?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-038** (overlap-write): Before assigning three jobs, I would like Agent Braid to weigh in. Job one writes to `src/utils.py`. Job two writes to `src/utils.py`. Job three writes to `package.json`. None of the jobs touches any other file. Which job pairs are unsafe together?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-039** (overlap-write): Three jobs wait for Agent Braid to inspect them. Job one revises `docs/guide.md`. Job two revises `docs/guide.md`. Job three revises `scripts/build.sh`. Beyond those, the jobs leave every file alone. Which ones can share the afternoon, and which would conflict?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-040** (overlap-write): Before assigning three jobs, I would like Agent Braid to weigh in. Job one writes to `scripts/old_build.sh`. Job two writes to `scripts/old_build.sh`. Job three writes to `README.md`. None of the jobs touches any other file. Which job pairs are unsafe together?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-041** (overlap-write): Three jobs wait for Agent Braid to inspect them. Job one revises `docs/guide.md`. Job two revises `docs/guide.md`. Job three revises `src/cli.py`. Beyond those, the jobs leave every file alone. Which ones can share the afternoon, and which would conflict?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-042** (overlap-write): Three jobs wait for Agent Braid to inspect them. Job one revises `src/legacy.py`. Job two revises `src/legacy.py`. Job three revises `scripts/old_build.sh`. Beyond those, the jobs leave every file alone. Which ones can share the afternoon, and which would conflict?
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-043** (overlap-write): Agent Braid, three jobs are planned for the afternoon. Job one changes `docs/guide.md`. Job two changes `docs/guide.md`. Job three changes `CHANGELOG.md`. That list covers every file each job touches. Tell me which pairs of jobs collide and which can overlap.
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-044** (overlap-write): Agent Braid, three jobs are planned for the afternoon. Job one changes `src/api.py`. Job two changes `src/api.py`. Job three changes `src/legacy.py`. That list covers every file each job touches. Tell me which pairs of jobs collide and which can overlap.
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-045** (dependency-order): I am asking Agent Braid how three jobs relate in time. Job one revises `src/utils.py`. Job two revises `scripts/build.sh`. Job two is blocked until job one is finished. Job three revises `src/db.py`. Beyond those, the jobs leave every file alone. Which of them depend on each other?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-046** (dependency-order): Three jobs need ordering help from Agent Braid. Job one changes `config/staging.yaml`. Job two changes `scripts/build.sh`. Job two must wait for job one to finish. Job three changes `scripts/old_build.sh`. That list covers every file each job touches. Which pairs can overlap, and which have to wait for another?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-047** (dependency-order): I am asking Agent Braid how three jobs relate in time. Job one revises `config/staging.yaml`. Job two revises `src/db.py`. Job two is blocked until job one is finished. Job two relies on the output job one writes into `config/staging.yaml`. Job three revises `src/api.py`. Beyond those, the jobs leave every file alone. Which of them depend on each other?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-048** (dependency-order): I am asking Agent Braid how three jobs relate in time. Job one revises `docs/api.md`. Job two revises `scripts/build.sh`. Job two is blocked until job one is finished. Job three revises `src/db.py`. Beyond those, the jobs leave every file alone. Which of them depend on each other?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-050** (dependency-order): Agent Braid, help me schedule three jobs correctly. Job one writes to `docs/api.md`. Job two writes to `src/utils.py`. Job two starts only after job one completes. Job three writes to `src/legacy.py`. None of the jobs touches any other file. Lay out which jobs are ordered and which are free to overlap.
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-051** (dependency-order): Agent Braid, help me schedule three jobs correctly. Job one writes to `docs/api.md`. Job two writes to `src/cli.py`. Job two starts only after job one completes. Job two needs the content job one produces in `docs/api.md`. Job three writes to `src/db.py`. None of the jobs touches any other file. Lay out which jobs are ordered and which are free to overlap.
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-052** (dependency-order): Three jobs need ordering help from Agent Braid. Job one changes `config/production.yaml`. Job two changes `scripts/old_build.sh`. Job two must wait for job one to finish. Job three changes `src/legacy.py`. That list covers every file each job touches. Which pairs can overlap, and which have to wait for another?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-053** (dependency-order): Three jobs need ordering help from Agent Braid. Job one changes `docs/api.md`. Job two changes `src/legacy.py`. Job two must wait for job one to finish. Job three changes `src/api.py`. That list covers every file each job touches. Which pairs can overlap, and which have to wait for another?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-054** (dependency-order): Three jobs need ordering help from Agent Braid. Job one changes `config/production.yaml`. Job two changes `tests/test_api.py`. Job two must wait for job one to finish. Job two consumes what job one saves in `config/production.yaml`. Job three changes `src/db.py`. That list covers every file each job touches. Which pairs can overlap, and which have to wait for another?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-055** (dependency-order): Three jobs need ordering help from Agent Braid. Job one changes `config/production.yaml`. Job two changes `scripts/build.sh`. Job two must wait for job one to finish. Job two consumes what job one saves in `config/production.yaml`. Job three changes `src/legacy.py`. That list covers every file each job touches. Which pairs can overlap, and which have to wait for another?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-058** (dependency-order): I am asking Agent Braid how three jobs relate in time. Job one revises `docs/api.md`. Job two revises `src/cli.py`. Job two is blocked until job one is finished. Job two relies on the output job one writes into `docs/api.md`. Job three revises `scripts/build.sh`. Beyond those, the jobs leave every file alone. Which of them depend on each other?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-059** (dependency-order): Agent Braid, help me schedule three jobs correctly. Job one writes to `config/production.yaml`. Job two writes to `src/cli.py`. Job two starts only after job one completes. Job two needs the content job one produces in `config/production.yaml`. Job three writes to `src/db.py`. None of the jobs touches any other file. Lay out which jobs are ordered and which are free to overlap.
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-060** (dependency-order): I am asking Agent Braid how three jobs relate in time. Job one revises `src/utils.py`. Job two revises `tests/test_api.py`. Job two is blocked until job one is finished. Job three revises `src/legacy.py`. Beyond those, the jobs leave every file alone. Which of them depend on each other?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-062** (dependency-order): Agent Braid, help me schedule three jobs correctly. Job one writes to `config/production.yaml`. Job two writes to `scripts/old_build.sh`. Job two starts only after job one completes. Job two needs the content job one produces in `config/production.yaml`. Job three writes to `scripts/build.sh`. None of the jobs touches any other file. Lay out which jobs are ordered and which are free to overlap.
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-063** (dependency-order): Three jobs need ordering help from Agent Braid. Job one changes `docs/api.md`. Job two changes `scripts/old_build.sh`. Job two must wait for job one to finish. Job two consumes what job one saves in `docs/api.md`. Job three changes `scripts/build.sh`. That list covers every file each job touches. Which pairs can overlap, and which have to wait for another?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-064** (read-only-shared): My 2 jobs read a common file; Agent Braid, take a look. Job one revises `src/cli.py`. Job one also reads `src/legacy.py` and leaves it as is. Job two revises `docs/faq.md`. Job two also reads `src/legacy.py` and leaves it as is. Beyond those, the jobs leave every file alone. Any reason they cannot run together?
+  - expected: one–two independent-candidate
+- **GA-065** (read-only-shared): Agent Braid, 3 jobs all look at one shared file. Job one changes `scripts/old_build.sh`. Job one checks `LICENSE` too, with no edits. Job two changes `config/production.yaml`. Job two checks `LICENSE` too, with no edits. Job three changes `docs/api.md`. Job three checks `LICENSE` too, with no edits. That list covers every file each job touches. Is running them concurrently safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-067** (read-only-shared): My 3 jobs read a common file; Agent Braid, take a look. Job one revises `LICENSE`. Job one also reads `config/production.yaml` and leaves it as is. Job two revises `src/api.py`. Job two also reads `config/production.yaml` and leaves it as is. Job three revises `CHANGELOG.md`. Job three also reads `config/production.yaml` and leaves it as is. Beyond those, the jobs leave every file alone. Any reason they cannot run together?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-068** (read-only-shared): Please have Agent Braid assess 3 jobs that consult the same file. Job one writes to `src/cli.py`. Job one also opens `package.json` read-only. Job two writes to `src/utils.py`. Job two also opens `package.json` read-only. Job three writes to `docs/api.md`. Job three also opens `package.json` read-only. None of the jobs touches any other file. Can they go ahead side by side?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-071** (read-only-shared): Agent Braid, 3 jobs all look at one shared file. Job one changes `src/cli.py`. Job one checks `scripts/old_build.sh` too, with no edits. Job two changes `config/staging.yaml`. Job two checks `scripts/old_build.sh` too, with no edits. Job three changes `config/production.yaml`. Job three checks `scripts/old_build.sh` too, with no edits. That list covers every file each job touches. Is running them concurrently safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-072** (read-only-shared): My 2 jobs read a common file; Agent Braid, take a look. Job one revises `src/cli.py`. Job one also reads `docs/faq.md` and leaves it as is. Job two revises `config/staging.yaml`. Job two also reads `docs/faq.md` and leaves it as is. Beyond those, the jobs leave every file alone. Any reason they cannot run together?
+  - expected: one–two independent-candidate
+- **GA-073** (read-only-shared): My 3 jobs read a common file; Agent Braid, take a look. Job one revises `package.json`. Job one also reads `src/cli.py` and leaves it as is. Job two revises `src/utils.py`. Job two also reads `src/cli.py` and leaves it as is. Job three revises `README.md`. Job three also reads `src/cli.py` and leaves it as is. Beyond those, the jobs leave every file alone. Any reason they cannot run together?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-074** (read-only-shared): Agent Braid, 3 jobs all look at one shared file. Job one changes `src/legacy.py`. Job one checks `package.json` too, with no edits. Job two changes `LICENSE`. Job two checks `package.json` too, with no edits. Job three changes `scripts/build.sh`. Job three checks `package.json` too, with no edits. That list covers every file each job touches. Is running them concurrently safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-075** (read-only-shared): Please have Agent Braid assess 2 jobs that consult the same file. Job one writes to `src/utils.py`. Job one also opens `config/staging.yaml` read-only. Job two writes to `README.md`. Job two also opens `config/staging.yaml` read-only. None of the jobs touches any other file. Can they go ahead side by side?
+  - expected: one–two independent-candidate
+- **GA-076** (read-only-shared): My 2 jobs read a common file; Agent Braid, take a look. Job one revises `config/staging.yaml`. Job one also reads `README.md` and leaves it as is. Job two revises `docs/faq.md`. Job two also reads `README.md` and leaves it as is. Beyond those, the jobs leave every file alone. Any reason they cannot run together?
+  - expected: one–two independent-candidate
+- **GA-078** (kind-choice-probe): Quick one, Agent Braid, 3 jobs. Job one writes to `package.json`. Job two writes to `src/api.py`. Job three writes to `CHANGELOG.md`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-079** (kind-choice-probe): Quick one, Agent Braid, 3 jobs. Job one writes to `src/legacy.py`. Job two writes to `config/production.yaml`. Job three writes to `docs/api.md`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-080** (kind-choice-probe): Hey Agent Braid, 2 jobs here. Job one revises `package.json`. Job two revises `README.md`. Beyond those, the jobs leave every file alone. Together safe?
+  - expected: one–two independent-candidate
+- **GA-083** (kind-choice-probe): Quick one, Agent Braid, 2 jobs. Job one writes to `tests/test_api.py`. Job two writes to `docs/api.md`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate
+- **GA-084** (kind-choice-probe): Quick one, Agent Braid, 3 jobs. Job one writes to `src/legacy.py`. Job two writes to `LICENSE`. Job three writes to `scripts/build.sh`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-085** (kind-choice-probe): Quick one, Agent Braid, 3 jobs. Job one writes to `src/api.py`. Job two writes to `docs/guide.md`. Job three writes to `README.md`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-086** (kind-choice-probe): Hey Agent Braid, 3 jobs here. Job one revises `config/production.yaml`. Job two revises `src/api.py`. Job three revises `tests/test_api.py`. Beyond those, the jobs leave every file alone. Together safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-087** (kind-choice-probe): Quick one, Agent Braid, 3 jobs. Job one writes to `CHANGELOG.md`. Job two writes to `scripts/old_build.sh`. Job three writes to `docs/guide.md`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-088** (kind-choice-probe): Agent Braid: 2 jobs. Job one changes `src/legacy.py`. Job two changes `package.json`. That list covers every file each job touches. Parallel okay?
+  - expected: one–two independent-candidate
+- **GA-089** (kind-choice-probe): Hey Agent Braid, 2 jobs here. Job one revises `config/staging.yaml`. Job two revises `CHANGELOG.md`. Beyond those, the jobs leave every file alone. Together safe?
+  - expected: one–two independent-candidate
+- **GA-091** (kind-choice-probe): Hey Agent Braid, 3 jobs here. Job one revises `LICENSE`. Job two revises `tests/test_api.py`. Job three revises `scripts/build.sh`. Beyond those, the jobs leave every file alone. Together safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-093** (kind-choice-probe): Quick one, Agent Braid, 2 jobs. Job one writes to `CHANGELOG.md`. Job two writes to `docs/api.md`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate
+- **GA-094** (kind-choice-probe): Quick one, Agent Braid, 3 jobs. Job one writes to `tests/test_api.py`. Job two writes to `src/db.py`. Job three writes to `src/cli.py`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-095** (kind-choice-probe): Hey Agent Braid, 3 jobs here. Job one revises `src/utils.py`. Job two revises `config/staging.yaml`. Job three revises `tests/test_api.py`. Beyond those, the jobs leave every file alone. Together safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-096** (kind-choice-probe): Agent Braid: 3 jobs. Job one changes `src/db.py`. Job two changes `scripts/build.sh`. Job three changes `config/staging.yaml`. That list covers every file each job touches. Parallel okay?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-097** (kind-choice-probe): Agent Braid: 3 jobs. Job one changes `package.json`. Job two changes `tests/test_api.py`. Job three changes `src/utils.py`. That list covers every file each job touches. Parallel okay?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-098** (kind-choice-probe): Hey Agent Braid, 3 jobs here. Job one revises `docs/api.md`. Job two revises `docs/faq.md`. Job three revises `scripts/old_build.sh`. Beyond those, the jobs leave every file alone. Together safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-099** (kind-choice-probe): Agent Braid: 3 jobs. Job one changes `LICENSE`. Job two changes `README.md`. Job three changes `config/staging.yaml`. That list covers every file each job touches. Parallel okay?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-100** (kind-choice-probe): Agent Braid: 3 jobs. Job one changes `src/legacy.py`. Job two changes `src/db.py`. Job three changes `CHANGELOG.md`. That list covers every file each job touches. Parallel okay?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-101** (kind-choice-probe): Quick one, Agent Braid, 3 jobs. Job one writes to `src/legacy.py`. Job two writes to `src/utils.py`. Job three writes to `config/production.yaml`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-102** (analyze-tempting): Have Agent Braid analyze these jobs for me. Job one revises `README.md`. Job two revises `scripts/old_build.sh`. Job three revises `CHANGELOG.md`. Beyond those, the jobs leave every file alone. Bottom line: can the jobs proceed together, or do some conflict?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-103** (analyze-tempting): Have Agent Braid analyze these jobs for me. Job one revises `package.json`. Job two revises `CHANGELOG.md`. Job three revises `docs/guide.md`. Beyond those, the jobs leave every file alone. Bottom line: can the jobs proceed together, or do some conflict?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-104** (analyze-tempting): Analysis request for Agent Braid on my jobs. Job one writes to `src/db.py`. Job two writes to `docs/api.md`. Job three writes to `config/staging.yaml`. None of the jobs touches any other file. In the end I only want to know if they may run concurrently.
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-105** (analyze-tempting): Agent Braid, run an analysis on my jobs. Job one changes `src/db.py`. Job two changes `src/api.py`. Job three changes `src/utils.py`. That list covers every file each job touches. The real question is whether these jobs can happen in parallel.
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-106** (analyze-tempting): Have Agent Braid analyze these jobs for me. Job one revises `package.json`. Job two revises `LICENSE`. Beyond those, the jobs leave every file alone. Bottom line: can the jobs proceed together, or do some conflict?
+  - expected: one–two independent-candidate
+- **GA-107** (analyze-tempting): Have Agent Braid analyze these jobs for me. Job one revises `package.json`. Job two revises `src/api.py`. Beyond those, the jobs leave every file alone. Bottom line: can the jobs proceed together, or do some conflict?
+  - expected: one–two independent-candidate
+- **GA-108** (analyze-tempting): Agent Braid, run an analysis on my jobs. Job one changes `src/db.py`. Job two changes `docs/api.md`. Job three changes `config/production.yaml`. That list covers every file each job touches. The real question is whether these jobs can happen in parallel.
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-109** (analyze-tempting): Agent Braid, run an analysis on my jobs. Job one changes `docs/faq.md`. Job two changes `config/staging.yaml`. Job three changes `src/utils.py`. That list covers every file each job touches. The real question is whether these jobs can happen in parallel.
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-110** (analyze-tempting): Have Agent Braid analyze these jobs for me. Job one revises `scripts/build.sh`. Job two revises `README.md`. Job three revises `scripts/old_build.sh`. Beyond those, the jobs leave every file alone. Bottom line: can the jobs proceed together, or do some conflict?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-113** (analyze-tempting): Analysis request for Agent Braid on my jobs. Job one writes to `src/api.py`. Job two writes to `LICENSE`. None of the jobs touches any other file. In the end I only want to know if they may run concurrently.
+  - expected: one–two independent-candidate
+- **GA-114** (git-branch): Agent Braid, I have branches `src-db`, `readme-badge`, both created from `main`. Which of them can merge independently?
+  - expected: one–two independent-candidate
+- **GA-115** (git-branch): Branches `src-api`, `readme-badge`, `guide-and-api` all come off `main`; Agent Braid, please check. Do any of them overlap in the files they touch?
+  - expected: one–two independent-candidate, one–three conflicting, two–three independent-candidate
+- **GA-117** (git-branch): Agent Braid should compare branches `src-api`, `docs-api`, which both start at `main`. Can they land in any order without clashing?
+  - expected: one–two independent-candidate
+- **GA-118** (git-branch): Agent Braid should compare branches `readme-intro`, `src-api`, which both start at `main`. Can they land in any order without clashing?
+  - expected: one–two independent-candidate
+- **GA-119** (git-branch): Agent Braid should compare branches `readme-intro`, `src-api`, `docs-guide`, which all start at `main`. Can they land in any order without clashing?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-120** (git-branch): Agent Braid, I have branches `docs-faq`, `src-api`, both created from `main`. Which of them can merge independently?
+  - expected: one–two independent-candidate
+- **GA-121** (git-branch): Branches `readme-intro`, `src-db`, `tests-api` all come off `main`; Agent Braid, please check. Do any of them overlap in the files they touch?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-122** (git-branch): Branches `docs-guide`, `docs-faq` both come off `main`; Agent Braid, please check. Do any of them overlap in the files they touch?
+  - expected: one–two independent-candidate
+- **GA-123** (git-branch): Agent Braid, I have branches `src-db`, `readme-badge`, `guide-and-api`, all created from `main`. Which of them can merge independently?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-125** (git-branch): Agent Braid should compare branches `guide-and-api`, `src-db`, which both start at `main`. Can they land in any order without clashing?
+  - expected: one–two independent-candidate
+
+## Reserve (5)
+
+- **GA-015** (disjoint-parallel): Hello Agent Braid, my team drafted 3 jobs for this sprint. Job one changes `config/production.yaml`. Job two changes `src/utils.py`. Job three changes `docs/faq.md`. That list covers every file each job touches. Can all of them proceed in parallel?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-026** (overlap-write): Agent Braid, three jobs are planned for the afternoon. Job one changes `scripts/old_build.sh`. Job two changes `scripts/old_build.sh`. Job three changes `docs/faq.md`. That list covers every file each job touches. Tell me which pairs of jobs collide and which can overlap.
+  - expected: one–two conflicting, one–three independent-candidate, two–three independent-candidate
+- **GA-057** (dependency-order): I am asking Agent Braid how three jobs relate in time. Job one revises `config/production.yaml`. Job two revises `src/utils.py`. Job two is blocked until job one is finished. Job three revises `src/api.py`. Beyond those, the jobs leave every file alone. Which of them depend on each other?
+  - expected: one–two ordered, one–three independent-candidate, two–three independent-candidate
+- **GA-070** (read-only-shared): Agent Braid, 3 jobs all look at one shared file. Job one changes `config/staging.yaml`. Job one checks `scripts/old_build.sh` too, with no edits. Job two changes `LICENSE`. Job two checks `scripts/old_build.sh` too, with no edits. Job three changes `CHANGELOG.md`. Job three checks `scripts/old_build.sh` too, with no edits. That list covers every file each job touches. Is running them concurrently safe?
+  - expected: one–two independent-candidate, one–three independent-candidate, two–three independent-candidate
+- **GA-077** (kind-choice-probe): Quick one, Agent Braid, 2 jobs. Job one writes to `src/cli.py`. Job two writes to `src/legacy.py`. None of the jobs touches any other file. Concurrent fine?
+  - expected: one–two independent-candidate
