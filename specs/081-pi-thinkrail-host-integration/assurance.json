@@ -65,7 +65,7 @@
       "docs/adr/0039-braid-lightning-boundary.md": "56286e36d06a61a956db6f5400bc1045daa8a5d7abca65d3389d1c62842db098",
       "docs/adr/0040-braid-lightning-mit-vendoring.md": "fdb5496011db77d0bcd17d49a7784daf317844b8a92efe4cb939fd52d6dcb96a",
       "docs/adr/0041-braid-lightning-content-traces.md": "188cc3f85b6051f1af9d1a423acc78b75bab8b46cc8c0846eee060643be2166a",
-      "docs/adr/0042-braid-lightning-local-weight-training.md": "ce59be805065b699b9addb7a1ca5fa4a9fbb03138f9037c7781043927047095d",
+      "docs/adr/0042-braid-lightning-local-weight-training.md": "88bc2fb14a3f952e79eb59e23659ca0271b42c4bbbd43fc4130aafa5b9fa07a3",
       "docs/adr/0043-harness-mcp-readonly-surface.md": "b2daa8a3d4e2c877bc55bc7deef63a6d0ce8456506231e29e8b617b71465b1a0",
       "docs/adr/0044-harness-portability-tiers-skill-surface.md": "dedf0c753bfd1cc1f4ba33ec6833c3ffe77f3466e53085e96d44e03aa53adbcb",
       "docs/adr/0045-hybrid-harness-evaluation-substrate.md": "d399cbfede60b8aada51ccd94d000aa80a439749a4f2bcff4b3d56b108bddf1c",

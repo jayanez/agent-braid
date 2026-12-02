@@ -10,14 +10,14 @@
 
 Agent Lightning v1.0 reports SWE-bench Verified 41.8% to 56.4% for a 9B open
 model with GRPO, rollout-level advantage and rollout-level loss normalization.
-That requires a self-hosted model that returns token IDs, CUDA GPUs, verl and
+Its reported setup used a self-hosted model that returns token IDs, CUDA GPUs, verl and
 vLLM. ADR 0039 excludes weight training from BL.0–BL.5.
 
 ## Decision (proposed)
 
 If the founder reopens it: weight training runs only on an open model whose
-license permits it, on the hardware tier chosen under Reopen criteria, behind a loopback token-ID proxy, through an optional
-`lightning-gpu` extra installed in an isolated environment, with a local runner
+license permits it, on the hardware tier chosen under Reopen criteria, behind a token-ID proxy reachable only from the training host, through an optional
+`lightning-gpu` extra installed in an isolated environment, with a single-host runner
 and no Kubernetes. Trained weights never become a System One backend and confer
 no execution authority. Hosted-model outputs are used for training only after a
 recorded usage-terms review (SPEC-075).
