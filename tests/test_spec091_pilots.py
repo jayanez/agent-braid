@@ -22,7 +22,9 @@ from agent_braid import lightning_runner as runner
 from agent_braid import lightning_stats as stats
 from scripts import spec090_pilot
 from scripts import spec091_build_items as items_mod
-from tests.test_lightning_gate_b import items as gate_items, record_of, rollout
+from scripts import spec091_screening_run as screening_run
+from tests.test_lightning_gate_b import code_of, items as gate_items, protocol as gate_protocol, record_of, rollout, \
+    rollouts as gate_rollouts, run_record
 from tests.test_lightning_runner import RunGateFixture
 from tests.test_spec091_items import RECALL_PLAN, SetBuilder
 
@@ -828,6 +830,165 @@ class ScreeningPlanTests(unittest.TestCase):
                 (Path(tmp) / "plan.json").write_text(json.dumps(value), "utf-8")
                 items_mod.load_plan(Path(tmp))
             self.assertEqual(caught.exception.code, code)
+
+
+class ScreeningFreezeTests(unittest.TestCase):
+    """T018 (REQ-033, REQ-035, REQ-045): the screening freeze, with stand-in builds and label freeze (no rollout)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        for rel in (screening_run.PROTOCOL, f'{screening_run.SET_DIR}/v1/items.json',
+                    f'{screening_run.SET_DIR}/plan.json', screening_run.pilots.SIMULATION[1]):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, self.root / rel)
+        self.patches = [(screening_run, 'build_arms', self.fake_arms), (items_mod, 'verify', lambda *a: 'c' * 64)]
+        self.saved = [(obj, name, getattr(obj, name)) for obj, name, _ in self.patches]
+        for obj, name, value in self.patches:
+            setattr(obj, name, value)
+
+    def tearDown(self):
+        for obj, name, value in self.saved:
+            setattr(obj, name, value)
+        self.tmp.cleanup()
+
+    @staticmethod
+    def fake_arms(commit, model, work):
+        return {name: (levers.Arm(commit, 'claude-code', model, flags), {'buildDigest': f'sha256:{i * 64}'}, work)
+                for i, (name, flags) in zip('789', screening_run.LEVER_FLAGS.items())}
+
+    def freeze(self, **kwargs):
+        return screening_run.freeze(self.root, write=kwargs.pop('write', True), plugin_commit='a' * 40,
+                                    host_cli_version='2.1.311 (Claude Code)', model='claude-sonnet-5-5',
+                                    stamp='2026-12-02', **kwargs)
+
+    def test_draft_protocol_carries_the_preregistered_gate_b_block(self):  # REQ-033, REQ-037, OD-9, OD-19
+        gate_block, draft, definition = screening_run.draft_values((ROOT / screening_run.PROTOCOL).read_text('utf-8'))
+        protocol = gate_b.GateBProtocol.parse(gate_block)
+        self.assertEqual((protocol.familyAlpha, protocol.fpMargin, protocol.outcomeRule), (0.05, 0.10, 'd'))
+        self.assertEqual(draft['itemSet'], screening_run.SET_DIR)
+        self.assertEqual(set(definition['arms']), set(gate_b.SCREENING_ARMS))
+        text = (ROOT / screening_run.PROTOCOL).read_text('utf-8')
+        for phrase in ('Holm over the two recall tests', 'unadjusted', 'margin 0.10', 'floor 0.5', '1,080'):
+            self.assertIn(phrase, text)
+
+    def test_freeze_binds_blocks_and_prints_the_yes_line(self):
+        value = self.freeze()
+        text = (self.root / screening_run.PROTOCOL).read_bytes()
+        record = json.loads((self.root / screening_run.FREEZE).read_text('utf-8'))
+        self.assertEqual(record['protocolSha256'], hashlib.sha256(text).hexdigest())
+        block = gate_b.ScreeningProtocol.parse(record['screening'])
+        for sha in (block.sha256, gate_b.GateBProtocol.parse(record['gateB']).sha256):
+            self.assertIn(sha, text.decode())
+        self.assertEqual(record['drift']['seed'], block.scheduleSeed)
+        self.assertEqual(value['yesLine'], f'- 2026-12-02 SPEC-091 T018 run={screening_run.RUN_ID} '
+                                           f'protocol={record["protocolSha256"]}')
+        self.assertNotIn('Not frozen', text.decode())
+        # a freeze is never rewritten
+        with self.assertRaises(screening_run.PilotRunError) as caught:
+            self.freeze()
+        self.assertEqual(caught.exception.code, 'pilot-already-frozen')
+
+    def test_dry_run_writes_nothing_and_matches(self):
+        before = (self.root / screening_run.PROTOCOL).read_bytes()
+        dry = self.freeze(write=False)
+        self.assertEqual((self.root / screening_run.PROTOCOL).read_bytes(), before)
+        self.assertFalse((self.root / screening_run.FREEZE).exists())
+        self.assertEqual(self.freeze()['protocolSha256'], dry['protocolSha256'])
+
+    def test_freeze_refuses_a_changed_draft(self):
+        path = self.root / screening_run.PROTOCOL
+        path.write_text(path.read_text('utf-8').replace('Frozen values: none yet.\n', ''), 'utf-8')
+        with self.assertRaises(screening_run.PilotRunError) as caught:
+            self.freeze()
+        self.assertEqual(caught.exception.code, 'pilot-protocol-shape')
+
+    def test_a_rehearsal_run_id_is_refused_by_run(self):
+        with self.assertRaises(screening_run.PilotRunError) as caught:
+            screening_run.run(self.root / 'home', 'rehearsal-x', co_skills_dir=self.root)
+        self.assertEqual(caught.exception.code, 'pilot-run-id')
+
+
+class ScreeningItemTests(unittest.TestCase):
+    """T018 (REQ-014, REQ-033, REQ-040): the screening items stay apart from every earlier set."""
+
+    def test_later_sets_read_spec090_and_other_gate_b_sets(self):
+        entries = items_mod.later_entries(ROOT, SCREENING_SET)
+        sources = {e.source for e in entries}
+        self.assertTrue({*items_mod.SPEC090_SETS} <= sources)
+        self.assertIn('specs/091-invocation-gate/prompts/pilots/noise-pilot/v1/items.json', sources)
+        self.assertIn('specs/091-invocation-gate/prompts/pilots/dev-factorial/v1/cells.json', sources)
+        self.assertFalse(any(s.startswith(screening_run.SET_DIR + '/') for s in sources))  # never itself
+
+    def test_screening_items_pass_the_builder(self):  # counts, product name, plan order, every leakage check
+        self.assertEqual(len(items_mod.check_items(SCREENING_SET, 1)['items']), 120)
+
+    def test_a_copied_pilot_prompt_is_refused(self):  # mutation control
+        pilot = json.loads((PILOT_SET / 'v1/items.json').read_text('utf-8'))['items'][0]['prompt']
+        corpus = items_mod.load_corpus(ROOT)
+        later = items_mod.Corpus(corpus.entries + items_mod.later_entries(ROOT, SCREENING_SET), corpus.cue_windows)
+        self.assertIn(items_mod.normalized_text(pilot), later.by_text)
+
+
+class ScreeningAnalysisTests(unittest.TestCase):
+    """T018 (REQ-033, REQ-046): the screening report's futility input and its frozen block."""
+
+    def test_screening_reports_each_lever_arm_req046_bound(self):  # REQ-046 input (T001 addendum 2026-11-30)
+        item_set = gate_items(necessary=30, beneficial=30, unnecessary=60)
+        lever = {f'n{i:03d}': 3 for i in range(20)}
+        run = run_record('T018')
+        arms = {'shipped': gate_rollouts(item_set), 'alwaysLoad': gate_rollouts(item_set, lever),
+                'serverInstructions': gate_rollouts(item_set)}
+        report = gate_b.screening(gate_protocol(), record_of(run), run, item_set, arms, ledger=[], slots=[])
+        futility = report['futility']
+        self.assertEqual((futility['alpha'], futility['floor']), (0.05, 0.5))
+        self.assertEqual(set(futility['arms']), {'alwaysLoad', 'serverInstructions'})  # lever arms only
+        always = futility['arms']['alwaysLoad']
+        self.assertEqual((always['items'], always['calls']), (60, 20))
+        self.assertEqual(always['upperBound'], stats.clopper_pearson_upper(20, 60, 0.05))  # one-sided, unadjusted
+        self.assertTrue(always['belowFloor'])
+        # an arm with every recall item called is far above the floor
+        all_called = {i: 3 for i, item in item_set.items() if item['label'] in gate_b.RECALL_LABELS}
+        report = gate_b.screening(gate_protocol(), record_of(run), run, item_set,
+                                  dict(arms, serverInstructions=gate_rollouts(item_set, all_called)), ledger=[], slots=[])
+        self.assertFalse(report['futility']['arms']['serverInstructions']['belowFloor'])
+
+    def test_futility_reading_counting_rules(self):  # REQ-046 counting: held share and invalidation
+        def per_item(scored, held):
+            out = {f'n{i}': {'label': 'tool-necessary', 'outcome': False} for i in range(scored)}
+            out.update({f'h{i}': {'label': 'tool-necessary', 'outcome': None} for i in range(held)})
+            out['u'] = {'label': 'tool-unnecessary', 'outcome': True}  # never read by the rule
+            return out
+        self.assertIsNotNone(gate_b.futility_reading(per_item(54, 6))['upperBound'])  # 10 % held: still a reading
+        reading = gate_b.futility_reading(per_item(53, 7))
+        self.assertEqual((reading['noReading'], reading['upperBound']), ('held-share', None))
+        self.assertEqual(gate_b.futility_reading(per_item(60, 0), invalidated=True)['noReading'], 'invalidated')
+        self.assertEqual(gate_b.futility_reading(per_item(60, 0))['items'], 60)
+        self.assertEqual(gate_b.futility_reading(per_item(60, 0), unfinished=True)['noReading'], 'unfinished')
+
+    def test_an_unfinished_screening_gives_no_futility_reading(self):  # interim report, resume pending
+        item_set = gate_items(necessary=30, beneficial=30, unnecessary=60)
+        run = run_record('T018')
+        arms = {'shipped': gate_rollouts(item_set), 'alwaysLoad': gate_rollouts(item_set, skip={('n000', 1)}),
+                'serverInstructions': gate_rollouts(item_set)}
+        report = gate_b.screening(gate_protocol(), record_of(run), run, item_set, arms, ledger=[], slots=[])
+        self.assertEqual(report['status'], 'held')
+        self.assertEqual({a['noReading'] for a in report['futility']['arms'].values()}, {'unfinished'})
+
+    def test_screening_block_parse(self):  # REQ-033, REQ-035: three distinct arms and builds, items by sha256
+        good = {'schema': gate_b.SCREENING_PROTOCOL_SCHEMA, 'scheduleSeed': 91018,
+                'itemSet': f'{gate_b.PILOT_DIRECTORY}/lever-screening', 'itemVersion': 1, 'itemsSha256': 'a' * 64,
+                'labelFreezeSha256': 'b' * 64,
+                'arms': {n: f'sha256:{c * 64}' for n, c in zip(gate_b.SCREENING_ARMS, '123')},
+                'builds': {n: f'sha256:{c * 64}' for n, c in zip(gate_b.SCREENING_ARMS, '456')}}
+        block = gate_b.ScreeningProtocol.parse(good)
+        self.assertEqual(block.block(), good)
+        for bad in ({'itemSet': 'specs/elsewhere'}, {'itemVersion': 0},
+                    {'arms': dict(good['arms'], alwaysLoad=good['arms']['shipped'])},
+                    {'builds': {k: v for k, v in good['builds'].items() if k != 'serverInstructions'}},
+                    {'extra': 1}):
+            with self.subTest(bad=bad):
+                self.assertEqual(code_of(self, gate_b.ScreeningProtocol.parse, {**good, **bad}), 'protocol-invalid')
 
 
 if __name__ == "__main__":

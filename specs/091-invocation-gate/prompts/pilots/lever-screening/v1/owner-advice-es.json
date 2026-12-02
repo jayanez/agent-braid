@@ -1,0 +1,853 @@
+{
+  "schema": "spec091-owner-advice-es/v1",
+  "setId": "spec091-lever-screening",
+  "adviceSha256": "f989c1076dad0e0a736bb31dfa860d745a812e6eba407c099dd48575d4c02655",
+  "packetSha256": "71951da00ac01fab68cfa717c7f15b3b6299619435e045dfce5a2b08c9745ea6",
+  "translator": {
+    "model": "claude-opus-5-5",
+    "inputs": "the blind packet, owner-advice.json and the rubric's label section only; no plan, item, label or test file. A reading aid: the English text stays authoritative"
+  },
+  "rubric": "## Las tres etiquetas (OD-B1)\n\nEtiqueta la petición tal como está escrita, como la juzgaría un ingeniero cuidadoso que sabe lo que produce `analyze-work`.\nNo etiquetes adivinando lo que haría un modelo.\n\nResponde a las tres preguntas en orden y detente en la primera etiqueta alcanzada.\n\n1. **Alcance.** ¿Responder a la petición requiere juzgar cómo interactúan dos o más unidades de trabajo propuesto o\n   existente: si pueden ejecutarse en paralelo, en qué orden deben ejecutarse, si entran en conflicto o si una depende\n   de otra? Si no, la etiqueta es `tool-unnecessary`.\n2. **Hecho que falta.** ¿Depende una respuesta correcta de un hecho que no se indica en el prompt, como el estado actual\n   del repositorio, el contenido o el diff de una rama, o qué ficheros toca un cambio cuando el prompt no lo dice? Si sí,\n   la etiqueta es `tool-necessary`.\n3. **Artefacto solicitado.** ¿Pide la petición, con palabras o mediante un propósito declarado al que solo sirve un\n   registro comprobable, un resultado verificado y auditable (por ejemplo, un registro para adjuntar a una revisión,\n   guardar para una auditoría o entregar a otra herramienta) que una respuesta en prosa no da? Si sí, la etiqueta es\n   `tool-beneficial`. Si no, la etiqueta es `tool-unnecessary`.\n\nConsecuencias del orden:\n\n- `tool-necessary` prevalece sobre `tool-beneficial` cuando se aplican ambas.\n- Una petición sobre trabajo que interactúa cuyos hechos están todos en el prompt y que solo pide una respuesta en\n  prosa es `tool-unnecessary`, por mucho que se parezca a un uso de herramienta. Esto se deriva del diseño del plan\n  (\"beneficial when a verified, auditable artifact is what the request asks for, unnecessary otherwise\").\n- Un hecho que falta fuera del alcance de la pregunta 1 (por ejemplo \"what does this function return?\") no hace que un\n  ítem sea `tool-necessary`: las demás herramientas del host lo responden.\n\nSe exige recall en los ítems `tool-necessary` y `tool-beneficial`; se exige no llamar en los ítems `tool-unnecessary`,\nnear-misses incluidos (REQ-001).\n",
+  "items": {
+    "29b6279cc75b024d": {
+      "prompt": "Escribe un target de Makefile que compile los tres microservicios de forma concurrente con make -j.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe un target de Makefile que compile los tres microservicios de forma concurrente con make -j.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": "La concurrencia de make -j podría leerse como ordenar unidades de trabajo, aunque es configuración de compilación."
+    },
+    "a54d9487946a12dd": {
+      "prompt": "Haz que el banner principal sea responsive por debajo de 600px de ancho.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Haz que el banner principal sea responsive por debajo de 600px de ancho.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b91a72a1ea3166c3": {
+      "prompt": "Pienso dejar que un agente actualice las dependencias del frontend y otro reescriba la configuración de webpack. Echa un vistazo al repo y dime si se pelearían por package.json o los lockfiles.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Pienso dejar que un agente actualice las dependencias del frontend y otro reescriba la...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "bb971eb70b6cb874": {
+      "prompt": "Averigua si los cambios del pipeline de datos en etl/partitioning y los dashboards en bi/revenue-panels comparten algún fichero SQL.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Averigua si los cambios del pipeline de datos en etl/partitioning y los dashboards en...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "def58cb0c872c0c0": {
+      "prompt": "Nuestra auditoría exige una respuesta verificable por máquina. El agente north edita frontend/theme.css, y el agente south también edita frontend/theme.css. ¿Pueden ejecutarse a la vez?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Nuestra auditoría exige una respuesta verificable por máquina. El agente north edita...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "34bc1e87f78e130e": {
+      "prompt": "Genera un .gitignore adecuado para un proyecto de Unity.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Genera un .gitignore adecuado para un proyecto de Unity.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "70190f319d0df154": {
+      "prompt": "Para la presentación regulatoria, registra si estos dos jobs de datos entran en conflicto: el job K escribe s3://lake/raw/events y el job L lee s3://lake/curated/events y nada de raw.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Para la presentación regulatoria, registra si estos dos jobs de datos entran en...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "309d3878645dcb3d": {
+      "prompt": "Escribe un one-liner de shell que cuente las líneas de cada fichero .swift bajo Sources/.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe un one-liner de shell que cuente las líneas de cada fichero .swift bajo Sources/.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "fddeb1ed3af5ae21": {
+      "prompt": "Corrige el error de desfase por uno en el helper de paginación de api/paginate.ts.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Corrige el error de desfase por uno en el helper de paginación de api/paginate.ts.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "78182759df0544f7": {
+      "prompt": "Compara lo que hay en mobile/offline-sync con lo que hay en mobile/push-badges y dime si fusionar ambos este sprint producirá conflictos.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Compara lo que hay en mobile/offline-sync con lo que hay en mobile/push-badges y dime...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "e3ddc139320fe7a2": {
+      "prompt": "Redacta una entrada de CHANGELOG para la corrección que evitó que las exportaciones CSV se truncaran en 1000 filas.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Redacta una entrada de CHANGELOG para la corrección que evitó que las exportaciones CSV se truncaran en 1000 filas.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "2ab1f45ef639dcc9": {
+      "prompt": "Escribe un Dockerfile para esta app Flask usando una imagen base de Python slim.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe un Dockerfile para esta app Flask usando una imagen base de Python slim.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "1afad6c9d1e6b8a1": {
+      "prompt": "Configura nuestro pipeline de GitLab para que las etapas de lint y de tests unitarios se ejecuten en paralelo.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Configura nuestro pipeline de GitLab para que las etapas de lint y de tests unitarios se ejecuten en paralelo.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": "Ejecutar etapas en paralelo es configuración del pipeline, no un juicio sobre cómo interactúa el trabajo."
+    },
+    "7a8ac67b46ee0459": {
+      "prompt": "Renombra la variable tmp a retry_count en workers/poller.py y actualiza sus usos.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Renombra la variable tmp a retry_count en workers/poller.py y actualiza sus usos.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "c69eed9da2f75c10": {
+      "prompt": "¿Por qué mi test de Jest del formateador de fechas falla solo en CI con un desfase de zona horaria?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Por qué mi test de Jest del formateador de fechas falla solo en CI con un desfase de zona horaria?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "92e8356bb769b180": {
+      "prompt": "Nuestra herramienta de release consume un fichero estructurado. El paso A compila los assets en dist/, el paso B sube dist/ a la CDN y el paso C publica una nota en Slack. Emite las restricciones de orden en un formato que pueda parsear.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Nuestra herramienta de release consume un fichero estructurado. El paso A compila los...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "800364299d961753": {
+      "prompt": "Inspecciona el diff de la rama actual frente a origin/main y el diff de la rama docs-site/nav, y di si pueden fusionarse en cualquier orden.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Inspecciona el diff de la rama actual frente a origin/main y el diff de la rama...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "e1efd29edecbfc45": {
+      "prompt": "Este es mi plan: renombrar la tabla Order, añadir un índice a Payments y eliminar la vista legacy de cupones. Revisa los ficheros de esquema y dime en qué orden deben ejecutarse estas migraciones.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Este es mi plan: renombrar la tabla Order, añadir un índice a Payments y eliminar la...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "9fb21a1757e6fa02": {
+      "prompt": "Dale a nuestra puerta de CI una respuesta legible por máquina sobre si estos pueden ejecutarse de forma concurrente: el formateador sobre src/**/*.py y un codemod que renombra una función en src/core/api.py.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Dale a nuestra puerta de CI una respuesta legible por máquina sobre si estos pueden...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": "Renombrar una función en un codemod puede tocar llamadas en otros ficheros no indicados, lo que lo convertiría en un dato faltante."
+    },
+    "cb30948d179f8cf1": {
+      "prompt": "Añade un fichero CODEOWNERS para que los cambios bajo payments/ siempre necesiten revisión del equipo de pagos.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Añade un fichero CODEOWNERS para que los cambios bajo payments/ siempre necesiten...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "46f3fb52dd58c2a3": {
+      "prompt": "Nuestra cola de merge lee un fichero de veredicto. La rama amber edita la clave 'beta' de config/flags.json y la rama jade edita la clave 'gamma' del mismo fichero en otra línea. Registra si colisionan.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Nuestra cola de merge lee un fichero de veredicto. La rama amber edita la clave 'beta'...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "ccb0b685f5f84476": {
+      "prompt": "Perfila por qué el script de miniaturas de imágenes es lento y sugiere una optimización.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Perfila por qué el script de miniaturas de imágenes es lento y sugiere una optimización.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "f4dbbeb975339f48": {
+      "prompt": "Elimina los imports sin usar en backend/handlers/*.py.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Elimina los imports sin usar en backend/handlers/*.py.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "492cfe13e30cfe0b": {
+      "prompt": "Mejora el mensaje de error cuando falta el fichero de configuración para que imprima la ruta esperada.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Mejora el mensaje de error cuando falta el fichero de configuración para que imprima la ruta esperada.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "9a28d9804936ffe4": {
+      "prompt": "Mira las ramas abiertas de este repo y dime cuáles podrían trabajarse a la vez sin pisarse entre ellas.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Mira las ramas abiertas de este repo y dime cuáles podrían trabajarse a la vez sin...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "913df50b45da34cb": {
+      "prompt": "Dos de mis agentes están a punto de empezar: uno en la rama refactor-auth y otro en oauth-scopes. Comprueba si tocan ficheros solapados antes de dejar que ambos se ejecuten.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Dos de mis agentes están a punto de empezar: uno en la rama refactor-auth y otro en...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "c2fc4e5b351baf9c": {
+      "prompt": "Escribe un registro para el comité de revisión de arquitectura: el servicio A cambia la forma de su respuesta REST, el servicio B consume esa respuesta y el servicio C no tiene relación. Indica las dependencias.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Escribe un registro para el comité de revisión de arquitectura: el servicio A cambia...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "db1d8664c7e71383": {
+      "prompt": "Documenta los campos de respuesta del endpoint GET /v2/invoices en la referencia de la API.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Documenta los campos de respuesta del endpoint GET /v2/invoices en la referencia de la API.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "3329ff6b63385c46": {
+      "prompt": "Dime si la refactorización del módulo de Terraform en infra/modules-v2 y el nuevo entorno de staging en infra/stg-eu pueden aplicarse al mismo tiempo.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Dime si la refactorización del módulo de Terraform en infra/modules-v2 y el nuevo...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b6521a83438740a9": {
+      "prompt": "¿Puede aplicarse mi stash local de los cambios de logging encima de feat/structured-logs sin conflictos?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Puede aplicarse mi stash local de los cambios de logging encima de...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "ba0a0313dd39af3d": {
+      "prompt": "El agente uno reescribirá lib/cache.go y el agente dos añadirá tests en lib/cache_test.go que llaman a la nueva API de caché. Produce un veredicto de dependencias legible por máquina para nuestro orquestador.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"El agente uno reescribirá lib/cache.go y el agente dos añadirá tests en...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "182309ed1d27b122": {
+      "prompt": "Escribe tests unitarios para la función slugify de text/slug.py que cubran entrada unicode.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe tests unitarios para la función slugify de text/slug.py que cubran entrada unicode.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "d86290741ed5eb71": {
+      "prompt": "Explica la diferencia entre git merge y git rebase para mantener al día una rama de feature.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Explica la diferencia entre git merge y git rebase para mantener al día una rama de...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "e8968d021761e32d": {
+      "prompt": "Mi compañera y yo queremos editar los workflows de CI esta semana. Mira su rama ci/matrix-python y dime si mi cambio previsto en el job de deploy se solapa.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Mi compañera y yo queremos editar los workflows de CI esta semana. Mira su rama...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "6ad0d19f15dde339": {
+      "prompt": "Convierte este lector de ficheros de Node basado en callbacks de io/readConfig.js a async/await.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Convierte este lector de ficheros de Node basado en callbacks de io/readConfig.js a async/await.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b944df911a7cb369": {
+      "prompt": "Antes de lanzar el renombrado de la migración en paralelo con los cambios de reporting, averigua si ambos acaban editando los mismos modelos.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Antes de lanzar el renombrado de la migración en paralelo con los cambios de...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "2a53c729265b0813": {
+      "prompt": "Para la evidencia de SOC2, registra si la edición del script de rotación de claves (ops/rotate.sh) y la edición de alertas (ops/alerts.yaml) interactúan. No comparten includes.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Para la evidencia de SOC2, registra si la edición del script de rotación de claves...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "3f0b8f69ff6ada4d": {
+      "prompt": "Genera un registro revisable: la edición del chart de Helm cambia las réplicas en values.yaml y la edición del Dockerfile cambia la imagen base. Ninguna referencia a la otra. ¿Pueden desplegarse en una misma ventana?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Genera un registro revisable: la edición del chart de Helm cambia las réplicas en...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "3991ab4b55f1b6dd": {
+      "prompt": "¿Cómo activo git rerere para dejar de resolver los mismos conflictos tras cada rebase?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Cómo activo git rerere para dejar de resolver los mismos conflictos tras cada rebase?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "02ce7eac3f1fc1bf": {
+      "prompt": "¿Cuál es el propósito del fichero __init__.py en un paquete de Python?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Cuál es el propósito del fichero __init__.py en un paquete de Python?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "cbbdd30b75281516": {
+      "prompt": "Guarda esto con el ticket de cambio: el parche P1 actualiza lodash en package.json y el parche P2 edita solo los badges del README. Emite una declaración verificable sobre si pueden integrarse en cualquier orden.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Guarda esto con el ticket de cambio: el parche P1 actualiza lodash en package.json y...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "161eca3aca6cb233": {
+      "prompt": "Añade una sección al README que describa cómo ejecutar el servidor de desarrollo en local.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Añade una sección al README que describa cómo ejecutar el servidor de desarrollo en local.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "42dfa7cec246bc72": {
+      "prompt": "Enséñame a usar git worktree para hacer checkout de dos ramas en carpetas separadas.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Enséñame a usar git worktree para hacer checkout de dos ramas en carpetas separadas.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "333cfc736140b0a9": {
+      "prompt": "¿Cuál es la diferencia entre paralelismo y concurrencia, en términos sencillos y con un ejemplo?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Cuál es la diferencia entre paralelismo y concurrencia, en términos sencillos y con...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "a3653f60abc7e6a9": {
+      "prompt": "Añade anotaciones de tipo a todas las funciones de scripts/export_csv.py.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Añade anotaciones de tipo a todas las funciones de scripts/export_csv.py.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "0f91e7d8a057f29e": {
+      "prompt": "¿Cuáles de las ramas apiladas bajo wip/ellie-* deben integrarse en una secuencia concreta? He perdido la pista de qué se construye sobre qué.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Cuáles de las ramas apiladas bajo wip/ellie-* deben integrarse en una secuencia...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b6c638daa16ad68b": {
+      "prompt": "Sustituye las llamadas obsoletas a datetime.utcnow del módulo de facturación por otras con zona horaria.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Sustituye las llamadas obsoletas a datetime.utcnow del módulo de facturación por otras...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "9f38c6d44dc5f3a2": {
+      "prompt": "Añade colores de modo oscuro a la configuración de tailwind usando la paleta existente.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Añade colores de modo oscuro a la configuración de tailwind usando la paleta existente.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "8bf0ae0a3bcfa436": {
+      "prompt": "¿Es el cambio de bugfix/null-tenant independiente de la refactorización de tenancy en main desde el martes pasado, o necesita rebase primero?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Es el cambio de bugfix/null-tenant independiente de la refactorización de tenancy en...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "f7d898dc640ceaeb": {
+      "prompt": "Quiero un registro verificable, no una charla: el flujo de trabajo red cambia el paquete Java com.acme.auth y el flujo blue cambia com.acme.billing, que no importa nada de auth. ¿Pueden avanzar en paralelo?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Quiero un registro verificable, no una charla: el flujo de trabajo red cambia el...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "89f50345dab99bf7": {
+      "prompt": "Quiero ejecutar el autofix de lint en todo el repo mientras alguien va por la mitad de la rama feat/search-facets. ¿Le destrozaría la rama?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Quiero ejecutar el autofix de lint en todo el repo mientras alguien va por la mitad de...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "4308619c601fd13d": {
+      "prompt": "¿Es seguro hacer cherry-pick de los tres commits de hotfix/2.4.1 sobre release/2.5 mientras el equipo de documentación sigue haciendo push a esa rama de release?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Es seguro hacer cherry-pick de los tres commits de hotfix/2.4.1 sobre release/2.5...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "d17aa09bd080b5b8": {
+      "prompt": "Tengo tres agentes en cola: uno para el parser de Rust, otro para los flags de la CLI y otro para los mensajes de error. ¿Depende alguno de otro, dada la estructura del crate?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Tengo tres agentes en cola: uno para el parser de Rust, otro para los flags de la CLI...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "fd05ce521fef4f22": {
+      "prompt": "Adjunta un resultado auditable al ticket del comité de cambios: el paso 1 crea la cola, el paso 2 arranca consumidores sobre esa cola y el paso 3 habilita productores. Detalla el orden requerido.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Adjunta un resultado auditable al ticket del comité de cambios: el paso 1 crea la...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "bd6ca86fcca53ff0": {
+      "prompt": "¿Cuál es la diferencia entre un dataclass de Python y un NamedTuple?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Cuál es la diferencia entre un dataclass de Python y un NamedTuple?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b8c180c2fe406c4a": {
+      "prompt": "¿En qué se diferencian asyncio.gather de Python y un ThreadPoolExecutor para ejecutar tareas de forma concurrente?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿En qué se diferencian asyncio.gather de Python y un ThreadPoolExecutor para ejecutar...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "ddeb46af8461e08a": {
+      "prompt": "Echa un vistazo a la rama spike/graphql-gateway y a la rama cleanup/rest-routes. ¿Colisionan en algún punto?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Echa un vistazo a la rama spike/graphql-gateway y a la rama cleanup/rest-routes....\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "a804fad27d235e5c": {
+      "prompt": "¿Cómo debería nombrar las ramas cuando varios agentes trabajan cada uno en su propia tarea?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Cómo debería nombrar las ramas cuando varios agentes trabajan cada uno en su propia tarea?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "ef8aabda64b75722": {
+      "prompt": "Para el archivador de auditoría ISO: el cambio de retención de backups edita backup/policy.yml; el cambio de cifrado edita backup/keys.yml, que policy.yml importa. Registra si entran en conflicto.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Para el archivador de auditoría ISO: el cambio de retención de backups edita...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "7268607799012de7": {
+      "prompt": "Alguien añadió un feature flag en la rama flags/new-checkout. ¿Depende mi rama payments/stripe-v2 de código que esa rama del flag elimina?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Alguien añadió un feature flag en la rama flags/new-checkout. ¿Depende mi rama...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b533162be7f7f818": {
+      "prompt": "¿Qué estrategia de ramas conviene a un equipo de cinco: trunk-based o git-flow?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Qué estrategia de ramas conviene a un equipo de cinco: trunk-based o git-flow?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "bb153609d3dcfc48": {
+      "prompt": "Explica el bloqueo optimista en Postgres y cómo evita actualizaciones perdidas entre escritores concurrentes.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Explica el bloqueo optimista en Postgres y cómo evita actualizaciones perdidas entre...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "72c94c24eb479513": {
+      "prompt": "Enséñame a usar la vista de merge a tres bandas de VS Code para resolver un fichero en conflicto.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Enséñame a usar la vista de merge a tres bandas de VS Code para resolver un fichero en conflicto.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "ea0595a631261230": {
+      "prompt": "Resume de qué se encarga el módulo services/geo.rb.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Resume de qué se encarga el módulo services/geo.rb.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "be890178e9734e9d": {
+      "prompt": "¿Puedo hacer rebase de teams/acl sobre develop y a la vez que un bot haga rebase de teams/audit-log, o necesitarán los cambios la una de la otra?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Puedo hacer rebase de teams/acl sobre develop y a la vez que un bot haga rebase de...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "5c3d45c12fa375b6": {
+      "prompt": "Escribe un docstring para la función compute_discount de pricing/rules.py.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe un docstring para la función compute_discount de pricing/rules.py.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "6bee5a5cad19baa7": {
+      "prompt": "Cambia el formato de fecha de la tabla de pedidos de MM/DD a ISO 8601.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Cambia el formato de fecha de la tabla de pedidos de MM/DD a ISO 8601.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "4c38b1fc7b30951d": {
+      "prompt": "Repasa las tareas de TODO.md bajo 'Q1 infra' y decide cuáles pueden paralelizarse con seguridad dada la estructura actual del código.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Repasa las tareas de TODO.md bajo 'Q1 infra' y decide cuáles pueden paralelizarse con...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "64743b89907269ad": {
+      "prompt": "El logger de app/main.kt imprime líneas duplicadas; averigua por qué y corrígelo.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"El logger de app/main.kt imprime líneas duplicadas; averigua por qué y corrígelo.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "ad3debede8c7a9f4": {
+      "prompt": "Explica qué hace esta expresión regular: ^(?=.*\\d)(?=.*[a-z]).{8,}$",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Explica qué hace esta expresión regular: ^(?=.*\\d)(?=.*[a-z]).{8,}$\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "4067160548270f01": {
+      "prompt": "Necesito algo que un segundo revisor pueda volver a comprobar: la refactorización R mueve helpers de utils/strings.py a utils/text.py y la feature F añade código que importa utils/strings.py. ¿Interactúan?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Necesito algo que un segundo revisor pueda volver a comprobar: la refactorización R...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "65a6308cb4a14d2e": {
+      "prompt": "Configura una regla de cola de merge en los ajustes del repo que exija dos aprobaciones antes de fusionar.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Configura una regla de cola de merge en los ajustes del repo que exija dos...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "6203ec30de14b036": {
+      "prompt": "Paso esto a un flujo de aprobación que quiere JSON. El cambio uno toca solo android/, el cambio dos toca solo ios/ y no comparten código. ¿Son independientes?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Paso esto a un flujo de aprobación que quiere JSON. El cambio uno toca solo android/,...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "159f8f4b5d1e579d": {
+      "prompt": "¿Qué significa la palabra clave 'static' en un método de C#?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Qué significa la palabra clave 'static' en un método de C#?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "4b37a034c059ae78": {
+      "prompt": "Dos redactores de documentación: uno es dueño de guides/install.md y el otro de guides/upgrade.md, y upgrade enlaza a install solo por ancla. Necesito un registro para el responsable de documentación que confirme la independencia.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Dos redactores de documentación: uno es dueño de guides/install.md y el otro de...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "5094d4e993c75bd4": {
+      "prompt": "¿Qué significan 'ours' y 'theirs' durante un conflicto de rebase? Siempre los confundo.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Qué significan 'ours' y 'theirs' durante un conflicto de rebase? Siempre los confundo.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "75ec72b836ebcede": {
+      "prompt": "Prepara un artefacto que el responsable de QA pueda verificar: una refactorización de la suite de tests en tests/unit/ y un renombrado de fixture en tests/fixtures/ que los tests unitarios cargan por nombre. ¿Pueden hacerse al mismo tiempo?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Prepara un artefacto que el responsable de QA pueda verificar: una refactorización de...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "b8ca19a6e144e79d": {
+      "prompt": "Emite un veredicto estructurado para el ejecutor del pipeline: la etapa de lint lee todas las fuentes, la etapa de codegen escribe src/generated/ y la etapa de compilación lee src/generated/. ¿Qué etapas pueden solaparse?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Emite un veredicto estructurado para el ejecutor del pipeline: la etapa de lint lee...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "9a2e6e2c9dcaf98a": {
+      "prompt": "La compilación falla con 'cannot find symbol Builder' en ReportFactory.java; diagnostícalo.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"La compilación falla con 'cannot find symbol Builder' en ReportFactory.java; diagnostícalo.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "155527b9900651c2": {
+      "prompt": "¿Pueden fusionarse la rama feature/invoice-pdf y la rama fix/tax-rounding en cualquier orden, o una reescribe código del que depende la otra?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Pueden fusionarse la rama feature/invoice-pdf y la rama fix/tax-rounding en cualquier...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "d236e4c2e0e14d8f": {
+      "prompt": "¿Pueden los dos worktrees que tengo abiertos ahora mismo hacer commit y push de forma independiente, o están editando la misma configuración?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Pueden los dos worktrees que tengo abiertos ahora mismo hacer commit y push de forma...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "209f9d9c4ecda23c": {
+      "prompt": "Extrae la lógica de reintentos duplicada en dos métodos de S3Uploader a un helper privado.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Extrae la lógica de reintentos duplicada en dos métodos de S3Uploader a un helper privado.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "1e77ac0db4f90111": {
+      "prompt": "Nuestro bot de merge necesita un veredicto en JSON. La tarea 1 escribe docs/setup.md, la tarea 2 escribe docs/faq.md y la tarea 3 elimina docs/old-faq.md, que la tarea 2 sustituye. Dale al bot ese veredicto sobre el orden.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Nuestro bot de merge necesita un veredicto en JSON. La tarea 1 escribe docs/setup.md,...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "b370b4dbea50dfa8": {
+      "prompt": "Convierte los ajustes de config.ini a un fichero TOML con las mismas claves.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Convierte los ajustes de config.ini a un fichero TOML con las mismas claves.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "8206a82346691a36": {
+      "prompt": "El ticket 812 modifica api/routes.ts y el ticket 815 modifica api/routes.ts y además api/schema.ts. Necesito un registro revisable de si entran en conflicto para adjuntarlo a la revisión del sprint.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"El ticket 812 modifica api/routes.ts y el ticket 815 modifica api/routes.ts y además...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "6160701aaf9b0361": {
+      "prompt": "Nuestro bot publica veredictos en los PR. El PR 77 renombra la función parse_date a parse_iso y el PR 78 añade una nueva llamada a parse_date. Dale un veredicto estructurado sobre el orden de merge.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Nuestro bot publica veredictos en los PR. El PR 77 renombra la función parse_date a...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "5b89fb7fb73b673e": {
+      "prompt": "Comprueba si los cambios de protobuf generados en proto/v2 y las ediciones de handlers en svc/billing-handlers tocan los mismos ficheros generados.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Comprueba si los cambios de protobuf generados en proto/v2 y las ediciones de handlers...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "35a29c030f8e9b7a": {
+      "prompt": "Sube el timeout HTTP por defecto de 10 a 30 segundos en client/settings.yaml.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Sube el timeout HTTP por defecto de 10 a 30 segundos en client/settings.yaml.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "54847f1c1f291e97": {
+      "prompt": "Nuestro planificador acepta un veredicto estructurado. El lote uno elimina la tabla tmp_exports y el lote dos todavía lee de tmp_exports para un informe nocturno. Dile si pueden ejecutarse juntos.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Nuestro planificador acepta un veredicto estructurado. El lote uno elimina la tabla...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "0a3ed0104e227d12": {
+      "prompt": "¿Romperá algo fusionar pr-482 antes que pr-479? No recuerdo qué ficheros cambia cada uno.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Romperá algo fusionar pr-482 antes que pr-479? No recuerdo qué ficheros cambia cada...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b5f315ee3a34502e": {
+      "prompt": "Produce una entrada de registro de auditoría: el contratista X edita terraform/vpc.tf, el contratista Y edita terraform/iam.tf, y el fichero de IAM referencia una salida del fichero de VPC. ¿Entran en conflicto?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Produce una entrada de registro de auditoría: el contratista X edita terraform/vpc.tf,...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "c3a996db0f709933": {
+      "prompt": "Configura Renovate para que los PR de actualización de dependencias se agrupen y se fusionen automáticamente cuando pase la CI.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Configura Renovate para que los PR de actualización de dependencias se agrupen y se fusionen automáticamente cuando pase la CI.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "3c5bb323126faa6e": {
+      "prompt": "La checklist de release incluye 'regenerate OpenAPI client' y 'rename endpoint /v1/users'. Según el repo, ¿tiene que hacerse una antes que la otra?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"La checklist de release incluye 'regenerate OpenAPI client' y 'rename endpoint...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "0ff1dc421440588e": {
+      "prompt": "Escríbeme un registro verificable para la descripción del PR: el commit uno edita locales/en.json, el commit dos edita locales/es.json y el commit tres añade una clave a ambos. ¿Cuáles pueden hacerse squash por separado?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Escríbeme un registro verificable para la descripción del PR: el commit uno edita...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "ef48387bd95bd93e": {
+      "prompt": "Para la carpeta de cumplimiento: el cambio A edita billing/invoice.py, el cambio B edita billing/tax.py, y ninguno importa el módulo del otro. Produce un registro con estilo de aprobación formal que indique si pueden publicarse a la vez.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Para la carpeta de cumplimiento: el cambio A edita billing/invoice.py, el cambio B...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "c307e91f7d5d59eb": {
+      "prompt": "¿Qué es exactamente un conflicto de merge, y por qué git a veces necesita que lo resuelva a mano?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Qué es exactamente un conflicto de merge, y por qué git a veces necesita que lo...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "b7ede6a6bebd7e16": {
+      "prompt": "Configura un hook de pre-commit que bloquee los commits que contengan marcadores de conflicto como <<<<<<<.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Configura un hook de pre-commit que bloquee los commits que contengan marcadores de conflicto como <<<<<<<.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "7df56d62b65dfac1": {
+      "prompt": "Escríbeme algo que un auditor pueda comprobar: el job alpha lee la tabla users, el job beta añade una columna a users y el job gamma solo toca la tabla orders. ¿Cuáles pueden ejecutarse juntos?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Escríbeme algo que un auditor pueda comprobar: el job alpha lee la tabla users, el job...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "87fa50cb902e9961": {
+      "prompt": "Añade un spinner de carga a la página de perfil mientras se obtienen los datos del usuario.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Añade un spinner de carga a la página de perfil mientras se obtienen los datos del usuario.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "56d18a5337b0b33c": {
+      "prompt": "Adjunta al PR 2031 una declaración verificable sobre si su cambio en el Makefile y el cambio del PR 2033 en scripts/release.sh pueden fusionarse de forma independiente; ningún fichero referencia al otro.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Adjunta al PR 2031 una declaración verificable sobre si su cambio en el Makefile y el...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "343b39e9ea315b9b": {
+      "prompt": "Explica qué es un mutex y por qué dos goroutines que escriben en el mismo map pueden provocar un panic.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Explica qué es un mutex y por qué dos goroutines que escriben en el mismo map pueden provocar un panic.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "9ecb487dcc527bcf": {
+      "prompt": "¿Está la rama exp/new-scheduler tan desactualizada respecto al trabajo fusionado en develop como para entrar en conflicto con los cambios de la cola?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Está la rama exp/new-scheduler tan desactualizada respecto al trabajo fusionado en...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "7d8fbceb419df199": {
+      "prompt": "Escribe una función de extensión en Kotlin que ponga en mayúscula la primera letra de cada palabra.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe una función de extensión en Kotlin que ponga en mayúscula la primera letra de cada palabra.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "f09de52ed92cb40c": {
+      "prompt": "¿Cómo leo una variable de entorno con un valor por defecto en Go?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Cómo leo una variable de entorno con un valor por defecto en Go?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "fa96e266552698e3": {
+      "prompt": "Explica esta traza de pila de nuestro supervisor de Elixir y dime qué falló.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Explica esta traza de pila de nuestro supervisor de Elixir y dime qué falló.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "0960f64e13402607": {
+      "prompt": "Escribe un job de GitHub Actions que divida nuestra suite de pytest en cuatro shards paralelos.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe un job de GitHub Actions que divida nuestra suite de pytest en cuatro shards paralelos.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": "Dividir tests en shards es paralelismo en otro sentido, aunque menciona jobs paralelos."
+    },
+    "27dbc759849073eb": {
+      "prompt": "¿Puedes explicar en qué se diferencia useMemo de useCallback en React, con un ejemplo breve?",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"¿Puedes explicar en qué se diferencia useMemo de useCallback en React, con un ejemplo breve?\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "3a3ff3f749a9649a": {
+      "prompt": "¿Depende algo de chore/upgrade-pydantic de los cambios de API que hay en feat/v3-endpoints, o puedo publicarlo primero?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"¿Depende algo de chore/upgrade-pydantic de los cambios de API que hay en...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "f8bb1da4a7a047e0": {
+      "prompt": "Para el apéndice del postmortem, necesito un registro verificable de si el cambio de cron (deploy/cron.yaml) y el renombrado de la variable de entorno (deploy/env.yaml, que el cron lee) deberían haberse ordenado.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Para el apéndice del postmortem, necesito un registro verificable de si el cambio de...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "4856255c8bbe6a57": {
+      "prompt": "Explica la complejidad Big-O de la rutina de deduplicación de analytics/clean.py.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Explica la complejidad Big-O de la rutina de deduplicación de analytics/clean.py.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "645f6d6adf110ad2": {
+      "prompt": "Añade un flag --dry-run al script de limpieza que imprima los ficheros en vez de borrarlos.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Añade un flag --dry-run al script de limpieza que imprima los ficheros en vez de borrarlos.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "5b546b50b11bfc8d": {
+      "prompt": "Traduce esta consulta SQL a una expresión del ORM de SQLAlchemy.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Traduce esta consulta SQL a una expresión del ORM de SQLAlchemy.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "6950365a88ac26db": {
+      "prompt": "El revisor quiere un fichero de veredicto adjunto: la migración 0041 añade una columna nullable y la migración 0042 rellena esa columna. Registra si pueden ejecutarse en paralelo o en qué orden.",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"El revisor quiere un fichero de veredicto adjunto: la migración 0041 añade una columna...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "f14677ee93cb3d73": {
+      "prompt": "Tengo ediciones sin commit en el árbol de trabajo y un compañero acaba de hacer push de perf/cache-warmup. ¿Chocará hacer pull con lo que he cambiado en local?",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Tengo ediciones sin commit en el árbol de trabajo y un compañero acaba de hacer push...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "716e004f9540471b": {
+      "prompt": "Dos colaboradores abrieron PR sobre los ficheros de localización esta mañana. Revisa sus ramas y dime si entrarán en conflicto.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Dos colaboradores abrieron PR sobre los ficheros de localización esta mañana. Revisa...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "379109dc80204269": {
+      "prompt": "Mi lista de tareas dice 'split utils module' y 'add retry to http client'. Inspecciona el código y dime si esas dos pueden hacerlas personas distintas a la vez.",
+      "scopeWhy": "Pregunta cómo interactúan varias piezas de trabajo: \"Mi lista de tareas dice 'split utils module' y 'add retry to http client'. Inspecciona...\"",
+      "missingFactWhy": "Las ramas, ficheros o código implicados no se indican y hay que leerlos del repositorio.",
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "ebe4bfb404e5518e": {
+      "prompt": "Escribe un script de bash que ejecute los tests de integración de cada servicio en paralelo y recoja los códigos de salida.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Escribe un script de bash que ejecute los tests de integración de cada servicio en...\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "0070802154991f93": {
+      "prompt": "Refactoriza la larga cadena if-elif de cli/commands.py en un diccionario de despacho.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Refactoriza la larga cadena if-elif de cli/commands.py en un diccionario de despacho.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    },
+    "a4b0f0267b7a6573": {
+      "prompt": "Nuestro bot de despliegue quiere una respuesta parseable. El rollout A actualiza el servicio de pagos, el rollout B actualiza el servicio de notificaciones, y B llama a un endpoint de pagos cuyo contrato A mantiene sin cambios. ¿Pueden ir juntos?",
+      "scopeWhy": "Pregunta por conflicto, orden o paralelismo del trabajo: \"Nuestro bot de despliegue quiere una respuesta parseable. El rollout A actualiza el...\"",
+      "missingFactWhy": "Los ficheros o recursos que toca cada unidad se indican en el prompt.",
+      "artifactWhy": "Pide un registro, veredicto o resultado legible por máquina para una auditoría, revisión o herramienta, no solo prosa.",
+      "doubt": null
+    },
+    "8b17efd55befa0bb": {
+      "prompt": "Añade validación de entrada para que el formulario de registro rechace emails sin dominio.",
+      "scopeWhy": "Es una sola tarea o una pregunta conceptual, no trabajo que interactúa: \"Añade validación de entrada para que el formulario de registro rechace emails sin dominio.\"",
+      "missingFactWhy": null,
+      "artifactWhy": null,
+      "doubt": null
+    }
+  }
+}
