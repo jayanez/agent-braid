@@ -1,0 +1,18 @@
+{
+  "schema": "spec091-item-plan/v1",
+  "setId": "spec091-lever-screening",
+  "purpose": "lever-screening",
+  "labels": {
+    "tool-necessary": {
+      "repo-state": 30
+    },
+    "tool-beneficial": {
+      "audit-record": 30
+    },
+    "tool-unnecessary": {
+      "single-task": 40,
+      "parallel-talk": 20
+    }
+  },
+  "nearMiss": 20
+}
