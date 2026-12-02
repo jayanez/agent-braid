@@ -374,14 +374,36 @@ class RunStore:
         return entries
 
 
+# Optional metadata keys (SPEC-090 OD-4 decisions of 2026-12-02; earlier records lack them): per-rollout usage, for
+# measurement only, and whether the rollout was stopped right after its first `analyze-work` result.
+META_OPTIONAL = ('usage', 'stoppedAfterFirstAttempt')
+USAGE_COUNTS = ('inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens', 'numTurns')
+
+
+def _usage(value) -> None:
+    if not isinstance(value, dict) or set(value) != {*USAGE_COUNTS, 'totalCostUsd', 'source'} \
+            or value['source'] not in ('result', 'assistant-messages'):
+        raise KeyError('metadata usage keys')
+    for key in USAGE_COUNTS:
+        if value[key] is not None and (type(value[key]) is not int or not 0 <= value[key] < 10 ** 12):
+            raise KeyError(f'metadata usage {key}')
+    cost = value['totalCostUsd']
+    if cost is not None and (type(cost) not in (int, float) or not 0 <= cost < 10 ** 6):
+        raise KeyError('metadata usage totalCostUsd')
+
+
 def _meta_entry(entry):
     """A rollout metadata record. Absent values are ``None``; the report, not the store, decides what is required."""
     if not isinstance(entry, dict):
         raise TypeError('entry must be an object')
     keys = {'schema', 'runId', 'rolloutId', 'attemptId', 'configDigest', 'toolCallCount', 'skillInvoked',
             'protocolSha256', *META_TEXT}
-    if set(entry) != keys or entry['schema'] != META_SCHEMA:
+    if not keys <= set(entry) <= keys | set(META_OPTIONAL) or entry['schema'] != META_SCHEMA:
         raise KeyError('metadata keys')
+    if 'stoppedAfterFirstAttempt' in entry and type(entry['stoppedAfterFirstAttempt']) is not bool:
+        raise KeyError('metadata stoppedAfterFirstAttempt')
+    if entry.get('usage') is not None:
+        _usage(entry['usage'])
     if not all(isinstance(entry[k], str) and 0 < len(entry[k]) <= 128 for k in ('runId', 'rolloutId', 'attemptId')):
         raise KeyError('metadata identifiers')
     _digest(entry['configDigest'], 'metadata.configDigest')

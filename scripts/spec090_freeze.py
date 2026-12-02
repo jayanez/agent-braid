@@ -38,7 +38,7 @@ FREEZE = f'{pilot.SPEC}/prompts/FREEZE.json'
 FREEZE_SCHEMA = 'braid-lightning-spec090-freeze/v0.1'
 AUDIT_KEYS = {'id', 'class', 'style', 'facts', 'prompt', 'expect'}
 # JSON files under prompts/ that are not prompt sets; any other JSON there must hold a `cases` list (REQ-012).
-NOT_PROMPT_SETS = (FREEZE, f'{pilot.PILOT}/FREEZE.json', pilot.ARMS)
+NOT_PROMPT_SETS = (FREEZE, f'{pilot.PILOT}/FREEZE.json', pilot.ARMS, f'{pilot.SPEC}/prompts/stop-check/FREEZE.json')
 
 
 class FreezeError(pilot.PilotError):
