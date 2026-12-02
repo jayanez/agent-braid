@@ -85,9 +85,12 @@ def build_arms(commit: str, model: str, work: Path) -> dict[str, tuple[levers.Ar
     """Each cell as (lever arm, build record, plugin dir): the pinned commit's own build for `current/absent` and a
     copy of it with the cell's levers for the others; every pair is checked inside the preregistered factorial.
 
-    All four cells start from one Claude Code-only package of the commit (`claude_only`): a hook build must not be
-    packaged for other hosts (REQ-025), and the four cells must differ in their levers only, not in which hosts'
-    entries the package carries (REQ-006). The other hosts' entries are never loaded by Claude Code."""
+    All four cells start from one Claude Code-only package of the commit (`runner.build_pinned_plugin(claude_only=
+    True)`): a hook build must serve no other host (REQ-025), and the cells must differ in their levers only (REQ-006).
+    That package is built without the OpenCode entries and then loses the Codex entries (`mcp.json`, the `com.openai`
+    extension of `plugin.json`, the marketplace `.agents/`); its provenance records `hosts: ['claude']` from its files
+    (`lightning_levers.claude_only_package`). Claude Code loads none of the removed files.
+    """
     work.mkdir(parents=True, exist_ok=True)
     shipped = runner.build_pinned_plugin(commit, work, work / 'build-cache', claude_only=True)
     out = {}

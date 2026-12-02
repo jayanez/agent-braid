@@ -9,6 +9,7 @@ import argparse
 import contextlib
 import io
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -350,6 +351,45 @@ class FutilityStopTests(unittest.TestCase):
         (self.root / gate_b.FACTORIAL_REPORT).parent.mkdir(parents=True)
         (self.root / gate_b.FACTORIAL_REPORT).write_text('{}', 'utf-8')
         self.assertEqual(self.gate_code('T014'), 'futility-record-invalid')
+
+
+class ClaudeOnlyBuildTests(unittest.TestCase):
+    """REQ-025: the 2x2 cells come from a Claude Code-only package of the pinned commit (no host started)."""
+
+    def fake_run(self, source_commit):
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append(command)
+            if '-c' in command:  # the pinned build script
+                record = {'arm': 'final', 'sourceCommit': source_commit}
+                return subprocess.CompletedProcess(command, 0, json.dumps({'plugin': '/x', 'record': record}), '')
+            return subprocess.CompletedProcess(command, 0, b'', b'')
+        return run, calls
+
+    def test_claude_only_selects_the_claude_build_and_a_commit_mismatch_refuses(self):
+        for claude_only, script in ((True, runner._PINNED_CLAUDE_BUILD), (False, runner._PINNED_BUILD)):
+            run, calls = self.fake_run('f' * 40)
+            with self.subTest(claude_only=claude_only), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(runner.subprocess, 'run', run), self.assertRaises(runner.RunnerError) as caught:
+                runner.build_pinned_plugin('e' * 40, Path(tmp), Path(tmp) / 'cache', claude_only=claude_only)
+            self.assertEqual(caught.exception.code, 'protocol-hash-mismatch')
+            builds = [c for c in calls if '-c' in c]
+            self.assertEqual([c[c.index('-c') + 1] for c in builds], [script])
+        self.assertIn('include_opencode=False', runner._PINNED_CLAUDE_BUILD)
+        self.assertNotIn("'hosts'", runner._PINNED_CLAUDE_BUILD)  # hosts come from the package files
+
+    def test_the_2x2_cells_use_the_claude_only_build(self):
+        from scripts import spec091_factorial_run as factorial_run
+        seen = {}
+
+        def build(commit, work, cache, **kwargs):
+            seen.update(kwargs)
+            raise runner.RunnerError('stop here', 'source-unavailable')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runner, 'build_pinned_plugin', build), \
+                self.assertRaises(runner.RunnerError):
+            factorial_run.build_arms('e' * 40, 'claude-sonnet-5-5', Path(tmp))
+        self.assertEqual(seen, {'claude_only': True})
 
 
 if __name__ == '__main__':

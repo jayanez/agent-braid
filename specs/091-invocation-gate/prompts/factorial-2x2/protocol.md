@@ -15,10 +15,14 @@ in a dated owner yes line in `evidence/owner-yes.md` (REQ-045). No rollout prece
   in the two preregistered factorial levers (`lightning_levers.FACTORIALS['description-x-hook']`):
   `current/absent` (the shipped build), `use-case-first/absent` (the T004 use-case-first description overlay),
   `current/present` (the T005 `UserPromptSubmit` hook with the OD-4 text) and `use-case-first/present` (both).
-  All four are built from one Claude Code-only package of the pinned commit (its own `build_native_plugin`
-  without the Codex and OpenCode entries, which Claude Code does not load), because a hook build may serve no other
-  host (REQ-025); `current/absent` is the shipped code in that package, so the cells differ only in their levers
-  (REQ-006).
+  All four are built from one Claude Code-only package of the pinned commit, because a hook build may serve no other
+  host (REQ-025): the commit's own `build_native_plugin` builds it without the OpenCode entries (`package.json`,
+  `opencode/index.js`), and `lightning_levers.claude_only_package` then removes the Codex entries (the agent-plugins
+  `mcp.json`, the `com.openai` extension of `plugin.json` and the marketplace `.agents/plugins/marketplace.json`) and
+  records in provenance the hosts its files carry (`hosts: ["claude"]`). Claude Code loads none of the removed files;
+  it keeps `.claude-plugin/plugin.json`, `.mcp.json`, `launch`, the runtimes and the skills, and `plugin.json` stays
+  without its Codex extension because the server reads its version. `current/absent` is the shipped code in that
+  package, so the cells differ only in their levers (REQ-006).
 - **Within-item design.** Every item runs in all four cells.
 - **Items.** The label-frozen set `prompts/factorial-2x2/v1`: OD-7, 156 recall-labelled items (78 `tool-necessary`,
   78 `tool-beneficial`); OD-8 (b), 60 `tool-unnecessary` items, 20 of them near-misses. The item plan was committed

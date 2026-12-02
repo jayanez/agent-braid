@@ -1438,7 +1438,8 @@ _PINNED_BUILD = _PINNED_IMPORT + (
 )
 
 # SPEC-091 REQ-025: a hook build must be packaged for Claude Code only. The pinned commit's own build script, in its
-# own Python 3.12 environment as `build_candidate` sets it up, assembles the package without the other hosts' entries.
+# own Python 3.12 environment as `build_candidate` sets it up, assembles the package without the OpenCode entries;
+# `lightning_levers.claude_only_package` then removes the Codex entries and records the hosts the files carry.
 _PINNED_CLAUDE_BUILD = _PINNED_IMPORT + (
     "import subprocess\n"
     "source, work, cache = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])\n"
@@ -1457,15 +1458,16 @@ _PINNED_CLAUDE_BUILD = _PINNED_IMPORT + (
     "info = json.loads(out[out.index('{'):])\n"
     "commit = run('git', '-C', str(source), 'rev-parse', 'HEAD').stdout.strip()\n"
     "print(json.dumps({'plugin': info['plugin'], 'record': {'arm': 'final', 'sourceCommit': commit, "
-    "'allowDirty': False, 'sourceDirty': info['sourceDirty'], 'hosts': ['claude']}}))\n"
+    "'allowDirty': False, 'sourceDirty': info['sourceDirty']}}))\n"
 )
 
 
 def build_pinned_plugin(commit: str, work: Path, cache: Path, *, claude_only: bool = False) -> Path:
     """The plugin of ``commit`` (SPEC-079 OD-D): a detached worktree at that commit builds its own ``final`` arm with
     its own build script, so no byte of this checkout enters the measured plugin. The worktree is always removed.
-    ``claude_only`` packages it for Claude Code alone (no other host's entry), as a hook build needs (SPEC-091
-    REQ-025)."""
+    ``claude_only`` packages it for Claude Code alone, as a hook build needs (SPEC-091 REQ-025): no OpenCode entry is
+    built, the Codex entries are removed (`lightning_levers.claude_only_package`) and provenance records
+    ``hosts: ['claude']`` from the files the package carries. The default build is unchanged."""
     root = checkout_root()
     source = work / 'pinned-source'
     try:
@@ -1479,7 +1481,14 @@ def build_pinned_plugin(commit: str, work: Path, cache: Path, *, claude_only: bo
         value = json.loads(built.stdout.strip().splitlines()[-1])
         if value['record'].get('sourceCommit') != commit:
             raise RunnerError('The pinned plugin was not built from the freeze commit', 'protocol-hash-mismatch')
-        return Path(value['plugin'])
+        plugin = Path(value['plugin'])
+        if claude_only:
+            from . import lightning_levers as levers_mod  # build-time only
+            try:
+                levers_mod.claude_only_package(plugin)
+            except levers_mod.LeverError as exc:
+                raise RunnerError(f'The Claude Code-only package failed: {exc}', 'source-unavailable') from exc
+        return plugin
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or '').strip()[-2000:]
         raise RunnerError(f'Pinned plugin {step} failed: {detail}', 'source-unavailable') from exc
