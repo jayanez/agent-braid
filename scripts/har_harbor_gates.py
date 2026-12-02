@@ -31,7 +31,9 @@ owner command, its preconditions and what it writes) as a ``planned`` record:
 
 T006 runs one Harbor probe job (no model, no credential) in the verified claude-code image
 (scripts/docker/harbor-claude-code). T005 checks owner-typed quota readings; it reads no quota.
-T004 ``--run`` refuses until the owner decisions it is blocked on are recorded.
+T004 ``--run`` refuses until the owner decisions it is blocked on are recorded. Under OD-3 (a)
+(owner, Q7, 2026-12-02) its credential path is the host-side proxy in
+scripts/harbor_t004/credential_proxy.py, whose bounds and source hash are part of the T004 config.
 """
 
 from __future__ import annotations
@@ -1107,13 +1109,49 @@ CREDENTIAL_PATTERNS = (
     ("t004-canary", CANARY),
 )
 T004_BLOCKERS = (
-    "a recorded provider-terms check for the chosen OD-3 route, made before any authentication attempt "
-    "(tasks.md T004)",
-    "which host-side proxy implements OD-3 (a), or the owner's confirmation that OD-3 (b) applies because no "
-    "proxy supports it",
+    "the owner's yes on the provider-terms check drafted under Q6 (evidence/t004-terms-check-draft.md), "
+    "recorded before any authentication attempt (tasks.md T004); terms that do not allow the route close T004 "
+    "as blocked, not failed",
     "the owner's go for the credential use, naming this config hash, the scope and the maximum number of runs "
-    "(OQ-7)",
+    "(Q8, OQ-7)",
 )
+PROXY_DIR = ROOT / "scripts/harbor_t004"
+PROXY_SCRIPT = PROXY_DIR / "credential_proxy.py"
+PROXY_COMMAND = ("( read -rs BRAID_T004_TOKEN && export BRAID_T004_TOKEN && "
+                 "python3 scripts/harbor_t004/credential_proxy.py --credential-env BRAID_T004_TOKEN )")
+
+
+def _proxy():
+    """The OD-3 (a) proxy module (owner, Q7, 2026-12-02); loaded from its file, never run here."""
+    if "credential_proxy" not in sys.modules:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("credential_proxy", PROXY_SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["credential_proxy"] = module
+        spec.loader.exec_module(module)
+    return sys.modules["credential_proxy"]
+
+
+def proxy_config() -> dict:
+    proxy = _proxy()
+    return {"scriptSha256": file_sha256(PROXY_SCRIPT), "format": proxy.FORMAT, "defaults": proxy.DEFAULT.public(),
+            "clientHost": f"{proxy.CLIENT_HOST}:{proxy.LISTEN_PORT}",
+            "hardLimits": {"maxRequests": proxy.HARD_MAX_REQUESTS, "maxSeconds": proxy.HARD_MAX_SECONDS,
+                           "maxRequestBytes": proxy.HARD_MAX_REQUEST_BYTES,
+                           "maxResponseBytes": proxy.HARD_MAX_RESPONSE_BYTES,
+                           "maxConcurrent": proxy.HARD_MAX_CONCURRENT},
+            "credentialSources": ["env", "keychain"], "credentialHeader": "Authorization: Bearer",
+            "target": proxy.TARGET.pattern, "browserHeaders": list(proxy.BROWSER_HEADERS),
+            "dropRequestHeaders": sorted(proxy.DROP_REQUEST), "dropResponseHeaders": sorted(proxy.DROP_RESPONSE)}
+
+
+def proxy_problems() -> List[str]:
+    """Offline: the proxy's committed bounds hold and it listens where T006 probed (Q1)."""
+    proxy = _proxy()
+    problems = list(proxy.config_problems(proxy.DEFAULT))
+    if (proxy.CLIENT_HOST, proxy.LISTEN_PORT) != (T006_CONTROL_HOST, T006_CONTROL_PORT):
+        problems.append("the proxy endpoint is not the T006 control endpoint")
+    return problems
 
 
 def required_surfaces(route: str) -> tuple:
@@ -1174,8 +1212,10 @@ def scanner_self_test() -> List[str]:
 def t004_config() -> dict:
     return {
         "routes": {r: list(required_surfaces(r)) for r in T005_ROUTES},
+        "route": "host-proxy",
         "patterns": [{"name": n, "regex": p.pattern.decode()} for n, p in CREDENTIAL_PATTERNS],
         "image": image_config(),
+        "proxy": proxy_config(),
     }
 
 
@@ -1220,11 +1260,14 @@ RUN_PLANS = {
         "maxRuns": 1,
     },
     "T004": {
-        "command": ("python3 scripts/har_harbor_gates.py --gate T004 --run --route ROUTE "
+        "command": ("python3 scripts/har_harbor_gates.py --gate T004 --run --route host-proxy "
                     "--work ~/braid-harbor/t004"),
-        "preconditions": ["T003, T006 and T005 passed"] + list(T004_BLOCKERS),
+        "preconditions": ["T003, T006 and T005 passed",
+                          "OD-3 (a), the host-side proxy (owner, Q7, 2026-12-02, "
+                          "evidence/owner-decisions-20261202b.md)"] + list(T004_BLOCKERS),
         "writes": ["specs/084-harbor-evaluation-substrate/evidence/t004-credential.json"],
-        "runs": ["refuses until the blockers are recorded: the authentication step is not implemented here"],
+        "runs": ["refuses until the blockers are recorded: the authentication step is not implemented here",
+                 f"the host-side proxy, started by the owner in its own terminal: {PROXY_COMMAND}"],
         "maxRuns": 1,
         "blockedOn": list(T004_BLOCKERS),
     },
@@ -1250,15 +1293,30 @@ GATE_LIMITS = {
         "the quota record (decision 16); harness_quota.py is read, not changed.",
         "No trial runs between the readings because T004 has not passed; the settle step checks the stop rules "
         "on real readings with no use in between.",
-        "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not "
-        "infeasibility.",
+        "A live reading that stops the unit exits with code 3, writes no record and does not fail the gate: quota "
+        "limits are not infeasibility (owner, 2026-12-02, evidence/owner-decisions-20261202b.md).",
         "The record keeps an unsalted sha256 of the account label; a label containing '@' refuses, but any "
         "guessable label (such as plan-1) can still be recovered from its hash.",
     ],
     "T004": [
         "The scan finds the listed patterns and the planted canary; credential material in another encoding is "
         "not detected.",
-        "The run is blocked on owner decisions; only the offline scanner and the surface list are frozen.",
+        "The run is blocked on owner decisions; only the offline scanner, the surface list and the proxy are "
+        "frozen.",
+        "The proxy's tests use a fake upstream on loopback; it has never forwarded to the provider. Whether the "
+        "provider accepts the injected bearer token without an OAuth value in anthropic-beta, which the proxy "
+        "does not add, is not known offline.",
+        "How the Claude Code client in the container uses the proxy with no credential of its own is not settled: "
+        "a placeholder in ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY is refused by the T005 route check.",
+        "The proxy scrubs the credential's exact, percent-encoded and JSON-escaped forms from responses; another "
+        "encoding (such as base64) is not scrubbed, and an upstream body with a Content-Encoding is refused.",
+        "It forwards only plain /v1/ paths (no percent-encoding, backslash, ';' or dot segment) with GET or POST; "
+        "any further path or host needs a recorded owner decision.",
+        "Any local process on the Mac can use the proxy while it runs: it has no client key. Browser requests "
+        "(Origin or Sec-Fetch headers) are refused; only forwarded requests count against maxRequests and only "
+        "policy refusals against maxRefused.",
+        "Its lifetime is maxSeconds plus at most one request deadline for forwards in flight; header reading is "
+        "bounded per read and by the connection cap, not by a total deadline.",
     ],
 }
 
@@ -1311,7 +1369,7 @@ def offline_checks(gate: str, pins) -> dict:
                 "harborArgv": harbor_argv_problems(argv)}
     if gate == "T005":
         return {"routes": [p for r in T005_ROUTE_CANDIDATES for p in route_problems(r)]}
-    return {"imageRecipe": image, "scannerCanary": scanner_self_test()}
+    return {"imageRecipe": image, "scannerCanary": scanner_self_test(), "proxy": proxy_problems()}
 
 
 def gate_plan(gate: str, pins, commit: str) -> dict:
