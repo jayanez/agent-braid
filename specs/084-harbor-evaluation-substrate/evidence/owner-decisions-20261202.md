@@ -70,3 +70,8 @@ Effects:
 - The owner decides as owner, not as an independent reviewer.
 - The T005 plan record (`evidence/t005-cost.json`) was regenerated because its hashed config
   now carries the label rule. Its `configSha256` therefore changed.
+
+## Later the same day
+
+Q6, Q7 and the live quota stop were answered in a second round on 2026-12-02:
+`evidence/owner-decisions-20261202b.md`.
