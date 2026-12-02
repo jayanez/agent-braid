@@ -178,6 +178,29 @@ def _sources() -> dict[str, list[str]]:
             "v4": list(v4_mod.PROMPT_FILES.values())}
 
 
+# The T008 and T009 sets were frozen before the rule below and are checked as they were frozen.
+EARLY_PILOTS = ("noise-pilot", "dev-factorial")
+SPEC090_SETS = ("specs/090-lightning-evaluation-v2/prompts/pilot/prompts.json",
+                "specs/090-lightning-evaluation-v2/prompts/audit.json")
+GATE_B_SETS = "specs/091-invocation-gate/prompts"
+
+
+def later_entries(root: Path, set_dir: Path) -> list[Entry]:
+    """REQ-014, REQ-033: the SPEC-090 pilot and audit prompts and every other gate B item set (pilot, factorial
+    cells, screening, audit), each version, that a later gate B set may not share an item, fingerprint or normalized
+    8-word window with."""
+    entries = [Entry("SPEC-090", path, case["id"], case["prompt"]) for path in SPEC090_SETS
+               if (root / path).is_file() for case in json.loads((root / path).read_text("utf-8"))["cases"]]
+    own = set_dir.resolve()
+    for path in sorted((root / GATE_B_SETS).rglob("*.json")):
+        if path.name not in ("items.json", "cells.json") or path.resolve().is_relative_to(own):
+            continue
+        doc = json.loads(path.read_text("utf-8"))
+        rel = path.relative_to(root).as_posix()
+        entries += [Entry("gate B", rel, case["id"], case["prompt"]) for case in doc.get("items", doc.get("cases", []))]
+    return entries
+
+
 def load_corpus(root: Path = ROOT, rubric: Path = RUBRIC) -> Corpus:
     """Every earlier prompt set gate B items must stay apart from, read from the frozen files (read only)."""
     entries = [Entry(family, path, case["id"], case["prompt"])
@@ -325,6 +348,8 @@ def check_items(set_dir: Path, version: int, *, root: Path = ROOT, corpus: Corpu
         raise ItemError(f"item counts {dict(counts)} and {len(flagged)} near-misses differ from the plan "
                         f"{planned} and {plan['nearMiss']}", "counts-mismatch")
     corpus = load_corpus(root) if corpus is None else corpus
+    if plan["purpose"] not in EARLY_PILOTS:  # a later set also stays apart from SPEC-090 and earlier gate B sets
+        corpus = Corpus(corpus.entries + later_entries(root, set_dir), corpus.cue_windows)
     seen: dict[str, set] = {"id": set(), "text": set(), "fingerprint": set()}
     for item in items:
         text, print_ = normalized_text(item["prompt"]), content_fingerprint(item["prompt"])

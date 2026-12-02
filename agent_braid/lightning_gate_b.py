@@ -76,6 +76,9 @@ CELLS = tuple(f'{d}/{h}' for d in DESCRIPTION for h in HOOK)
 SHIPPED_CELL = 'current/absent'
 SHIPPED_ARM = 'shipped'
 SCREENING_LEVERS = ('alwaysLoad', 'serverInstructions')  # REQ-033: the screened family, fixed so Holm's m is too
+SCREENING_ARMS = (SHIPPED_ARM, *SCREENING_LEVERS)
+# REQ-046 (T001 addendum of 2026-11-30): pinned there, never moved by a later OD-19 revision or any result.
+FUTILITY_ALPHA, FUTILITY_FLOOR, FUTILITY_HELD_SHARE = 0.05, 0.5, 0.10
 # Main effects and the interaction as signed sums of cells: (+ cells, - cells).
 CONTRASTS = {
     'description': (('use-case-first/absent', 'use-case-first/present'), ('current/absent', 'current/present')),
@@ -488,12 +491,37 @@ def screening(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
         levers = {name: _effect(outcomes, (name,), (SHIPPED_ARM,), labels, alpha=protocol.familyAlpha)
                   for name in SCREENING_LEVERS}
         family = _family(levers, protocol)
+    futility = {'alpha': FUTILITY_ALPHA, 'floor': FUTILITY_FLOOR, 'heldShareLimit': FUTILITY_HELD_SHARE,
+                'note': 'REQ-046 input only: the rule is applied after T012 and changes no screening analysis',
+                'arms': {name: futility_reading(results[name]['perItem'], invalidated=status == 'invalidated')
+                         for name in SCREENING_LEVERS}}
     return {'schema': SCREENING_SCHEMA, 'runId': run['runId'], 'protocolSha256': run['protocolSha256'],
             'gateBBlockSha256': protocol.sha256, 'familyAlpha': protocol.familyAlpha, 'fpMargin': protocol.fpMargin,
             'outcomeRule': _outcome_rule(protocol), 'analysis': protocol.analysis, 'status': status,
             'reasons': reasons, 'instrumentEvents': instrument,
             'arms': {name: _arm_summary(protocol, results[name], run['arms'][name], complete) for name in arms},
-            'levers': levers, 'family': family, 'promotion': 'none', 'executionAuthorization': False}
+            'levers': levers, 'family': family, 'futility': futility, 'promotion': 'none',
+            'executionAuthorization': False}
+
+
+def futility_reading(per_item: Mapping[str, Mapping], *, invalidated: bool = False,
+                     alpha: float = FUTILITY_ALPHA) -> dict:
+    """REQ-046 (T001 addendum of 2026-11-30): an arm's item-level recall over its recall-labelled items that are not
+    `held`, with its exact one-sided upper bound at ``alpha``, unadjusted. No reading when the run is invalidated or
+    more than 10 % of the recall-labelled items are `held`."""
+    recall = [r for r in per_item.values() if r['label'] in RECALL_LABELS]
+    scored = [r for r in recall if r['outcome'] is not None]
+    held = len(recall) - len(scored)
+    value = {'recallItems': len(recall), 'held': held, 'items': len(scored),
+             'calls': sum(r['outcome'] for r in scored), 'upperBound': None, 'belowFloor': None, 'noReading': None}
+    if invalidated:
+        value['noReading'] = 'invalidated'
+    elif not recall or held > FUTILITY_HELD_SHARE * len(recall):
+        value['noReading'] = 'held-share'
+    else:
+        value['upperBound'] = stats.clopper_pearson_upper(value['calls'], len(scored), alpha)
+        value['belowFloor'] = value['upperBound'] < FUTILITY_FLOOR
+    return value
 
 
 # --- 2x2 factorial (REQ-013, REQ-044) -----------------------------------------------------------------------------
@@ -740,6 +768,14 @@ def load_pilot(root: Path, gate: runner.RunGate, run_id: str) -> tuple[NoisePilo
     if block.sha256 not in set(_SHA256.findall(text)):
         raise GateBError(f'The frozen protocol does not carry the noisePilot block hash {block.sha256}',
                          'protocol-not-frozen')
+    return block, record, frozen_items(root, block)
+
+
+def frozen_items(root: Path, block) -> dict[str, dict]:
+    """The label-frozen items a pilot or screening block binds: the item file must equal its `itemsSha256` and the
+    label freeze its `labelFreezeSha256` (`spec091_build_items.verify` recomputes κ and counts from the bound files)."""
+    from scripts import spec091_build_items as items_mod  # the T002 instrument; read only
+
     set_dir = (root / block.itemSet).resolve()
     if not set_dir.is_relative_to((root / PILOT_DIRECTORY).resolve()):
         raise GateBError(f'The pilot item set is not under {PILOT_DIRECTORY}', 'protocol-invalid')
@@ -756,9 +792,8 @@ def load_pilot(root: Path, gate: runner.RunGate, run_id: str) -> tuple[NoisePilo
     frozen = json.loads((set_dir / f'v{block.itemVersion}' / 'FREEZE.json').read_text('utf-8'))
     agreed = set(frozen['agreedOnly']['items'])
     doc = json.loads(items_file.read_text('utf-8'))
-    items = {i['id']: {'label': labels['adjudicated'][i['id']], 'class': i['class'], 'nearMiss': i['nearMiss'],
-                       'agreed': i['id'] in agreed} for i in doc['items']}
-    return block, record, items
+    return {i['id']: {'label': labels['adjudicated'][i['id']], 'class': i['class'], 'nearMiss': i['nearMiss'],
+                      'agreed': i['id'] in agreed} for i in doc['items']}
 
 
 def _within_item_correlation(arms: Iterable[Iterable[int]]) -> float | None:
@@ -1226,3 +1261,78 @@ def dev_factorial(protocol: DevFactorialProtocol, record: dict, run: dict, cases
             'scoredCasesSha256': pilot_items_sha256(checked), 'sessionFacts': facts, 'rolloutVersions': versions,
             'cells': cells, 'effects': effects, 'od9CrossCheck': check, 'descriptive': True, 'promotion': 'none',
             'executionAuthorization': False}
+
+
+# --- lever screening freeze (T018, REQ-033, REQ-035) --------------------------------------------------------------
+
+SCREENING_PROTOCOL_SCHEMA = 'braid-lightning-gate-b-screening-protocol/v0.1'
+SCREENING_PROMPT_SET = 'spec091-lever-screening'  # the plan's setId
+
+
+@dataclass(frozen=True)
+class ScreeningProtocol:
+    """The frozen `screening` block: the schedule seed of the interleaved blocks, the label-frozen item set (items file
+    and label freeze by sha256), each arm's lever digest (`lightning_levers.Arm.digest`) and pinned build (the
+    `buildDigest` of its `build_arm` record). Levels, margin and outcome rule come from the `gateB` block."""
+    scheduleSeed: int
+    itemSet: str
+    itemVersion: int
+    itemsSha256: str
+    labelFreezeSha256: str
+    arms: tuple
+    builds: tuple
+
+    @classmethod
+    def parse(cls, value) -> 'ScreeningProtocol':
+        def bad(why: str):
+            return GateBError(f'Invalid screening protocol block: {why}', 'protocol-invalid')
+        if not isinstance(value, dict) or set(value) != {'schema', *cls.__dataclass_fields__} \
+                or value['schema'] != SCREENING_PROTOCOL_SCHEMA:
+            raise bad('keys or schema')
+        for name, low in (('scheduleSeed', 0), ('itemVersion', 1)):
+            if type(value[name]) is not int or value[name] < low:
+                raise bad(f'{name} must be an integer from {low}')
+        path = value['itemSet']
+        if not isinstance(path, str) or not path.startswith(PILOT_DIRECTORY + '/') or '\\' in path \
+                or any(part in ('', '.', '..') for part in path.split('/')):
+            raise bad(f'itemSet is a directory under {PILOT_DIRECTORY}')
+        for name in ('itemsSha256', 'labelFreezeSha256'):
+            if not isinstance(value[name], str) or not _SHA256.fullmatch(value[name]):
+                raise bad(f'{name} must be a sha256')
+        for name in ('arms', 'builds'):
+            table = value[name]
+            if not isinstance(table, dict) or set(table) != set(SCREENING_ARMS) \
+                    or not all(isinstance(d, str) and _ARM_DIGEST.fullmatch(d) for d in table.values()) \
+                    or len(set(table.values())) != len(SCREENING_ARMS):
+                raise bad(f'{name} maps {SCREENING_ARMS} to distinct digests (REQ-006: one lever per arm)')
+        return cls(scheduleSeed=value['scheduleSeed'], itemSet=path, itemVersion=value['itemVersion'],
+                   itemsSha256=value['itemsSha256'], labelFreezeSha256=value['labelFreezeSha256'],
+                   arms=tuple((n, value['arms'][n]) for n in SCREENING_ARMS),
+                   builds=tuple((n, value['builds'][n]) for n in SCREENING_ARMS))
+
+    def block(self) -> dict:
+        return {'schema': SCREENING_PROTOCOL_SCHEMA,
+                **{name: (dict(getattr(self, name)) if name in ('arms', 'builds') else getattr(self, name))
+                   for name in self.__dataclass_fields__}}
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(json.dumps(self.block(), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def load_screening(root: Path, gate: runner.RunGate, run_id: str):
+    """(gateB block, screening block, gate record, label-frozen items) of a T018 run (REQ-033, REQ-035):
+    `load_protocol` checks the gate (protocol bytes, T007 record, owner yes line) and the gateB hash; the screening
+    block's hash must also appear in the frozen protocol, and its items must hold (`frozen_items`)."""
+    if gate.task != SCREENING_TASK:
+        raise GateBError(f'The lever screening is {SPECIFICATION} {SCREENING_TASK} only', 'out-of-scope')
+    protocol, record = load_protocol(root, gate, run_id)
+    freeze = json.loads((root / gate.freeze).read_text())
+    if 'screening' not in freeze:
+        raise GateBError('The protocol freeze record has no screening block', 'protocol-not-frozen')
+    block = ScreeningProtocol.parse(freeze['screening'])
+    text = (root / freeze['protocolPath']).read_text(errors='replace')
+    if block.sha256 not in set(_SHA256.findall(text)):
+        raise GateBError(f'The frozen protocol does not carry the screening block hash {block.sha256}',
+                         'protocol-not-frozen')
+    return protocol, block, record, frozen_items(root, block)

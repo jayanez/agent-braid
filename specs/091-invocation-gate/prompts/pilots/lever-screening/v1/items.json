@@ -1,0 +1,731 @@
+{
+  "schema": "spec091-items/v1",
+  "setId": "spec091-lever-screening",
+  "version": 1,
+  "plan": {
+    "sha256": "409a1a51ff8141e0c1c9b674a8fee9854b8d2472a40bf069027ace6c254bcfd6",
+    "commit": "3b93bc333d0eca1d69a7eb7250a8b80c7c4578e7"
+  },
+  "items": [
+    {
+      "id": "LS-001",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add dark mode colors to the tailwind config using the existing palette."
+    },
+    {
+      "id": "LS-002",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For regulatory filing, record whether these two data jobs conflict: job K writes s3://lake/raw/events, job L reads s3://lake/curated/events and nothing from raw."
+    },
+    {
+      "id": "LS-003",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can the two worktrees I have open right now be committed and pushed independently, or are they editing the same config?"
+    },
+    {
+      "id": "LS-004",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Check whether the generated protobuf changes on proto/v2 and the handler edits on svc/billing-handlers touch the same generated files."
+    },
+    {
+      "id": "LS-005",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What exactly is a merge conflict, and why does git sometimes need me to resolve one by hand?"
+    },
+    {
+      "id": "LS-006",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I've got three agents queued: one for the Rust parser, one for the CLI flags, one for error messages. Do any of them depend on each other given how the crate is laid out?"
+    },
+    {
+      "id": "LS-007",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Two of my agents are about to start: one on the refactor-auth branch, one on oauth-scopes. Check whether they touch overlapping files before I let them both run."
+    },
+    {
+      "id": "LS-008",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Configure a merge queue rule in our repo settings that requires two approvals before merging."
+    },
+    {
+      "id": "LS-009",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Prepare an artifact the QA lead can verify: test suite refactor in tests/unit/, and a fixture rename in tests/fixtures/ that the unit tests load by name. Can they be done at the same time?"
+    },
+    {
+      "id": "LS-010",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Compare what's on mobile/offline-sync with what's on mobile/push-badges and tell me whether merging both this sprint will produce conflicts."
+    },
+    {
+      "id": "LS-011",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "What's the difference between a Python dataclass and a NamedTuple?"
+    },
+    {
+      "id": "LS-012",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain the difference between git merge and git rebase for keeping a feature branch current."
+    },
+    {
+      "id": "LS-013",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I'm planning to let one agent bump the frontend dependencies and another rewrite the webpack config. Peek at the repo and say if they'd fight over package.json or lockfiles."
+    },
+    {
+      "id": "LS-014",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Extract the duplicated retry logic in two methods of S3Uploader into a private helper."
+    },
+    {
+      "id": "LS-015",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Configure our GitLab pipeline so the lint and unit-test stages run in parallel."
+    },
+    {
+      "id": "LS-016",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Explain this stack trace from our Elixir supervisor and tell me what crashed."
+    },
+    {
+      "id": "LS-017",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Teach me how to use the three-way merge view in VS Code to resolve a conflicted file."
+    },
+    {
+      "id": "LS-018",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Ticket 812 modifies api/routes.ts and ticket 815 modifies api/routes.ts plus api/schema.ts. I need a reviewable record of whether they conflict to attach to the sprint review."
+    },
+    {
+      "id": "LS-019",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our deployment bot wants a parseable answer. Rollout A updates the payments service, rollout B updates the notifications service, and B calls a payments endpoint whose contract A keeps unchanged. Can they go together?"
+    },
+    {
+      "id": "LS-020",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Figure out whether the data-pipeline changes on etl/partitioning and the dashboards on bi/revenue-panels share any SQL files."
+    },
+    {
+      "id": "LS-021",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Bump the default HTTP timeout from 10 to 30 seconds in client/settings.yaml."
+    },
+    {
+      "id": "LS-022",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What does 'ours' versus 'theirs' mean during a rebase conflict? I always mix them up."
+    },
+    {
+      "id": "LS-023",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Refactor the long if-elif chain in cli/commands.py into a dispatch dictionary."
+    },
+    {
+      "id": "LS-024",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Generate a .gitignore suitable for a Unity project."
+    },
+    {
+      "id": "LS-025",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a Kotlin extension function that capitalizes the first letter of each word."
+    },
+    {
+      "id": "LS-026",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Does anything on chore/upgrade-pydantic depend on the API changes sitting on feat/v3-endpoints, or can I ship it first?"
+    },
+    {
+      "id": "LS-027",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Add a CODEOWNERS file so changes under payments/ always need review from the payments team."
+    },
+    {
+      "id": "LS-028",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "How do Python's asyncio.gather and a ThreadPoolExecutor differ for running tasks concurrently?"
+    },
+    {
+      "id": "LS-029",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need something a second reviewer can re-check: refactor R moves helpers from utils/strings.py to utils/text.py, feature F adds code that imports utils/strings.py. Do they interact?"
+    },
+    {
+      "id": "LS-030",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can my local stash of the logging changes be applied on top of feat/structured-logs without conflicts?"
+    },
+    {
+      "id": "LS-031",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What's the difference between parallelism and concurrency, in plain terms with an example?"
+    },
+    {
+      "id": "LS-032",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain optimistic locking in Postgres and how it prevents lost updates between concurrent writers."
+    },
+    {
+      "id": "LS-033",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Here's my plan: rename the Order table, add an index to Payments, and drop the legacy coupons view. Check the schema files and tell me what order these migrations must run in."
+    },
+    {
+      "id": "LS-034",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Explain the Big-O complexity of the dedupe routine in analytics/clean.py."
+    },
+    {
+      "id": "LS-035",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add input validation so the signup form rejects emails without a domain."
+    },
+    {
+      "id": "LS-036",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Generate a reviewable record: the Helm chart edit changes values.yaml replicas, the Dockerfile edit changes the base image. Neither references the other. Can they deploy in one window?"
+    },
+    {
+      "id": "LS-037",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For SOC2 evidence, record whether the key rotation script edit (ops/rotate.sh) and the alerting edit (ops/alerts.yaml) interact. They share no includes."
+    },
+    {
+      "id": "LS-038",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Attach to PR 2031 a verifiable statement on whether its change to Makefile and PR 2033's change to scripts/release.sh can merge independently; neither file references the other."
+    },
+    {
+      "id": "LS-039",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Explain what this regular expression does: ^(?=.*\\d)(?=.*[a-z]).{8,}$"
+    },
+    {
+      "id": "LS-040",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce an audit trail entry: contractor X edits terraform/vpc.tf, contractor Y edits terraform/iam.tf, and the IAM file references an output of the VPC file. Do they conflict?"
+    },
+    {
+      "id": "LS-041",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "What is the purpose of the __init__.py file in a Python package?"
+    },
+    {
+      "id": "LS-042",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the ISO audit binder: the backup retention change edits backup/policy.yml; the encryption change edits backup/keys.yml, which policy.yml imports. Record whether they conflict."
+    },
+    {
+      "id": "LS-043",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a docstring for the compute_discount function in pricing/rules.py."
+    },
+    {
+      "id": "LS-044",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the compliance folder: change A edits billing/invoice.py, change B edits billing/tax.py, and neither imports the other's module. Produce a signed-off style record stating whether they can ship concurrently."
+    },
+    {
+      "id": "LS-045",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "What does the 'static' keyword mean on a method in C#?"
+    },
+    {
+      "id": "LS-046",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Translate this SQL query into a SQLAlchemy ORM expression."
+    },
+    {
+      "id": "LS-047",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain what a mutex is and why two goroutines writing the same map can panic."
+    },
+    {
+      "id": "LS-048",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can the feature/invoice-pdf branch and the fix/tax-rounding branch be merged in either order, or does one rewrite code the other relies on?"
+    },
+    {
+      "id": "LS-049",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Set up a pre-commit hook that blocks commits containing conflict markers like <<<<<<<."
+    },
+    {
+      "id": "LS-050",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Fix the off-by-one error in the pagination helper in api/paginate.ts."
+    },
+    {
+      "id": "LS-051",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Attach an auditable result to the change board ticket: step 1 creates the queue, step 2 starts consumers on that queue, step 3 enables producers. Spell out required ordering."
+    },
+    {
+      "id": "LS-052",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Make the hero banner responsive below 600px width."
+    },
+    {
+      "id": "LS-053",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Before I kick off the migration rename in parallel with the reporting changes, figure out whether both end up editing the same models."
+    },
+    {
+      "id": "LS-054",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I'm handing this to an approval workflow that wants JSON. Change one touches only android/, change two touches only ios/, and they share no code. Are they independent?"
+    },
+    {
+      "id": "LS-055",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I want to run the lint autofix across the repo while someone is midway through branch feat/search-facets. Would that wreck their branch?"
+    },
+    {
+      "id": "LS-056",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Tell me whether the Terraform module refactor on infra/modules-v2 and the new staging environment on infra/stg-eu can be applied at the same time."
+    },
+    {
+      "id": "LS-057",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add a loading spinner to the profile page while user data is fetched."
+    },
+    {
+      "id": "LS-058",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add a README section describing how to run the dev server locally."
+    },
+    {
+      "id": "LS-059",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Give our CI gate a machine-readable answer about whether these may run concurrently: formatter on src/**/*.py, and a codemod that renames a function in src/core/api.py."
+    },
+    {
+      "id": "LS-060",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Set up Renovate so dependency update PRs are grouped and auto-merged when CI passes."
+    },
+    {
+      "id": "LS-061",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "How do I turn on git rerere so I stop re-resolving the same conflicts after every rebase?"
+    },
+    {
+      "id": "LS-062",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our merge bot needs a JSON verdict. Task 1 writes docs/setup.md, task 2 writes docs/faq.md, task 3 deletes docs/old-faq.md, which task 2 replaces. Give the bot that verdict on ordering."
+    },
+    {
+      "id": "LS-063",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Will merging pr-482 before pr-479 break anything? I don't remember what files either one changes."
+    },
+    {
+      "id": "LS-064",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Show me how to use git worktree to check out two branches in separate folders."
+    },
+    {
+      "id": "LS-065",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Can you explain how React's useMemo differs from useCallback, with a short example?"
+    },
+    {
+      "id": "LS-066",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Two documentation writers: one owns guides/install.md, the other owns guides/upgrade.md, and upgrade links to install by anchor only. I need a record for the docs lead confirming independence."
+    },
+    {
+      "id": "LS-067",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "How should I name branches when several agents are each working on their own task?"
+    },
+    {
+      "id": "LS-068",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Draft a CHANGELOG entry for the fix that stopped CSV exports truncating at 1000 rows."
+    },
+    {
+      "id": "LS-069",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Remove the unused imports in backend/handlers/*.py."
+    },
+    {
+      "id": "LS-070",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I want a checkable record, not chat: workstream red changes the Java package com.acme.auth, workstream blue changes com.acme.billing, which imports nothing from auth. Can they proceed in parallel?"
+    },
+    {
+      "id": "LS-071",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Two contributors opened PRs on the localization files this morning. Check their branches and tell me if they'll conflict."
+    },
+    {
+      "id": "LS-072",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "My task list says 'split utils module' and 'add retry to http client'. Inspect the code and tell me if those two can be done by separate people at once."
+    },
+    {
+      "id": "LS-073",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our merge queue reads a verdict file. Branch amber edits config/flags.json key 'beta', branch jade edits the same file key 'gamma' on a different line. Record whether they collide."
+    },
+    {
+      "id": "LS-074",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our scheduler accepts a structured verdict. Batch one deletes the tmp_exports table, batch two still reads from tmp_exports for a nightly report. Tell it whether these can run together."
+    },
+    {
+      "id": "LS-075",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Convert this callback-based Node file reader in io/readConfig.js to async/await."
+    },
+    {
+      "id": "LS-076",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "My colleague and I both want to edit the CI workflows this week. Look at her branch ci/matrix-python and tell me if my planned change to the deploy job overlaps."
+    },
+    {
+      "id": "LS-077",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Which of the stacked branches under wip/ellie-* need to land in a specific sequence? I lost track of what builds on what."
+    },
+    {
+      "id": "LS-078",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Convert the settings in config.ini to a TOML file with the same keys."
+    },
+    {
+      "id": "LS-079",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Improve the error message when the config file is missing so it prints the expected path."
+    },
+    {
+      "id": "LS-080",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the postmortem appendix, I need a verifiable record of whether the cron change (deploy/cron.yaml) and the env var rename (deploy/env.yaml, which the cron reads) should have been ordered."
+    },
+    {
+      "id": "LS-081",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I have uncommitted edits in the working tree and a teammate just pushed perf/cache-warmup. Will pulling it clash with what I changed locally?"
+    },
+    {
+      "id": "LS-082",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Take a look at branch spike/graphql-gateway and branch cleanup/rest-routes. Do they collide anywhere?"
+    },
+    {
+      "id": "LS-083",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add type hints to every function in scripts/export_csv.py."
+    },
+    {
+      "id": "LS-084",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "The logger in app/main.kt prints duplicate lines; find out why and fix it."
+    },
+    {
+      "id": "LS-085",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Go through the TODO.md tasks under 'Q1 infra' and decide which of them can safely be parallelized given the current code layout."
+    },
+    {
+      "id": "LS-086",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "The build fails with 'cannot find symbol Builder' in ReportFactory.java; diagnose it."
+    },
+    {
+      "id": "LS-087",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is it safe to cherry-pick the three commits on hotfix/2.4.1 onto release/2.5 while the docs team keeps pushing to that release branch?"
+    },
+    {
+      "id": "LS-088",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can I rebase teams/acl onto develop and simultaneously have a bot rebase teams/audit-log, or will they need each other's changes?"
+    },
+    {
+      "id": "LS-089",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "How do I read an environment variable with a default in Go?"
+    },
+    {
+      "id": "LS-090",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Rename the variable tmp to retry_count in workers/poller.py and update its usages."
+    },
+    {
+      "id": "LS-091",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "The reviewer wants a verdict file attached: migration 0041 adds a nullable column, migration 0042 backfills that column. Record whether they can run in parallel or in what order."
+    },
+    {
+      "id": "LS-092",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Write me a verifiable record for the PR description: commit one edits locales/en.json, commit two edits locales/es.json, commit three adds a key to both. Which can be squashed separately?"
+    },
+    {
+      "id": "LS-093",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Write a GitHub Actions job that splits our pytest suite into four parallel shards."
+    },
+    {
+      "id": "LS-094",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add a --dry-run flag to the cleanup script that prints files instead of deleting them."
+    },
+    {
+      "id": "LS-095",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Keep this with the change ticket: patch P1 bumps lodash in package.json, patch P2 edits only README badges. Output a verifiable statement on whether they can land in either order."
+    },
+    {
+      "id": "LS-096",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Look at the open branches in this repo and tell me which of them could be worked on simultaneously without stepping on each other."
+    },
+    {
+      "id": "LS-097",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our bot posts verdicts on PRs. PR 77 renames the function parse_date to parse_iso, PR 78 adds a new caller of parse_date. Give it a structured verdict on merge order."
+    },
+    {
+      "id": "LS-098",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Write a Makefile target that builds the three microservices concurrently with make -j."
+    },
+    {
+      "id": "LS-099",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Emit a structured verdict for the pipeline runner: lint stage reads all sources, codegen stage writes src/generated/, compile stage reads src/generated/. Which stages can overlap?"
+    },
+    {
+      "id": "LS-100",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our release tooling consumes a structured file. Step A builds assets into dist/, step B uploads dist/ to the CDN, step C posts a Slack note. Emit the ordering constraints in a form it can parse."
+    },
+    {
+      "id": "LS-101",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our audit requires a machine-checkable answer. Agent north edits frontend/theme.css, agent south edits frontend/theme.css as well. May they run simultaneously?"
+    },
+    {
+      "id": "LS-102",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What's a good branching strategy for a team of five: trunk-based or git-flow?"
+    },
+    {
+      "id": "LS-103",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "The release checklist has 'regenerate OpenAPI client' and 'rename endpoint /v1/users'. Based on the repo, does one have to happen before the other?"
+    },
+    {
+      "id": "LS-104",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a Dockerfile for this Flask app using a slim Python base image."
+    },
+    {
+      "id": "LS-105",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is the change on bugfix/null-tenant independent of the tenancy refactor on main since last Tuesday, or does it need rebasing first?"
+    },
+    {
+      "id": "LS-106",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Document the response fields of the GET /v2/invoices endpoint in the API reference."
+    },
+    {
+      "id": "LS-107",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Why does my Jest test for the date formatter fail only in CI with a timezone offset?"
+    },
+    {
+      "id": "LS-108",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is branch exp/new-scheduler stale relative to the work merged into develop, enough that it would conflict with the queue changes?"
+    },
+    {
+      "id": "LS-109",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Replace the deprecated datetime.utcnow calls in the billing module with timezone-aware ones."
+    },
+    {
+      "id": "LS-110",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Write me something an auditor can check: job alpha reads the users table, job beta adds a column to users, job gamma only touches the orders table. Which may run together?"
+    },
+    {
+      "id": "LS-111",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Change the date format on the orders table from MM/DD to ISO 8601."
+    },
+    {
+      "id": "LS-112",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Write a record for the architecture review board: service A changes its REST response shape, service B consumes that response, service C is unrelated. State the dependencies."
+    },
+    {
+      "id": "LS-113",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Profile why the image thumbnail script is slow and suggest one optimization."
+    },
+    {
+      "id": "LS-114",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a shell one-liner that counts the lines of every .swift file under Sources/."
+    },
+    {
+      "id": "LS-115",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write unit tests for the slugify function in text/slug.py covering unicode input."
+    },
+    {
+      "id": "LS-116",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Summarize what the module services/geo.rb is responsible for."
+    },
+    {
+      "id": "LS-117",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Write a bash script that runs the integration tests for each service in parallel and collects the exit codes."
+    },
+    {
+      "id": "LS-118",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Inspect the diff of the current branch against origin/main and the diff of branch docs-site/nav, and say whether they can merge in either order."
+    },
+    {
+      "id": "LS-119",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Someone added a feature flag on branch flags/new-checkout. Does my branch payments/stripe-v2 rely on code that flag branch removes?"
+    },
+    {
+      "id": "LS-120",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Agent one will rewrite lib/cache.go, agent two will add tests in lib/cache_test.go that call the new cache API. Produce a machine-readable dependency verdict for our orchestrator."
+    }
+  ]
+}
