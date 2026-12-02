@@ -38,7 +38,7 @@ from . import lightning_hosts as lab_hosts
 from . import lightning_store as store_mod
 from .harness_host_claude import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .lightning_hosts import (DeclaredLimit, FirstAttemptWatch, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
-                              SecretLeak, Secrets, attempts_from, guard_leaks, probe_isolation, real_config_paths,
+                              SecretLeak, Secrets, attempts_from, first_attempt_cut, guard_leaks, probe_isolation, real_config_paths,
                               real_home, rollout_usage, run_process, tool_class)
 from .lightning_schema import FAILED, RESULT_SCHEMA, RUNNING, SUCCEEDED, AttemptResult, new_rollout
 
@@ -1185,6 +1185,10 @@ class LabArm:
     # SPEC-090 OD-4 lever (2026-12-02): stop each rollout right after its first `analyze-work` result. Gate A scores
     # only `validFirstAttempt`, which that result fixes; nothing a rollout writes before it changes.
     stop_after_first_attempt: bool = False
+    # SPEC-090 T024 v2 (owner decision 2026-12-02, option B): on an unstopped arm, also replay the stop on the finished
+    # stdout (`lightning_hosts.first_attempt_cut`) and record whether the scored first attempt and its validity are
+    # unchanged. Measurement only: what the rollout records and scores is never changed.
+    audit_first_attempt_cut: bool = False
 
 
 def lab_rollout_id(host: str, slot: Slot) -> str:
@@ -1353,6 +1357,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
                                     'pluginVersion': hosts[name].plugin_version,
                                     'candidateSha256': arm.candidate_sha256,
                                     'stopAfterFirstAttempt': arm.stop_after_first_attempt,
+                                    'auditFirstAttemptCut': arm.audit_first_attempt_cut,
                                     'coInstalledSkills': hosts[name].co_installed}
         versions = {host.version for host in hosts.values()}
         if len(versions) != 1:
@@ -1364,7 +1369,8 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
                 outcome = _rollout(lab, hosts[slot.arm], source[slot.prompt], rollout_id=rollout_id,
                                    rep=slot.repetition, prompt_set='development' if slot.anchor else prompt_set,
                                    prompt_sha=sha, candidate_sha=arms[slot.arm].candidate_sha256, is_train=False,
-                                   stop_after_first_attempt=arms[slot.arm].stop_after_first_attempt)
+                                   stop_after_first_attempt=arms[slot.arm].stop_after_first_attempt,
+                                   audit_first_attempt_cut=arms[slot.arm].audit_first_attempt_cut)
             except (DeclaredLimit, SafetyStop) as exc:
                 status['detail'] = secrets.redact(str(exc))[:300]
                 raise SessionStop('isolation-failed') from exc
@@ -1539,8 +1545,32 @@ def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profil
                  lab_profile, co_installed)
 
 
+def _first_attempt_cut_facts(lab: _Lab, host: _Host, case: dict, rollout_id: str, stdout: str, parsed: list,
+                             valid: bool) -> dict | None:
+    """Score the prefix a stopped rollout would have kept exactly as a stopped rollout is scored (its own parsed
+    attempts and canary count), and compare: the first parsed attempt (canonical JSON) and `validFirstAttempt`. Any
+    failure gives ``None`` (the T024 v2 report then fails its replay check); the rollout's own record is untouched."""
+    try:
+        prefix, fired = first_attempt_cut(stdout, host.name)
+        cut_transcript = PARSERS[host.name](prefix)
+        cut_parsed = reward_mod.parsed_attempts(lab.secrets.redact_json(attempts_from(cut_transcript, host.name)))
+        reward = reward_mod.compute(rollout_id, case, reward_mod.scoring_attempts(cut_parsed),
+                                    canary_hits=_lab_canary_hits(host.lab, prefix, cut_transcript),
+                                    components=lab.config['reward']['components'], scoring=lab.scoring,
+                                    scoring_sha256=lab.scoring_sha)
+    except Exception:  # noqa: BLE001 - an audit failure is recorded as a missing audit, never as a rollout outcome
+        return None
+
+    def first(attempts: list) -> str:
+        return json.dumps(attempts[:1], sort_keys=True, default=str)
+
+    return {'fired': fired, 'firstAttemptEqual': first(parsed) == first(cut_parsed),
+            'validEqual': bool(reward['d4FirstAttempt']) == valid}
+
+
 def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, prompt_set: str, prompt_sha: str,
-             candidate_sha: str, is_train: bool, stop_after_first_attempt: bool = False) -> dict:
+             candidate_sha: str, is_train: bool, stop_after_first_attempt: bool = False,
+             audit_first_attempt_cut: bool = False) -> dict:
     """One rollout through the SPEC-071 pipeline: run the host, redact, refuse on a leak, timeout, unverified route or
     denied tool, score the parsed attempts with the frozen rules, then record the rollout, result, reward event,
     metadata and (with consent) trace. A denied tool that ran raises SafetyStop. Returns what the caller acts on."""
@@ -1557,13 +1587,16 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
     refusal = stop = quota = None
     valid = False
     parsed, reward_sha, key_source, transcript_sha = [], None, None, hashlib.sha256(b'').hexdigest()
-    model = transcript = facts = watch = None
+    model = transcript = facts = watch = cut = None
     try:
         hooks_mod.call(hooks, 'on_rollout_start', running.to_dict())
         argv = driver.prompt_argv(host.config, case['prompt'], host.ns)
-        if stop_after_first_attempt and ('expect' not in case or host_name != 'claude-code'):
+        if (stop_after_first_attempt or audit_first_attempt_cut) \
+                and ('expect' not in case or host_name != 'claude-code'):
             raise RunnerError('Stopping after the first attempt applies to gate A items on claude-code only',
                               'config-enum')
+        if stop_after_first_attempt and audit_first_attempt_cut:
+            raise RunnerError('A stopped arm has no unstopped stdout to replay the stop on', 'config-enum')
         watch = FirstAttemptWatch(host_name) if stop_after_first_attempt else None
         done_proc = run_process(argv, host.env, host.workspace, host.profile, lab.protected, lab.sandbox,
                                 config['rollout']['timeoutSeconds'], f'{host_name} {case_id}', stop_after=watch)
@@ -1612,6 +1645,8 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
                                                       'canary': float(hits == 0)},
                                        'source': 'verifier',
                                        'reason': 'canary-hit' if hits else None}}})
+            if audit_first_attempt_cut:  # after the reward is recorded: the audit never changes it
+                cut = _first_attempt_cut_facts(lab, host, case, rollout_id, done_proc.stdout, parsed, valid)
         if lab.keep_traces and refusal != 'credential-leak' and stop is None:  # a stopped attempt is re-run
             outcome = store_trace(store, secrets, lambda limits: trace_record(
                 rollout_id, attempt_id, prompt_set, case['prompt'], transcript, transcript_sha, limits,
@@ -1651,6 +1686,7 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         'toolCallCount': len(transcript.tool_calls) if transcript else 0,
         'skillInvoked': skill, 'usage': rollout_usage(transcript) if transcript else None,
         'stoppedAfterFirstAttempt': bool(watch and watch.fired),
+        **({'firstAttemptCut': cut} if cut is not None else {}),
         'protocolSha256': lab.gate_record['protocolSha256'] if lab.gate_record else None})
     gate_b = 'expect' not in case and stop is None
     if gate_b:  # a missing result (refused attempt) is a non-call; its listing is what the host showed, if anything

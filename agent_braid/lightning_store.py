@@ -376,7 +376,10 @@ class RunStore:
 
 # Optional metadata keys (SPEC-090 OD-4 decisions of 2026-12-02; earlier records lack them): per-rollout usage, for
 # measurement only, and whether the rollout was stopped right after its first `analyze-work` result.
-META_OPTIONAL = ('usage', 'stoppedAfterFirstAttempt')
+# SPEC-090 T024 v2 adds `firstAttemptCut` on unstopped audited rollouts: whether the stop, replayed on the finished
+# stdout, fired and left the first attempt and its validity unchanged.
+META_OPTIONAL = ('usage', 'stoppedAfterFirstAttempt', 'firstAttemptCut')
+CUT_KEYS = ('fired', 'firstAttemptEqual', 'validEqual')
 USAGE_COUNTS = ('inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens', 'numTurns')
 
 
@@ -402,6 +405,10 @@ def _meta_entry(entry):
         raise KeyError('metadata keys')
     if 'stoppedAfterFirstAttempt' in entry and type(entry['stoppedAfterFirstAttempt']) is not bool:
         raise KeyError('metadata stoppedAfterFirstAttempt')
+    if 'firstAttemptCut' in entry and (not isinstance(entry['firstAttemptCut'], dict)
+                                       or set(entry['firstAttemptCut']) != set(CUT_KEYS)
+                                       or any(type(v) is not bool for v in entry['firstAttemptCut'].values())):
+        raise KeyError('metadata firstAttemptCut')
     if entry.get('usage') is not None:
         _usage(entry['usage'])
     if not all(isinstance(entry[k], str) and 0 < len(entry[k]) <= 128 for k in ('runId', 'rolloutId', 'attemptId')):

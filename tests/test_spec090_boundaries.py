@@ -113,7 +113,10 @@ class AuditSetTests(unittest.TestCase):
         pilot_ids = {c['id'] for c in pilot.load_prompts()['cases']}
         gate_a_ids = {c['id'] for path in spec_freeze.GATE_A_FILES
                       for c in json.loads((spec_freeze.ROOT / path).read_text('utf-8'))['cases']}
-        self.assertEqual(pilot_ids | gate_a_ids, {e.case_id for e in CORPUS.entries if e.family == 'SPEC-090'})
+        stop_check_ids = {c['id'] for c in json.loads((spec_freeze.ROOT / 'specs/090-lightning-evaluation-v2/prompts/'
+                                                                         'stop-check-2/prompts.json').read_text('utf-8'))['cases']}
+        self.assertEqual(pilot_ids | gate_a_ids | stop_check_ids,
+                         {e.case_id for e in CORPUS.entries if e.family == 'SPEC-090'})
 
     def test_size_plan_and_shape_are_enforced(self):
         self.refused('audit-size', lambda d: d['cases'].pop())
