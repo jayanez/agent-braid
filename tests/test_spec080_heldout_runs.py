@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -308,6 +309,18 @@ class FakeHostRunTests(Scratch):
             self.assertIs(evidence["executionAuthorization"], False)
         self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["heldout-claude.json", "heldout-codex.json",
                                                                        "heldout-opencode.json"])
+
+    def test_a_fake_host_run_leaves_nothing_in_the_temporary_directory(self):
+        tmp = self.root / "tmp"
+        tmp.mkdir()
+        with mock.patch.object(tempfile, "tempdir", str(tmp)):
+            code, out = main_json("--fake-hosts", "--hosts", "codex", "--output-dir", str(self.root / "out"))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(list(tmp.iterdir()), [])  # the scripted transcripts went with the profile
+
+    def test_abbreviated_flags_are_refused(self):
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            driver.parse_args(["--fake-hosts", "--output", str(self.root)])
 
     def test_scripted_misses_are_reported_as_a_negative_result(self):
         code, out = main_json("--fake-hosts", "--fake-variant", "misses", "--hosts", "opencode", "--output-dir", str(self.root))

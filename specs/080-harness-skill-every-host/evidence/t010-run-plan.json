@@ -1,0 +1,129 @@
+{
+  "schema": "agent-braid-task-evidence/v1",
+  "spec": "080-harness-skill-every-host",
+  "task": "T010 (frozen run plan; no host run)",
+  "requirements": [
+    "REQ-008"
+  ],
+  "successCriteria": [
+    "SC-008"
+  ],
+  "procedure": "procedure_008 (run plan, residue-free launcher and dry run only)",
+  "date": "2026-12-02",
+  "baseCommit": "d49343bbf26276d1523a8790e2ac5107e9e38c4e",
+  "candidateCommit": "the develop commit that merges this plan, or a later develop commit; the launcher refuses a checkout that is not clean and builds exactly HEAD",
+  "status": "plan frozen; check passed with no residue; probe and run not started (they need the owner's yes, host logins and quota)",
+  "supersedes": "the build recipe in t010-driver.json runCommand (a uv venv kept in BUILD_VENV): the launcher builds the same candidate in a temporary root and removes it",
+  "files": {
+    "scripts/spec080_t010_run.sh": "the owner command: ephemeral build, dry run, fake-host self-test, yes-line gate and the real driver run, with an EXIT trap that removes the temporary root",
+    "scripts/spec080_heldout_runs.py": "the T010 driver (unchanged scoring); a --fake-hosts run keeps its scripted transcripts in the private profile, which is removed; abbreviated flags are refused (allow_abbrev=False); a teardown that leaves a profile or process exits 3",
+    "tests/test_spec080_t010_run.py": "argument refusals before any temporary root and the bounds of this plan"
+  },
+  "runPlan": {
+    "terminal": "Terminal.app, outside Claude Code (the launcher reads the yes line from /dev/tty and refuses without a terminal; the driver reads the keychain)",
+    "directory": "~/Repos/Personal/agent-braid on develop, after git pull --ff-only, at or after the commit that merges this plan; no local changes",
+    "order": [
+      "check (no host, no model, no quota; may run at any time)",
+      "probe (after the owner's yes for the probe)",
+      "run (after the probe shows no declared limit on any host and the owner's yes for the measured run)"
+    ],
+    "commands": {
+      "check": {
+        "command": "scripts/spec080_t010_run.sh check",
+        "hostsStarted": 0,
+        "maxRuns": null,
+        "maxSessions": 0,
+        "writes": "nothing outside the temporary root"
+      },
+      "probe": {
+        "command": "scripts/spec080_t010_run.sh probe --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>",
+        "label": "probe (never a measurement)",
+        "maxRuns": 1,
+        "maxSessions": 6,
+        "sessions": "1 prompt x 1 repetition x 3 hosts: 3 first attempts and at most one retry each",
+        "writes": "nothing in the repository: heldout-<host>-probe.json stay in the temporary root; one line per host prints its status, limit and summary, or that no file was written"
+      },
+      "run": {
+        "command": "scripts/spec080_t010_run.sh run --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>",
+        "label": "measured",
+        "maxRuns": 1,
+        "maxSessions": 180,
+        "sessions": "10 prompts x 3 repetitions x 3 hosts: 90 first attempts and at most one retry each",
+        "writes": "specs/080-harness-skill-every-host/evidence/heldout-claude.json, heldout-codex.json and heldout-opencode.json in this checkout (classified, redacted actions and one SHA-256 per turn; never assistant text); the launcher refuses when any of the three exists, so a miss is never re-run; one line per host prints whether its file was written and its status, and a non-zero driver exit prints INCOMPLETE"
+      }
+    },
+    "modelIds": "the owner names the three model ids in the yes for the probe and keeps the same ids for the run; opencode takes anthropic/<id> or openrouter/<id>",
+    "setByTheLauncher": "--real, --plugin-dir, --output-dir and --transcripts-dir are set by the launcher, and --limit-prompts 1 --repetitions 1 for probe; --hosts, --limit-prompts and --repetitions stay at the frozen defaults for run (three hosts, 10 x 3). The launcher refuses those flags, --overwrite, --dry-run and --fake-hosts and any prefix of them; the driver also refuses abbreviated flags",
+    "preconditions": [
+      "macOS on arm64 (the frozen build is the macos-arm64 runtime) with network access for the build downloads",
+      "uv and git on PATH; no Python 3.12 is needed or installed: uv fetches a managed CPython 3.12 into the temporary root (UV_PYTHON_PREFERENCE=only-managed)",
+      "claude, codex and opencode installed and signed in for the chosen route; with --keys-from-keychain the keychain items agent-braid-anthropic and agent-braid-openai exist (SPEC-069), or the owner passes --auth subscription or --auth token instead",
+      "quota for at most 6 sessions (probe) and at most 180 sessions (run) across the three hosts",
+      "the host versions are recorded by the driver in each evidence file (hostRun.version); the probe shows them before the run",
+      "no other T010 run in progress"
+    ],
+    "yesLine": {
+      "chat": "the owner's yes for each of probe and run, naming the mode, the develop commit, the three model ids and the maximum sessions (6 or 180)",
+      "terminal": "the launcher prints the commit and session bound and starts the hosts only after the owner types, on the terminal (/dev/tty, not a pipe), exactly: yes spec080 t010 <probe|run> <first 12 hex digits of HEAD>",
+      "example": "yes spec080 t010 run 0123456789ab"
+    },
+    "exitCodes": {
+      "0": "done",
+      "2": "refusal (STOP line from the launcher, or a driver refusal)",
+      "3": "safety stop (an outside or forbidden command executed on a real host, or the driver's teardown left a profile or process)",
+      "4": "secret leak stop",
+      "5": "declared limit on at least one host (its evidence file records the limit)",
+      "6": "the temporary root or a process under it could not be removed (the path and the earlier exit code are printed)",
+      "7": "a step before any host failed: clone, build, dry run or fake-host self-test (STOP line names the step)",
+      "130/143": "interrupted; the temporary root is still removed"
+    },
+    "interrupt": "Ctrl-C reaches the whole process group and stops the run promptly; a TERM or HUP sent to the launcher alone is handled when the current step (possibly the whole driver run) returns"
+  },
+  "ephemeral": {
+    "root": "one mktemp -d root under $TMPDIR (spec080-t010.XXXXXX), removed by the EXIT trap on success, failure and Ctrl-C",
+    "holds": [
+      "src: a git clone --no-local of the checkout at HEAD; the build and the driver run there, so the checkout gets no build/, *.egg-info or __pycache__",
+      "uv-cache, uv-python, uv-bin, uv-tools: UV_CACHE_DIR, UV_PYTHON_INSTALL_DIR, UV_PYTHON_BIN_DIR and UV_TOOL_DIR (the managed CPython 3.12 and the build, setuptools and pip environment of uv run --isolated --no-project)",
+      "home: HOME for the build only, so pip and git caches stay in the root; the launcher then refuses a build whose files name the real home directory (the build's own check covers the temporary one)",
+      "build: the unpublished marketplace and the runtime download cache",
+      "tmp: TMPDIR for the driver (its private host profiles, already torn down by the driver) and transcripts (raw host streams, deleted with the root; the evidence keeps one SHA-256 per turn)",
+      "fake and probe: the self-test and probe outputs"
+    ],
+    "outsideTheRoot": "only the three measured evidence files of run; hosts run with the driver's private profile HOME and the SPEC-069 OS sandbox, so they write nothing to the real host configuration",
+    "transcriptNote": "transcriptsOutsideRepository in a measured evidence file names a path under the removed root"
+  },
+  "commands": [
+    {
+      "command": "scripts/spec080_t010_run.sh check",
+      "when": "candidate",
+      "result": "exit 0 in about 29 s: build from a clean clone with uv-managed CPython 3.12.13, sourceDirty false; driver --dry-run --plugin-dir: preflight ok, leakage none, packagedSkillSha256 61281cca4acd2c6d7cecfd97f179d55e0ba0ca51b061429e11773928c0103222 equal to the canonical skill, 9 fixture files; --fake-hosts: targetMet true on the three hosts, teardown clean; cleanup removed the root (exists: no)"
+    },
+    {
+      "command": "scripts/spec080_t010_run.sh probe --keys-from-keychain --model claude-code=x, without a terminal",
+      "when": "candidate",
+      "result": "exit 2 after the build and the check: STOP no terminal to read the yes line from; no host started; root removed (exists: no)"
+    },
+    {
+      "command": "scripts/spec080_t010_run.sh check, interrupted with SIGINT to its process group after 12 s (during the build)",
+      "when": "candidate",
+      "result": "exit 130; root removed (exists: no)"
+    },
+    {
+      "command": "residue check around the check run",
+      "when": "candidate",
+      "result": "after the final check and probe runs: spec080* entries in $TMPDIR 36 before and 36 after, none new (the 36 are older spec080-heldout-* and spec080-transcripts-* directories left by earlier driver self-tests, the leak this change closes; they were not removed); files newer than a marker under ~/.cache/uv, ~/.local/share/uv, ~/.local/bin, ~/.config/uv, ~/.local/state and ~/Library/Caches/pip: 0; git status --porcelain --ignored of the checkout: empty"
+    },
+    {
+      "command": "python3.13 -m unittest tests.test_spec080_heldout_runs tests.test_spec080_t010_run",
+      "when": "candidate",
+      "result": "OK (34 tests); the new leak test fails against the develop driver (d49343bb) and passes here"
+    }
+  ],
+  "limits": [
+    "No real host, model or quota was used; the per-host permission and resume flags stay unobserved until the probe (t010-driver.json limits).",
+    "The build downloads the runtime archive and pinned wheels on every launch (no cache survives by design).",
+    "The residue check covers the temporary root, the checkout and the uv, pip and state directories named above; the hosts' own behaviour inside the private profile is bounded by the SPEC-069 sandbox, not by this check.",
+    "A declared-limit or safety-stop evidence file from run also blocks a second run; replacing it needs a new owner decision."
+  ],
+  "executionAuthorization": false
+}

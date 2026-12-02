@@ -1,0 +1,156 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# SPEC-080 T010 (REQ-008 / SC-008): one owner command for the held-out runs of the harness skill in Claude Code,
+# Codex and OpenCode, with nothing left behind (frozen plan: specs/080-harness-skill-every-host/evidence/
+# t010-run-plan.json, whose "ephemeral" section lists what the temporary root holds).
+#
+#   scripts/spec080_t010_run.sh check                  build + driver --dry-run + --fake-hosts; no host, no model
+#   scripts/spec080_t010_run.sh probe DRIVER-ARGS...   build + check + real probe (1 prompt x 1 repetition per host)
+#   scripts/spec080_t010_run.sh run DRIVER-ARGS...     build + check + the measured run (10 x 3 per host)
+#
+# DRIVER-ARGS are passed to scripts/spec080_heldout_runs.py --real, for example
+#   --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>
+#
+# Everything the command creates lives under one `mktemp -d` root that the EXIT trap removes (a clone of this
+# checkout at HEAD, the uv cache and uv-managed CPython 3.12, the build, TMPDIR and the raw transcripts). The only
+# files written outside it are the measured evidence files of `run`, in this checkout's evidence directory.
+# probe and run read the owner's yes line from the terminal (/dev/tty) before any host starts. Stop a run with
+# Ctrl-C (it reaches the whole process group); a signal sent to this script alone waits for the current step.
+#
+# Exit codes: 0 done; 2 refusal (STOP line, or a driver refusal); 3 safety stop; 4 secret leak; 5 declared limit;
+# 6 the temporary root or a process under it could not be removed (the path is printed); 7 a step before any host
+# failed (clone, build, dry run or fake-host self-test; its output is above); 130/143 interrupted.
+set -euo pipefail
+umask 077
+
+stop() { printf 'STOP: %s\n' "$1" >&2; exit 2; }
+
+MODE=${1:-}
+case "$MODE" in
+  check) shift; [ "$#" -eq 0 ] || stop "check takes no driver arguments" ;;
+  probe|run) shift ;;
+  *) stop "usage: scripts/spec080_t010_run.sh check | probe DRIVER-ARGS... | run DRIVER-ARGS..." ;;
+esac
+# The driver refuses abbreviated flags (allow_abbrev=False); prefixes are refused here as well.
+for arg in "$@"; do
+  case "$arg" in
+    --d*|--fa*|--rea*|--pl*|--ou*|--ov*|--tr*|--l*|--rep*|--ho*)
+      stop "$arg is set by this script, not by the owner" ;;
+  esac
+done
+
+REPO=$(cd "$(dirname "$0")/.." && pwd -P)
+EVIDENCE=$REPO/specs/080-harness-skill-every-host/evidence
+REAL_HOME=$HOME
+command -v uv >/dev/null || stop "uv is not on PATH"
+command -v git >/dev/null || stop "git is not on PATH"
+[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || stop "the frozen plan builds the macos-arm64 runtime only"
+[ -z "$(git -C "$REPO" status --porcelain)" ] || stop "the checkout is not clean; commit or remove local changes first"
+COMMIT=$(git -C "$REPO" rev-parse HEAD)
+if [ "$MODE" = run ]; then
+  for stem in claude codex opencode; do
+    [ ! -e "$EVIDENCE/heldout-$stem.json" ] || stop "heldout-$stem.json exists; a measured run is never repeated"
+  done
+fi
+
+cleanup() {
+  local code=$? pids
+  set +e
+  trap - EXIT INT TERM HUP
+  pids=$(pgrep -f -- "$WORK")
+  if [ -n "$pids" ]; then
+    printf 'cleanup: stopping leftover processes %s\n' "${pids//$'\n'/ }" >&2
+    kill $pids 2>/dev/null; sleep 1; kill -9 $pids 2>/dev/null; sleep 1
+  fi
+  chmod -R u+w "$WORK" 2>/dev/null
+  rm -rf "$WORK" 2>/dev/null
+  if [ -e "$WORK" ] || pgrep -f -- "$WORK" >/dev/null; then
+    printf 'CLEANUP FAILED: %s or a process under it is still present (exit was %s); remove it by hand\n' \
+      "$WORK" "$code" >&2
+    exit 6
+  fi
+  printf 'cleanup: removed %s (exists: no)\n' "$WORK" >&2
+  exit "$code"
+}
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/spec080-t010.XXXXXX")
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+WORK=$(cd "$WORK" && pwd -P)
+printf 'temp root: %s\n' "$WORK" >&2
+
+mkdir -p "$WORK/tmp" "$WORK/home" "$WORK/build"
+export TMPDIR=$WORK/tmp UV_CACHE_DIR=$WORK/uv-cache UV_PYTHON_INSTALL_DIR=$WORK/uv-python \
+  UV_PYTHON_BIN_DIR=$WORK/uv-bin UV_TOOL_DIR=$WORK/uv-tools UV_TOOL_BIN_DIR=$WORK/uv-bin \
+  UV_PYTHON_PREFERENCE=only-managed UV_NO_CONFIG=1 PYTHONDONTWRITEBYTECODE=1
+unset VIRTUAL_ENV PYTHONPATH PYTHONHOME UV_PROJECT_ENVIRONMENT
+PY=(uv run --no-project --isolated --python 3.12)
+SRC=$WORK/src
+OUT=$WORK/build/marketplace
+PLUGIN=$OUT/plugins/agent-braid
+
+step() {  # step NAME CMD...: a failure before any host exits 7 with the step's name and status
+  local name=$1 status=0
+  shift
+  "$@" || status=$?
+  [ "$status" -eq 0 ] || { printf 'STOP: %s failed (exit %s)\n' "$name" "$status" >&2; exit 7; }
+}
+driver() { (cd "$SRC" && "${PY[@]}" -- python -m scripts.spec080_heldout_runs "$@"); }
+build() {
+  git clone -q --no-local --no-checkout "$REPO" "$SRC" && git -C "$SRC" checkout -q --detach "$COMMIT" \
+    && (cd "$SRC" && HOME=$WORK/home "${PY[@]}" --with build --with setuptools --with pip -- \
+          python scripts/build_native_plugin.py --output "$OUT" --cache "$WORK/build/cache" --platform macos-arm64) >&2
+}
+
+printf 'build: candidate %s\n' "$COMMIT" >&2
+step build build
+# The build ran with a temporary HOME, so its own builder-path check did not cover the real one; check it here.
+found=0; LC_ALL=C grep -rqF -- "$REAL_HOME" "$OUT" || found=$?
+[ "$found" -eq 1 ] || stop "the build names the builder's home directory, or the check could not read it"
+step "dry run" driver --dry-run --plugin-dir "$PLUGIN"
+step "fake-host self-test" driver --fake-hosts --output-dir "$WORK/fake"
+printf 'check: dry run and fake-host pipeline passed\n' >&2
+[ "$MODE" != check ] || exit 0
+
+if [ "$MODE" = probe ]; then
+  sessions="3 first attempts + at most 3 retries (1 prompt x 1 repetition x 3 hosts)"
+else
+  sessions="90 first attempts + at most 90 retries (10 prompts x 3 repetitions x 3 hosts)"
+fi
+YES="yes spec080 t010 $MODE ${COMMIT:0:12}"
+printf '\nSPEC-080 T010 %s on %s\n  sessions: %s\n  driver args: %s\n' "$MODE" "$COMMIT" "$sessions" "$*" >&2
+answer=
+{ exec 3</dev/tty; } 2>/dev/null || stop "no terminal to read the yes line from; run this in Terminal.app"
+printf 'Type exactly "%s" to start; anything else stops: ' "$YES" >&2
+IFS= read -r answer <&3 || answer=
+exec 3<&-
+[ "$answer" = "$YES" ] || stop "no yes line; no host started"
+
+code=0
+if [ "$MODE" = probe ]; then
+  results=$WORK/probe
+  driver --real --plugin-dir "$PLUGIN" --limit-prompts 1 --repetitions 1 --output-dir "$results" \
+    --transcripts-dir "$WORK/transcripts" "$@" || code=$?
+else
+  results=$EVIDENCE
+  driver --real --plugin-dir "$PLUGIN" --output-dir "$results" --transcripts-dir "$WORK/transcripts" "$@" || code=$?
+fi
+# One line per host: its status, limit and summary, or that the driver wrote no file for it.
+"${PY[@]}" -- python - "$results" "$MODE" "$code" <<'EOF' || printf 'result summary failed (driver exit %s)\n' "$code" >&2
+import json, pathlib, sys
+results, mode, code = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+for stem in ("claude", "codex", "opencode"):
+    path = results / f"heldout-{stem}{'-probe' if mode == 'probe' else ''}.json"
+    if not path.exists():
+        print(json.dumps({"file": path.name, "written": False}))
+        continue
+    d = json.loads(path.read_text())
+    print(json.dumps({"file": path.name, "written": True, "status": d.get("status", "ran"), "measured": d.get("measured"),
+                      "limit": d.get("limit"), "summary": d.get("summary")}, sort_keys=True))
+if code != "0":
+    print(f"INCOMPLETE: driver exit {code}", file=sys.stderr)
+EOF
+[ "$MODE" = probe ] || printf 'evidence directory: %s (raw transcripts are deleted with the temp root)\n' \
+  "${EVIDENCE#"$REPO"/}" >&2
+exit "$code"
