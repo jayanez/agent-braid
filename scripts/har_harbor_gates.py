@@ -933,15 +933,21 @@ def account_sha256(account: str) -> str:
 
 
 def _account_stop(envelope, credential_account, role: str) -> Optional[str]:
+    # The credential's label is checked first, so an email-looking label refuses even when a
+    # reading is missing or malformed.
+    if not isinstance(credential_account, str) or not credential_account.strip():
+        return "credential-account-unnamed"
+    if "@" in credential_account:
+        return "account-label-not-opaque"
     if envelope is None:
         return f"missing-{role}-reading"
     if not isinstance(envelope, dict) or set(envelope) != {"account", "reading"}:
         return "unparseable-reading-envelope"
-    if not isinstance(credential_account, str) or not credential_account.strip():
-        return "credential-account-unnamed"
     account = envelope["account"]
     if not isinstance(account, str) or not account.strip():
         return "unnamed-account"
+    if "@" in account:
+        return "account-label-not-opaque"
     if account != credential_account:
         return "other-account"
     return None
@@ -1046,6 +1052,8 @@ def t005_config() -> dict:
                "cohortWeeklyMax": q.COHORT_MAX_WEEKLY, "maxUnits": q.MAX_UNITS},
         "accountBinding": "gate-level envelope {account, reading}; the quota record's own account field "
                           "lands in the SPEC-065 re-qualification (decision 16)",
+        "accountLabel": "opaque label such as plan-1, never an email; a label containing '@' refuses "
+                        "(owner, 2026-12-02)",
     }
 
 
@@ -1058,7 +1066,7 @@ class QuotaStop(Exception):
 
 
 BINDING_STOPS = ("unparseable-reading-envelope", "credential-account-unnamed", "unnamed-account",
-                 "other-account")
+                 "other-account", "account-label-not-opaque")
 
 
 def run_t005(readings, now: datetime, commit: str, pins=None, evidence=None) -> dict:
@@ -1198,7 +1206,8 @@ RUN_PLANS = {
         "preconditions": [
             "T003 and T006 passed for the current pins and T006 config",
             "the owner's go for T005 naming configSha256, scope (one gate run, no trial) and maximum runs (1)",
-            "the owner's answers to the open T005 questions (account label, cohort state)",
+            "an opaque account label such as plan-1 (never an email) and the separate Harbor D2 cohort typed as "
+            "{unitsUsed: 0, cohortWeeklyPercent: 0} (owner, 2026-12-02, evidence/owner-decisions-20261202.md)",
             "~/braid-harbor/t005-readings.json typed by the owner: {credentialAccount, cohort, pre, post}, where "
             "pre and post are {account, reading} and each reading is the operator-typed usage card "
             "(harness_quota format); the post reading is taken after the pre reading, and the command runs "
@@ -1243,8 +1252,8 @@ GATE_LIMITS = {
         "on real readings with no use in between.",
         "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not "
         "infeasibility.",
-        "The record keeps an unsalted sha256 of the account label; a guessable label (an email address) can be "
-        "recovered from it, so the label should be opaque.",
+        "The record keeps an unsalted sha256 of the account label; a label containing '@' refuses, but any "
+        "guessable label (such as plan-1) can still be recovered from its hash.",
     ],
     "T004": [
         "The scan finds the listed patterns and the planted canary; credential material in another encoding is "
