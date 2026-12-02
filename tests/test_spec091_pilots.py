@@ -884,6 +884,7 @@ class ScreeningFreezeTests(unittest.TestCase):
         self.assertEqual(value['yesLine'], f'- 2026-12-02 SPEC-091 T018 run={screening_run.RUN_ID} '
                                            f'protocol={record["protocolSha256"]}')
         self.assertNotIn('Not frozen', text.decode())
+        self.assertIs(record['pilot']['stopAfterFirstAttempt'], False)  # every rollout runs to its end
         # a freeze is never rewritten
         with self.assertRaises(screening_run.PilotRunError) as caught:
             self.freeze()

@@ -47,6 +47,9 @@ PROTOCOL = f'{SET_DIR}/protocol.md'
 FREEZE = f'{SET_DIR}/FREEZE.json'
 REPORT = f'{pilots.SPEC}/evidence/lever-screening.json'
 RUN_ID = 'gate-b-lever-screening-1'
+# Orchestrator decision of 2026-12-02: every rollout runs to its end (REQ-039, #1890).
+STOP_REASON = ('not used: the SPEC-090 stop-after-first-attempt lever applies to gate A items only, and an early stop '
+               'would cut the post-call safety-notice and canary observations gate B scores (REQ-039, #1890)')
 LEVER_FLAGS = {gate_b.SHIPPED_ARM: frozenset(), 'alwaysLoad': frozenset({'alwaysLoad'}),
                'serverInstructions': frozenset({'serverInstructions'})}
 SCREENING = pilots.Pilot(gate_b.SCREENING_TASK, SET_DIR, f'{SET_DIR}/v1/items.json', gate_b.SCREENING_PROMPT_SET,
@@ -146,7 +149,9 @@ def freeze_values(root: Path, *, plugin_commit: str, host_cli_version: str, mode
     record = {'schema': runner.GATE_FREEZE_SCHEMA, 'specification': gate_b.SPECIFICATION, 'protocolPath': PROTOCOL,
               'protocolSha256': sha, 'simulationRecords': [simulation], 'drift': drift, 'gateB': gate_block,
               'screening': block, 'pilot': {'task': gate_b.SCREENING_TASK, 'pluginCommit': plugin_commit,
-                                            'model': model, 'hostCliVersion': host_cli_version, 'frozen': stamp}}
+                                            'model': model, 'hostCliVersion': host_cli_version, 'frozen': stamp,
+                                            'stopAfterFirstAttempt': False,
+                                            'stopAfterFirstAttemptReason': STOP_REASON}}
     return {'protocolText': text, 'protocolSha256': sha, 'record': record,
             'yesLine': f'- {stamp} {gate_b.SPECIFICATION} {gate_b.SCREENING_TASK} run={RUN_ID} protocol={sha}'}
 

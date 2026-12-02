@@ -1,6 +1,8 @@
 # T018 lever screening: owner labelling (OD-2, guided)
 
-Status: not labelled. The item author (an Opus agent) labelled the 120 prompts of `v1/items.json` from the
+Status: labelled and label-frozen (2026-12-02): the owner agreed with the author on all 120 prompts (κ 1.0). The text below is kept as the record of how the labelling was done.
+
+Before labelling: The item author (an Opus agent) labelled the 120 prompts of `v1/items.json` from the
 [labelling rubric](../../../labelling-rubric.md). Your labels are the second set, guided by a blind advisor, and you
 adjudicate every prompt where the two differ. Cohen's κ must reach OD-21 (0.6) on each label pair before the label
 freeze. No rollout happens until the screening freeze and your own yes line (REQ-035, REQ-045).
