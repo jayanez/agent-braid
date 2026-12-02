@@ -68,10 +68,10 @@
   "runCommand": {
     "command": "\"$BUILD_VENV/bin/python\" -m scripts.spec080_heldout_runs --real --plugin-dir \"$PLUGIN\" --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>",
     "probeFirst": "the same command with --limit-prompts 1 --repetitions 1 (label probe, never a measurement)",
-    "workingDirectory": "the root of a clean Agent Braid checkout that includes T005 (from origin/develop once T005 merges)",
+    "workingDirectory": "the root of a clean Agent Braid checkout that includes T005 (origin/develop at or after 5f673d38, where T005 merged)",
     "preconditions": [
       "The owner's yes for the T010 run and host quota for 90 sessions plus retries (10 prompts x 3 repetitions x 3 hosts).",
-      "PLUGIN is the plugins/agent-braid directory of an unpublished local build that packages the harness skill: \"$BUILD_VENV/bin/python\" scripts/build_native_plugin.py --output \"$OUT\" --cache \"$CACHE\" --platform macos-arm64 (OUT must not exist; BUILD_VENV is a Python 3.12 venv with `build` and `setuptools` installed: python3.12 -m venv \"$BUILD_VENV\" && \"$BUILD_VENV/bin/pip\" install build setuptools), then PLUGIN=\"$OUT/plugins/agent-braid\".",
+      "PLUGIN is the plugins/agent-braid directory of an unpublished local build that packages the harness skill: \"$BUILD_VENV/bin/python\" scripts/build_native_plugin.py --output \"$OUT\" --cache \"$CACHE\" --platform macos-arm64 (OUT must not exist; BUILD_VENV is a Python 3.12 venv with `build` and `setuptools` installed: uv venv --seed --python 3.12 \"$BUILD_VENV\" && uv pip install --python \"$BUILD_VENV/bin/python\" build setuptools; observed 2026-12-01: this machine has no python3.12 on PATH, uv supplies CPython 3.12.13, the build of develop succeeded with sourceDirty false and the driver runs on the same venv), then PLUGIN=\"$OUT/plugins/agent-braid\".",
       "Keys in the macOS keychain (agent-braid-anthropic, agent-braid-openai) or --auth subscription/token as in SPEC-069; claude, codex and opencode installed.",
       "The per-host shell permission and session-resume flags are unobserved: run the probe first and fix any flag before the measured run."
     ]
