@@ -836,6 +836,8 @@ class ScreeningFreezeTests(unittest.TestCase):
     """T018 (REQ-033, REQ-035, REQ-045): the screening freeze, with stand-in builds and label freeze (no rollout)."""
 
     def setUp(self):
+        if (ROOT / screening_run.FREEZE).exists() and self._testMethodName in self.DRAFT_ONLY:
+            self.skipTest('the screening is frozen; the committed freeze is checked by test_committed_freeze_holds')
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         for rel in (screening_run.PROTOCOL, f'{screening_run.SET_DIR}/v1/items.json',
@@ -848,9 +850,14 @@ class ScreeningFreezeTests(unittest.TestCase):
             setattr(obj, name, value)
 
     def tearDown(self):
+        if not hasattr(self, 'saved'):
+            return
         for obj, name, value in self.saved:
             setattr(obj, name, value)
         self.tmp.cleanup()
+
+    DRAFT_ONLY = ('test_freeze_binds_blocks_and_prints_the_yes_line', 'test_dry_run_writes_nothing_and_matches',
+                  'test_freeze_refuses_a_changed_draft')
 
     @staticmethod
     def fake_arms(commit, model, work):
@@ -912,6 +919,22 @@ class ScreeningFreezeTests(unittest.TestCase):
 
 class ScreeningItemTests(unittest.TestCase):
     """T018 (REQ-014, REQ-033, REQ-040): the screening items stay apart from every earlier set."""
+
+    def test_committed_freeze_holds(self):  # REQ-033, REQ-035: the T018 freeze on develop binds what it names
+        record = json.loads((ROOT / screening_run.FREEZE).read_text('utf-8'))
+        text = (ROOT / screening_run.PROTOCOL).read_bytes()
+        self.assertEqual(record['protocolSha256'], hashlib.sha256(text).hexdigest())
+        block = gate_b.ScreeningProtocol.parse(record['screening'])
+        for sha in (block.sha256, gate_b.GateBProtocol.parse(record['gateB']).sha256):
+            self.assertIn(sha, text.decode())
+        self.assertEqual(len(gate_b.frozen_items(ROOT, block)), 120)  # items and label freeze verify
+        self.assertEqual(record['drift']['seed'], block.scheduleSeed)
+        self.assertIs(record['pilot']['stopAfterFirstAttempt'], False)  # every rollout runs to its end
+        self.assertEqual((record['pilot']['model'], record['drift']['model']), ('claude-sonnet-5-5',) * 2)
+        with self.assertRaises(screening_run.PilotRunError) as caught:  # a freeze is never rewritten
+            screening_run.freeze_values(ROOT, plugin_commit='a' * 40, host_cli_version='x', model='y',
+                                        work=Path(tempfile.gettempdir()))
+        self.assertEqual(caught.exception.code, 'pilot-already-frozen')
 
     def test_later_sets_read_spec090_and_other_gate_b_sets(self):
         entries = items_mod.later_entries(ROOT, SCREENING_SET)
