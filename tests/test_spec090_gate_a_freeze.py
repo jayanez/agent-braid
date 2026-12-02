@@ -121,7 +121,48 @@ class RefreezeTests(unittest.TestCase):
         from pathlib import Path
         root = Path(tmp)
         shutil.copytree(ROOT / pilot.SPEC, root / pilot.SPEC)
+        self._undo(root)
         return root
+
+    @staticmethod
+    def _undo(root):
+        """Turn the committed (re-frozen) tree back into the run-1 freeze the re-freeze starts from."""
+        gate = json.loads((root / freeze.GATE_FREEZE).read_text())
+        record = freeze.load_record(root)
+        entry = record['entries']['gateA']
+        if 'supersedes' not in entry:
+            return
+        run1 = json.loads((root / freeze.STOP_CHECK_FREEZE).read_text())['protocolSha256']
+        v2 = gate['arm']['stopAfterFirstAttempt']['t024ProtocolSha256']
+        text = (root / freeze.PROTOCOL).read_text()
+        lines = [line for line in text.splitlines() if not line.startswith(freeze.REFREEZE_HEADING)]
+        text = '\n'.join(lines) + '\n'
+        text = text.replace('`evidence/stop-check-2.json` on `develop`', '`evidence/stop-check.json` on `develop`', 1)
+        text = text.replace(f'protocol `{v2}` passed', f'protocol `{run1}` passed', 1)
+        (root / freeze.PROTOCOL).write_text(text)
+        old = entry['supersedes'][-1]
+        gate['arm']['stopAfterFirstAttempt'] = {'rule': 'if-t024-passed', 'report': freeze.STOP_REPORT,
+                                                't024ProtocolSha256': run1}
+        gate['protocolSha256'] = old['protocolSha256']
+        (root / freeze.GATE_FREEZE).write_text(pilot.dump(gate))
+        restored = {k: v for k, v in entry.items() if k not in ('supersedes', 'stopReportCommit')}
+        restored.update(old)
+        record['entries']['gateA'] = restored
+        (root / freeze.FREEZE).write_text(pilot.dump(record))
+        assert freeze.check_gate_a_frozen(root, require_frozen=True)['protocolSha256'] == old['protocolSha256']
+
+    def test_the_re_freeze_reproduces_the_committed_files(self):
+        import tempfile
+        if 'supersedes' not in freeze.load_record(ROOT)['entries']['gateA']:
+            self.skipTest('gate A not re-frozen in this checkout')
+        commit = freeze.load_record(ROOT)['entries']['gateA']['stopReportCommit']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._tree(tmp)
+            with mock.patch.object(freeze, 'on_develop', return_value=commit), \
+                    mock.patch.object(freeze.pilot_run, 'git', return_value=self._report()):
+                freeze.refreeze_gate_a_stop(root)
+            for path in (freeze.PROTOCOL, freeze.GATE_FREEZE, freeze.FREEZE):
+                self.assertEqual((root / path).read_bytes(), (ROOT / path).read_bytes(), path)
 
     def _report(self, **change):
         value = json.loads((ROOT / freeze.STOP_REPORT_2).read_bytes())
