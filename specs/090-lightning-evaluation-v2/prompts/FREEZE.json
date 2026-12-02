@@ -22,6 +22,22 @@
     }
    },
    "developCommit": "e665e80b45fd36cce5ef34f4fd2e4adf094de2c6"
+  },
+  "gateA": {
+   "task": "T016",
+   "protocolPath": "specs/090-lightning-evaluation-v2/evaluation-protocol.md",
+   "protocolSha256": "75b8d11678150f97749dfc81bae8a67dfb39523d4f932c9bbb53b80cabce34c1",
+   "gateFreeze": "specs/090-lightning-evaluation-v2/prompts/gate-a/FREEZE.json",
+   "gateFreezeSha256": "6f4bdff5e3e0f51477d3aac4e719eeec4f03baad89982436108a2d658f4aee31",
+   "pluginCommit": "3f7aaae7c987aa921e8b8b1cbf1aa7a2db87fb6b",
+   "files": {
+    "pool": "bac4ce5ff638a08ad4f71fc3e6a95b07b801799c90989552ec9acf74a1a196a9",
+    "split": "152af60c3c15634dc8a5cf30889e90c508420fb8be8c9847fb3e8864bc90c5f6",
+    "reserve": "c9ce94c03159d50242d88b5d28443a06a7481f0ab334b89272244b5eacb0fc1b",
+    "twin": "4ad4c4763680f74fd319e4e4f61c11922d4d1c2239273fbcffc11e3dadab6294"
+   },
+   "partitionSeed": 90013,
+   "developCommit": "3f7aaae7c987aa921e8b8b1cbf1aa7a2db87fb6b"
   }
  }
 }
