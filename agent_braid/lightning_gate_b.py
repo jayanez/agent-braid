@@ -493,7 +493,8 @@ def screening(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
         family = _family(levers, protocol)
     futility = {'alpha': FUTILITY_ALPHA, 'floor': FUTILITY_FLOOR, 'heldShareLimit': FUTILITY_HELD_SHARE,
                 'note': 'REQ-046 input only: the rule is applied after T012 and changes no screening analysis',
-                'arms': {name: futility_reading(results[name]['perItem'], invalidated=status == 'invalidated')
+                'arms': {name: futility_reading(results[name]['perItem'], invalidated=status == 'invalidated',
+                                                 unfinished=any(m in r for r in reasons for m in UNFINISHED))
                          for name in SCREENING_LEVERS}}
     return {'schema': SCREENING_SCHEMA, 'runId': run['runId'], 'protocolSha256': run['protocolSha256'],
             'gateBBlockSha256': protocol.sha256, 'familyAlpha': protocol.familyAlpha, 'fpMargin': protocol.fpMargin,
@@ -504,11 +505,15 @@ def screening(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
             'executionAuthorization': False}
 
 
-def futility_reading(per_item: Mapping[str, Mapping], *, invalidated: bool = False,
+UNFINISHED = ('unfilled-slot:', 'instrument-rerun-pending:', 'drift-held')  # an unfinished run: no rule input yet
+
+
+def futility_reading(per_item: Mapping[str, Mapping], *, invalidated: bool = False, unfinished: bool = False,
                      alpha: float = FUTILITY_ALPHA) -> dict:
     """REQ-046 (T001 addendum of 2026-11-30): an arm's item-level recall over its recall-labelled items that are not
     `held`, with its exact one-sided upper bound at ``alpha``, unadjusted. No reading when the run is invalidated or
-    more than 10 % of the recall-labelled items are `held`."""
+    more than 10 % of the recall-labelled items are `held`, and none from an unfinished run (an unfilled slot, a pending
+    re-run or a drift hold): the rule reads finished runs only."""
     recall = [r for r in per_item.values() if r['label'] in RECALL_LABELS]
     scored = [r for r in recall if r['outcome'] is not None]
     held = len(recall) - len(scored)
@@ -516,6 +521,8 @@ def futility_reading(per_item: Mapping[str, Mapping], *, invalidated: bool = Fal
              'calls': sum(r['outcome'] for r in scored), 'upperBound': None, 'belowFloor': None, 'noReading': None}
     if invalidated:
         value['noReading'] = 'invalidated'
+    elif unfinished:
+        value['noReading'] = 'unfinished'
     elif not recall or held > FUTILITY_HELD_SHARE * len(recall):
         value['noReading'] = 'held-share'
     else:

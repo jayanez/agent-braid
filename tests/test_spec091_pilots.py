@@ -23,7 +23,8 @@ from agent_braid import lightning_stats as stats
 from scripts import spec090_pilot
 from scripts import spec091_build_items as items_mod
 from scripts import spec091_screening_run as screening_run
-from tests.test_lightning_gate_b import items as gate_items, record_of, rollout
+from tests.test_lightning_gate_b import code_of, items as gate_items, protocol as gate_protocol, record_of, rollout, \
+    rollouts as gate_rollouts, run_record
 from tests.test_lightning_runner import RunGateFixture
 from tests.test_spec091_items import RECALL_PLAN, SetBuilder
 
@@ -927,6 +928,67 @@ class ScreeningItemTests(unittest.TestCase):
         corpus = items_mod.load_corpus(ROOT)
         later = items_mod.Corpus(corpus.entries + items_mod.later_entries(ROOT, SCREENING_SET), corpus.cue_windows)
         self.assertIn(items_mod.normalized_text(pilot), later.by_text)
+
+
+class ScreeningAnalysisTests(unittest.TestCase):
+    """T018 (REQ-033, REQ-046): the screening report's futility input and its frozen block."""
+
+    def test_screening_reports_each_lever_arm_req046_bound(self):  # REQ-046 input (T001 addendum 2026-11-30)
+        item_set = gate_items(necessary=30, beneficial=30, unnecessary=60)
+        lever = {f'n{i:03d}': 3 for i in range(20)}
+        run = run_record('T018')
+        arms = {'shipped': gate_rollouts(item_set), 'alwaysLoad': gate_rollouts(item_set, lever),
+                'serverInstructions': gate_rollouts(item_set)}
+        report = gate_b.screening(gate_protocol(), record_of(run), run, item_set, arms, ledger=[], slots=[])
+        futility = report['futility']
+        self.assertEqual((futility['alpha'], futility['floor']), (0.05, 0.5))
+        self.assertEqual(set(futility['arms']), {'alwaysLoad', 'serverInstructions'})  # lever arms only
+        always = futility['arms']['alwaysLoad']
+        self.assertEqual((always['items'], always['calls']), (60, 20))
+        self.assertEqual(always['upperBound'], stats.clopper_pearson_upper(20, 60, 0.05))  # one-sided, unadjusted
+        self.assertTrue(always['belowFloor'])
+        # an arm with every recall item called is far above the floor
+        all_called = {i: 3 for i, item in item_set.items() if item['label'] in gate_b.RECALL_LABELS}
+        report = gate_b.screening(gate_protocol(), record_of(run), run, item_set,
+                                  dict(arms, serverInstructions=gate_rollouts(item_set, all_called)), ledger=[], slots=[])
+        self.assertFalse(report['futility']['arms']['serverInstructions']['belowFloor'])
+
+    def test_futility_reading_counting_rules(self):  # REQ-046 counting: held share and invalidation
+        def per_item(scored, held):
+            out = {f'n{i}': {'label': 'tool-necessary', 'outcome': False} for i in range(scored)}
+            out.update({f'h{i}': {'label': 'tool-necessary', 'outcome': None} for i in range(held)})
+            out['u'] = {'label': 'tool-unnecessary', 'outcome': True}  # never read by the rule
+            return out
+        self.assertIsNotNone(gate_b.futility_reading(per_item(54, 6))['upperBound'])  # 10 % held: still a reading
+        reading = gate_b.futility_reading(per_item(53, 7))
+        self.assertEqual((reading['noReading'], reading['upperBound']), ('held-share', None))
+        self.assertEqual(gate_b.futility_reading(per_item(60, 0), invalidated=True)['noReading'], 'invalidated')
+        self.assertEqual(gate_b.futility_reading(per_item(60, 0))['items'], 60)
+        self.assertEqual(gate_b.futility_reading(per_item(60, 0), unfinished=True)['noReading'], 'unfinished')
+
+    def test_an_unfinished_screening_gives_no_futility_reading(self):  # interim report, resume pending
+        item_set = gate_items(necessary=30, beneficial=30, unnecessary=60)
+        run = run_record('T018')
+        arms = {'shipped': gate_rollouts(item_set), 'alwaysLoad': gate_rollouts(item_set, skip={('n000', 1)}),
+                'serverInstructions': gate_rollouts(item_set)}
+        report = gate_b.screening(gate_protocol(), record_of(run), run, item_set, arms, ledger=[], slots=[])
+        self.assertEqual(report['status'], 'held')
+        self.assertEqual({a['noReading'] for a in report['futility']['arms'].values()}, {'unfinished'})
+
+    def test_screening_block_parse(self):  # REQ-033, REQ-035: three distinct arms and builds, items by sha256
+        good = {'schema': gate_b.SCREENING_PROTOCOL_SCHEMA, 'scheduleSeed': 91018,
+                'itemSet': f'{gate_b.PILOT_DIRECTORY}/lever-screening', 'itemVersion': 1, 'itemsSha256': 'a' * 64,
+                'labelFreezeSha256': 'b' * 64,
+                'arms': {n: f'sha256:{c * 64}' for n, c in zip(gate_b.SCREENING_ARMS, '123')},
+                'builds': {n: f'sha256:{c * 64}' for n, c in zip(gate_b.SCREENING_ARMS, '456')}}
+        block = gate_b.ScreeningProtocol.parse(good)
+        self.assertEqual(block.block(), good)
+        for bad in ({'itemSet': 'specs/elsewhere'}, {'itemVersion': 0},
+                    {'arms': dict(good['arms'], alwaysLoad=good['arms']['shipped'])},
+                    {'builds': {k: v for k, v in good['builds'].items() if k != 'serverInstructions'}},
+                    {'extra': 1}):
+            with self.subTest(bad=bad):
+                self.assertEqual(code_of(self, gate_b.ScreeningProtocol.parse, {**good, **bad}), 'protocol-invalid')
 
 
 if __name__ == "__main__":
