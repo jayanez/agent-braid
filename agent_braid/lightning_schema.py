@@ -334,6 +334,7 @@ class Event:
 
 PROMPT_SETS = ('development', 'held-out', 'v2-feedback', 'v2-validation', 'v2-test', 'v3-test', 'v4-test',
                'spec090-pilot',  # SPEC-090 T020: development prompts of the gate A noise pilot (REQ-039)
+               'spec090-stop-check',  # SPEC-090 T024 v2: fresh development prompts of the stop lever A/A check
                'spec091-noise-pilot', 'spec091-dev-factorial',
                'spec091-lever-screening')  # SPEC-091 T008, T009, T018: gate B pilots and screening (REQ-035)
 LABELS = ('pipeline-only', 'host-run')

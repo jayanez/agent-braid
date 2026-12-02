@@ -166,3 +166,23 @@ test (a) power at Δ of 0.54–0.79, below the OD-4 0.80; sizing from its exact 
 | --- | --- | --- |
 | Confirmation sizing basis | The pilot discordance upper bound 0.401: 240 confirmation prompts × 3 repetitions × 2 arms = 1,440 rollouts. | Owner, judgement question at T016; recommended |
 | OD-18 (a) review | The owner reviewed the 100 split and 5 reserve prompts outcome-blind and found all fit to freeze (record `evidence/od18-review.md`). | Owner, at T016 |
+
+## Addendum (2026-12-02): corrected T024 A/A check of the stop lever (option B)
+
+The first T024 check (run `spec090-stop-check-1`, protocol sha256 `a0b8bda9…`, report `evidence/stop-check.json`,
+recorded unchanged and never rescored) showed equal outcomes (`validFirstAttempt` 12/20 in both arms, discordant 1/1,
+McNemar p = 1.0) and the saving (mean output tokens 2,278 → 127, mean duration 19.7 s → 10.0 s), but failed on one
+rule: a first attempt present in both arms or in neither. In PILOT-08 and PILOT-13 the stop arm never called
+`analyze-work`, so the stop never fired; both full-arm rollouts were invalid anyway. That rule compared two
+independent single rollouts and penalized ordinary randomness before the first call, which the stop cannot cause.
+The T016 freeze binds the lever to a passing report of that protocol, so a rerun under a new protocol can turn the
+lever on only through a T016 re-freeze. Put to the owner as a guided question with three options (A: keep gate A
+unstopped; B: corrected rerun, then re-freeze T016; C: a dated deviation in the code), the owner chose B.
+
+| Item | Decision | How decided |
+| --- | --- | --- |
+| T024 v2 | A corrected, better-powered A/A check, preregistered in `prompts/stop-check-2/protocol.md` before any run: 100 fresh development prompts (no overlap with any frozen set by text, fingerprint or 8-word window), 1 repetition per arm, 220 rollouts with anchors; TOST equivalence of paired `validFirstAttempt`, α = 0.05 per side, margin 0.15, exactly calibrated critical value 2.08 (power 0.98 at the first check's discordance 0.10 and 0.92 at 0.15; 100 is the smallest multiple of 20 with power ≥ 0.90 up to 0.15). The margin and size were chosen under the owner's stated preference of 2026-12-02 for reliability over time and quota (a 40-prompt, margin-0.20 draft was set aside); a prompt where an arm made no call counts as invalid for that arm and does not fail the check; kept mechanical checks (stop only after a recorded first attempt, stop effective) plus, as the primary mechanical guard, a replayed stop on every full rollout showing the scored first attempt bytes and validity unchanged. Run id `spec090-stop-check-2`. The owner accepts the extra time and quota. | Owner, guided question on 2026-12-02 (option B, recommended) |
+| T016 re-freeze | Only if T024 v2 passes: a new gate A freeze naming the v2 protocol sha256 in its stop rule, then new owner yes lines for T022 and T017. If it fails, gate A runs unstopped under the current T016 freeze. | Owner, same question |
+
+This addendum authorizes no rollout. T024 v2 needs its freeze on a `develop` commit and a dated owner-yes line in
+`evidence/owner-yes.md`.

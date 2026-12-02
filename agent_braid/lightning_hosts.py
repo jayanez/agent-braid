@@ -506,6 +506,18 @@ class FirstAttemptWatch:
         return self.fired
 
 
+def first_attempt_cut(stdout: str, host: str = "claude-code") -> tuple[str, bool]:
+    """The prefix of a finished rollout's ``stdout`` that a stopped rollout would have kept: every line up to and
+    including the one on which ``FirstAttemptWatch`` fires (the whole stream if it never fires), and whether it fired.
+    SPEC-090 T024 v2 replays it on unstopped rollouts to show the stop leaves the scored first attempt unchanged."""
+    watch, kept = FirstAttemptWatch(host), []
+    for line in stdout.splitlines(keepends=True):
+        kept.append(line)
+        if watch(line):
+            return "".join(kept), True
+    return stdout, False
+
+
 def attempts_from(transcript: Transcript, host: str) -> list[dict]:
     """The ordered analyze-work calls; plugin-status and workspaces calls are not attempts."""
     attempts = []

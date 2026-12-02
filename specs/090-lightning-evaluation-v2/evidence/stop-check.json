@@ -1,0 +1,305 @@
+{
+ "schema": "braid-lightning-stop-check/v0.1",
+ "specification": "SPEC-090",
+ "task": "T024",
+ "runId": "spec090-stop-check-1",
+ "label": "host-run",
+ "protocolSha256": "a0b8bda946287b34bbfe3223ef27b8a9b2ecf67afd37cc859aa9fa917e7a6033",
+ "driftVerdict": null,
+ "validFirstAttempt": {
+  "full": 12,
+  "stop": 12,
+  "prompts": 20,
+  "discordant": {
+   "fullOnly": 1,
+   "stopOnly": 1
+  },
+  "mcnemarTwoSidedP": 1.0
+ },
+ "firstAttemptPresenceMismatches": 2,
+ "stoppedRollouts": 18,
+ "usageMeans": {
+  "full": {
+   "outputTokens": 2278.35,
+   "inputTokens": 9.2,
+   "durationSeconds": 19.661
+  },
+  "stop": {
+   "outputTokens": 127.45,
+   "inputTokens": 6.0,
+   "durationSeconds": 9.959
+  }
+ },
+ "checks": {
+  "complete": true,
+  "stoppedAfterRecordedAttempt": true,
+  "stopEffective": true,
+  "firstAttemptPresenceMatches": false,
+  "mcnemarNotRejected": true
+ },
+ "passed": false,
+ "rows": [
+  {
+   "prompt": "PILOT-01",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-02",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-03",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-04",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-05",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-06",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-07",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-08",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "PILOT-09",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-10",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-11",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-12",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-13",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "PILOT-14",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-15",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-16",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-17",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-18",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-19",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "PILOT-20",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  }
+ ],
+ "claim": "A/A check of a measurement lever; supports no hypothesis",
+ "executionAuthorization": false
+}
