@@ -1,5 +1,5 @@
 {
-  "candidateCommit": "21a2013468df4b8938710c2fdec2b8e7a345653b",
+  "candidateCommit": "d1e1658c1d77e0c9548601c1747f450903cbd017",
   "checks": [
     {
       "id": "run",
@@ -9,6 +9,7 @@
   ],
   "config": {
     "accountBinding": "gate-level envelope {account, reading}; the quota record's own account field lands in the SPEC-065 re-qualification (decision 16)",
+    "accountLabel": "opaque label such as plan-1, never an email; a label containing '@' refuses (owner, 2026-12-02)",
     "d2": {
       "cohortWeeklyMax": 15,
       "fiveHourStartBelow": 90,
@@ -35,7 +36,7 @@
       "readonly-mount": "OD-3 (b): a read-only credential mount during the run phase only"
     }
   },
-  "configSha256": "2a65de50332f474621d502ff2cdccc6f9a60de45ba3b8fb297da3e794df9480b",
+  "configSha256": "8e696946f2f3de92e26c1a470dcf83866ee7b9b4365730239f008e764d9cc8ba",
   "executionAuthorization": false,
   "format": "braid-harbor-gate/v0.1",
   "gateOrder": [
@@ -48,7 +49,7 @@
     "The account is bound by a gate-level envelope until the SPEC-065 re-qualification adds the field to the quota record (decision 16); harness_quota.py is read, not changed.",
     "No trial runs between the readings because T004 has not passed; the settle step checks the stop rules on real readings with no use in between.",
     "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not infeasibility.",
-    "The record keeps an unsalted sha256 of the account label; a guessable label (an email address) can be recovered from it, so the label should be opaque."
+    "The record keeps an unsalted sha256 of the account label; the label is opaque (plan-1) and one containing '@' refuses, but a guessable opaque label can still be recovered from its hash."
   ],
   "offlineProblems": {
     "routes": []
@@ -62,7 +63,7 @@
     "preconditions": [
       "T003 and T006 passed for the current pins and T006 config",
       "the owner's go for T005 naming configSha256, scope (one gate run, no trial) and maximum runs (1)",
-      "the owner's answers to the open T005 questions (account label, cohort state)",
+      "an opaque account label such as plan-1 (never an email) and the separate Harbor D2 cohort typed as {unitsUsed: 0, cohortWeeklyPercent: 0} (owner, 2026-12-02, evidence/owner-decisions-20261202.md)",
       "~/braid-harbor/t005-readings.json typed by the owner: {credentialAccount, cohort, pre, post}, where pre and post are {account, reading} and each reading is the operator-typed usage card (harness_quota format); the post reading is taken after the pre reading, and the command runs within five minutes of the pre reading"
     ],
     "runs": [
