@@ -153,3 +153,16 @@ reopen T001 or need a new pilot).
 
 This addendum authorizes no rollout. The A/A check, T022 and T017 each still need their freeze on a `develop` commit
 and a dated owner-yes line in `evidence/owner-yes.md`.
+
+## Addendum (2026-12-02): confirmation sizing basis and OD-18 review before the T016 freeze
+
+The T016 re-simulation (`evidence/sim-decisions-q02.json` and `evidence/sim-decisions-q0401.json`, seed 20261203:
+paired racing, at most 1 challenger, cap 6,000, ρ 0.611 with interval ends 0.301 and 0.869) was put to the owner as a
+guided question. Sizing the confirmation slice from the pilot discordance point estimate 0.20 gives 115 prompts, but
+test (a) power at Δ of 0.54–0.79, below the OD-4 0.80; sizing from its exact upper bound 0.401 gives 240 prompts
+(1,440 rollouts) and power 0.91–0.998. Size stayed at most 0.024 and false replacement at most 0.012 in both.
+
+| Item | Decision | How decided |
+| --- | --- | --- |
+| Confirmation sizing basis | The pilot discordance upper bound 0.401: 240 confirmation prompts × 3 repetitions × 2 arms = 1,440 rollouts. | Owner, judgement question at T016; recommended |
+| OD-18 (a) review | The owner reviewed the 100 split and 5 reserve prompts outcome-blind and found all fit to freeze (record `evidence/od18-review.md`). | Owner, at T016 |
