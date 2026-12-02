@@ -29,7 +29,7 @@ from tests.test_spec091_items import RECALL_PLAN, SetBuilder
 ROOT = Path(__file__).resolve().parents[1]
 PILOT_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/noise-pilot"
 FACTORIAL_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/dev-factorial"
-SCREENING_SET = ROOT / "specs/091-invocation-gate/prompts/screening"
+SCREENING_SET = ROOT / "specs/091-invocation-gate/prompts/pilots/lever-screening"
 PROTOCOL = ROOT / "specs/091-invocation-gate/evaluation-protocol.md"
 RUN_ID = "gate-b-noise-pilot-1"
 COMMIT = "0" * 40
