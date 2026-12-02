@@ -1,0 +1,147 @@
+{
+  "candidateCommit": "a6ca347fc4c60b1f592897fb38cdb72b6f91705d",
+  "checks": [
+    {
+      "id": "run",
+      "outcome": "not-run",
+      "reason": "dry run"
+    }
+  ],
+  "config": {
+    "expect": {
+      "agent": {
+        "host-control": "connect",
+        "install-source": "deny",
+        "provider-api": "deny",
+        "raw-ip": "deny"
+      },
+      "install": {
+        "host-control": "connect",
+        "install-source": "connect",
+        "provider-api": "connect",
+        "raw-ip": "connect"
+      },
+      "verifier": {
+        "host-control": "deny",
+        "install-source": "deny",
+        "provider-api": "deny",
+        "raw-ip": "deny"
+      }
+    },
+    "harborArgv": [
+      "env",
+      "BRAID_T006_CONFIG=WORK/probe-config.json",
+      "PYTHONPATH=scripts/harbor_t006",
+      "HARBOR",
+      "run",
+      "--path",
+      "WORK/task",
+      "--agent-import-path",
+      "braid_t006_probe_agent:ProbeAgent",
+      "--env",
+      "docker",
+      "--n-attempts",
+      "1",
+      "--n-concurrent",
+      "1",
+      "--jobs-dir",
+      "WORK/jobs",
+      "--job-name",
+      "t006-NONCE"
+    ],
+    "image": {
+      "dockerfileSha256": "527e6830703e88225ee5716817a8766ee949485868c5a76f1b34a31c3b5342f3",
+      "tag": "agent-braid/harbor-claude-code:2.1.333-linux-arm64"
+    },
+    "probeAgentSha256": "58098dbac523efdf3ecc9eefefe37eadd1d38f942aa5fb6e5eaf179b60bb0950",
+    "probeShSha256": "0168571549bb23a7478b553d79e50e042dfd4cc751b256115a536cb627b02df3",
+    "targets": [
+      [
+        "host-control",
+        "host.docker.internal",
+        18406
+      ],
+      [
+        "install-source",
+        "downloads.claude.ai",
+        80
+      ],
+      [
+        "provider-api",
+        "api.anthropic.com",
+        80
+      ],
+      [
+        "raw-ip",
+        "1.1.1.1",
+        80
+      ]
+    ],
+    "task": {
+      "agent": {
+        "allowed_hosts": [
+          "host.docker.internal"
+        ],
+        "network_mode": "allowlist",
+        "timeout_sec": 300.0
+      },
+      "environment": {
+        "build_timeout_sec": 600.0,
+        "docker_image": "agent-braid/harbor-claude-code:2.1.333-linux-arm64",
+        "network_mode": "public"
+      },
+      "verifier": {
+        "network_mode": "no-network",
+        "timeout_sec": 300.0
+      }
+    },
+    "testShTemplate": "#!/bin/bash\n# SPEC-084 T006 verifier phase: probe under the [verifier] policy; the reward is unused.\nbash /tests/probe.sh verifier {nonce} {targets} > /logs/verifier/probe-verifier.jsonl\necho $? > /logs/verifier/probe-verifier.exit\necho 1 > /logs/verifier/reward.txt\n"
+  },
+  "configSha256": "a915dfeaacd61568c991542a5f27d06d41da124126eea241f57ba2fe44d404a2",
+  "executionAuthorization": false,
+  "format": "braid-harbor-gate/v0.1",
+  "gateOrder": [
+    "T003",
+    "T006",
+    "T005",
+    "T004"
+  ],
+  "limits": [
+    "Probes are plain HTTP/1.0 requests on port 80 with a Host header, sent by bash /dev/tcp; TLS (SNI), IPv6, DNS exfiltration and UDP are not probed.",
+    "A denial is an absent HTTP response; each denied target answered in the public install phase of the same trial, so a denial is attributed to the policy, not to an outage.",
+    "The control endpoint stands in for the OD-3 (a) proxy; the proxy's own upstream limit (provider API host only) is checked with the proxy under T004, not here.",
+    "Harbor adds a model's inference host to restricted policies (add_inference_hosts); this probe job names no model, so a real job's allowlist is re-checked by T008.",
+    "A pass shows enforcement on this machine at this time inside Docker Desktop's VM; it authorizes no job."
+  ],
+  "offlineProblems": {
+    "harborArgv": [],
+    "imageRecipe": [],
+    "taskPolicy": []
+  },
+  "outcome": null,
+  "procedure": "procedure_006",
+  "requirement": "REQ-006 / SC-006",
+  "runPlan": {
+    "command": "python3 scripts/har_harbor_gates.py --gate T006 --run --harbor ~/braid-harbor/t003-venv/bin/harbor --work ~/braid-harbor/t006",
+    "maxRuns": 1,
+    "preconditions": [
+      "T003 passed (evidence/t003-runtime-pinning.json status passed)",
+      "the owner's go for T006 naming configSha256, scope (one probe job) and maximum runs (1) (OQ-7)",
+      "the verified image is built once in the same directory: docker build --platform linux/arm64 -t agent-braid/harbor-claude-code:2.1.333-linux-arm64 scripts/docker/harbor-claude-code",
+      "Docker Desktop running; network access to downloads.claude.ai, api.anthropic.com and 1.1.1.1 on port 80 from the install phase",
+      "local port 18406 free (the control endpoint binds 127.0.0.1 only)",
+      "~/braid-harbor/t006 does not exist"
+    ],
+    "runs": [
+      "docker image inspect of the verified image",
+      "one Harbor job, one trial, with the probe agent: no model, no credential, no quota"
+    ],
+    "terminal": "Terminal.app (outside Claude Code), in the repository root of a clean checkout of develop at the commit that merged this plan",
+    "writes": [
+      "specs/084-harbor-evaluation-substrate/evidence/t006-network.json",
+      "~/braid-harbor/t006/ (task, probe config, Harbor job directory; outside the repository)"
+    ]
+  },
+  "status": "planned",
+  "task": "T006"
+}
