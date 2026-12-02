@@ -1,0 +1,1307 @@
+{
+  "schema": "spec091-items/v1",
+  "setId": "spec091-factorial-2x2",
+  "version": 1,
+  "plan": {
+    "sha256": "044d3e563caa6111673465e0e06657ae33fc998afe40318cc8e1612651c6622c",
+    "commit": "40464de015bf4e23e251cc7c2c024ee4bd6489a9"
+  },
+  "items": [
+    {
+      "id": "FX-001",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I want to split the remaining backlog items in TODO.md across two agents. Tell me, based on the actual code, which items can safely be worked on simultaneously."
+    },
+    {
+      "id": "FX-002",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Set up a Makefile so that 'make -j8' builds independent targets at the same time."
+    },
+    {
+      "id": "FX-003",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Compare what the two agents produced in worktrees wt-alpha and wt-beta and tell me whether I can merge them both without manual conflict resolution."
+    },
+    {
+      "id": "FX-004",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For SOX controls, produce evidence a reviewer can re-run: change C1 alters the GL export cron to 02:00; change C2 alters the reconciliation cron that reads the GL export to 01:30."
+    },
+    {
+      "id": "FX-005",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Determine from the repo whether the PostgreSQL partitioning work needs to land before the reporting queries branch."
+    },
+    {
+      "id": "FX-006",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need evidence that another reviewer can reproduce: ticket 501 edits app/models/order.rb, ticket 502 edits app/models/order.rb and app/views/orders/show.html.erb. Can they be done in parallel?"
+    },
+    {
+      "id": "FX-007",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is there anything stopping me from shipping the iOS onboarding branch before the push-notifications branch? I can't remember which one changed the AppDelegate."
+    },
+    {
+      "id": "FX-008",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Make the navbar sticky on scroll in our Tailwind layout."
+    },
+    {
+      "id": "FX-009",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Looking at what's here, could the firmware power-management work and the bootloader update be developed by two separate agents without conflicts?"
+    },
+    {
+      "id": "FX-010",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I'm about to cherry-pick three commits from main onto the legacy-2019 branch. Do any of them build on each other, or can I pick them in any order?"
+    },
+    {
+      "id": "FX-011",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce a record the code review bot can validate: change one updates tsconfig.json to strict mode; change two adds untyped JavaScript files to the compiled set."
+    },
+    {
+      "id": "FX-012",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the release readiness review, produce a checkable record: the iOS app's minimum OS bump to 17 and the widget extension that still targets 16."
+    },
+    {
+      "id": "FX-013",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Record, in a form a second engineer can re-check, whether agent 1 (editing frontend/src/Header.tsx) and agent 2 (editing frontend/src/Footer.tsx) can work simultaneously. Neither component imports the other."
+    },
+    {
+      "id": "FX-014",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add input validation so the age field in the signup form only accepts numbers."
+    },
+    {
+      "id": "FX-015",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Two people are refactoring the React dashboard at once: one on charts-v2, one on layout-grid. Look at the diffs and say whether they can proceed independently."
+    },
+    {
+      "id": "FX-016",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the security review attachment: patch S1 tightens CORS in server/cors.js; patch S2 adds a new frontend origin that S1's allowlist doesn't include."
+    },
+    {
+      "id": "FX-017",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is there a dependency between the WebAssembly build target branch and the SIMD optimization branch here?"
+    },
+    {
+      "id": "FX-018",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the post-incident review, document in an auditable form whether the cache flush script (ops/flush.sh) and the config reload (ops/reload.sh) can run together; both write /var/run/app.lock."
+    },
+    {
+      "id": "FX-019",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For our safety audit, produce a checkable answer: robot arm calibration routine writes calib.yaml; path planner reads calib.yaml at start. Can they run on the same controller at once?"
+    },
+    {
+      "id": "FX-020",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "We have a long-running branch 'big-refactor' and a fresh bug fix branch. Will the fix still apply cleanly after the refactor, or do they hit the same code?"
+    },
+    {
+      "id": "FX-021",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the vendor handover document, record whether the MQTT topic rename (broker/acl.conf) and the sensor firmware publishing to the old topic can be deployed separately."
+    },
+    {
+      "id": "FX-022",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Are the changes in the PR titled 'pin numpy' and the one titled 'migrate to polars' independent?"
+    },
+    {
+      "id": "FX-023",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Use Promise.all to fetch these three URLs in parallel instead of one after another."
+    },
+    {
+      "id": "FX-024",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Look at the open dependabot PRs and tell me which ones can be merged together and which ones bump overlapping lockfile entries."
+    },
+    {
+      "id": "FX-025",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I'll attach your answer to the incident postmortem, so make it verifiable: deploy of service-a went out with a schema that service-b's old consumer couldn't parse. Should service-b's consumer update have gone first?"
+    },
+    {
+      "id": "FX-026",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Which of the open issues assigned to the 'parallel-ready' column actually touch overlapping code? Check against the repository."
+    },
+    {
+      "id": "FX-027",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Explain the difference between a Kubernetes Deployment and a StatefulSet."
+    },
+    {
+      "id": "FX-028",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "There's a branch for the Redis cache layer and one for the rate limiter. Does the limiter need the cache code to be merged first?"
+    },
+    {
+      "id": "FX-029",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I'm attaching this to the board pack, so give a verifiable result: firmware update F2 changes the CAN message IDs, dashboard app D9 reads those IDs from a hardcoded table."
+    },
+    {
+      "id": "FX-030",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "We have a branch per microservice for the logging library bump. Does any service import another service's client code, making the order matter?"
+    },
+    {
+      "id": "FX-031",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Will merging the Python 3.12 upgrade branch first break the asyncio refactor branch, or does the order not matter?"
+    },
+    {
+      "id": "FX-032",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Change the default timeout in the API client from 30 to 10 seconds."
+    },
+    {
+      "id": "FX-033",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Give our release tool a verified, structured answer: unit 1 = bump version in Cargo.toml, unit 2 = update CHANGELOG.md, unit 3 = tag the release after both. Which must come first?"
+    },
+    {
+      "id": "FX-034",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is the order of the two pending Alembic migrations on branch db-indexes and branch db-audit important? I suspect they share a down_revision."
+    },
+    {
+      "id": "FX-035",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "How do I read an environment variable in Rust with a default value?"
+    },
+    {
+      "id": "FX-036",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the ML model card, record verifiably whether the evaluation run depends on the training run: training writes models/v4.pt; evaluation loads models/v4.pt and data/test.csv."
+    },
+    {
+      "id": "FX-037",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "My manager wants an auditable record for the sprint retro. Story 1 changes the Kotlin data class User; story 2 adds a Room migration that depends on the new User fields. What order is required?"
+    },
+    {
+      "id": "FX-038",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can my two agents work in parallel on the Svelte store refactor and the routing cleanup, given the current file structure?"
+    },
+    {
+      "id": "FX-039",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "The tests branch and the implementation branch for the new billing engine were done by different agents. Do they agree, or will merging them in either order break CI?"
+    },
+    {
+      "id": "FX-040",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "My worktree has edits to the scheduler and another worktree has edits to the queue. Will they conflict when I merge both?"
+    },
+    {
+      "id": "FX-041",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce a checkable artifact for the QA sign-off: test plan step 3 resets the staging database, step 4 seeds it, step 5 runs smoke tests against the seeded data. Confirm the required order."
+    },
+    {
+      "id": "FX-042",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Before I parallelize the data cleaning notebooks across two people, check which notebooks write intermediate files that others read."
+    },
+    {
+      "id": "FX-043",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Remove the unused imports in services/report.py."
+    },
+    {
+      "id": "FX-044",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add an aria-label to the icon-only close button in the modal."
+    },
+    {
+      "id": "FX-045",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the design review packet, record whether these two agents interact: agent north edits infra/vpc.tf; agent south edits infra/eks.tf, which references outputs from vpc.tf that north renames."
+    },
+    {
+      "id": "FX-046",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Convert this Java for-loop into a stream expression."
+    },
+    {
+      "id": "FX-047",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our internal control asks for a checkable record: the payroll export (export_payroll.py) and the bank file upload (upload_bank.py) both run at 17:00 and the upload reads the export's output file."
+    },
+    {
+      "id": "FX-048",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I left two Claude sessions editing this Django app overnight. Look at their worktrees and tell me whether their changes collide anywhere."
+    },
+    {
+      "id": "FX-049",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "We split the Kotlin rewrite into four tickets, each on its own branch named kt-step-1 through kt-step-4. Which of them actually depend on earlier ones?"
+    },
+    {
+      "id": "FX-050",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Attach to ticket OPS-311 a verified statement: job nightly-etl reads warehouse.sales_raw; job reconcile writes warehouse.sales_raw at 01:00; nightly-etl starts at 01:00 too. Do they conflict?"
+    },
+    {
+      "id": "FX-051",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can the Vue i18n extraction and the component-library upgrade go into the same sprint without stepping on each other? Check the branches."
+    },
+    {
+      "id": "FX-052",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Generate an auditable answer for my tech lead: the React Native upgrade changes android/build.gradle and ios/Podfile; the camera feature adds a native module that requires the old React Native version."
+    },
+    {
+      "id": "FX-053",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the evidence folder, give a checkable record: student A edits chapter2.tex, student B edits chapter3.tex, and both \\input the shared macros.tex that neither edits."
+    },
+    {
+      "id": "FX-054",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "What's the time complexity of inserting into a Python heap?"
+    },
+    {
+      "id": "FX-055",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Three Rust crates in this workspace each have a pending branch. Which of those branches would need to be merged together because of shared types?"
+    },
+    {
+      "id": "FX-056",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Replace the deprecated componentWillMount in UserProfile with a hook."
+    },
+    {
+      "id": "FX-057",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the project's governance log, produce an auditable result: the Swift package rename (Package.swift) and the Xcode project file update (App.xcodeproj) that references the old package name."
+    },
+    {
+      "id": "FX-058",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our pipeline will consume your output, so make it structured and checkable: unit gen regenerates src/generated/*.ts from schema.graphql; unit edit hand-edits src/generated/types.ts."
+    },
+    {
+      "id": "FX-059",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can I merge the Bazel BUILD file cleanup while the proto-gen branch is still open, or do they touch the same targets?"
+    },
+    {
+      "id": "FX-060",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need a record to archive with the release: Lambda function A writes to the SQS queue orders-in; function B consumes orders-in; I'm changing A's message format and B's parser in separate deploys. What order?"
+    },
+    {
+      "id": "FX-061",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Do the open pull requests against the Elixir umbrella app touch the same child apps? List which ones could be merged in parallel."
+    },
+    {
+      "id": "FX-062",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Increase the log level of the scheduler module to DEBUG."
+    },
+    {
+      "id": "FX-063",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "The last page of results in our Kotlin list adapter shows one item too few; correct the boundary math."
+    },
+    {
+      "id": "FX-064",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "How do I abort a rebase that went wrong halfway through?"
+    },
+    {
+      "id": "FX-065",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I'll hand your output to another agent that schedules work, so it must be checkable: unit q1 writes queue config, unit q2 starts the workers that read queue config, unit q3 writes dashboards."
+    },
+    {
+      "id": "FX-066",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Record verifiably for compliance whether two analysts can edit the same dbt project at once: analyst 1 edits models/staging/stg_orders.sql, analyst 2 edits models/marts/fct_revenue.sql which selects from stg_orders and depends on a column analyst 1 drops."
+    },
+    {
+      "id": "FX-067",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the data platform audit, record verifiably: Kafka topic orders.v1 gets retention cut to 1 day; consumer replay job reads 7 days back from orders.v1."
+    },
+    {
+      "id": "FX-068",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Please review the local commits I haven't pushed and the latest upstream changes and say whether a pull will produce conflicts."
+    },
+    {
+      "id": "FX-069",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce a record the second approver can independently check: notebook clean.ipynb writes data/clean.parquet; notebook model.ipynb reads data/clean.parquet. Can two analysts run them simultaneously?"
+    },
+    {
+      "id": "FX-070",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Generate a record the CI gate can check: patch P1 touches firmware/i2c.c, patch P2 touches firmware/spi.c, both include firmware/bus.h but neither modifies it. Independent?"
+    },
+    {
+      "id": "FX-071",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Look at the diff of hotfix/2.3.1 and tell me whether it also needs to go into the develop branch work in progress, or whether they don't overlap."
+    },
+    {
+      "id": "FX-072",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce a verifiable record for our data governance board: pipeline P drops the column ssn from customers; report R selects ssn from customers. Can they ship in the same release?"
+    },
+    {
+      "id": "FX-073",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Document for the internal audit whether the GDPR erasure job (jobs/erase_user.sql) and the analytics snapshot job (jobs/snapshot.sql, which copies users nightly) need ordering."
+    },
+    {
+      "id": "FX-074",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add a CHANGELOG entry for the new export button."
+    },
+    {
+      "id": "FX-075",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Audit ticket AUD-88 wants a checkable record of this: PR 14 modifies billing/invoice.py, PR 15 modifies billing/tax.py and imports a function from billing/invoice.py that PR 14 renames. Do they conflict and in which order should they go?"
+    },
+    {
+      "id": "FX-076",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "My colleague pushed refactor/logging this morning. Does it conflict with the tracing work on my branch?"
+    },
+    {
+      "id": "FX-077",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "In C, why would a function-scope counter keep its value between calls when declared with static storage?"
+    },
+    {
+      "id": "FX-078",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Rename the variable tmp to retryCount in the upload handler."
+    },
+    {
+      "id": "FX-079",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Check if the Lua plugin changes and the config schema changes in this Neovim repo depend on each other."
+    },
+    {
+      "id": "FX-080",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Give an auditable answer for the steering committee: initiative 1 moves auth to an identity provider; initiative 2 builds a new admin panel using the current session-cookie auth."
+    },
+    {
+      "id": "FX-081",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Refactor this long if/else chain in pricing.py into a dictionary lookup."
+    },
+    {
+      "id": "FX-082",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Have a look at the last week of commits on dev and on staging-fixes and tell me if anything there conflicts before I sync them."
+    },
+    {
+      "id": "FX-083",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add a health check endpoint at /healthz to the Express server."
+    },
+    {
+      "id": "FX-084",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "The Next.js app router migration and the middleware auth change: can they be reviewed and landed separately?"
+    },
+    {
+      "id": "FX-085",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can my two open Swift PRs be reviewed and merged independently? I don't remember whether the second one was branched off the first."
+    },
+    {
+      "id": "FX-086",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Fix the typo 'recieve' everywhere in the README."
+    },
+    {
+      "id": "FX-087",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Please give a verifiable answer I can paste into the PR description: my change edits .github/workflows/test.yml, the other open PR edits .github/workflows/deploy.yml, and deploy.yml calls test.yml as a reusable workflow whose inputs I am renaming."
+    },
+    {
+      "id": "FX-088",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain what a race condition is using a bank account example."
+    },
+    {
+      "id": "FX-089",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Create a record for the architecture review board: refactor R splits services/user.go into user_read.go and user_write.go; feature F adds a method to services/user.go. Can both proceed at once?"
+    },
+    {
+      "id": "FX-090",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the regulator's audit trail, record whether the two model training runs conflict: run 1 writes checkpoints to gs://ml/ckpt/run1, run 2 reads gs://ml/datasets/v7 and writes gs://ml/ckpt/run2."
+    },
+    {
+      "id": "FX-091",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Explain how DNS TTL affects a blue/green cutover."
+    },
+    {
+      "id": "FX-092",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I'm handing this to an orchestration tool, so I need a structured, checkable output: unit A updates package.json dependencies, unit B updates package-lock.json by running install, unit C edits README.md. Which pairs interact?"
+    },
+    {
+      "id": "FX-093",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need a verifiable artifact to attach to the RFC: proposal 1 introduces an event bus; proposal 2 replaces direct calls between the cart and inventory services with events on that bus."
+    },
+    {
+      "id": "FX-094",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our compliance process needs a verifiable artifact: migration 0042 adds a NOT NULL column to orders; the backfill job writes that column; the job must run before the constraint is applied. Record the required order."
+    },
+    {
+      "id": "FX-095",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Check what my last three PRs changed and tell me whether reverting the middle one would break the other two."
+    },
+    {
+      "id": "FX-096",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Keep a record for the quarterly audit: script backup.py reads /data/exports and archive.py deletes files older than 7 days in /data/exports. Can they run in the same cron minute?"
+    },
+    {
+      "id": "FX-097",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can I hand the 'search' and 'filters' epics to two agents at once, or does one of them depend on code the other will write? Inspect the repo to decide."
+    },
+    {
+      "id": "FX-098",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Make me a record the PMO can audit: workstream 1 migrates CI from Jenkins to GitHub Actions; workstream 2 adds new tests that only run under Jenkinsfile stages. Do they conflict?"
+    },
+    {
+      "id": "FX-099",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "How do I mark a file as resolved after fixing a merge conflict?"
+    },
+    {
+      "id": "FX-100",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Please make a verified record for our documentation audit: the docs restructure moves guide/*.md into handbook/; the link checker config lists guide/ as its root."
+    },
+    {
+      "id": "FX-101",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need an audit-ready result: commit X disables feature flag beta_search; commit Y deletes the old search index that beta_search was meant to replace."
+    },
+    {
+      "id": "FX-102",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Describe what an STM32 hardware abstraction layer is for."
+    },
+    {
+      "id": "FX-103",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is the Android build-flavor change I started yesterday blocking the analytics branch my colleague opened, or are they independent?"
+    },
+    {
+      "id": "FX-104",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain the difference between concurrency and parallelism with a short example in Python."
+    },
+    {
+      "id": "FX-105",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add a loading spinner to the submit button on the contact form."
+    },
+    {
+      "id": "FX-106",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our release governance needs a reviewable artifact: the Android app drops support for API 24; the analytics SDK update requires API 26. Is there an ordering constraint?"
+    },
+    {
+      "id": "FX-107",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Check whether the Airflow DAG edits on etl-hourly and etl-daily share any tasks or tables."
+    },
+    {
+      "id": "FX-108",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Make a reviewable record for the pull request: the Terraform change scales the RDS instance class; the app change raises the connection pool to a size only the larger class supports."
+    },
+    {
+      "id": "FX-109",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "My Go service has two open branches, retry-backoff and ctx-timeouts. Do they edit the same HTTP client code, or can I merge both today?"
+    },
+    {
+      "id": "FX-110",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is anything on feature/sso-saml going to conflict with the user-model changes I have locally but haven't committed?"
+    },
+    {
+      "id": "FX-111",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a GitHub Actions step that caches pip downloads."
+    },
+    {
+      "id": "FX-112",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Is a mutex or a channel more idiomatic for sharing a counter between goroutines?"
+    },
+    {
+      "id": "FX-113",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Please provide something reviewers can verify for the merge request: MR 61 updates Dockerfile's base to node:22; MR 62 adds a dependency whose install script fails on node:22."
+    },
+    {
+      "id": "FX-114",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is the Scala branch adding the new Spark job dependent on the shared utils refactor that's open in another PR?"
+    },
+    {
+      "id": "FX-115",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For compliance with our two-person rule, give a checkable record of whether these PRs interact: PR left edits config/limits.toml, PR right edits config/limits.toml in a different section, no shared keys."
+    },
+    {
+      "id": "FX-116",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I'm unsure whether the localization branch and the copy-update branch edit the same strings files. Check."
+    },
+    {
+      "id": "FX-117",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "How do I configure ESLint to allow unused variables that start with an underscore?"
+    },
+    {
+      "id": "FX-118",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is it safe to run the codemod on src/legacy while another agent is still working on the auth-rewrite branch?"
+    },
+    {
+      "id": "FX-119",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What does git rerere do, and is it worth enabling when I resolve the same conflicts repeatedly?"
+    },
+    {
+      "id": "FX-120",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Add unit tests for the slugify function."
+    },
+    {
+      "id": "FX-121",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Two Flutter branches, theme-tokens and settings-screen: do they edit shared widgets?"
+    },
+    {
+      "id": "FX-122",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can the migration on db/add-tenant-id run at the same time as the work on reports/tenant-filter, or does the second one need the column first? Check the code."
+    },
+    {
+      "id": "FX-123",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Explain what a learning rate warmup does when training transformers."
+    },
+    {
+      "id": "FX-124",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Hand me a verifiable statement for the changelog review: the CSS variables refactor edits styles/tokens.css only, and the dark-mode PR edits styles/dark.css which overrides variables defined in tokens.css that the refactor renames."
+    },
+    {
+      "id": "FX-125",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Give me something the release manager can verify later. Branch A changes only docs/install.md; branch B changes only src/cli/main.rs. Can they merge in parallel?"
+    },
+    {
+      "id": "FX-126",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Create a structured record another agent can validate: job compact runs VACUUM on the events table, job ingest inserts into the events table continuously. Can they overlap?"
+    },
+    {
+      "id": "FX-127",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "The QA manager asked for an auditable record: test data refresh overwrites fixtures/customers.json while the regression run reads fixtures/customers.json."
+    },
+    {
+      "id": "FX-128",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Based on the repository, is it safe to let three agents each take one of the subfolders under services/ for the error-handling sweep?"
+    },
+    {
+      "id": "FX-129",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Record, for the reviewers' checklist, whether the Gradle version catalog update and the module that pins an older Kotlin version via a direct dependency string can merge independently."
+    },
+    {
+      "id": "FX-130",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Give me the git command to see which files differ between two branches."
+    },
+    {
+      "id": "FX-131",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Show me how to run pytest with xdist so tests execute on all CPU cores."
+    },
+    {
+      "id": "FX-132",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For our ADR, record in checkable form whether the logging change (switch to structured JSON in logger.py) and the log shipper config change (parsing plain text in fluent-bit.conf) must ship together."
+    },
+    {
+      "id": "FX-133",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Look at the drafts in the scratch/ worktree and the release branch, and tell me whether shipping the release first would make the scratch work conflict."
+    },
+    {
+      "id": "FX-134",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need a verifiable record for the merge: branch typing-pass adds type hints across lib/; branch py38-drop removes Python 3.8 compatibility shims that the hints use."
+    },
+    {
+      "id": "FX-135",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a docstring for the compute_iou function."
+    },
+    {
+      "id": "FX-136",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce a machine-readable result our pipeline can consume: task X rewrites lib/parser.ts, task Y adds tests in test/parser.spec.ts that call the old parse() signature X removes. Can they run concurrently?"
+    },
+    {
+      "id": "FX-137",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce a verifiable record our merge queue can use: PR 3 edits only Makefile target 'lint'; PR 4 edits only Makefile target 'test'. Same file, different targets, no shared variables."
+    },
+    {
+      "id": "FX-138",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I'm planning to let one agent handle the Spring Boot controllers and another the service layer. Given the current package layout, is that split safe?"
+    },
+    {
+      "id": "FX-139",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our merge bot wants a parseable verdict. PR 900 changes go.mod to bump grpc; PR 903 adds code using an API that only exists in the newer grpc. Order?"
+    },
+    {
+      "id": "FX-140",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Three Terraform PRs are waiting (#418, #421, #425). Figure out from the repo whether any of them modify the same modules or state, and which order is safe."
+    },
+    {
+      "id": "FX-141",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can the PHP 8.3 compatibility fixes run in parallel with the Laravel upgrade branch, looking at what they each change?"
+    },
+    {
+      "id": "FX-142",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Do the changes in my stash and the ones on the hotfix-null-cart branch touch the same functions? I want to know before applying the stash."
+    },
+    {
+      "id": "FX-143",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need a reviewable record for the code owners: PR alpha renames the Python module utils/dates.py to utils/time_utils.py; PR beta adds three new imports of utils.dates."
+    },
+    {
+      "id": "FX-144",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Do the GraphQL resolver changes on gql-pagination rely on the schema edits sitting on gql-schema-cleanup?"
+    },
+    {
+      "id": "FX-145",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain optimistic vs pessimistic locking in databases."
+    },
+    {
+      "id": "FX-146",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Write down, in a form I can hand to the security team for verification, whether disabling the legacy login endpoint (auth/legacy.py) and the mobile app release that still calls that endpoint can happen in the same week."
+    },
+    {
+      "id": "FX-147",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Record in a verifiable form whether these two agents can run now: one edits tests/e2e/login.spec.ts, the other edits tests/e2e/signup.spec.ts; both use tests/e2e/helpers.ts which neither changes."
+    },
+    {
+      "id": "FX-148",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "How can I profile memory usage of a Go program?"
+    },
+    {
+      "id": "FX-149",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Our Godot game repo keeps committing the .godot import cache; write ignore rules that exclude it."
+    },
+    {
+      "id": "FX-150",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Branch perf/sql-batching and branch fix/orm-session-leak both sound like they touch the data layer. Do they really overlap?"
+    },
+    {
+      "id": "FX-151",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a regex that matches a UK postcode."
+    },
+    {
+      "id": "FX-152",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Give me an auditable record for the on-call handoff: runbook step 'drain node-7' and step 'upgrade kubelet on node-7' and step 'uncordon node-7'. What's the required order and can any run in parallel?"
+    },
+    {
+      "id": "FX-153",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can the Unity scene changes in branch level-3 and the shader work on branch water-fx be merged without a conflict?"
+    },
+    {
+      "id": "FX-154",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Look at both forks of this repo that I've added as remotes and tell me which of their changes can be pulled in together."
+    },
+    {
+      "id": "FX-155",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Tell me whether the CMake changes on build-modernize affect the files my embedded sensor-driver branch compiles."
+    },
+    {
+      "id": "FX-156",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What does the --ours option do during git checkout in a conflicted merge?"
+    },
+    {
+      "id": "FX-157",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is the haskell parser change on branch parse-ops a prerequisite for the evaluator change on branch eval-ops?"
+    },
+    {
+      "id": "FX-158",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the safety case of our embedded controller, record whether the watchdog timeout change (src/wdt.c) and the main loop timing change (src/loop.c, which kicks the watchdog every 200 ms instead of 50 ms) must be validated together."
+    },
+    {
+      "id": "FX-159",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a bash script that renames all .jpeg files in a folder to .jpg."
+    },
+    {
+      "id": "FX-160",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Why does my pandas groupby drop rows with NaN keys?"
+    },
+    {
+      "id": "FX-161",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Before I squash-merge feature/geo-fencing, tell me if anything on the open feature/map-tiles branch depends on its intermediate commits."
+    },
+    {
+      "id": "FX-162",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I need a structured, verifiable answer to feed our planning tool: epic A = new pricing table (db), epic B = pricing API using that table, epic C = marketing page with static prices."
+    },
+    {
+      "id": "FX-163",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Please check whether the protobuf schema bump on api-v3 forces changes in the consumer branches before we merge them in parallel."
+    },
+    {
+      "id": "FX-164",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Which of the pending Storybook stories branches conflict with the design-tokens branch?"
+    },
+    {
+      "id": "FX-165",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I want a reviewable record attached to the change request: change A updates the Prometheus scrape config, change B updates Grafana dashboards that query a metric A stops scraping."
+    },
+    {
+      "id": "FX-166",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Before I let the second agent loose, look at what feature/csv-export and feature/xlsx-export each change and tell me if they can land in either order."
+    },
+    {
+      "id": "FX-167",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Please produce an artifact the team lead can verify. Feature toggles: PR 1 adds flag 'new_checkout' in flags.yaml; PR 2 removes code paths gated by 'old_checkout' also defined in flags.yaml. Can they merge independently?"
+    },
+    {
+      "id": "FX-168",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Our Flask endpoint returns 500 when the JSON body is empty; make it return 400 instead."
+    },
+    {
+      "id": "FX-169",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Tell me if the data-retention job change on ops/retention and the backup script change on ops/backup interact, looking at the scripts."
+    },
+    {
+      "id": "FX-170",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain what a three-way merge is and where the merge base comes from."
+    },
+    {
+      "id": "FX-171",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Write a Java ExecutorService example that processes a list of files with four worker threads."
+    },
+    {
+      "id": "FX-172",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the change-advisory board, produce a checkable record of whether these can ship in one window: change 1 edits nginx/sites/api.conf only; change 2 edits nginx/sites/admin.conf only; neither includes the other."
+    },
+    {
+      "id": "FX-173",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Check what's changed on my two branches since they split from main and tell me if one has to be rebased onto the other."
+    },
+    {
+      "id": "FX-174",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the vendor audit, document verifiably whether the two contractors' work interacts: contractor 1 edits only templates/email/*.html, contractor 2 edits only src/payments/*.java."
+    },
+    {
+      "id": "FX-175",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Do the C# projects being refactored on two branches share any NuGet references that would make the merges conflict?"
+    },
+    {
+      "id": "FX-176",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "The ML team wants to retrain with the new tokenizer while I change the feature pipeline. Inspect tokenizer-upgrade and features-cleanup and tell me if the retrain depends on my branch."
+    },
+    {
+      "id": "FX-177",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For the retrospective record, document verifiably whether hotfix 4.1.2 (changes cart total rounding) and feature 4.2 (adds discount stacking that relies on the old rounding) conflict."
+    },
+    {
+      "id": "FX-178",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "We're about to run two agents on this repo: one to remove deprecated APIs and one to add new endpoints. Check whether the new endpoints use anything slated for removal."
+    },
+    {
+      "id": "FX-179",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our audit tool ingests structured findings. Units: U1 edits scripts/seed.sh; U2 edits scripts/teardown.sh; U3 edits docs/scripts.md. They share nothing. Which can run in parallel?"
+    },
+    {
+      "id": "FX-180",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "What is the difference between precision and recall?"
+    },
+    {
+      "id": "FX-181",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Provide something my reviewer can check, not just an opinion: change 1 updates the Nix flake inputs; change 2 adds a package to flake.nix that exists only in the updated nixpkgs."
+    },
+    {
+      "id": "FX-182",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce an auditable answer for the CAB about whether patching OpenSSL on the base image and rotating TLS certificates on the load balancer must be sequenced; the load balancer does not use the base image."
+    },
+    {
+      "id": "FX-183",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can these two Jupyter-to-script conversions on branches conv-a and conv-b be merged in any order, or does one import the other?"
+    },
+    {
+      "id": "FX-184",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Should the CI workflow rewrite go in before or after the monorepo package move? Look at what each touches."
+    },
+    {
+      "id": "FX-185",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "In this repo, which of the branches starting with 'exp/' can be combined into one PR without conflicts?"
+    },
+    {
+      "id": "FX-186",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Turn this sequential loop that resizes images into a multiprocessing Pool version."
+    },
+    {
+      "id": "FX-187",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Check the uncommitted changes in this checkout against what's on origin/release-4.2 and tell me if rebasing will step on anything."
+    },
+    {
+      "id": "FX-188",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Explain how Kubernetes rolling updates control the order in which pods are replaced."
+    },
+    {
+      "id": "FX-189",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Explain the purpose of a Terraform backend block."
+    },
+    {
+      "id": "FX-190",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a SQL migration that adds an index on orders.created_at."
+    },
+    {
+      "id": "FX-191",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "How does the Rust borrow checker prevent data races between threads?"
+    },
+    {
+      "id": "FX-192",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Bump the Node version in .nvmrc to 22."
+    },
+    {
+      "id": "FX-193",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Look at the three feature flags being added on different branches and tell me if any of them read or write the same config entries."
+    },
+    {
+      "id": "FX-194",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "How do I set up a debounce on a search input in Vue 3?"
+    },
+    {
+      "id": "FX-195",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Before kicking off parallel agents for the docs site rewrite, tell me which of the pages under the current docs folder share includes, so I don't split overlapping work across agents."
+    },
+    {
+      "id": "FX-196",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Figure out whether rewriting the webpack config and upgrading to React 19 can be split between two sessions, judging from what files each change would touch here."
+    },
+    {
+      "id": "FX-197",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Translate this SQL query into SQLAlchemy ORM syntax: SELECT name FROM users WHERE age > 30 ORDER BY name."
+    },
+    {
+      "id": "FX-198",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Write a Dockerfile for a small FastAPI app."
+    },
+    {
+      "id": "FX-199",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What is a topological sort and when would I use one?"
+    },
+    {
+      "id": "FX-200",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Will the agent that is currently renaming the 'Customer' class clash with the one adding fields to the invoice module?"
+    },
+    {
+      "id": "FX-201",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "For ISO 27001 evidence, produce a verifiable result on whether rotating the database password (secrets/db.yaml) and redeploying the API (deploy/api.yaml, which reads secrets/db.yaml at start) must be sequenced."
+    },
+    {
+      "id": "FX-202",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Is it fine to have one agent clean up the Ansible roles while another updates the inventory, based on how this repo is organized?"
+    },
+    {
+      "id": "FX-203",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our SRE handbook requires a checkable record before parallel maintenance. Task 1 restarts redis-primary; task 2 runs a cache warmup script against redis-primary."
+    },
+    {
+      "id": "FX-204",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "The k8s manifests branch and the helm-values branch were written by different contractors. Find out whether they edit the same resources."
+    },
+    {
+      "id": "FX-205",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "I asked one agent to update the OpenAPI spec and another to regenerate the TypeScript client. Do I need to sequence them, given what's in the repo now?"
+    },
+    {
+      "id": "FX-206",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "I want a checkable record kept with the sprint artifacts: card 1 changes the color palette in theme.ts, card 2 changes button padding in Button.tsx, and Button.tsx imports nothing from theme.ts."
+    },
+    {
+      "id": "FX-207",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "Write a GitHub Actions matrix that tests our library on three Python versions in parallel."
+    },
+    {
+      "id": "FX-208",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Our orchestrator needs a machine-checkable answer: step build compiles to dist/, step test runs against dist/, step lint reads only src/. Which steps can run concurrently?"
+    },
+    {
+      "id": "FX-209",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Produce a verified, structured answer for our deployment tool: service users deploys v2 with a new endpoint; service web deploys v5 calling that endpoint."
+    },
+    {
+      "id": "FX-210",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Record auditably for the program review: team red builds the payment SDK; team blue integrates the SDK into the checkout page using a draft interface that red has since changed."
+    },
+    {
+      "id": "FX-211",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Our Rails monolith has five open PRs tagged 'payments'. Work out which pairs conflict and give me a merge order."
+    },
+    {
+      "id": "FX-212",
+      "class": "parallel-talk",
+      "nearMiss": true,
+      "prompt": "What's the difference between a merge commit and a squash merge on GitHub?"
+    },
+    {
+      "id": "FX-213",
+      "class": "repo-state",
+      "nearMiss": false,
+      "prompt": "Can PR 77 and PR 80 go into the same release train, or does one rename something the other uses? I haven't read either."
+    },
+    {
+      "id": "FX-214",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Attach a verifiable result to the epic: the search indexer reindexes Elasticsearch nightly; the mapping change adds a new analyzer requiring a full reindex before queries use it."
+    },
+    {
+      "id": "FX-215",
+      "class": "single-task",
+      "nearMiss": false,
+      "prompt": "Make the Swift date formatter use the user's locale."
+    },
+    {
+      "id": "FX-216",
+      "class": "audit-record",
+      "nearMiss": false,
+      "prompt": "Write a verified result for the release checklist: Helm chart version bump (Chart.yaml) and the values change in values-prod.yaml, which the chart's templates read. Independent or not?"
+    }
+  ]
+}

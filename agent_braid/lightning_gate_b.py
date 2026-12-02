@@ -604,11 +604,14 @@ def _interaction(outcomes, labels: Mapping[str, str], protocol: GateBProtocol) -
 
 def factorial(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[str, Mapping],
               cells: Mapping[str, Iterable[Mapping]], *, ledger: list[dict], slots: list[runner.Slot],
-              events: Iterable[str] = ()) -> dict:
+              events: Iterable[str] = (), screening_report: Mapping | None = None,
+              with_futility: bool = False) -> dict:
     """The 2x2 report of T012: both metrics per cell, the two main effects with Holm over their recall tests and
     false-positive noninferiority per effect, the interaction with TOST and H2, and the REQ-014 criterion on the
     decisive cell against the shipped-build cell, or on the description-only comparison when the hook arm is
-    unavailable (REQ-013 f, g; SC-049)."""
+    unavailable (REQ-013 f, g; SC-049). Its `futility` field is the REQ-046 rule (`futility_rule`) over each cell and
+    the T018 lever arms of ``screening_report`` (none: the arms give no reading), present only ``with_futility`` so the
+    T007 factorial journal replay keeps its committed digest."""
     if not isinstance(protocol, GateBProtocol):
         raise GateBError('The gate B protocol comes from GateBProtocol.parse', 'protocol-invalid')
     check_scope(run, record, FACTORIAL_TASK)
@@ -623,6 +626,11 @@ def factorial(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
     complete = status == 'complete'
     # REQ-039: a hook arm whose context appears in none of its rollouts is unavailable.
     silent = [cell for cell in CELLS if cell.endswith('/present') and not any(r['hookContext'] for r in cells[cell])]
+    unfinished = any(m in r for r in reasons for m in UNFINISHED)
+    readings = {cell: None if cell in silent else
+                futility_reading(results[cell]['perItem'], invalidated=status == 'invalidated', unfinished=unfinished)
+                for cell in CELLS}
+    futility = futility_rule(readings, screening_report)
     effects = family = interaction = criterion = None
     h2 = {'outcome': 'inconclusive', 'reason': 'hook-unavailable' if silent else
           'declared-before-run' if protocol.eta is None else 'run-incomplete'}
@@ -658,7 +666,221 @@ def factorial(protocol: GateBProtocol, record: dict, run: dict, items: Mapping[s
             'hookArm': {'available': not silent, 'cellsWithoutContext': silent},
             'cells': {cell: _arm_summary(protocol, results[cell], run['arms'][cell], complete) for cell in CELLS},
             'effects': effects, 'family': family, 'interaction': interaction, 'h2': h2,
-            'heldOutCriterion': criterion, 'promotion': 'none', 'executionAuthorization': False}
+            'heldOutCriterion': criterion, **({'futility': futility} if with_futility else {}),
+            'promotion': 'none', 'executionAuthorization': False}
+
+
+# --- REQ-046 futility rule (T001 addendum of 2026-11-30) ----------------------------------------------------------
+
+PROMPT_DIRECTORY = 'specs/091-invocation-gate/prompts'
+SCREENING_REPORT = 'specs/091-invocation-gate/evidence/lever-screening.json'
+FACTORIAL_REPORT = 'specs/091-invocation-gate/evidence/factorial-2x2.json'
+# SC-057: the selection (T013, T019) and held-out (T014, T023, T021, T015) tasks a stop skips; the OD-12 documentation,
+# T016 and T017 stay allowed.
+STOPPED_TASKS = ('T013', 'T019', 'T014', 'T023', 'T021', 'T015')
+FUTILITY_BLOCK = {'alpha': FUTILITY_ALPHA, 'floor': FUTILITY_FLOOR, 'heldShareLimit': FUTILITY_HELD_SHARE,
+                  'cells': sorted(CELLS), 'screeningArms': list(SCREENING_LEVERS), 'screeningReport': SCREENING_REPORT}
+
+
+def _screening_readings(report: Mapping | None) -> tuple[dict[str, dict | None], list[str]]:
+    """Each T018 lever arm's REQ-046 reading from its report's `futility.arms`; none without a report."""
+    if report is None:
+        return {name: None for name in SCREENING_LEVERS}, ['screening-report-missing']
+    futility = report.get('futility') if isinstance(report, Mapping) else None
+    if not isinstance(report, Mapping) or report.get('schema') != SCREENING_SCHEMA or not isinstance(futility, Mapping) \
+            or futility.get('alpha') != FUTILITY_ALPHA or futility.get('floor') != FUTILITY_FLOOR \
+            or not isinstance(futility.get('arms'), Mapping):
+        raise GateBError('The T018 report is not a lever screening report with the pinned REQ-046 alpha and floor',
+                         'screening-report-invalid')
+    out, reasons = {}, []
+    for name in SCREENING_LEVERS:
+        reading = futility['arms'].get(name)
+        if reading is None:  # recorded unavailable (plan item 9) or absent: no reading
+            reasons.append(f'screening:{name}:unavailable')
+        else:
+            _check_reading(name, reading)
+        out[name] = reading
+    return out, reasons
+
+
+def _check_reading(name: str, reading) -> None:
+    """A T018 arm reading has the `futility_reading` shape, and its bound is the exact one-sided Clopper-Pearson upper
+    bound of its own calls and items at the pinned alpha."""
+    def bad(why: str):
+        return GateBError(f'The T018 futility reading of {name} is invalid: {why}', 'screening-report-invalid')
+    if not isinstance(reading, Mapping) or not {'items', 'calls', 'upperBound', 'noReading'} <= set(reading):
+        raise bad('not a REQ-046 reading')
+    items, calls, bound = reading['items'], reading['calls'], reading['upperBound']
+    if type(items) is not int or type(calls) is not int or not 0 <= calls <= items:
+        raise bad('calls and items must be counts with calls <= items')
+    if bound is None:
+        if not isinstance(reading['noReading'], str) or not reading['noReading']:
+            raise bad('a reading without a bound names why')
+        return
+    if type(bound) not in (int, float) or items == 0 \
+            or not math.isclose(bound, stats.clopper_pearson_upper(calls, items, FUTILITY_ALPHA), abs_tol=1e-12):
+        raise bad('its upperBound is not the exact one-sided bound of its calls and items at alpha 0.05')
+
+
+def check_screening_binding(root: Path, report: Mapping) -> None:
+    """A real T012 report or run reads only the report of the frozen T018 run: its run id and protocol sha256 must
+    equal the T018 freeze's."""
+    path = Path(root) / SCREENING_FREEZE
+    if not path.is_file():
+        raise GateBError(f'{SCREENING_FREEZE} does not exist: the T018 report is bound to no freeze',
+                         'screening-report-unbound')
+    frozen = json.loads(path.read_text('utf-8')).get('protocolSha256')
+    if not isinstance(report, Mapping) or report.get('runId') != SCREENING_RUN_ID \
+            or report.get('protocolSha256') != frozen:
+        raise GateBError(f'The T018 report is not the report of run {SCREENING_RUN_ID} under the frozen T018 protocol',
+                         'screening-report-unbound')
+
+
+def futility_rule(cell_readings: Mapping[str, Mapping | None], screening_report: Mapping | None) -> dict:
+    """REQ-046: the rule's outcome over each 2x2 cell (``None``: recorded unavailable, a hook cell whose context never
+    appears, REQ-039) and each T018 lever arm. **stop** when every bound read is below the 0.5 floor, **continue**
+    when any bound read is at or above it, **no-outcome** when nothing gives a reading (the decision returns to the
+    owner). The floor and alpha are pinned (`FUTILITY_*`); the rule is not a gate (REQ-046 (d))."""
+    if not isinstance(cell_readings, Mapping) or set(cell_readings) != set(CELLS):
+        raise GateBError(f'The futility rule reads exactly the cells {CELLS}', 'cells-invalid')
+    arms, reasons = _screening_readings(screening_report)
+    reads = {**{f'cell:{c}': cell_readings[c] for c in CELLS}, **{f'screening:{a}': arms[a] for a in SCREENING_LEVERS}}
+    bounds = {}
+    for name, reading in reads.items():
+        if reading is None:
+            if name.startswith('cell:'):
+                reasons.append(f'{name}:unavailable')
+            continue
+        if reading.get('upperBound') is None:
+            reasons.append(f'{name}:{reading.get("noReading") or "no-reading"}')
+            continue
+        bounds[name] = reading['upperBound']
+    if not bounds:
+        outcome = 'no-outcome'
+    elif all(bound < FUTILITY_FLOOR for bound in bounds.values()):
+        outcome = 'stop'
+    else:
+        outcome = 'continue'
+    return {'alpha': FUTILITY_ALPHA, 'floor': FUTILITY_FLOOR, 'heldShareLimit': FUTILITY_HELD_SHARE,
+            'outcome': outcome, 'reads': reads, 'bounds': bounds, 'reasons': reasons,
+            'skippedTasks': list(STOPPED_TASKS) if outcome == 'stop' else [],
+            'note': 'a futility rule, not a gate: a bound at or above the floor supports nothing (REQ-046 (d))'}
+
+
+FACTORIAL_FREEZE = f'{PROMPT_DIRECTORY}/factorial-2x2/FREEZE.json'
+SCREENING_FREEZE = f'{PROMPT_DIRECTORY}/pilots/lever-screening/FREEZE.json'
+SCREENING_RUN_ID = 'gate-b-lever-screening-1'  # scripts/spec091_screening_run.RUN_ID
+
+
+def check_not_stopped(root: Path, task: str) -> None:
+    """SC-057: refuse a selection or held-out task once `evidence/factorial-2x2.json` records a REQ-046 stop. The
+    stop is binding; resuming needs a new dated owner decision and a newly preregistered design on new data.
+
+    `lightning_runner.check_run_gate` calls this for every SPEC-091 gate. Before the T011 freeze an absent report is
+    allowed (no rule reading can exist yet); once the 2x2 is frozen, an absent T012 report refuses the stopped tasks
+    (`futility-unknown`)."""
+    if task not in STOPPED_TASKS:
+        return
+    path = Path(root) / FACTORIAL_REPORT
+    if not path.is_file():
+        if (Path(root) / FACTORIAL_FREEZE).is_file():
+            raise GateBError(f'{task} waits for the REQ-046 outcome: the 2x2 is frozen but {FACTORIAL_REPORT} does '
+                             'not exist', 'futility-unknown')
+        return  # before the T011 freeze no rule reading exists yet; these tasks also depend on T012 themselves
+    try:
+        outcome = json.loads(path.read_text('utf-8'))['futility']['outcome']
+    except (ValueError, KeyError, TypeError) as exc:
+        raise GateBError(f'{FACTORIAL_REPORT} records no readable REQ-046 outcome', 'futility-record-invalid') from exc
+    if outcome == 'stop':
+        raise GateBError(f'{task} is skipped by the REQ-046 futility stop recorded in {FACTORIAL_REPORT} (SC-057); '
+                         'resuming needs a new dated owner decision and a new preregistered design on new data',
+                         'futility-stop')
+
+
+# --- 2x2 factorial freeze (T011, REQ-013, REQ-044, REQ-046) -------------------------------------------------------
+
+FACTORIAL_PROTOCOL_2X2_SCHEMA = 'braid-lightning-gate-b-factorial-protocol/v0.1'
+FACTORIAL_2X2_PROMPT_SET = 'spec091-factorial-2x2'  # the plan's setId
+
+
+@dataclass(frozen=True)
+class FactorialProtocol:
+    """The frozen `factorial` block of T011: the schedule seed of the interleaved blocks, the label-frozen item set
+    (under `PROMPT_DIRECTORY`, not under the pilots), each cell's lever digest and pinned build, the preregistered
+    description-only fallback (`FALLBACK`, REQ-013 (f)) and the REQ-046 futility statement (`FUTILITY_BLOCK`)."""
+    scheduleSeed: int
+    itemSet: str
+    itemVersion: int
+    itemsSha256: str
+    labelFreezeSha256: str
+    arms: tuple
+    builds: tuple
+    fallback: tuple
+    futility: tuple
+
+    @classmethod
+    def parse(cls, value) -> 'FactorialProtocol':
+        def bad(why: str):
+            return GateBError(f'Invalid factorial protocol block: {why}', 'protocol-invalid')
+        if not isinstance(value, dict) or set(value) != {'schema', *cls.__dataclass_fields__} \
+                or value['schema'] != FACTORIAL_PROTOCOL_2X2_SCHEMA:
+            raise bad('keys or schema')
+        for name, low in (('scheduleSeed', 0), ('itemVersion', 1)):
+            if type(value[name]) is not int or value[name] < low:
+                raise bad(f'{name} must be an integer from {low}')
+        path = value['itemSet']
+        if not isinstance(path, str) or not path.startswith(PROMPT_DIRECTORY + '/') \
+                or path.startswith(PILOT_DIRECTORY + '/') or path == PILOT_DIRECTORY or '\\' in path \
+                or any(part in ('', '.', '..') for part in path.split('/')):
+            raise bad(f'itemSet is a directory under {PROMPT_DIRECTORY} and not under {PILOT_DIRECTORY}')
+        for name in ('itemsSha256', 'labelFreezeSha256'):
+            if not isinstance(value[name], str) or not _SHA256.fullmatch(value[name]):
+                raise bad(f'{name} must be a sha256')
+        for name in ('arms', 'builds'):
+            table = value[name]
+            if not isinstance(table, dict) or set(table) != set(CELLS) \
+                    or not all(isinstance(d, str) and _ARM_DIGEST.fullmatch(d) for d in table.values()) \
+                    or len(set(table.values())) != len(CELLS):
+                raise bad(f'{name} maps the cells {CELLS} to distinct digests')
+        if value['fallback'] != list(FALLBACK):
+            raise bad(f'fallback must be the preregistered {list(FALLBACK)} (REQ-013 (f))')
+        if value['futility'] != FUTILITY_BLOCK:
+            raise bad(f'futility must state the pinned REQ-046 rule {FUTILITY_BLOCK}')
+        return cls(scheduleSeed=value['scheduleSeed'], itemSet=path, itemVersion=value['itemVersion'],
+                   itemsSha256=value['itemsSha256'], labelFreezeSha256=value['labelFreezeSha256'],
+                   arms=tuple((n, value['arms'][n]) for n in CELLS),
+                   builds=tuple((n, value['builds'][n]) for n in CELLS), fallback=FALLBACK,
+                   futility=tuple(sorted((k, json.dumps(v)) for k, v in FUTILITY_BLOCK.items())))
+
+    def block(self) -> dict:
+        return {'schema': FACTORIAL_PROTOCOL_2X2_SCHEMA, 'scheduleSeed': self.scheduleSeed, 'itemSet': self.itemSet,
+                'itemVersion': self.itemVersion, 'itemsSha256': self.itemsSha256,
+                'labelFreezeSha256': self.labelFreezeSha256, 'arms': dict(self.arms), 'builds': dict(self.builds),
+                'fallback': list(self.fallback), 'futility': {k: json.loads(v) for k, v in self.futility}}
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(json.dumps(self.block(), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def load_factorial(root: Path, gate: runner.RunGate, run_id: str):
+    """(gateB block, factorial block, gate record, label-frozen items) of a T012 run (REQ-013, REQ-035, REQ-044):
+    `load_protocol` checks the gate and the gateB hash, which must name a decisive cell; the factorial block's hash
+    must also appear in the frozen protocol, and its items must hold (`frozen_items`)."""
+    if gate.task != FACTORIAL_TASK:
+        raise GateBError(f'The 2x2 factorial is {SPECIFICATION} {FACTORIAL_TASK} only', 'out-of-scope')
+    protocol, record = load_protocol(root, gate, run_id)
+    if protocol.decisiveCell is None:
+        raise GateBError('The 2x2 protocol names no decisive cell (REQ-044)', 'decisive-cell-missing')
+    freeze = json.loads((root / gate.freeze).read_text())
+    if 'factorial' not in freeze:
+        raise GateBError('The protocol freeze record has no factorial block', 'protocol-not-frozen')
+    block = FactorialProtocol.parse(freeze['factorial'])
+    text = (root / freeze['protocolPath']).read_text(errors='replace')
+    if block.sha256 not in set(_SHA256.findall(text)):
+        raise GateBError(f'The frozen protocol does not carry the factorial block hash {block.sha256}',
+                         'protocol-not-frozen')
+    return protocol, block, record, frozen_items(root, block)
 
 
 # --- gate B noise pilot (T008, REQ-012, REQ-035) ------------------------------------------------------------------
@@ -779,12 +1001,18 @@ def load_pilot(root: Path, gate: runner.RunGate, run_id: str) -> tuple[NoisePilo
 
 
 def frozen_items(root: Path, block) -> dict[str, dict]:
-    """The label-frozen items a pilot or screening block binds: the item file must equal its `itemsSha256` and the
-    label freeze its `labelFreezeSha256` (`spec091_build_items.verify` recomputes κ and counts from the bound files)."""
+    """The label-frozen items a pilot, screening or 2x2 block binds: the item file must equal its `itemsSha256` and the
+    label freeze its `labelFreezeSha256` (`spec091_build_items.verify` recomputes κ and counts from the bound files).
+    Pilot and screening sets live under `PILOT_DIRECTORY`; the 2x2 set under `PROMPT_DIRECTORY`, outside it."""
     from scripts import spec091_build_items as items_mod  # the T002 instrument; read only
 
     set_dir = (root / block.itemSet).resolve()
-    if not set_dir.is_relative_to((root / PILOT_DIRECTORY).resolve()):
+    pilots = (root / PILOT_DIRECTORY).resolve()
+    if isinstance(block, FactorialProtocol):
+        if not set_dir.is_relative_to((root / PROMPT_DIRECTORY).resolve()) or set_dir.is_relative_to(pilots):
+            raise GateBError(f'The 2x2 item set is under {PROMPT_DIRECTORY} and not under {PILOT_DIRECTORY}',
+                             'protocol-invalid')
+    elif not set_dir.is_relative_to(pilots):
         raise GateBError(f'The pilot item set is not under {PILOT_DIRECTORY}', 'protocol-invalid')
     items_file = set_dir / f'v{block.itemVersion}' / 'items.json'
     if not items_file.is_file() or hashlib.sha256(items_file.read_bytes()).hexdigest() != block.itemsSha256:

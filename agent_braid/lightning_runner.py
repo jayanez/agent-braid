@@ -583,6 +583,12 @@ def check_run_gate(root: Path, gate: RunGate, run_id: str | None) -> dict:
     spec = GATED.get(gate.spec)
     if spec is None or not isinstance(gate.task, str) or not _TASK.fullmatch(gate.task):
         raise RunnerError('Unknown gated specification or task', 'config-enum')
+    if gate.spec == 'SPEC-091':  # SC-057: a recorded REQ-046 stop refuses the tasks it skips, before any other check
+        from . import lightning_gate_b as gate_b  # imports this module; resolved at call time
+        try:
+            gate_b.check_not_stopped(root, gate.task)
+        except gate_b.GateBError as exc:
+            raise RunnerError(str(exc).removeprefix(f'{exc.code}: '), exc.code) from exc
     path = _gated_file(root, gate.freeze, spec.directory)
     if not path.is_file():
         raise RunnerError(f'{gate.spec} runs need a frozen protocol record at {gate.freeze}', 'protocol-not-frozen')
