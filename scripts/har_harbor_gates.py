@@ -1141,8 +1141,10 @@ def t004_blocked_record() -> dict:
 
 
 def t004_blocked() -> bool:
+    """True only for the committed terms-blocked outcome; anything else falls back to the blockers."""
     try:
-        return json.loads(T004_OUTCOME.read_text(encoding="utf-8")).get("status") == "blocked"
+        record = json.loads(T004_OUTCOME.read_text(encoding="utf-8"))
+        return record.get("status") == "blocked" and record.get("reason") == TERMS_BLOCKED
     except (OSError, ValueError, AttributeError):
         return False
 
@@ -1298,7 +1300,11 @@ RUN_PLANS = {
                           "OD-3 (a), the host-side proxy (owner, Q7, 2026-12-02, "
                           "evidence/owner-decisions-20261202b.md)"] + list(T004_BLOCKERS),
         "writes": ["specs/084-harbor-evaluation-substrate/evidence/t004-credential.json"],
-        "runs": ["refuses until the blockers are recorded: the authentication step is not implemented here",
+        "outcome": "blocked: terms-blocked, closed by the owner on 2026-12-02 (evidence/t004-outcome.json); "
+                   "--run refuses and no authentication is attempted",
+        "runs": ["refuses with terms-blocked while evidence/t004-outcome.json records the blocked outcome; "
+                 "otherwise refuses until the blockers are recorded: the authentication step is not implemented "
+                 "here",
                  f"the host-side proxy, started by the owner in its own terminal: {PROXY_COMMAND}"],
         "maxRuns": 1,
         "blockedOn": list(T004_BLOCKERS),
@@ -1461,6 +1467,8 @@ def main_gate(args, runner: Runner, pins, commit: str, evidence: Path, now, gate
         for problem in problems:
             print(f"blocked: {problem}")
         print(f"planned record written to {evidence}")
+        if gate == "T004" and t004_blocked():
+            print(f"blocked: {TERMS_BLOCKED} (evidence/t004-outcome.json); the command below refuses")
         print(f"owner command ({record['runPlan']['terminal']}):\n  {record['runPlan']['command']}")
         return 1 if problems else 0
     if gate == "T004":
