@@ -1,5 +1,5 @@
 {
-  "candidateCommit": "9df91ddfc8bebf7c61f4e6f2a75fb7c3f4ca8b3a",
+  "candidateCommit": "d49343bbf26276d1523a8790e2ac5107e9e38c4e",
   "checks": [
     {
       "id": "run",
@@ -48,7 +48,7 @@
   "limits": [
     "The account is bound by a gate-level envelope until the SPEC-065 re-qualification adds the field to the quota record (decision 16); harness_quota.py is read, not changed.",
     "No trial runs between the readings because T004 has not passed; the settle step checks the stop rules on real readings with no use in between.",
-    "A live reading that stops the unit writes no record and does not fail the gate: quota limits are not infeasibility.",
+    "A live reading that stops the unit exits with code 3, writes no record and does not fail the gate: quota limits are not infeasibility (owner, 2026-12-02, evidence/owner-decisions-20261202b.md).",
     "The record keeps an unsalted sha256 of the account label; a label containing '@' refuses, but any guessable label (such as plan-1) can still be recovered from its hash."
   ],
   "offlineProblems": {
