@@ -32,8 +32,8 @@ Effects:
 ## Where the reading is recorded
 
 ADR 0045 is not edited. Its file is hashed by the assurance files of 24 specs, including SPEC-084,
-SPEC-090 and SPEC-091, and the SPEC-090 and SPEC-091 files must not be recomputed by this change. The reading is therefore recorded here only, as the
-SPEC-084 owner record of how ADR 0045 point 4 applies to a gate blocked by the provider terms.
+SPEC-090 and SPEC-091, and the SPEC-090 and SPEC-091 files must not be recomputed by this
+change. The reading is therefore recorded here only, as the SPEC-084 owner record of how ADR 0045 point 4 applies to a gate blocked by the provider terms.
 
 ## Still open
 
