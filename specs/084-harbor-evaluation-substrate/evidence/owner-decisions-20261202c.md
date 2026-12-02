@@ -69,3 +69,7 @@ owner wants to close the substrate question.
 
 - The owner decides as owner, not as an independent reviewer.
 - The terms draft is research by the orchestrator, not legal advice.
+
+## Later the same day
+
+The owner answered the T007 question with option (a): `evidence/owner-decisions-20261202d.md`.
