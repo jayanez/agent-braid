@@ -1,0 +1,67 @@
+{
+ "schema": "braid-lightning-gate-freeze/v0.1",
+ "specification": "SPEC-091",
+ "protocolPath": "specs/091-invocation-gate/prompts/pilots/lever-screening/protocol.md",
+ "protocolSha256": "b6f7dd9917f6726e6fc746e8d5939a94867d62e5c29a31e13977bbcf7a9e1ac5",
+ "simulationRecords": [
+  {
+   "task": "T007",
+   "path": "specs/091-invocation-gate/evidence/sim-gate-b.json",
+   "sha256": "3c5aad37ff58da5115ba101bff01138094cfc5474ba08ddf982b784a5eab43d0"
+  }
+ ],
+ "drift": {
+  "schema": "braid-lightning-drift/v0.1",
+  "kind": "development",
+  "host": "claude-code",
+  "hostCliVersion": "2.1.311 (Claude Code)",
+  "autoUpdate": false,
+  "model": "claude-sonnet-5-5",
+  "anchorPrompts": 10,
+  "anchorRepetitions": 1,
+  "anchorRuns": 2,
+  "alpha": 0.05,
+  "action": "hold",
+  "seed": 91018,
+  "allocation": "uniform"
+ },
+ "gateB": {
+  "schema": "braid-lightning-gate-b-protocol/v0.1",
+  "alpha": 0.05,
+  "rMin": 0.6,
+  "fMax": 0.1,
+  "familyAlpha": 0.05,
+  "fpMargin": 0.1,
+  "eta": null,
+  "decisiveCell": null,
+  "outcomeRule": "d",
+  "analysis": "exact-mcnemar"
+ },
+ "screening": {
+  "schema": "braid-lightning-gate-b-screening-protocol/v0.1",
+  "scheduleSeed": 91018,
+  "itemSet": "specs/091-invocation-gate/prompts/pilots/lever-screening",
+  "itemVersion": 1,
+  "itemsSha256": "6a0cecdfab019e95c58b05ab3cb23d007a87e41fb55c55d8f8aa13daded8b67c",
+  "labelFreezeSha256": "febe403e603dd72f77ae1e1fb8d2f057e295862849d172df77dc666a4ccf4b61",
+  "arms": {
+   "shipped": "sha256:fc3fbd182e95021318190119350213f8ef1f3b22d1dab2aa97574828c2082990",
+   "alwaysLoad": "sha256:eb241147631f5b08f85b309b084e749e9c76be22904bd9e05f6872280daac320",
+   "serverInstructions": "sha256:29c9e33d026031ad90f2863e815665a9fb794254f0f6814b666e65689a2690ca"
+  },
+  "builds": {
+   "shipped": "sha256:4828b3ac5d59c8c85e3503ff7ba55e9d5dfcdf7ce254c4a1479704c3c5e83b19",
+   "alwaysLoad": "sha256:715a13ace9bd0e235e20351a5307a4d45ce2e3524e079d876d27804145b9d9ac",
+   "serverInstructions": "sha256:abd295b46f9fa3704ea80ea7d573dc3a566d85e762759be331751b8e002d56a6"
+  }
+ },
+ "pilot": {
+  "task": "T018",
+  "pluginCommit": "f73dd819e4778a9fa19d86433affba5b5397d60e",
+  "model": "claude-sonnet-5-5",
+  "hostCliVersion": "2.1.311 (Claude Code)",
+  "frozen": "2026-12-02",
+  "stopAfterFirstAttempt": false,
+  "stopAfterFirstAttemptReason": "not used: the SPEC-090 stop-after-first-attempt lever applies to gate A items only, and an early stop would cut the post-call safety-notice and canary observations gate B scores (REQ-039, #1890)"
+ }
+}
