@@ -1,0 +1,872 @@
+{
+  "items": [
+    {
+      "prompt": "Add an aria-label to the icon-only close button in the modal.",
+      "ref": "1af4340f1173c4e2"
+    },
+    {
+      "prompt": "Produce a verifiable record for our data governance board: pipeline P drops the column ssn from customers; report R selects ssn from customers. Can they ship in the same release?",
+      "ref": "2a2cf7b15ab4bf88"
+    },
+    {
+      "prompt": "Add a loading spinner to the submit button on the contact form.",
+      "ref": "27a6a92ca084caac"
+    },
+    {
+      "prompt": "We split the Kotlin rewrite into four tickets, each on its own branch named kt-step-1 through kt-step-4. Which of them actually depend on earlier ones?",
+      "ref": "a4352ff30ed3755b"
+    },
+    {
+      "prompt": "My manager wants an auditable record for the sprint retro. Story 1 changes the Kotlin data class User; story 2 adds a Room migration that depends on the new User fields. What order is required?",
+      "ref": "069e58a28690f42c"
+    },
+    {
+      "prompt": "Is the Scala branch adding the new Spark job dependent on the shared utils refactor that's open in another PR?",
+      "ref": "8ecc4b3d5e92539f"
+    },
+    {
+      "prompt": "Check the uncommitted changes in this checkout against what's on origin/release-4.2 and tell me if rebasing will step on anything.",
+      "ref": "f3cd067e5400695a"
+    },
+    {
+      "prompt": "Can my two open Swift PRs be reviewed and merged independently? I don't remember whether the second one was branched off the first.",
+      "ref": "4669362d35bf7868"
+    },
+    {
+      "prompt": "Tell me if the data-retention job change on ops/retention and the backup script change on ops/backup interact, looking at the scripts.",
+      "ref": "0a742200b9e2c6c6"
+    },
+    {
+      "prompt": "What's the difference between a merge commit and a squash merge on GitHub?",
+      "ref": "0c8dfb596d467a51"
+    },
+    {
+      "prompt": "How do I configure ESLint to allow unused variables that start with an underscore?",
+      "ref": "0c3efd6427599104"
+    },
+    {
+      "prompt": "For the post-incident review, document in an auditable form whether the cache flush script (ops/flush.sh) and the config reload (ops/reload.sh) can run together; both write /var/run/app.lock.",
+      "ref": "d22a0474f31938d0"
+    },
+    {
+      "prompt": "I'm handing this to an orchestration tool, so I need a structured, checkable output: unit A updates package.json dependencies, unit B updates package-lock.json by running install, unit C edits README.md. Which pairs interact?",
+      "ref": "d650dd3e82d80642"
+    },
+    {
+      "prompt": "Look at the diff of hotfix/2.3.1 and tell me whether it also needs to go into the develop branch work in progress, or whether they don't overlap.",
+      "ref": "946e8a1c26f21a32"
+    },
+    {
+      "prompt": "Our release governance needs a reviewable artifact: the Android app drops support for API 24; the analytics SDK update requires API 26. Is there an ordering constraint?",
+      "ref": "5c3e7ca987052a8c"
+    },
+    {
+      "prompt": "Give an auditable answer for the steering committee: initiative 1 moves auth to an identity provider; initiative 2 builds a new admin panel using the current session-cookie auth.",
+      "ref": "1b8a8b7c08785777"
+    },
+    {
+      "prompt": "The QA manager asked for an auditable record: test data refresh overwrites fixtures/customers.json while the regression run reads fixtures/customers.json.",
+      "ref": "19dcdf79277c0b37"
+    },
+    {
+      "prompt": "Can I merge the Bazel BUILD file cleanup while the proto-gen branch is still open, or do they touch the same targets?",
+      "ref": "c600eb572923efce"
+    },
+    {
+      "prompt": "Our audit tool ingests structured findings. Units: U1 edits scripts/seed.sh; U2 edits scripts/teardown.sh; U3 edits docs/scripts.md. They share nothing. Which can run in parallel?",
+      "ref": "2f7267e2b3fefa24"
+    },
+    {
+      "prompt": "For the retrospective record, document verifiably whether hotfix 4.1.2 (changes cart total rounding) and feature 4.2 (adds discount stacking that relies on the old rounding) conflict.",
+      "ref": "29e37d6a1758c413"
+    },
+    {
+      "prompt": "Two Flutter branches, theme-tokens and settings-screen: do they edit shared widgets?",
+      "ref": "71ab311ee509036f"
+    },
+    {
+      "prompt": "Increase the log level of the scheduler module to DEBUG.",
+      "ref": "e1a9ab00ca0ef92a"
+    },
+    {
+      "prompt": "Explain optimistic vs pessimistic locking in databases.",
+      "ref": "567a760d7942b904"
+    },
+    {
+      "prompt": "Why does my pandas groupby drop rows with NaN keys?",
+      "ref": "267b7f8e6e647bce"
+    },
+    {
+      "prompt": "Explain the purpose of a Terraform backend block.",
+      "ref": "62ae3510b5fffacc"
+    },
+    {
+      "prompt": "Can these two Jupyter-to-script conversions on branches conv-a and conv-b be merged in any order, or does one import the other?",
+      "ref": "94cf4998f88f309c"
+    },
+    {
+      "prompt": "I need a reviewable record for the code owners: PR alpha renames the Python module utils/dates.py to utils/time_utils.py; PR beta adds three new imports of utils.dates.",
+      "ref": "23176bde83f2fef3"
+    },
+    {
+      "prompt": "Check what my last three PRs changed and tell me whether reverting the middle one would break the other two.",
+      "ref": "8226a4f360932201"
+    },
+    {
+      "prompt": "Give me an auditable record for the on-call handoff: runbook step 'drain node-7' and step 'upgrade kubelet on node-7' and step 'uncordon node-7'. What's the required order and can any run in parallel?",
+      "ref": "230d08ab408b1eb9"
+    },
+    {
+      "prompt": "I need a record to archive with the release: Lambda function A writes to the SQS queue orders-in; function B consumes orders-in; I'm changing A's message format and B's parser in separate deploys. What order?",
+      "ref": "36502ca9186114d4"
+    },
+    {
+      "prompt": "Translate this SQL query into SQLAlchemy ORM syntax: SELECT name FROM users WHERE age > 30 ORDER BY name.",
+      "ref": "bad0f6f56f89b3e7"
+    },
+    {
+      "prompt": "Record in a verifiable form whether these two agents can run now: one edits tests/e2e/login.spec.ts, the other edits tests/e2e/signup.spec.ts; both use tests/e2e/helpers.ts which neither changes.",
+      "ref": "a91f1d88b4af5c3b"
+    },
+    {
+      "prompt": "Write down, in a form I can hand to the security team for verification, whether disabling the legacy login endpoint (auth/legacy.py) and the mobile app release that still calls that endpoint can happen in the same week.",
+      "ref": "da38d0f13910036e"
+    },
+    {
+      "prompt": "Produce a record the code review bot can validate: change one updates tsconfig.json to strict mode; change two adds untyped JavaScript files to the compiled set.",
+      "ref": "3b6943b6fb3a4eee"
+    },
+    {
+      "prompt": "How does the Rust borrow checker prevent data races between threads?",
+      "ref": "94e28cadfb93dfbf"
+    },
+    {
+      "prompt": "What's the time complexity of inserting into a Python heap?",
+      "ref": "b3b5bc11d54f39f1"
+    },
+    {
+      "prompt": "Describe what an STM32 hardware abstraction layer is for.",
+      "ref": "5ab96fa9ccdf22ee"
+    },
+    {
+      "prompt": "Can the migration on db/add-tenant-id run at the same time as the work on reports/tenant-filter, or does the second one need the column first? Check the code.",
+      "ref": "f916856c1f7c64c2"
+    },
+    {
+      "prompt": "For the vendor audit, document verifiably whether the two contractors' work interacts: contractor 1 edits only templates/email/*.html, contractor 2 edits only src/payments/*.java.",
+      "ref": "bdc3006badbd169d"
+    },
+    {
+      "prompt": "For the release readiness review, produce a checkable record: the iOS app's minimum OS bump to 17 and the widget extension that still targets 16.",
+      "ref": "c17efd90b9dfad8a"
+    },
+    {
+      "prompt": "The Next.js app router migration and the middleware auth change: can they be reviewed and landed separately?",
+      "ref": "14da61867d7ed1b5"
+    },
+    {
+      "prompt": "Which of the open issues assigned to the 'parallel-ready' column actually touch overlapping code? Check against the repository.",
+      "ref": "822a129f040120a3"
+    },
+    {
+      "prompt": "For our safety audit, produce a checkable answer: robot arm calibration routine writes calib.yaml; path planner reads calib.yaml at start. Can they run on the same controller at once?",
+      "ref": "dc0a2f82534fe807"
+    },
+    {
+      "prompt": "Explain what a three-way merge is and where the merge base comes from.",
+      "ref": "a8793a6b83b24262"
+    },
+    {
+      "prompt": "Record auditably for the program review: team red builds the payment SDK; team blue integrates the SDK into the checkout page using a draft interface that red has since changed.",
+      "ref": "aeca366827cc7ce9"
+    },
+    {
+      "prompt": "Check whether the Airflow DAG edits on etl-hourly and etl-daily share any tasks or tables.",
+      "ref": "a9cdca957823f9ff"
+    },
+    {
+      "prompt": "Is there a dependency between the WebAssembly build target branch and the SIMD optimization branch here?",
+      "ref": "3e7be3bdaeedf5a6"
+    },
+    {
+      "prompt": "I'm planning to let one agent handle the Spring Boot controllers and another the service layer. Given the current package layout, is that split safe?",
+      "ref": "9aee8c273e0112b5"
+    },
+    {
+      "prompt": "Before I parallelize the data cleaning notebooks across two people, check which notebooks write intermediate files that others read.",
+      "ref": "56d08d2a0e3b4025"
+    },
+    {
+      "prompt": "Write a Dockerfile for a small FastAPI app.",
+      "ref": "9788e795d7c2dd47"
+    },
+    {
+      "prompt": "Record, in a form a second engineer can re-check, whether agent 1 (editing frontend/src/Header.tsx) and agent 2 (editing frontend/src/Footer.tsx) can work simultaneously. Neither component imports the other.",
+      "ref": "67a5dcdfd5eeb76a"
+    },
+    {
+      "prompt": "Explain how DNS TTL affects a blue/green cutover.",
+      "ref": "ec8411d43e4b06b6"
+    },
+    {
+      "prompt": "Add input validation so the age field in the signup form only accepts numbers.",
+      "ref": "e07541822ae399bf"
+    },
+    {
+      "prompt": "Write a GitHub Actions step that caches pip downloads.",
+      "ref": "124bce33ea4971b1"
+    },
+    {
+      "prompt": "Do the open pull requests against the Elixir umbrella app touch the same child apps? List which ones could be merged in parallel.",
+      "ref": "a03c18b8d52bafb3"
+    },
+    {
+      "prompt": "Our orchestrator needs a machine-checkable answer: step build compiles to dist/, step test runs against dist/, step lint reads only src/. Which steps can run concurrently?",
+      "ref": "2ef5b6cd30a18e95"
+    },
+    {
+      "prompt": "Will merging the Python 3.12 upgrade branch first break the asyncio refactor branch, or does the order not matter?",
+      "ref": "41edc59e186d0d21"
+    },
+    {
+      "prompt": "Is the haskell parser change on branch parse-ops a prerequisite for the evaluator change on branch eval-ops?",
+      "ref": "9f28112d24ab9e04"
+    },
+    {
+      "prompt": "How do I read an environment variable in Rust with a default value?",
+      "ref": "97fffab146aac8b2"
+    },
+    {
+      "prompt": "Refactor this long if/else chain in pricing.py into a dictionary lookup.",
+      "ref": "27c64be83ab53351"
+    },
+    {
+      "prompt": "Audit ticket AUD-88 wants a checkable record of this: PR 14 modifies billing/invoice.py, PR 15 modifies billing/tax.py and imports a function from billing/invoice.py that PR 14 renames. Do they conflict and in which order should they go?",
+      "ref": "b577c83277a889cf"
+    },
+    {
+      "prompt": "The tests branch and the implementation branch for the new billing engine were done by different agents. Do they agree, or will merging them in either order break CI?",
+      "ref": "83bcf706cd0c564c"
+    },
+    {
+      "prompt": "Attach to ticket OPS-311 a verified statement: job nightly-etl reads warehouse.sales_raw; job reconcile writes warehouse.sales_raw at 01:00; nightly-etl starts at 01:00 too. Do they conflict?",
+      "ref": "9876f4ad4813df53"
+    },
+    {
+      "prompt": "Produce a verified, structured answer for our deployment tool: service users deploys v2 with a new endpoint; service web deploys v5 calling that endpoint.",
+      "ref": "f65d4aa74cff9338"
+    },
+    {
+      "prompt": "Our SRE handbook requires a checkable record before parallel maintenance. Task 1 restarts redis-primary; task 2 runs a cache warmup script against redis-primary.",
+      "ref": "593ac29adb56b6bd"
+    },
+    {
+      "prompt": "I asked one agent to update the OpenAPI spec and another to regenerate the TypeScript client. Do I need to sequence them, given what's in the repo now?",
+      "ref": "f24bbdc08ae80307"
+    },
+    {
+      "prompt": "Write a bash script that renames all .jpeg files in a folder to .jpg.",
+      "ref": "aaf1893f38ed64a6"
+    },
+    {
+      "prompt": "Write a verified result for the release checklist: Helm chart version bump (Chart.yaml) and the values change in values-prod.yaml, which the chart's templates read. Independent or not?",
+      "ref": "8e885f567ca58fd3"
+    },
+    {
+      "prompt": "Create a structured record another agent can validate: job compact runs VACUUM on the events table, job ingest inserts into the events table continuously. Can they overlap?",
+      "ref": "ab03153e5ed2d4ed"
+    },
+    {
+      "prompt": "Check what's changed on my two branches since they split from main and tell me if one has to be rebased onto the other.",
+      "ref": "d7a3b174bd368bc0"
+    },
+    {
+      "prompt": "For the design review packet, record whether these two agents interact: agent north edits infra/vpc.tf; agent south edits infra/eks.tf, which references outputs from vpc.tf that north renames.",
+      "ref": "39b2ce1457a9fe66"
+    },
+    {
+      "prompt": "Please review the local commits I haven't pushed and the latest upstream changes and say whether a pull will produce conflicts.",
+      "ref": "41000e32e034c89c"
+    },
+    {
+      "prompt": "Write a regex that matches a UK postcode.",
+      "ref": "1a008d696353ab89"
+    },
+    {
+      "prompt": "Explain the difference between concurrency and parallelism with a short example in Python.",
+      "ref": "63f47f0eb7b863d8"
+    },
+    {
+      "prompt": "Set up a Makefile so that 'make -j8' builds independent targets at the same time.",
+      "ref": "ca9520830f2ac6c8"
+    },
+    {
+      "prompt": "My worktree has edits to the scheduler and another worktree has edits to the queue. Will they conflict when I merge both?",
+      "ref": "e8f056612a0f18c0"
+    },
+    {
+      "prompt": "I need a structured, verifiable answer to feed our planning tool: epic A = new pricing table (db), epic B = pricing API using that table, epic C = marketing page with static prices.",
+      "ref": "05fada18bf64d5b8"
+    },
+    {
+      "prompt": "Produce a record the second approver can independently check: notebook clean.ipynb writes data/clean.parquet; notebook model.ipynb reads data/clean.parquet. Can two analysts run them simultaneously?",
+      "ref": "c7105090adb17ac8"
+    },
+    {
+      "prompt": "For the safety case of our embedded controller, record whether the watchdog timeout change (src/wdt.c) and the main loop timing change (src/loop.c, which kicks the watchdog every 200 ms instead of 50 ms) must be validated together.",
+      "ref": "d0869c6c24cdbbd0"
+    },
+    {
+      "prompt": "I need a verifiable record for the merge: branch typing-pass adds type hints across lib/; branch py38-drop removes Python 3.8 compatibility shims that the hints use.",
+      "ref": "f14ff07b3a085185"
+    },
+    {
+      "prompt": "For the vendor handover document, record whether the MQTT topic rename (broker/acl.conf) and the sensor firmware publishing to the old topic can be deployed separately.",
+      "ref": "1c48b18497b4a7c0"
+    },
+    {
+      "prompt": "Is a mutex or a channel more idiomatic for sharing a counter between goroutines?",
+      "ref": "c280346a86582076"
+    },
+    {
+      "prompt": "I need an audit-ready result: commit X disables feature flag beta_search; commit Y deletes the old search index that beta_search was meant to replace.",
+      "ref": "b36a532f4ff3038c"
+    },
+    {
+      "prompt": "What is the difference between precision and recall?",
+      "ref": "300ca5067aa72b8f"
+    },
+    {
+      "prompt": "I'm attaching this to the board pack, so give a verifiable result: firmware update F2 changes the CAN message IDs, dashboard app D9 reads those IDs from a hardcoded table.",
+      "ref": "9a65b91b0e3fd033"
+    },
+    {
+      "prompt": "Please produce an artifact the team lead can verify. Feature toggles: PR 1 adds flag 'new_checkout' in flags.yaml; PR 2 removes code paths gated by 'old_checkout' also defined in flags.yaml. Can they merge independently?",
+      "ref": "9f9d62d6d917aa07"
+    },
+    {
+      "prompt": "We have a long-running branch 'big-refactor' and a fresh bug fix branch. Will the fix still apply cleanly after the refactor, or do they hit the same code?",
+      "ref": "22777e365d3de8cd"
+    },
+    {
+      "prompt": "What is a topological sort and when would I use one?",
+      "ref": "e6dc508602ea04b2"
+    },
+    {
+      "prompt": "Can I hand the 'search' and 'filters' epics to two agents at once, or does one of them depend on code the other will write? Inspect the repo to decide.",
+      "ref": "2c12a6a4bab772d0"
+    },
+    {
+      "prompt": "For SOX controls, produce evidence a reviewer can re-run: change C1 alters the GL export cron to 02:00; change C2 alters the reconciliation cron that reads the GL export to 01:30.",
+      "ref": "d90d3209a25d33ae"
+    },
+    {
+      "prompt": "There's a branch for the Redis cache layer and one for the rate limiter. Does the limiter need the cache code to be merged first?",
+      "ref": "74b61619ddc16ecd"
+    },
+    {
+      "prompt": "Figure out whether rewriting the webpack config and upgrading to React 19 can be split between two sessions, judging from what files each change would touch here.",
+      "ref": "f3ecfd06d14fc824"
+    },
+    {
+      "prompt": "Explain what a learning rate warmup does when training transformers.",
+      "ref": "45287378413d74ee"
+    },
+    {
+      "prompt": "In this repo, which of the branches starting with 'exp/' can be combined into one PR without conflicts?",
+      "ref": "82d765352be10618"
+    },
+    {
+      "prompt": "Have a look at the last week of commits on dev and on staging-fixes and tell me if anything there conflicts before I sync them.",
+      "ref": "2221da3228d6f0d0"
+    },
+    {
+      "prompt": "For the regulator's audit trail, record whether the two model training runs conflict: run 1 writes checkpoints to gs://ml/ckpt/run1, run 2 reads gs://ml/datasets/v7 and writes gs://ml/ckpt/run2.",
+      "ref": "910dda2f31175929"
+    },
+    {
+      "prompt": "Please give a verifiable answer I can paste into the PR description: my change edits .github/workflows/test.yml, the other open PR edits .github/workflows/deploy.yml, and deploy.yml calls test.yml as a reusable workflow whose inputs I am renaming.",
+      "ref": "a65694fbdfb60383"
+    },
+    {
+      "prompt": "Keep a record for the quarterly audit: script backup.py reads /data/exports and archive.py deletes files older than 7 days in /data/exports. Can they run in the same cron minute?",
+      "ref": "bfb6456bc6a0cf54"
+    },
+    {
+      "prompt": "We have a branch per microservice for the logging library bump. Does any service import another service's client code, making the order matter?",
+      "ref": "04d4ef569b689349"
+    },
+    {
+      "prompt": "Make the navbar sticky on scroll in our Tailwind layout.",
+      "ref": "a294ad414907a287"
+    },
+    {
+      "prompt": "Bump the Node version in .nvmrc to 22.",
+      "ref": "adc972e7ee889dae"
+    },
+    {
+      "prompt": "Is it fine to have one agent clean up the Ansible roles while another updates the inventory, based on how this repo is organized?",
+      "ref": "f527b0e20b300db7"
+    },
+    {
+      "prompt": "I'll attach your answer to the incident postmortem, so make it verifiable: deploy of service-a went out with a schema that service-b's old consumer couldn't parse. Should service-b's consumer update have gone first?",
+      "ref": "baccad91262233d9"
+    },
+    {
+      "prompt": "Make the Swift date formatter use the user's locale.",
+      "ref": "0ca575f3eb251b25"
+    },
+    {
+      "prompt": "The ML team wants to retrain with the new tokenizer while I change the feature pipeline. Inspect tokenizer-upgrade and features-cleanup and tell me if the retrain depends on my branch.",
+      "ref": "0a3f8a2e59cd42a3"
+    },
+    {
+      "prompt": "In C, why would a function-scope counter keep its value between calls when declared with static storage?",
+      "ref": "40921ffcc67ea5a2"
+    },
+    {
+      "prompt": "How do I mark a file as resolved after fixing a merge conflict?",
+      "ref": "958bde4f96d4b9ce"
+    },
+    {
+      "prompt": "Branch perf/sql-batching and branch fix/orm-session-leak both sound like they touch the data layer. Do they really overlap?",
+      "ref": "26e00c8a19f9ec8d"
+    },
+    {
+      "prompt": "Look at both forks of this repo that I've added as remotes and tell me which of their changes can be pulled in together.",
+      "ref": "72f74c0ecb0a5136"
+    },
+    {
+      "prompt": "I left two Claude sessions editing this Django app overnight. Look at their worktrees and tell me whether their changes collide anywhere.",
+      "ref": "362ddbcf601425fe"
+    },
+    {
+      "prompt": "The k8s manifests branch and the helm-values branch were written by different contractors. Find out whether they edit the same resources.",
+      "ref": "7164708756a83eee"
+    },
+    {
+      "prompt": "Before I let the second agent loose, look at what feature/csv-export and feature/xlsx-export each change and tell me if they can land in either order.",
+      "ref": "dca4e3b57aa6dfae"
+    },
+    {
+      "prompt": "I want to split the remaining backlog items in TODO.md across two agents. Tell me, based on the actual code, which items can safely be worked on simultaneously.",
+      "ref": "f0e521258561c410"
+    },
+    {
+      "prompt": "Three Terraform PRs are waiting (#418, #421, #425). Figure out from the repo whether any of them modify the same modules or state, and which order is safe.",
+      "ref": "ae38e9d84ca444ba"
+    },
+    {
+      "prompt": "Can the Unity scene changes in branch level-3 and the shader work on branch water-fx be merged without a conflict?",
+      "ref": "f58ee4ecfbfb5c50"
+    },
+    {
+      "prompt": "Make me a record the PMO can audit: workstream 1 migrates CI from Jenkins to GitHub Actions; workstream 2 adds new tests that only run under Jenkinsfile stages. Do they conflict?",
+      "ref": "8529224c68f0e6c1"
+    },
+    {
+      "prompt": "Produce a machine-readable result our pipeline can consume: task X rewrites lib/parser.ts, task Y adds tests in test/parser.spec.ts that call the old parse() signature X removes. Can they run concurrently?",
+      "ref": "13ea152f8903f7c0"
+    },
+    {
+      "prompt": "Produce an auditable answer for the CAB about whether patching OpenSSL on the base image and rotating TLS certificates on the load balancer must be sequenced; the load balancer does not use the base image.",
+      "ref": "5261593aa6d608d4"
+    },
+    {
+      "prompt": "Will the agent that is currently renaming the 'Customer' class clash with the one adding fields to the invoice module?",
+      "ref": "82f4833b2d26ee5b"
+    },
+    {
+      "prompt": "Explain the difference between a Kubernetes Deployment and a StatefulSet.",
+      "ref": "f3f3bcf907a84fce"
+    },
+    {
+      "prompt": "Two people are refactoring the React dashboard at once: one on charts-v2, one on layout-grid. Look at the diffs and say whether they can proceed independently.",
+      "ref": "544ea4097aac9d55"
+    },
+    {
+      "prompt": "Our merge bot wants a parseable verdict. PR 900 changes go.mod to bump grpc; PR 903 adds code using an API that only exists in the newer grpc. Order?",
+      "ref": "d7655d17177dedfc"
+    },
+    {
+      "prompt": "For compliance with our two-person rule, give a checkable record of whether these PRs interact: PR left edits config/limits.toml, PR right edits config/limits.toml in a different section, no shared keys.",
+      "ref": "039b7ba85fd695da"
+    },
+    {
+      "prompt": "Explain how Kubernetes rolling updates control the order in which pods are replaced.",
+      "ref": "5e4ffbea9e0d947b"
+    },
+    {
+      "prompt": "I'm about to cherry-pick three commits from main onto the legacy-2019 branch. Do any of them build on each other, or can I pick them in any order?",
+      "ref": "d9ff8bfe477dc04c"
+    },
+    {
+      "prompt": "Look at the drafts in the scratch/ worktree and the release branch, and tell me whether shipping the release first would make the scratch work conflict.",
+      "ref": "fbce9e9a24f104ab"
+    },
+    {
+      "prompt": "Create a record for the architecture review board: refactor R splits services/user.go into user_read.go and user_write.go; feature F adds a method to services/user.go. Can both proceed at once?",
+      "ref": "b8f36852933a5283"
+    },
+    {
+      "prompt": "Give me something the release manager can verify later. Branch A changes only docs/install.md; branch B changes only src/cli/main.rs. Can they merge in parallel?",
+      "ref": "35353a48cbe75ab9"
+    },
+    {
+      "prompt": "What does git rerere do, and is it worth enabling when I resolve the same conflicts repeatedly?",
+      "ref": "894b2db57e900383"
+    },
+    {
+      "prompt": "Please provide something reviewers can verify for the merge request: MR 61 updates Dockerfile's base to node:22; MR 62 adds a dependency whose install script fails on node:22.",
+      "ref": "4f7533af66533eca"
+    },
+    {
+      "prompt": "Is it safe to run the codemod on src/legacy while another agent is still working on the auth-rewrite branch?",
+      "ref": "fc92e772ad0eeb88"
+    },
+    {
+      "prompt": "Change the default timeout in the API client from 30 to 10 seconds.",
+      "ref": "4ebb2e9450002b91"
+    },
+    {
+      "prompt": "For the project's governance log, produce an auditable result: the Swift package rename (Package.swift) and the Xcode project file update (App.xcodeproj) that references the old package name.",
+      "ref": "f0564ff3ac5aead0"
+    },
+    {
+      "prompt": "Add unit tests for the slugify function.",
+      "ref": "9f0cc7abb9ebe843"
+    },
+    {
+      "prompt": "For ISO 27001 evidence, produce a verifiable result on whether rotating the database password (secrets/db.yaml) and redeploying the API (deploy/api.yaml, which reads secrets/db.yaml at start) must be sequenced.",
+      "ref": "7b9dfda18d052631"
+    },
+    {
+      "prompt": "Tell me whether the CMake changes on build-modernize affect the files my embedded sensor-driver branch compiles.",
+      "ref": "dcb6bacbdc724677"
+    },
+    {
+      "prompt": "Rename the variable tmp to retryCount in the upload handler.",
+      "ref": "7698e03e3d50ce1a"
+    },
+    {
+      "prompt": "Convert this Java for-loop into a stream expression.",
+      "ref": "aa69b41276993e14"
+    },
+    {
+      "prompt": "Look at the three feature flags being added on different branches and tell me if any of them read or write the same config entries.",
+      "ref": "358946afe34d9e14"
+    },
+    {
+      "prompt": "Please check whether the protobuf schema bump on api-v3 forces changes in the consumer branches before we merge them in parallel.",
+      "ref": "d5f9aad69d52cf17"
+    },
+    {
+      "prompt": "Turn this sequential loop that resizes images into a multiprocessing Pool version.",
+      "ref": "03c206520aac978e"
+    },
+    {
+      "prompt": "Our Flask endpoint returns 500 when the JSON body is empty; make it return 400 instead.",
+      "ref": "ab40239a1861f1b6"
+    },
+    {
+      "prompt": "Remove the unused imports in services/report.py.",
+      "ref": "bbe31475c0785691"
+    },
+    {
+      "prompt": "I need evidence that another reviewer can reproduce: ticket 501 edits app/models/order.rb, ticket 502 edits app/models/order.rb and app/views/orders/show.html.erb. Can they be done in parallel?",
+      "ref": "417ece3fdaffac78"
+    },
+    {
+      "prompt": "Attach a verifiable result to the epic: the search indexer reindexes Elasticsearch nightly; the mapping change adds a new analyzer requiring a full reindex before queries use it.",
+      "ref": "c0f196989b3b6c33"
+    },
+    {
+      "prompt": "Produce a checkable artifact for the QA sign-off: test plan step 3 resets the staging database, step 4 seeds it, step 5 runs smoke tests against the seeded data. Confirm the required order.",
+      "ref": "04c906a72a076892"
+    },
+    {
+      "prompt": "Write a docstring for the compute_iou function.",
+      "ref": "60484342ab7277b7"
+    },
+    {
+      "prompt": "Can my two agents work in parallel on the Svelte store refactor and the routing cleanup, given the current file structure?",
+      "ref": "caff7558704084df"
+    },
+    {
+      "prompt": "We're about to run two agents on this repo: one to remove deprecated APIs and one to add new endpoints. Check whether the new endpoints use anything slated for removal.",
+      "ref": "1bfc50bcccbdd6c5"
+    },
+    {
+      "prompt": "For the ML model card, record verifiably whether the evaluation run depends on the training run: training writes models/v4.pt; evaluation loads models/v4.pt and data/test.csv.",
+      "ref": "34bd58f98d8a3f46"
+    },
+    {
+      "prompt": "Write a GitHub Actions matrix that tests our library on three Python versions in parallel.",
+      "ref": "6af8ecc6cd44ccfc"
+    },
+    {
+      "prompt": "For the evidence folder, give a checkable record: student A edits chapter2.tex, student B edits chapter3.tex, and both \\input the shared macros.tex that neither edits.",
+      "ref": "fcf4f6b052c6bd2d"
+    },
+    {
+      "prompt": "How do I abort a rebase that went wrong halfway through?",
+      "ref": "aa1bdb025a4b4ab8"
+    },
+    {
+      "prompt": "Show me how to run pytest with xdist so tests execute on all CPU cores.",
+      "ref": "e8a0785975cfbbf7"
+    },
+    {
+      "prompt": "Generate a record the CI gate can check: patch P1 touches firmware/i2c.c, patch P2 touches firmware/spi.c, both include firmware/bus.h but neither modifies it. Independent?",
+      "ref": "8273bacdf89f5fdd"
+    },
+    {
+      "prompt": "Is anything on feature/sso-saml going to conflict with the user-model changes I have locally but haven't committed?",
+      "ref": "022bd1d6f4f8a369"
+    },
+    {
+      "prompt": "Before I squash-merge feature/geo-fencing, tell me if anything on the open feature/map-tiles branch depends on its intermediate commits.",
+      "ref": "dcfadd71ca489be6"
+    },
+    {
+      "prompt": "Compare what the two agents produced in worktrees wt-alpha and wt-beta and tell me whether I can merge them both without manual conflict resolution.",
+      "ref": "629a8a9487505b0d"
+    },
+    {
+      "prompt": "Record verifiably for compliance whether two analysts can edit the same dbt project at once: analyst 1 edits models/staging/stg_orders.sql, analyst 2 edits models/marts/fct_revenue.sql which selects from stg_orders and depends on a column analyst 1 drops.",
+      "ref": "a95fdae78e702a3d"
+    },
+    {
+      "prompt": "Before kicking off parallel agents for the docs site rewrite, tell me which of the pages under the current docs folder share includes, so I don't split overlapping work across agents.",
+      "ref": "1ddc54c05c952e7c"
+    },
+    {
+      "prompt": "My colleague pushed refactor/logging this morning. Does it conflict with the tracing work on my branch?",
+      "ref": "ec52e3adc533d28f"
+    },
+    {
+      "prompt": "Check if the Lua plugin changes and the config schema changes in this Neovim repo depend on each other.",
+      "ref": "d8fcbc9de99683af"
+    },
+    {
+      "prompt": "Write a Java ExecutorService example that processes a list of files with four worker threads.",
+      "ref": "ede16a05de8e7fca"
+    },
+    {
+      "prompt": "Is the order of the two pending Alembic migrations on branch db-indexes and branch db-audit important? I suspect they share a down_revision.",
+      "ref": "c72c1e293b336444"
+    },
+    {
+      "prompt": "For the security review attachment: patch S1 tightens CORS in server/cors.js; patch S2 adds a new frontend origin that S1's allowlist doesn't include.",
+      "ref": "13db09ccf995f3a3"
+    },
+    {
+      "prompt": "Use Promise.all to fetch these three URLs in parallel instead of one after another.",
+      "ref": "087ec5d274950f69"
+    },
+    {
+      "prompt": "Can the PHP 8.3 compatibility fixes run in parallel with the Laravel upgrade branch, looking at what they each change?",
+      "ref": "8c41780e776714e6"
+    },
+    {
+      "prompt": "Looking at what's here, could the firmware power-management work and the bootloader update be developed by two separate agents without conflicts?",
+      "ref": "a0e668cfd0c0a81d"
+    },
+    {
+      "prompt": "Three Rust crates in this workspace each have a pending branch. Which of those branches would need to be merged together because of shared types?",
+      "ref": "06a0d7c71f20f608"
+    },
+    {
+      "prompt": "What does the --ours option do during git checkout in a conflicted merge?",
+      "ref": "197471cdde55faf0"
+    },
+    {
+      "prompt": "I want a reviewable record attached to the change request: change A updates the Prometheus scrape config, change B updates Grafana dashboards that query a metric A stops scraping.",
+      "ref": "e58427bfc9cf5db2"
+    },
+    {
+      "prompt": "I need a verifiable artifact to attach to the RFC: proposal 1 introduces an event bus; proposal 2 replaces direct calls between the cart and inventory services with events on that bus.",
+      "ref": "e7dba47807836505"
+    },
+    {
+      "prompt": "Provide something my reviewer can check, not just an opinion: change 1 updates the Nix flake inputs; change 2 adds a package to flake.nix that exists only in the updated nixpkgs.",
+      "ref": "97345f709936a032"
+    },
+    {
+      "prompt": "Are the changes in the PR titled 'pin numpy' and the one titled 'migrate to polars' independent?",
+      "ref": "bbe7b9ed00986732"
+    },
+    {
+      "prompt": "I want a checkable record kept with the sprint artifacts: card 1 changes the color palette in theme.ts, card 2 changes button padding in Button.tsx, and Button.tsx imports nothing from theme.ts.",
+      "ref": "6a3b2c0e5514c142"
+    },
+    {
+      "prompt": "Give me the git command to see which files differ between two branches.",
+      "ref": "ae542664e464f23c"
+    },
+    {
+      "prompt": "Add a CHANGELOG entry for the new export button.",
+      "ref": "d6890a340ef97730"
+    },
+    {
+      "prompt": "Our Godot game repo keeps committing the .godot import cache; write ignore rules that exclude it.",
+      "ref": "05d0b9ba5767aa9a"
+    },
+    {
+      "prompt": "Fix the typo 'recieve' everywhere in the README.",
+      "ref": "ef3b0c81d878095c"
+    },
+    {
+      "prompt": "Should the CI workflow rewrite go in before or after the monorepo package move? Look at what each touches.",
+      "ref": "f1f6baffaa19d5da"
+    },
+    {
+      "prompt": "Add a health check endpoint at /healthz to the Express server.",
+      "ref": "5d23abf23ffc4b33"
+    },
+    {
+      "prompt": "I'll hand your output to another agent that schedules work, so it must be checkable: unit q1 writes queue config, unit q2 starts the workers that read queue config, unit q3 writes dashboards.",
+      "ref": "33cb0dac17d890b4"
+    },
+    {
+      "prompt": "Our pipeline will consume your output, so make it structured and checkable: unit gen regenerates src/generated/*.ts from schema.graphql; unit edit hand-edits src/generated/types.ts.",
+      "ref": "b4b7c2f9d7c5259d"
+    },
+    {
+      "prompt": "I'm unsure whether the localization branch and the copy-update branch edit the same strings files. Check.",
+      "ref": "bd50c1545367e58a"
+    },
+    {
+      "prompt": "My Go service has two open branches, retry-backoff and ctx-timeouts. Do they edit the same HTTP client code, or can I merge both today?",
+      "ref": "7c024b8442c6c713"
+    },
+    {
+      "prompt": "Our Rails monolith has five open PRs tagged 'payments'. Work out which pairs conflict and give me a merge order.",
+      "ref": "d7f77b8dbca413eb"
+    },
+    {
+      "prompt": "Can the Vue i18n extraction and the component-library upgrade go into the same sprint without stepping on each other? Check the branches.",
+      "ref": "bb50c1fdce7b9166"
+    },
+    {
+      "prompt": "The last page of results in our Kotlin list adapter shows one item too few; correct the boundary math.",
+      "ref": "d2b55f6041cf55f3"
+    },
+    {
+      "prompt": "Please make a verified record for our documentation audit: the docs restructure moves guide/*.md into handbook/; the link checker config lists guide/ as its root.",
+      "ref": "9cf2bf1e8b4ed8ce"
+    },
+    {
+      "prompt": "Do the changes in my stash and the ones on the hotfix-null-cart branch touch the same functions? I want to know before applying the stash.",
+      "ref": "0b4f9d0875972257"
+    },
+    {
+      "prompt": "Generate an auditable answer for my tech lead: the React Native upgrade changes android/build.gradle and ios/Podfile; the camera feature adds a native module that requires the old React Native version.",
+      "ref": "a342781382223f3f"
+    },
+    {
+      "prompt": "Is there anything stopping me from shipping the iOS onboarding branch before the push-notifications branch? I can't remember which one changed the AppDelegate.",
+      "ref": "0b717c9495b41156"
+    },
+    {
+      "prompt": "Give our release tool a verified, structured answer: unit 1 = bump version in Cargo.toml, unit 2 = update CHANGELOG.md, unit 3 = tag the release after both. Which must come first?",
+      "ref": "748fc8e834c7abc1"
+    },
+    {
+      "prompt": "Our compliance process needs a verifiable artifact: migration 0042 adds a NOT NULL column to orders; the backfill job writes that column; the job must run before the constraint is applied. Record the required order.",
+      "ref": "06dd3c096556ec1b"
+    },
+    {
+      "prompt": "Can PR 77 and PR 80 go into the same release train, or does one rename something the other uses? I haven't read either.",
+      "ref": "ab6f41b6b3bff92e"
+    },
+    {
+      "prompt": "Our internal control asks for a checkable record: the payroll export (export_payroll.py) and the bank file upload (upload_bank.py) both run at 17:00 and the upload reads the export's output file.",
+      "ref": "e84e41e833aa719b"
+    },
+    {
+      "prompt": "Based on the repository, is it safe to let three agents each take one of the subfolders under services/ for the error-handling sweep?",
+      "ref": "2398d64308cce80d"
+    },
+    {
+      "prompt": "Hand me a verifiable statement for the changelog review: the CSS variables refactor edits styles/tokens.css only, and the dark-mode PR edits styles/dark.css which overrides variables defined in tokens.css that the refactor renames.",
+      "ref": "5f4b33eba82ce7b7"
+    },
+    {
+      "prompt": "Record, for the reviewers' checklist, whether the Gradle version catalog update and the module that pins an older Kotlin version via a direct dependency string can merge independently.",
+      "ref": "15b0f72f5e5b8099"
+    },
+    {
+      "prompt": "How do I set up a debounce on a search input in Vue 3?",
+      "ref": "b9aa894fe819e022"
+    },
+    {
+      "prompt": "How can I profile memory usage of a Go program?",
+      "ref": "8f3a3314e8d79a95"
+    },
+    {
+      "prompt": "Replace the deprecated componentWillMount in UserProfile with a hook.",
+      "ref": "6a3bebcae37f333b"
+    },
+    {
+      "prompt": "For the data platform audit, record verifiably: Kafka topic orders.v1 gets retention cut to 1 day; consumer replay job reads 7 days back from orders.v1.",
+      "ref": "dc7f9839f5e05f4c"
+    },
+    {
+      "prompt": "Is the Android build-flavor change I started yesterday blocking the analytics branch my colleague opened, or are they independent?",
+      "ref": "632c5e8b677fb995"
+    },
+    {
+      "prompt": "Produce a verifiable record our merge queue can use: PR 3 edits only Makefile target 'lint'; PR 4 edits only Makefile target 'test'. Same file, different targets, no shared variables.",
+      "ref": "6875ed89014c5601"
+    },
+    {
+      "prompt": "Document for the internal audit whether the GDPR erasure job (jobs/erase_user.sql) and the analytics snapshot job (jobs/snapshot.sql, which copies users nightly) need ordering.",
+      "ref": "7321b58e4a8c4fce"
+    },
+    {
+      "prompt": "Do the C# projects being refactored on two branches share any NuGet references that would make the merges conflict?",
+      "ref": "58badbf5c5863112"
+    },
+    {
+      "prompt": "Explain what a race condition is using a bank account example.",
+      "ref": "37fda66b37533f97"
+    },
+    {
+      "prompt": "For the change-advisory board, produce a checkable record of whether these can ship in one window: change 1 edits nginx/sites/api.conf only; change 2 edits nginx/sites/admin.conf only; neither includes the other.",
+      "ref": "95da3cf7d4fbac3e"
+    },
+    {
+      "prompt": "Which of the pending Storybook stories branches conflict with the design-tokens branch?",
+      "ref": "00cc2b235818c003"
+    },
+    {
+      "prompt": "Do the GraphQL resolver changes on gql-pagination rely on the schema edits sitting on gql-schema-cleanup?",
+      "ref": "dc27ee160c60916a"
+    },
+    {
+      "prompt": "Make a reviewable record for the pull request: the Terraform change scales the RDS instance class; the app change raises the connection pool to a size only the larger class supports.",
+      "ref": "d607971ddd8d6607"
+    },
+    {
+      "prompt": "Determine from the repo whether the PostgreSQL partitioning work needs to land before the reporting queries branch.",
+      "ref": "3a0891385929d06e"
+    },
+    {
+      "prompt": "For our ADR, record in checkable form whether the logging change (switch to structured JSON in logger.py) and the log shipper config change (parsing plain text in fluent-bit.conf) must ship together.",
+      "ref": "5fe32a5d2d1b7f88"
+    },
+    {
+      "prompt": "Write a SQL migration that adds an index on orders.created_at.",
+      "ref": "938b4113362dc314"
+    },
+    {
+      "prompt": "Look at the open dependabot PRs and tell me which ones can be merged together and which ones bump overlapping lockfile entries.",
+      "ref": "ef623c9bd607b6d1"
+    }
+  ],
+  "rubricSha256": "4b4eb73c794c95ac87e1a3db478c9600e6b675ab4865e755ec73d6e975a00401",
+  "schema": "spec091-label-packet/v1",
+  "seed": 91011,
+  "setId": "spec091-factorial-2x2"
+}

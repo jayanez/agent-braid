@@ -8,6 +8,7 @@ unchanged; nothing here spends quota or starts a host.
 import argparse
 import contextlib
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -172,6 +173,133 @@ class LeverBoundaryTests(_Temp):
         source = (ROOT / "agent_braid/lightning_levers.py").read_text(encoding="utf-8")
         self.assertNotIn("integrations/agent-braid/skills", source)
         self.assertNotIn("tooling_mcp", source)
+
+
+# --- T011: the 2x2 freeze check (REQ-013, REQ-044, REQ-046 / SC-014, SC-046, SC-057) -------------------------------
+
+from agent_braid import lightning_gate_b as gate_b  # noqa: E402
+from scripts import spec091_freeze as freeze_2x2  # noqa: E402
+
+DRAFT_2X2 = (ROOT / freeze_2x2.PROTOCOL).read_text('utf-8')
+# One deletion per element the T011 task line names: (expected code, text removed from the draft).
+OMISSIONS = (
+    ('freeze-within-item', '**Within-item design.**'),
+    ('freeze-seeded-blocks', '**Seeded interleaved blocks.**'),
+    ('freeze-contrasts', '**Description main effect:**'),
+    ('freeze-contrasts', '**Hook main effect:**'),
+    ('freeze-contrasts', '- **Interaction:**'),
+    ('freeze-decisive-cell', '## Decisive cell (REQ-044)'),
+    ('freeze-fallback', 'Preregistered here, before any data.'),
+    ('freeze-analysis', '**T007 analysis.**'),
+    ('freeze-holm', '**Recall main effects, Holm.**'),
+    ('freeze-fp-noninferiority', '**False-positive noninferiority per effect.**'),
+    ('freeze-tost', '**Interaction, TOST.**'),
+    ('freeze-hypotheses', '- **H1**'),
+    ('freeze-hypotheses', '- **H2**'),
+    ('freeze-futility', '**Floor:** 0.5.'),
+    ('freeze-futility', '**Counting rules:**'),
+    ('freeze-futility', 'its `futility.arms`'),
+    ('freeze-futility-refusal', '**Binding stop:**'),
+)
+
+
+def codes(text, frozen=False):
+    return {code for code, _ in freeze_2x2.check_text(text, frozen=frozen)[0]}
+
+
+class FreezeCheckTests(unittest.TestCase):
+    """T011: `python -m scripts.spec091_freeze --check` refuses a 2x2 protocol that omits any named element."""
+
+    def test_the_draft_passes_and_reports_open_decisions(self):
+        problems, open_decisions = freeze_2x2.check_text(DRAFT_2X2, frozen=False)
+        self.assertEqual(problems, [])
+        self.assertEqual(open_decisions, ['D1', 'D2'])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / freeze_2x2.PROTOCOL).parent.mkdir(parents=True)
+            (root / freeze_2x2.PROTOCOL).write_text(DRAFT_2X2, 'utf-8')
+            value = freeze_2x2.check(root, items=False)
+            self.assertEqual((value['frozen'], value['problems']), (False, []))
+            # --require-frozen fails until the freeze
+            self.assertIn('freeze-not-frozen', {c for c, _ in freeze_2x2.check(root, require_frozen=True,
+                                                                              items=False)['problems']})
+
+    def test_each_omission_is_refused_with_its_code(self):  # mutation tests, one per element
+        for code, phrase in OMISSIONS:
+            with self.subTest(code=code, phrase=phrase):
+                self.assertIn(phrase, DRAFT_2X2)
+                self.assertIn(code, codes(DRAFT_2X2.replace(phrase, '')))
+
+    def test_block_omissions_are_refused(self):
+        factorial = '"fallback": ["description-only", "use-case-first/absent"],'
+        self.assertIn('freeze-fallback', codes(DRAFT_2X2.replace(factorial, '"fallback": null,')))
+        self.assertIn('freeze-futility', codes(DRAFT_2X2.replace('"floor": 0.5,', '"floor": 0.4,')))
+        self.assertIn('freeze-seeded-blocks', codes(DRAFT_2X2.replace('"scheduleSeed": 91011,', '"scheduleSeed": null,')))
+
+    def test_sc046_a_missing_or_placeholder_decisive_cell_is_refused(self):  # REQ-044
+        null_cell = DRAFT_2X2.replace('"decisiveCell": "DECISIVE-CELL-D1"', '"decisiveCell": null')
+        self.assertIn('freeze-decisive-cell', codes(null_cell))  # refused even in a draft
+        self.assertIn('freeze-decisive-cell', codes(DRAFT_2X2, frozen=True))  # the placeholder at the freeze
+        self.assertIn('freeze-decisive-cell', codes(DRAFT_2X2.replace('"DECISIVE-CELL-D1"', '"current/absent"')))
+
+    def test_the_analysis_must_be_a_shipped_t007_analysis(self):  # REQ-018: in lightning_gate_b.ANALYSES
+        self.assertIn('freeze-analysis', codes(DRAFT_2X2, frozen=True))  # the placeholder at the freeze
+        self.assertIn('freeze-analysis', codes(DRAFT_2X2.replace('"ANALYSIS-D2"', '"logistic-mixed"')))
+
+    def test_decided_text_has_no_open_decision(self):
+        decided = DRAFT_2X2.replace('DECISIVE-CELL-D1', 'use-case-first/present').replace('ANALYSIS-D2',
+                                                                                          gate_b.ANALYSES[0])
+        problems, open_decisions = freeze_2x2.check_text(decided, frozen=False)
+        self.assertEqual((problems, open_decisions), ([], []))
+        # frozen, the draft status line and an unpinned block are still refused
+        self.assertTrue({'freeze-not-frozen', 'freeze-factorial-block'} <= codes(decided, frozen=True))
+
+    def test_the_cli_check_exit_codes(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(freeze_2x2.main(['--check']), 0)
+        self.assertIn('not frozen', out.getvalue())
+        self.assertIn('D1, D2', out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(freeze_2x2.main(['--check', '--require-frozen']), 1)
+        self.assertIn('freeze-not-frozen', err.getvalue())
+
+
+class FutilityStopTests(unittest.TestCase):
+    """SC-057: after a recorded REQ-046 stop, the runner refuses each selection and held-out task."""
+
+    def write(self, root, outcome):
+        path = root / gate_b.FACTORIAL_REPORT
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'futility': {'outcome': outcome}}), 'utf-8')
+
+    def test_a_stop_refuses_selection_and_held_out_tasks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for task in gate_b.STOPPED_TASKS:  # no report yet: nothing is stopped
+                gate_b.check_not_stopped(root, task)
+            self.write(root, 'stop')
+            for task in ('T013', 'T019', 'T014', 'T023', 'T021', 'T015'):
+                with self.subTest(task=task), self.assertRaises(gate_b.GateBError) as caught:
+                    gate_b.check_not_stopped(root, task)
+                self.assertEqual(caught.exception.code, 'futility-stop')
+            for task in ('T016', 'T017', 'T012'):  # the OD-12 documentation and T017 stay allowed
+                gate_b.check_not_stopped(root, task)
+            # the gate B loader refuses a stopped task before reading any gate
+            with self.assertRaises(gate_b.GateBError) as caught:
+                gate_b.load_protocol(root, runner.RunGate('SPEC-091', 'T015', 'missing/FREEZE.json'), 'r')
+            self.assertEqual(caught.exception.code, 'futility-stop')
+            for outcome in ('continue', 'no-outcome'):
+                self.write(root, outcome)
+                gate_b.check_not_stopped(root, 'T013')
+
+    def test_an_unreadable_record_refuses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / gate_b.FACTORIAL_REPORT).parent.mkdir(parents=True)
+            (root / gate_b.FACTORIAL_REPORT).write_text('{}', 'utf-8')
+            with self.assertRaises(gate_b.GateBError) as caught:
+                gate_b.check_not_stopped(root, 'T014')
+            self.assertEqual(caught.exception.code, 'futility-record-invalid')
 
 
 if __name__ == '__main__':
