@@ -61,7 +61,9 @@ class FakeUpstream:
                 payload = b"event: ping\ndata: " + seen + b" and again " + seen + b"\n\n"
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
-                self.send_header("X-Echo", self.headers.get("Authorization") or "")
+                # The Authorization seen, stripped of CR and LF, so header scrubbing is observable.
+                echo = (self.headers.get("Authorization") or "").replace("\r", "").replace("\n", "")
+                self.send_header("X-Echo", echo)
                 self.send_header("Set-Cookie", "session=abc")
                 self.send_header("anthropic-ratelimit-unified-status", "allowed")
                 self.send_header("Transfer-Encoding", "chunked")

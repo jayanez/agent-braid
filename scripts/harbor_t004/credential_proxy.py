@@ -68,6 +68,7 @@ CHUNK = 16 * 1024
 KEYCHAIN = "/usr/bin/security"
 # The credential is a bearer token: printable, no whitespace, no header separators.
 TOKEN = re.compile(r"\A[A-Za-z0-9._~+/=-]{16,4096}\Z")
+HEADER_NAME = re.compile(r"\A[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}\Z")
 ENV_NAME = re.compile(r"\A[A-Z][A-Z0-9_]{0,63}\Z")
 # A forwarded target: a plain path, then an optional plain query. Nothing the upstream could decode
 # into another path (%, backslash, ;) and no fragment.
@@ -600,8 +601,11 @@ def _handler(proxy: CredentialProxy):
                 self.send_response_only(status)
                 answered = True
                 for name, value in response.getheaders():
-                    if name.lower() not in DROP_RESPONSE:
-                        self.send_header(name, scrub.text(value))
+                    if name.lower() in DROP_RESPONSE or not HEADER_NAME.match(name):
+                        continue
+                    # No CR, LF or other control byte is ever written into a response header.
+                    clean = scrub.text(value).replace("\r", "").replace("\n", "")
+                    self.send_header(name, "".join(c for c in clean if c.isprintable()))
                 self.send_header("Connection", "close")
                 self.end_headers()
                 received = 0
