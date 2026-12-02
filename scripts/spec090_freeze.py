@@ -343,6 +343,10 @@ GATE_A_SIMULATIONS = {**pilot_run.SIMULATION_RECORDS, 'T019': f'{pilot.SPEC}/evi
                       'T016-sensitivity': f'{pilot.SPEC}/evidence/sim-decisions-q02.json',
                       'T016-params': f'{pilot.SPEC}/evidence/sim-decisions-params.json'}
 STOP_CHECK_FREEZE = f'{pilot.SPEC}/prompts/stop-check/FREEZE.json'
+STOP_REPORT = f'{pilot.SPEC}/evidence/stop-check.json'
+# T024 v2 (owner option B, 2026-12-02): the corrected A/A check whose passing report the T016 re-freeze names.
+STOP_CHECK_2_FREEZE = f'{pilot.SPEC}/prompts/stop-check-2/FREEZE.json'
+STOP_REPORT_2 = f'{pilot.SPEC}/evidence/stop-check-2.json'
 GATE_A_DRIFT_SEED = 90017
 FROZEN_HEADING = '## Frozen values (*at freeze*)'
 
@@ -400,7 +404,7 @@ def freeze_gate_a(root: Path = ROOT, *, plugin_commit: str, skill_at_commit: byt
     stop = _read_json(root / STOP_CHECK_FREEZE)
     arm = {'pluginCommit': plugin_commit, 'canonicalSha256': arms['digests']['canonicalSha256'],
            'packagedSha256': arms['digests']['packagedSha256'],
-           'stopAfterFirstAttempt': {'rule': 'if-t024-passed', 'report': f'{pilot.SPEC}/evidence/stop-check.json',
+           'stopAfterFirstAttempt': {'rule': 'if-t024-passed', 'report': STOP_REPORT,
                                      't024ProtocolSha256': stop['protocolSha256']}}
     lines = ['', f'- Plugin commit (OD-17 (a), arm under test): `{plugin_commit}`',
              f'- Canonical analyze skill sha256: `{arm["canonicalSha256"]}`',
@@ -433,6 +437,63 @@ def freeze_gate_a(root: Path = ROOT, *, plugin_commit: str, skill_at_commit: byt
                                   'files': {name: summary[name]['sha256'] for name in ('pool', 'split', 'reserve', 'twin')},
                                   'partitionSeed': gate_build.PARTITION_SEED, 'developCommit': commit}
     (root / FREEZE).write_text(pilot.dump(record), encoding='utf-8')
+    return gate
+
+
+REFREEZE_HEADING = '- Re-frozen (T016, 2026-12-02, owner option B):'
+
+
+def refreeze_gate_a_stop(root: Path = ROOT, *, ref: str = 'origin/develop') -> dict:
+    """T016 re-freeze (owner option B, 2026-12-02): point the stop-after-first-attempt rule at the passing T024 v2
+    report and its frozen protocol. Every other frozen value is copied unchanged; the superseded entry is kept in the
+    new one. Refused unless gate A is frozen with the run-1 rule, holds today, and the v2 report on ``ref`` passed under
+    the v2 protocol."""
+    entry = ((load_record(root) or {}).get('entries') or {}).get('gateA')
+    if entry is None:
+        raise FreezeError(f'Gate A has no entry in {FREEZE}', 'gate-a-not-frozen')
+    check_gate_a_frozen(root, require_frozen=True)
+    gate = _read_json(root / GATE_FREEZE)
+    old = gate['arm']['stopAfterFirstAttempt']
+    run1 = _read_json(root / STOP_CHECK_FREEZE)['protocolSha256']
+    if old != {'rule': 'if-t024-passed', 'report': STOP_REPORT, 't024ProtocolSha256': run1}:
+        raise FreezeError('The gate A stop rule is not the run-1 rule this re-freeze replaces', 'gate-a-already-frozen')
+    commit = on_develop(root, [STOP_CHECK_2_FREEZE, STOP_REPORT_2], ref)
+    v2 = _read_json(root / STOP_CHECK_2_FREEZE)['protocolSha256']
+    shown = pilot_run.git(root, 'show', f'{ref}:{STOP_REPORT_2}')
+    try:
+        report = json.loads(shown.stdout) if shown.returncode == 0 else None
+    except ValueError:
+        report = None
+    if not isinstance(report, dict) or report.get('task') != 'T024' or report.get('passed') is not True \
+            or report.get('protocolSha256') != v2:
+        raise FreezeError(f'{STOP_REPORT_2} on {ref} is not a passing T024 report of protocol {v2}', 'gate-a-stop-report')
+    text = (root / PROTOCOL).read_text('utf-8')
+    replacements = [
+        ('`evidence/stop-check.json` on `develop`', '`evidence/stop-check-2.json` on `develop`'),
+        (f'- Stop after first attempt: only if the T024 report of protocol `{run1}` passed',
+         f'- Stop after first attempt: only if the T024 report of protocol `{v2}` passed'),
+    ]
+    for before, after in replacements:
+        if text.count(before) != 1:
+            raise FreezeError(f'The frozen protocol does not carry exactly one {before!r}', 'gate-a-protocol')
+        text = text.replace(before, after, 1)
+    text = text.rstrip('\n') + '\n' + (
+        f'{REFREEZE_HEADING} the stop rule names the passing T024 v2 report `{STOP_REPORT_2}` of protocol `{v2}` '
+        f'(was `{run1}`); superseded protocol sha256 `{entry["protocolSha256"]}`; v2 report on develop commit '
+        f'`{commit}`. No other value changed.\n')
+    check_protocol_text(text)
+    (root / PROTOCOL).write_text(text, encoding='utf-8')
+    gate['arm']['stopAfterFirstAttempt'] = {'rule': 'if-t024-passed', 'report': STOP_REPORT_2, 't024ProtocolSha256': v2}
+    gate['protocolSha256'] = pilot_run.sha256_file(root / PROTOCOL)
+    (root / GATE_FREEZE).write_text(pilot.dump(gate), encoding='utf-8')
+    record = load_record(root)
+    superseded = {k: entry[k] for k in ('protocolSha256', 'gateFreezeSha256', 'developCommit')}
+    record['entries']['gateA'] = dict(entry, protocolSha256=gate['protocolSha256'],
+                                      gateFreezeSha256=pilot_run.sha256_file(root / GATE_FREEZE),
+                                      stopReportCommit=commit,
+                                      supersedes=[*entry.get('supersedes', []), superseded])
+    (root / FREEZE).write_text(pilot.dump(record), encoding='utf-8')
+    check_gate_a_frozen(root, require_frozen=True)
     return gate
 
 
@@ -477,7 +538,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--check', action='store_true', help='check the audit set and, when frozen, its freeze')
     parser.add_argument('--require-frozen', action='store_true', help='with --check: refuse an unfrozen audit set')
-    parser.add_argument('command', nargs='?', choices=['freeze-audit', 'freeze-gate-a'])
+    parser.add_argument('command', nargs='?', choices=['freeze-audit', 'freeze-gate-a', 'refreeze-gate-a-stop'])
     parser.add_argument('--plugin-commit', help='freeze-gate-a: the develop commit whose build is the arm under test')
     parser.add_argument('--host-cli-version', help='freeze-gate-a: the pinned `claude --version` output')
     parser.add_argument('--model', help='freeze-gate-a: the pinned model id')
@@ -488,6 +549,11 @@ def main(argv: list[str] | None = None) -> int:
             entry = record['entries']['audit']
             print(f'Audit freeze entry written to {FREEZE}: sha256 {entry["sha256"]}, {entry["sliceDigest"]}. '
                   'Commit it, open a PR and merge it to develop.')
+            return 0
+        if args.command == 'refreeze-gate-a-stop':
+            gate = refreeze_gate_a_stop()
+            print(f'Gate A re-frozen: protocol sha256 {gate["protocolSha256"]}. Commit {PROTOCOL}, {GATE_FREEZE} '
+                  f'and {FREEZE}, open a PR and merge it to develop.')
             return 0
         if args.command == 'freeze-gate-a':
             commit = pilot_run.git(ROOT, 'rev-parse', '--verify', f'{args.plugin_commit}^{{commit}}').stdout.decode().strip()

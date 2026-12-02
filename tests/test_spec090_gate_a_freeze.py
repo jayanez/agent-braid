@@ -67,7 +67,8 @@ class RefusalTests(unittest.TestCase):
 
 class StopRuleTests(unittest.TestCase):
     def test_stop_applies_only_to_a_passing_report_of_the_frozen_t024_protocol(self):
-        record = {'arm': {'stopAfterFirstAttempt': {'report': gate_run.STOP_REPORT, 't024ProtocolSha256': 'a' * 64}}}
+        record = {'arm': {'stopAfterFirstAttempt': {'rule': 'if-t024-passed', 'report': gate_run.STOP_REPORT,
+                                                't024ProtocolSha256': 'a' * 64}}}
         cases = [(1, b''), (0, b'not json'), (0, json.dumps({'task': 'T024', 'passed': False,
                                                               'protocolSha256': 'a' * 64}).encode()),
                  (0, json.dumps({'task': 'T024', 'passed': True, 'protocolSha256': 'b' * 64}).encode())]
@@ -79,8 +80,102 @@ class StopRuleTests(unittest.TestCase):
             self.assertTrue(gate_run.stop_applies(ROOT, record))
 
 
-if __name__ == '__main__':
-    unittest.main()
+
+class StopRuleV2Tests(unittest.TestCase):
+    """The rule after the T016 re-freeze names the T024 v2 report and protocol; a failing, run-1 or unknown report is
+    refused."""
+    V2 = '1643291059a2b8e0b9fd5536f4591e217966afc4c2cc3aa4f9635543296859f8'
+
+    def _applies(self, rule, report):
+        out = json.dumps(report).encode() if isinstance(report, dict) else report
+        with mock.patch.object(gate_run.pilot_run, 'git', return_value=mock.Mock(returncode=0, stdout=out)) as git:
+            value = gate_run.stop_applies(ROOT, {'arm': {'stopAfterFirstAttempt': rule}})
+        return value, git
+
+    def test_the_committed_v2_report_turns_the_lever_on_under_the_v2_rule(self):
+        rule = {'rule': 'if-t024-passed', 'report': freeze.STOP_REPORT_2, 't024ProtocolSha256': self.V2}
+        report = (ROOT / freeze.STOP_REPORT_2).read_bytes()
+        value, git = self._applies(rule, report)
+        self.assertTrue(value)
+        git.assert_called_once_with(ROOT, 'show', f'origin/develop:{freeze.STOP_REPORT_2}')
+
+    def test_a_failing_mismatched_or_foreign_report_is_refused(self):
+        rule = {'rule': 'if-t024-passed', 'report': freeze.STOP_REPORT_2, 't024ProtocolSha256': self.V2}
+        run1 = json.loads((ROOT / freeze.STOP_REPORT).read_bytes())
+        self.assertFalse(run1['passed'])
+        for report in (dict(run1, protocolSha256=self.V2), run1,
+                       {'task': 'T024', 'passed': True, 'protocolSha256': run1['protocolSha256']},
+                       {'task': 'T022', 'passed': True, 'protocolSha256': self.V2},
+                       {'task': 'T024', 'passed': 'true', 'protocolSha256': self.V2}, b'[]'):
+            self.assertFalse(self._applies(rule, report)[0], report)
+        good = {'task': 'T024', 'passed': True, 'protocolSha256': self.V2}
+        for bad_rule in (dict(rule, report='specs/x.json'), dict(rule, rule='always')):
+            self.assertFalse(self._applies(bad_rule, good)[0], bad_rule)
+
+
+class RefreezeTests(unittest.TestCase):
+    """T016 re-freeze (owner option B): only the stop rule changes; everything else is byte-identical."""
+
+    def _tree(self, tmp):
+        import shutil
+        from pathlib import Path
+        root = Path(tmp)
+        shutil.copytree(ROOT / pilot.SPEC, root / pilot.SPEC)
+        return root
+
+    def _report(self, **change):
+        value = json.loads((ROOT / freeze.STOP_REPORT_2).read_bytes())
+        value.update(change)
+        return mock.Mock(returncode=0, stdout=json.dumps(value).encode())
+
+    def _refreeze(self, root, report):
+        with mock.patch.object(freeze, 'on_develop', return_value='c' * 40), \
+                mock.patch.object(freeze.pilot_run, 'git', return_value=report):
+            return freeze.refreeze_gate_a_stop(root)
+
+    def test_only_the_stop_rule_and_its_hashes_change(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._tree(tmp)
+            before_gate = json.loads((root / freeze.GATE_FREEZE).read_text())
+            before_entry = freeze.load_record(root)['entries']['gateA']
+            before_text = (root / freeze.PROTOCOL).read_text()
+            gate = self._refreeze(root, self._report())
+            v2 = StopRuleV2Tests.V2
+            self.assertEqual(gate['arm']['stopAfterFirstAttempt'],
+                             {'rule': 'if-t024-passed', 'report': freeze.STOP_REPORT_2, 't024ProtocolSha256': v2})
+            for key in before_gate:
+                if key not in ('arm', 'protocolSha256'):
+                    self.assertEqual(gate[key], before_gate[key], key)
+            self.assertEqual({k: v for k, v in gate['arm'].items() if k != 'stopAfterFirstAttempt'},
+                             {k: v for k, v in before_gate['arm'].items() if k != 'stopAfterFirstAttempt'})
+            entry = freeze.load_record(root)['entries']['gateA']
+            for key in ('pluginCommit', 'files', 'partitionSeed', 'developCommit', 'task', 'gateFreeze'):
+                self.assertEqual(entry[key], before_entry[key], key)
+            self.assertEqual(entry['supersedes'], [{k: before_entry[k] for k in
+                                                    ('protocolSha256', 'gateFreezeSha256', 'developCommit')}])
+            text = (root / freeze.PROTOCOL).read_text()
+            self.assertNotIn(before_gate['arm']['stopAfterFirstAttempt']['t024ProtocolSha256'],
+                             text.split(freeze.REFREEZE_HEADING)[0])
+            self.assertEqual(text.count(freeze.REFREEZE_HEADING), 1)
+            changed = [line for line in text.splitlines() if line not in before_text.splitlines()]
+            self.assertEqual(len(changed), 3, changed)
+            self.assertTrue(freeze.check_gate_a_frozen(root, require_frozen=True)['frozen'])
+            with self.assertRaises(pilot.PilotError) as caught:  # a second re-freeze is refused
+                self._refreeze(root, self._report())
+            self.assertEqual(caught.exception.code, 'gate-a-already-frozen')
+
+    def test_a_failing_or_mismatched_v2_report_is_refused(self):
+        import tempfile
+        for report in (self._report(passed=False), self._report(protocolSha256='b' * 64), self._report(task='T022'),
+                       mock.Mock(returncode=128, stdout=b''), mock.Mock(returncode=0, stdout=b'not json')):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = self._tree(tmp)
+                before = {p: (root / p).read_bytes() for p in (freeze.PROTOCOL, freeze.GATE_FREEZE, freeze.FREEZE)}
+                with self.assertRaises(pilot.PilotError) as caught:
+                    self._refreeze(root, report)
+                self.assertEqual(caught.exception.code, 'gate-a-stop-report')
+                self.assertEqual(before, {p: (root / p).read_bytes() for p in before})
 
 
 class StopDecisionTests(unittest.TestCase):
@@ -103,3 +198,7 @@ class ZeroRuleWrappingTests(unittest.TestCase):
                      'None of the prompts is 0/3.', 'the gate requires that no prompt is 0/3; the reserve is not used.'):
             with self.assertRaises(freeze.FreezeError, msg=text):
                 freeze.check_protocol_text(text)
+
+
+if __name__ == '__main__':
+    unittest.main()
