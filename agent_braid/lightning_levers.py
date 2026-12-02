@@ -29,6 +29,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import sys
 
@@ -307,6 +308,112 @@ def expected_overrides(arm: Arm) -> dict | None:
             'instructionsSuffix': LAB_INSTRUCTIONS_SENTENCE if 'serverInstructions' in arm.levers else ''}
 
 
+# Which files of a native build serve which host (scripts/build_native_plugin.py `assemble`). Claude Code loads
+# `.claude-plugin/plugin.json` and `.mcp.json` (with `launch`, `runtime/` and `skills/`). Codex loads the
+# agent-plugins `mcp.json`, the `com.openai` extension of `plugin.json` and the marketplace `.agents/plugins/
+# marketplace.json`; OpenCode loads `package.json` and `opencode/index.js`. `plugin.json` itself stays: the MCP server
+# reads its `version` (`plugin_mcp._plugin_version`), which every rollout records (SPEC-090 REQ-014).
+CLAUDE_ENTRIES = ('.claude-plugin/plugin.json', '.mcp.json')
+CODEX_FILES = ('mcp.json',)
+CODEX_EXTENSION = 'com.openai'
+CODEX_MARKETPLACE = '.agents'  # at the marketplace root, two levels above the plugin directory
+OPENCODE_FILES = ('package.json', 'opencode')
+CLAUDE_ONLY_SCHEMA = 'braid-lightning-claude-only/v0.1'
+
+
+def _marketplace_root(plugin: Path) -> Path | None:
+    return plugin.parents[1] if len(plugin.parents) > 1 and plugin.parent.name == 'plugins' else None
+
+
+def packaged_hosts(plugin_dir) -> list[str]:
+    """The hosts a build output carries an entry for, read from its files (not from its provenance)."""
+    plugin = Path(plugin_dir)
+    hosts = []
+    if all((plugin / name).is_file() for name in CLAUDE_ENTRIES):
+        hosts.append('claude')
+    market = _marketplace_root(plugin)
+    codex = any(os.path.lexists(plugin / name) for name in CODEX_FILES) \
+        or (market is not None and os.path.lexists(market / CODEX_MARKETPLACE))
+    try:
+        manifest = json.loads((plugin / 'plugin.json').read_text('utf-8')) if (plugin / 'plugin.json').is_file() else {}
+    except ValueError:
+        manifest = {}
+    if isinstance(manifest, dict) and CODEX_EXTENSION in (manifest.get('extensions') or {}):
+        codex = True
+    if codex:
+        hosts.append('codex')
+    if any(os.path.lexists(plugin / name) for name in OPENCODE_FILES):
+        hosts.append('opencode')
+    return hosts
+
+
+def claude_only_package(plugin_dir) -> dict:
+    """Strip a fresh, unlevered build output to its Claude Code entries (REQ-025): remove the Codex `mcp.json`, the
+    `com.openai` extension of `plugin.json`, the marketplace `.agents/` directory and any OpenCode entry; then record
+    in provenance the hosts the package now carries, read from its files, and regenerate the package inventory. The
+    result is a laboratory package, never releasable (`release_problems`)."""
+    plugin = Path(plugin_dir).resolve()
+    if plugin.is_relative_to(ROOT):
+        raise LeverError('A Claude Code-only package is made from a build output outside the repository only')
+    try:
+        verify_package(plugin)
+        provenance = _provenance(plugin)
+    except (OSError, ValueError) as exc:
+        raise LeverError('The build output is not intact; rebuild it before packaging it for Claude Code') from exc
+    if 'laboratory' in provenance or 'claudeOnly' in provenance:
+        raise LeverError('The build output was already changed')
+    removed = []
+    for name in (*CODEX_FILES, *OPENCODE_FILES):
+        path = plugin / name
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        elif os.path.lexists(path):
+            path.unlink()
+        else:
+            continue
+        removed.append(name)
+    market = _marketplace_root(plugin)
+    if market is not None and os.path.lexists(market / CODEX_MARKETPLACE):
+        claude_market = market / '.claude-plugin' / 'marketplace.json'
+        if not claude_market.is_file() or claude_market.is_symlink():
+            raise LeverError(f'{market} is not an assembled build output; its {CODEX_MARKETPLACE} is left in place')
+        if (market / CODEX_MARKETPLACE).is_symlink() or not (market / CODEX_MARKETPLACE).is_dir():
+            raise LeverError(f'{market / CODEX_MARKETPLACE} is not a plain directory of the build output')
+        shutil.rmtree(market / CODEX_MARKETPLACE)
+        removed.append(f'../../{CODEX_MARKETPLACE}')
+    manifest_path = plugin / 'plugin.json'
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text('utf-8'))
+        extensions = dict(manifest.get('extensions') or {})
+        if extensions.pop(CODEX_EXTENSION, None) is not None:
+            manifest = {k: v for k, v in manifest.items() if k != 'extensions'}
+            if extensions:
+                manifest['extensions'] = extensions
+            _write_json(manifest_path, manifest)
+            removed.append(f'plugin.json#extensions.{CODEX_EXTENSION}')
+    hosts = packaged_hosts(plugin)
+    if hosts != ['claude']:
+        raise LeverError(f'The Claude Code-only package carries the hosts {hosts}, not claude alone')
+    record = {'schema': CLAUDE_ONLY_SCHEMA, 'removed': removed, 'releasable': False}
+    _write_json(plugin / 'provenance.json', dict(provenance, hosts=hosts, claudeOnly=record))
+    package = json.loads((plugin / 'package-inventory.json').read_text(encoding='utf-8'))
+    _write_json(plugin / 'package-inventory.json', dict(package, files=inventory(plugin)))
+    verify_package(plugin)
+    return dict(record, hosts=hosts)
+
+
+def hook_host_problems(plugin: Path, provenance: dict) -> list[str]:
+    """REQ-025, positively: a hook build is packaged for Claude Code alone, by its provenance and by its files."""
+    problems = []
+    if provenance.get('hosts') != ['claude']:
+        problems.append(f'A hook build must record hosts [\'claude\'] in its provenance, not '
+                        f'{provenance.get("hosts")!r} (REQ-025)')
+    found = packaged_hosts(plugin)
+    if found != ['claude']:
+        problems.append(f'A hook build must carry Claude Code entries only, not {found} (REQ-025)')
+    return problems
+
+
 def _provenance(plugin: Path) -> dict:
     value = json.loads(_read_regular(plugin / 'provenance.json', _PROVENANCE_MAX_BYTES))
     if not isinstance(value, dict):
@@ -348,8 +455,9 @@ def build_arm(plugin_dir, arm: Arm) -> dict:
     problems = cap_problems()
     hook_files = None
     if 'hook' in arm.levers:
-        if set(provenance.get('hosts') or ()) - {'claude'}:
-            raise LeverError('A hook build must not be a build packaged for other hosts (REQ-025)')
+        host_problems = hook_host_problems(plugin, provenance)
+        if host_problems:
+            raise LeverError('; '.join(host_problems))
         problems += hook_cap_problems()
         hook_files = expected_hook_files()  # refuses a hook text that differs from the frozen hash (SC-008)
     if 'explicitCommand' in arm.levers:
@@ -529,6 +637,9 @@ def release_problems(plugin_dir, adr: Path = ADR_0038) -> list[str]:
         problems.append('provenance.json is unreadable')
     if 'laboratory' in provenance:
         problems.append('provenance.json marks a laboratory build, which is never releasable (REQ-025)')
+    elif 'claudeOnly' in provenance:
+        problems.append('provenance.json marks a Claude Code-only laboratory package, which is never releasable '
+                        '(REQ-025)')
     elif provenance:
         problems += _skill_problems(plugin, provenance, None)
     overrides_path = plugin / SURFACE_OVERRIDES_NAME

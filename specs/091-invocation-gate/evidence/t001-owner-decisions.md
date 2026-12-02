@@ -270,3 +270,19 @@ Consequences recorded with the decision:
 - The REQ-046 futility rule after the 2×2 still applies unchanged, and so do its floor, α and counting rules.
 - The decision authorizes no rollout. Every later quota-spending run still needs its freeze and an owner yes (REQ-045).
 - R2 (the ADR 0042 trigger rewrite), deferred until after this checkpoint, may now be taken up.
+
+## Addendum (2026-12-02): T011 decisive cell and analysis
+
+The owner decided, as guided questions in the orchestrator session of 2026-12-02, the two T011 choices left open by
+the 2×2 protocol draft (`prompts/factorial-2x2/protocol.md`), before any 2×2 label freeze or protocol freeze.
+
+| Decision | Choice | Reason |
+| --- | --- | --- |
+| D1, decisive cell (REQ-044) | `use-case-first/present` (use-case-first description and hook) | The cell with both levers on; its paired comparison with `current/absent` is the REQ-014 criterion, the selection incumbent (REQ-041) and the tripwire reference (REQ-015). |
+| D2, analysis (REQ-013 (c), REQ-018) | `exact-mcnemar` (exact paired McNemar per contrast) | It replaces the T007 pick `logistic-mixed`, which has no implementation in `lightning_gate_b`, failed to fit in 15 simulated cells and reached a worst-case type I error of 0.08. In the same record (`evidence/sim-gate-b.json`), `exact-mcnemar` has minimum power 0.90 at the OD-7 size, worst-case type I error 0.055 and pooled family-wise false rejection 0.039, within the OD-19 α. |
+
+Consequences recorded with the decision:
+
+- Both values are written into the protocol draft's `gateB` block and are pinned by the T011 freeze.
+- D3 is unchanged: with OD-7 = 156, `eta` stays `null` and H2 is declared inconclusive before the run (OD-18).
+- The decisions authorize no rollout; T012 still needs the freeze, the owner's yes line and the T018 report (REQ-046).

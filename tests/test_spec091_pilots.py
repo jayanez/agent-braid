@@ -1200,10 +1200,17 @@ class Factorial2x2FreezeTests(unittest.TestCase):
     def fake_hook_check(self, plugin, arm):
         return {'status': self.hook_status, 'problems': [] if self.hook_status != 'unavailable' else ['no context']}
 
-    def decide(self):
+    def decide(self):  # D1 and D2 were decided on 2026-12-02: the committed protocol carries them
+        text = (self.root / factorial_2x2_run.PROTOCOL).read_text('utf-8')
+        self.assertNotIn('DECISIVE-CELL-D1', text)
+        self.assertNotIn('ANALYSIS-D2', text)
+
+    def reopen(self):
+        """The protocol with the owner decisions open again, as placeholders."""
         path = self.root / factorial_2x2_run.PROTOCOL
-        path.write_text(path.read_text('utf-8').replace('DECISIVE-CELL-D1', 'use-case-first/present')
-                        .replace('ANALYSIS-D2', gate_b.ANALYSES[0]), 'utf-8')
+        path.write_text(path.read_text('utf-8')
+                        .replace('"decisiveCell": "use-case-first/present"', '"decisiveCell": "DECISIVE-CELL-D1"')
+                        .replace('"analysis": "exact-mcnemar"', '"analysis": "ANALYSIS-D2"'), 'utf-8')
 
     def freeze(self, **kwargs):
         return factorial_2x2_run.freeze(self.root, write=kwargs.pop('write', True), plugin_commit='a' * 40,
@@ -1216,6 +1223,7 @@ class Factorial2x2FreezeTests(unittest.TestCase):
         return caught.exception.code
 
     def test_the_freeze_waits_for_the_owner_decisions(self):  # D1, D2 (REQ-044, SC-046)
+        self.reopen()
         self.assertEqual(self.refusal(), 'owner-decision-open')
         self.assertFalse((self.root / factorial_2x2_run.FREEZE).exists())
 
@@ -1292,6 +1300,14 @@ class Factorial2x2RehearsalTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.skills = write_skills(self.tmp / 'skills', pins)
 
+    def test_a_rehearsal_stands_in_only_for_open_decisions(self):
+        gate_block, _, _ = factorial_2x2_run.draft_values((ROOT / factorial_2x2_run.PROTOCOL).read_text('utf-8'))
+        opened = dict(gate_block, decisiveCell='DECISIVE-CELL-D1', analysis='ANALYSIS-D2')
+        protocol = factorial_2x2_run.rehearsal_protocol(opened)
+        self.assertEqual((protocol.decisiveCell, protocol.analysis), ('use-case-first/present', 'exact-mcnemar'))
+        decided = factorial_2x2_run.rehearsal_protocol(dict(gate_block, decisiveCell='current/present'))
+        self.assertEqual(decided.decisiveCell, 'current/present')  # a decided value is never replaced
+
     def test_the_full_schedule_is_2592_slots(self):  # 216 items x 3 repetitions x 4 cells
         self.assertEqual(len(screening_run.pilots.blocks(ROOT, factorial_2x2_run.FACTORIAL_PILOT)) * len(gate_b.CELLS),
                          2592)
@@ -1304,7 +1320,8 @@ class Factorial2x2RehearsalTests(unittest.TestCase):
         value = factorial_2x2_run.report(self.home, 'rehearsal-2x2', rehearsal=True, prompts=8)
         self.assertEqual((value['status'], value['label']), ('complete', 'pipeline-only'))
         self.assertEqual(set(value['cells']), set(gate_b.CELLS))
-        self.assertEqual(set(value['rehearsalStandIns']), {'decisiveCell', 'analysis'})
+        self.assertEqual(value['rehearsalStandIns'], {})  # D1 and D2 decided: no stand-in
+        self.assertEqual((value['decisiveCell'], value['analysis']), ('use-case-first/present', 'exact-mcnemar'))
         self.assertIn(value['futility']['outcome'], ('stop', 'continue', 'no-outcome'))
         self.assertIn('screening-report-missing', value['futility']['reasons'])  # no T018 report: arms unread
         stand_in = screening_report(arm(50), arm(0))

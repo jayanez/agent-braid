@@ -64,19 +64,33 @@ def arm(*flags, host="claude-code", model="claude-sonnet-5-5", commit=COMMIT):
     return levers.Arm(plugin_commit=commit, host=host, model=model, levers=frozenset(flags))
 
 
-def make_build(parent: Path) -> Path:
-    """A synthetic build output with the packaged analyze skill, provenance and a matching inventory."""
+def make_build(parent: Path, hosts=("claude",)) -> Path:
+    """A synthetic build output with the packaged analyze skill, provenance and a matching inventory, carrying the
+    entries of ``hosts`` (default: Claude Code only, as `lightning_levers.claude_only_package` leaves a build) and
+    recording them in provenance (``hosts=None``: no entries and no provenance hosts)."""
     plugin = parent / "plugins/agent-braid"
     skill = plugin / "skills/analyze/SKILL.md"
     skill.parent.mkdir(parents=True)
     skill.write_text(package_skill(CANONICAL_SKILL.read_text(encoding="utf-8")), encoding="utf-8")
-    (plugin / "plugin.json").write_text(json.dumps({"name": "agent-braid", "version": "0.0.0-test"}))
+    manifest = {"name": "agent-braid", "version": "0.0.0-test"}
+    hosts = tuple(hosts or ())
+    if "claude" in hosts:
+        (plugin / ".claude-plugin").mkdir()
+        (plugin / ".claude-plugin/plugin.json").write_text(json.dumps(manifest))
+        (plugin / ".mcp.json").write_text(json.dumps({"mcpServers": {"agent-braid": {"command": "launch"}}}))
+    if "codex" in hosts:
+        manifest = dict(manifest, extensions={"com.openai": {"requires_local_executor": True}})
+        (plugin / "mcp.json").write_text(json.dumps({"mcpServers": {"agent-braid": {"command": "./launch"}}}))
+    if "opencode" in hosts:
+        (plugin / "package.json").write_text(json.dumps({"name": "agent-braid"}))
+    (plugin / "plugin.json").write_text(json.dumps(manifest))
     skill_record = {"canonicalName": "agent-braid-analyze", "packagedName": "analyze",
                     "packagedSha256": sha256_file(skill)}
-    (plugin / "provenance.json").write_text(json.dumps({"schema": "agent-braid-plugin-provenance/v1",
-                                                        "version": "0.0.0-test", "sourceCommit": COMMIT,
-                                                        "sourceDirty": False,
-                                                        "skillNaming": {"skills": [skill_record]}}))
+    provenance = {"schema": "agent-braid-plugin-provenance/v1", "version": "0.0.0-test", "sourceCommit": COMMIT,
+                  "sourceDirty": False, "skillNaming": {"skills": [skill_record]}}
+    if hosts:
+        provenance["hosts"] = list(hosts)
+    (plugin / "provenance.json").write_text(json.dumps(provenance))
     (plugin / "package-inventory.json").write_text(json.dumps({"schema": "agent-braid-plugin-package/v1",
                                                                "version": "0.0.0-test", "files": inventory(plugin)}))
     return plugin
@@ -681,6 +695,57 @@ class HookTests(_Temp):
         levers.build_arm(built, arm("hook"))
         with mock.patch.object(levers, "HOOK_SOURCE", source), self.assertRaises(levers.LeverError):
             levers.verify_build(built, arm("hook"))
+
+    def test_a_hook_build_needs_provenance_hosts_claude(self):  # REQ-025, positive: missing hosts refused
+        plugin = make_build(self.base / "a")
+        provenance = json.loads((plugin / "provenance.json").read_text())
+        del provenance["hosts"]
+        (plugin / "provenance.json").write_text(json.dumps(provenance))
+        rewrite_inventory(plugin)
+        with self.assertRaisesRegex(levers.LeverError, "record hosts"):
+            levers.build_arm(plugin, arm("hook"))
+        with self.assertRaisesRegex(levers.LeverError, "REQ-025"):  # no host entries and no hosts at all
+            levers.build_arm(make_build(self.base / "b", hosts=None), arm("hook"))
+
+    def test_a_hook_build_refuses_a_stray_codex_or_opencode_entry(self):  # by the files, whatever provenance says
+        def stray(name, change):
+            plugin = make_build(self.base / name)
+            change(plugin)
+            rewrite_inventory(plugin)
+            return plugin
+        cases = {
+            "mcp": lambda p: (p / "mcp.json").write_text("{}"),
+            "extension": lambda p: (p / "plugin.json").write_text(json.dumps(
+                {"name": "agent-braid", "version": "0.0.0-test", "extensions": {"com.openai": {}}})),
+            "opencode": lambda p: (p / "package.json").write_text("{}"),
+            "marketplace": lambda p: (p.parents[1] / ".agents/plugins").mkdir(parents=True),
+        }
+        for name, change in cases.items():
+            with self.subTest(entry=name), self.assertRaisesRegex(levers.LeverError, "Claude Code entries only"):
+                levers.build_arm(stray(name, change), arm("hook"))
+
+    def test_claude_only_package_strips_other_hosts_and_records_hosts_from_files(self):
+        plugin = make_build(self.base / "a", hosts=("claude", "codex", "opencode"))
+        (plugin.parents[1] / ".agents/plugins").mkdir(parents=True)
+        (plugin.parents[1] / ".agents/plugins/marketplace.json").write_text("{}")
+        (plugin.parents[1] / ".claude-plugin").mkdir(exist_ok=True)
+        (plugin.parents[1] / ".claude-plugin/marketplace.json").write_text("{}")
+        self.assertEqual(levers.packaged_hosts(plugin), ["claude", "codex", "opencode"])
+        record = levers.claude_only_package(plugin)
+        self.assertEqual(record["hosts"], ["claude"])
+        self.assertEqual(set(record["removed"]), {"mcp.json", "package.json", "../../.agents",
+                                                  "plugin.json#extensions.com.openai"})
+        self.assertFalse((plugin.parents[1] / ".agents").exists())
+        self.assertEqual(json.loads((plugin / "plugin.json").read_text())["version"], "0.0.0-test")  # kept
+        provenance = json.loads((plugin / "provenance.json").read_text())
+        self.assertEqual(provenance["hosts"], ["claude"])
+        verify_package(plugin)
+        self.assertIn("Claude Code-only", " ".join(levers.release_problems(plugin)))  # never releasable
+        levers.build_arm(plugin, arm("hook"))  # passes the positive check
+        with self.assertRaisesRegex(levers.LeverError, "already"):
+            levers.claude_only_package(plugin)
+        with self.assertRaisesRegex(levers.LeverError, "not claude alone"):  # no Claude entries to keep
+            levers.claude_only_package(make_build(self.base / "b", hosts=("codex",)))
 
     def test_a_hook_build_refuses_a_build_packaged_for_other_hosts(self):
         plugin = make_build(self.base / "a")
