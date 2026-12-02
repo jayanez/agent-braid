@@ -9,8 +9,8 @@
 Each ``run`` is refused unless the T016 freeze holds on ``origin/develop`` and a dated owner yes line in
 ``evidence/owner-yes.md`` names this task, run id and the frozen protocol sha256. Run it again to resume: a later
 session fills only the unfilled slots. Whether rollouts stop after the first attempt follows the frozen rule: only when
-``evidence/stop-check.json`` on ``origin/develop`` is the passing T024 report of the frozen T024 protocol. The T017
-verdict (0/3 reviews, reserve, ``lightning_gate_a.analyse``) is T017's own step. This module never writes an owner
+the T024 report the frozen rule names (since the 2026-12-02 re-freeze, ``evidence/stop-check-2.json``) passed on
+``origin/develop`` under the T024 protocol it names. The T017 verdict (0/3 reviews, reserve, ``lightning_gate_a.analyse``) is T017's own step. This module never writes an owner
 yes line.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ from scripts import spec090_pilot_run as pilot_run
 
 ROOT = pilot.ROOT
 TRIPWIRE = f'{pilot.SPEC}/evidence/gate0-report.json'
-STOP_REPORT = f'{pilot.SPEC}/evidence/stop-check.json'
+STOP_REPORT = freeze.STOP_REPORT
 ARM = 'shipped'
 TASKS = {'T022': (gate_build.TWIN, 'spec090-gate-a-twin', 1), 'T017': (gate_build.SPLIT, 'spec090-gate-a-split', 3)}
 
@@ -47,9 +47,11 @@ def load_gate(root: Path = ROOT) -> dict:
 
 
 def stop_applies(root: Path, record: dict) -> bool:
-    """The frozen rule: stop after the first attempt only when the T024 report on develop passed under the frozen
-    T024 protocol."""
+    """The frozen rule: stop after the first attempt only when the T024 report the rule names (on develop) passed under
+    the T024 protocol the rule names. Since the T016 re-freeze of 2026-12-02 that is the v2 report and protocol."""
     rule = record['arm']['stopAfterFirstAttempt']
+    if rule.get('rule') != 'if-t024-passed' or rule.get('report') not in (freeze.STOP_REPORT, freeze.STOP_REPORT_2):
+        return False
     shown = pilot_run.git(root, 'show', f'origin/develop:{rule["report"]}')
     if shown.returncode != 0:
         return False
@@ -57,7 +59,7 @@ def stop_applies(root: Path, record: dict) -> bool:
         value = json.loads(shown.stdout)
     except ValueError:
         return False
-    return value.get('task') == 'T024' and value.get('passed') is True \
+    return isinstance(value, dict) and value.get('task') == 'T024' and value.get('passed') is True \
         and value.get('protocolSha256') == rule['t024ProtocolSha256']
 
 
@@ -95,7 +97,7 @@ def run(home, run_id: str, task: str, *, quota_remaining: int, root: Path = ROOT
     record = load_gate(root)
     path, prompt_set, _ = TASKS[task]
     freeze.on_develop(root, [freeze.GATE_FREEZE, record['protocolPath'], *freeze.GATE_A_FILES, freeze.OD18_RECORD,
-                             freeze.PILOT_RECORD, freeze.STOP_CHECK_FREEZE,
+                             freeze.PILOT_RECORD, freeze.STOP_CHECK_FREEZE, freeze.STOP_CHECK_2_FREEZE,
                              *(e['path'] for e in record['simulationRecords'])])
     protocol = gate_a.GateAProtocol.parse(record['gateA'])
     if task == 'T017':

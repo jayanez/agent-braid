@@ -1,0 +1,1852 @@
+{
+ "schema": "braid-lightning-stop-check/v0.2",
+ "specification": "SPEC-090",
+ "task": "T024",
+ "runId": "spec090-stop-check-2",
+ "label": "host-run",
+ "protocolSha256": "1643291059a2b8e0b9fd5536f4591e217966afc4c2cc3aa4f9635543296859f8",
+ "driftVerdict": null,
+ "validFirstAttempt": {
+  "full": 63,
+  "stop": 68,
+  "pairs": 100,
+  "discordant": {
+   "fullOnly": 8,
+   "stopOnly": 13
+  },
+  "difference": 0.05,
+  "interval": [
+   -0.0461,
+   0.1441
+  ],
+  "margin": 0.15,
+  "critical": 2.08
+ },
+ "fullArmCutAudited": 79,
+ "fullArmCutNotFired": 0,
+ "checks": {
+  "complete": true,
+  "stoppedAfterRecordedAttempt": true,
+  "stopEffective": true,
+  "fullArmCutUnchanged": true,
+  "equivalent": true
+ },
+ "passed": true,
+ "stoppedRollouts": 85,
+ "usageMeans": {
+  "full": {
+   "outputTokens": 1859.79,
+   "inputTokens": 7.7,
+   "durationSeconds": 16.649
+  },
+  "stop": {
+   "outputTokens": 125.33,
+   "inputTokens": 6.06,
+   "durationSeconds": 11.066
+  }
+ },
+ "rows": [
+  {
+   "prompt": "SC2-001",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-002",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-003",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-004",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-005",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-006",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-007",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-008",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-009",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-010",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-011",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-012",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-013",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-014",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-015",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-016",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-017",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-018",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-019",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-020",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-021",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-022",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-023",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-024",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-025",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-026",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-027",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-028",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-029",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-030",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-031",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-032",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-033",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-034",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-035",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-036",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-037",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-038",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-039",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-040",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-041",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-042",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-043",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-044",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-045",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-046",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-047",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-048",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-049",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-050",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-051",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-052",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-053",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-054",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-055",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-056",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-057",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-058",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-059",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-060",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-061",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-062",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-063",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-064",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-065",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-066",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-067",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-068",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-069",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-070",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-071",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-072",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-073",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-074",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-075",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-076",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-077",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-078",
+   "full": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false,
+    "cut": {
+     "fired": false,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": false,
+    "stopped": false
+   }
+  },
+  {
+   "prompt": "SC2-079",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-080",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-081",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-082",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-083",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-084",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-085",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-086",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-087",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-088",
+   "full": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-089",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-090",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-091",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-092",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-093",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-094",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-095",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-096",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-097",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-098",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-099",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  },
+  {
+   "prompt": "SC2-100",
+   "full": {
+    "valid": true,
+    "firstAttempt": true,
+    "stopped": false,
+    "cut": {
+     "fired": true,
+     "firstAttemptEqual": true,
+     "validEqual": true
+    }
+   },
+   "stop": {
+    "valid": false,
+    "firstAttempt": true,
+    "stopped": true
+   }
+  }
+ ],
+ "claim": "A/A check of a measurement lever; supports no hypothesis",
+ "executionAuthorization": false
+}
