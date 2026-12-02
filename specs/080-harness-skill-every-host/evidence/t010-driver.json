@@ -12,7 +12,7 @@
   "date": "2026-11-30",
   "baseCommit": "58f505e47c5ce2b5f643f6ebced323e2a959cc93",
   "candidateCommit": "the head of the T010 driver pull request; this file is part of it, so it cannot name its own commit",
-  "status": "driver ready; the three T010 evidence files (heldout-claude.json, heldout-codex.json, heldout-opencode.json, the names the driver writes) are not obtained. Their run needs the owner's yes, host quota and a candidate build that packages the harness skill (T005, held for the Lightning pilots).",
+  "status": "driver ready; the three T010 evidence files (heldout-claude.json, heldout-codex.json, heldout-opencode.json, the names the driver writes) are not obtained. Their run needs the owner's yes, host quota and a candidate build that packages the harness skill (T005, merged in 5f673d38).",
   "files": {
     "scripts/spec080_heldout_runs.py": "the driver: preflight, sessions, scoring, summary and evidence",
     "scripts/spec080_heldout_fixture.py": "rebuilds the fixture workspace deterministically from the harness test record builders",
@@ -68,10 +68,11 @@
   "runCommand": {
     "command": "\"$BUILD_VENV/bin/python\" -m scripts.spec080_heldout_runs --real --plugin-dir \"$PLUGIN\" --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>",
     "probeFirst": "the same command with --limit-prompts 1 --repetitions 1 (label probe, never a measurement)",
-    "workingDirectory": "the root of a clean Agent Braid checkout that includes T005 (origin/develop at or after 5f673d38, where T005 merged)",
+    "workingDirectory": "the root of a clean Agent Braid checkout that includes T005 (origin/develop at or after 5f673d38)",
     "preconditions": [
       "The owner's yes for the T010 run and host quota for 90 sessions plus retries (10 prompts x 3 repetitions x 3 hosts).",
-      "PLUGIN is the plugins/agent-braid directory of an unpublished local build that packages the harness skill: \"$BUILD_VENV/bin/python\" scripts/build_native_plugin.py --output \"$OUT\" --cache \"$CACHE\" --platform macos-arm64 (OUT must not exist; BUILD_VENV is a Python 3.12 venv with `build` and `setuptools` installed: uv venv --seed --python 3.12 \"$BUILD_VENV\" && uv pip install --python \"$BUILD_VENV/bin/python\" build setuptools; observed 2026-12-01: this machine has no python3.12 on PATH, uv supplies CPython 3.12.13, the build of develop succeeded with sourceDirty false and the driver runs on the same venv), then PLUGIN=\"$OUT/plugins/agent-braid\".",
+      "PLUGIN is the plugins/agent-braid directory of an unpublished local build that packages the harness skill: \"$BUILD_VENV/bin/python\" scripts/build_native_plugin.py --output \"$OUT\" --cache \"$CACHE\" --platform macos-arm64 (OUT must not exist; OUT and BUILD_VENV live outside the checkout; BUILD_VENV is a Python 3.12 venv with build and setuptools: uv venv --seed --python 3.12 \"$BUILD_VENV\" && uv pip install --python \"$BUILD_VENV/bin/python\" build setuptools), then PLUGIN=\"$OUT/plugins/agent-braid\". Before any real run, --dry-run --plugin-dir \"$PLUGIN\" must pass; it refuses a build without the harness skill.",
+      "Observed 2026-12-02: no python3.12 on PATH on this machine; uv supplied CPython 3.12.13. A build from a3c61b2f (develop after T005) in that venv reported sourceDirty false and packaged eight skills including harness; --dry-run --plugin-dir on it exited 0 with the packaged skill equal to the canonical file, and the imports of the --real code path load in that venv. No --real path ran.",
       "Keys in the macOS keychain (agent-braid-anthropic, agent-braid-openai) or --auth subscription/token as in SPEC-069; claude, codex and opencode installed.",
       "The per-host shell permission and session-resume flags are unobserved: run the probe first and fix any flag before the measured run."
     ]
