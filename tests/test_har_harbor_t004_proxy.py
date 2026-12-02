@@ -9,12 +9,14 @@ canary, so the T004 scanner (``har_harbor_gates.credential_findings``) is the le
 """
 from __future__ import annotations
 
+import contextlib
 from dataclasses import replace
 import http.client
 import http.server
 import io
 import json
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import threading
@@ -36,8 +38,8 @@ class FakeUpstream:
     """Records every request; replies with the Authorization it saw in a header and in the body,
     split across chunk boundaries, plus a cookie, so scrubbing and header dropping are observable."""
 
-    def __init__(self, delay: float = 0.0):
-        self.requests, self.delay = [], delay
+    def __init__(self, delay: float = 0.0, mode: str = "echo"):
+        self.requests, self.delay, self.mode = [], delay, mode
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -48,6 +50,13 @@ class FakeUpstream:
                 outer.requests.append({"method": "POST", "path": self.path, "headers": dict(self.headers),
                                        "body": body})
                 time.sleep(outer.delay)
+                if outer.mode in ("redirect", "gzip"):
+                    self.send_response(302 if outer.mode == "redirect" else 200)
+                    self.send_header("Location", "https://evil.example/")
+                    self.send_header("Content-Encoding", "gzip" if outer.mode == "gzip" else "identity")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 seen = (self.headers.get("Authorization") or "").encode()
                 payload = b"event: ping\ndata: " + seen + b" and again " + seen + b"\n\n"
                 self.send_response(200)
@@ -61,6 +70,10 @@ class FakeUpstream:
                     part = payload[i:i + 7]
                     self.wfile.write(f"{len(part):x}\r\n".encode() + part + b"\r\n")
                     self.wfile.flush()
+                    if outer.mode == "cut" and i > 20:
+                        self.wfile.write(b"zz\r\n")  # a malformed chunk: the stream breaks mid-response
+                        self.close_connection = True
+                        return
                 self.wfile.write(b"0\r\n\r\n")
 
             do_GET = do_POST
@@ -146,6 +159,7 @@ class ForwardingTests(ProxyCase):
         self.assertIn(b"*" * len(TOKEN), body)
         self.assertNotIn(TOKEN, json.dumps(headers))
         self.assertNotIn("Set-Cookie", headers)
+        self.assertNotIn("Location", headers)
         self.assertEqual(proxy.record()["scrubbedOccurrences"], 3)
 
     def test_the_credential_never_reaches_logs_records_or_stdout(self):
@@ -187,7 +201,11 @@ class RefusalTests(ProxyCase):
         self.assert_refused(proxy, 405, "connect-refused", method="CONNECT", path="evil.example:443", body=b"")
         self.assert_refused(proxy, 405, "method-not-allowed", method="PUT")
         self.assert_refused(proxy, 403, "path-not-allowed", path="/api/oauth/profile")
-        self.assert_refused(proxy, 403, "path-not-allowed", path="/v1/../api/x")
+        for path in ("/v1/../api/x", "/v1/%2e%2e/api/oauth/profile", "/v1/%2E%2E%2Fapi/x", "/v1/..%2fapi/x",
+                     "/v1/..\\api/x", "/v1/..;/api", "/v1/x#/../..", "/v1/./x", "/v1/messages?a=%2f"):
+            self.assert_refused(proxy, 403, "path-not-allowed", path=path)
+        self.assert_refused(proxy, 403, "browser-request-refused", headers={"Origin": "https://evil.example"})
+        self.assert_refused(proxy, 403, "browser-request-refused", headers={"Sec-Fetch-Site": "cross-site"})
         self.assertEqual(self.upstream.connects, [])
         self.assertEqual(self.upstream.requests, [])
 
@@ -202,6 +220,7 @@ class RefusalTests(ProxyCase):
         proxy = self.start(replace(self.config, max_request_bytes=64))
         self.assert_refused(proxy, 413, "request-too-large", body=b"x" * 65)
         self.assert_refused(proxy, 411, "length-required", headers={"Content-Length": None})
+        self.assert_refused(proxy, 411, "length-required", headers={"Transfer-Encoding": "chunked"})
         self.assertEqual(self.upstream.requests, [])
         self.assertEqual(self.call(proxy, body=b"x" * 64)[0], 200)
 
@@ -236,6 +255,41 @@ class FailClosedTests(ProxyCase):
             raise subprocess.TimeoutExpired(argv, 15)
         self.assertIsNone(cp.KeychainCredential("braid-t004", run=broken)())
 
+    def test_slow_body_times_out_without_holding_a_forward_slot(self):
+        proxy = self.start(replace(self.config, client_timeout_seconds=1, max_concurrent=1))
+        sock = socket.create_connection(("127.0.0.1", proxy.port), timeout=10)
+        self.addCleanup(sock.close)
+        sock.sendall(f"POST /v1/messages HTTP/1.1\r\nHost: {HOST}\r\nContent-Length: 100\r\n\r\nabc".encode())
+        self.assertEqual(self.call(proxy)[0], 200)  # the slow client holds no forward slot
+        reply = b""
+        while True:  # the reply is close-delimited and may arrive in several segments
+            part = sock.recv(4096)
+            if not part:
+                break
+            reply += part
+        self.assertIn(b"client-timeout", reply)
+        self.assertEqual(proxy.record()["refused"], {"client-timeout": 1})
+
+    def test_upstream_redirect_and_encoded_bodies_are_refused(self):
+        for mode, reason in (("redirect", "upstream-redirect-refused"), ("gzip", "upstream-encoded-refused")):
+            upstream = FakeUpstream(mode=mode)
+            self.addCleanup(upstream.close)
+            proxy = self.start(upstream=upstream)
+            got, headers, body = self.call(proxy)
+            self.assertEqual((got, json.loads(body)), (502, {"error": reason}))
+            self.assertNotIn("Location", headers)
+
+    def test_a_stream_cut_mid_response_is_counted(self):
+        upstream = FakeUpstream(mode="cut")
+        self.addCleanup(upstream.close)
+        proxy = self.start(upstream=upstream)
+        status, _, body = self.call(proxy)
+        self.assertEqual(status, 200)
+        self.assertNotIn(TOKEN.encode(), body)
+        record = proxy.record()
+        self.assertEqual((record["truncatedResponses"], record["upstreamErrors"]), (1, 1))
+        self.assertNotIn(TOKEN, self.logs.getvalue())
+
     def test_upstream_failure_is_502_without_detail(self):
         class Down:
             def connect(self, host, port, timeout):
@@ -250,12 +304,48 @@ class FailClosedTests(ProxyCase):
 class LimitTests(ProxyCase):
     def test_shuts_down_after_max_requests(self):
         proxy = self.start(replace(self.config, max_requests=2))
+        self.assertEqual(self.call(proxy, host="evil.example")[0], 403)  # a refusal spends no budget
         self.assertEqual(self.call(proxy)[0], 200)
         self.assertEqual(self.call(proxy)[0], 200)
         record = proxy.wait(10)
-        self.assertEqual((record["stopReason"], record["forwarded"], record["received"]), ("max-requests", 2, 2))
+        self.assertEqual((record["stopReason"], record["forwarded"], record["drained"]), ("max-requests", 2, True))
+        self.assertEqual(len(self.upstream.requests), 2)
         with self.assertRaises(OSError):
             self.call(proxy)
+
+    def test_reserve_refuses_after_stop_or_budget(self):
+        proxy = self.start(replace(self.config, max_requests=1))
+        proxy.reserve()
+        with self.assertRaises(cp.Refusal) as refused:
+            proxy.reserve()
+        self.assertIn(refused.exception.reason, ("shutting-down", "max-requests"))
+        proxy.release()
+        self.assertEqual(proxy.wait(10)["inFlight"], 0)
+        with self.assertRaises(cp.Refusal) as refused:
+            proxy.reserve()
+        self.assertEqual(refused.exception.reason, "shutting-down")
+
+    def test_stop_drains_a_forward_in_flight(self):
+        slow = FakeUpstream(delay=1.0)
+        self.addCleanup(slow.close)
+        proxy = self.start(upstream=slow)
+        results = []
+        first = threading.Thread(target=lambda: results.append(self.call(proxy)))
+        first.start()
+        deadline = time.monotonic() + 5
+        while not slow.requests and time.monotonic() < deadline:
+            time.sleep(0.02)
+        proxy.stop("test")
+        record = proxy.wait(10)
+        first.join(10)
+        self.assertEqual((record["drained"], record["inFlight"], results[0][0]), (True, 0, 200))
+
+    def test_refusal_cap_stops_the_proxy(self):
+        proxy = self.start(replace(self.config, max_refused=3))
+        for _ in range(3):
+            self.call(proxy, host="evil.example")
+        self.assertEqual(proxy.wait(10)["stopReason"], "max-refused")
+        self.assertEqual(self.upstream.connects, [])
 
     def test_shuts_down_after_max_seconds(self):
         proxy = self.start(replace(self.config, max_seconds=1))
@@ -265,7 +355,8 @@ class LimitTests(ProxyCase):
         slow = FakeUpstream(delay=1.0)
         self.addCleanup(slow.close)
         proxy = self.start(replace(self.config, max_concurrent=1), upstream=slow)
-        first = threading.Thread(target=self.call, args=(proxy,))
+        results = []
+        first = threading.Thread(target=lambda: results.append(self.call(proxy)))
         first.start()
         deadline = time.monotonic() + 5
         while not slow.requests and time.monotonic() < deadline:
@@ -273,6 +364,7 @@ class LimitTests(ProxyCase):
         got, _, body = self.call(proxy)
         first.join(10)
         self.assertEqual((got, json.loads(body)), (503, {"error": "concurrency-cap"}))
+        self.assertEqual([r[0] for r in results], [200])
         self.assertEqual(len(slow.requests), 1)
 
 
@@ -302,7 +394,8 @@ class ConfigTests(unittest.TestCase):
             "upstream_allowlist": ("api.anthropic.com", "evil.example"), "path_prefixes": ("/",),
             "methods": ("GET", "POST", "CONNECT"), "max_request_bytes": 0, "client_timeout_seconds": 0,
             "upstream_timeout_seconds": 10**6, "max_concurrent": 0, "max_requests": cp.HARD_MAX_REQUESTS + 1,
-            "max_seconds": True,
+            "max_seconds": True, "max_response_bytes": 0, "request_deadline_seconds": 0, "max_connections": 0,
+            "max_refused": 0,
         }
         for name, value in mutations.items():
             self.assertNotEqual(cp.config_problems(replace(cp.DEFAULT, **{name: value})), [], name)
@@ -316,9 +409,15 @@ class ConfigTests(unittest.TestCase):
                                            .describe()))
 
     def test_command_line_refuses_without_exactly_one_source(self):
-        for argv in ([], ["--credential-env", "A", "--keychain-service", "s"], ["--credential-env", "bad name"],
-                     ["--credential-env", "A", "--max-requests", "0"]):
+        def forbidden(*args, **kwargs):
+            raise AssertionError("the proxy was built")
+        original = cp.CredentialProxy
+        cp.CredentialProxy = forbidden
+        self.addCleanup(setattr, cp, "CredentialProxy", original)
+        for argv in ([], ["--credential-env", "A", "--keychain-service", "s"], ["--credential-env", "bad name"]):
             self.assertEqual(cp.main(argv), 2, argv)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            cp.main(["--credential-env", "A", "--max-requests", "5"])  # the bounds are not flags
 
     def test_scrubber_unit(self):
         scrub = cp.Scrubber(TOKEN)
@@ -326,6 +425,12 @@ class ConfigTests(unittest.TestCase):
         out = b"".join(scrub.feed(stream[i:i + 5]) for i in range(0, len(stream), 5)) + scrub.flush()
         self.assertEqual(out, (b"x" + b"*" * len(TOKEN)) * 3)
         self.assertEqual(scrub.hits, 3)
+        slashed = "abcdefgh/ijklmnop+qrst="
+        scrub = cp.Scrubber(slashed)
+        for form in (slashed, "abcdefgh%2Fijklmnop%2Bqrst%3D", "abcdefgh%2fijklmnop%2bqrst%3d",
+                     "abcdefgh\\/ijklmnop+qrst="):
+            self.assertNotIn(form.encode(), scrub.feed(b"<" + form.encode() + b">") + scrub.flush(), form)
+        self.assertEqual(scrub.feed(b"event: done\n\n"), b"event: done\n\n")  # nothing held back
 
 
 if __name__ == "__main__":

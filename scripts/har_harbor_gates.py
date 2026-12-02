@@ -1117,8 +1117,8 @@ T004_BLOCKERS = (
 )
 PROXY_DIR = ROOT / "scripts/harbor_t004"
 PROXY_SCRIPT = PROXY_DIR / "credential_proxy.py"
-PROXY_COMMAND = ("BRAID_T004_TOKEN=... python3 scripts/harbor_t004/credential_proxy.py "
-                 "--credential-env BRAID_T004_TOKEN --max-requests N")
+PROXY_COMMAND = ("read -rs BRAID_T004_TOKEN && export BRAID_T004_TOKEN && "
+                 "python3 scripts/harbor_t004/credential_proxy.py --credential-env BRAID_T004_TOKEN")
 
 
 def _proxy():
@@ -1135,8 +1135,10 @@ def proxy_config() -> dict:
             "clientHost": f"{proxy.CLIENT_HOST}:{proxy.LISTEN_PORT}",
             "hardLimits": {"maxRequests": proxy.HARD_MAX_REQUESTS, "maxSeconds": proxy.HARD_MAX_SECONDS,
                            "maxRequestBytes": proxy.HARD_MAX_REQUEST_BYTES,
+                           "maxResponseBytes": proxy.HARD_MAX_RESPONSE_BYTES,
                            "maxConcurrent": proxy.HARD_MAX_CONCURRENT},
             "credentialSources": ["env", "keychain"], "credentialHeader": "Authorization: Bearer",
+            "target": proxy.TARGET.pattern, "browserHeaders": list(proxy.BROWSER_HEADERS),
             "dropRequestHeaders": sorted(proxy.DROP_REQUEST), "dropResponseHeaders": sorted(proxy.DROP_RESPONSE)}
 
 
@@ -1303,8 +1305,14 @@ GATE_LIMITS = {
         "does not add, is not known offline.",
         "How the Claude Code client in the container uses the proxy with no credential of its own is not settled: "
         "a placeholder in ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY is refused by the T005 route check.",
-        "The proxy scrubs the credential's exact bytes from responses; another encoding of it is not scrubbed. "
-        "It forwards only /v1/ paths with GET or POST; any further path or host needs a recorded owner decision.",
+        "The proxy scrubs the credential's exact, percent-encoded and JSON-escaped forms from responses; another "
+        "encoding (such as base64) is not scrubbed, and an upstream body with a Content-Encoding is refused.",
+        "It forwards only plain /v1/ paths (no percent-encoding, backslash, ';' or dot segment) with GET or POST; "
+        "any further path or host needs a recorded owner decision.",
+        "Any local process on the Mac can use the proxy while it runs: it has no client key. Browser requests "
+        "(Origin or Sec-Fetch headers) are refused, and only forwarded requests count against maxRequests.",
+        "Its lifetime is maxSeconds plus at most one request deadline for forwards in flight; header reading is "
+        "bounded per read and by the connection cap, not by a total deadline.",
     ],
 }
 
