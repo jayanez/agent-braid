@@ -2,7 +2,7 @@
  "schema": "braid-lightning-gate-freeze/v0.1",
  "specification": "SPEC-090",
  "protocolPath": "specs/090-lightning-evaluation-v2/evaluation-protocol.md",
- "protocolSha256": "75b8d11678150f97749dfc81bae8a67dfb39523d4f932c9bbb53b80cabce34c1",
+ "protocolSha256": "4f3d0d4f9ce12a117a5c67c2dc7279cffabf1e7c7bead7120410932a4281b797",
  "simulationRecords": [
   {
    "task": "T004",
@@ -89,8 +89,8 @@
   "packagedSha256": "24829e6626b0601f05f750046f49c050e0ff054161fc87f30e76c6b2dcf03ee0",
   "stopAfterFirstAttempt": {
    "rule": "if-t024-passed",
-   "report": "specs/090-lightning-evaluation-v2/evidence/stop-check.json",
-   "t024ProtocolSha256": "a0b8bda946287b34bbfe3223ef27b8a9b2ecf67afd37cc859aa9fa917e7a6033"
+   "report": "specs/090-lightning-evaluation-v2/evidence/stop-check-2.json",
+   "t024ProtocolSha256": "1643291059a2b8e0b9fd5536f4591e217966afc4c2cc3aa4f9635543296859f8"
   }
  },
  "prompts": {
