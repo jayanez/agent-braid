@@ -24,6 +24,16 @@ def always(value):
     return lambda case, kind, request: value
 
 
+def rounded(value):
+    if isinstance(value, float):
+        return round(value, 12)
+    if isinstance(value, dict):
+        return {k: rounded(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [rounded(v) for v in value]
+    return value
+
+
 class Gate0Tests(unittest.TestCase):
     def test_static_gate0(self):  # SC-052: the frozen split, the real analyze-work service, zero rollouts
         report = static.run_static_gate0(ROOT)
@@ -39,7 +49,8 @@ class Gate0Tests(unittest.TestCase):
     def test_the_recorded_report_is_the_frozen_split_report(self):
         self.maxDiff = None
         recorded = json.loads((ROOT / static.STATIC_REPORT).read_text())
-        self.assertEqual(recorded, json.loads(json.dumps(static.run_static_gate0(ROOT))))
+        fresh = json.loads(json.dumps(static.run_static_gate0(ROOT)))
+        self.assertEqual(rounded(recorded), rounded(fresh))  # libm may differ in the last float digit
 
     def test_a_failing_reference_fails_static_gate0(self):
         report = static.static_gate0(FROZEN, SPLIT_CASES, always(False))
