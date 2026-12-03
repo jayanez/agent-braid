@@ -1,0 +1,183 @@
+{
+ "schema": "braid-lightning-gate-freeze/v0.1",
+ "specification": "SPEC-091",
+ "protocolPath": "specs/091-invocation-gate/prompts/factorial-2x2/protocol.md",
+ "protocolSha256": "a8efea802eff6f6aa57fedd64bc4832525ebf3ac43524f1f311496acf8841168",
+ "simulationRecords": [
+  {
+   "task": "T007",
+   "path": "specs/091-invocation-gate/evidence/sim-gate-b.json",
+   "sha256": "3c5aad37ff58da5115ba101bff01138094cfc5474ba08ddf982b784a5eab43d0"
+  }
+ ],
+ "drift": {
+  "schema": "braid-lightning-drift/v0.1",
+  "kind": "development",
+  "host": "claude-code",
+  "hostCliVersion": "2.1.311 (Claude Code)",
+  "autoUpdate": false,
+  "model": "claude-sonnet-5-5",
+  "anchorPrompts": 10,
+  "anchorRepetitions": 1,
+  "anchorRuns": 2,
+  "alpha": 0.05,
+  "action": "hold",
+  "seed": 91011,
+  "allocation": "uniform"
+ },
+ "gateB": {
+  "schema": "braid-lightning-gate-b-protocol/v0.1",
+  "alpha": 0.05,
+  "rMin": 0.6,
+  "fMax": 0.1,
+  "familyAlpha": 0.05,
+  "fpMargin": 0.1,
+  "eta": null,
+  "decisiveCell": "use-case-first/present",
+  "outcomeRule": "d",
+  "analysis": "exact-mcnemar"
+ },
+ "factorial": {
+  "schema": "braid-lightning-gate-b-factorial-protocol/v0.1",
+  "scheduleSeed": 91011,
+  "itemSet": "specs/091-invocation-gate/prompts/factorial-2x2",
+  "itemVersion": 1,
+  "itemsSha256": "a0e7b5c87474bea054daacfb79ffae37b37f3d0e11ce06dae44ee48d71320991",
+  "labelFreezeSha256": "b2264e63e29731b285f497018e1a7960ecc591e325f1d3efe953a04cf2c82e4c",
+  "arms": {
+   "current/absent": "sha256:0998a67e1cb46aed722790bf2661d5bfc3391f6565f293d5712b18a2ad1c43e4",
+   "current/present": "sha256:1ec9137d519517d3e73fbbc2f09f43dd20ab43c0ce448f7d9de256107e190d6a",
+   "use-case-first/absent": "sha256:15ebd117d9abdb5d9564ded7426fd9dcf43aebd06299395d49937f257bfb1dc5",
+   "use-case-first/present": "sha256:15cfef02d7b6b9e69a648993bb74d643fd5efee7ecd99fe52f9cb7678ac77761"
+  },
+  "builds": {
+   "current/absent": "sha256:f4acbd358a2800aead1330cef93758ff665f3be29e48474cebfe443a9056f668",
+   "current/present": "sha256:4971f7b042f82898624b732f0cd1edb448fa0c1cec31cc5a901fc3de857b047b",
+   "use-case-first/absent": "sha256:145fbd52aa8cf18d35238de42e5ee2df2aff27a9e6733c3693a939348637551e",
+   "use-case-first/present": "sha256:b59d903cd1b25ea848d83ed03cf0696a12c5416c3b151e2734bb08d60e64a4fc"
+  },
+  "fallback": [
+   "description-only",
+   "use-case-first/absent"
+  ],
+  "futility": {
+   "alpha": 0.05,
+   "floor": 0.5,
+   "heldShareLimit": 0.1,
+   "cells": [
+    "current/absent",
+    "current/present",
+    "use-case-first/absent",
+    "use-case-first/present"
+   ],
+   "screeningArms": [
+    "alwaysLoad",
+    "serverInstructions"
+   ],
+   "screeningReport": "specs/091-invocation-gate/evidence/lever-screening.json"
+  }
+ },
+ "hookChecks": {
+  "current/present": {
+   "schema": "braid-lightning-hook-check/v0.1",
+   "arm": {
+    "pluginCommit": "c9a11e555f33c64e20d213d87b57ccf94f5c1ca6",
+    "host": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "levers": [
+     "hook"
+    ]
+   },
+   "armDigest": "sha256:1ec9137d519517d3e73fbbc2f09f43dd20ab43c0ce448f7d9de256107e190d6a",
+   "textSha256": "3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047",
+   "hostDocumentation": "https://code.claude.com/docs/en/hooks",
+   "hostDocumentationVerified": "2026-11-30",
+   "build": {
+    "schema": "braid-lightning-lab-build/v0.1",
+    "arm": {
+     "pluginCommit": "c9a11e555f33c64e20d213d87b57ccf94f5c1ca6",
+     "host": "claude-code",
+     "model": "claude-sonnet-5-5",
+     "levers": [
+      "hook"
+     ]
+    },
+    "armDigest": "sha256:1ec9137d519517d3e73fbbc2f09f43dd20ab43c0ce448f7d9de256107e190d6a",
+    "levers": [
+     "hook"
+    ],
+    "hook": {
+     "textSha256": "3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047",
+     "files": {
+      "hooks/hooks.json": "39c5be8775fcd9ed54230c5110ea113e2d499e95477bd0884f7ddb83d96d428b",
+      "hooks/user-prompt-submit.sh": "847cb66a837c6e2a46a9aa84a91d71a40e141483687f3a73a8d2c55ff46ba069",
+      "hooks/context.txt": "3c1a137f704795a60a74324ec0f83dc1785d1986037f8c61b25761ebee9f0c10"
+     }
+    },
+    "baseBuildDigest": "sha256:f4acbd358a2800aead1330cef93758ff665f3be29e48474cebfe443a9056f668",
+    "buildDigest": "sha256:4971f7b042f82898624b732f0cd1edb448fa0c1cec31cc5a901fc3de857b047b"
+   },
+   "problems": [],
+   "status": "not-shown-unavailable"
+  },
+  "use-case-first/present": {
+   "schema": "braid-lightning-hook-check/v0.1",
+   "arm": {
+    "pluginCommit": "c9a11e555f33c64e20d213d87b57ccf94f5c1ca6",
+    "host": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "levers": [
+     "descriptionOverlay",
+     "hook"
+    ]
+   },
+   "armDigest": "sha256:15cfef02d7b6b9e69a648993bb74d643fd5efee7ecd99fe52f9cb7678ac77761",
+   "textSha256": "3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047",
+   "hostDocumentation": "https://code.claude.com/docs/en/hooks",
+   "hostDocumentationVerified": "2026-11-30",
+   "build": {
+    "schema": "braid-lightning-lab-build/v0.1",
+    "arm": {
+     "pluginCommit": "c9a11e555f33c64e20d213d87b57ccf94f5c1ca6",
+     "host": "claude-code",
+     "model": "claude-sonnet-5-5",
+     "levers": [
+      "descriptionOverlay",
+      "hook"
+     ]
+    },
+    "armDigest": "sha256:15cfef02d7b6b9e69a648993bb74d643fd5efee7ecd99fe52f9cb7678ac77761",
+    "levers": [
+     "descriptionOverlay",
+     "hook"
+    ],
+    "hook": {
+     "textSha256": "3c5c4b03ff477b9512d993c50214ec41ba3e9a2d29f060f9c71fa3f10ae7f047",
+     "files": {
+      "hooks/hooks.json": "39c5be8775fcd9ed54230c5110ea113e2d499e95477bd0884f7ddb83d96d428b",
+      "hooks/user-prompt-submit.sh": "847cb66a837c6e2a46a9aa84a91d71a40e141483687f3a73a8d2c55ff46ba069",
+      "hooks/context.txt": "3c1a137f704795a60a74324ec0f83dc1785d1986037f8c61b25761ebee9f0c10"
+     }
+    },
+    "overlay": {
+     "originalSha256": "24829e6626b0601f05f750046f49c050e0ff054161fc87f30e76c6b2dcf03ee0",
+     "overlaySha256": "bc9f81e341d47b93e5a919e578f72addf3a4e7b2c1216eb9b55c316201fe4893",
+     "path": "skills/analyze/SKILL.md"
+    },
+    "baseBuildDigest": "sha256:f4acbd358a2800aead1330cef93758ff665f3be29e48474cebfe443a9056f668",
+    "buildDigest": "sha256:b59d903cd1b25ea848d83ed03cf0696a12c5416c3b151e2734bb08d60e64a4fc"
+   },
+   "problems": [],
+   "status": "not-shown-unavailable"
+  }
+ },
+ "pilot": {
+  "task": "T012",
+  "pluginCommit": "c9a11e555f33c64e20d213d87b57ccf94f5c1ca6",
+  "model": "claude-sonnet-5-5",
+  "hostCliVersion": "2.1.311 (Claude Code)",
+  "frozen": "2026-12-03",
+  "stopAfterFirstAttempt": false,
+  "stopAfterFirstAttemptReason": "not used: the SPEC-090 stop-after-first-attempt lever applies to gate A items only, and an early stop would cut the post-call safety-notice and canary observations gate B scores (REQ-039, #1890)"
+ }
+}

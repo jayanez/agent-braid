@@ -1190,6 +1190,8 @@ class Factorial2x2FreezeTests(unittest.TestCase):
                     screening_run.pilots.SIMULATION[1]):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
+        # the decided draft as it stood before the 2026-12-03 freeze: these tests freeze it again on stand-ins
+        shutil.copy(ROOT / 'tests/fixtures/spec091-factorial-2x2-protocol-draft.md', self.root / factorial_2x2_run.PROTOCOL)
         self.hook_status = 'not-shown-unavailable'
         for target, name, value in ((factorial_2x2_run, 'build_arms', self.fake_arms),
                                     (items_mod, 'verify', lambda *a: 'c' * 64),
@@ -1287,6 +1289,34 @@ class Factorial2x2FreezeTests(unittest.TestCase):
         with self.assertRaises(factorial_2x2_run.PilotRunError) as caught:
             factorial_2x2_run.run(self.root / 'home', factorial_2x2_run.RUN_ID, co_skills_dir=self.root, root=self.root)
         self.assertEqual(caught.exception.code, 'screening-report-missing')
+
+
+class Factorial2x2CommittedFreezeTests(unittest.TestCase):
+    """T011 (REQ-013, REQ-045, REQ-046): the committed 2x2 freeze, unpatched."""
+
+    def test_committed_freeze_holds(self):  # REQ-013, REQ-045, REQ-046: the 2x2 freeze on develop binds what it names
+        record = json.loads((ROOT / factorial_2x2_run.FREEZE).read_text('utf-8'))
+        text = (ROOT / factorial_2x2_run.PROTOCOL).read_bytes()
+        self.assertEqual(record['protocolSha256'], hashlib.sha256(text).hexdigest())
+        block = gate_b.FactorialProtocol.parse(record['factorial'])
+        protocol = gate_b.GateBProtocol.parse(record['gateB'])
+        for sha in (block.sha256, protocol.sha256):
+            self.assertIn(sha, text.decode())
+        self.assertEqual((protocol.decisiveCell, protocol.analysis), ('use-case-first/present', 'exact-mcnemar'))
+        self.assertEqual(record['factorial']['labelFreezeSha256'], items_mod.sha256_file(
+            ROOT / factorial_2x2_run.SET_DIR / 'v1/FREEZE.json'))
+        self.assertEqual({c: v['status'] for c, v in record['hookChecks'].items()},
+                         dict.fromkeys(factorial_2x2_run.HOOK_CELLS, 'not-shown-unavailable'))  # plan item 9
+        self.assertEqual(record['drift']['seed'], block.scheduleSeed)
+        self.assertIs(record['pilot']['stopAfterFirstAttempt'], False)  # every rollout runs to its end
+        self.assertEqual((record['pilot']['model'], record['pilot']['hostCliVersion']),
+                         ('claude-sonnet-5-5', '2.1.311 (Claude Code)'))
+        check = freeze_2x2.check(ROOT, require_frozen=True)
+        self.assertEqual((check['frozen'], check['problems'], check['openDecisions']), (True, [], []))
+        with self.assertRaises(factorial_2x2_run.PilotRunError) as caught:  # a freeze is never rewritten
+            factorial_2x2_run.freeze_values(ROOT, plugin_commit='a' * 40, host_cli_version='x', model='y',
+                                            work=Path(tempfile.gettempdir()))
+        self.assertEqual(caught.exception.code, 'pilot-already-frozen')
 
 
 class Factorial2x2RehearsalTests(unittest.TestCase):
