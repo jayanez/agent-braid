@@ -493,11 +493,12 @@ def rehearsal_block(root: Path, pilot: Pilot):
 
 
 def rehearsal_items(root: Path, pilot: Pilot) -> dict[str, dict]:
-    """The items or cases as the gate B loaders give them, from the label-frozen files (no gate)."""
+    """The items or cases as the gate B loaders give them, from the label-frozen files (no gate): the cases of the
+    T009 cells file, else the items of the item file (T008, and the T018 and T011 sets)."""
     vdir = root / pilot.set_dir / 'v1'
     labels = json.loads((vdir / 'labels.json').read_text('utf-8'))['adjudicated']
     agreed = set(json.loads((vdir / 'FREEZE.json').read_text('utf-8'))['agreedOnly']['items'])
-    if pilot.task == 'T008':
+    if pilot.task != gate_b.DEV_FACTORIAL_TASK:
         doc = json.loads((vdir / 'items.json').read_text('utf-8'))
         return {i['id']: {'label': labels[i['id']], 'class': i['class'], 'nearMiss': i['nearMiss'],
                           'agreed': i['id'] in agreed} for i in doc['items']}

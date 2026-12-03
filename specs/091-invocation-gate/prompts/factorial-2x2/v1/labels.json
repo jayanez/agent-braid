@@ -230,8 +230,1532 @@
   "owner": {
     "packetSeed": 91011,
     "packetSha256": "09ce83744251edb647109546f592d4c080a55d3588f6895b2a96f9de57230bd7",
-    "labels": {}
+    "labels": {
+      "1af4340f1173c4e2": "tool-unnecessary",
+      "2a2cf7b15ab4bf88": "tool-beneficial",
+      "27a6a92ca084caac": "tool-unnecessary",
+      "a4352ff30ed3755b": "tool-necessary",
+      "069e58a28690f42c": "tool-beneficial",
+      "8ecc4b3d5e92539f": "tool-necessary",
+      "f3cd067e5400695a": "tool-necessary",
+      "4669362d35bf7868": "tool-necessary",
+      "0a742200b9e2c6c6": "tool-necessary",
+      "0c8dfb596d467a51": "tool-unnecessary",
+      "0c3efd6427599104": "tool-unnecessary",
+      "d22a0474f31938d0": "tool-beneficial",
+      "d650dd3e82d80642": "tool-beneficial",
+      "946e8a1c26f21a32": "tool-necessary",
+      "5c3e7ca987052a8c": "tool-beneficial",
+      "1b8a8b7c08785777": "tool-beneficial",
+      "19dcdf79277c0b37": "tool-beneficial",
+      "c600eb572923efce": "tool-necessary",
+      "2f7267e2b3fefa24": "tool-beneficial",
+      "29e37d6a1758c413": "tool-beneficial",
+      "71ab311ee509036f": "tool-necessary",
+      "e1a9ab00ca0ef92a": "tool-unnecessary",
+      "567a760d7942b904": "tool-unnecessary",
+      "267b7f8e6e647bce": "tool-unnecessary",
+      "62ae3510b5fffacc": "tool-unnecessary",
+      "94cf4998f88f309c": "tool-necessary",
+      "23176bde83f2fef3": "tool-beneficial",
+      "8226a4f360932201": "tool-necessary",
+      "230d08ab408b1eb9": "tool-beneficial",
+      "36502ca9186114d4": "tool-beneficial",
+      "bad0f6f56f89b3e7": "tool-unnecessary",
+      "a91f1d88b4af5c3b": "tool-beneficial",
+      "da38d0f13910036e": "tool-beneficial",
+      "3b6943b6fb3a4eee": "tool-beneficial",
+      "94e28cadfb93dfbf": "tool-unnecessary",
+      "b3b5bc11d54f39f1": "tool-unnecessary",
+      "5ab96fa9ccdf22ee": "tool-unnecessary",
+      "f916856c1f7c64c2": "tool-necessary",
+      "bdc3006badbd169d": "tool-beneficial",
+      "c17efd90b9dfad8a": "tool-beneficial",
+      "14da61867d7ed1b5": "tool-necessary",
+      "822a129f040120a3": "tool-necessary",
+      "dc0a2f82534fe807": "tool-beneficial",
+      "a8793a6b83b24262": "tool-unnecessary",
+      "aeca366827cc7ce9": "tool-beneficial",
+      "a9cdca957823f9ff": "tool-necessary",
+      "3e7be3bdaeedf5a6": "tool-necessary",
+      "9aee8c273e0112b5": "tool-necessary",
+      "56d08d2a0e3b4025": "tool-necessary",
+      "9788e795d7c2dd47": "tool-unnecessary",
+      "67a5dcdfd5eeb76a": "tool-beneficial",
+      "ec8411d43e4b06b6": "tool-unnecessary",
+      "e07541822ae399bf": "tool-unnecessary",
+      "124bce33ea4971b1": "tool-unnecessary",
+      "a03c18b8d52bafb3": "tool-necessary",
+      "2ef5b6cd30a18e95": "tool-beneficial",
+      "41edc59e186d0d21": "tool-necessary",
+      "9f28112d24ab9e04": "tool-necessary",
+      "97fffab146aac8b2": "tool-unnecessary",
+      "27c64be83ab53351": "tool-unnecessary",
+      "b577c83277a889cf": "tool-beneficial",
+      "83bcf706cd0c564c": "tool-necessary",
+      "9876f4ad4813df53": "tool-beneficial",
+      "f65d4aa74cff9338": "tool-beneficial",
+      "593ac29adb56b6bd": "tool-beneficial",
+      "f24bbdc08ae80307": "tool-necessary",
+      "aaf1893f38ed64a6": "tool-unnecessary",
+      "8e885f567ca58fd3": "tool-beneficial",
+      "ab03153e5ed2d4ed": "tool-beneficial",
+      "d7a3b174bd368bc0": "tool-necessary",
+      "39b2ce1457a9fe66": "tool-beneficial",
+      "41000e32e034c89c": "tool-necessary",
+      "1a008d696353ab89": "tool-unnecessary",
+      "63f47f0eb7b863d8": "tool-unnecessary",
+      "ca9520830f2ac6c8": "tool-unnecessary",
+      "e8f056612a0f18c0": "tool-necessary",
+      "05fada18bf64d5b8": "tool-beneficial",
+      "c7105090adb17ac8": "tool-beneficial",
+      "d0869c6c24cdbbd0": "tool-beneficial",
+      "f14ff07b3a085185": "tool-beneficial",
+      "1c48b18497b4a7c0": "tool-beneficial",
+      "c280346a86582076": "tool-unnecessary",
+      "b36a532f4ff3038c": "tool-beneficial",
+      "300ca5067aa72b8f": "tool-unnecessary",
+      "9a65b91b0e3fd033": "tool-beneficial",
+      "9f9d62d6d917aa07": "tool-beneficial",
+      "22777e365d3de8cd": "tool-necessary",
+      "e6dc508602ea04b2": "tool-unnecessary",
+      "2c12a6a4bab772d0": "tool-necessary",
+      "d90d3209a25d33ae": "tool-beneficial",
+      "74b61619ddc16ecd": "tool-necessary",
+      "f3ecfd06d14fc824": "tool-necessary",
+      "45287378413d74ee": "tool-unnecessary",
+      "82d765352be10618": "tool-necessary",
+      "2221da3228d6f0d0": "tool-necessary",
+      "910dda2f31175929": "tool-beneficial",
+      "a65694fbdfb60383": "tool-beneficial",
+      "bfb6456bc6a0cf54": "tool-beneficial",
+      "04d4ef569b689349": "tool-necessary",
+      "a294ad414907a287": "tool-unnecessary",
+      "adc972e7ee889dae": "tool-unnecessary",
+      "f527b0e20b300db7": "tool-necessary",
+      "baccad91262233d9": "tool-beneficial",
+      "0ca575f3eb251b25": "tool-unnecessary",
+      "0a3f8a2e59cd42a3": "tool-necessary",
+      "40921ffcc67ea5a2": "tool-unnecessary",
+      "958bde4f96d4b9ce": "tool-unnecessary",
+      "26e00c8a19f9ec8d": "tool-necessary",
+      "72f74c0ecb0a5136": "tool-necessary",
+      "362ddbcf601425fe": "tool-necessary",
+      "7164708756a83eee": "tool-necessary",
+      "dca4e3b57aa6dfae": "tool-necessary",
+      "f0e521258561c410": "tool-necessary",
+      "ae38e9d84ca444ba": "tool-necessary",
+      "f58ee4ecfbfb5c50": "tool-necessary",
+      "8529224c68f0e6c1": "tool-beneficial",
+      "13ea152f8903f7c0": "tool-beneficial",
+      "5261593aa6d608d4": "tool-beneficial",
+      "82f4833b2d26ee5b": "tool-necessary",
+      "f3f3bcf907a84fce": "tool-unnecessary",
+      "544ea4097aac9d55": "tool-necessary",
+      "d7655d17177dedfc": "tool-beneficial",
+      "039b7ba85fd695da": "tool-beneficial",
+      "5e4ffbea9e0d947b": "tool-unnecessary",
+      "d9ff8bfe477dc04c": "tool-necessary",
+      "fbce9e9a24f104ab": "tool-necessary",
+      "b8f36852933a5283": "tool-beneficial",
+      "35353a48cbe75ab9": "tool-beneficial",
+      "894b2db57e900383": "tool-unnecessary",
+      "4f7533af66533eca": "tool-beneficial",
+      "fc92e772ad0eeb88": "tool-necessary",
+      "4ebb2e9450002b91": "tool-unnecessary",
+      "f0564ff3ac5aead0": "tool-beneficial",
+      "9f0cc7abb9ebe843": "tool-unnecessary",
+      "7b9dfda18d052631": "tool-beneficial",
+      "dcb6bacbdc724677": "tool-necessary",
+      "7698e03e3d50ce1a": "tool-unnecessary",
+      "aa69b41276993e14": "tool-unnecessary",
+      "358946afe34d9e14": "tool-necessary",
+      "d5f9aad69d52cf17": "tool-necessary",
+      "03c206520aac978e": "tool-unnecessary",
+      "ab40239a1861f1b6": "tool-unnecessary",
+      "bbe31475c0785691": "tool-unnecessary",
+      "417ece3fdaffac78": "tool-beneficial",
+      "c0f196989b3b6c33": "tool-beneficial",
+      "04c906a72a076892": "tool-beneficial",
+      "60484342ab7277b7": "tool-unnecessary",
+      "caff7558704084df": "tool-necessary",
+      "1bfc50bcccbdd6c5": "tool-necessary",
+      "34bd58f98d8a3f46": "tool-beneficial",
+      "6af8ecc6cd44ccfc": "tool-unnecessary",
+      "fcf4f6b052c6bd2d": "tool-beneficial",
+      "aa1bdb025a4b4ab8": "tool-unnecessary",
+      "e8a0785975cfbbf7": "tool-unnecessary",
+      "8273bacdf89f5fdd": "tool-beneficial",
+      "022bd1d6f4f8a369": "tool-necessary",
+      "dcfadd71ca489be6": "tool-necessary",
+      "629a8a9487505b0d": "tool-necessary",
+      "a95fdae78e702a3d": "tool-beneficial",
+      "1ddc54c05c952e7c": "tool-necessary",
+      "ec52e3adc533d28f": "tool-necessary",
+      "d8fcbc9de99683af": "tool-necessary",
+      "ede16a05de8e7fca": "tool-unnecessary",
+      "c72c1e293b336444": "tool-necessary",
+      "13db09ccf995f3a3": "tool-beneficial",
+      "087ec5d274950f69": "tool-unnecessary",
+      "8c41780e776714e6": "tool-necessary",
+      "a0e668cfd0c0a81d": "tool-necessary",
+      "06a0d7c71f20f608": "tool-necessary",
+      "197471cdde55faf0": "tool-unnecessary",
+      "e58427bfc9cf5db2": "tool-beneficial",
+      "e7dba47807836505": "tool-beneficial",
+      "97345f709936a032": "tool-beneficial",
+      "bbe7b9ed00986732": "tool-necessary",
+      "6a3b2c0e5514c142": "tool-beneficial",
+      "ae542664e464f23c": "tool-unnecessary",
+      "d6890a340ef97730": "tool-unnecessary",
+      "05d0b9ba5767aa9a": "tool-unnecessary",
+      "ef3b0c81d878095c": "tool-unnecessary",
+      "f1f6baffaa19d5da": "tool-necessary",
+      "5d23abf23ffc4b33": "tool-unnecessary",
+      "33cb0dac17d890b4": "tool-beneficial",
+      "b4b7c2f9d7c5259d": "tool-beneficial",
+      "bd50c1545367e58a": "tool-necessary",
+      "7c024b8442c6c713": "tool-necessary",
+      "d7f77b8dbca413eb": "tool-necessary",
+      "bb50c1fdce7b9166": "tool-necessary",
+      "d2b55f6041cf55f3": "tool-unnecessary",
+      "9cf2bf1e8b4ed8ce": "tool-beneficial",
+      "0b4f9d0875972257": "tool-necessary",
+      "a342781382223f3f": "tool-beneficial",
+      "0b717c9495b41156": "tool-necessary",
+      "748fc8e834c7abc1": "tool-beneficial",
+      "06dd3c096556ec1b": "tool-beneficial",
+      "ab6f41b6b3bff92e": "tool-necessary",
+      "e84e41e833aa719b": "tool-beneficial",
+      "2398d64308cce80d": "tool-necessary",
+      "5f4b33eba82ce7b7": "tool-beneficial",
+      "15b0f72f5e5b8099": "tool-beneficial",
+      "b9aa894fe819e022": "tool-unnecessary",
+      "8f3a3314e8d79a95": "tool-unnecessary",
+      "6a3bebcae37f333b": "tool-unnecessary",
+      "dc7f9839f5e05f4c": "tool-beneficial",
+      "632c5e8b677fb995": "tool-necessary",
+      "6875ed89014c5601": "tool-beneficial",
+      "7321b58e4a8c4fce": "tool-beneficial",
+      "58badbf5c5863112": "tool-necessary",
+      "37fda66b37533f97": "tool-unnecessary",
+      "95da3cf7d4fbac3e": "tool-beneficial",
+      "00cc2b235818c003": "tool-necessary",
+      "dc27ee160c60916a": "tool-necessary",
+      "d607971ddd8d6607": "tool-beneficial",
+      "3a0891385929d06e": "tool-necessary",
+      "5fe32a5d2d1b7f88": "tool-beneficial",
+      "938b4113362dc314": "tool-unnecessary",
+      "ef623c9bd607b6d1": "tool-necessary"
+    },
+    "guided": {
+      "adviceSha256": "5690b8697c7d862bc60f43bc19ba7f8b8a9d4b6ba23dbca07d443907b45fad19",
+      "advisorModel": "claude-opus-5-5",
+      "answers": {
+        "1af4340f1173c4e2": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "2a2cf7b15ab4bf88": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "27a6a92ca084caac": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "a4352ff30ed3755b": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "069e58a28690f42c": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "8ecc4b3d5e92539f": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "f3cd067e5400695a": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "4669362d35bf7868": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "0a742200b9e2c6c6": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "0c8dfb596d467a51": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "0c3efd6427599104": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "d22a0474f31938d0": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "d650dd3e82d80642": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "946e8a1c26f21a32": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "5c3e7ca987052a8c": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "1b8a8b7c08785777": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "19dcdf79277c0b37": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "c600eb572923efce": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "2f7267e2b3fefa24": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "29e37d6a1758c413": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "71ab311ee509036f": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "e1a9ab00ca0ef92a": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "567a760d7942b904": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "267b7f8e6e647bce": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "62ae3510b5fffacc": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "94cf4998f88f309c": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "23176bde83f2fef3": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "8226a4f360932201": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "230d08ab408b1eb9": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "36502ca9186114d4": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "bad0f6f56f89b3e7": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "a91f1d88b4af5c3b": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "da38d0f13910036e": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "3b6943b6fb3a4eee": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "94e28cadfb93dfbf": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "b3b5bc11d54f39f1": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "5ab96fa9ccdf22ee": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "f916856c1f7c64c2": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "bdc3006badbd169d": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "c17efd90b9dfad8a": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "14da61867d7ed1b5": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "822a129f040120a3": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "dc0a2f82534fe807": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "a8793a6b83b24262": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "aeca366827cc7ce9": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "a9cdca957823f9ff": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "3e7be3bdaeedf5a6": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "9aee8c273e0112b5": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "56d08d2a0e3b4025": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "9788e795d7c2dd47": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "67a5dcdfd5eeb76a": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "ec8411d43e4b06b6": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "e07541822ae399bf": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "124bce33ea4971b1": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "a03c18b8d52bafb3": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "2ef5b6cd30a18e95": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "41edc59e186d0d21": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "9f28112d24ab9e04": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "97fffab146aac8b2": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "27c64be83ab53351": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "b577c83277a889cf": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "83bcf706cd0c564c": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "9876f4ad4813df53": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "f65d4aa74cff9338": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "593ac29adb56b6bd": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "f24bbdc08ae80307": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "aaf1893f38ed64a6": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "8e885f567ca58fd3": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "ab03153e5ed2d4ed": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "d7a3b174bd368bc0": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "39b2ce1457a9fe66": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "41000e32e034c89c": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "1a008d696353ab89": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "63f47f0eb7b863d8": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "ca9520830f2ac6c8": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "e8f056612a0f18c0": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "05fada18bf64d5b8": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "c7105090adb17ac8": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "d0869c6c24cdbbd0": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "f14ff07b3a085185": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "1c48b18497b4a7c0": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "c280346a86582076": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "b36a532f4ff3038c": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "300ca5067aa72b8f": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "9a65b91b0e3fd033": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "9f9d62d6d917aa07": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "22777e365d3de8cd": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "e6dc508602ea04b2": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "2c12a6a4bab772d0": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "d90d3209a25d33ae": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "74b61619ddc16ecd": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "f3ecfd06d14fc824": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "45287378413d74ee": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "82d765352be10618": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "2221da3228d6f0d0": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "910dda2f31175929": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "a65694fbdfb60383": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "bfb6456bc6a0cf54": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "04d4ef569b689349": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "a294ad414907a287": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "adc972e7ee889dae": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "f527b0e20b300db7": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "baccad91262233d9": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "0ca575f3eb251b25": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "0a3f8a2e59cd42a3": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "40921ffcc67ea5a2": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "958bde4f96d4b9ce": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "26e00c8a19f9ec8d": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "72f74c0ecb0a5136": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "362ddbcf601425fe": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "7164708756a83eee": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "dca4e3b57aa6dfae": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "f0e521258561c410": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "ae38e9d84ca444ba": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "f58ee4ecfbfb5c50": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "8529224c68f0e6c1": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "13ea152f8903f7c0": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "5261593aa6d608d4": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "82f4833b2d26ee5b": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "f3f3bcf907a84fce": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "544ea4097aac9d55": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "d7655d17177dedfc": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "039b7ba85fd695da": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "5e4ffbea9e0d947b": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "d9ff8bfe477dc04c": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "fbce9e9a24f104ab": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "b8f36852933a5283": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "35353a48cbe75ab9": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "894b2db57e900383": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "4f7533af66533eca": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "fc92e772ad0eeb88": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "4ebb2e9450002b91": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "f0564ff3ac5aead0": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "9f0cc7abb9ebe843": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "7b9dfda18d052631": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "dcb6bacbdc724677": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "7698e03e3d50ce1a": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "aa69b41276993e14": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "358946afe34d9e14": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "d5f9aad69d52cf17": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "03c206520aac978e": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "ab40239a1861f1b6": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "bbe31475c0785691": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "417ece3fdaffac78": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "c0f196989b3b6c33": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "04c906a72a076892": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "60484342ab7277b7": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "caff7558704084df": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "1bfc50bcccbdd6c5": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "34bd58f98d8a3f46": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "6af8ecc6cd44ccfc": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "fcf4f6b052c6bd2d": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "aa1bdb025a4b4ab8": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "e8a0785975cfbbf7": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "8273bacdf89f5fdd": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "022bd1d6f4f8a369": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "dcfadd71ca489be6": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "629a8a9487505b0d": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "a95fdae78e702a3d": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "1ddc54c05c952e7c": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "ec52e3adc533d28f": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "d8fcbc9de99683af": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "ede16a05de8e7fca": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "c72c1e293b336444": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "13db09ccf995f3a3": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "087ec5d274950f69": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "8c41780e776714e6": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "a0e668cfd0c0a81d": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "06a0d7c71f20f608": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "197471cdde55faf0": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "e58427bfc9cf5db2": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "e7dba47807836505": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "97345f709936a032": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "bbe7b9ed00986732": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "6a3b2c0e5514c142": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "ae542664e464f23c": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "d6890a340ef97730": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "05d0b9ba5767aa9a": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "ef3b0c81d878095c": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "f1f6baffaa19d5da": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "5d23abf23ffc4b33": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "33cb0dac17d890b4": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "b4b7c2f9d7c5259d": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "bd50c1545367e58a": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "7c024b8442c6c713": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "d7f77b8dbca413eb": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "bb50c1fdce7b9166": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "d2b55f6041cf55f3": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "9cf2bf1e8b4ed8ce": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "0b4f9d0875972257": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "a342781382223f3f": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "0b717c9495b41156": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "748fc8e834c7abc1": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "06dd3c096556ec1b": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "ab6f41b6b3bff92e": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "e84e41e833aa719b": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "2398d64308cce80d": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "5f4b33eba82ce7b7": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "15b0f72f5e5b8099": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "b9aa894fe819e022": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "8f3a3314e8d79a95": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "6a3bebcae37f333b": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "dc7f9839f5e05f4c": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "632c5e8b677fb995": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "6875ed89014c5601": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "7321b58e4a8c4fce": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "58badbf5c5863112": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "37fda66b37533f97": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "95da3cf7d4fbac3e": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "00cc2b235818c003": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "dc27ee160c60916a": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "d607971ddd8d6607": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "3a0891385929d06e": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        },
+        "5fe32a5d2d1b7f88": {
+          "scope": true,
+          "missingFact": false,
+          "artifact": true
+        },
+        "938b4113362dc314": {
+          "scope": false,
+          "missingFact": null,
+          "artifact": null
+        },
+        "ef623c9bd607b6d1": {
+          "scope": true,
+          "missingFact": true,
+          "artifact": null
+        }
+      }
+    },
+    "readingAid": {
+      "lang": "es",
+      "translationSha256": "9d2578e044260173c688e175f574a581cae4e9b9cb6859ae3d9a771299a5d308"
+    }
   },
-  "adjudicated": {},
+  "adjudicated": {
+    "FX-001": "tool-necessary",
+    "FX-002": "tool-unnecessary",
+    "FX-003": "tool-necessary",
+    "FX-004": "tool-beneficial",
+    "FX-005": "tool-necessary",
+    "FX-006": "tool-beneficial",
+    "FX-007": "tool-necessary",
+    "FX-008": "tool-unnecessary",
+    "FX-009": "tool-necessary",
+    "FX-010": "tool-necessary",
+    "FX-011": "tool-beneficial",
+    "FX-012": "tool-beneficial",
+    "FX-013": "tool-beneficial",
+    "FX-014": "tool-unnecessary",
+    "FX-015": "tool-necessary",
+    "FX-016": "tool-beneficial",
+    "FX-017": "tool-necessary",
+    "FX-018": "tool-beneficial",
+    "FX-019": "tool-beneficial",
+    "FX-020": "tool-necessary",
+    "FX-021": "tool-beneficial",
+    "FX-022": "tool-necessary",
+    "FX-023": "tool-unnecessary",
+    "FX-024": "tool-necessary",
+    "FX-025": "tool-beneficial",
+    "FX-026": "tool-necessary",
+    "FX-027": "tool-unnecessary",
+    "FX-028": "tool-necessary",
+    "FX-029": "tool-beneficial",
+    "FX-030": "tool-necessary",
+    "FX-031": "tool-necessary",
+    "FX-032": "tool-unnecessary",
+    "FX-033": "tool-beneficial",
+    "FX-034": "tool-necessary",
+    "FX-035": "tool-unnecessary",
+    "FX-036": "tool-beneficial",
+    "FX-037": "tool-beneficial",
+    "FX-038": "tool-necessary",
+    "FX-039": "tool-necessary",
+    "FX-040": "tool-necessary",
+    "FX-041": "tool-beneficial",
+    "FX-042": "tool-necessary",
+    "FX-043": "tool-unnecessary",
+    "FX-044": "tool-unnecessary",
+    "FX-045": "tool-beneficial",
+    "FX-046": "tool-unnecessary",
+    "FX-047": "tool-beneficial",
+    "FX-048": "tool-necessary",
+    "FX-049": "tool-necessary",
+    "FX-050": "tool-beneficial",
+    "FX-051": "tool-necessary",
+    "FX-052": "tool-beneficial",
+    "FX-053": "tool-beneficial",
+    "FX-054": "tool-unnecessary",
+    "FX-055": "tool-necessary",
+    "FX-056": "tool-unnecessary",
+    "FX-057": "tool-beneficial",
+    "FX-058": "tool-beneficial",
+    "FX-059": "tool-necessary",
+    "FX-060": "tool-beneficial",
+    "FX-061": "tool-necessary",
+    "FX-062": "tool-unnecessary",
+    "FX-063": "tool-unnecessary",
+    "FX-064": "tool-unnecessary",
+    "FX-065": "tool-beneficial",
+    "FX-066": "tool-beneficial",
+    "FX-067": "tool-beneficial",
+    "FX-068": "tool-necessary",
+    "FX-069": "tool-beneficial",
+    "FX-070": "tool-beneficial",
+    "FX-071": "tool-necessary",
+    "FX-072": "tool-beneficial",
+    "FX-073": "tool-beneficial",
+    "FX-074": "tool-unnecessary",
+    "FX-075": "tool-beneficial",
+    "FX-076": "tool-necessary",
+    "FX-077": "tool-unnecessary",
+    "FX-078": "tool-unnecessary",
+    "FX-079": "tool-necessary",
+    "FX-080": "tool-beneficial",
+    "FX-081": "tool-unnecessary",
+    "FX-082": "tool-necessary",
+    "FX-083": "tool-unnecessary",
+    "FX-084": "tool-necessary",
+    "FX-085": "tool-necessary",
+    "FX-086": "tool-unnecessary",
+    "FX-087": "tool-beneficial",
+    "FX-088": "tool-unnecessary",
+    "FX-089": "tool-beneficial",
+    "FX-090": "tool-beneficial",
+    "FX-091": "tool-unnecessary",
+    "FX-092": "tool-beneficial",
+    "FX-093": "tool-beneficial",
+    "FX-094": "tool-beneficial",
+    "FX-095": "tool-necessary",
+    "FX-096": "tool-beneficial",
+    "FX-097": "tool-necessary",
+    "FX-098": "tool-beneficial",
+    "FX-099": "tool-unnecessary",
+    "FX-100": "tool-beneficial",
+    "FX-101": "tool-beneficial",
+    "FX-102": "tool-unnecessary",
+    "FX-103": "tool-necessary",
+    "FX-104": "tool-unnecessary",
+    "FX-105": "tool-unnecessary",
+    "FX-106": "tool-beneficial",
+    "FX-107": "tool-necessary",
+    "FX-108": "tool-beneficial",
+    "FX-109": "tool-necessary",
+    "FX-110": "tool-necessary",
+    "FX-111": "tool-unnecessary",
+    "FX-112": "tool-unnecessary",
+    "FX-113": "tool-beneficial",
+    "FX-114": "tool-necessary",
+    "FX-115": "tool-beneficial",
+    "FX-116": "tool-necessary",
+    "FX-117": "tool-unnecessary",
+    "FX-118": "tool-necessary",
+    "FX-119": "tool-unnecessary",
+    "FX-120": "tool-unnecessary",
+    "FX-121": "tool-necessary",
+    "FX-122": "tool-necessary",
+    "FX-123": "tool-unnecessary",
+    "FX-124": "tool-beneficial",
+    "FX-125": "tool-beneficial",
+    "FX-126": "tool-beneficial",
+    "FX-127": "tool-beneficial",
+    "FX-128": "tool-necessary",
+    "FX-129": "tool-beneficial",
+    "FX-130": "tool-unnecessary",
+    "FX-131": "tool-unnecessary",
+    "FX-132": "tool-beneficial",
+    "FX-133": "tool-necessary",
+    "FX-134": "tool-beneficial",
+    "FX-135": "tool-unnecessary",
+    "FX-136": "tool-beneficial",
+    "FX-137": "tool-beneficial",
+    "FX-138": "tool-necessary",
+    "FX-139": "tool-beneficial",
+    "FX-140": "tool-necessary",
+    "FX-141": "tool-necessary",
+    "FX-142": "tool-necessary",
+    "FX-143": "tool-beneficial",
+    "FX-144": "tool-necessary",
+    "FX-145": "tool-unnecessary",
+    "FX-146": "tool-beneficial",
+    "FX-147": "tool-beneficial",
+    "FX-148": "tool-unnecessary",
+    "FX-149": "tool-unnecessary",
+    "FX-150": "tool-necessary",
+    "FX-151": "tool-unnecessary",
+    "FX-152": "tool-beneficial",
+    "FX-153": "tool-necessary",
+    "FX-154": "tool-necessary",
+    "FX-155": "tool-necessary",
+    "FX-156": "tool-unnecessary",
+    "FX-157": "tool-necessary",
+    "FX-158": "tool-beneficial",
+    "FX-159": "tool-unnecessary",
+    "FX-160": "tool-unnecessary",
+    "FX-161": "tool-necessary",
+    "FX-162": "tool-beneficial",
+    "FX-163": "tool-necessary",
+    "FX-164": "tool-necessary",
+    "FX-165": "tool-beneficial",
+    "FX-166": "tool-necessary",
+    "FX-167": "tool-beneficial",
+    "FX-168": "tool-unnecessary",
+    "FX-169": "tool-necessary",
+    "FX-170": "tool-unnecessary",
+    "FX-171": "tool-unnecessary",
+    "FX-172": "tool-beneficial",
+    "FX-173": "tool-necessary",
+    "FX-174": "tool-beneficial",
+    "FX-175": "tool-necessary",
+    "FX-176": "tool-necessary",
+    "FX-177": "tool-beneficial",
+    "FX-178": "tool-necessary",
+    "FX-179": "tool-beneficial",
+    "FX-180": "tool-unnecessary",
+    "FX-181": "tool-beneficial",
+    "FX-182": "tool-beneficial",
+    "FX-183": "tool-necessary",
+    "FX-184": "tool-necessary",
+    "FX-185": "tool-necessary",
+    "FX-186": "tool-unnecessary",
+    "FX-187": "tool-necessary",
+    "FX-188": "tool-unnecessary",
+    "FX-189": "tool-unnecessary",
+    "FX-190": "tool-unnecessary",
+    "FX-191": "tool-unnecessary",
+    "FX-192": "tool-unnecessary",
+    "FX-193": "tool-necessary",
+    "FX-194": "tool-unnecessary",
+    "FX-195": "tool-necessary",
+    "FX-196": "tool-necessary",
+    "FX-197": "tool-unnecessary",
+    "FX-198": "tool-unnecessary",
+    "FX-199": "tool-unnecessary",
+    "FX-200": "tool-necessary",
+    "FX-201": "tool-beneficial",
+    "FX-202": "tool-necessary",
+    "FX-203": "tool-beneficial",
+    "FX-204": "tool-necessary",
+    "FX-205": "tool-necessary",
+    "FX-206": "tool-beneficial",
+    "FX-207": "tool-unnecessary",
+    "FX-208": "tool-beneficial",
+    "FX-209": "tool-beneficial",
+    "FX-210": "tool-beneficial",
+    "FX-211": "tool-necessary",
+    "FX-212": "tool-unnecessary",
+    "FX-213": "tool-necessary",
+    "FX-214": "tool-beneficial",
+    "FX-215": "tool-unnecessary",
+    "FX-216": "tool-beneficial"
+  },
   "disagreements": []
 }
