@@ -1307,6 +1307,7 @@ class Factorial2x2CommittedFreezeTests(unittest.TestCase):
             ROOT / factorial_2x2_run.SET_DIR / 'v1/FREEZE.json'))
         self.assertEqual({c: v['status'] for c, v in record['hookChecks'].items()},
                          dict.fromkeys(factorial_2x2_run.HOOK_CELLS, 'not-shown-unavailable'))  # plan item 9
+        self.assertEqual(len(gate_b.frozen_items(ROOT, block)), 216)  # items and label freeze verify
         self.assertEqual(record['drift']['seed'], block.scheduleSeed)
         self.assertIs(record['pilot']['stopAfterFirstAttempt'], False)  # every rollout runs to its end
         self.assertEqual((record['pilot']['model'], record['pilot']['hostCliVersion']),
