@@ -182,7 +182,7 @@ from agent_braid import lightning_gate_b as gate_b  # noqa: E402
 from scripts import spec091_freeze as freeze_2x2  # noqa: E402
 
 # The decided draft as it stood before the 2026-12-03 freeze (D1 and D2 decided on 2026-12-02).
-DRAFT_2X2 = (ROOT / 'tests/fixtures/spec091-factorial-2x2-protocol-draft.md').read_text('utf-8')
+DRAFT_2X2 = (ROOT / 'tests/fixtures/spec091-factorial-2x2-protocol-draft.txt').read_text('utf-8')
 # The same protocol with the two owner decisions open again, as placeholders: the refusals still need a test.
 PLACEHOLDER_2X2 = DRAFT_2X2.replace('"decisiveCell": "use-case-first/present"', '"decisiveCell": "DECISIVE-CELL-D1"') \
     .replace('"analysis": "exact-mcnemar"', '"analysis": "ANALYSIS-D2"')

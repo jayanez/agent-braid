@@ -1191,7 +1191,7 @@ class Factorial2x2FreezeTests(unittest.TestCase):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
         # the decided draft as it stood before the 2026-12-03 freeze: these tests freeze it again on stand-ins
-        shutil.copy(ROOT / 'tests/fixtures/spec091-factorial-2x2-protocol-draft.md', self.root / factorial_2x2_run.PROTOCOL)
+        shutil.copy(ROOT / 'tests/fixtures/spec091-factorial-2x2-protocol-draft.txt', self.root / factorial_2x2_run.PROTOCOL)
         self.hook_status = 'not-shown-unavailable'
         for target, name, value in ((factorial_2x2_run, 'build_arms', self.fake_arms),
                                     (items_mod, 'verify', lambda *a: 'c' * 64),
