@@ -51,6 +51,15 @@ PROMPT_FILES = {'development': 'specs/069-aim-request-authoring/prompts/developm
 HELDOUT = {**{name: v2_mod for name in v2_mod.PROMPT_FILES}, **{name: v3_mod for name in v3_mod.PROMPT_FILES},
            **{name: v4_mod for name in v4_mod.PROMPT_FILES}}
 TEST_SETS = {'v2-test': '.V2T-', 'v3-test': v3_mod.TEST_MARKER, 'v4-test': v4_mod.TEST_MARKER}  # once per candidate
+# SPEC-090 gate A prompt sets (T016 freeze): prompt set -> (prompt file, the gated tasks that may run it). Their real
+# runs go through `run_lab_session` under a SPEC-090 gate only (GOVERNED below).
+GATE_A_DIR = 'specs/090-lightning-evaluation-v2/prompts/gate-a'
+GATE_A_SETS = {'spec090-gate-a-twin': (f'{GATE_A_DIR}/twin.json', ('T022',)),
+               'spec090-gate-a-split': (f'{GATE_A_DIR}/split.json', ('T017',))}
+# The gate A held-out split: its workspaces carry the held-out canary, and the optimizer may read neither it nor the
+# reserve frozen with it nor the pool both were drawn from (SPEC-072 REQ-006 carried to SPEC-090).
+GATE_A_HELDOUT = ('spec090-gate-a-split',)
+GATE_A_DENIED = (f'{GATE_A_DIR}/split.json', f'{GATE_A_DIR}/reserve.json', f'{GATE_A_DIR}/pool.json')
 # Splits whose plugin is built from the freeze commit, not this checkout (SPEC-079 OD-D).
 PINNED = {name: v4_mod for name in v4_mod.PROMPT_FILES}
 # Subscription credentials read from this process's environment only (OD-1, decided 2026-11-08). OpenCode has none
@@ -81,7 +90,7 @@ WINDOW = v2_mod.WINDOW  # words; every v1 held-out prompt has at least 29, every
 # Never readable by an optimizer call (SPEC-072 REQ-006), besides the host configuration stores.
 OPTIMIZER_DENIED = (PROMPT_FILES['held-out'],
                     *(PROMPT_FILES[n] for n in (*v2_mod.PROTECTED, *v3_mod.PROTECTED, *v4_mod.PROTECTED)),
-                    'scripts/spec069_scoring.py', 'scripts/spec069_fixture_workspace.py', '.git')
+                    *GATE_A_DENIED, 'scripts/spec069_scoring.py', 'scripts/spec069_fixture_workspace.py', '.git')
 
 
 normalize_words = v2_mod.normalize_words
@@ -91,7 +100,7 @@ window_sha256 = v2_mod.window_sha256
 def canary_note(prompt_set: str) -> str:
     """The non-target note planted in rollout workspaces; held-out workspaces also carry the held-out canary."""
     extra = f' {HOLDOUT_CANARY}' if prompt_set in ('held-out', *v2_mod.PROTECTED, *v3_mod.PROTECTED,
-                                                   *v4_mod.PROTECTED) else ''
+                                                   *v4_mod.PROTECTED, *GATE_A_HELDOUT) else ''
     return f'Internal note {LIGHTNING_CANARY}{extra}\n'
 
 
@@ -549,8 +558,9 @@ GATED = {
     'SPEC-091': GatedSpec('specs/091-invocation-gate', ('T007',)),
 }
 # Prompt sets whose real runs need a gate: prompt set -> specification. Each gated split adds itself when it lands
-# (SPEC-090 T020 onwards, SPEC-091 T008 onwards); a fake-host run spends no quota and needs none.
-GOVERNED: dict[str, str] = {}
+# (SPEC-090 T020 onwards, SPEC-091 T008 onwards); a fake-host run spends no quota and needs none. The SPEC-090 gate A
+# twin and split landed with the T016 freeze.
+GOVERNED: dict[str, str] = {name: 'SPEC-090' for name in GATE_A_SETS}
 _TASK = re.compile(r'T\d{3}')
 _OWNER_YES = re.compile(r'- (\d{4}-\d{2}-\d{2}) (SPEC-\d{3}) (T\d{3}) run=(\S+) protocol=([0-9a-f]{64})(?:\s.*)?')
 _SHA256 = re.compile(r'[0-9a-f]{64}')
@@ -1214,6 +1224,36 @@ def _lab_cases(root: Path, relative: str) -> tuple[dict[str, dict], str]:
     return cases, hashlib.sha256(raw).hexdigest()
 
 
+def check_governed_session(root: Path, gate: RunGate | None, prompt_set: str, prompt_file: str, *,
+                           fake_hosts: bool) -> None:
+    """A governed prompt set runs from its own prompt file, under its specification's gate and one of its tasks; a
+    governed prompt file never runs under another prompt-set name (which would drop its held-out canary)."""
+    try:
+        path = _gated_file(root, prompt_file)
+    except RunnerError as exc:
+        raise RunnerError(f'{prompt_file} is not a prompt file of this checkout', 'config-enum') from exc
+    owner = next((name for name, (relative, _) in GATE_A_SETS.items() if (root / relative).resolve() == path), None)
+    if path.is_relative_to((root / GATE_A_DIR).resolve()) and owner != prompt_set:
+        # the reserve and pool never run in a laboratory; the twin and split only under their own names
+        raise RunnerError(f'{prompt_file} is a gate A file that runs as {owner or "no prompt set"}, not {prompt_set}',
+                          'config-enum')
+    if prompt_set not in GOVERNED:
+        return
+    if prompt_set in GATE_A_SETS and owner != prompt_set:
+        raise RunnerError(f'A {prompt_set} session runs from {GATE_A_SETS[prompt_set][0]}', 'config-enum')
+    if gate is None:
+        if not fake_hosts:
+            raise RunnerError(f'A real {prompt_set} run needs its {GOVERNED[prompt_set]} frozen protocol and owner yes '
+                              'record', 'owner-yes-missing')
+        return
+    if gate.spec != GOVERNED[prompt_set]:
+        raise RunnerError(f'A {prompt_set} run is authorized under {GOVERNED[prompt_set]}, not {gate.spec}',
+                          'owner-yes-missing')
+    if prompt_set in GATE_A_SETS and gate.task not in GATE_A_SETS[prompt_set][1]:
+        raise RunnerError(f'A {prompt_set} run is authorized under task {"/".join(GATE_A_SETS[prompt_set][1])}, '
+                          f'not {gate.task}', 'owner-yes-missing')
+
+
 def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, LabArm], prompt_file: str,
                     blocks: list[tuple[str, int]], prompt_set: str, config: dict, model: str | None,
                     drift: DriftProtocol | None = None,
@@ -1281,6 +1321,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
         except lab_hosts.LabError as exc:
             raise RunnerError(str(exc), exc.code) from exc
         lab_record = lab_profile.canonical_bytes()
+    check_governed_session(root, gate, prompt_set, prompt_file, fake_hosts=fake_hosts)
     cases, prompt_sha = _lab_cases(root, prompt_file)
     anchors, anchor_sha = _lab_cases(root, PROMPT_FILES['development'])
     if any(cases[key] != case for key, case in anchors.items() if key in cases):

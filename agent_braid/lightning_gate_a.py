@@ -425,6 +425,25 @@ def require_tripwire(protocol: GateAProtocol, record) -> dict:
     return record
 
 
+def gate_conditions(protocol: GateAProtocol, per_prompt: Mapping[str, Mapping], zero: int):
+    """The three verdict inputs (REQ-038 a) over ``per_prompt`` ({prompt: {'class', 'pass'}}) and ``zero`` all-fail
+    prompts: (passing, Clopper-Pearson lower bound, all-fail upper bound, per-class counts, conditions)."""
+    n = protocol.splitSize
+    passing = sum(result['pass'] for result in per_prompt.values())
+    lower = stats.clopper_pearson_lower(passing, n, protocol.alpha)
+    upper = stats.all_fail_upper_bound(zero, n, protocol.alpha)
+    classes: dict[str, dict] = {}
+    for result in per_prompt.values():
+        entry = classes.setdefault(result['class'], {'prompts': 0, 'passing': 0})
+        entry['prompts'] += 1
+        entry['passing'] += result['pass']
+    for entry in classes.values():
+        entry['holds'] = 2 * entry['passing'] >= entry['prompts']
+    conditions = {'passingShareLowerBound': lower >= THRESHOLD, 'allFailUpperBound': upper <= protocol.tau,
+                  'classRule': all(entry['holds'] for entry in classes.values())}
+    return passing, lower, upper, dict(sorted(classes.items())), conditions
+
+
 # --- verdict (REQ-038) --------------------------------------------------------------------------------------------
 
 
@@ -481,18 +500,7 @@ def analyse(root: Path, protocol: GateAProtocol, record: dict, run: dict, prompt
     checks = _replacement_checks(replacement_checks, ran, digests, protocol)
 
     n = protocol.splitSize
-    passing = sum(result['pass'] for result in per_prompt.values())
-    lower = stats.clopper_pearson_lower(passing, n, protocol.alpha)
-    upper = stats.all_fail_upper_bound(len(zero), n, protocol.alpha)
-    classes: dict[str, dict] = {}
-    for result in per_prompt.values():
-        entry = classes.setdefault(result['class'], {'prompts': 0, 'passing': 0})
-        entry['prompts'] += 1
-        entry['passing'] += result['pass']
-    for entry in classes.values():
-        entry['holds'] = 2 * entry['passing'] >= entry['prompts']
-    conditions = {'passingShareLowerBound': lower >= THRESHOLD, 'allFailUpperBound': upper <= protocol.tau,
-                  'classRule': all(entry['holds'] for entry in classes.values())}
+    passing, lower, upper, classes, conditions = gate_conditions(protocol, per_prompt, len(zero))
 
     unreviewed = [pid for pid in zero + reserve_zero if pid not in labels]
     held = [f'unreviewed-zero-prompt:{pid}' for pid in unreviewed] \
@@ -526,3 +534,6 @@ def analyse(root: Path, protocol: GateAProtocol, record: dict, run: dict, prompt
             'replacementChecks': [checks[rid] for rid in drawn if rid in checks], 'tripwire': tripwire_record,
             'driftVerdict': drift, 'verdict': verdict, 'reasons': reasons, 'perPrompt': per_prompt,
             'promotion': 'none', 'executionAuthorization': False}
+
+
+# --- static Gate 0 (T023, REQ-044) --------------------------------------------------------------------------------

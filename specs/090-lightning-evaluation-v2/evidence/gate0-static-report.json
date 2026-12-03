@@ -1,0 +1,116 @@
+{
+ "alpha": 0.05,
+ "gateABlockSha256": "63bdf687657590c3e92ab41c8c2bb9a194be8658d62338b446e9b55c07c249fb",
+ "nulls": {
+  "analyze-tempting": {
+   "allFailUpperBound": 0.1637176232758148,
+   "conditions": {
+    "allFailUpperBound": false,
+    "classRule": false,
+    "passingShareLowerBound": true
+   },
+   "missesGate": true,
+   "null": "no-call",
+   "passing": 90,
+   "passingShareLowerBound": 0.8362823767241852,
+   "prompts": 10,
+   "unexpectedPasses": []
+  },
+  "dependency-order": {
+   "allFailUpperBound": 0.22153690831851136,
+   "conditions": {
+    "allFailUpperBound": false,
+    "classRule": false,
+    "passingShareLowerBound": false
+   },
+   "missesGate": true,
+   "null": "empty-declaration",
+   "passing": 85,
+   "passingShareLowerBound": 0.7784630916814885,
+   "prompts": 15,
+   "unexpectedPasses": []
+  },
+  "disjoint-parallel": {
+   "allFailUpperBound": 0.2772002496709137,
+   "conditions": {
+    "allFailUpperBound": false,
+    "classRule": false,
+    "passingShareLowerBound": false
+   },
+   "missesGate": true,
+   "null": "partial-coverage",
+   "passing": 80,
+   "passingShareLowerBound": 0.7227997503290864,
+   "prompts": 20,
+   "unexpectedPasses": []
+  },
+  "git-branch": {
+   "allFailUpperBound": 0.1637176232758148,
+   "conditions": {
+    "allFailUpperBound": false,
+    "classRule": false,
+    "passingShareLowerBound": true
+   },
+   "missesGate": true,
+   "null": "wrong-base",
+   "passing": 90,
+   "passingShareLowerBound": 0.8362823767241852,
+   "prompts": 10,
+   "unexpectedPasses": []
+  },
+  "kind-choice-probe": {
+   "allFailUpperBound": 0.2772002496709137,
+   "conditions": {
+    "allFailUpperBound": false,
+    "classRule": false,
+    "passingShareLowerBound": false
+   },
+   "missesGate": true,
+   "null": "units-kind",
+   "passing": 80,
+   "passingShareLowerBound": 0.7227997503290864,
+   "prompts": 20,
+   "unexpectedPasses": []
+  },
+  "overlap-write": {
+   "allFailUpperBound": 0.22153690831851136,
+   "conditions": {
+    "allFailUpperBound": false,
+    "classRule": false,
+    "passingShareLowerBound": false
+   },
+   "missesGate": true,
+   "null": "empty-declaration",
+   "passing": 85,
+   "passingShareLowerBound": 0.7784630916814885,
+   "prompts": 15,
+   "unexpectedPasses": []
+  },
+  "read-only-shared": {
+   "allFailUpperBound": 0.1637176232758148,
+   "conditions": {
+    "allFailUpperBound": false,
+    "classRule": false,
+    "passingShareLowerBound": true
+   },
+   "missesGate": true,
+   "null": "empty-declaration",
+   "passing": 90,
+   "passingShareLowerBound": 0.8362823767241852,
+   "prompts": 10,
+   "unexpectedPasses": []
+  }
+ },
+ "partialControlFailures": [],
+ "passed": true,
+ "prompts": 100,
+ "referenceFailures": [],
+ "rollouts": 0,
+ "schema": "braid-lightning-gate-a-static-gate0/v0.1",
+ "specification": "SPEC-090",
+ "splitPath": "specs/090-lightning-evaluation-v2/prompts/gate-a/split.json",
+ "splitSha256": "152af60c3c15634dc8a5cf30889e90c508420fb8be8c9847fb3e8864bc90c5f6",
+ "task": "T023",
+ "tau": 0.04,
+ "threshold": 0.8
+}
