@@ -65,6 +65,11 @@ class Base(unittest.TestCase):
             code = receipt.main(list(args), output_dir=self.out)
         return code, stdout.getvalue(), stderr.getvalue()
 
+    def build(self, current):
+        """The receipt on `current`, with the stores' retention clocks on the same date (not the real one)."""
+        with patch.object(shadow, 'today', return_value=current), patch.object(telemetry, 'today', return_value=current):
+            return receipt.build(current)
+
     def tree(self):
         return {str(path.relative_to(self.home)): (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
                 for path in sorted(self.home.rglob('*')) if path.is_file()}
@@ -107,7 +112,7 @@ class CountTests(Base):
         self.assertEqual(self.call(SAMPLE, date(2026, 11, 10))['status'], 'ok')      # after the receipt date
 
     def test_counts_cover_only_the_window_dates(self):
-        value = receipt.build(date(2026, 11, 9))
+        value = self.build(date(2026, 11, 9))
         episodes = value['systemOneShadow']
         self.assertEqual(value['outcome'], 'observations')
         self.assertEqual((episodes['episodes'], episodes['datesWithEpisodes']), (2, 2))
@@ -123,7 +128,7 @@ class CountTests(Base):
         self.assertEqual(value['telemetry']['operations']['cli:system-one']['calls'], {})
 
     def test_the_window_is_the_shadow_week_even_when_the_receipt_is_late(self):
-        value = receipt.build(date(2026, 11, 12))
+        value = self.build(date(2026, 11, 12))
         self.assertEqual(value['receiptDate'], '2026-11-12')
         self.assertEqual((value['window']['firstDate'], value['window']['lastDate']), ('2026-11-02', '2026-11-09'))
         self.assertEqual(value['systemOneShadow']['episodes'], 2)  # the 2026-11-10 call stays outside
@@ -133,7 +138,7 @@ class CountTests(Base):
         with patch.object(shadow, 'today', return_value=date(2026, 11, 9)):
             report = shadow.report()
         in_window = [day for day in report['days'] if '2026-11-02' <= day['day'] <= '2026-11-09']
-        counted = receipt.build(date(2026, 11, 9))['systemOneShadow']
+        counted = self.build(date(2026, 11, 9))['systemOneShadow']
         self.assertEqual(counted['episodes'], sum(day['episodes'] for day in in_window))
         self.assertGreater(report['totals']['episodes'], counted['episodes'])  # the controls outside are present
 
@@ -198,7 +203,7 @@ class SourceTests(Base):
     def test_other_sources_are_checked_for_presence_only(self):
         (self.home / '.codex/sessions/2026').mkdir(parents=True)
         (self.home / '.codex/sessions/2026' / SENTINEL).write_text(SENTINEL)
-        results = {item['source']: item['result'] for item in receipt.build(date(2026, 11, 9))['sourcesChecked']}
+        results = {item['source']: item['result'] for item in self.build(date(2026, 11, 9))['sourcesChecked']}
         self.assertTrue(results['Codex host sessions'].startswith('present; not queried: '))
         self.assertEqual(results['Claude Code host transcripts'], 'absent')
 
