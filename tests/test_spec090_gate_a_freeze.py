@@ -232,6 +232,15 @@ class StopDecisionTests(unittest.TestCase):
                 gate_run._run_stop_decision(home, 'r1', False)
             self.assertEqual(caught.exception.code, 'gate-a-stop-mixed')
 
+    def test_the_decision_does_not_break_the_run_store_listing(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(os.path.realpath(tmp)) / 'home'
+            gate_run._run_stop_decision(home, 'r1', True)
+            self.assertEqual(gate_run.store_mod.list_runs(home), [])
+
 
 class ZeroRuleWrappingTests(unittest.TestCase):
     def test_wrapped_and_reworded_rules_are_refused(self):
