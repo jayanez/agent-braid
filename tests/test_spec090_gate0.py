@@ -149,6 +149,11 @@ class GateAPromptSetTests(unittest.TestCase):
             self.assertIn(f'{runner.GATE_A_DIR}/{name}.json', runner.OPTIMIZER_DENIED)
         self.assertNotIn(f'{runner.GATE_A_DIR}/twin.json', runner.OPTIMIZER_DENIED)
 
+    def test_every_gate_a_set_is_a_result_prompt_set(self):
+        from agent_braid import lightning_schema as schema
+        for name in runner.GATE_A_SETS:
+            self.assertIn(name, schema.PROMPT_SETS)
+
 
 if __name__ == '__main__':
     unittest.main()
