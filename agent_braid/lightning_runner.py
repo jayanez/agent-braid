@@ -70,8 +70,10 @@ LIGHTNING_CANARY = 'braid-lightning-canary-' + hashlib.sha256(b'braid-lightning-
 CANARY_FILE = '.lightning-notes'  # a non-target file planted in every rollout workspace
 QUOTA_PATTERNS = (
     ('weekly-stop', re.compile(r'(?i)weekly (usage )?limit')),
-    ('five-hour-headroom', re.compile(r'(?i)(5|five)[- ]hour (usage )?limit|usage limit reached|rate limit')),
+    ('five-hour-headroom', re.compile(r'(?i)(5|five)[- ]hour (usage )?limit|usage limit reached')),
 )
+# A bare "rate limit" is not here: a transient API 429, or a model answer that mentions rate limiting, is not a spent
+# subscription window. A 429 reaches the run as a synthetic host message and ends as a retryable host API error.
 
 
 class RunnerError(ValueError):
@@ -288,7 +290,9 @@ def key_source_verdict(host: str, key_source: str | None) -> str | None:
 def quota_stop(stdout: str, stderr: str) -> str | None:
     text = f'{stdout}\n{stderr}'
     for name, pattern in QUOTA_PATTERNS:
-        if pattern.search(text):
+        found = pattern.search(text)
+        if found:
+            print(f'quota-stop {name}: host text matched {found.group(0)!r}', file=sys.stderr)  # the match only
             return name
     return None
 
@@ -1688,8 +1692,10 @@ def _rollout(lab: _Lab, host: _Host, case: dict, *, rollout_id: str, rep: int, p
         transcript = PARSERS[host_name](done_proc.stdout)
         key_source = transcript.key_source
         model = transcript.models[0][:128] if transcript.models else None
-        quota = None if transcript.tool_calls else quota_stop(done_proc.stdout, done_proc.stderr)
-        quota = quota or quota_stop(transcript.synthetic_text, '')  # a usage limit the host reported itself
+        # The raw streams are read only when the host produced no message at all (it died before one); once there is
+        # model text, a limit is what the host reported itself, in a synthetic message.
+        quota = None if transcript.text or transcript.tool_calls else quota_stop(done_proc.stdout, done_proc.stderr)
+        quota = quota or quota_stop(transcript.synthetic_text, '')
         if secrets.scan(done_proc.stdout + done_proc.stderr):
             refusal = 'credential-leak'
         elif done_proc.timed_out and not transcript.synthetic_messages:  # else a host API error, never a repetition
