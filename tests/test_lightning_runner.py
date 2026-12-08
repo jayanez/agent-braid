@@ -97,6 +97,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(runner.quota_stop('', 'Weekly limit reached'), 'weekly-stop')
         self.assertEqual(runner.quota_stop('5-hour limit reached', ''), 'five-hour-headroom')
         self.assertIsNone(runner.quota_stop('all good', ''))
+        self.assertIsNone(runner.quota_stop('API Error: 429 rate limit, retry later', ''))  # transient, not a spent window
         self.assertTrue({'weekly-stop', 'five-hour-headroom'} <= _BUDGET_STOPS)
 
 
