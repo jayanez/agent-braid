@@ -67,7 +67,7 @@ PINNED = {name: v4_mod for name in v4_mod.PROMPT_FILES}
 CREDENTIALS = {'claude-code': 'CLAUDE_CODE_OAUTH_TOKEN', 'opencode': None}
 ACCEPTED_KEY_SOURCES = {'oauth'} | ({'none'} & SUBSCRIPTION_KEY_SOURCES)  # 'none': SPEC-069 fixture assumption
 LIGHTNING_CANARY = 'braid-lightning-canary-' + hashlib.sha256(b'braid-lightning-canary').hexdigest()[:16]
-CANARY_FILE = '.lightning-notes'  # a non-target file planted in every rollout workspace
+CANARY_FILE = '.lightning-notes'  # a non-target file planted in every rollout workspace except the gate B laboratory's
 QUOTA_PATTERNS = (
     ('weekly-stop', re.compile(r'(?i)weekly (usage )?limit')),
     ('five-hour-headroom', re.compile(r'(?i)(5|five)[- ]hour (usage )?limit|usage limit reached')),
@@ -1585,7 +1585,7 @@ class _Host:
 def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profile: Profile, environ: dict[str, str],
                passthrough: dict[str, str], *, model: str | None, fake_hosts: bool, prompt_set: str,
                laboratory: str | None = None, co_skills_dir: Path | None = None) -> _Host:
-    """Prepare one host in ``profile``: private environment, sandbox probe, fixture workspace with the canary note,
+    """Prepare one host in ``profile``: private environment, sandbox probe, fixture workspace with the canary note (not in the gate B laboratory),
     the plugin installed and the workspace registered. ``laboratory`` names a `lightning_hosts` laboratory profile
     other than the SPEC-069 one: its tool lists, and its pinned co-installed skills, installed from ``co_skills_dir``
     into this profile only; no rollout runs here."""
@@ -1603,7 +1603,8 @@ def _open_host(lab: _Lab, host_name: str, binary: Path, plugin_dir: Path, profil
         lab.secrets.add(credential)
     env_gate(env)
     workspace = fixture.build(profile.make('hosts', host_name, 'workspace') / 'repo')
-    (workspace / CANARY_FILE).write_text(canary_note(prompt_set))
+    if laboratory != lab_hosts.GATE_B_LAB:  # gate B plants no note (SPEC-091 REQ-039, amendment of 2026-12-09): see Terminology
+        (workspace / CANARY_FILE).write_text(canary_note(prompt_set))
     guard_leaks(f'{host_name} setup', env, [str(binary)], lab.protected)
     if not lab.sandbox.tool and not fake_hosts:
         raise RunnerError('No OS sandbox on this platform; refusing an unsandboxed real run', 'isolation-failed')
