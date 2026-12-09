@@ -1,0 +1,358 @@
+{
+  "evidenceClass": "observational-native-receipt",
+  "extractorSha256": "738e116808102b69a597c0854b8e12d6f3202874d28a8b3362a8094bcca478ee",
+  "hosts": [
+    {
+      "c1Discovery": {
+        "mcpServerInstructionsDelivered": {
+          "firstSeen": "2026-12-09T22:22:50.554Z",
+          "lastSeen": "2026-12-09T22:22:50.554Z",
+          "sessions": 1,
+          "state": "observed"
+        },
+        "skillsListedInContext": {
+          "analyze": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:47.467Z",
+            "lastSeen": "2026-12-09T22:22:47.467Z",
+            "outcomes": {},
+            "sessions": 1,
+            "state": "observed",
+            "versions": "unavailable"
+          },
+          "evidence": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:47.467Z",
+            "lastSeen": "2026-12-09T22:22:47.467Z",
+            "outcomes": {},
+            "sessions": 1,
+            "state": "observed",
+            "versions": "unavailable"
+          },
+          "execute": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:47.467Z",
+            "lastSeen": "2026-12-09T22:22:47.467Z",
+            "outcomes": {},
+            "sessions": 1,
+            "state": "observed",
+            "versions": "unavailable"
+          },
+          "plan": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:47.467Z",
+            "lastSeen": "2026-12-09T22:22:47.467Z",
+            "outcomes": {},
+            "sessions": 1,
+            "state": "observed",
+            "versions": "unavailable"
+          },
+          "recover": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:47.467Z",
+            "lastSeen": "2026-12-09T22:22:47.467Z",
+            "outcomes": {},
+            "sessions": 1,
+            "state": "observed",
+            "versions": "unavailable"
+          },
+          "setup": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:47.467Z",
+            "lastSeen": "2026-12-09T22:22:47.467Z",
+            "outcomes": {},
+            "sessions": 1,
+            "state": "observed",
+            "versions": "unavailable"
+          }
+        }
+      },
+      "c2InstructionsLoaded": {
+        "analyze": {
+          "count": 1,
+          "firstSeen": "2026-12-09T22:39:48.216Z",
+          "lastSeen": "2026-12-09T22:39:48.216Z",
+          "loadedContentSha256": {
+            "f432eb8602dade45cd899d5085768e888792e127229f685bce0c49ee6a37b6bf": 1
+          },
+          "outcomes": {
+            "loaded": 1
+          },
+          "sessions": 1,
+          "state": "observed",
+          "versions": {
+            "0.1.0-alpha.9": 1
+          }
+        },
+        "evidence": {
+          "count": 0,
+          "state": "not-observed"
+        },
+        "execute": {
+          "count": 1,
+          "firstSeen": "2026-12-09T22:40:08.572Z",
+          "lastSeen": "2026-12-09T22:40:08.572Z",
+          "loadedContentSha256": {
+            "68d417f7965ae57e30efabf7bba175a444eeabf8d023a69276a5bcd2db1e1af6": 1
+          },
+          "outcomes": {
+            "loaded": 1
+          },
+          "sessions": 1,
+          "state": "observed",
+          "versions": {
+            "0.1.0-alpha.9": 1
+          }
+        },
+        "plan": {
+          "count": 1,
+          "firstSeen": "2026-12-09T22:22:50.554Z",
+          "lastSeen": "2026-12-09T22:22:50.554Z",
+          "loadedContentSha256": {
+            "aec16ae30c3f73e7844a62d1838ca1fcf21d9a6844b11096004eae716a03d5ba": 1
+          },
+          "outcomes": {
+            "loaded": 1
+          },
+          "sessions": 1,
+          "state": "observed",
+          "versions": {
+            "0.1.0-alpha.9": 1
+          }
+        },
+        "recover": {
+          "count": 0,
+          "state": "not-observed"
+        },
+        "setup": {
+          "count": 0,
+          "state": "not-observed"
+        }
+      },
+      "c3ObservedUse": {
+        "mcpTools": {
+          "analyze-work": {
+            "count": 4,
+            "firstSeen": "2026-12-09T22:39:56.845Z",
+            "lastSeen": "2026-12-09T22:46:59.030Z",
+            "outcomes": {
+              "ok": 1,
+              "refused": 3
+            },
+            "sessions": 1,
+            "state": "observed",
+            "versions": {
+              "0.1.0a2": 3
+            }
+          },
+          "plugin-status": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:57.234Z",
+            "lastSeen": "2026-12-09T22:22:57.234Z",
+            "outcomes": {
+              "ok": 1
+            },
+            "sessions": 1,
+            "state": "observed",
+            "versions": {
+              "0.1.0a2": 1
+            }
+          }
+        },
+        "skills": {
+          "analyze": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:39:48.156Z",
+            "lastSeen": "2026-12-09T22:39:48.156Z",
+            "outcomes": {
+              "invoked": 1
+            },
+            "sessions": 1,
+            "state": "observed",
+            "versions": {
+              "0.1.0-alpha.9": 1
+            }
+          },
+          "evidence": {
+            "count": 0,
+            "state": "not-observed"
+          },
+          "execute": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:40:08.512Z",
+            "lastSeen": "2026-12-09T22:40:08.512Z",
+            "outcomes": {
+              "invoked": 1
+            },
+            "sessions": 1,
+            "state": "observed",
+            "versions": {
+              "0.1.0-alpha.9": 1
+            }
+          },
+          "plan": {
+            "count": 1,
+            "firstSeen": "2026-12-09T22:22:50.462Z",
+            "lastSeen": "2026-12-09T22:22:50.462Z",
+            "outcomes": {
+              "invoked": 1
+            },
+            "sessions": 1,
+            "state": "observed",
+            "versions": {
+              "0.1.0-alpha.9": 1
+            }
+          },
+          "recover": {
+            "count": 0,
+            "state": "not-observed"
+          },
+          "setup": {
+            "count": 0,
+            "state": "not-observed"
+          }
+        }
+      },
+      "host": "claude-code",
+      "transcriptFilesScanned": 1,
+      "transcriptFilesWithAgentBraidEvents": 1
+    },
+    {
+      "c1Discovery": {
+        "skillsListedInContext": {
+          "analyze": {
+            "count": 0,
+            "state": "not-observed"
+          },
+          "evidence": {
+            "count": 0,
+            "state": "not-observed"
+          },
+          "execute": {
+            "count": 0,
+            "state": "not-observed"
+          },
+          "plan": {
+            "count": 0,
+            "state": "not-observed"
+          },
+          "recover": {
+            "count": 0,
+            "state": "not-observed"
+          },
+          "setup": {
+            "count": 0,
+            "state": "not-observed"
+          }
+        }
+      },
+      "c2InstructionsLoaded": "not-observed",
+      "c3ObservedUse": {
+        "state": "not-observed"
+      },
+      "host": "codex",
+      "sessionFilesListingAgentBraidSkills": 0,
+      "sessionFilesScanned": 0
+    }
+  ],
+  "localStores": {
+    "coordinationStore": {
+      "files": 15,
+      "modifiedFirst": "2026-10-14",
+      "modifiedLast": "2026-10-14",
+      "state": "present",
+      "unreadable": 0
+    },
+    "evidenceStore": {
+      "files": 133998,
+      "modifiedFirst": "2025-12-05",
+      "modifiedLast": "2026-10-17",
+      "state": "present",
+      "unreadable": 2
+    },
+    "identityStore": {
+      "files": 1,
+      "modifiedFirst": "2026-10-13",
+      "modifiedLast": "2026-10-13",
+      "state": "present",
+      "unreadable": 0
+    },
+    "pluginResults": {
+      "files": 41,
+      "modifiedFirst": "2026-11-06",
+      "modifiedLast": "2026-12-09",
+      "state": "present",
+      "unreadable": 0
+    },
+    "pluginWorkspaceRegistry": {
+      "configuredWorkspaces": 7,
+      "state": "present"
+    },
+    "runtimeState": {
+      "files": 134,
+      "modifiedFirst": "2026-10-14",
+      "modifiedLast": "2026-11-27",
+      "state": "present",
+      "unreadable": 0
+    },
+    "telemetry": {
+      "calls": {
+        "cli:system-one:ok": {
+          "count": 1,
+          "firstDay": "2026-12-07",
+          "lastDay": "2026-12-07"
+        },
+        "lifecycle:serve-start:ok": {
+          "count": 2088,
+          "firstDay": "2026-11-10",
+          "lastDay": "2026-12-09"
+        },
+        "mcp:analyze-work:ok": {
+          "count": 37,
+          "firstDay": "2026-11-14",
+          "lastDay": "2026-12-09"
+        },
+        "mcp:analyze-work:refused": {
+          "count": 8,
+          "firstDay": "2026-11-17",
+          "lastDay": "2026-12-09"
+        },
+        "mcp:analyze:refused": {
+          "count": 1,
+          "firstDay": "2026-12-03",
+          "lastDay": "2026-12-03"
+        },
+        "mcp:plugin-status:cancelled": {
+          "count": 1,
+          "firstDay": "2026-11-28",
+          "lastDay": "2026-11-28"
+        },
+        "mcp:plugin-status:ok": {
+          "count": 27,
+          "firstDay": "2026-11-13",
+          "lastDay": "2026-12-09"
+        },
+        "mcp:workspaces:cancelled": {
+          "count": 1,
+          "firstDay": "2026-11-28",
+          "lastDay": "2026-11-28"
+        },
+        "mcp:workspaces:ok": {
+          "count": 23,
+          "firstDay": "2026-11-10",
+          "lastDay": "2026-12-04"
+        }
+      },
+      "coverage": "daily aggregates; portable MCP tools and CLI analyze/analyze-git only; no skill-level data",
+      "retentionDays": 30,
+      "state": "observed"
+    }
+  },
+  "privacy": "derived names, timestamps, counts, versions, outcomes, content digests and 12-hex session hashes only; no prompts, inputs, assistant text, paths or project names",
+  "scan": {
+    "claudeCodeRoot": "~/.claude/projects",
+    "codexRoot": "~/.codex/sessions",
+    "policy": "docs/development/REAL_USE_EVIDENCE.md"
+  },
+  "schema": "agent-braid-observational-native-receipts/v1"
+}

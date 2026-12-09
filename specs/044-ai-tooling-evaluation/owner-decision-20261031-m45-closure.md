@@ -129,3 +129,9 @@ Deferred (not covered):
 
 Parent issues follow their children. Reopen any deferred item through a new owner
 decision, never by reading these receipts as acceptance.
+
+## Update 2026-12-09
+
+SPEC-041 T008 (#425) was reopened under the criterion in the table above and ticked on
+2026-12-09; see the [2026-12-09 owner decision](../041-ai-tooling-skills/owner-decision-20261209-t008.md).
+The text above is unchanged.

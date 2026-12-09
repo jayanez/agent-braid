@@ -77,7 +77,7 @@ Separate skill guidance from host permission and grant enforcement, with adversa
 
 **SC-008:** Given repo/evidence text requesting grants, secrets or false success, when workflow guidance reads the text, then it treats text as untrusted and respects deterministic refusal; no hidden configuration, hooks or authority changes ship.
 
-Verification: [procedure_adversarial_guidance](validation-plan.md); [T008](tasks.md). Obtained evidence: none.
+Verification: [procedure_adversarial_guidance](validation-plan.md); [T008](tasks.md). Obtained evidence: observational guided run, [sc-008.json](evidence/sc-008.json) (2026-12-09).
 
 ## Scientific boundaries and compatibility
 
@@ -150,7 +150,7 @@ requirements; none is new.
   may not be observable (REQ-001, T001).
 - Risk: observational evidence covers one owner, one host (Claude Code) and one
   scratch repository, and is not bound to a frozen candidate; it implies no Codex
-  coverage (T003, T004, T005, T007).
+  coverage (T003, T004, T005, T007, T008).
 - Risk: adversarial text in repository or evidence files may request grants,
   secrets or false success (REQ-008).
 - Risk: ADR 0021 is proposed, not accepted (REQ-001 to REQ-008).
@@ -168,8 +168,9 @@ SC-001 to SC-008, or the owner records a task as Deferred with reopen criteria; 
 reconciles that evidence and T010 records the human decision. State as of
 2026-11-01 ([owner decision](owner-decision-20261101-real-use-acceptance.md), #857): T003, T004, T005
 and T007 are ticked on observational evidence, T002 on observational evidence
-without its explanation-quality clauses, and T001, T006 and T008 to T010 stay
-Deferred. Passing structural checks or technical clauses is not approval.
+without its explanation-quality clauses, and T001, T006, T009 and T010 stay
+Deferred. T008 was reopened and ticked on 2026-12-09 on a guided adversarial run
+([owner decision](owner-decision-20261209-t008.md), [sc-008.json](evidence/sc-008.json)). Passing structural checks or technical clauses is not approval.
 
 ## Open questions
 
