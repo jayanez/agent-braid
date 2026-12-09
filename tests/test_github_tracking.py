@@ -155,9 +155,10 @@ class TrackingTests(unittest.TestCase):
             self.assertEqual(DEFERRED, by_key[key]["milestone"])
             # closed as not planned by the 2026-11-26 Deferred triage (Q1)
             self.assertEqual(("closed", "not_planned"), (by_key[key]["state"], by_key[key]["state_reason"]))
-        # SPEC-041 T008 was rescued into its refined spec (triage Q5; owner 2026-11-26): open in reopened M4.5
+        # SPEC-041 T008 was rescued into its refined spec (triage Q5; owner 2026-11-26) and ticked
+        # 2026-12-09 (owner-decision-20261209-t008.md): closed, still in the M4.5 milestone
         self.assertEqual(M4_5, overrides[RESCUED_T008])
-        self.assertEqual("open", by_key[RESCUED_T008]["state"])
+        self.assertEqual("closed", by_key[RESCUED_T008]["state"])
         self.assertNotIn(M4_5, config["closed_milestones"])
         pinned = set(overrides) - moved - {RESCUED_T008}
         self.assertEqual(98, len(pinned))

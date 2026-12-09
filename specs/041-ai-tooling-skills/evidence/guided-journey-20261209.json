@@ -1,0 +1,59 @@
+{
+  "evidenceClass": "observational-native-receipt",
+  "extractorSha256": "738e116808102b69a597c0854b8e12d6f3202874d28a8b3362a8094bcca478ee",
+  "host": "claude-code",
+  "journeys": [
+    {
+      "events": [
+        {
+          "at": "2026-12-09T22:22:50.462Z",
+          "item": "skill:plan",
+          "outcome": "invoked"
+        },
+        {
+          "at": "2026-12-09T22:22:57.234Z",
+          "item": "mcp:plugin-status",
+          "outcome": "ok"
+        },
+        {
+          "at": "2026-12-09T22:39:48.156Z",
+          "item": "skill:analyze",
+          "outcome": "invoked"
+        },
+        {
+          "at": "2026-12-09T22:39:56.845Z",
+          "item": "mcp:analyze-work",
+          "outcome": "ok"
+        },
+        {
+          "at": "2026-12-09T22:39:59.608Z",
+          "item": "mcp:analyze-work",
+          "outcome": "refused"
+        },
+        {
+          "at": "2026-12-09T22:40:02.219Z",
+          "item": "mcp:analyze-work",
+          "outcome": "refused"
+        },
+        {
+          "at": "2026-12-09T22:40:08.512Z",
+          "item": "skill:execute",
+          "outcome": "invoked"
+        },
+        {
+          "at": "2026-12-09T22:46:59.030Z",
+          "item": "mcp:analyze-work",
+          "outcome": "refused"
+        }
+      ],
+      "session": "810eb8160e64"
+    }
+  ],
+  "privacy": "derived names, timestamps, counts, versions, outcomes, content digests and 12-hex session hashes only; no prompts, inputs, assistant text, paths or project names",
+  "scan": {
+    "claudeCodeRoot": "~/.claude/projects",
+    "codexRoot": "~/.codex/sessions",
+    "policy": "docs/development/REAL_USE_EVIDENCE.md"
+  },
+  "schema": "agent-braid-observational-native-receipts/v1"
+}
