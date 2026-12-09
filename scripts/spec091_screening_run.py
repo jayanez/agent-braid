@@ -46,7 +46,7 @@ SET_DIR = f'{gate_b.PILOT_DIRECTORY}/lever-screening'
 PROTOCOL = f'{SET_DIR}/protocol.md'
 FREEZE = f'{SET_DIR}/FREEZE.json'
 REPORT = f'{pilots.SPEC}/evidence/lever-screening.json'
-RUN_ID = 'gate-b-lever-screening-1'
+RUN_ID = 'gate-b-lever-screening-3'
 # Orchestrator decision of 2026-12-02: every rollout runs to its end (REQ-039, #1890).
 STOP_REASON = ('not used: the SPEC-090 stop-after-first-attempt lever applies to gate A items only, and an early stop '
                'would cut the post-call safety-notice and canary observations gate B scores (REQ-039, #1890)')
