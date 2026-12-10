@@ -28,7 +28,7 @@ never opened; ``--out`` refuses to overwrite an existing file.
 
 ``diff`` exits 0 when every root is identical, 1 when any root changed, appeared or
 disappeared, and 2 when the snapshots are not comparable (schema mismatch) or a
-required root is absent in either snapshot. Unreadable directories and files are
+required root is absent or has unreadable entries in either snapshot. Unreadable directories and files are
 counted in ``unreadable``.
 """
 from __future__ import annotations
@@ -66,6 +66,10 @@ def _link_entry(path: str) -> str:
     return "link:" + hashlib.sha256(target).hexdigest()
 
 
+def _join(parent: str, name: str) -> str:
+    return name if parent == "." else parent + "/" + name
+
+
 def _result(entries: list[tuple[str, str]], counts: dict, listing: bool) -> dict:
     entries.sort()
     aggregate = hashlib.sha256()
@@ -88,9 +92,9 @@ def snapshot_root(path: str, patterns: list[str], listing: bool) -> dict:
     entries: list[tuple[str, str]] = []
     if stat.S_ISREG(info.st_mode):
         counts["kind"] = "file"
-        counts["files"] = 1
         try:
             digest = _file_sha256(path)
+            counts["files"] = 1
             counts["bytes"] = info.st_size
         except OSError:
             counts["unreadable"] = 1
@@ -111,7 +115,7 @@ def snapshot_root(path: str, patterns: list[str], listing: bool) -> dict:
         relative_here = os.path.relpath(here, path)
         keep = []
         for name in sorted(dirs):
-            relative = name if relative_here == "." else relative_here + "/" + name
+            relative = _join(relative_here, name)
             if _excluded(relative, patterns):
                 continue
             full = os.path.join(here, name)
@@ -130,7 +134,7 @@ def snapshot_root(path: str, patterns: list[str], listing: bool) -> dict:
             keep.append(name)
         dirs[:] = keep
         for name in sorted(files):
-            relative = name if relative_here == "." else relative_here + "/" + name
+            relative = _join(relative_here, name)
             if _excluded(relative, patterns):
                 continue
             full = os.path.join(here, name)
@@ -204,6 +208,9 @@ def command_diff(args) -> int:
         for name, entry in sorted(side.items()):
             if entry.get("required", True) and not entry.get("present"):
                 missing.append(name + " absent in " + label)
+            elif entry.get("required", True) and entry.get("unreadable"):
+                # an unreadable entry hides its content, so "unchanged" cannot be claimed
+                missing.append(name + " has unreadable entries in " + label)
     changed = {}
     for name in sorted(set(left) | set(right)):
         a, b = left.get(name), right.get(name)

@@ -104,8 +104,12 @@ class SnapshotSideEffectsTests(unittest.TestCase):
         locked.mkdir()
         os.chmod(locked, 0)
         self.addCleanup(os.chmod, locked, 0o700)
-        with open(self.take(), encoding="utf-8") as stream:
+        before = self.take()
+        with open(before, encoding="utf-8") as stream:
             self.assertEqual(1, json.load(stream)["roots"]["r"]["unreadable"])
+        code, report = self.diff(before, self.take())
+        self.assertEqual(2, code)
+        self.assertIn("r has unreadable entries in A", report["missingRequiredRoots"])
 
     def test_exclude_skips_matching_paths(self):
         before = self.take("--exclude", "r:sub/*")
@@ -114,6 +118,23 @@ class SnapshotSideEffectsTests(unittest.TestCase):
         self.assertEqual(0, code)
         with open(before, encoding="utf-8") as stream:
             self.assertNotIn("sub/b.txt", json.load(stream)["roots"]["r"]["relativePaths"])
+
+    def test_excluded_directory_is_not_listed(self):
+        with open(self.take("--exclude", "r:sub"), encoding="utf-8") as stream:
+            paths = json.load(stream)["roots"]["r"]["relativePaths"]
+        self.assertNotIn("sub", paths)
+        self.assertNotIn("sub/b.txt", paths)
+
+    def test_symlink_inside_root_is_hashed_by_target_not_followed(self):
+        link = self.root / "link"
+        link.symlink_to("a.txt")
+        before = self.take()
+        with open(before, encoding="utf-8") as stream:
+            entry = json.load(stream)["roots"]["r"]
+        self.assertEqual((1, 2), (entry["symlinks"], entry["files"]))
+        link.unlink()
+        link.symlink_to("sub/b.txt")
+        self.assertEqual(1, self.diff(before, self.take())[0])
 
     def test_out_refuses_to_overwrite(self):
         path = self.base / "fixed.json"
