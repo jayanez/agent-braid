@@ -1109,8 +1109,23 @@ function detailPairs(element) {
 
 // What the event says about its agent: state, start and end, duration, waiting time and the time it overlapped
 // with other agents (F1, F2). Only what the events state; an end that was not observed is said so.
+// Cache only the replay prefix; future close and tool events must not leak into Details.
+let prefixCache = null;
+function atCursor() {
+  if (state.cursor >= totalCount()) return derived();
+  if (prefixCache?.model === state.model && prefixCache.cursor === state.cursor && prefixCache.lang === state.lang) return prefixCache.info;
+  const elements = rowsInOrder().slice(0, state.cursor).map(row => row.element);
+  const seen = new Set(elements.map(item => item.seq));
+  const model = {...state.model, elements, lanes: state.model.lanes.filter(lane => seen.has(lane.seq)),
+    axis: {...state.model.axis, live:false}};
+  const info = derive(model);
+  nameLanes(info, shortIds(info.lanes));
+  prefixCache = {model:state.model, cursor:state.cursor, lang:state.lang, info};
+  return info;
+}
+
 function agentSection(element) {
-  const info = derived();
+  const info = atCursor();
   const lane = element.strandId !== undefined && element.strandId !== null ? info.byStrand.get(element.strandId) : null;
   if (!lane) return null;
   const waiting = waitingTime(lane);
@@ -1222,6 +1237,10 @@ function renderPlayback() {
 
 function setCursor(value) {
   state.cursor = Math.max(0, Math.min(totalCount(), value));
+  if (state.selected !== null && !rowsInOrder().slice(0, state.cursor).some(row => row.element.seq === state.selected)) {
+    state.selected = null;
+  }
+  renderEvidence();
   renderTable();
   renderPlayback();
 }
@@ -1357,6 +1376,21 @@ function bindControls() {
   $("scene-help-open").addEventListener("click", openSceneHelp);
   $("tl-zoom-in").addEventListener("click", () => { if (timeline) timeline.zoomIn(); });
   $("tl-zoom-out").addEventListener("click", () => { if (timeline) timeline.zoomOut(); });
+  $("deleg-session").addEventListener("change", event => {
+    delegationSession = event.target.value;
+    delegationSlots = [];
+    delegationExpanded = false;
+    syncTimeline();
+  });
+  $("deleg-toggle").addEventListener("click", () => {
+    timelineOnly = !timelineOnly;
+    writePreference("delegation", timelineOnly ? "timeline" : null);
+    syncTimeline();
+  });
+  $("deleg-more").addEventListener("click", () => {
+    delegationExpanded = !delegationExpanded;
+    syncTimeline();
+  });
   $("tl-frame").addEventListener("click", () => { if (timeline) timeline.frame(); });
   $("view-timeline").addEventListener("change", () => setView("timeline", true));
   $("view-map3d").addEventListener("change", () => setView("map3d", true));
@@ -1463,6 +1497,106 @@ function longestToolSeq() {
   return facts.longest ? facts.longest.mark.seq : null;
 }
 
+// Projection of the visible event prefix. Never use a lane's final state to label a replay.
+let delegationSession = null;
+let delegationSlots = [];
+let delegationExpanded = false;
+let timelineOnly = readPreference("delegation") === "timeline";
+let delegationSignature = "";
+let lastMapSelection = null;
+let lastMapPulse = null;
+
+function syncDelegation(info, position, shown) {
+  const lanes = info.lanes.filter(lane => shown.has(lane.openSeq));
+  const roots = lanes.filter(lane => lane.role === "agent" && lane.parentLane === null && !lane.orphan);
+  const latest = new Map();
+  for (const { element } of position) {
+    if (shown.has(element.seq) && element.strandId) latest.set(element.strandId, element);
+  }
+  const visible = new Map(lanes.map(lane => [lane.laneIndex, lane]));
+  const rootFor = lane => {
+    const seen = new Set();
+    while (lane && lane.parentLane !== null && !seen.has(lane.laneIndex)) {
+      seen.add(lane.laneIndex);
+      lane = visible.get(lane.parentLane);
+    }
+    return roots.includes(lane) ? lane : null;
+  };
+  const families = new Map(roots.map(root => [root, []]));
+  for (const lane of lanes) {
+    const root = rootFor(lane);
+    if (root && lane !== root) families.get(root).push(lane);
+  }
+  const eligible = roots.filter(root => families.get(root).length);
+  const recent = lane => latest.get(lane.strandId)?.order ?? -1;
+  const recentFamily = root => Math.max(recent(root), ...families.get(root).map(recent));
+  eligible.sort((a, b) => recentFamily(b) - recentFamily(a));
+  const selected = lanes.find(lane => lane.openSeq === state.selected || lane.seqs.includes(state.selected));
+  const selectedRoot = selected && rootFor(selected);
+  const explicit = lastMapSelection !== state.selected && eligible.includes(selectedRoot) ? selectedRoot : null;
+  lastMapSelection = state.selected;
+  const root = explicit || eligible.find(item => item.strandId === delegationSession) || eligible[0];
+  const section = $("delegation");
+  section.hidden = !root;
+  $("timeline-section").classList.toggle("overview-visible", Boolean(root) && !timelineOnly);
+  if (!root) { delegationSignature = ""; return; }
+  if (root.strandId !== delegationSession) {
+    delegationSession = root.strandId;
+    delegationSlots = [];
+    delegationExpanded = false;
+  }
+  const children = families.get(root);
+  const ordered = children.slice().sort((a, b) => recent(b) - recent(a) || a.openSeq - b.openSeq);
+  const ids = new Set(children.map(lane => lane.strandId));
+  delegationSlots = delegationSlots.filter(id => ids.has(id));
+  for (const lane of ordered) {
+    if (delegationSlots.length === 5) break;
+    if (!delegationSlots.includes(lane.strandId)) delegationSlots.push(lane.strandId);
+  }
+  if (children.includes(selected) && !delegationSlots.includes(selected.strandId)) delegationSlots[4] = selected.strandId;
+  const head = delegationSlots.map(id => children.find(lane => lane.strandId === id));
+  const extra = children.filter(lane => !delegationSlots.includes(lane.strandId));
+  const displayed = delegationExpanded ? head.concat(extra) : head;
+  const signature = JSON.stringify([state.lang, timelineOnly, delegationSession, delegationExpanded,
+    eligible.map(lane => [lane.strandId, lane.displayLabel]), extra.length, selected?.strandId,
+    [root, ...displayed].map(lane => [lane.strandId, recent(lane), lane.displayLabel])]);
+  if (signature === delegationSignature) return;
+  delegationSignature = signature;
+  const focus = document.activeElement?.dataset.deleg;
+  const menu = $("deleg-session");
+  menu.replaceChildren(...eligible.map(lane => h("option", {value: lane.strandId}, lane.displayLabel)));
+  menu.value = root.strandId;
+  menu.hidden = eligible.length < 2;
+  $("deleg-toggle").textContent = t(timelineOnly ? "deleg.show" : "deleg.timeline");
+  $("deleg-chart").hidden = timelineOnly;
+  const frontier = position.at(-1)?.element;
+  const pulseSeq = frontier?.toolName && frontier.seq !== lastMapPulse ? frontier.seq : null;
+  lastMapPulse = frontier?.seq;
+  const node = lane => {
+    const event = latest.get(lane.strandId);
+    let status = t("deleg.open");
+    if (event?.element === "strand-end") status = t("deleg.closed") + " · " + outcomeText(lane.outcome);
+    else if (event?.toolName) status = event.toolName;
+    else if (event?.state) status = stateText({state: event.state});
+    const active = lane === selected;
+    const pulse = event?.toolName && event.seq === pulseSeq;
+    return h("button", {type:"button", class:"deleg-node" + (pulse ? " pulse" : ""),
+      "data-deleg":lane.strandId, "aria-pressed":String(active),
+      on:{click:() => select(lane.openSeq)}}, h("strong", {}, lane.displayLabel), h("small", {}, status));
+  };
+  fill("deleg-root", node(root));
+  fill("deleg-children", displayed.map(lane => {
+    // Draw only a direct observed edge. For deeper strands show the immediate parent label.
+    const parent = visible.get(lane.parentLane);
+    return h("div", {class: parent === root ? "deleg-child direct" : "deleg-child"},
+      parent !== root && parent ? h("small", {}, parent.displayLabel) : null, node(lane));
+  }));
+  $("deleg-more").hidden = !extra.length;
+  $("deleg-more").textContent = delegationExpanded ? t("deleg.less") : t("deleg.more", {n:extra.length});
+  $("deleg-more").setAttribute("aria-expanded", String(delegationExpanded));
+  if (focus) section.querySelector('[data-deleg="' + CSS.escape(focus) + '"]')?.focus({preventScroll:true});
+}
+
 function syncTimeline() {
   if (state.view !== "timeline" || !state.model) return;
   if (!timeline) {
@@ -1475,11 +1609,13 @@ function syncTimeline() {
     });
   }
   const position = rowsInOrder().slice(0, state.cursor);
-  const shown = new Set(position.filter(({ element }) => shownInViews(element)).map(({ row }) => row.seq));
+  const filterInfo = state.filters.status.size ? atCursor() : derived();
+  const shown = new Set(position.filter(({ element }) => isSourceShown(element) && passesFilters(element, filterInfo, state.filters)).map(({ row }) => row.seq));
   const info = loomDerived();
   let last = null;
   for (let index = position.length - 1; index >= 0 && !last; index -= 1) last = info.placedBySeq.get(position[index].element.seq) || null;
   // In live mode at the end of the stream there is no playback cursor: open threads run on to now (T060).
+  syncDelegation(info, position, shown);
   const liveAtEnd = info.axis.nowX !== null && state.cursor >= totalCount();
   timeline.render({
     model: info.placedModel, derived: info, shown, selected: state.selected, viewport: state.viewport,

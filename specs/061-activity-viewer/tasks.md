@@ -588,3 +588,7 @@ work. Goal: REQ-029, the same experience in Claude Code, Codex and OpenCode.
   each delivery closure. Dependencies: T036. VIS.1a: done 2026-11-03 (evidence #1017, which is the frozen
   candidate 62a44fb7; the owner closure approval record
   `owner-review-vis1a-closure-20261103.json` in the next PR). The box stays open until the VIS.1b closure.
+
+## Delegation overview candidate
+- [ ] T087 (REQ-030 to REQ-036): Compare timeline-only and synchronized overview on the same replay. Record five-second comprehension, event selection, concurrency and unknown closure with the operator at T035.
+- [ ] T088 (REQ-030 to REQ-036): Verify the desktop and narrow layout, cursor reversal, source filters, overflow, unknown close and reduced motion on the release candidate.

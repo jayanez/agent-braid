@@ -444,7 +444,7 @@ class FirstPartyBundleTests(unittest.TestCase):
         self.assertNotRegex(script, r"localStorage|sessionStorage|document\.cookie", "the page shell stores nothing itself")
         # Per-viewer preferences: language, view and whether Details and the side panel are open; the selection and the events are never stored.
         state = read("state.js")
-        self.assertRegex(state, r'PREFERENCE_KEYS = new Set\(\["lang", "view", "panel\.detail", "panel\.side"\]\)')
+        self.assertRegex(state, r'PREFERENCE_KEYS = new Set\(\["lang", "view", "panel\.detail", "panel\.side", "delegation"\]\)')
         self.assertNotRegex(state, r"sessionStorage|document\.cookie|indexedDB")
         self.assertEqual(re.findall(r"localStorage\.(\w+)", state), ["getItem", "removeItem", "setItem"])
 
@@ -838,9 +838,9 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { find } from "./dom-stub.mjs";
 
-const { model, steps } = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const { model, steps, initialView } = JSON.parse(readFileSync(process.argv[2], "utf8"));
 register("./scene-hooks.mjs", import.meta.url);
-globalThis.location = { hash: "#v=map3d", pathname: "/", search: "" }; // these tests drive the 3D scene stub
+globalThis.location = { hash: "#v=" + (initialView || "map3d"), pathname: "/", search: "" }; // these tests drive the 3D scene stub
 globalThis.fetch = async (url) => {
   if (url === "/snapshot") return { ok: true, status: 200, json: async () => ({ model, droppedAttributeNames: [] }) };
   return new Promise(() => {}); // /events never answers: the model does not change
@@ -851,7 +851,7 @@ await settle();
 
 const observe = () => {
   const checkboxes = find("source-list").descendants().filter((node) => node.attrs["data-source"]);
-  const calls = sceneCalls[sceneCalls.length - 1] || null;
+  const calls = globalThis.sceneCalls?.at(-1) || null;
   return {
     checkboxes: Object.fromEntries(checkboxes.map((node) => [node.attrs["data-source"], node.checked])),
     labels: find("source-list").textContent,
@@ -862,6 +862,8 @@ const observe = () => {
     scene: calls, sceneNote: find("scene-note").textContent,
     evidence: find("evidence").textContent, counters: find("counters").textContent,
     playback: find("pb-count").textContent,
+    delegation: find("delegation").hidden ? null : find("deleg-children").textContent,
+    grouped: !find("deleg-more").hidden && find("deleg-more").textContent,
   };
 };
 const results = [observe()];
@@ -870,6 +872,8 @@ for (const step of steps) {
     const box = find("source-list").descendants().find((node) => node.attrs["data-source"] === step.toggle);
     box.checked = step.shown;
     box.listeners.change[0]({ target: box });
+  } else if (step.expand) {
+    find("deleg-more").listeners.click[0]();
   } else if (step.select !== undefined) {
     const button = find("events-body").descendants().find((node) => node.attrs["data-seq"] === String(step.select));
     button.listeners.click[0]();
@@ -915,9 +919,9 @@ class NodePageCase(unittest.TestCase):
             element["verification"], element["unverified"] = "unverified", True
         return model
 
-    def drive(self, steps=()):
+    def drive(self, steps=(), initial_view="map3d"):
         path = self.root / "input.json"
-        path.write_text(json.dumps({"model": self.model, "steps": list(steps)}))
+        path.write_text(json.dumps({"model": self.model, "steps": list(steps), "initialView": initial_view}))
         done = subprocess.run(["node", "driver.mjs", str(path)], cwd=self.root, capture_output=True, text=True, timeout=60)
         if done.returncode != 0:
             raise AssertionError(done.stderr)
@@ -925,6 +929,28 @@ class NodePageCase(unittest.TestCase):
 
     def total(self):
         return len(self.model["elements"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is needed for the real page renderer")
+class DelegationOverviewTests(NodePageCase):
+    @classmethod
+    def mixed_model(cls):
+        data = (Path(__file__).resolve().parents[1] / "examples/view/delegation.jsonl").read_bytes()
+        return json.loads(json.dumps(build_model(parse_stream(data))))
+
+    def test_reverse_restores_prefix_and_unknown_close(self):
+        full, early, later, back = self.drive([{"cursor": 2}, {"cursor": 6}, {"cursor": 2}], "timeline")
+        self.assertIn("outcome unknown", full["delegation"])
+        self.assertIsNone(early["delegation"])
+        self.assertIn("Explore", later["delegation"])
+        self.assertNotIn("Closed", later["delegation"])
+        self.assertEqual(early["delegation"], back["delegation"])
+
+    def test_selected_tool_keeps_its_event_without_advancing(self):
+        _, at_tool, selected = self.drive([{"cursor": 4}, {"select": 4}], "timeline")
+        self.assertEqual(at_tool["playback"], selected["playback"])
+        self.assertIn("Event 4", selected["evidence"])
+        self.assertNotIn("Closed", selected["delegation"])
 
 
 @unittest.skipIf(not shutil.which("node") and not os.environ.get("CI"), "node is needed to drive the page without a browser")

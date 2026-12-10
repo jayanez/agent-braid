@@ -76,6 +76,7 @@ export function createTimeline(container, hooks) {
   let input = null;
   let geometry = null;
   let focusedLane = null;
+  let previousFrontier = null;
   let hoverTimer = null;
   let tooltipWarm = false;
   let drag = null;
@@ -174,6 +175,9 @@ export function createTimeline(container, hooks) {
     if (!input || disposed) return;
     hideTip(); // the node under the pointer is about to be replaced
     const { model, derived, shown, cursorX, selected } = input;
+    const frontier = [...shown].at(-1);
+    const pulseSeq = previousFrontier === frontier ? null : frontier;
+    previousFrontier = frontier;
     const rows = derived.rows.map((row) => derived.byIndex.get(row.laneIndex));
     if (!rows.length) { emptyState(); return; }
     // a phone scrolls the loom sideways instead of squeezing the time axis
@@ -324,7 +328,12 @@ export function createTimeline(container, hooks) {
             : mark.intervalMs !== null ? t("tl.tip.toolInterval", { ...params, text: formatDuration(mark.intervalMs) })
               : t("tl.tip.tool", params);
           const isLongest = longest === mark.seq;
-          plot.append(tip(el("circle", { class: "bead" + (mark.durationMs !== null ? " stated" : "") + (isLongest ? " longest" : ""), cx: x, cy, r: isLongest ? 5 : 3.5 }), text));
+          const bead = tip(el("circle", { class: "bead" + (pulseSeq === mark.seq ? " pulse" : "") + (selected === mark.seq ? " selected" : "") + (mark.durationMs !== null ? " stated" : "") + (isLongest ? " longest" : ""), cx: x, cy, r: isLongest ? 5 : 3.5 }), text);
+          bead.addEventListener("click", event => {
+            event.stopPropagation();
+            hooks.onSelect(mark.seq);
+          });
+          plot.append(bead);
         }
         if (closedShown && lane.outcome !== "ok") {
           plot.append(el("text", { class: "tl-outcome outcome-" + lane.outcome, x: endX + 6, y: cy + 4 }, OUTCOME_MARK[lane.outcome] || "?"));

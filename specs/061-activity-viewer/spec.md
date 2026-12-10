@@ -996,3 +996,33 @@ Only what the sources leave open; all belong to the owner. Task states are as [t
 - T031 rerun and T033 Codex Desktop MCP Apps rendering.
 - T075: opt-in viewer usage telemetry, open.
 - VIS.1e: Codex and OpenCode probes T077 and T078, privacy review T079, and the T085 gate on where viewer skills live (options (a) and (b); the recommendation is (a)).
+
+## Synchronized delegation overview (candidate amendment)
+
+## Requirements and acceptance criteria
+- REQ-030: With at least one visible child strand, Loom must render the delegation map above the timeline on desktop. Given a session without observed children, the timeline occupies the primary area.
+- REQ-031: Both panels must render the same visible event prefix.
+  Acceptance: A forward step followed by its reverse must restore the identical visible event prefix.
+- REQ-032: Selecting a tool event must preserve its sequence number in Details.
+  Event selection highlights its strand. Strand selection highlights the corresponding row. Neither action changes the playback cursor.
+- REQ-033: The map must display only parent relations supplied by the adapter. An unknown parent stays unlinked. A close with unknown outcome shows “Closed · outcome unknown”; a close alone never animates successful delivery.
+- REQ-034: Each visible node must show its label and latest visible activity. Show up to five child nodes plus the session. Prioritize a selected child, then most recently active children at initial layout; break ties by opening sequence. Keep occupied slots stable during ingest. Explicit selection of a grouped child replaces the last unselected visible slot. Provide a count and expandable list of remaining filtered children.
+- REQ-035: The session must stay selected during live updates. At initial load prefer a valid explicit session, otherwise the eligible session with the latest retained event in model order. A disconnect must surface the existing stale indicator.
+- REQ-036: A user must be able to select Timeline only, inspect events with the keyboard and disable motion through the system preference. Below 768 CSS pixels expose one full-width view at a time; switching preserves session, cursor and event selection.
+## Acceptance scenarios
+**SC-030:** Given a desktop session with three observed children, when the user opens Loom, then one session root and three child nodes appear above the timeline. Covers REQ-030.
+
+**SC-031:** Given a replay positioned before a known close, when the operator steps forward and backward, then the original visible event prefix is restored. Covers REQ-031.
+
+**SC-032:** Given two tool calls on the same strand, when the second marker is selected, then Details shows the second event sequence and the cursor remains at its original position. Covers REQ-032.
+
+**SC-033:** Given a close event with unknown outcome, when the renderer processes it, then the node closes with unknown outcome and zero result-delivery pulses. Covers REQ-033.
+
+**SC-034:** Given six visible children, when the overview first opens, then five individual children and one grouped child are accounted for. Covers REQ-034.
+
+**SC-035:** Given a user inspecting a past event, when a second session receives a newer event, then the original session and replay position remain selected. Covers REQ-035.
+
+**SC-036:** Given a viewport of 767 CSS pixels, when the operator switches views with the keyboard, then both views expose the same selection and event prefix. Covers REQ-036.
+
+
+The operator comparison and T035 disposition remain pending. The historical assurance covers its original candidate.
