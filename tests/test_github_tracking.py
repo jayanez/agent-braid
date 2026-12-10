@@ -806,11 +806,12 @@ class UnpublishedMilestoneTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unpublished milestone"):
                 source_inventory(root, path)
 
-    def test_committed_list_names_the_m46_milestone(self):
+    def test_committed_list_names_unpublished_milestones(self):
         config, desired = source_inventory()
-        self.assertEqual(["M4.6 — Claude Code dynamic workflows"], config["unpublished_milestones"])
+        self.assertCountEqual(["M4.6 — Claude Code dynamic workflows", "Switchboard — single-host pilot"],
+                              config["unpublished_milestones"])
         listed = {item["key"] for item in desired if item["milestone"] in config["unpublished_milestones"]}
-        self.assertTrue({"SPEC-052", "SPEC-053", "SPEC-057", "SPEC-058", "SPEC-059"} <= listed)
+        self.assertTrue({"SPEC-052", "SPEC-053", "SPEC-057", "SPEC-058", "SPEC-059", "SPEC-092"} <= listed)
 
 
 if __name__ == "__main__":

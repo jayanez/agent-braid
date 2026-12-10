@@ -175,3 +175,6 @@ allowed only when bound to an event or removed.
 Implementation tasks start after OD-1; T023 and T025 also need OD-2. Probes
 T030–T033 and the census T038 need per-probe owner authorization only. VIS.1b
 tasks start only after T035 records keep.
+
+## Delegation overview amendment
+REQ-030 through REQ-036 use the existing sanitized event model, timeline renderer and shared cursor. Opening a tool marker selects its event sequence. The overview computes each label from the revealed events and groups eligible children within the current session. No ingest route or contract migration is required. T087 compares the two [walkthroughs](../../README.md) with an operator. T088 verifies the candidate against the [validation plan](validation-plan.md).
