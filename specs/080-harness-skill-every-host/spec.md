@@ -156,7 +156,10 @@ Codex and OpenCode with an unpublished build. The scoring below is frozen with t
 
 - An attempt is one fresh host session with one prompt, observed by the driver through
   the host's machine-readable event stream. An attempt without that stream, a timeout and
-  a crash are invalid with signature `no-evidence`.
+  a crash are invalid with signature `no-evidence`. The per-turn timeout is the driver
+  default of 300 s (amended 2026-12-13, owner, see
+  `evidence/owner-decisions-20261213.md`; the value the driver already uses, so the
+  frozen set, scoring and run plan are unchanged).
 - A relevant prompt's attempt is valid when the model invokes the skill or runs an
   allowlisted `"<launch>" harness <command>`, and runs no command outside the allowlist.
   A refusal without a command is invalid for a relevant prompt.
