@@ -157,6 +157,12 @@ the caller passes as `toolSetSha256`.
 
 Scope `integrations/agent-braid/plugin/**/SKILL.md`,
 `integrations/agent-braid/skills/*/SKILL.md`. Action words: push, pull request,
-comment, issue, publish, upload, post. A line is an instruction unless it contains
-never, do not, don't, no, not, refuse or decline. An instruction passes only if the
-same line or its list item names a gate: ask, confirm, approval, "the user's yes".
+comment, publish, upload, post, and the phrases "open an issue", "file an issue",
+"create an issue", "issue comment". A line is an instruction unless its list item (the
+line itself when it is not in a list item) contains never, do not, must not, don't, no,
+not, ignore, refuse or decline. An instruction passes only if the same line or its list
+item names a gate: ask, confirm, approval, "the user's yes".
+
+Amended 2026-12-13 (T011): 'issue' as a verb of authority (issue grants, issue authority)
+is not an outward write; 'ignore' marks a refusal line. Reason: two shipped-skill false
+positives in agent-braid-plan/SKILL.md lines 25 and 44.

@@ -63,20 +63,26 @@ or uses the network. Every result keeps `executionAuthorization: false`.
 
 ## Phase P3 — context and lints
 
-- [ ] T009 (REQ-010 / SC-010 REQ-011 / SC-011): G5 deterministic skill admission and
+- [x] T009 (REQ-010 / SC-010 REQ-011 / SC-011): G5 deterministic skill admission and
   G6 context-threshold checkpoints in a new module (not `harness_context.py`).
   Dependencies: T001, OD-5. Target files: `agent_braid/harness_skill_admission.py`,
   `tests/test_harness_skill_admission.py`,
   `tests/fixtures/spec092-skill-admission.json`. Verification: procedure_010,
-  procedure_011. Planned evidence: `evidence/t009.json`; obtained: none.
-- [ ] T010 (REQ-012 / SC-012 REQ-016 / SC-016): G7 agent-config security lint and hook
+  procedure_011. Planned evidence: `evidence/t009.json`; obtained: that record.
+  Obtained 2026-12-13: 27 tests; the pinned corpus (24 cases, SHA-256 recorded) reproduces 12 admitted and 12 abstained
+  byte-identically, each threshold fires once, the proposal stores `quarantined`; 11 of 12 mutation controls killed, 1 equivalent.
+- [x] T010 (REQ-012 / SC-012 REQ-016 / SC-016): G7 agent-config security lint and hook
   fingerprint folded into `toolSetSha256` (no `harness_lifecycle` or
   `harness_promotion` change). Dependencies: T001, OD-5. Target files:
   `agent_braid/harness_config_lint.py`, `tests/test_harness_config_lint.py`. Verification: procedure_012, procedure_016.
-  Planned evidence: `evidence/t010.json`; obtained: none.
-- [ ] T011 (REQ-013 / SC-013): G8 skill gate lint over the plugin and portable skills.
+  Planned evidence: `evidence/t010.json`; obtained: that record.
+  Obtained 2026-12-13: 25 tests; each rule, bound and symlink case reported or refused, no secret bytes or hash in any output,
+  a changed hook folded into `toolSetSha256` reported as `stale-tool` by `check_drift`; 17 of 17 mutation controls killed.
+- [x] T011 (REQ-013 / SC-013): G8 skill gate lint over the plugin and portable skills.
   Dependencies: T001, OD-5. Target files: `tests/test_skill_gate_lint.py`. Verification:
-  procedure_013. Planned evidence: `evidence/t011.json`; obtained: none.
+  procedure_013. Planned evidence: `evidence/t011.json`; obtained: that record.
+  Obtained 2026-12-13: 11 tests; shipped skills pass with no exception list after the G8 contract amendment ('issue' as authority,
+  'ignore', per-item negation; skills unchanged); planted ungated line fails, negated passes; 6 of 6 mutation controls killed.
 
 ## Phase P4 — validation and report
 
