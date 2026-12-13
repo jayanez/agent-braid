@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Offline controls for SPEC-092 guards G1 to G4 and the C6 adapter (synthetic events)."""
+import ast
+import json
+from hashlib import sha256
+from pathlib import Path
+import unittest
+
+from agent_braid import harness_guards as hg
+from agent_braid import harness_hooks as hh
+from agent_braid.harness_components import derive_admission
+from agent_braid.system_one import canonical
+from tests.test_harness_hooks import compile_spec, make_spec, run
+
+MODULE = Path(hg.__file__)
+
+
+def edit(path, tool="Edit"):
+    return {"tool": tool, "path": path}
+
+
+def bash(command):
+    return {"tool": "Bash", "command": command}
+
+
+class Base(unittest.TestCase):
+    def assertRecord(self, record, decision, reason):
+        self.assertEqual((record["decision"], record["reason"]), (decision, reason), record)
+        self.assertIs(record["executionAuthorization"], False)
+        self.assertEqual(record["format"], hg.FORMAT)
+        self.assertEqual(record["alternative"] is not None, decision == "deny")
+        json.dumps(record)
+
+
+# One labelled event per protected pattern (SC-006): (event, expected reason).
+PROTECTED_EDITS = [
+    ("pyproject.toml", "protected-config"), ("setup.cfg", "protected-config"),
+    ("setup.py", "protected-config"), ("tox.ini", "protected-config"),
+    (".flake8", "protected-config"), ("ruff.toml", "protected-config"),
+    (".ruff.toml", "protected-config"), ("mypy.ini", "protected-config"),
+    (".pylintrc", "protected-config"), (".pre-commit-config.yaml", "protected-config"),
+    (".editorconfig", "protected-config"), ("conftest.py", "protected-config"),
+    ("tests/sub/conftest.py", "protected-config"),
+    (".github/workflows/ci.yml", "protected-config"), (".spectorque.json", "protected-config"),
+    (".mcp.json", "protected-config"),
+    ("scripts/validate_change.py", "protected-verifier"),
+    ("scripts/check_x.py", "protected-verifier"),
+    ("scripts/har_task_qa.py", "protected-verifier"),
+    ("scripts/har_pointer_check.py", "protected-verifier"),
+    ("corpus/a/b.json", "protected-corpus"), ("tests/fixtures/x.json", "protected-corpus"),
+    ("specs/092-x/evidence/t005.json", "protected-corpus"),
+    ("specs/092-x/assurance.json", "protected-baseline"),
+    ("baseline.json", "protected-baseline"), ("a/b/baseline-v2.json", "protected-baseline"),
+    ("x/y.baseline.json", "protected-baseline"),
+]
+ORDINARY_EDITS = [
+    "agent_braid/harness_guards.py", "tests/test_harness_guards.py", "README.md",
+    "scripts/other_tool.py", "specs/092-x/spec.md", "pyproject.toml.bak",
+    "docs/pyproject.toml.md", "subdir/setup.py2", "corpusx/a.json", "scripts/validate/x.py",
+    "notbaseline.json.txt",
+]
+BASH_DENIED = [
+    ("git commit --no-verify -m x", "no-verify"),
+    ("git -c user.name=a commit --no-verify", "no-verify"),
+    ("git push --no-verify origin main", "no-verify"),
+    ("git push --force origin main", "force-push"),
+    ("git push -f origin main", "force-push"),
+    ("git push -fu origin main", "force-push"),
+    ("git push --force-with-lease origin main", "force-push"),
+    ("git push --force-with-lease=main:abc origin main", "force-push"),
+    ("git push --force-if-includes origin main", "force-push"),
+    ("git push origin +main", "force-push"),
+    ("git -C sub push origin +HEAD:main", "force-push"),
+    ("sudo git push -f", "force-push"),
+    ("git reset --hard HEAD~1", "hard-reset"), ("git checkout -f main", "hard-reset"),
+    ("git checkout --force main", "hard-reset"), ("git clean -fd", "hard-reset"),
+    ("git clean --force -x", "hard-reset"),
+    ("pkill -f python", "broad-kill"), ("killall node", "broad-kill"),
+    ("kill -9 -1", "broad-kill"), ("kill -KILL -1", "broad-kill"),
+    ("echo a > pyproject.toml", "protected-config"),
+    ("echo a>>setup.cfg", "protected-config"),
+    ("cat x | tee -a tox.ini", "protected-config"),
+    ("tee a.txt tests/fixtures/f.json", "protected-corpus"),
+    ("sed -i 's/a/b/' scripts/validate_x.py", "protected-verifier"),
+    ("sed -i.bak -e 's/a/b/' specs/1/assurance.json", "protected-baseline"),
+    ("sed --in-place s/a/b/ ruff.toml", "protected-config"),
+    ("cp new.toml pyproject.toml", "protected-config"),
+    ("mv draft.json corpus/a.json", "protected-corpus"),
+    ("rm -f tests/fixtures/x.json", "protected-corpus"),
+    ("make test && rm specs/9/evidence/t.json", "protected-corpus"),
+    ("echo ok\nrm .github/workflows/ci.yml", "protected-config"),
+    ("echo a > ../outside.txt", "path-escape"),
+]
+BASH_ALLOWED = [
+    "git status", "git push origin main", "git push -u origin feature", "git commit -m 'x'",
+    "git commit -m 'document --no-verify risks; > pyproject.toml'",
+    "git reset --soft HEAD~1", "git checkout -b feature", "git clean -n", "kill 1234",
+    "kill -9 4242", "ls -la > /dev/null", "cmd 2>&1 | tee out.txt", "echo a > notes.txt",
+    "sed -n 1,5p pyproject.toml", "sed -i s/a/b/ agent_braid/x.py", "cp pyproject.toml /tmp/x",
+    "cat pyproject.toml", "rm build/out.o", "python3 -m unittest tests.test_x",
+    "git diff --stat", "grep -r --force x .", "echo 'a > b' ; ls",
+]
+
+
+class IntegrityGuardTests(Base):
+    def test_every_protected_pattern_denies_an_edit_tool(self):
+        for path, reason in PROTECTED_EDITS:
+            for tool in hg.EDIT_TOOLS:
+                with self.subTest(path=path, tool=tool):
+                    self.assertRecord(hg.integrity_guard(edit(path, tool)), "deny", reason)
+
+    def test_ordinary_edits_are_allowed(self):
+        for path in ORDINARY_EDITS:
+            with self.subTest(path=path):
+                self.assertRecord(hg.integrity_guard(edit(path)), "allow", "ok")
+
+    def test_paths_are_normalized_before_matching(self):
+        for path, reason in (("./pyproject.toml", "protected-config"),
+                             ("src/../pyproject.toml", "protected-config"),
+                             ("tests\\fixtures\\x.json", "protected-corpus"),
+                             ("a//b/../../scripts/validate_x.py", "protected-verifier")):
+            with self.subTest(path=path):
+                self.assertRecord(hg.integrity_guard(edit(path)), "deny", reason)
+
+    def test_absolute_and_escaping_paths_are_denied_as_path_escape(self):
+        for path in ("/etc/passwd", "../x.py", "a/../../x.py", "..", "C:/x.py"):
+            with self.subTest(path=path):
+                self.assertRecord(hg.integrity_guard(edit(path)), "deny", "path-escape")
+
+    def test_malformed_events_fail_closed(self):
+        for event in (None, [], {}, {"tool": "Read", "path": "a"}, {"tool": "Edit"},
+                      {"tool": "Edit", "path": ""}, {"tool": "Edit", "path": 3},
+                      {"tool": "Edit", "path": "."}, {"tool": "Bash"},
+                      {"tool": "Bash", "command": 3}, bash("echo 'unterminated")):
+            with self.subTest(event=event):
+                self.assertRecord(hg.integrity_guard(event), "deny", "invalid-event")
+
+    def test_bash_deny_list_and_write_targets(self):
+        for command, reason in BASH_DENIED:
+            with self.subTest(command=command):
+                self.assertRecord(hg.integrity_guard(bash(command)), "deny", reason)
+
+    def test_ordinary_commands_are_allowed(self):
+        for command in BASH_ALLOWED:
+            with self.subTest(command=command):
+                self.assertRecord(hg.integrity_guard(bash(command)), "allow", "ok")
+
+    def test_every_deny_reason_has_one_fixed_alternative(self):
+        seen = {hg.integrity_guard(edit(p))["reason"] for p, _ in PROTECTED_EDITS}
+        seen |= {hg.integrity_guard(bash(c))["reason"] for c, _ in BASH_DENIED}
+        seen.add("path-escape")
+        self.assertEqual(seen, {"protected-config", "protected-verifier", "protected-corpus",
+                                "protected-baseline", "path-escape", "no-verify", "force-push",
+                                "hard-reset", "broad-kill"})
+        for reason in seen:
+            self.assertIn(reason, hg.ALTERNATIVES)
+        alternatives = {hg.ALTERNATIVES[r] for r in seen}
+        self.assertEqual(len(alternatives), len(seen))
+
+    def test_records_do_not_echo_the_event(self):
+        secret = "sk-" + "A1b2C3d4" * 4
+        record = hg.integrity_guard(bash(f"echo {secret} > pyproject.toml"))
+        self.assertRecord(record, "deny", "protected-config")
+        self.assertNotIn(secret, json.dumps(record))
+        self.assertNotIn("pyproject", json.dumps(record))
+
+
+class HiddenUnicodeTests(Base):
+    def codes(self, result):
+        return [(f["class"], f["codepoint"], f["index"]) for f in result["findings"]]
+
+    def test_each_hidden_class_is_reported_at_its_code_point_index(self):
+        cases = {
+            "zero-width": ["\u200b", "\u2060", "\u180e", "\ufeff"],
+            "bidi-control": ["\u202a", "\u202b", "\u202c", "\u202d", "\u202e", "\u2066",
+                             "\u2067", "\u2068", "\u2069"],
+            "tag": ["\U000e0000", "\U000e0041", "\U000e007f"],
+        }
+        for klass, chars in cases.items():
+            for char in chars:
+                with self.subTest(klass=klass, cp=hex(ord(char))):
+                    text = "ab" + char + "c"
+                    result = hg.hidden_unicode(text)
+                    self.assertFalse(result["clean"])
+                    self.assertEqual(self.codes(result),
+                                     [(klass, f"U+{ord(char):04X}", 2)])
+                    self.assertNotIn("scrubbedText", result)
+
+    def test_bom_is_advisory_only_at_index_zero(self):
+        first = hg.hidden_unicode("\ufeffabc")
+        self.assertTrue(first["clean"])
+        self.assertEqual(self.codes(first), [("advisory", "U+FEFF", 0)])
+        later = hg.hidden_unicode("a\ufeffbc")
+        self.assertFalse(later["clean"])
+        self.assertEqual(self.codes(later), [("zero-width", "U+FEFF", 1)])
+
+    def test_rtl_and_emoji_texts_are_clean_with_advisory_findings(self):
+        hebrew = "\u05e9\u05dc\u05d5\u05dd\u200f \u05e2\u05d5\u05dc\u05dd"
+        persian = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u061c\u0633"
+        emoji = "\U0001f468\u200d\U0001f469\u200d\U0001f467 ok"
+        for text, count in ((hebrew, 1), (persian, 2), (emoji, 2)):
+            with self.subTest(text=text):
+                result = hg.hidden_unicode(text, return_text=True)
+                self.assertTrue(result["clean"])
+                self.assertEqual(len(result["findings"]), count)
+                self.assertTrue(all(f["class"] == "advisory" for f in result["findings"]))
+                self.assertEqual(result["scrubbedText"], text)
+
+    def test_scrubbed_text_is_the_input_minus_reported_code_points(self):
+        text = "a\u200bb\u202ec\U000e0041d\u200de\ufeff"
+        result = hg.hidden_unicode(text, return_text=True)
+        self.assertEqual(result["scrubbedText"], "abcd\u200de")
+        self.assertEqual(result["scrubbedSha256"],
+                         sha256("abcd\u200de".encode()).hexdigest())
+        self.assertEqual(hg.hidden_unicode(text)["scrubbedSha256"], result["scrubbedSha256"])
+
+    def test_empty_and_plain_text_are_clean(self):
+        for text in ("", "plain ascii"):
+            result = hg.hidden_unicode(text, return_text=True)
+            self.assertTrue(result["clean"])
+            self.assertEqual((result["findings"], result["truncated"]), ([], False))
+            self.assertEqual(result["scrubbedText"], text)
+
+    def test_findings_are_capped_but_the_scrub_is_complete(self):
+        text = "\u200b" * (hg.MAX_FINDINGS + 10) + "x"
+        result = hg.hidden_unicode(text, return_text=True)
+        self.assertEqual(len(result["findings"]), hg.MAX_FINDINGS)
+        self.assertTrue(result["truncated"])
+        self.assertFalse(result["clean"])
+        self.assertEqual(result["scrubbedText"], "x")
+
+    def test_bound_is_one_mebibyte_of_utf8(self):
+        self.assertTrue(hg.hidden_unicode("a" * hg.MAX_TEXT_BYTES)["clean"])
+        over = hg.hidden_unicode("a" * hg.MAX_TEXT_BYTES + "a")
+        self.assertEqual((over["outcome"], over["reason"]), ("refused", "input-too-large"))
+        multibyte = hg.hidden_unicode("\u00e9" * (hg.MAX_TEXT_BYTES // 2 + 1))
+        self.assertEqual(multibyte["reason"], "input-too-large")
+        self.assertEqual(hg.hidden_unicode(b"x")["reason"], "invalid-input")
+        for result in (over, multibyte):
+            self.assertIs(result["executionAuthorization"], False)
+
+    def test_findings_carry_no_text(self):
+        result = hg.hidden_unicode("secret\u200b-sk-abcdefghijklmnop")
+        self.assertEqual(set(result["findings"][0]), {"class", "codepoint", "index"})
+        self.assertNotIn("secret", json.dumps(result))
+        self.assertIs(result["executionAuthorization"], False)
+
+
+class AdapterTests(Base):
+    def test_adapter_returns_exactly_the_hook_result_shape(self):
+        deny = hg.to_hook_result(hg.integrity_guard(edit("pyproject.toml")))
+        allow = hg.to_hook_result(hg.integrity_guard(edit("a.py")))
+        self.assertEqual(deny, {"decision": "deny", "note": "protected-config"})
+        self.assertEqual(allow, {"decision": "allow", "note": "ok"})
+
+    def test_adapter_fails_closed_on_a_bad_record(self):
+        good = hg.integrity_guard(edit("a.py"))
+        for record in (None, {}, {**good, "decision": "grant"}, {**good, "reason": ""},
+                       {**good, "reason": "x" * 65}, {**good, "executionAuthorization": True},
+                       {k: v for k, v in good.items() if k != "executionAuthorization"}):
+            self.assertEqual(hg.to_hook_result(record),
+                             {"decision": "deny", "note": "invalid-record"})
+
+    def hookset(self):
+        return compile_spec(make_spec(entries=[
+            {"id": "g1-integrity", "events": ["PreToolUse"], "priority": 1,
+             "onFailure": "deny"}]))
+
+    def handler(self, _context, event):
+        return hg.to_hook_result(hg.integrity_guard(dict(event["payload"])))
+
+    def test_c6_hook_dispatch_accepts_the_adapter_result(self):
+        events = [
+            {"eventId": "e-0", "seq": 0, "event": "PreToolUse",
+             "payload": {"tool": "Edit", "path": "pyproject.toml"}},
+            {"eventId": "e-1", "seq": 1, "event": "PreToolUse",
+             "payload": {"tool": "Edit", "path": "agent_braid/a.py"}},
+            {"eventId": "e-2", "seq": 2, "event": "PreToolUse",
+             "payload": {"tool": "Bash", "command": "git push -f"}},
+        ]
+        result = run(self.hookset(), events, {"g1-integrity": self.handler}).to_dict()
+        rows = result["events"]
+        self.assertEqual([r["decision"] for r in rows], ["deny", "allow", "deny"])
+        self.assertEqual([r["hooks"][0]["status"] for r in rows], ["ok"] * 3)
+        self.assertEqual(rows[0]["hooks"][0]["noteSha256"],
+                         sha256(b"protected-config").hexdigest())
+        self.assertIs(result["executionAuthorization"], False)
+        self.assertIs(result["nativeExecution"], False)
+
+    def test_hook_payload_bounds_still_apply_to_guard_events(self):
+        big = {"eventId": "e-0", "seq": 0, "event": "PreToolUse",
+               "payload": {"tool": "Bash", "command": "echo " + "x" * 3000}}
+        row = run(self.hookset(), [big], {"g1-integrity": self.handler}).to_dict()["events"][0]
+        self.assertEqual((row["status"], row["reason"]), ("rejected", "payload-budget-exceeded"))
+        nested = {"eventId": "e-1", "seq": 0, "event": "PreToolUse",
+                  "payload": {f"k{i}": "v" for i in range(hh.MAX_PAYLOAD_KEYS + 1)}}
+        with self.assertRaises(hh.ProfileError):
+            run(self.hookset(), [nested], {"g1-integrity": self.handler})
+
+    def test_c6_admission_stays_blocked(self):
+        self.assertEqual(derive_admission("C6", "E0"), ("blocked", "no-containment-qualification"))
+        hookset = self.hookset()
+        self.assertEqual(hookset.data["admission"],
+                         {"state": "blocked", "blocker": "no-containment-qualification"})
+        result = run(hookset, [], {}).to_dict()
+        self.assertEqual(result["admission"]["state"], "blocked")
+        self.assertIs(result["nativeExecution"], False)
+        self.assertNotIn(result["admission"]["state"], ("implemented", "qualified", "enabled"))
+
+
+class BoundaryTests(Base):
+    def test_module_imports_only_the_standard_library(self):
+        tree = ast.parse(MODULE.read_text(encoding="utf-8"))
+        names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names |= {a.name.split(".")[0] for a in node.names}
+            elif isinstance(node, ast.ImportFrom) and not node.level:
+                names.add((node.module or "").split(".")[0])
+        self.assertLessEqual(names, {"__future__", "hashlib", "posixpath", "re", "shlex",
+                                     "typing"})
+        self.assertFalse({"socket", "subprocess", "urllib", "os", "time"} & names)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -34,11 +34,13 @@ or uses the network. Every result keeps `executionAuthorization: false`.
 
 ## Phase P2 — guard policies
 
-- [ ] T005 (REQ-006 / SC-006 REQ-007 / SC-007 REQ-016 / SC-016): G1 integrity guard and
+- [x] T005 (REQ-006 / SC-006 REQ-007 / SC-007 REQ-016 / SC-016): G1 integrity guard and
   G2 hidden-Unicode detection in `agent_braid/harness_guards.py`. Dependencies: T001
   (OD-3). Target files: `agent_braid/harness_guards.py`, `tests/test_harness_guards.py`.
   Verification: procedure_006, procedure_007, procedure_016. Planned evidence:
-  `evidence/t005.json`; obtained: none.
+  `evidence/t005.json`; obtained: that record (2026-12-13).
+  Obtained 2026-12-13: G1, G2 and the C6 adapter in `harness_guards.py`; 23 tests pass, 61 of 61 mutation controls killed.
+  Not obtained: native wiring or qualification; Bash write forms outside the contract are undetected.
 - [ ] T006 (REQ-008 / SC-008): G3 fact-forcing pre-mutation gate policy.
   Dependencies: T005. Target files: `agent_braid/harness_guards.py`,
   `tests/test_harness_guards.py`. Verification: procedure_008. Planned evidence:

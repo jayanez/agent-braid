@@ -1,0 +1,367 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_guards.py",
+      "sha256": "ef51f787fa4c645216de53a70fc980e0d3784984c671871d17e69d974c2ca0b7"
+    },
+    {
+      "path": "tests/test_harness_guards.py",
+      "sha256": "325cc7769f2a1b029a22295ae6da68e30ac99f580bee01d53cf389854fd9c721"
+    }
+  ],
+  "baseCommit": "461469350382d59f5c9803b3f446dead1a3ef482",
+  "commands": [
+    {
+      "command": "python3 -m unittest tests.test_harness_guards",
+      "exit": 0,
+      "outcome": "OK",
+      "tests": 23
+    },
+    {
+      "command": "python3 -m scripts.validate_spec_kit",
+      "exit": 0,
+      "outcome": "Spec Kit structural gates passed"
+    }
+  ],
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "guards": {
+    "C6 adapter and blocked admission (REQ-014)": "AdapterTests drive a compiled C6 hook set through harness_hooks.run_events; derive_admission stays blocked",
+    "deny list (procedure_006)": "BASH_DENIED and BASH_ALLOWED tables; control: each rule removed in turn",
+    "hidden classes (procedure_007)": "HiddenUnicodeTests per class, RTL and emoji texts; control: each class dropped in turn",
+    "no matched text (procedure_016)": "test_records_do_not_echo_the_event and test_findings_carry_no_text with a synthetic secret-like token",
+    "protected paths (procedure_006)": "PROTECTED_EDITS x 4 edit tools and ORDINARY_EDITS; control: each pattern disabled in turn",
+    "stdlib only (REQ-015)": "BoundaryTests.test_module_imports_only_the_standard_library"
+  },
+  "limits": [
+    "Heuristic and advisory: Bash writes outside the contract's forms (heredoc, python -c, bash -c, dd, install, git apply), shell variables and absolute Bash targets are not detected; `git commit -n` is not on the contract's deny list.",
+    "Quoted operator characters in a command word (for example the argument `\">\"`) are read as operators; this only over-denies.",
+    "Malformed events and unparseable commands are denied as `invalid-event` (fail closed); the contract does not name this reason code.",
+    "Mutation controls edit the file in-process per mutation; they are not a mutation-testing tool run.",
+    "Nothing is wired as a native hook; C6 admission stays `blocked`."
+  ],
+  "mutationControls": {
+    "method": "Each mutation edits agent_braid/harness_guards.py on disk, runs the targeted test module, then restores the file byte-identically from a backup; killed means the run exited non-zero.",
+    "results": [
+      {
+        "killed": true,
+        "mutation": "pattern disabled: pyproject.toml",
+        "result": "FAILED (failures=12)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: setup.cfg",
+        "result": "FAILED (failures=12)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: setup.py",
+        "result": "FAILED (failures=12)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: tox.ini",
+        "result": "FAILED (failures=12)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .flake8",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: ruff.toml",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .ruff.toml",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: mypy.ini",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .pylintrc",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .pre-commit-config.yaml",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .editorconfig",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: **/conftest.py",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .github/workflows/**",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .spectorque.json",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: .mcp.json",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: scripts/validate_*.py",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: scripts/check_*.py",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: scripts/har_task_qa.py",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: scripts/har_pointer_check.py",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: corpus/**",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: tests/fixtures/**",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: specs/*/evidence/**",
+        "result": "FAILED (failures=6)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: specs/*/assurance.json",
+        "result": "FAILED (failures=6)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: **/baseline*.json",
+        "result": "FAILED (failures=6)"
+      },
+      {
+        "killed": true,
+        "mutation": "pattern disabled: **/*.baseline.json",
+        "result": "FAILED (failures=6)"
+      },
+      {
+        "killed": true,
+        "mutation": "no-verify rule removed",
+        "result": "FAILED (failures=4)"
+      },
+      {
+        "killed": true,
+        "mutation": "force-push: --force prefix removed",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "force-push: short -f removed",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "force-push: +refspec removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "hard-reset: reset --hard removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "hard-reset: checkout -f removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "hard-reset: clean -f removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "broad-kill: pkill/killall removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "broad-kill: kill -9 -1 removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "write target: redirect removed",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "write target: tee removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "write target: sed removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "write target: sed short -i removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "write target: sed --in-place removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "write target: cp/mv removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "write target: rm removed",
+        "result": "FAILED (failures=4)"
+      },
+      {
+        "killed": true,
+        "mutation": "newline separators removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "path-escape: .. escape removed",
+        "result": "FAILED (failures=5)"
+      },
+      {
+        "killed": true,
+        "mutation": "path-escape: absolute removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "normalization removed",
+        "result": "FAILED (failures=4)"
+      },
+      {
+        "killed": true,
+        "mutation": "backslash conversion removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "git option skipping removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "command-word wrapper skipping removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 zero-width class removed",
+        "result": "FAILED (failures=5, errors=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 BOM-after-start rule removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 bidi range 202A-202E removed",
+        "result": "FAILED (failures=6)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 bidi range 2066-2069 removed",
+        "result": "FAILED (failures=6)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 tag class removed",
+        "result": "FAILED (failures=4)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 advisory class removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 advisory BOM removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 size bound removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 findings cap removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "G2 scrub keeps hidden code points",
+        "result": "FAILED (failures=19)"
+      },
+      {
+        "killed": true,
+        "mutation": "adapter: note replaced",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "adapter: authorization check removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "adapter: decision check removed",
+        "result": "FAILED (failures=1)"
+      }
+    ],
+    "summary": "61 mutations (25 protected patterns each disabled in turn, 36 rule, parsing, normalization, G2 class, bound, cap, scrub and adapter mutations); 61 killed, 0 survivors."
+  },
+  "outcome": "OK (23 tests; 61/61 mutation controls killed)",
+  "procedure": [
+    "procedure_006",
+    "procedure_007",
+    "procedure_016"
+  ],
+  "requirements": [
+    "REQ-006",
+    "REQ-007",
+    "REQ-016"
+  ],
+  "task": "T005"
+}
