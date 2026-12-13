@@ -4,6 +4,16 @@ Status: draft; no procedure has obtained evidence. Each procedure records the ex
 candidate commit, input and fixture hashes, command, exit, outcome and limits.
 Passing checks do not prove statistical validity or utility and are not approval.
 
+Commands that exist today, run from the repository root:
+
+- `python3 -m scripts.validate_spec_kit`: structure of this feature (all procedures).
+- `python3 -m unittest tests.test_harness_regression tests.test_harness_trials`:
+  procedure_003 to procedure_012 over the T004 fixtures, with one mutation control per
+  guard (T006 evidence).
+- procedure_001 is a review record. For procedure_002 and procedure_012 as read by
+  T007 (CLI view) and T008, no test command exists yet; T007 names its own, before it
+  is marked done, and records it in its evidence.
+
 | Procedure | Scenario | Method | Pass | Negative control / failure |
 |---|---|---|---|---|
 | procedure_001 | SC-001 | owner review record (T001); Codex review record with triage (T002) | OD-1 to OD-6 decided or deferred; every Codex finding triaged | review treated as approval of an unimplemented candidate; a finding dropped without reason |

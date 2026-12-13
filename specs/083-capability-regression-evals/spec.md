@@ -35,17 +35,17 @@ is evidence for a human decision (SPEC-085), not authority (`assurance.json`
 
 Exclusions, each covered by the requirement named:
 
-- A frozen SPEC-049 value (D1–D7) or the SPEC-049 T002 freeze record MUST NOT change
-  (REQ-002; SC-002 hashes the protocol's frozen sections).
-- A capability result or a regression verdict MUST NOT be presented as a utility or
-  superiority claim; D3 and the SPEC-049 axes still govern those (REQ-002, REQ-007,
-  REQ-012).
+- Under REQ-002, a frozen SPEC-049 value (D1–D7) or the SPEC-049 T002 freeze record MUST NOT change
+  (SC-002 hashes the protocol's frozen sections).
+- Under REQ-012, a capability result or a regression verdict MUST NOT be presented as a
+  utility or superiority claim; D3 and the SPEC-049 axes still govern those (REQ-002,
+  REQ-007).
 - A verdict MUST NOT come from Harbor's default mean metric (REQ-005 and REQ-006
   define the only estimand and decision rule).
 - Held-out outcomes MUST NOT reach any optimizer (SPEC-049 REQ-009).
 - An interim analysis or optional stopping MUST NOT occur (REQ-011).
-- A margin MUST NOT be chosen or changed after any outcome of the comparison is seen
-  (REQ-003 fixes it before the first trial; OD-1 fixes δ = 0.10).
+- Under REQ-003, a margin MUST NOT be chosen or changed after any outcome of the
+  comparison is seen (REQ-003 fixes it before the first trial; OD-1 fixes δ = 0.10).
 
 ## Requirements and acceptance scenarios
 
@@ -83,8 +83,8 @@ the SPEC-082 private held-out split. Executed trials that differ from the regist
 (one arm only, unequal counts between arms) make the comparison `invalid`; a
 registration that plans fewer trials or tasks than REQ-010 requires is
 `descriptive-only` instead (REQ-010). Each gate use is counted in an append-only use
-ledger bound to the split's manifest hash and kept with the private split (SPEC-082
-REQ-005). A use is counted when a registration is sealed against the split, whether
+ledger bound to the split's manifest hash and kept with the private split (see
+SPEC-082 REQ-005). A use is counted when a registration is sealed against the split, whether
 its run completes, stops or is invalid. Sealing refuses once the ledger shows 5 uses
 or a recorded suspected leak, until a refreshed split with a new manifest hash is
 recorded (OD-5). The owner records suspected leaks and refreshes.
@@ -288,7 +288,7 @@ Values named in this spec:
 
 Choosing candidates; running trials (SPEC-084); moving labels (SPEC-085); building
 the corpus (SPEC-082); telemetry (SPEC-086); automatic promotion (SPEC-049 T008 stays
-deferred); reanalysing T014.
+deferred); reanalysing SPEC-049 T014.
 
 ## Risks
 
@@ -325,6 +325,12 @@ Verification is complete when each of procedure_001 to procedure_012 in the
 in [tasks.md](tasks.md), and T010 has recorded the first regression verdict
 (`noninferior`, `inferior`, `inconclusive`, `invalid` or `blocked`). A
 `descriptive-only` report is not a verdict and does not close T010 (REQ-010).
+
+The commands that exist today are `python3 -m scripts.validate_spec_kit` (structure)
+and `python3 -m unittest tests.test_harness_regression tests.test_harness_trials`
+(fixtures and mutation controls, T006 evidence); the validation plan lists them per
+procedure. They show that records match hand-computed values, not that the protocol is
+statistically valid or useful.
 
 ## Dependencies
 
