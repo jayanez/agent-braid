@@ -1,5 +1,5 @@
 {
-  "amendment": "OD-8 and OD-9 (evidence/owner-decisions-20261213.md): observed fail-to-pass over every test module the change adds or modifies; tests.patch holds test paths only and non-code non-test paths are dropped from both patches; the statement lists every behaviour and per-task interface details; OD-10 (a test-error before and a pass after counts as fail-to-pass) and OD-11 (a dropped path whose SHA-256 the solution patch pins stays in tests.patch) followed the blind review; OD-12 (every build and grading tree is a local git repository with one deterministic commit after tests.patch) followed the second review; supersedes the first construction (28 tasks built 2026-12-13 earlier, whose record hashes, patches and reviews no longer exist in the corpus)",
+  "amendment": "OD-8 and OD-9 (evidence/owner-decisions-20261213.md): observed fail-to-pass over every test module the change adds or modifies; tests.patch holds test paths only and non-code non-test paths are dropped from both patches; the statement lists every behaviour and per-task interface details; OD-10 (a test-error before and a pass after counts as fail-to-pass) and OD-11 (a dropped path whose SHA-256 the solution patch pins stays in tests.patch) followed the blind review; OD-12 (every build and grading tree is a local git repository with one deterministic commit after tests.patch) followed the second review; OD-12b (real history up to the initial commit plus one seed commit, with a fail-closed leak check recorded per task as gitLeakCheck in the build report) followed the third; supersedes the first construction (28 tasks built 2026-12-13 earlier, whose record hashes, patches and reviews no longer exist in the corpus)",
   "blocked": [
     {
       "lineage": "lineage-11",
@@ -109,9 +109,9 @@
   "openQuestions": [],
   "outcome": "28 of 30 public tasks reconstructed (discovery 14 of 15, holdout 14 of 15); 2 blocked as not expressible under the frozen schema and 0 refused; the 7 private-holdout tasks are constructed by the owner from the private store",
   "outputs": {
-    "scripts/har_corpus_tasks.py": "321172a117f263eb4d8def8121e6bb65f1668254aadc6d5b8fc1e37d8c3ccb42",
-    "scripts/har_task_qa.py": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4",
-    "tests/test_har_task_qa.py": "d31a565f7788105778d64e78111ad8da2dba1aa13b5d2bdc4d80072a4d6ed5a3"
+    "scripts/har_corpus_tasks.py": "5950b13dec12baa6d612b222d3f87de19a0aa0552ea1d3b6e16c6a61756d84f8",
+    "scripts/har_task_qa.py": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613",
+    "tests/test_har_task_qa.py": "fa29b8e2c47d4398a2f72c5f3ee43f7a20c48e7db17b03d900c994c66ae265ba"
   },
   "ownerDecisions": "evidence/owner-decisions-20261213.md: schema limit (reject as not expressible), resource budget, conventions, pinned host, construction amendment (OD-8) and pr-1376 domain strings (OD-9)",
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
@@ -960,26 +960,29 @@
         "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_010.json"
       ],
-      "failToPass": 9,
+      "failToPass": 12,
       "failToPassMatchesInventory": false,
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
+        "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
         "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
+        "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused",
+        "test_lightning_replay.ReplayTests.test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit",
         "test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused"
       ],
       "family": "072",
       "files": {
         "reference-solution.patch": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034",
-        "statement.md": "d65934fd0b0e7af3595b63000123858dbb31fecf85f063059901302d8deb8059",
+        "statement.md": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed",
         "tests.patch": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
       },
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 48,
       "lineage": "lineage-13",
       "partition": "holdout",
-      "passToPass": 53,
-      "recordSha256AtConstruction": "9b016b4712e6737700946a83a9b31e360b97214dd11519584b7faaf85d6e8a65",
+      "passToPass": 55,
+      "recordSha256AtConstruction": "8ec5ae685a74f578518f062f009203ca593f7d9d29e0cf9c6f00576b3e4bbf73",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "stratum": "repair",

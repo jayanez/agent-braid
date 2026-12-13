@@ -7,7 +7,7 @@
   "reports": [
     {
       "canaryId": "braid-082-64f1015ffbd0ccd1dcdc4ddd",
-      "diskKiB": 30336,
+      "diskKiB": 21137,
       "droppedPaths": [
         "ARCHITECTURE.md",
         "README.md",
@@ -39,10 +39,26 @@
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "m4",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 152,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 152,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 7,
       "inventoryPassToPass": 11,
       "passToPass": 11,
-      "peakRssKiB": 66120,
+      "peakRssKiB": 66288,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-462.json",
       "recordSha256": "32fbdeba2d8a737c134b689a877e6b26c2bd591c4126929940a0ce9ef5b848f1",
@@ -57,7 +73,7 @@
     },
     {
       "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
-      "diskKiB": 41790,
+      "diskKiB": 30307,
       "droppedPaths": [
         "docs/development/GITHUB_TRACKING.md",
         "docs/development/github-tracking.json",
@@ -78,10 +94,26 @@
         "test_tracking_cancellations.CancellationTests.test_reviewed_reason_drift_refuses_before_remote_writes"
       ],
       "family": "tracking",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 185,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 185,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 30,
       "passToPass": 31,
-      "peakRssKiB": 85872,
+      "peakRssKiB": 85984,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-524.json",
       "recordSha256": "2ac39e6bd71828c2c567b10d7f53fcd39f207129c76f8732d8c442846743be13",
@@ -97,7 +129,7 @@
     },
     {
       "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
-      "diskKiB": 41883,
+      "diskKiB": 30376,
       "droppedPaths": [
         "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json",
         "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py",
@@ -117,10 +149,26 @@
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "forecast",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 187,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 187,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 8,
       "inventoryPassToPass": 5,
       "passToPass": 5,
-      "peakRssKiB": 86548,
+      "peakRssKiB": 88004,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-526.json",
       "recordSha256": "ea75b81bab90f954101526068b0630743ac1191bdd31571cb017fbfe923b0d60",
@@ -136,7 +184,7 @@
     },
     {
       "canaryId": "braid-082-db17987468ff4d701cd3e70d",
-      "diskKiB": 70762,
+      "diskKiB": 50292,
       "droppedPaths": [],
       "failToPass": 5,
       "failToPassMatchesInventory": false,
@@ -145,10 +193,26 @@
         "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files"
       ],
       "family": "plugin",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 222,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 222,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 7,
       "passToPass": 7,
-      "peakRssKiB": 130744,
+      "peakRssKiB": 129948,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-668.json",
       "recordSha256": "912c644287471a9fae6194b2384cf0f47a80a513b3a42622b7b0437b724bc5d3",
@@ -163,17 +227,33 @@
     },
     {
       "canaryId": "braid-082-4c3641459b9ef8598f523115",
-      "diskKiB": 77139,
+      "diskKiB": 55097,
       "droppedPaths": [],
       "failToPass": 2,
       "failToPassMatchesInventory": true,
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "048",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 303,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 303,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 26,
       "passToPass": 26,
-      "peakRssKiB": 140760,
+      "peakRssKiB": 140924,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-782.json",
       "recordSha256": "9a6788b9b306724e91fbe51bbaea6e69ef78f019b4ee6aef4f973faefc80f87f",
@@ -188,7 +268,7 @@
     },
     {
       "canaryId": "braid-082-54a97fdac8614bf96660967b",
-      "diskKiB": 83045,
+      "diskKiB": 59657,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/t007-review-fixes.json"
       ],
@@ -291,10 +371,26 @@
         "test_harness_qualification_probes.SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
       ],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 374,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 374,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 14,
       "inventoryPassToPass": 49,
       "passToPass": 49,
-      "peakRssKiB": 151512,
+      "peakRssKiB": 150784,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-959.json",
       "recordSha256": "bc64f48ef3d0d399704c916141107ffc39b2ecf4483c66e2cbb19a00affdd0ed",
@@ -309,7 +405,7 @@
     },
     {
       "canaryId": "braid-082-ca22f4f212d1ebeadaa9e11d",
-      "diskKiB": 85521,
+      "diskKiB": 61412,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/assurance.json",
@@ -326,10 +422,26 @@
         "test_view_serve.CredentialTests.test_requests_without_or_with_wrong_credentials_get_404"
       ],
       "family": "061",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 418,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 418,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 130,
       "passToPass": 130,
-      "peakRssKiB": 155936,
+      "peakRssKiB": 156704,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1013.json",
       "recordSha256": "eb03b3d7265d0d0917b78f821e1ea920db92a4d84b0c5305e9e0c1860e580f91",
@@ -345,7 +457,7 @@
     },
     {
       "canaryId": "braid-082-3055327a1192f18486ed75ba",
-      "diskKiB": 86116,
+      "diskKiB": 61904,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/contracts/ui-security-privacy.md"
@@ -358,10 +470,26 @@
         "test_view_hooks.MappingTests.test_strand_tracking_is_bounded_and_the_overflow_is_announced_once"
       ],
       "family": "061",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 430,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 430,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 98,
       "passToPass": 98,
-      "peakRssKiB": 157580,
+      "peakRssKiB": 157604,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1026.json",
       "recordSha256": "4774c73ddb4954c2416f26c7591c2f6183d6a6e6790961462b346375ee987e81",
@@ -378,17 +506,33 @@
     },
     {
       "canaryId": "braid-082-e8e5cd4bbc4ec708f49acbb3",
-      "diskKiB": 86035,
+      "diskKiB": 61782,
       "droppedPaths": [],
       "failToPass": 1,
       "failToPassMatchesInventory": true,
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 433,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 433,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 61,
       "passToPass": 60,
-      "peakRssKiB": 157472,
+      "peakRssKiB": 157612,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1045.json",
       "recordSha256": "507afc4fe74eca721ad52f30bcda24132179da266daffd5023a6d00fd9b45e59",
@@ -403,7 +547,7 @@
     },
     {
       "canaryId": "braid-082-2444fac50ae844c244179a6a",
-      "diskKiB": 86132,
+      "diskKiB": 61907,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md",
         "specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md",
@@ -434,10 +578,26 @@
         "test_harness_qualification_probes.RedactedScanReportTests.test_the_runner_labels_extras_and_credentials"
       ],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 438,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 438,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 13,
       "inventoryPassToPass": 258,
       "passToPass": 256,
-      "peakRssKiB": 158600,
+      "peakRssKiB": 154688,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1048.json",
       "recordSha256": "6051972a201e4ccbfda3b668403172c9b7ff245d0a4c2425aaea42f6085ae82b",
@@ -453,7 +613,7 @@
     },
     {
       "canaryId": "braid-082-e6f3f1180c5d8eeeba17d279",
-      "diskKiB": 86202,
+      "diskKiB": 61938,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/founder-decisions-20261104.json",
         "specs/065-native-claude-containment/evidence/recheck-t009-sandbox-allowlist.md",
@@ -517,10 +677,26 @@
         "test_harness_containment_macos.PidInfoTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
       ],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 439,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 439,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 52,
       "inventoryPassToPass": 129,
       "passToPass": 103,
-      "peakRssKiB": 159084,
+      "peakRssKiB": 158100,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1049.json",
       "recordSha256": "fed3508dc3ee0e2f68ab3159ca0543f41a87534b8023b0816205101f501df545",
@@ -536,7 +712,7 @@
     },
     {
       "canaryId": "braid-082-cbdafcfb6b73f22e0531452b",
-      "diskKiB": 90102,
+      "diskKiB": 64025,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/recheck-t009-accounting.md",
         "specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md",
@@ -567,10 +743,26 @@
         "test_harness_containment_macos.SupervisedRunTests.test_sweep_never_runs_as_another_user"
       ],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 442,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 442,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 112,
       "passToPass": 101,
-      "peakRssKiB": 164436,
+      "peakRssKiB": 163512,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1069.json",
       "recordSha256": "c3333b479092262ae44a4bd873da6e0825872ab9bd72b799edf3df3b55efecdf",
@@ -585,7 +777,7 @@
       "testsPatchBytes": 18771
     },
     {
-      "diskKiB": 93430,
+      "diskKiB": 66054,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/contracts/ui-security-privacy.md",
@@ -604,10 +796,26 @@
         "test_view_serve.TokenFileTests.test_an_unsafe_or_malformed_token_file_is_replaced_not_reused",
         "test_view_serve.TokenFileTests.test_rotate_token_replaces_a_safe_token_file"
       ],
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 447,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 447,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 13,
       "inventoryPassToPass": 298,
       "passToPass": 298,
-      "peakRssKiB": 163344,
+      "peakRssKiB": 166812,
       "pinnedFixtures": [],
       "reason": "oracle-exceeds-schema-limit",
       "solutionPatchBytes": 35749,
@@ -625,7 +833,7 @@
     },
     {
       "canaryId": "braid-082-a22d0fb1507f27d84336a528",
-      "diskKiB": 93748,
+      "diskKiB": 66136,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/founder-decisions-20261104e.json",
         "specs/065-native-claude-containment/evidence/recheck-t009-allowlist2.md",
@@ -636,10 +844,26 @@
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 450,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 450,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 131,
       "passToPass": 49,
-      "peakRssKiB": 167912,
+      "peakRssKiB": 167968,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1077.json",
       "recordSha256": "5265e1895dadfcef8364a96a0789905eb59c1e4ee6339d442dd18065126abf40",
@@ -654,7 +878,7 @@
     },
     {
       "canaryId": "braid-082-74e39e95d89b33aee02fc2d2",
-      "diskKiB": 94051,
+      "diskKiB": 66291,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/contracts/ui-security-privacy.md",
@@ -673,10 +897,26 @@
         "test_view_cli.EnvTests.test_the_command_posts_the_payload_and_it_is_ingested"
       ],
       "family": "061",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 452,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 452,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 68,
       "passToPass": 68,
-      "peakRssKiB": 169160,
+      "peakRssKiB": 168448,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1078.json",
       "recordSha256": "54e6b9adba4c9a65a270abeaa00e8daa0cef091e2e968c856da88c54473742e9",
@@ -690,7 +930,7 @@
       "testsPatchBytes": 8383
     },
     {
-      "diskKiB": 104384,
+      "diskKiB": 71716,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/qualification/t009-20261104c/SHA256SUMS",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261104c/catalog.json",
@@ -728,10 +968,26 @@
         "test_harness_qualification_probes.ReviewRunnerTests.test_live_process_names_skips_zombies_and_takes_the_executable_basename",
         "test_harness_qualification_probes.ReviewRunnerTests.test_new_processes_that_no_contained_run_can_start_are_noted_not_counted_as_survivors"
       ],
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 460,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 460,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 5,
       "inventoryPassToPass": 477,
       "passToPass": 393,
-      "peakRssKiB": 179828,
+      "peakRssKiB": 179980,
       "pinnedFixtures": [],
       "reason": "oracle-exceeds-schema-limit",
       "solutionPatchBytes": 39278,
@@ -747,7 +1003,7 @@
     },
     {
       "canaryId": "braid-082-0f85199eb1c0858582b32d09",
-      "diskKiB": 108972,
+      "diskKiB": 74184,
       "droppedPaths": [
         "specs/065-native-claude-containment/contracts/containment-qualification.md",
         "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
@@ -773,10 +1029,26 @@
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
       ],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 472,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 472,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 3,
       "inventoryPassToPass": 235,
       "passToPass": 234,
-      "peakRssKiB": 185608,
+      "peakRssKiB": 183864,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1134.json",
       "recordSha256": "5086a944973765cd1dbd82ad81853b2b8487d3c1b95eb16d7b1cd32a1cb00045",
@@ -791,17 +1063,33 @@
     },
     {
       "canaryId": "braid-082-6445035570b9919ea074d8db",
-      "diskKiB": 132462,
+      "diskKiB": 93707,
       "droppedPaths": [],
       "failToPass": 1,
       "failToPassMatchesInventory": true,
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "066",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 542,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 542,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 37,
       "passToPass": 35,
-      "peakRssKiB": 226408,
+      "peakRssKiB": 226512,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1299.json",
       "recordSha256": "6255bf477fa52f2e74deda83b0d1877b0a6ae7afcf4742c50c6e95be2aa5ad7f",
@@ -816,17 +1104,33 @@
     },
     {
       "canaryId": "braid-082-0ede415e2a443943fd9604ed",
-      "diskKiB": 138553,
+      "diskKiB": 98729,
       "droppedPaths": [],
       "failToPass": 2,
       "failToPassMatchesInventory": true,
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "tracking",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 557,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 557,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 36,
       "passToPass": 36,
-      "peakRssKiB": 235488,
+      "peakRssKiB": 234840,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1318.json",
       "recordSha256": "d35c140a12a3c40dc630a22d24d638a534e1d9171d8064c114d2b7d612b6e292",
@@ -841,7 +1145,7 @@
     },
     {
       "canaryId": "braid-082-7d5d1948e20944db4bbaf68e",
-      "diskKiB": 146060,
+      "diskKiB": 104933,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_001.json",
@@ -854,22 +1158,41 @@
         "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_010.json"
       ],
-      "failToPass": 9,
+      "failToPass": 12,
       "failToPassMatchesInventory": false,
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
+        "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
         "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
+        "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused",
+        "test_lightning_replay.ReplayTests.test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit",
         "test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused"
       ],
       "family": "072",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 586,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 586,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 48,
-      "passToPass": 53,
-      "peakRssKiB": 247132,
+      "passToPass": 55,
+      "peakRssKiB": 246484,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1348.json",
-      "recordSha256": "9b016b4712e6737700946a83a9b31e360b97214dd11519584b7faaf85d6e8a65",
+      "recordSha256": "8ec5ae685a74f578518f062f009203ca593f7d9d29e0cf9c6f00576b3e4bbf73",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "status": "built",
@@ -885,7 +1208,7 @@
     },
     {
       "canaryId": "braid-082-57d131e80e6c1aeb4c8038e1",
-      "diskKiB": 146259,
+      "diskKiB": 105067,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_008.json",
@@ -896,10 +1219,26 @@
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "072",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 593,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 593,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 23,
       "passToPass": 23,
-      "peakRssKiB": 245180,
+      "peakRssKiB": 246824,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1357.json",
       "recordSha256": "e994582c9158e68f56b354386178481f72cda598e4e50f073b5231c4a5ed2574",
@@ -914,7 +1253,7 @@
     },
     {
       "canaryId": "braid-082-179742edaee0a3d127d7150b",
-      "diskKiB": 146484,
+      "diskKiB": 105245,
       "droppedPaths": [
         "specs/048-harness-variant-laboratory/tasks.md",
         "specs/065-native-claude-containment/assurance.json",
@@ -931,10 +1270,26 @@
         "test_harness_host_claude.ClaudeHostTests.test_non_string_reported_model_never_matches"
       ],
       "family": "048",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 604,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 604,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 16,
       "inventoryPassToPass": 78,
       "passToPass": 78,
-      "peakRssKiB": 245816,
+      "peakRssKiB": 247404,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1363.json",
       "recordSha256": "f5df87d278fe16c7934922537006af63ef2a8ff479881fb28dc1f585d58a4831",
@@ -951,7 +1306,7 @@
     },
     {
       "canaryId": "braid-082-acc52c7ad532765654e1c9d7",
-      "diskKiB": 146550,
+      "diskKiB": 105276,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
@@ -968,10 +1323,26 @@
         "test_lightning_adapter.AdapterTests.test_loom_messages_and_triplets"
       ],
       "family": "074",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 608,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 608,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 17,
       "passToPass": 17,
-      "peakRssKiB": 246660,
+      "peakRssKiB": 247404,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1368.json",
       "recordSha256": "32b200a914ec80215300be0b77bf5c6e9db83217970ef3d6649e6af600403bc3",
@@ -986,7 +1357,7 @@
     },
     {
       "canaryId": "braid-082-db4b497673d8cc9e91ba6734",
-      "diskKiB": 146609,
+      "diskKiB": 105326,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
@@ -1003,10 +1374,26 @@
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "074",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 610,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 610,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 26,
       "passToPass": 26,
-      "peakRssKiB": 247960,
+      "peakRssKiB": 247404,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1376.json",
       "recordSha256": "febcd4402ae2b5c2e75211f09accd9623aa0c694c16e7eeebc6c65687389375d",
@@ -1022,7 +1409,7 @@
     },
     {
       "canaryId": "braid-082-34ba7ca5cce5c42390bbc6bd",
-      "diskKiB": 147133,
+      "diskKiB": 105736,
       "droppedPaths": [],
       "failToPass": 8,
       "failToPassMatchesInventory": false,
@@ -1034,10 +1421,26 @@
         "test_harness_hosts_native.NativeUnitTests.test_pre_launch_refusals_never_call_on_launch"
       ],
       "family": "048",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 619,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 619,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 48,
       "passToPass": 48,
-      "peakRssKiB": 250200,
+      "peakRssKiB": 248256,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1380.json",
       "recordSha256": "353c5704e54f277c55d34cc449ced3f080d75b5042a303cfc1a1ed69b4114fa2",
@@ -1053,7 +1456,7 @@
     },
     {
       "canaryId": "braid-082-848dad850b985bc2bbc7a913",
-      "diskKiB": 147674,
+      "diskKiB": 106127,
       "droppedPaths": [
         "specs/048-harness-variant-laboratory/tasks.md"
       ],
@@ -1062,10 +1465,26 @@
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "065",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 634,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 634,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 45,
       "passToPass": 45,
-      "peakRssKiB": 250984,
+      "peakRssKiB": 249124,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1397.json",
       "recordSha256": "e2c49328a8f0bbd50596a74595bcdfb6e614714cd6311861ddfc9084af42c766",
@@ -1080,7 +1499,7 @@
     },
     {
       "canaryId": "braid-082-b315041619b453262757a0d5",
-      "diskKiB": 148432,
+      "diskKiB": 106706,
       "droppedPaths": [
         "specs/048-harness-variant-laboratory/evidence/t008.json",
         "specs/048-harness-variant-laboratory/tasks.md"
@@ -1092,10 +1511,26 @@
         "test_har_t008_unit.DryRunTests.test_spent_units_are_carried_over_and_exhaust_the_cohort"
       ],
       "family": "048",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 654,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 654,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 18,
       "passToPass": 18,
-      "peakRssKiB": 250120,
+      "peakRssKiB": 250192,
       "pinnedFixtures": [
         "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
       ],
@@ -1112,7 +1547,7 @@
     },
     {
       "canaryId": "braid-082-1d2dab4a8786a676ab71cf91",
-      "diskKiB": 149723,
+      "diskKiB": 107716,
       "droppedPaths": [
         "specs/067-assurance-profiles/contracts/assurance-profile.md",
         "specs/067-assurance-profiles/evidence/t009.json",
@@ -1163,10 +1598,26 @@
         "test_harness_assurance_receipts.VerifyReceiptTests.test_wrong_commit_is_refused"
       ],
       "family": "067",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 683,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 683,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 49,
       "passToPass": 49,
-      "peakRssKiB": 254336,
+      "peakRssKiB": 252492,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1477.json",
       "recordSha256": "041d7d2560372026c6e53fd7499e0013bcc1a24f9534a1f777860ebfe41f544a",
@@ -1182,7 +1633,7 @@
     },
     {
       "canaryId": "braid-082-8bcb27fee956e2af96cecab9",
-      "diskKiB": 150207,
+      "diskKiB": 108115,
       "droppedPaths": [
         "specs/067-assurance-profiles/contracts/assurance-profile.md",
         "specs/067-assurance-profiles/evidence/t009.json",
@@ -1194,10 +1645,26 @@
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [],
       "family": "067",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 691,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 691,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 181,
       "passToPass": 181,
-      "peakRssKiB": 253024,
+      "peakRssKiB": 253260,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1488.json",
       "recordSha256": "388da05f9b572a23a9a121c514f6385bfb99db33dc1869f837416056bf7b2e52",
@@ -1214,7 +1681,7 @@
     },
     {
       "canaryId": "braid-082-6ed38545832609dfe388cf9b",
-      "diskKiB": 151572,
+      "diskKiB": 109128,
       "droppedPaths": [
         "specs/050-braid-harness-adaptation/capability-report.md",
         "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.json",
@@ -1262,10 +1729,26 @@
         "test_harness_tools.SubprocessAdapterTests.test_write_budget_applies_to_reported_artifacts"
       ],
       "family": "050",
+      "gitLeakCheck": {
+        "initial": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 737,
+          "reachableIsAncestorsPlusSeed": true
+        },
+        "solved": {
+          "fixCommitAbsent": true,
+          "noRemote": true,
+          "onlyMainRef": true,
+          "reachableCommits": 737,
+          "reachableIsAncestorsPlusSeed": true
+        }
+      },
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 48,
       "passToPass": 48,
-      "peakRssKiB": 258324,
+      "peakRssKiB": 255428,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1649.json",
       "recordSha256": "339c03509a410d34c789a68b56c426759330627e5233fe4e85e0e761958b00fd",

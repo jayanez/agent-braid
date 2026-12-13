@@ -123,7 +123,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   obtained: `evidence/t010-probes.json` (2026-12-13, serial): 135 of 135 probe runs
   failed on the 27 tasks that passed T009 and the planted weak verifier was caught on
   all 27; `pr-782` (rejected at T009) was not probed. The private-holdout tasks are
-  probed by the owner from the private store. Rerun 2026-12-13 after the OD-8 rebuild, and again for the 17 tasks changed by OD-10 and OD-11 and for `pr-1348` after OD-12.
+  probed by the owner from the private store. Rerun 2026-12-13 after the OD-8 rebuild, and again for the 17 tasks changed by OD-10 and OD-11 and for `pr-1348` after OD-12 and again after OD-12b (real history in the tree).
 - [x] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
   available, record every task as `qa-incomplete`. Dependencies: T010, OD-6, SPEC-084
   gates. Target files: `evidence/t011-exploit-agent/`.

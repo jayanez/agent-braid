@@ -16,7 +16,7 @@
   "method": "Derivation from the task records and the owner and spec records; no model, container or network",
   "outcome": "28 public rows with canary id, public source date (merge date) and cutoff relation, regenerated after the OD-8 rebuild (canary ids kept); the private rows are constructed by the owner from the private store (REQ-005); no task is called contamination-free.",
   "outputs": {
-    "scripts/har_corpus_tasks.py": "321172a117f263eb4d8def8121e6bb65f1668254aadc6d5b8fc1e37d8c3ccb42",
+    "scripts/har_corpus_tasks.py": "5950b13dec12baa6d612b222d3f87de19a0aa0552ea1d3b6e16c6a61756d84f8",
     "specs/082-harness-task-qa-infra-controls/corpus/contamination.json": "21bee5034f3c04769b171ee07aded8e4390e4bb8b81bd0a50d86f8555e4ef5e8"
   },
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
@@ -27,5 +27,5 @@
   ],
   "spec": "082-harness-task-qa-infra-controls",
   "task": "SPEC-082/T013",
-  "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+  "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
 }

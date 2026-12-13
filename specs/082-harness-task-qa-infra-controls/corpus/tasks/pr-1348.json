@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1348/statement.md",
-      "sha256": "d65934fd0b0e7af3595b63000123858dbb31fecf85f063059901302d8deb8059"
+      "sha256": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed"
     },
     {
       "path": "tasks/pr-1348/tests.patch",
@@ -23,8 +23,11 @@
     "failToPass": [
       "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
       "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+      "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
       "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
+      "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused",
       "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
+      "test_lightning_replay.ReplayTests.test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit",
       "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused",
       "test_lightning_stopping.ResumeTests.test_a_start_journaled_without_source_or_models_resumes_only_as_a_final_working_tree_run",
       "test_lightning_stopping.ResumeTests.test_resume_at_another_commit_is_refused_even_for_a_working_tree_source",
@@ -48,7 +51,9 @@
       "test_lightning_arm.LabScriptTests.test_default_prints_the_cost_summary_and_launches_nothing",
       "test_lightning_arm.LabScriptTests.test_execute_refuses_a_paid_route",
       "test_lightning_arm.LabScriptTests.test_execute_refuses_without_the_subscription_token",
+      "test_lightning_arm.SourceTests.test_exploratory_arm_starts_from_the_baseline_source_and_journals_it",
       "test_lightning_arm.SourceTests.test_journal_refuses_a_malformed_source",
+      "test_lightning_arm.SourceTests.test_source_skill_pins_the_t010_guidance_or_the_working_tree",
       "test_lightning_cli.BL2BoundaryTests.test_fake_optimization_run_leaves_the_skill_file_and_reports_the_best_by_hash",
       "test_lightning_cli.BL2BoundaryTests.test_import_closure_loads_no_promotion_execution_or_mcp_module",
       "test_lightning_cli.BL2BoundaryTests.test_imports_stay_within_stdlib_lightning_and_the_allowlist",
@@ -109,7 +114,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1348/statement.md",
-    "sha256": "d65934fd0b0e7af3595b63000123858dbb31fecf85f063059901302d8deb8059"
+    "sha256": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed"
   },
   "stratum": "repair",
   "taskId": "pr-1348"

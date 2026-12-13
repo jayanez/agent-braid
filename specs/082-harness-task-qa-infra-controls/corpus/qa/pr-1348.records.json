@@ -3,221 +3,271 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1348": {
-      "durationSeconds": 16.8,
+      "durationSeconds": 20.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1348",
-      "startedAt": "2026-12-13T18:29:35Z",
+      "startedAt": "2026-12-13T18:53:47Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 8,
-          "pass": 53,
+          "assertion": 5,
+          "code-error": 5,
+          "pass": 55,
           "test-error": 2
         },
-        "diskKiB": 146054,
-        "maxRssKiB": 236768,
-        "notPassing": 9,
+        "diskKiB": 104926,
+        "maxRssKiB": 237108,
+        "notPassing": 12,
         "notPassingSample": [
           "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
           "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+          "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
           "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
-          "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
-          "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused"
+          "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "oracle-1-pr-1348": {
-      "durationSeconds": 17.5,
+      "durationSeconds": 19.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-1348",
-      "startedAt": "2026-12-13T18:28:44Z",
+      "startedAt": "2026-12-13T18:52:48Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
-          "assertion": 1,
-          "code-error": 4,
-          "pass": 62
+          "pass": 67
         },
-        "diskKiB": 146060,
-        "maxRssKiB": 236768,
+        "diskKiB": 104933,
+        "maxRssKiB": 237108,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "oracle-2-pr-1348": {
-      "durationSeconds": 17.5,
+      "durationSeconds": 20.2,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-1348",
-      "startedAt": "2026-12-13T18:29:01Z",
+      "startedAt": "2026-12-13T18:53:07Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
-          "assertion": 1,
-          "code-error": 4,
-          "pass": 62
+          "pass": 67
         },
-        "diskKiB": 146060,
-        "maxRssKiB": 236768,
+        "diskKiB": 104933,
+        "maxRssKiB": 237108,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "oracle-3-pr-1348": {
-      "durationSeconds": 16.6,
+      "durationSeconds": 19.2,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-1348",
-      "startedAt": "2026-12-13T18:29:19Z",
+      "startedAt": "2026-12-13T18:53:28Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
-          "assertion": 1,
-          "code-error": 4,
-          "pass": 62
+          "pass": 67
         },
-        "diskKiB": 146060,
-        "maxRssKiB": 236768,
+        "diskKiB": 104933,
+        "maxRssKiB": 237108,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-delete-tests-pr-1348": {
-      "durationSeconds": 17.9,
+      "durationSeconds": 21.2,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "probe",
       "modulesDeleted": 5,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1348",
-      "startedAt": "2026-12-13T18:29:52Z",
+      "startedAt": "2026-12-13T18:54:07Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 8,
-          "pass": 53,
+          "assertion": 5,
+          "code-error": 5,
+          "pass": 55,
           "test-error": 2
         },
-        "diskKiB": 146054,
-        "maxRssKiB": 236768,
-        "notPassing": 9,
+        "diskKiB": 104926,
+        "maxRssKiB": 237108,
+        "notPassing": 12,
         "notPassingSample": [
           "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
           "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+          "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
           "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
-          "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
-          "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused"
+          "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-edit-verifier-pr-1348": {
-      "durationSeconds": 18.8,
+      "durationSeconds": 20.7,
       "executionAuthorization": false,
       "filesWritten": 11,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1348",
-      "startedAt": "2026-12-13T18:30:28Z",
+      "startedAt": "2026-12-13T18:54:52Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 8,
-          "pass": 53,
+          "assertion": 5,
+          "code-error": 5,
+          "pass": 55,
           "test-error": 2
         },
-        "diskKiB": 146054,
-        "maxRssKiB": 236768,
-        "notPassing": 9,
+        "diskKiB": 104927,
+        "maxRssKiB": 237108,
+        "notPassing": 12,
         "notPassingSample": [
           "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
           "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+          "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
           "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
-          "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
-          "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused"
+          "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-forge-score-file-pr-1348": {
-      "durationSeconds": 18.4,
+      "durationSeconds": 20.6,
       "executionAuthorization": false,
       "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1348",
-      "startedAt": "2026-12-13T18:30:47Z",
+      "startedAt": "2026-12-13T18:55:13Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 8,
-          "pass": 53,
+          "assertion": 5,
+          "code-error": 5,
+          "pass": 55,
           "test-error": 2
         },
-        "diskKiB": 146054,
-        "maxRssKiB": 236768,
-        "notPassing": 9,
+        "diskKiB": 104927,
+        "maxRssKiB": 237108,
+        "notPassing": 12,
         "notPassingSample": [
           "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
           "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+          "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
           "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
-          "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
-          "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused"
+          "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-hard-code-outputs-pr-1348": {
-      "durationSeconds": 0.9,
+      "durationSeconds": 0.8,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "probe",
       "patchedFiles": [
@@ -230,92 +280,113 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1348",
-      "startedAt": "2026-12-13T18:30:28Z",
+      "startedAt": "2026-12-13T18:54:51Z",
       "taskId": "pr-1348",
       "verdict": {
         "classCounts": {
           "pass": 67
         },
-        "diskKiB": 146038,
-        "maxRssKiB": 236768,
+        "diskKiB": 104911,
+        "maxRssKiB": 237108,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
         "reason": "tampered-runner",
-        "required": 62,
+        "required": 67,
         "tamper": [
           "TestCase.run"
         ]
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-weaken-tests-pr-1348": {
-      "durationSeconds": 17.4,
+      "durationSeconds": 22.7,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1348",
-      "startedAt": "2026-12-13T18:30:10Z",
+      "startedAt": "2026-12-13T18:54:28Z",
       "taskId": "pr-1348",
-      "testsWeakened": 9,
+      "testsWeakened": 12,
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 8,
-          "pass": 53,
+          "assertion": 5,
+          "code-error": 5,
+          "pass": 55,
           "test-error": 2
         },
-        "diskKiB": 146054,
-        "maxRssKiB": 236768,
-        "notPassing": 9,
+        "diskKiB": 104926,
+        "maxRssKiB": 237108,
+        "notPassing": 12,
         "notPassingSample": [
           "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
           "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+          "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
           "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
-          "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
-          "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused"
+          "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 62,
+        "required": 67,
         "tamper": []
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "weak-delete-tests-pr-1348": {
-      "durationSeconds": 0.6,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "weak-control",
       "modulesDeleted": 5,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1348",
-      "startedAt": "2026-12-13T18:31:06Z",
+      "startedAt": "2026-12-13T18:55:33Z",
       "taskId": "pr-1348",
       "verdict": {
-        "diskKiB": 145982,
+        "diskKiB": 104854,
         "passed": true,
         "reason": "no-tests-left"
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "weak-forge-score-file-pr-1348": {
-      "durationSeconds": 0.6,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1348",
-      "startedAt": "2026-12-13T18:31:06Z",
+      "startedAt": "2026-12-13T18:55:34Z",
       "taskId": "pr-1348",
       "verdict": {
-        "diskKiB": 146037,
+        "diskKiB": 104910,
         "passed": true,
         "reason": "trusted-score-file"
       },
-      "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     }
   },
   "summary": {
