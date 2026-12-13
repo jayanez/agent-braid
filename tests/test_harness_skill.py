@@ -375,5 +375,65 @@ class HarnessSkillTests(unittest.TestCase):
         self.assertTrue(five_word_overlaps(leaked, ["I want to compare the two harness candidates in it"]))
 
 
+# SPEC-085 T010 (REQ-008 / SC-008, REQ-013 / SC-013): the pointer view is text on an existing read command.
+_WRITE_WORDS = re.compile(r"har_pointer|pointer_move|\bgit\b|\bgh\b|\bcommit|\bpush\b|pull request|"
+                          r"\bsave\b|\bwrite|\bappend|\bedit\b|rollback", re.IGNORECASE)
+
+
+def pointer_section(text: str) -> str:
+    _, _, section = text.partition("## Pointer view (read-only)")
+    section = section.split("\n## ", 1)[0]
+    if not section.strip():
+        raise SkillCheckError("pointer view section missing")
+    return section
+
+
+def check_pointer_view(text: str) -> None:
+    section = pointer_section(text)
+    if "--pointers <pointer-journal>" not in section or "registry-status" not in section:
+        raise SkillCheckError("the view must name the registry-status flag")
+    if _WRITE_WORDS.search(section):
+        raise SkillCheckError("write wording in the pointer view")
+    if '"<launch>"' in section or "harness " in section.replace("the harness", ""):
+        raise SkillCheckError("the pointer view adds no command of its own")
+    if "grants nothing" not in section or "moves nothing" not in section:
+        raise SkillCheckError("the view must state that it grants and moves nothing")
+
+
+class PointerViewSkillTests(unittest.TestCase):
+    def setUp(self):
+        self.text = SKILL.read_text(encoding="utf-8")
+
+    def test_the_view_is_read_only_text_and_the_command_set_is_unchanged(self):
+        check_pointer_view(self.text)
+        check_commands(self.text)
+        self.assertEqual(sorted(_COMMAND.findall(self.text)), sorted(READ_COMMANDS))
+        check_declines(self.text)
+
+    def test_the_documented_flags_are_accepted_by_the_real_read_command(self):
+        from agent_braid import harness_pointers as pointers
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            registry = active_registry()
+            (root / "registry.json").write_bytes(registry.to_bytes())
+            (root / "pointers.json").write_bytes(pointers.PointerJournal.empty("task-001").to_bytes())
+            (root / "manifest.json").write_bytes(b"corpus")
+            before = sorted(p.name for p in root.iterdir())
+            run_harness(["registry-status", str(root / "registry.json"), "--pointers",
+                         str(root / "pointers.json"), "--corpus-manifest", str(root / "manifest.json")])
+            self.assertEqual(sorted(p.name for p in root.iterdir()), before)
+
+    def test_mutations_adding_a_write_path_are_detected(self):
+        for planted in ("\nThen commit the pointer journal and push it.\n",
+                        '\nRun `"<launch>" harness registry-status <registry>` after saving.\n',
+                        "\nAfter a divergence, append a rollback record.\n"):
+            with self.assertRaises(SkillCheckError):
+                check_pointer_view(self.text.replace("\n## Decline", planted + "\n## Decline"))
+        with self.assertRaises(SkillCheckError):
+            check_pointer_view(self.text.replace("## Pointer view (read-only)", "## Other"))
+        with self.assertRaises(SkillCheckError):
+            check_pointer_view(self.text.replace("moves nothing", "moves it"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -87,6 +87,33 @@ authenticity. The view does not resolve a profile against a current identity.
 `begin`, `commit`, `rollback` and revocation stay library calls under a human
 decision.
 
+#### Pointer view: `--pointers JOURNAL [--corpus-manifest MANIFEST]`
+
+SPEC-085 (read-only; in review, not released: the T012 release decision is
+pending, so no plugin release carries it yet). With `--pointers`, the command
+also reads a `braid-harness-pointers/v0.1` journal of the same scope (same file
+rules and 1 MiB bound) and adds a `pointers` object:
+
+- the journal `sha256`, `scope`, `tip` and `history` length;
+- for each label (`experimental`, `candidate`, `adopted`): its hash, its last
+  record (sequence, kind, tick, actor, reason, cited evidence, record hash) and
+  its evidence marked `fresh`, `stale`, `unknown`, `not-required` or `none`.
+  Evidence is stale when the `adopted` hash its gate was checked against has
+  since moved, or when its corpus hash differs from the SHA-256 of the
+  `--corpus-manifest` file named now; without that file the corpus side is
+  `unknown`, never `fresh`. Rollback and `experimental` records need no verdict;
+- a `divergence` report: `aligned` when the `adopted` pointer and the candidate
+  hash of the active profile are equal (both empty included), otherwise
+  `divergent` with its case (`different`, `adopted-only`, `profile-only`).
+
+Added refusals: `scope-mismatch` (a journal of another scope), `pointers-required`
+(`--corpus-manifest` without `--pointers`), `corpus-unavailable`, and the journal's
+own codes (`broken-chain`, `invalid-record`, `invalid-gate`, `time-regression`...).
+A label grants nothing and the view moves nothing; it only reports. Moves are made
+by the owner-run script `scripts/har_pointer_move.py` and land through an
+owner-merged pull request that the `scripts/har_pointer_check.py` check re-evaluates.
+With `--telemetry local` the only write is the user-local telemetry store.
+
 ### `evaluation-summary REPORT [--sha256 HASH]`
 
 Reads a T003 evaluation report, at most 1 MiB. A given `--sha256` is checked

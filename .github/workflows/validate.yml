@@ -75,6 +75,14 @@ jobs:
           python3 -m pip install --no-deps --editable .
           agent-braid --help
 
+      # SPEC-085 T009: a pull request that touches a pointer journal must append exactly one record
+      # chained to the base tip, with its gates re-evaluated against the base. A no-op otherwise.
+      - name: Check pointer journal changes (no-op without one)
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          POINTER_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/har_pointer_check.py --base "$POINTER_BASE" --head HEAD
+
       - name: Check whitespace
         shell: bash
         run: |
