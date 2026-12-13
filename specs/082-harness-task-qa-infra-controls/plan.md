@@ -36,6 +36,20 @@
   hashes, private task ids and long private lines (REQ-005), extending the SPEC-049
   `check_context` rule. It cannot detect paraphrase.
 
+## Technical context
+
+- Language and dependencies: Python standard library only; tests use `unittest`.
+- Formats: versioned JSON schemas under `schemas/0.3.0-experimental/`, interpreted
+  by the validator in `agent_braid/harness_task_corpus.py`.
+- Inputs: local Git history of this repository, read only; no network, no model, no
+  container.
+- Interpreter: the inventory records the interpreter it ran under (Python 3.13.11 in
+  `evidence/t005-inventory.json`, which also records a pass on 3.9.6 for its tests).
+- Compatibility: the SPEC-049 `harness_verification` partitions and D1 to D3 rules
+  stay as merged; new modules are additive and nothing imports them outside their
+  tests (see Rollback).
+- Private store: a local directory outside the repository (OD-3, ADR 0018).
+
 ## Constitutional check
 
 | Article | Obligation | How the plan meets it |

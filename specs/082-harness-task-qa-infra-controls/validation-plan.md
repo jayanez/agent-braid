@@ -1,6 +1,6 @@
 # SPEC-082: Validation plan
 
-Status: draft; no procedure has obtained evidence. Each procedure records the exact
+Status: draft; the evidence obtained so far is recorded per task in tasks.md. Each procedure records the exact
 candidate commit, input hashes, command, exit, outcome and limits. Passing checks do
 not prove task validity, harness utility or safety, and are not approval.
 
@@ -19,3 +19,21 @@ not prove task validity, harness utility or safety, and are not approval.
 | procedure_011 | SC-011 | run-id register tests (T014) | duplicate run id and a result with a foreign or mismatched nonce refuse; byte-identical independent results accepted | a reused run id accepted |
 | procedure_012 | SC-012 | contamination record review (T013) | each task shows canary, source date and cutoff relation; limitation text present | a task or report called contamination-free |
 | procedure_013 | SC-013 | freeze record inspection (T016) | hashes, counts per partition, stratum and lineage, QA status and the `private-holdout` count against the 20-task target and `executionAuthorization: false` present | `qa-incomplete` tasks handed to regression use |
+
+## Test commands
+
+Commands that exist at this commit. Each runs offline from the repository root and
+starts no agent, model or container.
+
+| Procedure | Command |
+|---|---|
+| procedure_002 | `python3 -m unittest tests.test_harness_task_schemas tests.test_harness_task_corpus` |
+| procedure_003 | `python3 -m unittest tests.test_har_corpus_inventory` |
+| procedure_004 | `python3 -m unittest tests.test_har_corpus_partition tests.test_harness_task_corpus` |
+| procedure_005 | `python3 -m unittest tests.test_harness_task_corpus` |
+| procedure_009, procedure_010, procedure_011 | `python3 -m unittest tests.test_harness_trials` |
+| Structural gate for this folder | `python3 -m scripts.validate_spec_kit` |
+
+procedure_006 and procedure_007 (T009, T010) have no test command yet: their tests
+are written under those tasks. procedure_001, procedure_008, procedure_012 and
+procedure_013 are record inspections with no test command.

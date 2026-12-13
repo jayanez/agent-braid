@@ -39,12 +39,12 @@ promotes or activates anything; promotion belongs to SPEC-085.
 
 Exclusions, each covered by the requirement named:
 
-- A task record MUST NOT carry a harness verdict; statistics belong to SPEC-083
-  (REQ-002: a verdict field is an unknown key and refuses).
-- A repository-history or synthetic task MUST NOT be relabeled as a native user
-  session (REQ-002: origin is a closed vocabulary).
-- Private held-out task bytes MUST NOT enter the public repository or its history
-  (REQ-005; Git history is scanned by procedure_005).
+- A task record MUST NOT carry a harness verdict (REQ-002); statistics belong to
+  SPEC-083 (a verdict field is an unknown key and refuses).
+- A repository-history or synthetic task MUST NOT be relabeled (REQ-002) as a native
+  user session (origin is a closed vocabulary).
+- Private held-out task bytes MUST NOT enter the public repository (REQ-005) or its
+  history (Git history is scanned by procedure_005).
 - The SPEC-049 D1 split rules (L1 never split, L3 unassigned until resolved, L4 held
   out only if it qualifies) MUST NOT change (REQ-004, SC-004).
 - A record MUST NOT authorize execution (REQ-013).
@@ -254,8 +254,9 @@ reopen a decision through a dated amendment.
 
 ## Open questions
 
-- Does the owner approve adding `private-holdout` to `harness_verification.py`
-  (plan.md)? Deferred to T003.
+- **OQ-1** Does the owner approve adding `private-holdout` to
+  `harness_verification.py` (plan.md)? Raised at T003 and still undecided; the T003
+  schemas do not depend on the answer (`evidence/t003.json`).
 
 ## Non-functional requirements
 
@@ -266,8 +267,8 @@ OD-7. Privacy constraints are under "Security and privacy".
 ## Security and privacy
 
 - Private held-out bytes, plain identity hashes, private task ids and the secret salt
-  stay outside the public tree: see REQ-005.
-- No record authorizes execution: see REQ-013.
+  MUST stay outside the public tree (REQ-005).
+- No record MUST authorize execution (REQ-013).
 
 ## Terminology
 
@@ -314,6 +315,7 @@ Verdicts and promotion are excluded under "Purpose and scope".
 - Risk: a model reviewer may share blind spots with the agents under test (REQ-008).
 - Risk: infra classification could be chosen after seeing data; the rule is frozen
   before data (REQ-009).
+
 ## Assumptions
 
 - Assumption: local Git history holds merged PRs whose tests fail at the parent commit
@@ -330,13 +332,26 @@ Verdicts and promotion are excluded under "Purpose and scope".
 Verification is complete when each of procedure_001 to procedure_013 in the
 [validation plan](validation-plan.md) has obtained evidence, passing or failing, recorded against its task
 in [tasks.md](tasks.md), and the T016 freeze record exists. A yield below 20
-`qa-passed` tasks completes verification as a feasibility result (H1).
+`qa-passed` tasks completes verification as a feasibility result (H1). The test
+commands that exist are listed in the validation plan under "Test commands"; the
+structural gate is `python3 -m scripts.validate_spec_kit`.
 
 ## Dependencies
 
 SPEC-049 (D1–D3, T005 roster, `harness_verification` partitions); SPEC-083 and
 SPEC-084 consume the corpus; ADR 0045 (proposed); ADR 0018 (private data outside
 Git history). None blocks drafting.
+
+Dependency checks and failures, each from a rule above:
+
+- The SPEC-049 frozen record of a `synthetic` task is checked by its recorded
+  SHA-256; a different hash refuses the task record (REQ-002, SC-002).
+- The frozen selection rule is checked by its pinned SHA-256 before any inventory
+  run; different bytes refuse the run (REQ-003, SC-003).
+- If SPEC-084 provides no venue for the exploit agent, tasks stay `qa-incomplete`
+  (OD-6, REQ-007).
+- If the owner deletes the private store, its tasks are `withdrawn` and the public
+  receipts then refer to nothing (REQ-005; plan.md, Rollback).
 
 ## References
 
