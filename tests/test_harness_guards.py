@@ -378,6 +378,93 @@ class FactGateTests(Base):
                          {"decision": "deny", "note": "facts-required"})
 
 
+ROOT = Path(__file__).resolve().parent.parent
+CORPUS = ROOT / "tests" / "fixtures" / "spec092-gate-corpus.json"
+EVIDENCE = ROOT / "specs" / "092-harness-integrity-guards" / "evidence"
+TRIAL_FORMAT = "braid-spec092-gate-trial/v0.1"
+
+
+def score_gate_corpus(corpus):
+    """Scoring rule registered for T007 (H1): run each session on a fresh FactGate.
+
+    An event is correct when its decision AND reason equal the label. Accuracy is
+    ``correct/total``; H1 holds only if there is no miss. Misses are listed, never dropped.
+    """
+    total = correct = false_allow = false_deny = 0
+    per_class, per_decision, misses = {}, {}, []
+    for session in corpus["sessions"]:
+        gate = hg.FactGate()
+        for item in session["events"]:
+            actual = gate.decide(item["event"])
+            want = item["expected"]
+            hit = (actual["decision"], actual["reason"]) == (want["decision"], want["reason"])
+            total += 1
+            correct += hit
+            for table, key in ((per_class, item["targetClass"]), (per_decision, want["decision"])):
+                row = table.setdefault(key, {"total": 0, "correct": 0})
+                row["total"] += 1
+                row["correct"] += hit
+            if not hit:
+                false_allow += want["decision"] == "deny" and actual["decision"] == "allow"
+                false_deny += want["decision"] == "allow" and actual["decision"] == "deny"
+                misses.append({"id": item["id"], "expected": want,
+                               "actual": {"decision": actual["decision"],
+                                          "reason": actual["reason"]}})
+    return {"format": TRIAL_FORMAT, "total": total, "correct": correct,
+            "accuracy": f"{correct}/{total}", "perClass": per_class,
+            "perExpectedDecision": per_decision, "falseAllow": false_allow,
+            "falseDeny": false_deny, "misses": misses, "h1Holds": not misses,
+            "executionAuthorization": False}
+
+
+class TrialCorpusTests(Base):
+    def corpus(self):
+        return json.loads(CORPUS.read_text(encoding="utf-8"))
+
+    def test_corpus_is_synthetic_labelled_and_covers_the_four_classes(self):
+        corpus = self.corpus()
+        events = [e for s in corpus["sessions"] for e in s["events"]]
+        self.assertTrue(corpus["synthetic"])
+        self.assertGreaterEqual(len(events), 60)
+        self.assertEqual({e["targetClass"] for e in events},
+                         {"source", "test", "config", "docs"})
+        self.assertEqual(len({e["id"] for e in events}), len(events))
+        for item in events:
+            self.assertIn(item["expected"]["decision"], ("allow", "deny"))
+            self.assertEqual(item["targetClass"],
+                             hg.target_class(hg._normalize(item["event"]["path"])))
+            self.assertIs(item["expected"]["decision"] == "deny",
+                          item["expected"]["reason"] == "facts-required")
+        decisions = {e["expected"]["decision"] for e in events}
+        self.assertEqual(decisions, {"allow", "deny"})
+
+    def test_registration_binds_the_corpus_hash_and_scoring_rule(self):
+        registration = json.loads((EVIDENCE / "t007-registration.json").read_text())
+        self.assertEqual(registration["corpusSha256"],
+                         sha256(CORPUS.read_bytes()).hexdigest())
+        self.assertEqual(registration["eventCount"],
+                         sum(len(s["events"]) for s in self.corpus()["sessions"]))
+        self.assertIs(registration["executionAuthorization"], False)
+        self.assertEqual(registration["runner"], "tests.test_harness_guards.score_gate_corpus")
+
+    def test_scoring_counts_a_planted_miss_instead_of_hiding_it(self):
+        corpus = self.corpus()
+        corpus["sessions"][0]["events"][0]["expected"] = {"decision": "allow", "reason": "ok"}
+        result = score_gate_corpus(corpus)
+        self.assertEqual(len(result["misses"]), 1)
+        self.assertFalse(result["h1Holds"])
+        self.assertEqual(result["falseDeny"], 1)
+        self.assertEqual(result["correct"], result["total"] - 1)
+
+    def test_recorded_trial_reproduces(self):
+        path = EVIDENCE / "t007-trial.json"
+        if not path.exists():
+            self.skipTest("trial not yet run")
+        recorded = json.loads(path.read_text())
+        self.assertEqual(recorded["result"], score_gate_corpus(self.corpus()))
+        self.assertEqual(recorded["corpusSha256"], sha256(CORPUS.read_bytes()).hexdigest())
+
+
 class AdapterTests(Base):
     def test_adapter_returns_exactly_the_hook_result_shape(self):
         deny = hg.to_hook_result(hg.integrity_guard(edit("pyproject.toml")))
