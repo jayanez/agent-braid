@@ -19,7 +19,10 @@
 # includes the unchanged base from harness2/core/selection.py, and the rollout/session
 # ledger identity from harness2/core/ledger.py (Ledger.assert_identity: counts must
 # match the reservation and no label repeats) at
-# 1cfe254e8d25b15f37048c3730134686abe60335. Changes: injected proposer/prober callbacks
+# 1cfe254e8d25b15f37048c3730134686abe60335; later upstream fixes were reviewed through
+# 6868817518876de8fd170c6a8354daca273b6191 on 2026-12-13 (dispositions in SPEC-048
+# research-evidence/source-identity.json, reviewedThrough; SPEC-092 U1 and U2 adopt
+# the proposer-failure and retry-feedback fixes). Changes: injected proposer/prober callbacks
 # instead of model sessions and thread pools (width is simulated serially), a frozen
 # hash-bound plan, reservations computed before any stage, separate proposal and
 # transport retry counters, an identity-bound cache of scored outcomes, a lineage DAG,

@@ -22,13 +22,15 @@ or uses the network. Every result keeps `executionAuthorization: false`.
   `evidence/t002.json` (2026-12-13).
   Obtained 2026-12-13: `tests.test_harness_search` 65 tests OK (10 new); the 85 prior
   search and refinement tests passed unchanged. Three mutation controls each fail 1 test.
-- [ ] T003 (REQ-004 / SC-004): U3 provenance refresh for `1cfe254..6868817`.
+- [x] T003 (REQ-004 / SC-004): U3 provenance refresh for `1cfe254..6868817`.
   Dependencies: T002 (same files' headers). Target files:
   `specs/048-harness-variant-laboratory/research-evidence/source-identity.json`,
   `specs/048-harness-variant-laboratory/upstream-adaptation.md`, the header lines of
   `agent_braid/harness_search.py` and `agent_braid/harness_refinement.py` (not
   `harness_manifest.py`). Verification: procedure_004. Planned evidence: `evidence/t003.json`;
-  obtained: none.
+  obtained: `evidence/t003.json` (2026-12-13).
+  Obtained 2026-12-13: `reviewedThrough` holds 11 dispositions (4 adopted, 5 already covered,
+  1 not applicable, 1 deferred); search and refinement tests (95) and the Spec Kit validator pass.
 - [ ] T004 (REQ-005 / SC-005): U4 per-attempt isolation environment in the Codex
   adapter: `attempt_env`, `AttemptEnvRegistry`, `check_attempt_dir`, `ENV_ALLOWED`.
   Dependencies: T001, OD-5. Target files: `agent_braid/harness_host_codex.py`,

@@ -1,0 +1,48 @@
+{
+  "artifacts": [
+    {"path": "specs/048-harness-variant-laboratory/research-evidence/source-identity.json", "sha256": "d17c4ac22f88a6cca52684576d783a3673afc737535f1de99b5c7df3e98babbd"},
+    {"path": "specs/048-harness-variant-laboratory/upstream-adaptation.md", "sha256": "c12d3583609e11575bb6963b0a7ec09b23507ed0e95adea8d8fa4a138514c8ae"},
+    {"path": "agent_braid/harness_search.py", "sha256": "27772b91cac1a77f0a5827189b341a90403ff7f501840f2eecabf26f023f4b89"},
+    {"path": "agent_braid/harness_refinement.py", "sha256": "134051380080d9ab6f1a4a58723525020a4127c8e8650a2ec06d50dcbb2677b0"}
+  ],
+  "authority": "SPEC-092 T003 authorizes the reviewedThrough record and one dated paragraph in the frozen SPEC-048 folder; no other SPEC-048 text changed.",
+  "baseCommit": "7716037b",
+  "commands": [
+    {
+      "command": "python3 -m unittest tests.test_harness_search tests.test_harness_refinement",
+      "exit": 0,
+      "tests": 95,
+      "note": "UPSTREAM_REVISION pin unchanged"
+    },
+    {
+      "command": "python3 -m scripts.validate_spec_kit",
+      "exit": 0,
+      "note": "Spec Kit structural gates passed"
+    },
+    {
+      "command": "python3 -I scratchpad/check_dispositions.py <worktree>",
+      "exit": 0,
+      "note": "one-off check (not committed): the 11 rows of research.md 'harness2 deltas since the audit' equal the 11 dispositions, each with a valid disposition and non-empty paths; adapted-from commit still 1cfe254"
+    }
+  ],
+  "date": "2026-12-13",
+  "dispositionCounts": {"adopted": 4, "already-covered": 5, "not-applicable": 1, "deferred": 1},
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "mutationControls": [
+    {
+      "control": "one disposition row (Judge parser hardening) deleted from source-identity.json",
+      "covers": "procedure_004 / SC-004 a fix without disposition",
+      "result": "the one-off check failed with the missing fix named; file restored"
+    }
+  ],
+  "limits": [
+    "The disposition check is a one-off script, not a committed test: T003's target files exclude a new test module, and no existing validator reads reviewedThrough.",
+    "Upstream facts (commit date 2026-11-01, 18 commits, 47 files, paths) were read from a local clone with history; no upstream code was run or imported.",
+    "harness_manifest.py was not edited (REQ-014)."
+  ],
+  "outcome": "OK",
+  "requirements": ["REQ-004"],
+  "scenarios": ["SC-004"],
+  "task": "T003"
+}
