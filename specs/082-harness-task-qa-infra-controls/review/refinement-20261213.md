@@ -67,7 +67,13 @@ kept findings and engine heuristics below.
 
 1. OQ-1 (private-holdout in `agent_braid/harness_verification.py`) is still
    undecided. No proposed text changes it.
-2. Optional wording, not applied because it restates every requirement and could be
+2. (Addendum after T008, same day.) The task statements built by T008 quote
+   fixing-change titles, and the reference check reads `corpus/` text.
+   `corpus/tasks/pr-1299/statement.md` quotes a title that cites `T106` (a SPEC-066
+   task), so the check now reports 1 error ("T106 is cited but not defined"). It is a
+   false positive on quoted data, not a spec defect; the statement is left verbatim.
+   The counts above are those at the refinement commit.
+3. Optional wording, not applied because it restates every requirement and could be
    read as changing obligations: express REQ-001 to REQ-013 with MUST so the engine
    can read them as requirements. Proposed form, for example REQ-006: "The reference
    solution applied to the initial state MUST pass the verifier in 3 of 3 fresh
