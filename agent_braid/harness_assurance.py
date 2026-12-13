@@ -647,7 +647,9 @@ class ProfileJournal:
         profiles = dict(self._profiles)
         if profile is not None:
             profiles[subject] = profile
-        return ProfileJournal(profiles, [*self._journal, entry])
+        grown = ProfileJournal(profiles, [*self._journal, entry])
+        _require(len(grown.to_bytes()) <= MAX_BYTES, "journal-full")  # the reader refuses a larger file
+        return grown
 
     def _act(self, event: str, change: Change, space: OperatorSpace, *, reason: str | None = None,
              profile: Mapping[str, Any] | None = None, subject: str | None = None,
@@ -717,6 +719,7 @@ def load_journal(space: OperatorSpace) -> ProfileJournal:
 def save_journal(space: OperatorSpace, journal: ProfileJournal) -> None:
     """Atomically replace the journal file; ``concurrent-update`` when the stored events are not a prefix of the new ones."""
     _require(type(journal) is ProfileJournal, "invalid-registry")
+    _require(len(journal.to_bytes()) <= MAX_BYTES, "journal-full")  # before any write: the stored file stays intact
     path = space.location(JOURNAL_FILE)
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
