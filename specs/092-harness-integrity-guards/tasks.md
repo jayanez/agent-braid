@@ -71,9 +71,11 @@ or uses the network. Every result keeps `executionAuthorization: false`.
   Planned evidence: `evidence/t010.json`; obtained: that record.
   Obtained 2026-12-13: 25 tests; each rule, bound and symlink case reported or refused, no secret bytes or hash in any output,
   a changed hook folded into `toolSetSha256` reported as `stale-tool` by `check_drift`; 17 of 17 mutation controls killed.
-- [ ] T011 (REQ-013 / SC-013): G8 skill gate lint over the plugin and portable skills.
+- [x] T011 (REQ-013 / SC-013): G8 skill gate lint over the plugin and portable skills.
   Dependencies: T001, OD-5. Target files: `tests/test_skill_gate_lint.py`. Verification:
-  procedure_013. Planned evidence: `evidence/t011.json`; obtained: none.
+  procedure_013. Planned evidence: `evidence/t011.json`; obtained: that record.
+  Obtained 2026-12-13: 11 tests; shipped skills pass with no exception list after the G8 contract amendment ('issue' as authority,
+  'ignore', per-item negation; skills unchanged); planted ungated line fails, negated passes; 6 of 6 mutation controls killed.
 
 ## Phase P4 — validation and report
 
