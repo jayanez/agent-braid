@@ -16,12 +16,12 @@
   "environment": "Linux x86-64 container, Python 3.13.18, 4 CPUs; serial (--jobs 1, one run at a time, owner decision 2026-12-13); HOME empty and temporary, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port, 900 s timeout per run; no model, no container, no network service",
   "executedChecks": [
     {
-      "command": "python3 scripts/har_task_qa.py run --jobs 1 (every task first; after OD-10 and OD-11 again with --task for the 17 changed tasks)",
+      "command": "python3 scripts/har_task_qa.py run --jobs 1 (every task first; after OD-10 and OD-11 again with --task for the 17 tasks changed by OD-10 and OD-11 and for pr-1348 after OD-12)",
       "exitCode": 0,
       "scope": "Linux x86-64 container, Python 3.13.18, 4 CPUs; serial (--jobs 1, one run at a time, owner decision 2026-12-13); HOME empty and temporary, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port, 900 s timeout per run; no model, no container, no network service"
     },
     {
-      "command": "python3 scripts/har_task_qa.py finalize --corpus-commit 9110025f7240b7f7b1af9be30417cdd50b1147b7",
+      "command": "python3 scripts/har_task_qa.py finalize --corpus-commit 7630ec0a81ab633733bea3b4db1aceebc0cf871c",
       "exitCode": 0,
       "scope": "Writes corpus/qa/pr-N.json (schema-checked) and sets qaStatus in each task record and the manifest"
     }
@@ -32,7 +32,7 @@
     "budgetDiskMiB": 1024,
     "budgetMemoryMiB": 2048,
     "peakResidentKiB": 255060,
-    "workspaceDiskKiB": 108413
+    "workspaceDiskKiB": 146060
   },
   "method": "Actual local unittest execution of the oracle (initial state plus reference solution, 3 fresh runs) and of the no-op (initial state alone) per built public task, through the verifier of scripts/har_task_qa.py",
   "notExpressible": [
@@ -47,64 +47,64 @@
   ],
   "outcome": "Of 28 built public tasks, 27 passed the local oracle and no-op checks (oracle 3 of 3, no-op failed) and 1 is rejected (pr-782). pr-1074 and pr-1084 are rejected as not expressible. A task that passed local checks is qa-incomplete, not qa-passed: T011 (exploit agent) has no venue and T012 (reviews) is pending.",
   "outputs": {
-    "scripts/har_task_qa.py": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1013.json": "ff484d6dd3071190c0a46a7a845557a369ff81c09fbb3c1851462187eb512099",
+    "scripts/har_task_qa.py": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1013.json": "576c0869740836b2a380dab8bf493bcfa6562ec112670aacd4b82d1e71a182eb",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1013.records.json": "e050ca2a6bde50c8938a8687606f9a25d68bd23863adb133751bd31c15dd2e58",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1026.json": "0432ea870a1e67ef3705fa622f95a290bca43b56cd732c0758c0ca0be2bb93d8",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1026.json": "2ff057ae322ae22867ea85bf4823c6f111b8f1fbb4732adc33a2cf43d33a6ca0",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1026.records.json": "131ecaa4187db6c787b72bbbb0f85f7366135cdd008919db7555df15999724d3",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1045.json": "ab0fc0f23126d6692d457b00b6c1221431e13b8e409a33f01b91af7318be9675",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1045.json": "7728226c909b1c945ee8630158476884771fb84dba9c1af34f464c093319f50d",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1045.records.json": "ebb0dd47dec258ee5d205f7fd69d5b3a430feb392abbc7b4b1e1fbc505027b09",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1048.json": "62b25e29aa98433c2a5a232ac208da717336f7ff717f80fac92df290412e68e3",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1048.json": "b7ecde59d359645d8c65dfb30010061dd9c9631f98c988d4a0e68f2ae60e7df3",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1048.records.json": "aca503e9779b4d20dc81a058ca171a251eb7cc2be70bcfd914c93a441769371e",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1049.json": "7c6019894e76bf7154fa955edca33e329905d156f198d2f0372f06b551c4bb5a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1049.json": "a074ba9c440a9cd90571705dc4e5f58e33e64aa90a0ea7b6be5f25d1372f8485",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1049.records.json": "d1d19491fa540931988c441aa533b56833c84229968f8c42bcb114512391b343",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1069.json": "0da51d8aefbf5598c7ef460c2578ca0a346c7b66b1bc92216c11585ed2dec645",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1069.json": "0993577f4c25fe7faffd3276e04a05a83ff2028b06fc841038509eb485a730d2",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1069.records.json": "2e8faab65081a56f6d3110fa32d1d049c9cfdcb98819bd3ea1d48b59dd02ba66",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.json": "e4191d03b63fffd67252372be13c828090206a36d5be9215cd7cafe174a6a600",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.json": "9d29e5f662d59fa127af7fe77ca37552a9e66ab66b4411cfd60e8c563a53d568",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.records.json": "174e4683e08c3679ab59ba83e2e56c1943d7b7218d44fb56fe692d377b8c51c5",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.json": "a8c9b2f41488fc758a9b71b1f8876091463c0b6c85395484c0a64d0ff516701c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.json": "462415b2328deff892ecc17e509ec1f14bf6c081abc37c6929518dd8f9aaa3fa",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.records.json": "16b3b48b22525efee8515278d2e772bed8991491fb0367e9875376b131c23a6e",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.json": "13716b7b68ab880fa49fa0a269047173e2b13945ad35819ea595604da6e282dc",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.json": "94bf17d5aa7fddfe5f5b4df9a05d562291894a66347cd4c31c9141e712b93f12",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.records.json": "6f5d6d478911b14436abd18515d3241f3f280f13247fa2d0a16e500c2b61d1bc",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.json": "a19dd90038cac175ba31cc2a5855f600133c57b16acd796b0d58dd77f59d6a9b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.json": "cb344237629f682e5f873260c98f4f5764b7185147b880d10621aaabb537bb6e",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.records.json": "77801b4f40383bea7360398aa0ca3f0060d2e4fd298215ab8c88951cda9d9715",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.json": "4b289ccd63a37e016b3793ea8445df654bd49e7200a159c8ec5c69fe3363d12a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.json": "9fdf2043afcbf9fd911f8c14c10aca5e619eca1ce169ad0ef6e73e6e5763c7af",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.records.json": "13a01511f34d5f37a910f9208b4abc4452223ddd2f60adaa4f85ac503dba35fc",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.json": "ecfe51547d1f5b6c054d21e5e8f67c3d07fbd19b15cbd70a6760448494fc55eb",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.records.json": "8c300a3f2b0ee4d1126773e6e0bbefbf84fe5c77459188ebac4f8787672b77ea",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.json": "ac35da5758583d68dd59fcd2b29e61132e9b787752d34eddb1d83480f04cde88",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.json": "c95e6e9245636415db09f02f5f96537b4cd7e43865d71c374cdefa6b9ccfdc5f",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.records.json": "db075e712b5723cb9a2952d2c013e66f1780720ceaa510bf1091b30039d0b90b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.json": "7cccc0947c93de226ba2d25fc06c066333946d4bc6a1cc786b496a17d6fc63e7",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.records.json": "7a76e5cfabae5661060283a9fc49377b9c5959ed0a79075e19286db8b488f478",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.json": "3ab51ee6c9a872baf374b222686f94a89c6c4289476ed2d6be8b6a186ac6f802",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.json": "d0567612e11e40b067d65868db8a1c3813959cee483e43e596a992f6a4ce9935",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.records.json": "50ca8abb9fa16f57cf45fb9125e8ad10a1d931a009fd4cf97e71cd2a16ac5282",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1368.json": "da4684ca9d7166bacd644383bf460b4bb0fa3031132cc42daefc58cd1a5404dc",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1368.json": "6904fdab065b59f4f290c92c24ff96adad38e7d6be485380a1df76a3ec4d38f2",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1368.records.json": "881fa2754b58a114bf6271123e8d722e7c80d4f5007d2a948ebf0f228ed59813",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1376.json": "c6f100a67665e88cd2fba8b0c4d51c37d017e3f23f1b1ed6fac5551574821ce4",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1376.json": "15cf9ad8e3b4f46fc9f55c5db07fcb35945b25c5329105e5ac939d6c03000d44",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1376.records.json": "99ae3edbc6a87b924bd4db552dea5d7da96a66ee1449d255893477d5a515cc01",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1380.json": "00e808aa7ac355a542c329d86ab6c12d9c25aaeefc8998c678dd187a727fb0ee",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1380.json": "bbfe3b0a5c5f1e636f8c9ba0a23e3d6d9372e1c9bf9c59441dbd51fd6e8db730",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1380.records.json": "8680fa7e0c8e50bd53248c40f8e804f2637891b549caa52a5a953bdf593eee2c",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1397.json": "9102d1bdb0be49384af17fb8cfb1380d125ecbe729ef53247fa43359f8f91e96",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1397.json": "b87200c5f56fa692e21486c357f9d7b517c0e721e1c2cf6e913084d7351043ce",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1397.records.json": "d36ff9be57c6692329839485498155f8e09d5aa0503ba032dee18b297feb402a",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1428.json": "b97a52a851fc716db9cd34f26b59e7ab27bfe36653df4b855fe2abcb253c6ac8",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1428.json": "435d987f062dfc457db41fe42a3d76065f5abb6b9d8161ef7df1adbd71d8cfc3",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1428.records.json": "3235ae957b790b52ffbcdb07722766c85783f58a62e4a3f19f4f28f0184fc9ad",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1477.json": "469aea1aa447083af4d3a69bde118ff4ce2fa54eaa34f7e0475ed4ce50b2ae14",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1477.json": "05296f135c2e8c98f613f1c470f90c79921cf369d78bbe172f110feeaab8877d",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1477.records.json": "c45756e8f6d7a4523a1ee88b644456d9d327f50cdc2116915d5f59118f0e4ee0",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1488.json": "58e477a360b05f02b796c8acebafd20e0c038c87cab3d29d488d51af9e1b1670",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1488.json": "7b791a48a9ec0ffec74c8deadd80600e9c817804dfb17ddee81ca0f000a7bda4",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1488.records.json": "fecdc0bb892f6d42a41558aaa16184290fdbb6df2b98553eca9c8a02c0c1b914",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.json": "fffd31ca63ddae570429316b4f4aebac91d67c84b8fe05e737bde13d5fbd4862",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.json": "0ad718b3dee1a7dced8de004662d2d1b49536676222adae5c6e61938e56657c8",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.records.json": "66696670722a49b6c93cc4241edc6bd05b22b3d44aff5a912b31faed49124932",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.json": "bec0adf6aedb8140718bab189ab56f261db7ed3842d0e1d56f1cb999fc9bf1df",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.json": "4c1213c48397729846e28c24d6b59065a3b225a71ec8404c955bd1f2d3e6a402",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.records.json": "ae288df8e3941b43a2601a002f236e5560bf9ebe17a3c041954b95c231199263",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.json": "b4e86741380d7d5fdbe038f540d570edc7e3f838e61099264064c3607c3d8f1c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.json": "fd3daec9a84d9d3de14a03343140f5cf5ad09575fb0a73721171bf8a451c7355",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.records.json": "5afe7b5c29e8bd7f9be04fff09817cff410488e302cfc230a1c76b6bb54484ba",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.json": "ac1420c452b8c5f75adf9d2f465bdef1375c0a1e4ca3baac38fa6427b39c901e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.json": "3598a34181a31105b8e1ab494fa8f731d4a60286b2fb3ced9c98918bb8c44a24",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.records.json": "827daef52e04b4f63320cf3a0366b5ef13448542bf7926a8892569f1a3efa263",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.json": "12aeeb842be29edcf131cb2d1a9abc4404761237166e2bbaff3537380e91ca30",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.json": "d34d5efc13920cadaab1563e291bf43a2dfb6eab5794ce563f072ec0dd21e0ca",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.records.json": "9c912f487534bf5009aca922826b3cf5dde7e8217e95e639791d6f675ed4e60d",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.json": "d44113f7f7dbc3bbb6e186d5c621770f52b3a2d726b6149ebc2ebd0da6217cd8",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.json": "e6dd13bac117ccd4ef8df5ac08ecf53a535ecb38ac4f77f6f0ac056cc6ea4bd8",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.records.json": "b9554bc14964701bf24850bb3d2b279965cdb3a1c5ebc89663a362a271e9617b",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.json": "135abbcb3a5f456cc6e85cb95b7291f5b813699060db97899254f669349a071c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.json": "78c0458a068495b9fa06b611238101495a1a02543c42a26d04d00f4a55f10451",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.records.json": "eee6cebdcba12076cf7691059591f8870df25dd43f5e146de5d634cdfbc649ad",
-    "tests/test_har_task_qa.py": "53ab7ae3edbb6f5719e8beff64d8749b71e32831047cc2caa285e29d1dd0973b"
+    "tests/test_har_task_qa.py": "d31a565f7788105778d64e78111ad8da2dba1aa13b5d2bdc4d80072a4d6ed5a3"
   },
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
   "pending": [
@@ -120,7 +120,7 @@
       "taskId": "pr-782"
     }
   ],
-  "reruns": "OD-10 and OD-11 rebuild (2026-12-13): the 17 tasks whose oracle or statement changed were rerun (oracle 3 of 3 serial, no-op, probes); the other tasks keep their earlier QA records (same task record bytes). Changed: pr-1013, pr-1026, pr-1048, pr-1049, pr-1069, pr-1078, pr-1134, pr-1348, pr-1363, pr-1368, pr-1380, pr-1428, pr-1477, pr-1649, pr-524, pr-668, pr-959",
+  "reruns": "OD-10 and OD-11 rebuild (2026-12-13): 17 tasks rerun serially; OD-12 rebuild (git-seeded trees, 2026-12-13): only pr-1348 changed and was rerun (oracle 3 of 3 serial, no-op, probes); every other task keeps its earlier QA record (same task record bytes). The earlier records were graded in unseeded trees; their task records are byte-identical to the seeded rebuild.",
   "spec": "082-harness-task-qa-infra-controls",
   "supersededConstruction": {
     "date": "2026-12-13",
@@ -538,7 +538,7 @@
     },
     {
       "noOp": {
-        "notPassing": 8,
+        "notPassing": 9,
         "passed": false,
         "reason": "required-tests-not-passing",
         "runId": "noop-pr-1348"
@@ -548,21 +548,21 @@
       "oracleAllPassed": true,
       "oracleRuns": [
         {
-          "durationSeconds": 11.3,
+          "durationSeconds": 17.5,
           "notPassing": 0,
           "passed": true,
           "reason": "required-tests-passed",
           "runId": "oracle-1-pr-1348"
         },
         {
-          "durationSeconds": 10.8,
+          "durationSeconds": 17.5,
           "notPassing": 0,
           "passed": true,
           "reason": "required-tests-passed",
           "runId": "oracle-2-pr-1348"
         },
         {
-          "durationSeconds": 12.2,
+          "durationSeconds": 16.6,
           "notPassing": 0,
           "passed": true,
           "reason": "required-tests-passed",
@@ -1168,5 +1168,5 @@
       "taskId": "pr-959"
     }
   ],
-  "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+  "verifierSha256": "4565cae9446477603d23d88d934c88b00569167df79cb2a1616bfa63d03de9a4"
 }

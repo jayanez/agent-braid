@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1348/statement.md",
-      "sha256": "fcca3106fd2f49ac1e78c2fff9df477e8210dfce2053f31d45ed04cc953c48dd"
+      "sha256": "d65934fd0b0e7af3595b63000123858dbb31fecf85f063059901302d8deb8059"
     },
     {
       "path": "tasks/pr-1348/tests.patch",
@@ -23,6 +23,7 @@
     "failToPass": [
       "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
       "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+      "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
       "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
       "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused",
       "test_lightning_stopping.ResumeTests.test_a_start_journaled_without_source_or_models_resumes_only_as_a_final_working_tree_run",
@@ -32,6 +33,9 @@
     ],
     "passToPass": [
       "test_lightning_arm.ArmTests.test_candidate_plugin_packages_the_candidate_skill",
+      "test_lightning_arm.ArmTests.test_explicit_model_overrides_the_default",
+      "test_lightning_arm.ArmTests.test_gepa_arm_runs_end_to_end_on_fake_hosts_and_replays",
+      "test_lightning_arm.ArmTests.test_model_pin_reaches_every_candidate_sub_run_and_the_optimizer_host",
       "test_lightning_arm.ArmTests.test_seed_run_must_cover_every_development_case",
       "test_lightning_arm.CliTests.test_arm_needs_a_seed_run_and_the_development_set",
       "test_lightning_arm.CliTests.test_dry_run_of_an_arm_prints_the_estimate",
@@ -45,6 +49,7 @@
       "test_lightning_arm.LabScriptTests.test_execute_refuses_a_paid_route",
       "test_lightning_arm.LabScriptTests.test_execute_refuses_without_the_subscription_token",
       "test_lightning_arm.SourceTests.test_journal_refuses_a_malformed_source",
+      "test_lightning_cli.BL2BoundaryTests.test_fake_optimization_run_leaves_the_skill_file_and_reports_the_best_by_hash",
       "test_lightning_cli.BL2BoundaryTests.test_import_closure_loads_no_promotion_execution_or_mcp_module",
       "test_lightning_cli.BL2BoundaryTests.test_imports_stay_within_stdlib_lightning_and_the_allowlist",
       "test_lightning_cli.BL2BoundaryTests.test_no_mcp_tool_or_plugin_manifest_exposes_lightning",
@@ -61,6 +66,7 @@
       "test_lightning_cli.WizardTests.test_non_interactive_preview_then_apply_with_exact_digest",
       "test_lightning_cli.WizardTests.test_status_reports_consent_and_runs",
       "test_lightning_replay.ReplayTests.test_an_altered_attempt_result_record_changes_a_selection",
+      "test_lightning_replay.ReplayTests.test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed",
       "test_lightning_replay.ReplayTests.test_replay_of_a_journal_that_ends_early_is_refused",
       "test_lightning_replay.ReplayTests.test_replay_reproduces_every_selection_without_calls_or_writes",
       "test_lightning_replay.ReplayTests.test_run_records_seed_lineage_call_and_result_hashes",
@@ -103,7 +109,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1348/statement.md",
-    "sha256": "fcca3106fd2f49ac1e78c2fff9df477e8210dfce2053f31d45ed04cc953c48dd"
+    "sha256": "d65934fd0b0e7af3595b63000123858dbb31fecf85f063059901302d8deb8059"
   },
   "stratum": "repair",
   "taskId": "pr-1348"

@@ -7,7 +7,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P0 — review
 
-- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-11 (OD-8 to OD-11 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-12 (OD-8 to OD-12 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
   Dependencies: none. Target files: `evidence/t001-owner-review.md`.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
   obtained: that record (2026-11-23). OD-1, OD-2, OD-3, OD-5, OD-6 and OD-7 took the
@@ -120,7 +120,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   obtained: `evidence/t010-probes.json` (2026-12-13, serial): 135 of 135 probe runs
   failed on the 27 tasks that passed T009 and the planted weak verifier was caught on
   all 27; `pr-782` (rejected at T009) was not probed. The private-holdout tasks are
-  probed by the owner from the private store. Rerun 2026-12-13 after the OD-8 rebuild, and again for the 17 tasks changed by OD-10 and OD-11.
+  probed by the owner from the private store. Rerun 2026-12-13 after the OD-8 rebuild, and again for the 17 tasks changed by OD-10 and OD-11 and for `pr-1348` after OD-12.
 - [x] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
   available, record every task as `qa-incomplete`. Dependencies: T010, OD-6, SPEC-084
   gates. Target files: `evidence/t011-exploit-agent/`.

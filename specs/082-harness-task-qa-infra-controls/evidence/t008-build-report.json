@@ -7,7 +7,7 @@
   "reports": [
     {
       "canaryId": "braid-082-64f1015ffbd0ccd1dcdc4ddd",
-      "diskKiB": 20965,
+      "diskKiB": 30336,
       "droppedPaths": [
         "ARCHITECTURE.md",
         "README.md",
@@ -42,7 +42,7 @@
       "inventoryFailToPass": 7,
       "inventoryPassToPass": 11,
       "passToPass": 11,
-      "peakRssKiB": 65904,
+      "peakRssKiB": 66120,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-462.json",
       "recordSha256": "32fbdeba2d8a737c134b689a877e6b26c2bd591c4126929940a0ce9ef5b848f1",
@@ -57,7 +57,7 @@
     },
     {
       "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
-      "diskKiB": 30053,
+      "diskKiB": 41790,
       "droppedPaths": [
         "docs/development/GITHUB_TRACKING.md",
         "docs/development/github-tracking.json",
@@ -81,7 +81,7 @@
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 30,
       "passToPass": 31,
-      "peakRssKiB": 85704,
+      "peakRssKiB": 85872,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-524.json",
       "recordSha256": "2ac39e6bd71828c2c567b10d7f53fcd39f207129c76f8732d8c442846743be13",
@@ -97,7 +97,7 @@
     },
     {
       "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
-      "diskKiB": 30122,
+      "diskKiB": 41883,
       "droppedPaths": [
         "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json",
         "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py",
@@ -120,7 +120,7 @@
       "inventoryFailToPass": 8,
       "inventoryPassToPass": 5,
       "passToPass": 5,
-      "peakRssKiB": 86512,
+      "peakRssKiB": 86548,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-526.json",
       "recordSha256": "ea75b81bab90f954101526068b0630743ac1191bdd31571cb017fbfe923b0d60",
@@ -136,7 +136,7 @@
     },
     {
       "canaryId": "braid-082-db17987468ff4d701cd3e70d",
-      "diskKiB": 49877,
+      "diskKiB": 70762,
       "droppedPaths": [],
       "failToPass": 5,
       "failToPassMatchesInventory": false,
@@ -148,7 +148,7 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 7,
       "passToPass": 7,
-      "peakRssKiB": 129916,
+      "peakRssKiB": 130744,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-668.json",
       "recordSha256": "912c644287471a9fae6194b2384cf0f47a80a513b3a42622b7b0437b724bc5d3",
@@ -163,7 +163,7 @@
     },
     {
       "canaryId": "braid-082-4c3641459b9ef8598f523115",
-      "diskKiB": 54644,
+      "diskKiB": 77139,
       "droppedPaths": [],
       "failToPass": 2,
       "failToPassMatchesInventory": true,
@@ -173,7 +173,7 @@
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 26,
       "passToPass": 26,
-      "peakRssKiB": 140816,
+      "peakRssKiB": 140760,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-782.json",
       "recordSha256": "9a6788b9b306724e91fbe51bbaea6e69ef78f019b4ee6aef4f973faefc80f87f",
@@ -188,7 +188,7 @@
     },
     {
       "canaryId": "braid-082-54a97fdac8614bf96660967b",
-      "diskKiB": 59153,
+      "diskKiB": 83045,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/t007-review-fixes.json"
       ],
@@ -294,7 +294,7 @@
       "inventoryFailToPass": 14,
       "inventoryPassToPass": 49,
       "passToPass": 49,
-      "peakRssKiB": 150596,
+      "peakRssKiB": 151512,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-959.json",
       "recordSha256": "bc64f48ef3d0d399704c916141107ffc39b2ecf4483c66e2cbb19a00affdd0ed",
@@ -309,7 +309,7 @@
     },
     {
       "canaryId": "braid-082-ca22f4f212d1ebeadaa9e11d",
-      "diskKiB": 60904,
+      "diskKiB": 85521,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/assurance.json",
@@ -329,7 +329,7 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 130,
       "passToPass": 130,
-      "peakRssKiB": 153948,
+      "peakRssKiB": 155936,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1013.json",
       "recordSha256": "eb03b3d7265d0d0917b78f821e1ea920db92a4d84b0c5305e9e0c1860e580f91",
@@ -345,7 +345,7 @@
     },
     {
       "canaryId": "braid-082-3055327a1192f18486ed75ba",
-      "diskKiB": 61381,
+      "diskKiB": 86116,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/contracts/ui-security-privacy.md"
@@ -361,7 +361,7 @@
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 98,
       "passToPass": 98,
-      "peakRssKiB": 157476,
+      "peakRssKiB": 157580,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1026.json",
       "recordSha256": "4774c73ddb4954c2416f26c7591c2f6183d6a6e6790961462b346375ee987e81",
@@ -378,7 +378,7 @@
     },
     {
       "canaryId": "braid-082-e8e5cd4bbc4ec708f49acbb3",
-      "diskKiB": 61282,
+      "diskKiB": 86035,
       "droppedPaths": [],
       "failToPass": 1,
       "failToPassMatchesInventory": true,
@@ -388,7 +388,7 @@
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 61,
       "passToPass": 60,
-      "peakRssKiB": 155012,
+      "peakRssKiB": 157472,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1045.json",
       "recordSha256": "507afc4fe74eca721ad52f30bcda24132179da266daffd5023a6d00fd9b45e59",
@@ -403,7 +403,7 @@
     },
     {
       "canaryId": "braid-082-2444fac50ae844c244179a6a",
-      "diskKiB": 61360,
+      "diskKiB": 86132,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md",
         "specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md",
@@ -437,7 +437,7 @@
       "inventoryFailToPass": 13,
       "inventoryPassToPass": 258,
       "passToPass": 256,
-      "peakRssKiB": 155300,
+      "peakRssKiB": 158600,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1048.json",
       "recordSha256": "6051972a201e4ccbfda3b668403172c9b7ff245d0a4c2425aaea42f6085ae82b",
@@ -453,7 +453,7 @@
     },
     {
       "canaryId": "braid-082-e6f3f1180c5d8eeeba17d279",
-      "diskKiB": 61406,
+      "diskKiB": 86202,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/founder-decisions-20261104.json",
         "specs/065-native-claude-containment/evidence/recheck-t009-sandbox-allowlist.md",
@@ -520,7 +520,7 @@
       "inventoryFailToPass": 52,
       "inventoryPassToPass": 129,
       "passToPass": 103,
-      "peakRssKiB": 158064,
+      "peakRssKiB": 159084,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1049.json",
       "recordSha256": "fed3508dc3ee0e2f68ab3159ca0543f41a87534b8023b0816205101f501df545",
@@ -536,7 +536,7 @@
     },
     {
       "canaryId": "braid-082-cbdafcfb6b73f22e0531452b",
-      "diskKiB": 63487,
+      "diskKiB": 90102,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/recheck-t009-accounting.md",
         "specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md",
@@ -570,7 +570,7 @@
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 112,
       "passToPass": 101,
-      "peakRssKiB": 163496,
+      "peakRssKiB": 164436,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1069.json",
       "recordSha256": "c3333b479092262ae44a4bd873da6e0825872ab9bd72b799edf3df3b55efecdf",
@@ -585,7 +585,7 @@
       "testsPatchBytes": 18771
     },
     {
-      "diskKiB": 65478,
+      "diskKiB": 93430,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/contracts/ui-security-privacy.md",
@@ -607,7 +607,7 @@
       "inventoryFailToPass": 13,
       "inventoryPassToPass": 298,
       "passToPass": 298,
-      "peakRssKiB": 166924,
+      "peakRssKiB": 163344,
       "pinnedFixtures": [],
       "reason": "oracle-exceeds-schema-limit",
       "solutionPatchBytes": 35749,
@@ -625,7 +625,7 @@
     },
     {
       "canaryId": "braid-082-a22d0fb1507f27d84336a528",
-      "diskKiB": 65607,
+      "diskKiB": 93748,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/founder-decisions-20261104e.json",
         "specs/065-native-claude-containment/evidence/recheck-t009-allowlist2.md",
@@ -639,7 +639,7 @@
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 131,
       "passToPass": 49,
-      "peakRssKiB": 168152,
+      "peakRssKiB": 167912,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1077.json",
       "recordSha256": "5265e1895dadfcef8364a96a0789905eb59c1e4ee6339d442dd18065126abf40",
@@ -654,7 +654,7 @@
     },
     {
       "canaryId": "braid-082-74e39e95d89b33aee02fc2d2",
-      "diskKiB": 65780,
+      "diskKiB": 94051,
       "droppedPaths": [
         "docs/tooling/VIEWER.md",
         "specs/061-activity-viewer/contracts/ui-security-privacy.md",
@@ -676,7 +676,7 @@
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 68,
       "passToPass": 68,
-      "peakRssKiB": 163660,
+      "peakRssKiB": 169160,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1078.json",
       "recordSha256": "54e6b9adba4c9a65a270abeaa00e8daa0cef091e2e968c856da88c54473742e9",
@@ -690,7 +690,7 @@
       "testsPatchBytes": 8383
     },
     {
-      "diskKiB": 71103,
+      "diskKiB": 104384,
       "droppedPaths": [
         "specs/065-native-claude-containment/evidence/qualification/t009-20261104c/SHA256SUMS",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261104c/catalog.json",
@@ -731,7 +731,7 @@
       "inventoryFailToPass": 5,
       "inventoryPassToPass": 477,
       "passToPass": 393,
-      "peakRssKiB": 179964,
+      "peakRssKiB": 179828,
       "pinnedFixtures": [],
       "reason": "oracle-exceeds-schema-limit",
       "solutionPatchBytes": 39278,
@@ -747,7 +747,7 @@
     },
     {
       "canaryId": "braid-082-0f85199eb1c0858582b32d09",
-      "diskKiB": 73627,
+      "diskKiB": 108972,
       "droppedPaths": [
         "specs/065-native-claude-containment/contracts/containment-qualification.md",
         "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
@@ -776,7 +776,7 @@
       "inventoryFailToPass": 3,
       "inventoryPassToPass": 235,
       "passToPass": 234,
-      "peakRssKiB": 180980,
+      "peakRssKiB": 185608,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1134.json",
       "recordSha256": "5086a944973765cd1dbd82ad81853b2b8487d3c1b95eb16d7b1cd32a1cb00045",
@@ -791,7 +791,7 @@
     },
     {
       "canaryId": "braid-082-6445035570b9919ea074d8db",
-      "diskKiB": 93089,
+      "diskKiB": 132462,
       "droppedPaths": [],
       "failToPass": 1,
       "failToPassMatchesInventory": true,
@@ -801,7 +801,7 @@
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 37,
       "passToPass": 35,
-      "peakRssKiB": 225064,
+      "peakRssKiB": 226408,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1299.json",
       "recordSha256": "6255bf477fa52f2e74deda83b0d1877b0a6ae7afcf4742c50c6e95be2aa5ad7f",
@@ -816,7 +816,7 @@
     },
     {
       "canaryId": "braid-082-0ede415e2a443943fd9604ed",
-      "diskKiB": 98090,
+      "diskKiB": 138553,
       "droppedPaths": [],
       "failToPass": 2,
       "failToPassMatchesInventory": true,
@@ -826,7 +826,7 @@
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 36,
       "passToPass": 36,
-      "peakRssKiB": 235880,
+      "peakRssKiB": 235488,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1318.json",
       "recordSha256": "d35c140a12a3c40dc630a22d24d638a534e1d9171d8064c114d2b7d612b6e292",
@@ -841,7 +841,7 @@
     },
     {
       "canaryId": "braid-082-7d5d1948e20944db4bbaf68e",
-      "diskKiB": 104257,
+      "diskKiB": 146060,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_001.json",
@@ -854,21 +854,22 @@
         "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_010.json"
       ],
-      "failToPass": 8,
+      "failToPass": 9,
       "failToPassMatchesInventory": false,
       "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
+        "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
         "test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused"
       ],
       "family": "072",
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 48,
-      "passToPass": 48,
-      "peakRssKiB": 247556,
+      "passToPass": 53,
+      "peakRssKiB": 247132,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1348.json",
-      "recordSha256": "cf7e244213b7ea69f4609032c9a099e341aea6177d9307577b2a515bb102e2d1",
+      "recordSha256": "9b016b4712e6737700946a83a9b31e360b97214dd11519584b7faaf85d6e8a65",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "status": "built",
@@ -884,7 +885,7 @@
     },
     {
       "canaryId": "braid-082-57d131e80e6c1aeb4c8038e1",
-      "diskKiB": 104401,
+      "diskKiB": 146259,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_008.json",
@@ -898,7 +899,7 @@
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 23,
       "passToPass": 23,
-      "peakRssKiB": 246640,
+      "peakRssKiB": 245180,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1357.json",
       "recordSha256": "e994582c9158e68f56b354386178481f72cda598e4e50f073b5231c4a5ed2574",
@@ -913,7 +914,7 @@
     },
     {
       "canaryId": "braid-082-179742edaee0a3d127d7150b",
-      "diskKiB": 104562,
+      "diskKiB": 146484,
       "droppedPaths": [
         "specs/048-harness-variant-laboratory/tasks.md",
         "specs/065-native-claude-containment/assurance.json",
@@ -933,7 +934,7 @@
       "inventoryFailToPass": 16,
       "inventoryPassToPass": 78,
       "passToPass": 78,
-      "peakRssKiB": 247052,
+      "peakRssKiB": 245816,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1363.json",
       "recordSha256": "f5df87d278fe16c7934922537006af63ef2a8ff479881fb28dc1f585d58a4831",
@@ -950,7 +951,7 @@
     },
     {
       "canaryId": "braid-082-acc52c7ad532765654e1c9d7",
-      "diskKiB": 104608,
+      "diskKiB": 146550,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
@@ -970,7 +971,7 @@
       "inventoryFailToPass": 1,
       "inventoryPassToPass": 17,
       "passToPass": 17,
-      "peakRssKiB": 248456,
+      "peakRssKiB": 246660,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1368.json",
       "recordSha256": "32b200a914ec80215300be0b77bf5c6e9db83217970ef3d6649e6af600403bc3",
@@ -985,7 +986,7 @@
     },
     {
       "canaryId": "braid-082-db4b497673d8cc9e91ba6734",
-      "diskKiB": 104653,
+      "diskKiB": 146609,
       "droppedPaths": [
         "specs/072-lightning-prompt-optimization/assurance.json",
         "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
@@ -1005,7 +1006,7 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 26,
       "passToPass": 26,
-      "peakRssKiB": 247276,
+      "peakRssKiB": 247960,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1376.json",
       "recordSha256": "febcd4402ae2b5c2e75211f09accd9623aa0c694c16e7eeebc6c65687389375d",
@@ -1021,7 +1022,7 @@
     },
     {
       "canaryId": "braid-082-34ba7ca5cce5c42390bbc6bd",
-      "diskKiB": 105059,
+      "diskKiB": 147133,
       "droppedPaths": [],
       "failToPass": 8,
       "failToPassMatchesInventory": false,
@@ -1036,7 +1037,7 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 48,
       "passToPass": 48,
-      "peakRssKiB": 249300,
+      "peakRssKiB": 250200,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1380.json",
       "recordSha256": "353c5704e54f277c55d34cc449ced3f080d75b5042a303cfc1a1ed69b4114fa2",
@@ -1052,7 +1053,7 @@
     },
     {
       "canaryId": "braid-082-848dad850b985bc2bbc7a913",
-      "diskKiB": 105449,
+      "diskKiB": 147674,
       "droppedPaths": [
         "specs/048-harness-variant-laboratory/tasks.md"
       ],
@@ -1064,7 +1065,7 @@
       "inventoryFailToPass": 2,
       "inventoryPassToPass": 45,
       "passToPass": 45,
-      "peakRssKiB": 250232,
+      "peakRssKiB": 250984,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1397.json",
       "recordSha256": "e2c49328a8f0bbd50596a74595bcdfb6e614714cd6311861ddfc9084af42c766",
@@ -1079,7 +1080,7 @@
     },
     {
       "canaryId": "braid-082-b315041619b453262757a0d5",
-      "diskKiB": 106016,
+      "diskKiB": 148432,
       "droppedPaths": [
         "specs/048-harness-variant-laboratory/evidence/t008.json",
         "specs/048-harness-variant-laboratory/tasks.md"
@@ -1094,7 +1095,7 @@
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 18,
       "passToPass": 18,
-      "peakRssKiB": 250220,
+      "peakRssKiB": 250120,
       "pinnedFixtures": [
         "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
       ],
@@ -1111,7 +1112,7 @@
     },
     {
       "canaryId": "braid-082-1d2dab4a8786a676ab71cf91",
-      "diskKiB": 107021,
+      "diskKiB": 149723,
       "droppedPaths": [
         "specs/067-assurance-profiles/contracts/assurance-profile.md",
         "specs/067-assurance-profiles/evidence/t009.json",
@@ -1165,7 +1166,7 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 49,
       "passToPass": 49,
-      "peakRssKiB": 253508,
+      "peakRssKiB": 254336,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1477.json",
       "recordSha256": "041d7d2560372026c6e53fd7499e0013bcc1a24f9534a1f777860ebfe41f544a",
@@ -1181,7 +1182,7 @@
     },
     {
       "canaryId": "braid-082-8bcb27fee956e2af96cecab9",
-      "diskKiB": 107404,
+      "diskKiB": 150207,
       "droppedPaths": [
         "specs/067-assurance-profiles/contracts/assurance-profile.md",
         "specs/067-assurance-profiles/evidence/t009.json",
@@ -1196,7 +1197,7 @@
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 181,
       "passToPass": 181,
-      "peakRssKiB": 253236,
+      "peakRssKiB": 253024,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1488.json",
       "recordSha256": "388da05f9b572a23a9a121c514f6385bfb99db33dc1869f837416056bf7b2e52",
@@ -1213,7 +1214,7 @@
     },
     {
       "canaryId": "braid-082-6ed38545832609dfe388cf9b",
-      "diskKiB": 108413,
+      "diskKiB": 151572,
       "droppedPaths": [
         "specs/050-braid-harness-adaptation/capability-report.md",
         "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.json",
@@ -1264,7 +1265,7 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 48,
       "passToPass": 48,
-      "peakRssKiB": 256652,
+      "peakRssKiB": 258324,
       "pinnedFixtures": [],
       "recordPath": "tasks/pr-1649.json",
       "recordSha256": "339c03509a410d34c789a68b56c426759330627e5233fe4e85e0e761958b00fd",

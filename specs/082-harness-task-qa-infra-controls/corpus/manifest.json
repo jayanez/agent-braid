@@ -912,7 +912,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1348.json",
-      "recordSha256": "834543042abe4e45d7c6c0788206f3b9a441f8d7c3bbf14af879bd1866c06b90",
+      "recordSha256": "ee71a161bb5731688065b00f9a7d6e028d7b6dca7ffaa7a80a1535ecc992b09c",
       "stratum": "repair",
       "taskId": "pr-1348"
     },
