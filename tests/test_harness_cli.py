@@ -17,6 +17,7 @@ from agent_braid import harness_journal as journal
 from agent_braid import harness_promotion as promotion
 from agent_braid import harness_pointers as pointers
 from agent_braid import harness_records as records
+from agent_braid import harness_regression
 from agent_braid import tooling_telemetry as telemetry
 from agent_braid.cli import main
 from agent_braid.system_one import canonical, digest
@@ -25,6 +26,7 @@ from tests.test_harness_lab import manifest_for
 from tests.test_harness_manifest import make_manifest
 from tests.test_harness_promotion import IDENTITY, SCOPE, decide, evaluated
 from tests.test_harness_records import decision_wire
+from tests import test_harness_regression as regression
 from tests import test_harness_pointers as tp
 from tests import test_harness_surface
 
@@ -640,6 +642,119 @@ class EvaluationSummaryTests(Workspace):
         missing = {k: v for k, v in data.items() if k != "costReportSha256"}
         self.refused("evaluation-summary", self.put("missing.json", canonical(missing)),
                      reason="invalid-evaluation")
+
+
+def regression_report(name="f01-tie-floor") -> dict:
+    """A real report produced by the SPEC-083 module over one hand-computed fixture."""
+    return regression.run(harness_regression, name)[0]
+
+
+class RegressionReportSummaryTests(Workspace):
+    """SPEC-083 T007 (REQ-002 / SC-002, REQ-012 / SC-012): a read-only view of a regression report."""
+
+    def view(self, report, *extra):
+        return run("evaluation-summary", self.put("report.json", canonical(report)), *extra)
+
+    def test_noninferior_report_shows_class_verdict_and_bounded_claim(self):
+        report = regression_report()
+        path = self.put("report.json", canonical(report))
+        before = self.tree()
+        code, out = run("evaluation-summary", path)
+        self.assertEqual((code, out["status"]), (0, "ok"), out)
+        self.assertEqual((out["class"], out["verdict"], out["promotionEligible"]), ("regression", "noninferior", True))
+        self.assertEqual(out["claimText"], report["claimText"])
+        self.assertTrue(out["claimText"].startswith("No worse than the baseline by more than δ = 0.10 on corpus "))
+        self.assertEqual(out["summarySha256"], report["summarySha256"])
+        self.assertEqual(out["registrationSha256"], report["registrationSha256"])
+        self.assertEqual(out["authenticity"], "unverified")
+        self.assertIs(out["executionAuthorization"], False)
+        self.assertTrue(any("superiority" in limit for limit in out["limits"]))
+        self.assertEqual(self.tree(), before)
+
+    def test_other_verdicts_carry_no_claim_text_and_are_not_eligible(self):
+        for name, result in (("f03-inferior", "inferior"), ("f04-inconclusive", "inconclusive"),
+                             ("f05-invalid-one-arm-task", "invalid"), ("f06-blocked", "blocked"),
+                             ("f14-19-informative", "descriptive-only")):
+            with self.subTest(name):
+                code, out = self.view(regression_report(name))
+                self.assertEqual((code, out["verdict"], out["promotionEligible"], out["claimText"]),
+                                 (0, result, False, None), out)
+
+    def test_capability_report_has_no_verdict(self):
+        keys = ["task-1"]
+        builder = regression.Builder()
+        trials = builder.trials(keys[0], {"pass": 3, "fail": 2}, "job-c")
+        report = harness_regression.capability_report([{"taskRef": {"taskId": keys[0]}}], trials, [1, 2])
+        code, out = self.view(report)
+        self.assertEqual((code, out["class"], out["verdict"], out["promotionEligible"], out["claimText"]),
+                         (0, "capability", None, False, None), out)
+        self.assertEqual(out["tasks"], 1)
+        self.refused("evaluation-summary", self.put("cap.json", canonical({**report, "result": "noninferior"})),
+                     reason="invalid-evaluation")
+
+    def test_trusted_hash_is_compared(self):
+        raw = canonical(regression_report())
+        path = self.put("report.json", raw)
+        code, out = run("evaluation-summary", path, "--sha256", sha256(raw).hexdigest())
+        self.assertEqual((code, out["authenticity"]), (0, "hash-matched"))
+        self.refused("evaluation-summary", path, "--sha256", "0" * 64, reason="record-drift")
+        self.refused("evaluation-summary", path, "--sha256", "abc", reason="invalid-hash")
+
+    def test_tampered_report_after_hashing_refuses_as_drift(self):
+        raw = canonical(regression_report())
+        trusted = sha256(raw).hexdigest()
+        tampered = self.put("tampered.json", canonical({**regression_report(), "result": "inferior",
+                                                        "promotionEligible": False, "claimText": None}))
+        self.refused("evaluation-summary", tampered, "--sha256", trusted, reason="record-drift")
+
+    def test_non_canonical_and_invalid_json_refuse(self):
+        raw = canonical(regression_report())
+        self.refused("evaluation-summary", self.put("a.json", raw + b"\n"), reason="non-canonical")
+        self.refused("evaluation-summary", self.put("b.json", json.dumps(regression_report(), indent=1).encode()),
+                     reason="non-canonical")
+        self.refused("evaluation-summary", self.put("c.json", b"{"), reason="invalid-json")
+
+    def test_claim_text_is_bounded(self):
+        report = regression_report()
+        for name, change in (
+                ("superiority", {"claimText": "The candidate is better than the baseline."}),
+                ("appended", {"claimText": report["claimText"] + " It is also superior."}),
+                ("wrong-delta", {"claimText": report["claimText"].replace("0.10", "0.20")}),
+                ("short-hash", {"claimText": report["claimText"].replace(report["claimText"][-65:-1], "abc")}),
+                ("missing", {"claimText": None}),
+                ("not-text", {"claimText": ["x"]})):
+            with self.subTest(name):
+                self.refused("evaluation-summary", self.put(f"{name}.json", canonical({**report, **change})),
+                             reason="invalid-evaluation")
+        inferior = regression_report("f03-inferior")
+        self.refused("evaluation-summary",
+                     self.put("claim-on-inferior.json", canonical({**inferior, "claimText": report["claimText"]})),
+                     reason="invalid-evaluation")
+
+    def test_malformed_regression_reports_refuse(self):
+        report = regression_report()
+        for name, change in (("authority", {"executionAuthorization": True}),
+                             ("class", {"class": "utility"}),
+                             ("result", {"result": "superior"}),
+                             ("eligible", {"promotionEligible": False}),
+                             ("causes", {"causes": "none"}),
+                             ("registration", {"registrationSha256": "x"}),
+                             ("summary-hash", {"summarySha256": "0" * 64})):
+            with self.subTest(name):
+                self.refused("evaluation-summary", self.put(f"{name}.json", canonical({**report, **change})),
+                             reason="invalid-evaluation")
+
+    def test_unknown_format_still_refuses(self):
+        self.refused("evaluation-summary", self.put("u.json", canonical({**regression_report(), "format": "other/v0"})),
+                     reason="invalid-evaluation")
+
+    def test_mutation_control_claim_guard(self):
+        """With the claim-text bound removed the superiority text is accepted, so the bound is what refuses it."""
+        forged = self.put("forged.json", canonical({**regression_report(), "claimText": "The candidate is superior."}))
+        self.refused("evaluation-summary", forged, reason="invalid-evaluation")
+        with patch.object(cli, "_REGRESSION_CLAIM", re.compile(r"(?s).*")):
+            code, out = run("evaluation-summary", forged)
+        self.assertEqual((code, out["claimText"]), (0, "The candidate is superior."))
 
 
 class EvidenceInventoryTests(Workspace):

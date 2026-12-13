@@ -30,6 +30,8 @@ from .harness_journal import JournalError, inspect_attempt
 from .harness_manifest import BINDING_NAMES, ManifestError, verify_manifest
 from .harness_pointers import LABELS, PointerError, PointerJournal, corpus_sha256
 from .harness_promotion import AUTOMATIC_PROMOTION, PromotionError, ProfileRegistry
+from .harness_regression import REPORT as REGRESSION_REPORT, VERDICTS as REGRESSION_VERDICTS
+from .harness_regression import digest as regression_digest
 from .harness_records import MAX_RECORD_BYTES, Record, RecordError, attempt_status_record, compare, decode
 from .harness_surface import SurfaceError, import_candidate
 from .system_one import InvalidDecision, canonical, parse_json, thaw
@@ -54,6 +56,18 @@ _EVIDENCE_LIMITS = [
     "inventory only: file hashes bind bytes; contents, claims and checkbox state are not verified",
     "task evidence matches only evidence/<task>.json",
 ]
+_REGRESSION_LIMITS = [
+    "summarizes a self-asserted SPEC-083 report: canonical bytes, format, class, verdict and the "
+    "bounded claim text are checked; bounds, tables and the regression summary are not re-derived "
+    "from a registration or trial records",
+    "a matched --sha256 binds bytes; it does not prove authenticity or independent review",
+    "the claim text is bounded to the fixed form; no superiority or utility claim follows (SPEC-049 D3)",
+    "no promotion, activation or grant follows from any verdict; a move to candidate is a SPEC-085 "
+    "human decision",
+]
+_REGRESSION_CLAIM = re.compile(
+    r"No worse than the baseline by more than δ = 0\.10 on corpus [0-9a-f]{64}, "
+    r"split [0-9a-f]{64} and profile [0-9a-f]{64}\.\Z")
 _ARM_KEYS = ("registered", "started", "outcomes", "correctPerRegistered", "correctPerStarted",
              "missingSensitivity")
 _COMPARISON_KEYS = ("pairs", "lineages", "worseUpperBound", "noninferiority")
@@ -88,7 +102,7 @@ _COMMAND_HELP = {
     "capabilities": "list these commands, their effects and the activation status (read-only)",
     "registry-status": "report a T013 profile registry's active, pending and audit state; with "
                        "--pointers also the SPEC-085 pointer view and divergence (read-only)",
-    "evaluation-summary": "summarize a T003 evaluation report per stratum (read-only)",
+    "evaluation-summary": "summarize a T003 evaluation report or a SPEC-083 regression report (read-only)",
     "evidence": "inventory a spec directory's evidence files against its tasks (read-only)",
 }
 
@@ -361,6 +375,44 @@ def _stratum(value) -> dict:
     return data
 
 
+def _regression_summary(value, digest: str, trusted: str | None) -> dict:
+    """The SPEC-083 report view: class, verdict and bounded claim text; nothing is re-derived."""
+    if value.get("executionAuthorization") is not False:
+        raise CliRefusal("invalid-evaluation")
+    kind = value.get("class")
+    out = {"sha256": digest, "authenticity": "unverified" if trusted is None else "hash-matched",
+           "format": REGRESSION_REPORT, "class": kind, "limits": list(_REGRESSION_LIMITS),
+           "ordinaryUseActivation": _ACTIVATION}
+    if kind == "capability":
+        if (set(value) & {"result", "promotionEligible", "regressionSummary"} or value.get("claimText") is not None
+                or type(value.get("counts")) is not dict or type(value.get("passK")) is not dict):
+            raise CliRefusal("invalid-evaluation")
+        return out | {"verdict": None, "promotionEligible": False, "claimText": None,
+                      "tasks": len(value["counts"])}
+    result, claim = value.get("result"), value.get("claimText")
+    if (kind != "regression" or result not in REGRESSION_VERDICTS + ("descriptive-only",)
+            or value.get("promotionEligible") is not (result == "noninferior")
+            or type(value.get("causes")) is not list
+            or not all(type(cause) is str and len(cause) <= 64 for cause in value["causes"])
+            or type(value.get("registrationSha256")) is not str
+            or _HASH.fullmatch(value["registrationSha256"]) is None):
+        raise CliRefusal("invalid-evaluation")
+    if result == "noninferior":
+        if type(claim) is not str or _REGRESSION_CLAIM.match(claim) is None:
+            raise CliRefusal("invalid-evaluation")
+    elif claim is not None:
+        raise CliRefusal("invalid-evaluation")
+    out |= {"registrationSha256": value["registrationSha256"], "verdict": result,
+            "promotionEligible": value["promotionEligible"], "causes": value["causes"],
+            "claimText": claim, "summarySha256": None}
+    if "regressionSummary" in value:
+        if (type(value.get("summarySha256")) is not str
+                or value["summarySha256"] != regression_digest(value["regressionSummary"])):
+            raise CliRefusal("invalid-evaluation")
+        out["summarySha256"] = value["summarySha256"]
+    return out
+
+
 def _evaluation_summary(args) -> dict:
     trusted = None if args.sha256 is None else _hash(args.sha256)
     raw = _read(args.report)
@@ -373,6 +425,8 @@ def _evaluation_summary(args) -> dict:
         raise CliRefusal("invalid-json") from None
     if canonical(value) != raw:
         raise CliRefusal("non-canonical")
+    if type(value) is dict and value.get("format") == REGRESSION_REPORT:
+        return _regression_summary(value, digest, trusted)
     data = _pick(value, ("format", "registrationSha256", "cohort", "strata", "rows",
                          "costReportSha256", "pendingEndpoints", "executionAuthorization"))
     if (data["format"] != REPORT_FORMAT or data["executionAuthorization"] is not False

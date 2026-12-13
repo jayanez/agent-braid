@@ -62,12 +62,14 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   `tests/test_harness_regression.py`. Verification: procedure_003 to procedure_012,
   then `quick`.
   Planned evidence: `evidence/t006.json`; obtained: `evidence/t006.json` (2026-12-01, #1883).
-- [ ] T007 (REQ-002 / SC-002 REQ-012 / SC-012): Read-only CLI view: `evaluation-summary`
+- [x] T007 (REQ-002 / SC-002 REQ-012 / SC-012): Read-only CLI view: `evaluation-summary`
   recognizes the regression report and shows class, verdict and bounded claim text;
   update `docs/tooling/HARNESSING.md`. Coordinate the command list with SPEC-080.
   Dependencies: T006. Target files: `agent_braid/harness_cli.py`,
   `docs/tooling/HARNESSING.md`. Verification: procedure_002 and procedure_012.
-  Planned evidence: `evidence/t007.json`; obtained: none.
+  Planned evidence: `evidence/t007.json`; obtained: `evidence/t007.json` (2026-12-13):
+  `evaluation-summary` reads the regression report and shows class, verdict and the
+  bounded claim text; `tests.test_harness_cli` 49 tests, one mutation control.
 - [ ] T008 (REQ-002 / SC-002): Add one dated cross-reference line to the SPEC-049
   protocol pointing to this spec, only after a founder decision; no frozen value
   changes. Dependencies: T001, founder decision record. Target files:
@@ -87,6 +89,7 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   `specs/083-capability-regression-evals/evidence/registration/`. Verification:
   procedure_003 and procedure_010. Planned evidence:
   `evidence/t009-registration.json` with its SHA-256; obtained: none.
+  Owner decision 2026-12-13 (`evidence/owner-decisions-20261213.md`, "Sellar descriptivo cuando 082 congele el corpus"): T009 will be sealed descriptive-only once SPEC-082 T016 freezes the corpus; it is not sealed before that freeze.
 - [ ] T010 (REQ-006 / SC-006 REQ-008 / SC-008 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012): Compute and record the first regression verdict once all
   registered trials have ended or a stop fired. Trials come from SPEC-084 or the
   existing laboratory under their own admission. Any verdict, `inconclusive`

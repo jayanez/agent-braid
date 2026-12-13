@@ -116,7 +116,8 @@ With `--telemetry local` the only write is the user-local telemetry store.
 
 ### `evaluation-summary REPORT [--sha256 HASH]`
 
-Reads a T003 evaluation report, at most 1 MiB. A given `--sha256` is checked
+Reads a T003 evaluation report or a SPEC-083 regression report (below), at most
+1 MiB. A given `--sha256` is checked
 against the raw bytes first. The report must then be canonical JSON with format
 `braid-harness-evaluation-report/v0.1`, `executionAuthorization: false`, a known
 cohort, full-hash registration and cost-report identities, and the summarized
@@ -138,6 +139,27 @@ Other refusals: `invalid-json`, `non-canonical`, `invalid-evaluation`,
 The report is self-asserted. Strata, rows and verdicts are not re-derived from a
 registration, T011 verdict records or T012 costs; the CLI has no codec for
 those inputs. No promotion follows from any verdict.
+
+The same command also reads a SPEC-083 report, format
+`braid-harness-regression-report/v0.1`, under the same size, canonical-JSON and
+`--sha256` rules and the same refusal codes. It shows:
+
+- `class`: `regression` or `capability`;
+- `verdict`: one of `noninferior`, `inferior`, `inconclusive`, `invalid`, `blocked`
+  or `descriptive-only` for a regression report, `null` for a capability report
+  (which is descriptive and never a gate);
+- `promotionEligible` (true only for `noninferior`), `causes`,
+  `registrationSha256` and `summarySha256`;
+- `claimText`: only for `noninferior`, and only in the fixed form "No worse than the
+  baseline by more than δ = 0.10 on corpus `<hash>`, split `<hash>` and profile
+  `<hash>`." Any other text, a claim text on another verdict or a missing one refuses
+  `invalid-evaluation`, so no superiority or utility claim passes through the view
+  (SPEC-049 D3 governs those).
+
+Bounds, tables and the regression summary are not re-derived, and the three hashes
+in the claim text are not checked against a registration. A report whose `format` is
+neither known value still refuses `invalid-evaluation`. The view promotes nothing; a
+move to `candidate` stays a SPEC-085 human decision with its acknowledgement.
 
 ### `evidence SPEC_DIR`
 
