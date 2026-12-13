@@ -115,7 +115,11 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   owner-confirmed readmission under the observed oracle) and `pr-782` stays `rejected`
   as flaky ("Reject, per the rule (Recommended)"). `pr-1428` is kept ("Keep, review
   decides (Recommended)"): its oracle has 1 fail-to-pass test, and the T012 blind
-  review decides whether that is adequate.
+  review decides whether that is adequate. OD-13 ablation (descriptive, never a
+  status change): `evidence/t009-ablation.json` removes each of the 239 hunks of the
+  27 `qa-incomplete` reference solutions alone: 162 graded, 56 ungraded, 20
+  graded-by-import, 1 run-error (a timeout, `pr-1013`), 0 inapplicable; the per-task
+  ungraded fraction has median 0.22 and maximum 0.50 (`pr-1368`, `pr-1649`).
 - [x] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.
