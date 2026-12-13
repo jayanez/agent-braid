@@ -1,0 +1,35 @@
+{
+  "task": "SPEC-067/T012",
+  "date": "2026-12-13",
+  "finding": "C67-005 (evidence/review/codex-t011-20261116.json)",
+  "candidateBinding": "Input hashes of the files below; branch claude/har-067-codex-findings before this evidence commit",
+  "executedChecks": [
+    {"command": "python3 -m unittest tests.test_harness_assurance_render", "exitCode": 0, "testsRun": 22, "scope": "was 20; two tests added"},
+    {"command": "python3 -m unittest tests.test_harness_assurance tests.test_harness_assurance_render", "exitCode": 0, "testsRun": 114, "scope": "both T012 and T013 test files; was 111"},
+    {"command": "python3 scripts/validate_spec_kit.py", "exitCode": 0, "scope": "structural gates only"},
+    {"command": "mutation control: the identifier-charset check in _single_line replaced by `if False:`, then reverted", "exitCode": 1, "testsRun": 22, "scope": "61 subtest failures, all in the new sensitive-text test; reverted, 22 tests OK"}
+  ],
+  "behaviour": {
+    "rule": "ownership, isolation, model and effort are single-space-separated words, each ASCII [A-Za-z0-9][A-Za-z0-9.+/-]{0,23}; text is stripped first, at most 200 characters, printable",
+    "refusal": "invalid-artifact (the module's existing fixed reason for free text, unchanged)",
+    "excluded": "@ (mention), : (transcript turn, URL, key: value), _ , = , quotes, commas, every Markdown character, any word of 25 or more characters (possible token)"
+  },
+  "negativeControls": [
+    "in each of the four fields: '@someone owns this', 'owner@example.org', a lone '@' and 'team @ here' (mentions)",
+    "in each field: 'sk-ant-api03-ABCDEF0123456789', 'ghp_abcdefghijklmnop', a 25-character word and a 26-character key-like word (secret-like tokens)",
+    "in each field: 'user: paste of transcript line', 'assistant> ran the tests', a quoted turn, 'key=value', a URL, a comma-joined pair and an apostrophe (transcript or URL fragments)",
+    "the earlier Markdown, newline, control, blank, over-200 and non-string cases still refused"
+  ],
+  "positiveControls": [
+    "'SPEC-067 modules and tests', 'own worktree agent/har-067.t012', 'Sonnet 5.5' and 'xhigh+' render verbatim",
+    "surrounding spaces stripped as before and a 24-character word accepted (boundary)",
+    "the golden brief and every earlier brief test are unchanged"
+  ],
+  "inputs": {
+    "agent_braid/harness_assurance_render.py": "c6db11dacd0fba044bb2c2397fdf1d7b67cb5a79af4d71b9c7d8028ec0a3f89c",
+    "tests/test_harness_assurance_render.py": "43c25ac1f335a06031d918dcae294ec142e1ced47834344fa07fcd8ca4f2a73a"
+  },
+  "deferred": "Narrowing the observation_contract wording in specs/067-assurance-profiles/assurance.json is deferred to the next re-freeze; assurance.json is not edited here (it is frozen and bound to the owner review at 2b48a5d6).",
+  "executionAuthorization": false,
+  "limits": "A character set and a word length cannot recognise a secret or a transcript in general: a short token or plain-word transcript fragment made only of allowed characters still passes. The change reduces what the four caller-supplied fields can carry and does not prove that none is exported. The text grants nothing. Structural checks are not scientific proof."
+}
