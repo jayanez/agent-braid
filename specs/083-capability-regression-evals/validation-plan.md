@@ -10,9 +10,11 @@ Commands that exist today, run from the repository root:
 - `python3 -m unittest tests.test_harness_regression tests.test_harness_trials`:
   procedure_003 to procedure_012 over the T004 fixtures, with one mutation control per
   guard (T006 evidence).
-- procedure_001 is a review record. For procedure_002 and procedure_012 as read by
-  T007 (CLI view) and T008, no test command exists yet; T007 names its own, before it
-  is marked done, and records it in its evidence.
+- `python3 -m unittest tests.test_harness_cli tests.test_harness_regression`:
+  procedure_002 and procedure_012 as read by the `evaluation-summary` view (T007,
+  `RegressionReportSummaryTests`), together with the module cases above.
+- procedure_001 is a review record; procedure_002 for T008 has no command (the task
+  is not done by owner decision, see `evidence/t008-not-done-20261201.md`).
 
 | Procedure | Scenario | Method | Pass | Negative control / failure |
 |---|---|---|---|---|
