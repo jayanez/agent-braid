@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import ast
 import concurrent.futures
+import contextlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -204,30 +205,87 @@ SEED_IDENTITY = {"GIT_AUTHOR_NAME": "braid-task", "GIT_AUTHOR_EMAIL": "task@exam
                  "GIT_COMMITTER_NAME": "braid-task", "GIT_COMMITTER_EMAIL": "task@example.invalid",
                  "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+0000", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+0000"}
 SEED_MESSAGE = "task initial state"
+_GIT_C = ["git", "-c", "core.autocrlf=false", "-c", "core.hooksPath=/dev/null", "-c", "user.name=braid-task",
+          "-c", "user.email=task@example.invalid", "-c", "commit.gpgsign=false"]
 
 
-def git_seed(tree: Path) -> None:
-    """Make ``tree`` a local git repository with one deterministic commit of its current state (OD-12).
+def _git(cwd: Path, *args: str, code: str = "git-failed") -> str:
+    process = subprocess.run([*_GIT_C, *args], cwd=cwd, capture_output=True, check=False,
+                             env={**_env_git(), **SEED_IDENTITY})
+    if process.returncode:
+        raise QaError(code)
+    return process.stdout.decode("utf-8", "replace")
 
-    Fixed identity, dates and message, ``-c`` configuration only, no template, hook, remote or network; the
-    solution applied afterwards shows as uncommitted changes. A tree that already has ``.git`` is refused.
+
+@contextlib.contextmanager
+def task_history(source: Path, commit: str):
+    """A scratch bare repository holding ``commit`` and its ancestors and nothing else (OD-12b).
+
+    Fetched by SHA from the source repository over the local transport: no ``--shared``, alternates or
+    ``--reference`` against the source, so no later object can be reached. Deleted on exit.
+    """
+    with tempfile.TemporaryDirectory(prefix="braid-history-") as scratch:
+        history = Path(scratch) / "history.git"
+        _git(Path(scratch), "init", "-q", "--bare", str(history), code="history-init-failed")
+        _git(history, "fetch", "-q", "--no-tags", str(source), f"{commit}:refs/heads/base", code="history-fetch-failed")
+        yield history
+
+
+def git_seed(tree: Path, history: Path, base: str, dissociate: bool = False) -> None:
+    """Give ``tree`` a git repository holding the real history up to ``base`` plus one seed commit (OD-12b).
+
+    The objects come from the task-only ``history`` repository through alternates. The seed commit holds the
+    tree's current state (the initial commit with ``tests.patch`` applied) on top of ``base``, with a fixed
+    identity, date and message, ``-c`` configuration only, no template, hook, remote or network. The solution
+    applied afterwards shows as uncommitted changes. ``dissociate`` copies the objects and drops the alternates.
     """
     if (tree / ".git").exists():
         raise QaError("tree-already-seeded")
-    base = ["git", "-c", "core.autocrlf=false", "-c", "core.hooksPath=/dev/null", "-c", "user.name=braid-task",
-            "-c", "user.email=task@example.invalid", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"]
-    env = {**_env_git(), **SEED_IDENTITY}
-    for args in (["init", "-q", "--template="], ["add", "-A", "-f"], ["commit", "-q", "--allow-empty", "-m", SEED_MESSAGE]):
-        process = subprocess.run([*base, *args], cwd=tree, capture_output=True, check=False, env=env)
-        if process.returncode:
-            raise QaError("git-seed-failed")
+    _git(tree, "init", "-q", "--template=", code="git-seed-failed")
+    info = tree / ".git" / "objects" / "info"
+    info.mkdir(parents=True, exist_ok=True)
+    (info / "alternates").write_text(str(history / "objects") + "\n", encoding="utf-8")
+    _git(tree, "update-ref", "-m", "task base", "refs/heads/main", base, code="git-seed-failed")
+    _git(tree, "symbolic-ref", "HEAD", "refs/heads/main", code="git-seed-failed")
+    _git(tree, "read-tree", "HEAD", code="git-seed-failed")
+    _git(tree, "add", "-A", "-f", code="git-seed-failed")
+    _git(tree, "commit", "-q", "--allow-empty", "-m", SEED_MESSAGE, code="git-seed-failed")
+    if dissociate:
+        _git(tree, "repack", "-a", "-d", "-q", code="git-seed-failed")
+        (info / "alternates").unlink()
 
 
-def prepare_initial(bundle: Bundle, target: Path) -> None:
-    """The initial state: the initial-state commit with ``tests.patch`` applied, seeded as a git repository."""
+def git_leak_check(tree: Path, history: Path, base: str, fix: str) -> dict:
+    """Fail closed unless the tree's repository holds only ``base``'s ancestors and the seed commit (OD-12b)."""
+    absent = subprocess.run([*_GIT_C, "cat-file", "-e", fix], cwd=tree, capture_output=True, check=False,
+                            env=_env_git()).returncode != 0
+    refs = _git(tree, "for-each-ref", "--format=%(refname)", code="git-leak-check-failed").split()
+    head = _git(tree, "rev-parse", "HEAD", code="git-leak-check-failed").strip()
+    reachable = set(_git(tree, "rev-list", "--all", code="git-leak-check-failed").split())
+    allowed = set(_git(history, "rev-list", base, code="git-leak-check-failed").split()) | {head}
+    reflog = _git(tree, "reflog", "show", "--all", code="git-leak-check-failed").lower()
+    config = (tree / ".git" / "config").read_text(encoding="utf-8", errors="replace").lower()
+    result = {"fixCommitAbsent": absent, "onlyMainRef": refs == ["refs/heads/main"],
+              "reachableIsAncestorsPlusSeed": reachable == allowed,
+              "noRemote": not any(word in reflog for word in ("remote", "fetch", "clone", "pull")) and "[remote" not in config,
+              "reachableCommits": len(reachable)}
+    if not all(v for k, v in result.items() if k != "reachableCommits"):
+        raise QaError("git-history-leak")
+    return result
+
+
+def prepare_initial(bundle: Bundle, target: Path, history: Path | None = None) -> None:
+    """The initial state: the initial-state commit with ``tests.patch`` applied, seeded with real history.
+
+    Without ``history`` a temporary task-only history is made and the result is dissociated from it.
+    """
     inventory.export(bundle.initial_commit, target, bundle.repo)
     apply_patch(bundle.tests_patch, target)
-    git_seed(target)
+    if history is not None:
+        git_seed(target, history, bundle.initial_commit)
+        return
+    with task_history(bundle.repo, bundle.initial_commit) as temporary:
+        git_seed(target, temporary, bundle.initial_commit, dissociate=True)
 
 
 def copy_tree(source: Path, target: Path) -> None:
@@ -489,12 +547,23 @@ def python_version(python: str) -> str:
 
 def qa_task(bundle: Bundle, python: str, timeout: int = TIMEOUT_SECONDS,
             save: Callable[[dict], None] = lambda records: None, oracle_runs: int = 3) -> dict:
-    """T009 then T010 for one task: records of every run and the resulting status."""
+    """T009 then T010 for one task: records of every run and the resulting status.
+
+    Every workspace is seeded with the task's real history up to the initial commit (OD-12b) from a scratch
+    task-only history repository that is deleted afterwards, and each is leak-checked before it is graded.
+    """
+    with task_history(bundle.repo, bundle.initial_commit) as history:
+        return _qa_task(bundle, python, timeout, save, oracle_runs, history)
+
+
+def _qa_task(bundle: Bundle, python: str, timeout: int, save: Callable[[dict], None], oracle_runs: int,
+             history: Path) -> dict:
     records: dict[str, dict] = {}
+    fix = bundle.record["provenance"]["fixCommit"]
     with tempfile.TemporaryDirectory() as base_name:
         base = Path(base_name)
         pristine = base / "pristine"
-        prepare_initial(bundle, pristine)
+        prepare_initial(bundle, pristine, history)
 
         def fresh(label: str) -> Path:
             workspace = base / label
@@ -504,11 +573,12 @@ def qa_task(bundle: Bundle, python: str, timeout: int = TIMEOUT_SECONDS,
         def run(kind: str, label: str, setup: Callable[[Path], dict], judge: Callable[[Path], dict]) -> dict:
             def body() -> dict:
                 workspace = fresh(label)
+                leak = git_leak_check(workspace, history, bundle.initial_commit, fix)
                 extra = setup(workspace)
                 verdict = judge(workspace)
                 verdict["diskKiB"] = disk_kib(workspace)
                 shutil.rmtree(workspace)
-                return {**extra, "verdict": verdict}
+                return {**extra, "gitLeakCheck": leak, "verdict": verdict}
             record = _timed(bundle, label, kind, python, body)
             records[label] = record
             save(records)

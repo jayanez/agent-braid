@@ -558,56 +558,112 @@ class AmendedConstructionTests(unittest.TestCase):
 GIT_TEST = ("import subprocess\nimport unittest\n\n\nclass GitTests(unittest.TestCase):\n"
             "    def test_reads_the_tracked_files(self):\n"
             "        out = subprocess.run(['git', 'ls-files'], capture_output=True, text=True, check=True).stdout\n"
-            "        self.assertIn('pkg/calc.py', out.split())\n")
+            "        self.assertIn('pkg/calc.py', out.split())\n\n"
+            "    def test_reads_an_ancestor_commit(self):\n"
+            "        out = subprocess.run(['git', 'show', 'OLD:old.txt'], capture_output=True, text=True, check=True).stdout\n"
+            "        self.assertEqual(out, 'v1\\n')\n")
+
+
+def make_history_repo(root: Path) -> tuple[Path, str, str, str]:
+    """A repository with an ancestor commit, the task's initial commit and a later fix commit."""
+    repo = root / "src"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    write(repo, "old.txt", "v1\n")
+    write(repo, "pkg/calc.py", PARENT_CALC)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "ancestor")
+    old = git(repo, "rev-parse", "HEAD")
+    write(repo, "old.txt", "v2\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "initial")
+    initial = git(repo, "rev-parse", "HEAD")
+    write(repo, "pkg/calc.py", FIXED_CALC)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "fix")
+    return repo, old, initial, git(repo, "rev-parse", "HEAD")
 
 
 class GitSeedTests(unittest.TestCase):
-    """OD-12: trees are seeded as local git repositories with one deterministic commit."""
+    """OD-12b: trees hold the real history up to the initial commit plus one deterministic seed commit."""
 
-    def tree(self, base: Path) -> Path:
+    def tree(self, repo: Path, initial: str, old: str, base: Path) -> Path:
         tree = base / "t"
-        write(tree, "pkg/calc.py", FIXED_CALC)
-        write(tree, "tests/test_git.py", GIT_TEST)
+        qa.inventory.export(initial, tree, repo)
+        write(tree, "tests/test_git.py", GIT_TEST.replace("OLD", old))
         return tree
 
-    def test_a_git_reading_test_passes_in_a_seeded_tree_and_fails_unseeded(self):
+    def test_a_test_reading_an_ancestor_passes_with_real_history_and_fails_in_a_one_commit_seed(self):
         with tempfile.TemporaryDirectory() as scratch:
-            tree = self.tree(Path(scratch))
-            unseeded = qa.run_tests(tree, ["test_git"], sys.executable)
-            self.assertNotEqual(unseeded["results"]["test_git.GitTests.test_reads_the_tracked_files"], "pass")
-            qa.git_seed(tree)
-            seeded = qa.run_tests(tree, ["test_git"], sys.executable)
-            self.assertEqual(seeded["results"]["test_git.GitTests.test_reads_the_tracked_files"], "pass")
+            repo, old, initial, fix = make_history_repo(Path(scratch))
+            ids = ["test_git.GitTests.test_reads_the_tracked_files", "test_git.GitTests.test_reads_an_ancestor_commit"]
+            tree = self.tree(repo, initial, old, Path(scratch) / "a")
+            with qa.task_history(repo, initial) as history:
+                qa.git_seed(tree, history, initial)
+                results = qa.run_tests(tree, ["test_git"], sys.executable)["results"]
+                self.assertEqual([results[i] for i in ids], ["pass", "pass"])
+                self.assertEqual(qa.git_leak_check(tree, history, initial, fix)["reachableCommits"], 3)
+                self.assertEqual(git(tree, "log", "--format=%s"), f"{qa.SEED_MESSAGE}\ninitial\nancestor")
+            # Mutation control: the one-commit seed of OD-12 has no ancestor, so the second test fails.
+            flat = self.tree(repo, initial, old, Path(scratch) / "b")
+            git(flat, "init", "-q")
+            git(flat, "add", "-A")
+            git(flat, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "one")
+            results = qa.run_tests(flat, ["test_git"], sys.executable)["results"]
+            self.assertEqual(results[ids[0]], "pass")
+            self.assertNotEqual(results[ids[1]], "pass")
+
+    def test_the_leak_check_fails_when_a_descendant_commit_becomes_reachable(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            repo, old, initial, fix = make_history_repo(Path(scratch))
+            tree = self.tree(repo, initial, old, Path(scratch) / "a")
+            with qa.task_history(repo, initial) as history:
+                qa.git_seed(tree, history, initial)
+                self.assertTrue(qa.git_leak_check(tree, history, initial, fix)["fixCommitAbsent"])
+                git(tree, "fetch", "-q", "--no-tags", str(repo), f"{fix}:refs/heads/leak")  # make the fix reachable
+                with self.assertRaises(qa.QaError) as caught:
+                    qa.git_leak_check(tree, history, initial, fix)
+                self.assertEqual(str(caught.exception), "git-history-leak")
+            # The fetched history never held the fix commit.
+            with qa.task_history(repo, initial) as history:
+                absent = subprocess.run(["git", "-C", str(history), "cat-file", "-e", fix], capture_output=True)
+                self.assertNotEqual(absent.returncode, 0)
 
     def test_seeding_is_deterministic_local_and_invisible_to_the_digest(self):
         with tempfile.TemporaryDirectory() as scratch:
-            first, second = self.tree(Path(scratch) / "a"), self.tree(Path(scratch) / "b")
+            repo, old, initial, fix = make_history_repo(Path(scratch))
+            first = self.tree(repo, initial, old, Path(scratch) / "a")
+            second = self.tree(repo, initial, old, Path(scratch) / "b")
             before = qa.tree_digest(first)
-            qa.git_seed(first)
-            qa.git_seed(second)
-            self.assertEqual(qa.tree_digest(first), before)  # the digests of seeded and unseeded trees are equal
-            self.assertEqual(git(first, "rev-parse", "HEAD"), git(second, "rev-parse", "HEAD"))
-            self.assertEqual(git(first, "remote"), "")
-            self.assertEqual(git(first, "status", "--porcelain"), "")
-            write(first, "pkg/calc.py", "changed\n")  # the solution shows as an uncommitted change
-            self.assertIn("pkg/calc.py", git(first, "status", "--porcelain"))
-            with self.assertRaises(qa.QaError):
-                qa.git_seed(first)
-            # Mutation control: a digest that did not skip .git would see the seed.
-            self.assertNotEqual(qa.tree_digest(first, ignore={"pkg/calc.py"}), "")
-            raw = sorted(p.name for p in (first / ".git").iterdir())
-            self.assertIn("HEAD", raw)
+            with qa.task_history(repo, initial) as history:
+                qa.git_seed(first, history, initial)
+                qa.git_seed(second, history, initial)
+                self.assertEqual(qa.tree_digest(first), before)  # the digest ignores .git
+                self.assertEqual(git(first, "rev-parse", "HEAD"), git(second, "rev-parse", "HEAD"))
+                self.assertEqual(git(first, "remote"), "")
+                self.assertEqual(git(first, "status", "--porcelain"), "")
+                write(first, "pkg/calc.py", "changed\n")  # the solution shows as an uncommitted change
+                self.assertIn("pkg/calc.py", git(first, "status", "--porcelain"))
+                with self.assertRaises(qa.QaError):
+                    qa.git_seed(first, history, initial)
+            # Mutation control: without the .git rule the seed would change the digest.
+            write(first, ".gitx/HEAD", "x\n")
+            self.assertNotEqual(qa.tree_digest(first), before)
 
-    def test_a_built_task_is_graded_in_a_seeded_tree(self):
+    def test_a_built_task_is_graded_in_a_seeded_tree_and_records_the_leak_check(self):
         with tempfile.TemporaryDirectory() as scratch:
             repo, entry = make_repo(Path(scratch))
             corpus_dir = Path(scratch) / "corpus"
-            tasks.build_task(entry, MANIFEST_TASK, sys.executable, repo, corpus_dir)
+            report = tasks.build_task(entry, MANIFEST_TASK, sys.executable, repo, corpus_dir)
+            self.assertTrue(all(all(v for k, v in c.items() if k != "reachableCommits")
+                                for c in report["gitLeakCheck"].values()))
             bundle = qa.load_bundle(corpus_dir / "tasks/pr-1.json", repo, corpus_dir)
             workspace = Path(scratch) / "ws"
             qa.prepare_initial(bundle, workspace)
-            self.assertEqual(git(workspace, "log", "--format=%s"), qa.SEED_MESSAGE)
+            self.assertEqual(git(workspace, "log", "--format=%s"), f"{qa.SEED_MESSAGE}\ninitial")
             self.assertEqual(git(workspace, "status", "--porcelain"), "")
+            self.assertFalse((workspace / ".git/objects/info/alternates").exists())  # dissociated
+
 
 
 class CommittedCorpusTests(unittest.TestCase):

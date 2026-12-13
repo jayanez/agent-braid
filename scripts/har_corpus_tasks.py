@@ -234,13 +234,17 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
     test_paths, dropped = sorted(test_paths + pinned), [p for p in dropped if p not in pinned]
     tests_patch = git_diff(repo, parent, fix, test_paths)
     module_paths = sorted(set(entry["testModules"]) | set(inventory.test_modules(changed)))
-    with tempfile.TemporaryDirectory() as scratch:
+    with tempfile.TemporaryDirectory() as scratch, qa.task_history(repo, parent) as history:
         base = Path(scratch)
         initial, solved, expected = base / "initial", base / "solved", base / "fix"
         inventory.export(parent, initial, repo)
         qa.apply_patch(tests_patch, initial) if tests_patch else None
-        qa.git_seed(initial)  # OD-12: one deterministic commit after tests.patch; the solution stays uncommitted
+        # OD-12b: real history up to the parent plus one deterministic seed commit after tests.patch; the
+        # solution stays uncommitted. The leak check fails closed in both trees.
+        qa.git_seed(initial, history, parent)
         qa.copy_tree(initial, solved)
+        leak = {name: qa.git_leak_check(tree, history, parent, fix)
+                for name, tree in (("initial", initial), ("solved", solved))}
         qa.apply_patch(solution_patch, solved)
         inventory.export(fix, expected, repo)
         if not rebuild_matches(solved, expected, dropped):
@@ -264,7 +268,8 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
                   "failToPassMatchesInventory": fail_to_pass == inventory_f2p,
                   "failToPassOnlyObserved": sorted(set(fail_to_pass) - set(inventory_f2p)),
                   "failToPassOnlyInventory": sorted(set(inventory_f2p) - set(fail_to_pass)),
-                  "testModules": module_paths, "droppedPaths": dropped, "pinnedFixtures": pinned, "testsPatchBytes": len(tests_patch),
+                  "testModules": module_paths, "droppedPaths": dropped, "pinnedFixtures": pinned,
+                  "gitLeakCheck": leak, "testsPatchBytes": len(tests_patch),
                   "solutionPatchBytes": len(solution_patch), "peakRssKiB": max(pre["maxRssKiB"], post["maxRssKiB"]),
                   "diskKiB": qa.disk_kib(solved)}
         if len(fail_to_pass) > MAX_IDS or len(pass_to_pass) > MAX_IDS:
