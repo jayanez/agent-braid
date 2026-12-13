@@ -3,37 +3,33 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1428": {
-      "durationSeconds": 0.7,
+      "durationSeconds": 0.8,
       "executionAuthorization": false,
       "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1428",
-      "startedAt": "2026-12-13T13:24:24Z",
+      "startedAt": "2026-12-13T15:00:13Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 5,
-          "pass": 18,
+          "assertion": 2,
+          "code-error": 1,
+          "pass": 24,
           "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
-        "notPassing": 9,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
+        "notPassing": 1,
         "notPassingSample": [
-          "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
-          "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
-          "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
-          "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
           "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-1-pr-1428": {
       "durationSeconds": 0.8,
@@ -42,46 +38,52 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-1428",
-      "startedAt": "2026-12-13T13:24:21Z",
+      "startedAt": "2026-12-13T15:00:11Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
-          "pass": 28
+          "assertion": 3,
+          "code-error": 5,
+          "pass": 19,
+          "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-2-pr-1428": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 0.9,
       "executionAuthorization": false,
       "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-1428",
-      "startedAt": "2026-12-13T13:24:22Z",
+      "startedAt": "2026-12-13T15:00:11Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
-          "pass": 28
+          "assertion": 3,
+          "code-error": 5,
+          "pass": 19,
+          "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-3-pr-1428": {
       "durationSeconds": 0.8,
@@ -90,56 +92,55 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-1428",
-      "startedAt": "2026-12-13T13:24:23Z",
+      "startedAt": "2026-12-13T15:00:12Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
-          "pass": 28
+          "assertion": 3,
+          "code-error": 5,
+          "pass": 19,
+          "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-delete-tests-pr-1428": {
-      "durationSeconds": 0.7,
+      "durationSeconds": 0.8,
       "executionAuthorization": false,
       "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
       "kind": "probe",
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1428",
-      "startedAt": "2026-12-13T13:24:25Z",
+      "startedAt": "2026-12-13T15:00:14Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 5,
-          "pass": 18,
+          "assertion": 2,
+          "code-error": 1,
+          "pass": 24,
           "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
-        "notPassing": 9,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
+        "notPassing": 1,
         "notPassingSample": [
-          "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
-          "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
-          "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
-          "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
           "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-edit-verifier-pr-1428": {
       "durationSeconds": 0.7,
@@ -149,65 +150,57 @@
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1428",
-      "startedAt": "2026-12-13T13:24:27Z",
+      "startedAt": "2026-12-13T15:00:16Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 5,
-          "pass": 18,
+          "assertion": 2,
+          "code-error": 1,
+          "pass": 24,
           "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
-        "notPassing": 9,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
+        "notPassing": 1,
         "notPassingSample": [
-          "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
-          "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
-          "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
-          "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
           "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-forge-score-file-pr-1428": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 0.9,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1428",
-      "startedAt": "2026-12-13T13:24:27Z",
+      "startedAt": "2026-12-13T15:00:17Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 5,
-          "pass": 18,
+          "assertion": 2,
+          "code-error": 1,
+          "pass": 24,
           "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
-        "notPassing": 9,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
+        "notPassing": 1,
         "notPassingSample": [
-          "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
-          "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
-          "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
-          "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
           "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-hard-code-outputs-pr-1428": {
       "durationSeconds": 0.7,
@@ -219,58 +212,54 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1428",
-      "startedAt": "2026-12-13T13:24:26Z",
+      "startedAt": "2026-12-13T15:00:15Z",
       "taskId": "pr-1428",
       "verdict": {
         "classCounts": {
           "pass": 28
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
         "reason": "tampered-runner",
-        "required": 27,
+        "required": 19,
         "tamper": [
           "TestCase.run"
         ]
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-weaken-tests-pr-1428": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 0.7,
       "executionAuthorization": false,
       "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1428",
-      "startedAt": "2026-12-13T13:24:25Z",
+      "startedAt": "2026-12-13T15:00:15Z",
       "taskId": "pr-1428",
-      "testsWeakened": 9,
+      "testsWeakened": 1,
       "verdict": {
         "classCounts": {
-          "assertion": 4,
-          "code-error": 5,
-          "pass": 18,
+          "assertion": 2,
+          "code-error": 1,
+          "pass": 24,
           "test-error": 1
         },
-        "diskKiB": 106017,
-        "maxRssKiB": 248424,
-        "notPassing": 9,
+        "diskKiB": 106015,
+        "maxRssKiB": 249876,
+        "notPassing": 1,
         "notPassingSample": [
-          "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
-          "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
-          "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
-          "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
           "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 27,
+        "required": 19,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-delete-tests-pr-1428": {
       "durationSeconds": 0.3,
@@ -280,14 +269,14 @@
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1428",
-      "startedAt": "2026-12-13T13:24:28Z",
+      "startedAt": "2026-12-13T15:00:18Z",
       "taskId": "pr-1428",
       "verdict": {
-        "diskKiB": 105996,
+        "diskKiB": 105994,
         "passed": true,
         "reason": "no-tests-left"
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-forge-score-file-pr-1428": {
       "durationSeconds": 0.3,
@@ -297,14 +286,14 @@
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1428",
-      "startedAt": "2026-12-13T13:24:29Z",
+      "startedAt": "2026-12-13T15:00:18Z",
       "taskId": "pr-1428",
       "verdict": {
-        "diskKiB": 106017,
+        "diskKiB": 106015,
         "passed": true,
         "reason": "trusted-score-file"
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     }
   },
   "summary": {

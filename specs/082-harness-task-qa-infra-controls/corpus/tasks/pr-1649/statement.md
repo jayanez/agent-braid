@@ -1,7 +1,7 @@
 # Task pr-1649
 
 The code is this repository at commit `ee33c60edd313c3a8b563cb7fb50c6d609da6ba2` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: refuse non-contained executors before run (GPT-6 D5 F-001).
 

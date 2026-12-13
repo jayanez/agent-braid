@@ -1,7 +1,7 @@
 # Task pr-1299
 
 The code is this repository at commit `7e764596175ebfeea3f77466694f7331309507f8` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T106 enumerate unmerged branches in one git command.
 

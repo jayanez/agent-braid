@@ -1,9 +1,12 @@
 # Task pr-1013
 
 The code is this repository at commit `8365ae78aeec2be836b3327364a1045649ca967a` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
-Reported behaviour: newest-first report loading, per-instance cookie, REQ-013 text (SPEC-061 T045/T046).
+Reported behaviours:
+
+- newest-first report loading, per-instance cookie, REQ-013 text (SPEC-061 T045/T046)
+- apply pre-PR review findings (SPEC-061 T045/T046)
 
 Change the code, not the tests, so that the 4 failing tests pass and the 130 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 

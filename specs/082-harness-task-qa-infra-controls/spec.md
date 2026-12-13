@@ -273,16 +273,17 @@ expressible.
   the solved state, minus skip-guarded ids; pass-to-pass ids are those passing on both
   over the same modules. The inventory's fail-to-pass ids are recorded next to the
   observed ones in the build report; a difference is recorded, not hidden. (b)
-  `tests.patch` holds only test paths (under `tests/`, fixtures included). Every
-  other non-code path (`docs/`, `specs/`, evidence, changelogs, markdown outside
-  `tests/`) is dropped from both patches and listed in the build report and the
+  `tests.patch` holds only test paths: those under `tests/` (fixtures included) and
+  any other non-code path with a `fixtures` directory component (for example
+  `specs/NNN-x/fixtures/...`), because a test reads them. Every other non-code path
+  (`docs/`, `specs/`, evidence, changelogs, markdown outside `tests/`) is dropped from both patches and listed in the build report and the
   evidence. The rebuild check becomes: the parent tree plus both patches equals the fix
   tree on every path except the dropped ones; a differing code path refuses. The task
   record has no field for dropped paths (the frozen schema does not change). (c) The
   statement no longer says that one behaviour is wrong: it says the tests below fail and
-  must pass, lists the title and the behaviour headlines of the fix commit's message
-  body (no `chore`, `docs` or `test` entries, no file path, no line of 40 or more
-  characters of the solution), and appends the lines of `corpus/statement-addenda.json`
+  must pass, lists the title and the first sentence of each bullet of the fix commit's
+  message body (at most 8 items; no `chore`, `docs` or `test` entries, no file name, no
+  item over 200 characters, no line of 40 or more characters of the solution), and appends the lines of `corpus/statement-addenda.json`
   for the task under "Required interface details", through the same leak check. `pr-1074`
   and `pr-1084` stay rejected as not expressible and `pr-1049` stays rejected; the frozen
   manifest assignment is unchanged. The pinned selection rule is not edited: it admits

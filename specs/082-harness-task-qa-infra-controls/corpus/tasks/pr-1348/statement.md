@@ -1,7 +1,7 @@
 # Task pr-1348
 
 The code is this repository at commit `1f96ac4144f4e50975b0ea39374c63b30b025898` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: resume, replay and evidence integrity before held-out.
 

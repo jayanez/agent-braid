@@ -1,7 +1,7 @@
 # Task pr-1397
 
 The code is this repository at commit `e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: ignore informational Claude system events in the host stream.
 

@@ -1,9 +1,12 @@
 # Task pr-1026
 
 The code is this repository at commit `aa40543e9721cb123b293bfc5c203a52d46e719d` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
-Reported behaviour: viewer server follow-ups from VIS.1a review (SPEC-061 T047 part A).
+Reported behaviours:
+
+- viewer server follow-ups from VIS.1a review (SPEC-061 T047 part A)
+- tidy comments and exports after review (SPEC-061 T047 part A)
 
 Change the code, not the tests, so that the 6 failing tests pass and the 98 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 

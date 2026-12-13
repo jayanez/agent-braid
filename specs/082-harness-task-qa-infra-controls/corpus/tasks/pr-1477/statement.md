@@ -1,9 +1,18 @@
 # Task pr-1477
 
 The code is this repository at commit `05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
-Reported behaviour: bind receipts and compilation to their inputs (C67 findings).
+Reported behaviours:
+
+- bind receipts and compilation to their inputs (C67 findings)
+- bind receipts and compilation to their inputs (C67-002/003/004/007/008/009)
+- C67-002
+- C67-003
+- C67-004
+- C67-007
+- C67-008
+- C67-009
 
 Change the code, not the tests, so that the 4 failing tests pass and the 49 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 

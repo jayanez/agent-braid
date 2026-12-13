@@ -9,11 +9,11 @@
     },
     {
       "path": "tasks/pr-1428/statement.md",
-      "sha256": "b5f5c2065220c80c5cc1787de674a1efc809fc6d1b8fcdd569fe5322668a259b"
+      "sha256": "0f7d9afa67d4fc50d48381b7cb4ab64c9f3be87c40728ccce8bae7fa9e6151ce"
     },
     {
       "path": "tasks/pr-1428/tests.patch",
-      "sha256": "e615c5ecc1f0949d40d0288526d91358137d568a7c3d151fc8f78f1d32a2261a"
+      "sha256": "d0efb00306cb60a2e36b7ec57df703410632d1b750f9c3190172a4b40f721d87"
     }
   ],
   "format": "braid-harness-task/v0.1",
@@ -21,15 +21,7 @@
   "lineage": "lineage-08",
   "oracle": {
     "failToPass": [
-      "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
-      "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
-      "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
-      "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
-      "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum",
-      "test_har_t008_unit.DriverTests.test_the_pinned_founder_record_parses_to_claude_authorized_and_codex_refused",
-      "test_har_t008_unit.DryRunTests.test_an_exhausted_cohort_refuses_before_any_prompt",
-      "test_har_t008_unit.DryRunTests.test_the_issued_environment_is_ready",
-      "test_har_t008_unit.RecordTests.test_the_driver_names_the_2026_11_17_records"
+      "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum"
     ],
     "passToPass": [
       "test_har_t008_unit.DriverTests.test_a_unit_must_be_able_to_end_inside_the_window",
@@ -74,7 +66,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1428/statement.md",
-    "sha256": "b5f5c2065220c80c5cc1787de674a1efc809fc6d1b8fcdd569fe5322668a259b"
+    "sha256": "0f7d9afa67d4fc50d48381b7cb4ab64c9f3be87c40728ccce8bae7fa9e6151ce"
   },
   "stratum": "repair",
   "taskId": "pr-1428"

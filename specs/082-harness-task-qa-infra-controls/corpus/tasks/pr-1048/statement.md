@@ -1,7 +1,7 @@
 # Task pr-1048
 
 The code is this repository at commit `2bdffc708485537b5c66c9a9993afa1ed5c7c097` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T009 attempt-1 diagnosis — self-check mode and redacted secret-scan report.
 

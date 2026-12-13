@@ -65,14 +65,15 @@
 Amendment of 2026-12-13 (OD-8, OD-9; the first bullet and the statement bullet above
 are superseded where they differ):
 
-- `tests.patch` holds test paths only; docs, specs, evidence, changelogs and markdown
+- `tests.patch` holds test paths only (under `tests/`, plus any other non-code path in
+  a `fixtures` directory); docs, specs, evidence, changelogs and markdown
   outside `tests/` are dropped from both patches and listed in the build report. The
   rebuild check compares the solved tree with the fix tree except the dropped paths.
 - The fail-to-pass ids are observed (counted-failing on the initial state, passing on
   the solved state) over every test module the change adds or modifies, not copied from
   the inventory; both are recorded in the build report.
 - The statement says the listed tests fail and must pass, lists the title and the
-  behaviour headlines of the fix commit's message body, and appends the task's lines
+  first sentence of each bullet of the fix commit's message body, and appends the task's lines
   of `corpus/statement-addenda.json` (the `pr-1376` HMAC domain strings, OD-9) under
   "Required interface details", all through the leak check.
 - `corpus/selection-rule.md` stays frozen (it admits candidates only).

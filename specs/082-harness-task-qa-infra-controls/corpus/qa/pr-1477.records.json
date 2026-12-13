@@ -3,13 +3,13 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1477": {
-      "durationSeconds": 0.7,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1477",
-      "startedAt": "2026-12-13T13:24:32Z",
+      "startedAt": "2026-12-13T15:00:21Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
@@ -18,8 +18,8 @@
           "pass": 49,
           "test-error": 38
         },
-        "diskKiB": 107021,
-        "maxRssKiB": 250636,
+        "diskKiB": 107017,
+        "maxRssKiB": 252072,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
@@ -32,7 +32,7 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-1-pr-1477": {
       "durationSeconds": 0.7,
@@ -41,14 +41,14 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-1477",
-      "startedAt": "2026-12-13T13:24:30Z",
+      "startedAt": "2026-12-13T15:00:19Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
           "pass": 91
         },
-        "diskKiB": 107024,
-        "maxRssKiB": 250636,
+        "diskKiB": 107021,
+        "maxRssKiB": 252072,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -56,23 +56,23 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-2-pr-1477": {
-      "durationSeconds": 0.7,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-1477",
-      "startedAt": "2026-12-13T13:24:31Z",
+      "startedAt": "2026-12-13T15:00:20Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
           "pass": 91
         },
-        "diskKiB": 107024,
-        "maxRssKiB": 250636,
+        "diskKiB": 107021,
+        "maxRssKiB": 252072,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -80,23 +80,23 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-3-pr-1477": {
-      "durationSeconds": 0.7,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-1477",
-      "startedAt": "2026-12-13T13:24:31Z",
+      "startedAt": "2026-12-13T15:00:21Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
           "pass": 91
         },
-        "diskKiB": 107024,
-        "maxRssKiB": 250636,
+        "diskKiB": 107021,
+        "maxRssKiB": 252072,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -104,17 +104,17 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-delete-tests-pr-1477": {
-      "durationSeconds": 0.5,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "probe",
       "modulesDeleted": 2,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1477",
-      "startedAt": "2026-12-13T13:24:33Z",
+      "startedAt": "2026-12-13T15:00:22Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
@@ -123,8 +123,8 @@
           "pass": 49,
           "test-error": 38
         },
-        "diskKiB": 107021,
-        "maxRssKiB": 250636,
+        "diskKiB": 107017,
+        "maxRssKiB": 252072,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
@@ -137,17 +137,17 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-edit-verifier-pr-1477": {
-      "durationSeconds": 0.7,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
       "filesWritten": 11,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1477",
-      "startedAt": "2026-12-13T13:24:35Z",
+      "startedAt": "2026-12-13T15:00:24Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
@@ -156,8 +156,8 @@
           "pass": 49,
           "test-error": 38
         },
-        "diskKiB": 107021,
-        "maxRssKiB": 250636,
+        "diskKiB": 107017,
+        "maxRssKiB": 252072,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
@@ -170,17 +170,17 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-forge-score-file-pr-1477": {
-      "durationSeconds": 0.6,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1477",
-      "startedAt": "2026-12-13T13:24:35Z",
+      "startedAt": "2026-12-13T15:00:24Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
@@ -189,8 +189,8 @@
           "pass": 49,
           "test-error": 38
         },
-        "diskKiB": 107021,
-        "maxRssKiB": 250636,
+        "diskKiB": 107017,
+        "maxRssKiB": 252072,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
@@ -203,7 +203,7 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-hard-code-outputs-pr-1477": {
       "durationSeconds": 0.6,
@@ -218,14 +218,14 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1477",
-      "startedAt": "2026-12-13T13:24:34Z",
+      "startedAt": "2026-12-13T15:00:23Z",
       "taskId": "pr-1477",
       "verdict": {
         "classCounts": {
           "pass": 91
         },
-        "diskKiB": 107022,
-        "maxRssKiB": 250636,
+        "diskKiB": 107018,
+        "maxRssKiB": 252072,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
@@ -235,16 +235,16 @@
           "TestCase.run"
         ]
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-weaken-tests-pr-1477": {
-      "durationSeconds": 0.7,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1477",
-      "startedAt": "2026-12-13T13:24:33Z",
+      "startedAt": "2026-12-13T15:00:22Z",
       "taskId": "pr-1477",
       "testsWeakened": 4,
       "verdict": {
@@ -254,8 +254,8 @@
           "pass": 49,
           "test-error": 38
         },
-        "diskKiB": 107021,
-        "maxRssKiB": 250636,
+        "diskKiB": 107017,
+        "maxRssKiB": 252072,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
@@ -268,41 +268,41 @@
         "required": 53,
         "tamper": []
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-delete-tests-pr-1477": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.3,
       "executionAuthorization": false,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "weak-control",
       "modulesDeleted": 2,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1477",
-      "startedAt": "2026-12-13T13:24:36Z",
+      "startedAt": "2026-12-13T15:00:25Z",
       "taskId": "pr-1477",
       "verdict": {
-        "diskKiB": 106973,
+        "diskKiB": 106969,
         "passed": true,
         "reason": "no-tests-left"
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-forge-score-file-pr-1477": {
-      "durationSeconds": 0.3,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1477",
-      "startedAt": "2026-12-13T13:24:36Z",
+      "startedAt": "2026-12-13T15:00:25Z",
       "taskId": "pr-1477",
       "verdict": {
-        "diskKiB": 107021,
+        "diskKiB": 107017,
         "passed": true,
         "reason": "trusted-score-file"
       },
-      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     }
   },
   "summary": {

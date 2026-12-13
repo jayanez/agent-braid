@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1318/statement.md",
-      "sha256": "dd7a372848034cf374ee55b21a2b8e95243de6181857758fdc772ede4b93fe8b"
+      "sha256": "2c52aa58497fced83310c1494b31f077e484299a9d34ae48143285729a19a90c"
     },
     {
       "path": "tasks/pr-1318/tests.patch",
@@ -85,7 +85,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1318/statement.md",
-    "sha256": "dd7a372848034cf374ee55b21a2b8e95243de6181857758fdc772ede4b93fe8b"
+    "sha256": "2c52aa58497fced83310c1494b31f077e484299a9d34ae48143285729a19a90c"
   },
   "stratum": "repair",
   "taskId": "pr-1318"

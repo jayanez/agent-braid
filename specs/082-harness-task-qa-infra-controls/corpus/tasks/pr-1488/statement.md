@@ -1,9 +1,17 @@
 # Task pr-1488
 
 The code is this repository at commit `e965af67f8b2213b9253c83dab2edc9f0b2007c8` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
-Reported behaviour: C67-012 to C67-019 from the T011 Codex re-review.
+Reported behaviours:
+
+- C67-012 to C67-019 from the T011 Codex re-review
+- check_profile_binding applies the raise-only check, so compilation and verification refuse a below-floor profile (invalid-risk-rule)
+- At the effective depth a receipt's depthSource must equal the compiled one (new reason depth-source-mismatch)
+- docs-only is refused only by the canonical sensitive-path reason
+- build_authorization refuses a non-UTF-8-encodable owner statement
+- verify_artifact maps RecursionError to invalid-artifact
+- The human-only floor test also stubs _check_mode
 
 Change the code, not the tests, so that the 6 failing tests pass and the 181 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 

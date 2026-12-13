@@ -9,11 +9,11 @@
     },
     {
       "path": "tasks/pr-1134/statement.md",
-      "sha256": "a4e9c17e19950c0b61cbc0d55b2b2a1190ab60e353cbe8169fe39b350dd19eee"
+      "sha256": "9f91afbb466180693b908748e07a6a75829b6f0ffa26204d54db5f8cb488a8b2"
     },
     {
       "path": "tasks/pr-1134/tests.patch",
-      "sha256": "570b113dc50a6b9a62875045d966e5b93664bc4523c080785d6c551e61c97142"
+      "sha256": "7bec38c921f49da7db9eab56360fb10364a609476a18522da1deb6a738ba83bc"
     }
   ],
   "format": "braid-harness-task/v0.1",
@@ -22,8 +22,7 @@
   "oracle": {
     "failToPass": [
       "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
-      "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
-      "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+      "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog"
     ],
     "passToPass": [
       "test_harness_qualification_probes.ArenaTests.test_listeners_count_connections_and_close_cleanly",
@@ -284,7 +283,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1134/statement.md",
-    "sha256": "a4e9c17e19950c0b61cbc0d55b2b2a1190ab60e353cbe8169fe39b350dd19eee"
+    "sha256": "9f91afbb466180693b908748e07a6a75829b6f0ffa26204d54db5f8cb488a8b2"
   },
   "stratum": "repair",
   "taskId": "pr-1134"

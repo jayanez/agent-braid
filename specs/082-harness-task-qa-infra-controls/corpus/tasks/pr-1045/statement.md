@@ -1,7 +1,7 @@
 # Task pr-1045
 
 The code is this repository at commit `be4d002a7bda814c305001b9bbc26c17ecb87163` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T009 driver counts only human accounts in the founder-home check.
 

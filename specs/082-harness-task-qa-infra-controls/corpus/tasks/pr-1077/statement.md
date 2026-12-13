@@ -1,7 +1,7 @@
 # Task pr-1077
 
 The code is this repository at commit `3365712bcf1eab4cd8656aecd24c647c0d9a6900` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T009 widen the closed read-only list for the auth stage.
 

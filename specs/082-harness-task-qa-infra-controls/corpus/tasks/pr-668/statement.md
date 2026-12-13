@@ -1,9 +1,15 @@
 # Task pr-668
 
 The code is this repository at commit `041ea462f14922ba34423540a4f52342e6d07d8c` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
-Reported behaviour: tolerate host-owned .in_use process markers in package verification.
+Reported behaviours:
+
+- tolerate host-owned .in_use process markers in package verification
+- make host marker handling race-safe and strict outside verification
+- Decide from a single lstat per entry and skip markers the host removes while the package is walked, so plugin doctor no longer falsely refuses when a plugin process exits mid-verification
+- Accept only ASCII PID names (1-10 digits)
+- Tolerate markers only in verify_package
 
 Change the code, not the tests, so that the 4 failing tests pass and the 7 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 

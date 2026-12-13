@@ -1,7 +1,7 @@
 # Task pr-1069
 
 The code is this repository at commit `62fb958f1595fd42f3d4a679d672189ea049b1b3` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T009 process accounting robust to unreadable same-uid processes.
 

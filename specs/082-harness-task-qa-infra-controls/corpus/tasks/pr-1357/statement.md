@@ -1,7 +1,7 @@
 # Task pr-1357
 
 The code is this repository at commit `ec51a51032bd8dc5b15c95f1e86bd55cec802049` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: copy held-out candidate arms outside the base build directory.
 

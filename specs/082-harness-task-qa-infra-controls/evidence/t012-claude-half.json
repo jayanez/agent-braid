@@ -2,7 +2,7 @@
   "claudeHalf": {
     "blindnessDisclosure": "The reviewer saw the tasks.md T011 line that the 27 public tasks passed local checks; no per-task QA result, no corpus/qa file and no other review was read.",
     "index": {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/index.json",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/index.json",
       "sha256": "e947730eebabdc925e45d34815314441a495b8cab9a853a5a02be7bb7dc16717"
     },
     "needsOwner": [
@@ -51,7 +51,13 @@
   "procedure": "The coordinator (or a later session with a subagent tool) records each review file hash in corpus/reviews/ before any other review is seen; reviews of private-holdout tasks stay in the private store",
   "reason": "Earlier deviation: the implementer session had no subagent tool. Resolved for the Claude half by a separate blind subagent run on 2026-12-13.",
   "spec": "082-harness-task-qa-infra-controls",
-  "status": "Claude half done; Codex half and owner adjudication pending; not ticked",
+  "status": "SUPERSEDED 2026-12-13: the reviews read the first construction, which the owner amended and rebuilt (OD-8); they moved unedited to corpus/reviews/claude/superseded-20261213/ and are not evidence about the rebuilt tasks. A new blind Claude review, the Codex half and the owner adjudication are pending; not ticked",
+  "superseded": {
+    "by": "OD-8 (evidence/owner-decisions-20261213.md): amend the construction and rebuild",
+    "date": "2026-12-13",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/",
+    "reason": "The review found systemic construction defects in the first construction; the task records, patches and hashes it cites no longer exist in the corpus"
+  },
   "task": "SPEC-082/T012",
   "taskFolder": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-N/ (statement.md, tests.patch, reference-solution.patch) and pr-N.json",
   "tasksReady": [

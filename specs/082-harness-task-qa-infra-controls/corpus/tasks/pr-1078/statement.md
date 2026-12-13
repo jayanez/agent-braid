@@ -1,7 +1,7 @@
 # Task pr-1078
 
 The code is this repository at commit `3f31d7cc74174eaf14d8be4af545d8387710d874` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: view env prints command hooks that read the token file per call.
 

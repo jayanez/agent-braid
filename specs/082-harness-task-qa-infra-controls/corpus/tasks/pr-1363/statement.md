@@ -1,7 +1,7 @@
 # Task pr-1363
 
 The code is this repository at commit `47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: accept resolved Haiku id for the haiku alias in T008 units.
 

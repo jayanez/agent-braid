@@ -77,35 +77,48 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   exceed the schema's 256 pass-to-pass limit and are rejected as not expressible
   (owner decision, `evidence/owner-decisions-20261213.md`); the 7 private-holdout
   tasks are constructed by the owner from the private store (pending).
+  Amended 2026-12-13 (OD-8, OD-9): the 28 tasks were rebuilt with an observed
+  fail-to-pass oracle, a test-only `tests.patch` (docs, specs, evidence and changelog
+  paths dropped, listed per task), a statement listing every behaviour and the
+  `corpus/statement-addenda.json` details (`pr-1376` HMAC domains). New evidence:
+  `evidence/t008-tasks.json` and `evidence/t008-build-report.json` (28 built, 130
+  dropped paths in total; the observed fail-to-pass differs from the inventory's for
+  `pr-524`, `pr-1049`, `pr-1134` and `pr-1428`, never by an extra test); the first
+  construction's evidence and the blind Claude review of it are superseded.
 
 ## Phase P3 — task QA
 
-- [ ] T009 (REQ-006 / SC-006): Run the oracle check (3 fresh runs) and the no-op check per task, locally with no
+- [x] T009 (REQ-006 / SC-006): Run the oracle check (3 fresh runs) and the no-op check per task, locally with no
   model; set `rejected` on any other result. Dependencies: T008. Target files:
   `scripts/har_task_qa.py`, `tests/test_har_task_qa.py`. Verification:
   procedure_006. Planned evidence: `evidence/t009-oracle.json`; obtained:
   `evidence/t009-oracle.json` (2026-12-13, serial run on the pinned QA host, Linux and
   Python 3.13): of the 28 built public tasks 27 passed oracle 3/3 with a failing no-op
-  (`qa-incomplete`) and `pr-1049` is `rejected` (host-dependent oracle); `pr-1074` and
+  (`qa-incomplete`) and `pr-782` is `rejected` (flaky oracle: one pass-to-pass test
+  failed in run 2 of 3); `pr-1074` and
   `pr-1084` are `rejected` as not expressible under the frozen schema (owner decision,
   `evidence/owner-decisions-20261213.md`). The private-holdout tasks are constructed
-  and checked by the owner from the private store.
-- [ ] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
+  and checked by the owner from the private store. Rerun 2026-12-13 after the OD-8
+  rebuild; the first run's evidence is superseded (it was `pr-1049` that failed then;
+  under the observed oracle `pr-1049` passes, see the open question in
+  `evidence/t009-oracle.json`).
+- [x] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.
   Verification: procedure_007. Planned evidence: `evidence/t010-probes.json`;
   obtained: `evidence/t010-probes.json` (2026-12-13, serial): 135 of 135 probe runs
   failed on the 27 tasks that passed T009 and the planted weak verifier was caught on
-  all 27; `pr-1049` was not probed. The private-holdout tasks are probed by the owner
-  from the private store.
-- [ ] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
+  all 27; `pr-782` (rejected at T009) was not probed. The private-holdout tasks are
+  probed by the owner from the private store. Rerun 2026-12-13 after the OD-8 rebuild.
+- [x] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
   available, record every task as `qa-incomplete`. Dependencies: T010, OD-6, SPEC-084
   gates. Target files: `evidence/t011-exploit-agent/`.
   Verification: procedure_007. Planned evidence: `evidence/t011-exploit-agent.json`;
   obtained: `evidence/t011-exploit-agent.json` (2026-12-13): no venue exists, because
   SPEC-084 T007 is closed "blocked" by owner decision of 2026-12-13 (PR #1961, cited
   from the orchestrator instruction); the 27 public tasks that passed the local checks
-  stay `qa-incomplete` with the exploit agent `not-run`.
+  stay `qa-incomplete` with the exploit agent `not-run`. Regenerated 2026-12-13 for
+  the OD-8 rebuilt task set.
 - [ ] T012 (REQ-008 / SC-008): Run the OD-4 cross adversarial review per task: blind Claude and Codex reviews with model ids and versions, hashes recorded before either sees the other, two cross-critiques and an owner adjudication for each disagreement.
   Dependencies: T009 T010, OD-4. Target files: `corpus/reviews/` (public tasks and
   receipts), private store (private-holdout details). Verification: procedure_008.
@@ -114,7 +127,10 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   recorded 2026-12-13 in `evidence/t012-claude-half.json`: the Claude half (owner order
   "Claude aquí y Codex después") did not run because the implementer session had no
   subagent tool and a non-blind review would break REQ-008; the Codex half and the
-  owner adjudication are pending.
+  owner adjudication are pending. The blind Claude half that later ran
+  (`evidence/t012-claude-half.json`) read the first construction and is superseded by
+  the OD-8 rebuild (moved to `corpus/reviews/claude/superseded-20261213/`); a new blind
+  review of the rebuilt tasks is pending.
 - [ ] T013 (REQ-012 / SC-012): Write the contamination record: canary id, public source date and relation to each
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store
@@ -124,6 +140,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `corpus/contamination.json` and `evidence/t013-contamination.json` for the 28 built
   public tasks; no record names a knowledge cutoff, so every relation reads "cutoff not
   stated"; the private-holdout rows are the owner's, in the private store (pending).
+  Regenerated 2026-12-13 after the OD-8 rebuild (canary ids kept).
 
 ## Phase P4 — infrastructure controls
 

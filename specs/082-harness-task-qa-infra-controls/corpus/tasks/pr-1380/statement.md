@@ -1,7 +1,7 @@
 # Task pr-1380
 
 The code is this repository at commit `c0acf9a827c5b1652cf0458fddfba7d60fe91d73` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: count a T008 unit only once the host may launch.
 

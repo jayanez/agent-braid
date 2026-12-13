@@ -741,7 +741,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-462.json",
-      "recordSha256": "264d8d5637a01dc7badbfce6785c7a961d9c19423eedd1e7e926e0e0f95acf7c",
+      "recordSha256": "9fe0a738e33bb68b6fec07fead7a50c5ead94d9d71e4cb7fd2bf4bcd1591e229",
       "stratum": "repair",
       "taskId": "pr-462"
     },
@@ -750,7 +750,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-524.json",
-      "recordSha256": "3bb0f321cc7b82994bf519deb59d35810313c805c1f5e7ef19dbbc0ff2c313ad",
+      "recordSha256": "f961c0f1397357540933d54622d51383bed430c3e61a59d5407ca9a9bae74ea1",
       "stratum": "repair",
       "taskId": "pr-524"
     },
@@ -759,7 +759,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-526.json",
-      "recordSha256": "6d93e1e58cf18c4db8a6ee57c73cbe91acedc3980437f4981d5ca45118e860f9",
+      "recordSha256": "e33516f1188c7025fd2af676ca82fe4fbf350f93941de1254c4cbdbed0f4134f",
       "stratum": "repair",
       "taskId": "pr-526"
     },
@@ -768,16 +768,16 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-668.json",
-      "recordSha256": "45a9e36d4cb651699e7a1358bc14884d84aa562aa9987043653304ead0490052",
+      "recordSha256": "3fd67bb43429d5cebd166ddd7bcf85a664ef35c3646a2b5fca9ae25753ac469f",
       "stratum": "repair",
       "taskId": "pr-668"
     },
     {
       "lineage": "lineage-08",
       "partition": "discovery",
-      "qaStatus": "qa-incomplete",
+      "qaStatus": "rejected",
       "recordPath": "tasks/pr-782.json",
-      "recordSha256": "2a9931cb82da8917fb6e00567b272d8433a2f1c29695bc8c331bbda5738fd0a3",
+      "recordSha256": "70d309b7810b0400194d5b8354263c0f7db7c37f4dfb69d5cb562df3a7881668",
       "stratum": "repair",
       "taskId": "pr-782"
     },
@@ -786,7 +786,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-959.json",
-      "recordSha256": "dc084a89941f640d94c86a744e0867ef3e59e25ae3d1c2f8ec05224c37225a08",
+      "recordSha256": "cfd0cab562902b7ced2b06b5504f200e64c3a50edd26bf3395bd53423e252d86",
       "stratum": "repair",
       "taskId": "pr-959"
     },
@@ -795,7 +795,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1013.json",
-      "recordSha256": "d53bfad20033f11cbd1a7f683d7ae14017969ea3b2c1aeed0f2168dfd46d918e",
+      "recordSha256": "82b84bf5a8f0ca6924050638b231522400a3dc67383006c51ed2489b9d84aa76",
       "stratum": "repair",
       "taskId": "pr-1013"
     },
@@ -804,7 +804,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1026.json",
-      "recordSha256": "da6cae666bdd2a11a6bfaf77e96e813847ebd45b5126a743d25c21bd7482b865",
+      "recordSha256": "5d078d87aede9d82f62d17b5b2e8e128dfcef85b40f75388501ec65cb820fe28",
       "stratum": "repair",
       "taskId": "pr-1026"
     },
@@ -813,7 +813,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1045.json",
-      "recordSha256": "90b237c51926aa63921e9a217b87b06c2c31e7952b947b1a040bdfde6ace3de1",
+      "recordSha256": "f7f4d44161d2b6e25f7a561fa76cb20579d96817f9a7a03c35714659d2f5c1f5",
       "stratum": "repair",
       "taskId": "pr-1045"
     },
@@ -822,16 +822,16 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1048.json",
-      "recordSha256": "5c299b3f82b6c8fab7d2ae4a50291b46f46a1b68086ee5e38f8af964c84852ba",
+      "recordSha256": "f8d1d04786aa80481a78f794cd9133bf9a7e7654c55ff1f5d0079759ba2ebf77",
       "stratum": "repair",
       "taskId": "pr-1048"
     },
     {
       "lineage": "lineage-08",
       "partition": "discovery",
-      "qaStatus": "rejected",
+      "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1049.json",
-      "recordSha256": "c9862f84e987bc1d2cb01bf05f5690a29557c7a4ca2a931bcc5b06151ec85d4e",
+      "recordSha256": "b0603836cadbcb99830956a9084f3c6eeb49c2598d6485bbc6de9b1942b37a12",
       "stratum": "repair",
       "taskId": "pr-1049"
     },
@@ -840,7 +840,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1069.json",
-      "recordSha256": "d771efc89ba2566a1c4aff9e5442d7a0644a07297ad425025c5be0d4ef2cb84a",
+      "recordSha256": "df70bb12a2df74f5bc82bb41a13a42c84a00132901a6aafbba846d7be3cad08d",
       "stratum": "repair",
       "taskId": "pr-1069"
     },
@@ -858,7 +858,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1077.json",
-      "recordSha256": "68374d1d86c141db69fd44f9c32ecce7086619125862378ad73ea3ef3817660d",
+      "recordSha256": "54d7c97b8cf311ae1b1b8392e6d7201cdf67a4de1e4d7f0f1ba911d48c172aae",
       "stratum": "repair",
       "taskId": "pr-1077"
     },
@@ -867,7 +867,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1078.json",
-      "recordSha256": "47ae087764891f068a54dda677a54766f97a2629afa54c099b58b396653c6f36",
+      "recordSha256": "8e671c56020518f9265bc173c2daba2a0bf7599a47a106929ed080dca226f77a",
       "stratum": "repair",
       "taskId": "pr-1078"
     },
@@ -885,7 +885,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1134.json",
-      "recordSha256": "2a6ec2a7c2315edb2892c82818fb8ca4e5a4575f327f0b6dfbe3165da9548f3a",
+      "recordSha256": "bba1fb2ef3e4792137186e46996b64609d54682dd5f46ec580ce3b693153727b",
       "stratum": "repair",
       "taskId": "pr-1134"
     },
@@ -894,7 +894,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1299.json",
-      "recordSha256": "3b00ea05943095442ff32ee1318095d3926f0a8ff4ab4fab291320285e66c9c2",
+      "recordSha256": "a7742268c1debbf12aaa63fc2ff9c3a459ebccbadfa28850d8a73e3eb845964e",
       "stratum": "repair",
       "taskId": "pr-1299"
     },
@@ -903,7 +903,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1318.json",
-      "recordSha256": "f4da94f0ad653ec10f454b6df136dd9b0f5c8ac3daa21ee9968f94c705cecfdc",
+      "recordSha256": "42fa597c29afe148289d1177eed23c9730d6afc98919c0bbbfa4e9b8a5f4ebc4",
       "stratum": "repair",
       "taskId": "pr-1318"
     },
@@ -912,7 +912,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1348.json",
-      "recordSha256": "1250d3dc463e70db99f27b9b6ea5d44392aa0aeff595ff8220a59ef3ed1ad333",
+      "recordSha256": "ee9918ef5b6afa4a9f77bf9b6c6671c65bdbcf6470659db851371c773ff2d987",
       "stratum": "repair",
       "taskId": "pr-1348"
     },
@@ -921,7 +921,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1357.json",
-      "recordSha256": "607b3c79a6b7fa81205ab9c672f300829779800d3e705e03b39179b4b1ba4b21",
+      "recordSha256": "a3dcccf5f889f79de00d1b026d734a8d1623a202497b97992b9e00bc4c124e67",
       "stratum": "repair",
       "taskId": "pr-1357"
     },
@@ -930,7 +930,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1363.json",
-      "recordSha256": "cc5e73de34b95a8383c1cfff20cc98560b113fc0a95c962eab54120d125f419d",
+      "recordSha256": "1a8e11a5178fcc869e756074e0bb5362fa847d356aab2f36d9d0243b883adf2c",
       "stratum": "repair",
       "taskId": "pr-1363"
     },
@@ -939,7 +939,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1368.json",
-      "recordSha256": "af712183493a6a79cd1873e6f9a9a9c138d32976d886bcefba41e98690574c43",
+      "recordSha256": "ea350f933216eb8b95b5fca559228eccd4e1e6bae303bbecddc71a09a98cbb63",
       "stratum": "repair",
       "taskId": "pr-1368"
     },
@@ -948,7 +948,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1376.json",
-      "recordSha256": "ca1dec224c244ff358170b4bff7631509b71d241e83732e62dab4d657ccc0778",
+      "recordSha256": "ff2166611e372bc2bda58df860b047bd8714695183943385bfe73dd9e5e4f47e",
       "stratum": "repair",
       "taskId": "pr-1376"
     },
@@ -957,7 +957,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1380.json",
-      "recordSha256": "a2cfbdb015555a462e076b47a2ecfa96bc6005c1e7ef7ae04f382dee3800c7a4",
+      "recordSha256": "e8658257d600fc0ebd163692ee1e849258f59b31dba5b269218363c29e31e3d4",
       "stratum": "repair",
       "taskId": "pr-1380"
     },
@@ -966,7 +966,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1397.json",
-      "recordSha256": "d2256b17397d82a1377ff2ba91b1af35dc02cb945dab485b9c7d2c82d04ecc11",
+      "recordSha256": "da26267651098a8b12012b918bcb1557683df4fbdf4902678620cea30b2ebdea",
       "stratum": "repair",
       "taskId": "pr-1397"
     },
@@ -975,7 +975,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1428.json",
-      "recordSha256": "98485a2059f017fa7a22f36f9a12e5fb4fbc400c2e6e5682bf852565d391cd39",
+      "recordSha256": "dfcd9908e3320f9f8d6b4b13827813c770ee27eec3636a01de87fe346118ff59",
       "stratum": "repair",
       "taskId": "pr-1428"
     },
@@ -984,7 +984,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1477.json",
-      "recordSha256": "e4d81a25fadadfe295d37b373f1af99f48baeff0127d8e172004bdeb8c6f82f5",
+      "recordSha256": "cae14babdae5a4bd6df0adf05ecd7e5a164d23b2bf91d70f03dda4c6ebbc9615",
       "stratum": "repair",
       "taskId": "pr-1477"
     },
@@ -993,7 +993,7 @@
       "partition": "holdout",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1488.json",
-      "recordSha256": "c8f01b39915ddf13e015147d90b0589484472cbcb6769deae5dd2b4bdf1a2e93",
+      "recordSha256": "a48da78a50ce507a7fcb179a40e0eebf9443757bca0fc6b31cc31534b136982f",
       "stratum": "repair",
       "taskId": "pr-1488"
     },
@@ -1002,7 +1002,7 @@
       "partition": "discovery",
       "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-1649.json",
-      "recordSha256": "5c0f6da8611fe5b9df5680def2e891b9e29a061056b981e5e9d480873e74d032",
+      "recordSha256": "63a3d1f7afa08c7fd57041baf9b6672206b5f6a6d56f97fef421d2646f39c8dc",
       "stratum": "repair",
       "taskId": "pr-1649"
     }

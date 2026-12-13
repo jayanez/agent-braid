@@ -1,9 +1,12 @@
 # Task pr-462
 
 The code is this repository at commit `c87abf2be8e0d402cfd817066d7cdc57741cc13d` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
-Reported behaviour: align registered source schedule and preserve capture evidence.
+Reported behaviours:
+
+- align registered source schedule and preserve capture evidence
+- align registered source schedule and retain obtained evidence
 
 Change the code, not the tests, so that the 7 failing tests pass and the 11 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 

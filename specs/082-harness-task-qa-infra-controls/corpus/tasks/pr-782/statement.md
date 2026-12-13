@@ -1,7 +1,7 @@
 # Task pr-782
 
 The code is this repository at commit `8de4647d6253e575a9fdb726e48570a4a6fb47b7` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: refuse native lab backends under offline or zero-session manifests.
 

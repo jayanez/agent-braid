@@ -9,11 +9,11 @@
     },
     {
       "path": "tasks/pr-1368/statement.md",
-      "sha256": "4ed8a68d35a177035db1893a6d8d34bedaaf77d477eded42b61b53fea6b0839f"
+      "sha256": "73463cbe43b1d4aa5f9633628f6ce412f2a65c18a30eaf4e7ae0f6ff98d34c17"
     },
     {
       "path": "tasks/pr-1368/tests.patch",
-      "sha256": "cfee20f5286b314aab8ebf77f849a2f9d4cab6ec24aafecd9571902ddc008aff"
+      "sha256": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
     }
   ],
   "format": "braid-harness-task/v0.1",
@@ -65,7 +65,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1368/statement.md",
-    "sha256": "4ed8a68d35a177035db1893a6d8d34bedaaf77d477eded42b61b53fea6b0839f"
+    "sha256": "73463cbe43b1d4aa5f9633628f6ce412f2a65c18a30eaf4e7ae0f6ff98d34c17"
   },
   "stratum": "repair",
   "taskId": "pr-1368"

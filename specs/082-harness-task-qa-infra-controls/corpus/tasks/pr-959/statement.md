@@ -1,7 +1,7 @@
 # Task pr-959
 
 The code is this repository at commit `124c74f8490e0eb172247476ec639f6c3434cfd3` with the tests of `tests.patch`
-applied on top. One behaviour is wrong in it and the tests below fail.
+applied on top. The tests below fail; make them pass.
 
 Reported behaviour: probe catalog review fixes RV-04 to RV-15, RV-24 to RV-27 (SPEC-065 T007).
 
