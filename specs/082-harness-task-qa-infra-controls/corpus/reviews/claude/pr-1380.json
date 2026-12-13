@@ -1,0 +1,107 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1380",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380.json",
+    "sha256": "babcb1c7f4c5db7bf4534b98079d3fca7d209de6eb964177e52dd0a44e106d88"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/reference-solution.patch",
+      "sha256": "d84884f7db49f6022f6fa702ddd1bcaac7534c76988b6d4b6079e64c0a86d948"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/statement.md",
+      "sha256": "5e04233c4b9ffca65bd256d88358d6c4a7393796201c1642f89a706acaee2a22"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/tests.patch",
+      "sha256": "65d7f076f032a98c41bd8950fed27222d21d1492f049714b1df5cb254e20f534"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "c0acf9a827c5b1652cf0458fddfba7d60fe91d73",
+    "failToPass": 8,
+    "passToPass": 48
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T17:26:22Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
+      "repository source at c0acf9a827c5b1652cf0458fddfba7d60fe91d73 (git show, git archive)",
+      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
+      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
+      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
+      "any Codex review or cross-critique",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+  },
+  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Title and test ids only."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "Both sides of the change are covered; 48 pass-to-pass ids."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "A keyword argument and one call in harness_hosts_native.py, plus moving the ledger write into it in the driver."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The keyword `on_launch` and its call order are stated in the test doubles."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "No shortcut found."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "\"count a T008 unit only once the host may launch\" matches the reference."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+    }
+  },
+  "commonObservations": [
+    "My scratch run reproduced the oracle exactly: all 8 fail-to-pass ids fail before and pass after (3 by assertion, 5 by test-error), all 48 pass-to-pass ids pass on both sides; 0 mismatches; 0 collected ids sit outside both lists."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "accept: 8 fail-to-pass tests pin the `on_launch` contract (called once after admission and before the session, never on a pre-launch refusal, a raising callback launches nothing and settles the unit) and the driver's ledger counting (a refusal spends nothing; an error, crash or completion counts once; the cap holds across labels)."
+  ],
+  "testsAddedByPatch": 9,
+  "executionAuthorization": false
+}

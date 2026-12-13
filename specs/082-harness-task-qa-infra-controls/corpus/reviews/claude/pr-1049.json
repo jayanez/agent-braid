@@ -1,0 +1,107 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1049",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049.json",
+    "sha256": "2d6254399b8b619428ab3f34b8e8eb776bfd3dab245d4e5ca4b37c16245f1485"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/reference-solution.patch",
+      "sha256": "8ebbb259b870fd41750c4949ff7534349f2a5cc1911aad04c7d24d4070648b33"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/statement.md",
+      "sha256": "6c80e4a874da94fb955cd8a17c4ce77ffadee6f71473d5ff1365678595f16bbf"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/tests.patch",
+      "sha256": "0934b694a5aa04754683e8d80e25f19517550af71ceedd34d2d6b759b46b1dc2"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+    "failToPass": 10,
+    "passToPass": 103
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T17:26:22Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
+      "repository source at e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86 (git show, git archive)",
+      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
+      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
+      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
+      "any Codex review or cross-critique",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+  },
+  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Title and test ids only."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "Allow-list, accounting race and self-check exit codes each have fail-to-pass tests. The accounting-refusal record test (SupervisedRunTests) needs a real macOS run and is outside the oracle on this host, which leaves the integers in the backend record graded only through the driver's `refusal_evidence` filter."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "harness_containment_macos.py and scripts/har_t009_attempt.py only; reproduces the oracle."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The exact profile lines are in the test; `_PROC_PIDTASKINFO` (4), `_PROC_PIDTBSDINFO` (3) and `_TASKINFO_WORDS` already exist at the initial commit; `_SZOMB` is compared only with itself, so its value is free on the grading host."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Profile tests compare rendered text, so a solution could emit the literal lines without wiring them into a working sandbox profile; on Linux nothing executes sandbox-exec. Inherent to a macOS backend graded on Linux."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "Accurate one-line title. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+    }
+  },
+  "commonObservations": [
+    "My scratch run reproduced the oracle exactly: all 10 fail-to-pass ids fail before and pass after (5 by assertion, 5 by test-error), all 103 pass-to-pass ids pass on both sides; 0 mismatches; 79 collected ids sit outside both lists."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "accept: 10 fail-to-pass tests pin the closed sysctl, locale and metadata allow-lists (given literally in the test), `-B` and PYTHONDONTWRITEBYTECODE for the fixture interpreter, compile-check exit codes in the evidence, proc_pidinfo fail-closed handling and the integer-only exit-code and errno printing; the macOS-only runs are skip-guarded or fail on both sides and are correctly outside the oracle."
+  ],
+  "testsAddedByPatch": 13,
+  "executionAuthorization": false
+}

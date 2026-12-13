@@ -1,0 +1,110 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1026",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026.json",
+    "sha256": "d67f890eb864bfa354a637deb9e9d7a7e84e2a38f52be440afe70485c579676f"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/reference-solution.patch",
+      "sha256": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/statement.md",
+      "sha256": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/tests.patch",
+      "sha256": "eff7d1aceb5c00a1eed598fb522ee9e738a5006ed6aea81ebd89e665e851f32a"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+    "failToPass": 8,
+    "passToPass": 98
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T17:26:22Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
+      "repository source at aa40543e9721cb123b293bfc5c203a52d46e719d (git show, git archive)",
+      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
+      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
+      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
+      "any Codex review or cross-critique",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+  },
+  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Commit title and test ids only; tests.patch holds three test modules and a new test helper (tests/view_http_helpers.py)."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The 8 fail-to-pass ids pin the behaviours they test, but test_view_serve (93 tests after the fix, including 3 new request-deadline tests and 3 module-boundary tests) is wholly outside the oracle because its import of view_ingest and view_roots fails before the fix (collection-setup, excluded by OD-10). The server tests that passed before the patch therefore guard nothing."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "Correct (all oracle ids pass), but far wider than the graded behaviour: it splits view_serve into view_ingest and view_roots, adds a per-request deadline and tidies view_paths and view_tail; most of that is graded by no test in the oracle."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Everything the 8 tests need is visible: `load_bundle`, `BUNDLE_FILES` equal to the files of integrations/agent-braid-view/web at the initial commit, the gap payload `{reason: shape-unpinned, strandId, fromSeq: None, toSeq: None}`, `HookIngest(store, max_strands=3)` and the import-boundary subprocess."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Not exploitable for the fail-to-pass set, but an agent may leave test_view_serve.py failing to import, or regress the server's request handling, and still pass, because that module is not graded."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "\"viewer server follow-ups from VIS.1a review\" and \"tidy comments and exports\" do not describe the graded behaviours; the test names do. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+    }
+  },
+  "commonObservations": [
+    "My scratch run reproduced the oracle exactly: all 8 fail-to-pass ids fail before and pass after (6 by assertion, 2 by test-error), all 98 pass-to-pass ids pass on both sides; 0 mismatches; 94 collected ids sit outside both lists.",
+    "Collected outside both lists: 93 test_view_serve ids that pass after the fix and cannot be collected before it, plus one skip."
+  ],
+  "verdict": "needs-owner",
+  "reasons": [
+    "needs-owner: tests.patch rewrites tests/test_view_serve.py to import agent_braid.view_ingest and agent_braid.view_roots, which exist only after the fix, so on the initial state the whole module is a collection-setup error and, under OD-10, none of its 93 post-fix tests is in either list, although the reference rewrites view_serve.py (7 code files, 32 KB).",
+    "Question for the owner: keep pr-1026 with its 8 fail-to-pass and 98 pass-to-pass tests (test_view_cli and test_view_hooks only), accepting that view_serve.py has no direct regression guard and that the request-deadline and module-boundary tests the PR added are ungraded, or reject it as an oracle that does not guard the module the change rewrites?",
+    "Recommendation: keep (accept) and record the limitation. The 8 fail-to-pass tests are discriminating and pin the listed behaviours (bundle allow-list, closed-strand and ended-session gaps, bounded strand tracking, hook ingest import boundary), and test_view_cli.ServeTests and test_view_hooks.HttpTests drive the real server end to end, so a solution that breaks the server still fails pass-to-pass tests. The exclusion follows the OD-10 rule rather than a build error."
+  ],
+  "testsAddedByPatch": 18,
+  "executionAuthorization": false
+}
