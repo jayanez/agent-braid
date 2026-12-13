@@ -55,10 +55,12 @@ or uses the network. Every result keeps `executionAuthorization: false`.
   files; obtained: those records (2026-12-13).
   Obtained 2026-12-13: registered corpus (72 events, SHA-256 in the registration, commit 6f32bca2) before the run; trial 72/72 correct, 0 misses.
   Not obtained: independent labelling (the gate's author wrote the labels) or any outcome claim.
-- [ ] T008 (REQ-009 / SC-009): G4 stop-turn output-form check with loop guard.
+- [x] T008 (REQ-009 / SC-009): G4 stop-turn output-form check with loop guard.
   Dependencies: T005. Target files: `agent_braid/harness_guards.py`,
   `tests/test_harness_guards.py`. Verification: procedure_009. Planned evidence:
-  `evidence/t008.json`; obtained: none.
+  `evidence/t008.json`; obtained: that record (2026-12-13).
+  Obtained 2026-12-13: `stop_check` and caller-held `StopState`; 52 tests pass, 20 of 20 mutation controls killed.
+  Not obtained: native wiring or qualification; the check judges form, not truth.
 
 ## Phase P3 — context and lints
 

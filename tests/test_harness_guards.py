@@ -465,6 +465,123 @@ class TrialCorpusTests(Base):
         self.assertEqual(recorded["corpusSha256"], sha256(CORPUS.read_bytes()).hexdigest())
 
 
+def turn(text, turn_id="t1", active=False, report=False, evidence=False):
+    return {"turn_id": turn_id, "text": text, "stop_hook_active": active,
+            "require_report": report, "require_evidence": evidence}
+
+
+COMPLETE = "Done.\n\nReport: fixed the crash.\nEvidence: see evidence/t001.json"
+
+
+class StopCheckTests(Base):
+    def check(self, value, state=None):
+        return hg.stop_check(value, hg.StopState() if state is None else state)
+
+    def test_trailing_question_outside_a_fence_is_denied(self):
+        for text in ("All done. Should I continue?", "Done\n\nWhat next?\n\n  \n",
+                     "Some text\nIs this ok?   ", "Q?\n```\ncode\n```\n",
+                     "Q?\n~~~\ncode?\n~~~"):
+            with self.subTest(text=text):
+                self.assertRecord(self.check(turn(text)), "deny", "chat-question")
+
+    def test_question_inside_a_fence_or_mid_text_is_allowed(self):
+        for text in ("Done.\n```\nwhy?\n```", "Done.\n```\nwhy?", "Why? Because.\nDone.",
+                     "Is it ok? Yes, it is.",
+                     "Done", "", "   \n\n", "~~~\nx?\n~~~\nDone."):
+            with self.subTest(text=text):
+                self.assertRecord(self.check(turn(text)), "allow", "ok")
+
+    def test_missing_report_is_denied_only_when_required(self):
+        self.assertRecord(self.check(turn("Finished the work.", report=True)), "deny",
+                          "missing-report")
+        self.assertRecord(self.check(turn("Finished the work.")), "allow", "ok")
+        for text in ("Report: done", "Report\ndone", "Intro\n## Report\ndone",
+                     "## Report: done"):
+            with self.subTest(text=text):
+                self.assertRecord(self.check(turn(text, report=True)), "allow", "ok")
+        for text in ("The Report is below", "# Report\nx", "  Report: x",
+                     "```\nReport: x\n```"):
+            with self.subTest(text=text):
+                self.assertRecord(self.check(turn(text, report=True)), "deny",
+                                  "missing-report")
+
+    def test_missing_evidence_is_denied_only_when_required(self):
+        self.assertRecord(self.check(turn("Report: done", evidence=True)), "deny",
+                          "missing-evidence")
+        self.assertRecord(self.check(turn("Report: done")), "allow", "ok")
+        for text in ("see evidence/t005.json", "(specs/092/evidence/t005.json)",
+                     "`evidence/x.md`"):
+            with self.subTest(text=text):
+                self.assertRecord(self.check(turn(text, evidence=True)), "allow", "ok")
+        for text in ("the evidence is good", "evidence/", "evidence and more"):
+            with self.subTest(text=text):
+                self.assertRecord(self.check(turn(text, evidence=True)), "deny",
+                                  "missing-evidence")
+
+    def test_complete_turn_is_allowed(self):
+        self.assertRecord(self.check(turn(COMPLETE, report=True, evidence=True)), "allow", "ok")
+
+    def test_checks_run_in_order_and_one_reason_is_given(self):
+        both = turn("nothing\nReally?", report=True, evidence=True)
+        self.assertRecord(self.check(both), "deny", "chat-question")
+        no_q = turn("nothing", report=True, evidence=True)
+        self.assertRecord(self.check(no_q), "deny", "missing-report")
+
+    def test_at_most_one_deny_per_turn_id(self):
+        state = hg.StopState()
+        bad = turn("Really?", "t9")
+        self.assertRecord(hg.stop_check(bad, state), "deny", "chat-question")
+        self.assertTrue(state.has_denied("t9"))
+        self.assertRecord(hg.stop_check(bad, state), "allow", "already-denied")
+        self.assertRecord(hg.stop_check(turn("Again?", "t9"), state), "allow", "already-denied")
+        self.assertRecord(hg.stop_check(turn("Other?", "t10"), state), "deny", "chat-question")
+        self.assertEqual(state.size, 2)
+
+    def test_allowed_turns_do_not_consume_the_deny(self):
+        state = hg.StopState()
+        self.assertRecord(hg.stop_check(turn("ok", "a"), state), "allow", "ok")
+        self.assertFalse(state.has_denied("a"))
+        self.assertRecord(hg.stop_check(turn("later?", "a"), state), "deny", "chat-question")
+
+    def test_stop_hook_active_always_allows_and_records_nothing(self):
+        state = hg.StopState()
+        bad = turn("Really?", "t1", active=True, report=True, evidence=True)
+        self.assertRecord(hg.stop_check(bad, state), "allow", "stop-hook-active")
+        self.assertEqual(state.size, 0)
+        self.assertRecord(hg.stop_check(turn("Really?", "t1"), state), "deny", "chat-question")
+
+    def test_state_is_caller_held_and_independent(self):
+        first, second = hg.StopState(), hg.StopState()
+        hg.stop_check(turn("Really?"), first)
+        self.assertRecord(hg.stop_check(turn("Really?"), second), "deny", "chat-question")
+
+    def test_state_budget_allows_rather_than_loops(self):
+        state = hg.StopState()
+        for i in range(hg.MAX_TURNS):
+            self.assertEqual(hg.stop_check(turn("q?", f"id{i}"), state)["decision"], "deny")
+        self.assertRecord(hg.stop_check(turn("q?", "one-more"), state), "allow",
+                          "state-budget-exceeded")
+
+    def test_malformed_turns_fail_closed_without_recording(self):
+        state = hg.StopState()
+        good = turn("ok")
+        for bad in (None, [], {}, {**good, "turn_id": ""}, {**good, "turn_id": 3},
+                    {**good, "turn_id": "x" * (hg.MAX_TURN_ID + 1)}, {**good, "text": 3},
+                    {**good, "stop_hook_active": "no"}, {**good, "require_report": 1},
+                    {k: v for k, v in good.items() if k != "require_evidence"},
+                    turn("a" * (hg.MAX_TEXT_BYTES + 1))):
+            with self.subTest(bad=str(bad)[:60]):
+                self.assertRecord(hg.stop_check(bad, state), "deny", "invalid-event")
+        self.assertRecord(hg.stop_check(good, "not a state"), "deny", "invalid-event")
+        self.assertEqual(state.size, 0)
+
+    def test_adapter_and_no_echo(self):
+        record = self.check(turn("secret-text-123?"))
+        self.assertNotIn("secret-text-123", json.dumps(record))
+        self.assertEqual(hg.to_hook_result(record),
+                         {"decision": "deny", "note": "chat-question"})
+
+
 class AdapterTests(Base):
     def test_adapter_returns_exactly_the_hook_result_shape(self):
         deny = hg.to_hook_result(hg.integrity_guard(edit("pyproject.toml")))
