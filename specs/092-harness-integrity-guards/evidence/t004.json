@@ -1,0 +1,55 @@
+{
+  "artifacts": [
+    {"path": "agent_braid/harness_host_codex.py", "sha256": "d68e5360d3eb29378b7b7461c15478598ba8dcb6fdc98110a10e22888f90ee7d"},
+    {"path": "tests/test_harness_host_codex.py", "sha256": "d6073fc9d99ca15edff7cc41483f08c0ecf39d25e474aa8574eda2009e777fd7"}
+  ],
+  "baseCommit": "d4aa8e28",
+  "commands": [
+    {
+      "command": "python3 -m unittest tests.test_harness_host_codex tests.test_harness_host_codex_observed tests.test_harness_verification tests.test_harness_t005_cohort",
+      "exit": 0,
+      "tests": 135,
+      "note": "tests.test_harness_host_codex alone: 71 tests, 7 new in AttemptEnvTests; no existing test needed a change"
+    },
+    {
+      "command": "python3 -m scripts.validate_spec_kit",
+      "exit": 0,
+      "note": "Spec Kit structural gates passed"
+    }
+  ],
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "mutationControls": [
+    {
+      "control": "`_overlap` made to return False (registry never detects overlap)",
+      "covers": "procedure_005 / SC-005 nested and shared",
+      "result": "FAILED (failures=5)"
+    },
+    {
+      "control": "symlink refusal in `check_attempt_dir` replaced by `pass`",
+      "covers": "procedure_005 / SC-005 symlinked directory",
+      "result": "FAILED (failures=3)"
+    },
+    {
+      "control": "ENV_ALLOWED without NPM_CONFIG_PREFIX and PYTHONUSERBASE",
+      "covers": "REQ-005 allow-list admits the two new names",
+      "result": "FAILED (failures=1)"
+    },
+    {
+      "control": "derived attempt-directory nesting check disabled (value overlap only)",
+      "covers": "nested attempt directories such as /w/a1 and /w/a1/b",
+      "result": "FAILED (failures=2)"
+    }
+  ],
+  "limits": [
+    "Lexical only: the registry never touches the filesystem; `check_attempt_dir` checks existing components with lstat and cannot see a link created later (time-of-check to time-of-use).",
+    "The host's own behaviour under these variables is not observed; no native Codex run was made (NATIVE_DISPATCH_QUALIFIED stays false).",
+    "A host whose login lives under HOME only is not covered (spec assumption); CODEX_HOME is deliberately shared across attempts and excluded from the overlap check.",
+    "Mutation controls edit one rule at a time and were reverted; they are not a mutation-testing tool run."
+  ],
+  "outcome": "OK",
+  "requirements": ["REQ-005"],
+  "scenarios": ["SC-005"],
+  "task": "T004"
+}

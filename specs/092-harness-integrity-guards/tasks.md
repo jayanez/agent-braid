@@ -31,11 +31,13 @@ or uses the network. Every result keeps `executionAuthorization: false`.
   obtained: `evidence/t003.json` (2026-12-13).
   Obtained 2026-12-13: `reviewedThrough` holds 11 dispositions (4 adopted, 5 already covered,
   1 not applicable, 1 deferred); search and refinement tests (95) and the Spec Kit validator pass.
-- [ ] T004 (REQ-005 / SC-005): U4 per-attempt isolation environment in the Codex
+- [x] T004 (REQ-005 / SC-005): U4 per-attempt isolation environment in the Codex
   adapter: `attempt_env`, `AttemptEnvRegistry`, `check_attempt_dir`, `ENV_ALLOWED`.
   Dependencies: T001, OD-5. Target files: `agent_braid/harness_host_codex.py`,
   `tests/test_harness_host_codex.py`. Verification: procedure_005. Planned evidence:
-  `evidence/t004.json`; obtained: none.
+  `evidence/t004.json`; obtained: `evidence/t004.json` (2026-12-13).
+  Obtained 2026-12-13: `tests.test_harness_host_codex` 71 tests OK (7 new); 135 across the
+  four Codex-related modules. Four mutation controls each fail 1 to 5 tests.
 
 ## Phase P2 — guard policies
 
