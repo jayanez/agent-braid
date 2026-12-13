@@ -31,9 +31,11 @@ starts no agent, model or container.
 | procedure_003 | `python3 -m unittest tests.test_har_corpus_inventory` |
 | procedure_004 | `python3 -m unittest tests.test_har_corpus_partition tests.test_harness_task_corpus` |
 | procedure_005 | `python3 -m unittest tests.test_harness_task_corpus` |
+| procedure_002 (task construction, T008), procedure_006, procedure_007 | `python3 -m unittest tests.test_har_task_qa` |
 | procedure_009, procedure_010, procedure_011 | `python3 -m unittest tests.test_harness_trials` |
 | Structural gate for this folder | `python3 -m scripts.validate_spec_kit` |
 
-procedure_006 and procedure_007 (T009, T010) have no test command yet: their tests
-are written under those tasks. procedure_001, procedure_008, procedure_012 and
-procedure_013 are record inspections with no test command.
+The QA runs themselves are `python3 scripts/har_corpus_tasks.py build` (T008) and
+`python3 scripts/har_task_qa.py run` then `finalize` (T009, T010); they run the
+repository's own tests locally and take a long time. procedure_001, procedure_008,
+procedure_012 and procedure_013 are record inspections with no test command.

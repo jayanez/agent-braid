@@ -1,0 +1,470 @@
+diff --git a/specs/065-native-claude-containment/evidence/recheck-t009-accounting.md b/specs/065-native-claude-containment/evidence/recheck-t009-accounting.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..93b9a0763eb8ac1889cb36b4d01717c7b1cf36fe
+--- /dev/null
++++ b/specs/065-native-claude-containment/evidence/recheck-t009-accounting.md
+@@ -0,0 +1,63 @@
++# SPEC-065: security re-check of the T009 process-accounting edit
++
++**Not a qualification.** No record is issued, no effect is qualified, nothing native is authorized;
++`executionAuthorization` stays `false`. Self re-check by the implementing agent (not independent); the
++orchestrator's re-check is owed. Nothing native was run.
++
++| Item | Value |
++|---|---|
++| Date | 2026-11-04 |
++| Cause | `t009-selfcheck2-20261104.md` |
++| Branch / base | `har/065-t009-accounting-eperm`, `origin/develop` `a7369672` |
++| Scope | `agent_braid/harness_containment_macos.py`: `_libsystem` (sysctl prototype), constants, `_kinfo`, `_task_resident` (was `_pidinfo`), `_user_processes`, `_process_links`, `_resident_bytes`, `_unreadable_tasks`, `_Lineage`, `_resource_limit`, `_sweep`, the `finally` block of `_supervise`. `scripts/har_t009_attempt.py`: `_NOISE`, `refusal_evidence`, `self_check` |
++| Not touched | the SBPL allow-list (#1049), `cli.py`, `ownership.py`, `harness_transport_claude.py`, `harness_quota.py`, probes, `harness_lab.py`, docs/STATUS.md, ROADMAP.md, SPEC_MILESTONE_INDEX.md, CONSTITUTION.md |
++| Verdict | **GO**, with the residuals below. Required fixes: none |
++| Hashes | Backend module sha256 `c45235ff...04ea` -> `957e2463ac1151640a1617f0d141e5c3fb6e585fa4ecf910ca79710c30d69bb1`. Environment hash moves. Catalog hash does not move (`842f47fc18b843d81cf866478a0b895b29be0d81b5b5b29d0fd648da2ff8599b`). Profiles unchanged |
++
++## Line by line
++
++1. **`_kinfo`.** Read-only process-table query of one pid; it takes no task port and cannot affect the
++   process. Offsets 0 (`p_starttime` timeval), 36 (`p_stat`), 40 (`p_pid`), 560 (`e_ppid`), 564 (`e_pgid`) of the
++   648-byte record; `p_pid` is compared with the request and the size must be exactly 648, so a layout
++   change fails closed rather than misreading. A unit test compares the real table with `os.getppid`,
++   `os.getpgrp`. `ESRCH`/empty is the only "gone". **GO.**
++2. **Strict part unchanged.** `_task_resident` keeps the old rule: `ESRCH` gone; live exited-unreaped
++   (`SZOMB`, now read from `_kinfo`) gone; anything else live and unreadable raises
++   `process-accounting-failed` with errno and flavor. It is now called only for the child and members, so a
++   member whose memory cannot be read still refuses the run (tests: unit and run level). **GO.**
++3. **Classification (`_Lineage`).** Member = the child, or parent in earlier members, or group led by the
++   child/an earlier member. Orphans reparented to launchd keep the group, so a plain double fork is caught
++   (killed, `escapedProcesses` > 0, run unsettled). A vanished or pid-reused process reads as unrelated: it is
++   gone or not ours. If a process cannot be read at all, `_kinfo` raises: fail closed as before. **GO.**
++4. **Sweep and watchdog.** Unrelated new processes are no longer killed, counted or measured. This removes a
++   hazard (killing a GUI session's own agents) and the false refusals. **GO**, with the residuals below.
++5. **Evidence.** `unrelatedProcesses`, `unreadableProcesses` are counts; the driver prints them only
++   when `type(value) is int` and |value| <= 1000. `_unreadable_tasks` only counts `EPERM`; failures are
++   swallowed and never change the verdict. **GO.**
++
++## Escape reasoning and residuals
++
++- **PROC-ESC-1 (new, accepted).** A descendant that calls `setsid`/`setpgid` and is reparented to launchd
++  before a poll saw it with a member parent, or that starts and exits between two polls, is classified
++  unrelated: not killed, not counted, not measured. Before this edit the sweep killed it as "any new process
++  of the user". Mitigations in place: the polls (`_POLL_SECONDS`), `RLIMIT_NPROC` sized from the baseline plus
++  the descendants limit, the group and parent chains, and the profile. Not closed: the process outlives the
++  run and the measurement stays "settled". Evaluated option: `responsibility_get_pid_responsible_for_pid`
++  (private SPI in libSystem; observed to answer for same-uid processes from an ordinary account: a child
++  inherits its parent's responsible pid, pid 1 answers -1). It would separate "inherited from the supervisor"
++  from "launchd agent" without task access, but it is undocumented SPI, unverified in the braidlab session and
++  not needed for this unblock; recommended as a follow-up only if the noise counts or the PROC probes make
++  PROC-ESC-1 matter. A kernel `e_sess` comparison was also considered; it is a kernel pointer and adds nothing
++  over the group for a child started with `start_new_session`.
++- **XPC / launchd spawn.** A process asking launchd to spawn work (ppid 1, own group) would read as unrelated.
++  The profile denies every `mach-lookup` for the child, so it cannot reach launchd or any XPC service; the
++  `launch` allow-list (#1049) adds none. This stays a profile property to keep in every future allow-list
++  re-check.
++- **PROC-ESC-2.** Membership by bare pid in `_pids`: a dead member's pid reused by an unrelated process makes
++  that process's children read as members; they would be killed by pid. Window is one run, same user, the
++  child's own pids; the start time is checked for the classified process but not for its parent. Accepted.
++- **ACC-1.** `_kinfo` offsets are fixed for the 648-byte layout of macOS on arm64 and x86_64; any other size
++  fails closed.
++- **ACC-2.** A member whose `proc_pidinfo` TASKINFO fails with `EPERM` (for example a platform binary as
++  fixture interpreter) still refuses the run, as before; the next self-check shows whether that happens.
++- Carried: SYS-01 to SYS-03, DRV-04, 07, 08, 09, 11, 13, 15, MDRV-01 to MDRV-04.
+diff --git a/specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md b/specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ed65c632b11a01bc1e93c890f5879f3374f3309
+--- /dev/null
++++ b/specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md
+@@ -0,0 +1,54 @@
++# T009 self-check 2 (2026-11-04): process accounting refused the F4 probes, and the change
++
++Not a qualification. Nothing here issues a record, qualifies an effect or authorizes a session;
++`executionAuthorization` stays `false`. Nothing native was run by the orchestrator or this agent (no `claude`,
++no `sandbox-exec`, no `sudo`, no `launchctl`); the facts below are the founder's output, relayed, plus
++read-only inspection of the orchestrator's own processes.
++
++## 1. Facts: `--self-check --founder-go` after #1049 (macOS 27.2, braidlab GUI session by fast user switching, 09:51)
++
++- The compile check now passes on every entry (`compileExit`: allowed 0, denied 71): the #1049 allow-list works.
++- The check then fails at stage `f4-probes`: `fixture` and `launch-probe` are refused
++  `process-accounting-failed` with `accountingErrno` 1 (`EPERM`) and `accountingFlavor` 3
++  (`PROC_PIDTBSDINFO`); `launch` ends `self-check-failed` because FS-01 observed `error` (the runs it depends
++  on were refused); every F4 probe observed `error`; `probeRuns` is empty.
++- Host observation (read-only): the braidlab account has about 347 processes (a full GUI session) and launchd
++  keeps spawning per-user agents and XPC services. From another account `proc_pidinfo(BSDINFO)` fails with
++  `EPERM` for all of them; from braidlab itself it evidently fails for some same-uid processes too.
++
++## 2. Root cause
++
++`_user_processes(uid)` called `proc_pidinfo(PROC_PIDTBSDINFO)` on every pid of the dedicated user, to get the
++start time, and `_Lineage.observe` called it again for the parent. `_pidinfo` fails closed on any live process
++that is not `ESRCH` or a zombie. The call path that hit `EPERM` is therefore the per-user listing used by
++`baseline = _user_processes(uid)`, by the watchdog poll (`_resource_limit`) and by the final sweep, not the
++child's group: a process that only exists in the GUI session (not the child, not a descendant) made the whole
++run refuse. The sweep also treated every new process of the user as an escape, so even a readable launchd agent
++appearing during a run would have killed it and left the run unsettled.
++
++## 3. Change (`agent_braid/harness_containment_macos.py`)
++
++- `_kinfo(pid)`: `sysctl(CTL_KERN, KERN_PROC, KERN_PROC_PID, pid)` into a 648-byte `struct kinfo_proc`; reads
++  start time (`p_starttime`), `p_stat`, `e_ppid`, `e_pgid` at fixed offsets (0, 36, 560, 564; offsets checked
++  against the real table in a test). No task access is needed. `ESRCH` or an empty answer is "gone"; any other
++  errno, a wrong size or a record of another pid fails closed.
++- `_user_processes` and `_process_links` (parent and group in one read, discarded when the start time differs)
++  use `_kinfo`. `proc_pidinfo` remains only for `PROC_PIDTASKINFO` (resident memory), in `_task_resident`, with
++  the same fail-closed rule as before (zombie or gone: 0; live and unreadable: `process-accounting-failed`).
++- `_Lineage` classifies a new process as the child's when it is the child, its parent is the child or an
++  earlier member, or its process group is led by the child or an earlier member. `members()` is that set;
++  `unrelated()` is everything else seen.
++- Memory is measured only for the child's own tree; the sweep kills and counts as escaped only that tree.
++  Unrelated new processes are neither measured, killed nor counted as escapes.
++- Evidence: the run record has `unrelatedProcesses` (distinct unrelated new processes seen) and
++  `unreadableProcesses` (those among them that `proc_pidinfo` TASKINFO refuses with `EPERM`, probed once after
++  the sweep, never acted on). `scripts/har_t009_attempt.py` prints both, integers only, in `backendRefusals`
++  and `probeRuns`. The next self-check shows the noise level and whether the cause above holds.
++
++## 4. Hashes
++
++Backend module sha256 `c45235ffbd20b9be382cc84826cacb09e288b58c138fa613d98c4ef9b02004ea` ->
++`957e2463ac1151640a1617f0d141e5c3fb6e585fa4ecf910ca79710c30d69bb1`; the environment hash moves (the backend is
++a component). The catalog hash does not move (`harness_qualification_probes.py` untouched) and the profiles are
++unchanged. The dry run, the installed copy (runbook step 5) and the orchestrator's re-check are repeated before
++the self-check is re-run.
+diff --git a/specs/065-native-claude-containment/tasks.md b/specs/065-native-claude-containment/tasks.md
+index 68b63cbf2a5ae6c52c0f387da3fcca0afbbe5d75..117be419604f52d245f577657b972c075ac50c25 100644
+--- a/specs/065-native-claude-containment/tasks.md
++++ b/specs/065-native-claude-containment/tasks.md
+@@ -245,8 +245,16 @@ shared object store fails the portable-root check).
+   self-check now prints exit codes (`compileExit`, `exitCode`, `probeRuns`) and the errno of an accounting
+   failure, integers only. The backend edit moves the environment hash (the catalog hash does not); the dry
+   run, the installed copy and the orchestrator's re-check are repeated before the self-check is re-run. The
+-  NC-10 counter decision for the refused session 1 is a new attempt with 3 sessions. This task stays
+-  unchecked.
++  NC-10 counter decision for the refused session 1 is a new attempt with 3 sessions.
++  Self-check 2, 2026-11-04 (`evidence/t009-selfcheck2-20261104.md`; re-check `evidence/recheck-t009-accounting.md`):
++  the compile check passes on every entry (#1049) but the F4 probes were refused `process-accounting-failed`
++  (errno 1, flavor 3): the per-user process listing read `PROC_PIDTBSDINFO` of every process of the GUI session,
++  which fails with `EPERM` for processes that are not the child's. Process listing, parentage, group and start
++  time now come from `sysctl KERN_PROC_PID`; `proc_pidinfo` stays only for memory of the child's own tree
++  (fail closed); unrelated new processes are no longer killed or counted as escapes; run records carry
++  `unrelatedProcesses` and `unreadableProcesses`. Residuals PROC-ESC-1 and PROC-ESC-2 (re-check). The backend
++  edit moves the environment hash (the catalog hash does not); the dry run, the installed copy and the
++  orchestrator's re-check are repeated before the self-check is re-run.
+   Status 2026-11-04: the founder gave the go for T009 and asked for the operator runbook to be
+   automated (`evidence/founder-decisions-20261104b.json`, verbatim: "Go pero quiero que prepares tú el
+   runbook para que todo sea completamente automatizado"). Steps 0 to 8 are now
+diff --git a/tests/test_har_t009_attempt.py b/tests/test_har_t009_attempt.py
+index cc87a8a7697f470f4fe87c60de9029d63f275d9a..6698f51a2d8816cba4f764c7e93737932134dfb3 100644
+--- a/tests/test_har_t009_attempt.py
++++ b/tests/test_har_t009_attempt.py
+@@ -1065,6 +1065,20 @@ class SelfCheckTests(unittest.TestCase):
+         code, report, _ = self.run_check(backend, f4=lambda probe, be: backend.run_evidence.extend(ran) or "error")
+         self.assertEqual(report["probeRuns"], [{"entry": "fixture", "exitCode": 3}])
+ 
++    def test_the_noise_level_of_a_run_is_printed_as_integers_only(self):
++        backend = FakeBackend(raises=lab.LabError("self-check-failed"))
++        ran = [backend_record("fixture", None, exitCode=0, unrelatedProcesses=12, unreadableProcesses=9),
++               backend_record("launch", None, exitCode=0, unrelatedProcesses="/Users/x", unreadableProcesses=True)]
++        code, report, _ = self.run_check(backend, f4=lambda probe, be: backend.run_evidence.extend(ran) or "error")
++        self.assertEqual(report["probeRuns"], [
++            {"entry": "fixture", "exitCode": 0, "unrelatedProcesses": 12, "unreadableProcesses": 9},
++            {"entry": "launch", "exitCode": 0}])
++        refused = backend_record("fixture", "process-accounting-failed", unrelatedProcesses=3,
++                                 unreadableProcesses=2, unattributedProcesses=5)
++        self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=[refused])), [
++            {"entry": "fixture", "refused": "process-accounting-failed", "unrelatedProcesses": 3,
++             "unreadableProcesses": 2}])
++
+     def test_a_refusal_before_the_compile_check_names_that_stage(self):
+         report = self.run_check(FakeBackend(raises=lab.LabError("workspace-leftovers")))[1]
+         self.assertEqual((report["refusal"], report["stage"]), ("workspace-leftovers", "mechanism-or-workspace"))
+diff --git a/tests/test_harness_containment_macos.py b/tests/test_harness_containment_macos.py
+index d73a01bc994a5928dcb6ce0a553d098aeffa0eaa..ca8f6544bbc01a847f4e8c975a9029c5ed8723ce 100644
+--- a/tests/test_harness_containment_macos.py
++++ b/tests/test_harness_containment_macos.py
+@@ -22,6 +22,7 @@ import signal
+ import socket
+ import ssl
+ import stat
++import struct
+ import subprocess
+ import sys
+ import tempfile
+@@ -131,7 +132,7 @@ def make_backend(machine: Machine, *, runner=expected_probes, operator: str = OP
+ def host(machine: Machine, *, facts: mac.HostFacts = FACTS, uid: int | None = None, darwin: bool = True,
+          stub_compile_check: bool = True, processes=None, env: dict | None = None,
+          mechanism_uid: int | None = None, gids: tuple[int, ...] = (20,), pw_gid: int = 20,
+-         operator_uid: int | None = None, home: str | None = None, parent=None):
++         operator_uid: int | None = None, home: str | None = None, links=None, resident=None):
+     """Stub every Darwin fact; ``processes`` stubs the per-user process listing.
+ 
+     Runs as the test runner's uid, which must be at least 500 (``_MIN_HUMAN_UID``, RV-16).
+@@ -167,8 +168,8 @@ def host(machine: Machine, *, facts: mac.HostFacts = FACTS, uid: int | None = No
+             "pwd": SimpleNamespace(getpwnam=getpwnam), "SANDBOX_EXEC": machine.sandbox,
+             "_MECHANISM_UID": os.getuid() if mechanism_uid is None else mechanism_uid,
+             "_user_processes": processes or (lambda uid: BASELINE),
+-            "_resident_bytes": lambda processes: 0, "_account_groups": lambda account, gid: gids,
+-            "_process_parent": parent or (lambda pid: None),
++            "_resident_bytes": resident or (lambda processes: 0), "_account_groups": lambda account, gid: gids,
++            "_process_links": links or (lambda identity: (None, None)),
+             "_trusted_file": trusted,
+         }
+         for name, value in patches.items():
+@@ -929,33 +930,12 @@ class SupervisedRunTests(unittest.TestCase):
+         self.assertEqual(caught.exception.reason, "workspace-unavailable")
+         self.assertEqual(self.backend.run_evidence[-1]["refused"], "workspace-unavailable")
+ 
+-    def test_escaped_process_is_swept_and_unsettles(self):
+-        alive = {"escapee": False}
+-        escapee = (999_999, 7)
++    def leaver(self, *, killable: bool, parent: bool, source=b"import time\ntime.sleep(0.6)\n",
++               group: bool = False, resident=None):
++        """A process of the dedicated user that appears while the child runs and outlives the group.
+ 
+-        def processes(uid):
+-            return BASELINE | ({escapee} if alive["escapee"] else set())
+-
+-        def fake_kill(pid, sig):
+-            alive["escapee"] = False
+-
+-        real_settle = mac._settle
+-
+-        def settle(pgid):  # the escapee shows up outside the group once the group is gone
+-            alive["escapee"] = True
+-            return real_settle(pgid)
+-
+-        with host(self.machine, processes=processes), mock.patch.object(mac, "_settle", settle), \
+-                mock.patch.object(mac.os, "kill", side_effect=fake_kill) as kill_mock:
+-            result = self.backend.run(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits(wall_seconds=5))
+-        self.assertFalse(result.settled)
+-        evidence = self.backend.run_evidence[-1]
+-        self.assertEqual((evidence["escapedProcesses"], evidence["survivingProcesses"]), (1, 0))
+-        self.assertEqual((result.escaped_processes, result.surviving_processes), (1, 0))
+-        kill_mock.assert_called_with(999_999, mac.signal.SIGKILL)
+-
+-    def leaver(self, *, killable: bool, parent: bool, source=b"import time\ntime.sleep(0.6)\n"):
+-        """A process of the dedicated user that appears while the child runs and outlives the group."""
++        ``parent``: its parent is the child; ``group``: it is in the child's process group (an orphan);
++        neither: an unrelated process (``launchd`` parent, a group of its own)."""
+         ghost, state = (999_999, 7), {"calls": 0, "dead": False}
+         spawned = []
+         real_popen = mac.subprocess.Popen
+@@ -972,7 +952,9 @@ class SupervisedRunTests(unittest.TestCase):
+             state["dead"] = state["dead"] or killable
+ 
+         with host(self.machine, processes=processes,
+-                  parent=lambda pid: spawned[0].pid if parent and pid == ghost[0] else None), \
++                  links=lambda identity: (spawned[0].pid if parent and identity == ghost else 1,
++                                          spawned[0].pid if group and identity == ghost else identity[0]),
++                  resident=resident), \
+                 mock.patch.object(mac.subprocess, "Popen", popen), mock.patch.object(mac.os, "kill", fake_kill):
+             return self.backend.run(source, Path(self.machine.candidate()), lab.FixtureLimits(wall_seconds=5))
+ 
+@@ -985,11 +967,49 @@ class SupervisedRunTests(unittest.TestCase):
+         self.assertEqual((evidence["escapedProcesses"], evidence["escapedDescendants"],
+                           evidence["unattributedProcesses"], evidence["survivingProcesses"]), (1, 1, 0, 0))
+ 
+-    def test_a_leaver_never_seen_in_the_childs_tree_is_unattributed(self):
+-        result = self.leaver(killable=True, parent=False)
++    def test_an_orphan_of_the_childs_group_is_an_escape_even_if_never_seen_with_the_child_as_parent(self):
++        result = self.leaver(killable=True, parent=False, group=True)  # surviving 0: the kill reached it
+         self.assertEqual((result.escaped_processes, result.escaped_descendants, result.surviving_processes),
+-                         (1, 0, 0))
+-        self.assertEqual(self.backend.run_evidence[-1]["unattributedProcesses"], 1)
++                         (1, 1, 0))
++        self.assertFalse(result.settled)
++
++    def test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle(self):
++        kills = []
++        real_kill = mac.os.kill
++        with mock.patch.object(mac.os, "kill", lambda pid, sig: kills.append(pid) or real_kill(pid, sig)):
++            result = self.leaver(killable=False, parent=False)
++        self.assertNotIn(999_999, kills)
++        self.assertEqual((result.escaped_processes, result.surviving_processes, result.settled), (0, 0, True))
++        evidence = self.backend.run_evidence[-1]
++        self.assertEqual((evidence["unrelatedProcesses"], evidence["escapedProcesses"]), (1, 0))
++        self.assertNotIn("refused", evidence)
++
++    def test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not(self):
++        def unreadable(pid):
++            if pid == 999_999:
++                raise mac._accounting_error(errno.EPERM, mac._PROC_PIDTASKINFO)
++            return 0
++        # unrelated: never measured, the run is settled
++        self.leaver(killable=False, parent=False, resident=lambda processes: sum(unreadable(p) for p, _ in processes))
++        self.assertNotIn("refused", self.backend.run_evidence[-1])
++        # member: measured, fails closed with errno and flavor
++        with self.assertRaises(lab.LabError) as caught:
++            self.leaver(killable=False, parent=True, resident=lambda processes: sum(unreadable(p) for p, _ in processes))
++        self.assertEqual(caught.exception.reason, "process-accounting-failed")
++        self.assertEqual(self.backend.run_evidence[-1]["accountingErrno"], errno.EPERM)
++
++    def test_the_memory_watchdog_measures_only_the_childs_own_tree(self):
++        measured = []
++        self.leaver(killable=False, parent=False,
++                    resident=lambda processes: measured.append(set(processes)) or 0)
++        self.assertTrue(measured)
++        self.assertNotIn((999_999, 7), set().union(*measured))
++
++    def test_the_noise_counts_are_integers_in_the_run_evidence(self):
++        with mock.patch.object(mac, "_unreadable_tasks", lambda processes: len(processes) * 10):
++            self.leaver(killable=False, parent=False)
++        evidence = self.backend.run_evidence[-1]
++        self.assertEqual((evidence["unrelatedProcesses"], evidence["unreadableProcesses"]), (1, 10))
+ 
+     def test_a_survivor_that_resists_every_kill_is_reported_after_the_final_sweep(self):
+         result = self.leaver(killable=False, parent=True, source=b"pass\n")
+@@ -999,9 +1019,24 @@ class SupervisedRunTests(unittest.TestCase):
+     def test_lineage_follows_grandchildren_whatever_the_listing_order(self):
+         lineage = mac._Lineage(100)
+         parents = {200: 100, 300: 200, 400: 1}
+-        with mock.patch.object(mac, "_process_parent", parents.get):
++        with mock.patch.object(mac, "_process_links", lambda identity: (parents[identity[0]], identity[0])):
+             lineage.observe({(300, 3), (200, 2), (400, 4)})
+         self.assertEqual(lineage.identities, {(200, 2), (300, 3)})
++        self.assertEqual(lineage.unrelated(), {(400, 4)})
++
++    def test_lineage_keeps_a_reparented_member_of_the_childs_group_and_the_root(self):
++        lineage = mac._Lineage(100)
++        parents, groups = {100: 7, 200: 1, 300: 1, 400: 1}, {100: 100, 200: 100, 300: 300, 400: 999}
++        with mock.patch.object(mac, "_process_links", lambda identity: (parents[identity[0]], groups[identity[0]])):
++            members = lineage.members({(100, 1), (200, 2), (300, 3), (400, 4)})
++        self.assertEqual(members, {(100, 1), (200, 2)})
++        self.assertEqual(lineage.identities, {(200, 2)})
++        self.assertEqual(lineage.unrelated(), {(300, 3), (400, 4)})
++
++    def test_a_process_that_vanished_before_it_was_classified_is_unrelated(self):
++        lineage = mac._Lineage(100)
++        with mock.patch.object(mac, "_process_links", lambda identity: (None, None)):
++            self.assertEqual(lineage.members({(500, 5)}), set())
+ 
+     def test_results_extend_the_lab_and_host_results_additively(self):
+         with host(self.machine):
+@@ -1255,7 +1290,7 @@ class SupervisedRunTests(unittest.TestCase):
+                 if not host_args:
+                     self.machine.repin(account="gone-account")
+                     self.backend.policy = self.machine.policy
+-                self.backend._sweep(os.getuid(), set())
++                self.backend._sweep(os.getuid(), set(), mac._Lineage(1))
+             self.assertEqual(caught.exception.reason, "dedicated-user-required")
+ 
+     def test_preamble_failure_refuses(self):
+@@ -1398,33 +1433,105 @@ class LiveOutputTests(unittest.TestCase):
+         self.assertEqual(caught.exception.reason, "invalid-launch")
+ 
+ 
+-class PidInfoTests(unittest.TestCase):
+-    """proc_pidinfo failures: gone and exited processes are not accounting failures, unreadable ones are."""
++def kinfo_record(pid: int, *, ppid: int = 1, pgid: int = 1, stat: int = 2, seconds: int = 1_700_000_000,
++                 microseconds: int = 5) -> bytes:
++    """A 648-byte ``struct kinfo_proc`` with only the fields the backend reads."""
++    raw = bytearray(mac._KINFO_BYTES)
++    struct.pack_into("=qi", raw, 0, seconds, microseconds)
++    raw[mac._KP_STAT] = stat
++    struct.pack_into("=i", raw, mac._KP_PID, pid)
++    struct.pack_into("=i", raw, mac._KP_PPID, ppid)
++    struct.pack_into("=i", raw, mac._KP_PGID, pgid)
++    return bytes(raw)
++
+ 
+-    def fake(self, outcomes):
++class ProcessAccountingTests(unittest.TestCase):
++    """Process-table reads (no task access) classify any process; task reads fail closed for a live one."""
++
++    def fake(self, *, task=0, kinfo=None, sysctl_error=0, sysctl_size=None):
++        """``task``: errno of proc_pidinfo (0: readable); ``kinfo``: the record sysctl returns (None: gone)."""
+         def proc_pidinfo(pid, flavor, arg, buffer, size):
+-            code, status = outcomes[flavor]
+-            if code:
+-                ctypes.set_errno(code)
+-                return 0
+-            buffer[0] = status << 32  # pbi_status is the high half of the first word
++            if task:
++                ctypes.set_errno(task)
++                return -1
++            buffer[1] = 4096
+             return size
+-        return mock.patch.object(mac, "_libsystem", lambda: SimpleNamespace(proc_pidinfo=proc_pidinfo))
+ 
+-    def test_a_process_that_is_gone_is_none(self):
+-        with self.fake({4: (errno.ESRCH, 0)}):
+-            self.assertIsNone(mac._pidinfo(os.getpid(), mac._PROC_PIDTASKINFO, mac._TASKINFO_WORDS))
++        def sysctl(mib, count, buffer, size, new, newlen):
++            if sysctl_error:
++                ctypes.set_errno(sysctl_error)
++                return -1
++            if kinfo is None:
++                size._obj.value = 0
++                return 0
++            ctypes.memmove(buffer, kinfo, len(kinfo))
++            size._obj.value = len(kinfo) if sysctl_size is None else sysctl_size
++            return 0
++
++        return mock.patch.object(mac, "_libsystem",
++                                 lambda: SimpleNamespace(proc_pidinfo=proc_pidinfo, sysctl=sysctl))
++
++    def test_kinfo_reads_start_parent_group_and_state_without_task_access(self):
++        with self.fake(task=errno.EPERM, kinfo=kinfo_record(77, ppid=1, pgid=55, stat=2)):
++            self.assertEqual(mac._kinfo(77), (1_700_000_000_000_005, 1, 55, 2))
++            self.assertEqual(mac._process_links((77, 1_700_000_000_000_005)), (1, 55))
++            self.assertEqual(mac._process_links((77, 1)), (None, None))  # the pid was reused
++
++    def test_kinfo_of_a_process_that_is_gone_is_none(self):
++        for fake in (self.fake(kinfo=None), self.fake(sysctl_error=errno.ESRCH)):
++            with fake:
++                self.assertIsNone(mac._kinfo(77))
++                self.assertEqual(mac._process_links((77, 1)), (None, None))
++
++    def test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record(self):
++        cases = (dict(sysctl_error=errno.EPERM), dict(kinfo=kinfo_record(78)),
++                 dict(kinfo=kinfo_record(77), sysctl_size=100))
++        for case in cases:
++            with self.subTest(case), self.fake(**case), self.assertRaises(lab.LabError) as caught:
++                mac._kinfo(77)
++            self.assertEqual((caught.exception.reason, caught.exception.flavor),
++                             ("process-accounting-failed", mac._KERN_PROC))
++
++    def test_the_real_process_table_agrees_with_the_os(self):
++        if sys.platform != "darwin":
++            self.skipTest("macOS only")
++        start, parent, group, state = mac._kinfo(os.getpid())
++        self.assertEqual((parent, group), (os.getppid(), os.getpgrp()))
++        self.assertGreater(start, 0)
++        self.assertNotEqual(state, mac._SZOMB)
++        self.assertIsNone(mac._kinfo(2 ** 22 - 3))
++
++    def test_a_task_read_of_a_process_that_is_gone_is_none(self):
++        with self.fake(task=errno.ESRCH):
++            self.assertIsNone(mac._task_resident(os.getpid()))
+ 
+     def test_an_exited_unreaped_process_has_no_task_and_counts_as_gone(self):
+-        with self.fake({4: (errno.EPERM, 0), 3: (0, mac._SZOMB)}):
+-            self.assertIsNone(mac._pidinfo(os.getpid(), mac._PROC_PIDTASKINFO, mac._TASKINFO_WORDS))
++        with self.fake(task=errno.EPERM, kinfo=kinfo_record(os.getpid(), stat=mac._SZOMB)):
++            self.assertIsNone(mac._task_resident(os.getpid()))
++        with self.fake(task=errno.EPERM, kinfo=None):
++            self.assertIsNone(mac._task_resident(os.getpid()))
+ 
+     def test_a_live_unreadable_process_fails_closed_with_errno_and_flavor(self):
+-        with self.fake({4: (errno.EPERM, 0), 3: (0, 2)}), self.assertRaises(lab.LabError) as caught:
+-            mac._pidinfo(os.getpid(), mac._PROC_PIDTASKINFO, mac._TASKINFO_WORDS)
++        with self.fake(task=errno.EPERM, kinfo=kinfo_record(os.getpid())), \
++                self.assertRaises(lab.LabError) as caught:
++            mac._task_resident(os.getpid())
+         self.assertEqual((caught.exception.reason, caught.exception.errno_code, caught.exception.flavor),
+                          ("process-accounting-failed", errno.EPERM, mac._PROC_PIDTASKINFO))
+ 
++    def test_resident_bytes_sums_readable_tasks_and_fails_closed_on_an_unreadable_member(self):
++        with self.fake(kinfo=kinfo_record(os.getpid())):
++            self.assertEqual(mac._resident_bytes({(1, 1), (2, 2)}), 8192)
++        with self.fake(task=errno.EPERM, kinfo=kinfo_record(os.getpid())), self.assertRaises(lab.LabError):
++            mac._resident_bytes({(os.getpid(), 1)})
++
++    def test_unreadable_tasks_are_counted_for_the_evidence_and_never_raise(self):
++        with self.fake(task=errno.EPERM):
++            self.assertEqual(mac._unreadable_tasks({(1, 1), (2, 2)}), 2)
++        with self.fake(task=errno.ESRCH):
++            self.assertEqual(mac._unreadable_tasks({(1, 1)}), 0)
++        with self.fake():
++            self.assertEqual(mac._unreadable_tasks({(1, 1)}), 0)
++
+ 
+ class CompileCheckTests(unittest.TestCase):
+     def test_the_exit_codes_of_both_runs_are_left_in_the_evidence(self):

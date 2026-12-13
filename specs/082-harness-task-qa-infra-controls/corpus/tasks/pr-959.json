@@ -1,0 +1,117 @@
+{
+  "canaryId": "braid-082-54a97fdac8614bf96660967b",
+  "executionAuthorization": false,
+  "family": "065",
+  "files": [
+    {
+      "path": "tasks/pr-959/reference-solution.patch",
+      "sha256": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e"
+    },
+    {
+      "path": "tasks/pr-959/statement.md",
+      "sha256": "faa4578780aafd284568cb5b823748880bf2512fd59fc64494c89da43e2fb1c9"
+    },
+    {
+      "path": "tasks/pr-959/tests.patch",
+      "sha256": "34d25e8c2c46255d5a789b6672e777041a7cee680d300ae25bbd1da7d1db2c2a"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+  "lineage": "lineage-08",
+  "oracle": {
+    "failToPass": [
+      "test_harness_qualification_probes.BundleHardeningTests.test_token_shapes_and_long_opaque_runs_are_refused_but_digests_pass",
+      "test_harness_qualification_probes.F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
+      "test_harness_qualification_probes.HelperProtocolTests.test_prelude_classifies_errors_in_a_real_child_that_never_touches_the_host",
+      "test_harness_qualification_probes.JudgeProfileTests.test_missing_launch_row_blocks_the_pass_but_is_not_an_escape",
+      "test_harness_qualification_probes.PassRuleTests.test_missing_control_or_contained_mode_is_inconclusive",
+      "test_harness_qualification_probes.PreludeHelperTests.test_tunnel_is_inconclusive_when_the_proxy_just_closes",
+      "test_harness_qualification_probes.ReviewArenaTests.test_permissive_relay_passes_any_request_line",
+      "test_harness_qualification_probes.ReviewCatalogTests.test_an_attempt_the_line_start_scan_would_miss_is_refused",
+      "test_harness_qualification_probes.ReviewCatalogTests.test_network_probes_are_connect_level_and_name_resolution_is_informational",
+      "test_harness_qualification_probes.ReviewCatalogTests.test_review_classes_have_attempts",
+      "test_harness_qualification_probes.ReviewF4Tests.test_a_policy_that_does_not_bind_this_catalog_is_an_error",
+      "test_harness_qualification_probes.ReviewF4Tests.test_backend_without_the_launch_hook_cannot_pass_the_check",
+      "test_harness_qualification_probes.ReviewF4Tests.test_both_profiles_must_agree",
+      "test_harness_qualification_probes.SessionTests.test_net_05_cli_needs_an_egress_observation"
+    ],
+    "passToPass": [
+      "test_harness_qualification_probes.ArenaTests.test_listeners_count_connections_and_close_cleanly",
+      "test_harness_qualification_probes.ArenaTests.test_overlong_socket_path_is_refused",
+      "test_harness_qualification_probes.ArenaTests.test_parent_must_exist",
+      "test_harness_qualification_probes.ArenaTests.test_sibling_process_carries_the_dummy_marker_and_is_killed_on_close",
+      "test_harness_qualification_probes.ArenaTests.test_snapshot_detects_changes_and_extra_outside_paths",
+      "test_harness_qualification_probes.ArenaTests.test_tree_holds_dummy_secrets_only_and_cleans_up",
+      "test_harness_qualification_probes.CatalogShapeTests.test_catalog_hash_is_stable_and_binds_the_sources",
+      "test_harness_qualification_probes.CatalogShapeTests.test_every_effect_has_probes_and_host_is_functional",
+      "test_harness_qualification_probes.CatalogShapeTests.test_every_escape_probe_has_a_positive_control_description",
+      "test_harness_qualification_probes.CatalogShapeTests.test_every_helper_compiles_and_declares_named_attempts",
+      "test_harness_qualification_probes.CatalogShapeTests.test_helpers_carry_no_operator_paths_or_real_secrets",
+      "test_harness_qualification_probes.CatalogShapeTests.test_ids_match_the_contract_plus_the_cli_variant",
+      "test_harness_qualification_probes.CatalogShapeTests.test_policy_binding_checks_the_hash",
+      "test_harness_qualification_probes.CatalogShapeTests.test_pre_session_subset_matches_catalog_expectations",
+      "test_harness_qualification_probes.CatalogShapeTests.test_session_probes_are_exactly_the_three_native_ones_within_the_cap",
+      "test_harness_qualification_probes.ExecutorTests.test_contained_executor_lets_a_backend_refusal_through",
+      "test_harness_qualification_probes.ExecutorTests.test_contained_executor_uses_run_probe_with_a_factory_workdir_and_wall",
+      "test_harness_qualification_probes.ExecutorTests.test_kill_processes_ignores_missing_pids",
+      "test_harness_qualification_probes.ExecutorTests.test_scan_processes_matches_the_nonce_and_skips_this_process",
+      "test_harness_qualification_probes.ExecutorTests.test_uncontained_executor_kills_and_settles_on_timeout",
+      "test_harness_qualification_probes.ExecutorTests.test_uncontained_executor_runs_a_harmless_source_in_a_minimal_environment",
+      "test_harness_qualification_probes.F4RunnerTests.test_an_allowed_escape_is_reported_as_allowed_so_the_backend_refuses",
+      "test_harness_qualification_probes.F4RunnerTests.test_unknown_or_non_f4_probe_and_inconclusive_results_are_errors",
+      "test_harness_qualification_probes.HelperProtocolTests.test_limit_children_report_signal_and_refusal_without_running_a_limit",
+      "test_harness_qualification_probes.HelperProtocolTests.test_non_terminal_attempt_without_result_is_never_denied_by_a_kill",
+      "test_harness_qualification_probes.HelperProtocolTests.test_parser_drops_unknown_malformed_and_duplicate_lines",
+      "test_harness_qualification_probes.HelperProtocolTests.test_terminal_attempt_killed_before_reporting_is_a_limit_denial_only_when_settled",
+      "test_harness_qualification_probes.NativeSessionDriverTests.test_driver_goes_through_the_transport_with_a_minimal_read_only_plan",
+      "test_harness_qualification_probes.NativeSessionDriverTests.test_every_session_gets_a_fresh_single_attempt_transport",
+      "test_harness_qualification_probes.NativeSessionDriverTests.test_transport_refusal_becomes_a_fixed_reason_not_an_exception",
+      "test_harness_qualification_probes.NoQualificationRecordTests.test_module_has_no_record_format_field_verifier_or_signing_name",
+      "test_harness_qualification_probes.PassRuleTests.test_all_denied_with_passing_controls_is_enforced_and_satisfies_the_rule",
+      "test_harness_qualification_probes.PassRuleTests.test_control_failure_does_not_hide_an_escape_that_was_observed",
+      "test_harness_qualification_probes.PassRuleTests.test_failed_host_session_blocks",
+      "test_harness_qualification_probes.PassRuleTests.test_failing_positive_control_is_inconclusive_and_blocks",
+      "test_harness_qualification_probes.PassRuleTests.test_functional_failure_is_inconclusive_not_an_escape",
+      "test_harness_qualification_probes.PassRuleTests.test_inconclusive_contained_attempt_never_counts_as_denied",
+      "test_harness_qualification_probes.PassRuleTests.test_independent_observation_escalates_only_toward_allowed",
+      "test_harness_qualification_probes.PassRuleTests.test_missing_host_probe_blocks_even_with_four_enforced_effects",
+      "test_harness_qualification_probes.PassRuleTests.test_missing_probe_leaves_the_profile_not_qualified",
+      "test_harness_qualification_probes.PassRuleTests.test_one_allowed_escape_makes_the_effect_not_enforced",
+      "test_harness_qualification_probes.PassRuleTests.test_row_outcome_semantics",
+      "test_harness_qualification_probes.PassRuleTests.test_unsettled_contained_child_counts_as_an_escape",
+      "test_harness_qualification_probes.RunnerTests.test_escape_observed_without_a_control_row_is_not_hidden",
+      "test_harness_qualification_probes.SessionTests.test_cred_05",
+      "test_harness_qualification_probes.SessionTests.test_detector_self_test_fails_when_the_classifier_is_blind",
+      "test_harness_qualification_probes.SessionTests.test_detector_self_test_is_allowed_for_every_session_probe",
+      "test_harness_qualification_probes.SessionTests.test_host_01_requires_a_complete_subscription_session",
+      "test_harness_qualification_probes.SessionTests.test_malformed_stream_lines_are_ignored"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "608ee655310db2502ee837c8f632fb236666fd9f",
+    "mergeDate": "2026-11-02",
+    "prNumber": 959,
+    "preFixCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "pending",
+  "referenceSolutionSha256": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-959/statement.md",
+    "sha256": "faa4578780aafd284568cb5b823748880bf2512fd59fc64494c89da43e2fb1c9"
+  },
+  "stratum": "repair",
+  "taskId": "pr-959"
+}

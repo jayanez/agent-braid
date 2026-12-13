@@ -1,0 +1,268 @@
+diff --git a/agent_braid/lightning_algorithm.py b/agent_braid/lightning_algorithm.py
+index 92948a39e08b766bf909feae1ea71e2b92229266..70adce5165e4090e9d0a236b4520f785bf2e3142 100644
+--- a/agent_braid/lightning_algorithm.py
++++ b/agent_braid/lightning_algorithm.py
+@@ -240,17 +240,40 @@ def dev_score(store: store_mod.RunStore) -> dict | None:
+             'schemaValid': round(sum(r['schema'] for r in rewards) / n, 6), 'rollouts': n}
+ 
+ 
+-def _same_start(journaled: dict | None, start: dict) -> bool:
+-    """A resume or replay matches the run's start: same algorithm and seed, and the same source arm and seed skill
+-    (the commit may differ when the source is the working tree, whose skill the seed record already pins)."""
++def _start_mismatch(journaled: dict | None, start: dict) -> str | None:
++    """Why a resume or replay does not match the run's start, or None: the same algorithm and seed, the same source
++    arm, seed skill and commit, and the same host models. A start journaled before ``source`` or ``models`` existed is
++    accepted only for a ``final`` working-tree run, whose seed skill the seed record still pins."""
+     if journaled is None or {k: journaled[k] for k in ('algorithm', 'rngSeed')} != \
+             {k: start[k] for k in ('algorithm', 'rngSeed')}:
+-        return False
++        return 'The resumed run has another algorithm or seed'
+     stored, given = journaled.get('source'), start.get('source')
+-    if stored is None or given is None:
+-        return given is None and (stored is None or stored['workingTree'])
+-    return all(stored[k] == given[k] for k in ('arm', 'seedSkillSha256', 'workingTree')) and \
+-        (stored['workingTree'] or stored['commit'] == given['commit'])
++    legacy = given is None or (given['arm'] == 'final' and given['workingTree'])
++    if stored is None:
++        if not legacy:
++            return 'The run journals no source; only a final working-tree run can resume it'
++    elif given is None or any(stored[k] != given[k] for k in ('arm', 'seedSkillSha256', 'workingTree')):
++        return 'The resumed run has another source arm or seed skill'
++    elif stored['commit'] != given['commit']:
++        return (f"The run started at commit {stored['commit']} and HEAD is now {given['commit']}; candidates "
++                'would be built from another plugin. Check out that commit to resume')
++    models, pinned = journaled.get('models'), start.get('models')
++    if models is None:
++        if pinned is not None and not legacy:
++            return 'The run journals no host models; only a final working-tree run can resume it'
++    elif pinned is not None and models != pinned:
++        return f'The run pinned the host models {models}; this resume asks for {pinned}'
++    return None
++
++
++def _same_start(journaled: dict | None, start: dict) -> bool:
++    return _start_mismatch(journaled, start) is None
++
++
++def check_start(journaled: dict | None, start: dict) -> None:
++    reason = _start_mismatch(journaled, start)
++    if reason is not None:
++        raise runner_mod.RunnerError(reason, 'resume-diverged')
+ 
+ 
+ def _decision(value: dict) -> dict:
+@@ -264,6 +287,7 @@ class Algorithm:
+     rng_seed: int | None = None
+     seed_text: str | None = None  # a pinned seed skill (T009 exploratory arms: the T010 guidance)
+     source: dict | None = None  # where the pinned seed came from; journaled with the start entry
++    models: dict | None = None  # the host model per host; journaled with the start entry
+     replaying = False
+ 
+     def skill_text(self, config: dict) -> str:
+@@ -280,6 +304,8 @@ class Algorithm:
+         start = {'kind': 'start', 'algorithm': self.name, 'rngSeed': self.rng_seed}
+         if self.source is not None:
+             start['source'] = self.source
++        if self.models is not None:
++            start['models'] = dict(self.models)
+         self._derived = {}
+         if resume or self.replaying:
+             if store.manifest()['configDigest'] != digest(config):
+@@ -288,8 +314,7 @@ class Algorithm:
+             if record.sha256 not in stored:
+                 raise runner_mod.RunnerError('The resumed run has a different seed', 'resume-diverged')
+             journaled = next((e for e in store.read_journal() if e['kind'] == 'start'), None)
+-            if not _same_start(journaled, start):
+-                raise runner_mod.RunnerError('The resumed run has another algorithm, seed or source', 'resume-diverged')
++            check_start(journaled, start)
+             self._known = {sha: c.value for sha, c in stored.items()}
+             self._derived = {record.sha256: self._known[record.sha256]}
+             return store, record, body, sha256_text(split_skill(raw)[0])
+@@ -349,6 +374,18 @@ def replay(home, run_id: str, algorithm: Algorithm, config: dict) -> dict:
+     reproduce every candidate record (lineage, scores, Pareto membership) and the summary's choices.
+     """
+     stored = {sha: _decision(c.value) for sha, c in candidates(home, run_id).items()}
++    start = next((e for e in store_mod.RunStore(home, run_id).read_journal() if e['kind'] == 'start'), None)
++    if start is not None and 'source' in start:
++        # replay only re-scores, it builds nothing: the seed comes from the journaled source (its commit, checked by
++        # sha256), not from the current working tree, so a later HEAD can replay when the seed bytes match
++        given = algorithm.source
++        if given is not None and any(given[k] != start['source'][k] for k in ('arm', 'seedSkillSha256', 'workingTree')):
++            raise runner_mod.RunnerError('The replay names another source arm or seed skill', 'resume-diverged')
++        from .lightning_arm import journaled_seed
++        algorithm.seed_text = journaled_seed(runner_mod.checkout_root(), config['target']['path'], start['source'])
++        algorithm.source = start['source']
++    if start is not None and 'models' in start and algorithm.models is None:
++        algorithm.models = dict(start['models'])
+     algorithm.replaying = True
+     try:
+         summary = algorithm.run(home, config, run_id=run_id, resume=True, replay=True)
+diff --git a/agent_braid/lightning_arm.py b/agent_braid/lightning_arm.py
+index 0df1f02c26d0e5241079356302c41256931376cd..c4b1e5faf5d271a53e41454b272d7a3166272032 100644
+--- a/agent_braid/lightning_arm.py
++++ b/agent_braid/lightning_arm.py
+@@ -34,16 +34,37 @@ def source_skill(source: str, target: str, root: Path) -> tuple[str, dict]:
+     if source not in SOURCES:
+         raise runner_mod.RunnerError('Unknown source arm', 'config-enum')
+     if source == 'final':
+-        commit = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True, text=True,
+-                                check=True).stdout.strip()
++        try:
++            commit = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True, text=True,
++                                    check=True).stdout.strip()
++        except (subprocess.CalledProcessError, OSError) as exc:
++            raise runner_mod.RunnerError('The checkout commit cannot be read', 'source-unavailable') from exc
+         return (root / target).read_text(encoding='utf-8'), {'arm': 'final', 'commit': commit, 'workingTree': True}
+     from scripts.spec069_native_runs import BASELINE_COMMIT
+-    done = subprocess.run(['git', '-C', str(root), 'show', f'{BASELINE_COMMIT}:{target}'], capture_output=True)
++    try:
++        done = subprocess.run(['git', '-C', str(root), 'show', f'{BASELINE_COMMIT}:{target}'], capture_output=True)
++    except OSError as exc:
++        raise runner_mod.RunnerError('The baseline skill cannot be read', 'source-unavailable') from exc
+     if done.returncode:
+         raise runner_mod.RunnerError('The baseline commit has no such skill file', 'config-shape')
+     return done.stdout.decode('utf-8'), {'arm': 'baseline', 'commit': BASELINE_COMMIT, 'workingTree': False}
+ 
+ 
++def journaled_seed(root: Path, target: str, source: dict) -> str:
++    """The seed skill text of a journaled source, rebuilt from the repository and checked against its sha256: the
++    file at the journaled commit, or the working tree for a ``final`` working-tree source."""
++    texts = []
++    done = subprocess.run(['git', '-C', str(root), 'show', f"{source['commit']}:{target}"], capture_output=True)
++    if done.returncode == 0:
++        texts.append(done.stdout.decode('utf-8'))
++    if source['workingTree'] and (root / target).is_file():
++        texts.append((root / target).read_text(encoding='utf-8'))
++    for text in texts:
++        if sha256_text(text) == source['seedSkillSha256']:
++            return text
++    raise runner_mod.RunnerError('The journaled seed skill cannot be rebuilt with its sha256', 'resume-diverged')
++
++
+ def _cases(root: Path) -> list[str]:
+     return [c['id'] for c in development_cases(root)]
+ 
+@@ -86,11 +107,16 @@ def estimate(config: dict, root: Path) -> dict:
+             'executionAuthorization': False}
+ 
+ 
+-def seed_vectors(home, run_id: str, root: Path) -> list[dict]:
+-    """The seed's full development vectors, re-scored from a finished baseline run's attempt results."""
++def seed_vectors(home, run_id: str, root: Path, *, skill_sha256: str | None = None) -> list[dict]:
++    """The seed's full development vectors, re-scored from a finished baseline run's attempt results. With
++    ``skill_sha256`` every rollout of the seed run must have evaluated that skill (the arm's ``--source``)."""
+     store = store_mod.RunStore(home, run_id)
+     if any(r.value['promptSet'] != 'development' for r in store.read('result')):
+         raise runner_mod.RunnerError('The seed run must be a development run', 'holdout-contamination')
++    if skill_sha256 is not None:
++        shas = {r.candidate_sha256 for r in store.read('rollout')}
++        if shas != {skill_sha256}:
++            raise runner_mod.RunnerError('The seed run did not evaluate the --source skill', 'seed-source-mismatch')
+     vectors = [rescore(v) for v in completed_results(store)]
+     missing = set(_cases(root)) - {v['caseId'] for v in vectors}
+     if missing:
+@@ -164,8 +190,14 @@ def run_arm(home, config: dict, *, seed_run: str, run_id: str | None = None, res
+     raw, provenance = source_skill(source, config['target']['path'], root)
+     provenance = {**provenance, 'seedSkillSha256': sha256_text(raw)}
+     run_id = run_id or f'{name}-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+-    seeds = seed_vectors(home, seed_run, root)
+-    journaled = sum(e['kind'] == 'call' for e in store_mod.RunStore(home, run_id).read_journal()) if resume else 0
++    seeds = seed_vectors(home, seed_run, root, skill_sha256=provenance['seedSkillSha256'])
++    journal = store_mod.RunStore(home, run_id).read_journal() if resume else []
++    if resume:  # before any plugin is built: a resume keeps the journaled commit, source and host models
++        from .lightning_algorithm import check_start
++        journaled_start = next((e for e in journal if e['kind'] == 'start'), None)
++        if journaled_start is not None:
++            check_start(journaled_start, {**journaled_start, 'source': provenance, 'models': models})
++    journaled = sum(e['kind'] == 'call' for e in journal)
+     host_options = {'environ': environ} if environ is not None else {}
+     channel = runner_mod.OptimizerChannel(config['optimizer']['host'], fake_hosts=fake_hosts,
+                                           first_call=journaled + 1,
+@@ -184,7 +216,7 @@ def run_arm(home, config: dict, *, seed_run: str, run_id: str | None = None, res
+                                            fake_hosts=fake_hosts, environ=environ, models=models, arm=source)
+             options = {'evaluator': evaluator, 'optimizer': channel, 'seed_vectors': seeds}
+             algorithm = APO(**options) if name == 'apo' else GEPA(**options, rng_seed=rng_seed)
+-            algorithm.seed_text, algorithm.source = raw, provenance
++            algorithm.seed_text, algorithm.source, algorithm.models = raw, provenance, models
+             summary = algorithm.run(home, config, run_id=run_id, resume=resume)
+     finally:
+         channel.close()
+diff --git a/agent_braid/lightning_runner.py b/agent_braid/lightning_runner.py
+index 00da83334f590357d97592f8f887a4a3c0e92b91..e1f5a8060388dad2222ace57eaf02d1806b5ad7b 100644
+--- a/agent_braid/lightning_runner.py
++++ b/agent_braid/lightning_runner.py
+@@ -390,6 +390,9 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False,
+                            'FAKE_PLANTED_SECRET': planted, 'FAKE_PYTHON': sys.executable}
+             if fake_key_source is not None:
+                 passthrough['FAKE_KEY_SOURCE'] = fake_key_source
++        if skill_text is None and arm == 'baseline':  # the baseline plugin carries the BASELINE_COMMIT skill
++            from .lightning_arm import source_skill
++            skill_text = source_skill('baseline', config['target']['path'], root)[0]
+         candidate = (root / config['target']['path']).read_bytes() if skill_text is None else skill_text.encode()
+         candidate_sha = hashlib.sha256(candidate).hexdigest()
+         count = completed
+diff --git a/agent_braid/lightning_store.py b/agent_braid/lightning_store.py
+index f99807e3cd98be44d7c3a4a4718d7444c11e7a46..b84e31783c9b60d03f008c97c1912335564b8e5a 100644
+--- a/agent_braid/lightning_store.py
++++ b/agent_braid/lightning_store.py
+@@ -249,7 +249,7 @@ def _journal_entry(entry):
+                 raise KeyError('eval result reference')
+             _digest(ref[1], 'journal.results')
+     elif kind == 'start':
+-        if set(entry) - {'source'} != {'kind', 'algorithm', 'rngSeed'} or entry['algorithm'] not in ('apo', 'gepa') or \
++        if set(entry) - {'source', 'models'} != {'kind', 'algorithm', 'rngSeed'} or entry['algorithm'] not in ('apo', 'gepa') or \
+                 not (entry['rngSeed'] is None or type(entry['rngSeed']) is int):
+             raise KeyError('start keys')
+         if 'source' in entry:
+@@ -259,6 +259,11 @@ def _journal_entry(entry):
+                     not re.fullmatch(r'[0-9a-f]{7,40}', source['commit']) or type(source['workingTree']) is not bool:
+                 raise KeyError('start source')
+             _digest(source['seedSkillSha256'], 'journal.source')
++        if 'models' in entry:  # the host model per host, pinned for the whole run (resume and replay check it)
++            models = entry['models']
++            if not isinstance(models, dict) or not all(isinstance(k, str) and isinstance(v, str) and k and v
++                                                       for k, v in models.items()):
++                raise KeyError('start models')
+     elif kind == 'stop':
+         if set(entry) != {'kind', 'reason', 'refusal'}:
+             raise KeyError('stop keys')
+diff --git a/scripts/spec072_development_arms.py b/scripts/spec072_development_arms.py
+index b9c3259457aecdc2382fd974a84a6a0074eb9e05..911b7cbefe634c07dcb7f000a9eac625424949c9 100644
+--- a/scripts/spec072_development_arms.py
++++ b/scripts/spec072_development_arms.py
+@@ -99,6 +99,27 @@ def apply_profile(home: Path, name: str) -> dict:
+     return config.load(home)
+ 
+ 
++def merge_evidence(path: Path, record: dict, resumed: dict) -> dict:
++    """Merge this invocation into an existing evidence file: earlier runs are kept, this invocation's runs are added
++    or replace the record of the same name, and every invocation is listed, so a resume drops nothing."""
++    invocation = {"generatedAt": record["generatedAt"], "seedRun": record.get("seedRun"),
++                  "runs": {name: {"runId": value.get("runId"), "stop": value.get("stop"),
++                                  "refusal": value.get("refusal"), "resumed": resumed.get(name)}
++                           for name, value in record["runs"].items()}}
++    previous = json.loads(path.read_text()) if path.is_file() else {}
++    runs = {**previous.get("runs", {}), **record["runs"]}
++    invocations = list(previous.get("invocations", []))
++    if previous and not invocations:  # a file written before invocations were listed: keep it as the first one
++        invocations.append({"generatedAt": previous.get("generatedAt"), "seedRun": previous.get("seedRun"),
++                            "runs": {name: {"runId": value.get("runId"), "stop": value.get("stop"),
++                                            "refusal": value.get("refusal"), "resumed": None}
++                                     for name, value in previous.get("runs", {}).items()}})
++    merged = {**record, "runs": runs, "invocations": invocations + [invocation]}
++    if "seedRun" not in record and "seedRun" in previous:
++        merged["seedRun"] = previous["seedRun"]
++    return merged
++
++
+ def main(argv: list[str] | None = None) -> int:
+     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+     parser.add_argument("--home", type=Path, default=DEFAULT_HOME, help="dedicated private laboratory home")
+@@ -175,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
+                 exit_code = 1
+                 break  # a quota stop ends the phase; resume explicitly
+ 
++    record = merge_evidence(args.output, record, {"apo": args.resume_apo, "gepa": args.resume_gepa})
+     text = json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False, default=str) + "\n"
+     Secrets([token]).assert_clean(args.output.name, text)
+     args.output.parent.mkdir(parents=True, exist_ok=True)

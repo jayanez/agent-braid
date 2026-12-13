@@ -1,0 +1,389 @@
+diff --git a/docs/development/GITHUB_TRACKING.md b/docs/development/GITHUB_TRACKING.md
+index 5707b3d0fa323bf71d0a7911685fd0df21f0d3eb..d9bbb52e56719ed65bf44c12c0972d183661fc05 100644
+--- a/docs/development/GITHUB_TRACKING.md
++++ b/docs/development/GITHUB_TRACKING.md
+@@ -25,6 +25,19 @@ it does not establish scientific validity or grant human or founder approval.
+   T008 and human review remain open. Remove an override only when its checkbox
+   and evidence agree. A newly checked task is a proposed issue-state change,
+   not automatic approval.
++- `task_cancellations` is a separate owner-adopted noncompletion disposition.
++  Each repository-relative decision file has a pinned hash, explicit adopted
++  `cancelled-partial-infeasible` decision, owner provenance and the hash of the
++  unchanged original unchecked task line. Missing/drifted/symlinked decisions,
++  unknown tasks and overlaps with checked tasks/completed overrides refuse.
++  This validates source consistency; hashes cannot authenticate a human decision.
++  The planner binds `state_reason=not_planned`, including a reason-only repair
++  for an already closed issue. It updates only the State-basis annotation while
++  preserving the original criterion and other issue prose. Cancellation never
++  means completed acceptance, and parent/milestone states remain explicit.
++  SPEC-045/T007's [adopted disposition](../../specs/045-local-forecasting-capabilities/t007-disposition.md)
++  retains seven completed FC.2 tasks and one cancelled/partial task. Issue/Project
++  readback is separate; a generic Project Done value is administrative.
+ - Issue bodies contain stable `agent-braid-spec-id` or `agent-braid-task-id`
+   markers. Do not delete or reuse these markers. The linked repository files
+   are current; issue prose may include historical reconciliation context.
+diff --git a/docs/development/github-tracking.json b/docs/development/github-tracking.json
+index 787ee20e1ae63ed7be7cbbae0e64fd8b2214fd7d..45e2ace5004cbb8805e88cbcdc2256789409eda2 100644
+--- a/docs/development/github-tracking.json
++++ b/docs/development/github-tracking.json
+@@ -262,5 +262,11 @@
+     "FC.1 — Forecast-guided parallelism experiment": 18,
+     "M4.5 — AI tooling integrations for Codex and Claude Code": 19,
+     "FC.2 — Local forecasting capabilities": 20
++  },
++  "task_cancellations": {
++    "SPEC-045/T007": {
++      "decision": "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
++      "sha256": "2e7e7f16388d0e7107e473cbc89aa37c69a83f6187ae2d76009751f231fa7293"
++    }
+   }
+ }
+diff --git a/specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md b/specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..7048603038277dde1d5afe1ece793bf3dbe255a7
+--- /dev/null
++++ b/specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md
+@@ -0,0 +1,87 @@
++<!-- agent-braid-proposal-id: SPEC-045/T007/disposition-20261015-v1 -->
++# T007 — proposed partial/infeasible disposition without further execution
++
++Status: concrete proposal for owner adoption, not adopted. Original T007 criteria,
++checkbox and scientific authorities remain unchanged. This document admits no
++execution and makes no complete-cost acceptance claim.
++
++## Why this is the next decision, not another measurement iteration
++
++The [prior C0–C6 plan](https://github.com/jayanez/agent-braid/issues/517#issuecomment-6193983777)
++required the missing integrated selected flow. PR #523 implements C1–C4;
++the exact admitted request `4c873cffdcafca949fdb9b8a9b44d7df8a375447e5a14c467c589542ad015a2d`
++then obtained C5 and the measured-episode review/publication portion of C6.
++[Five raw receipts and Luna's independent outcome review](https://github.com/jayanez/agent-braid/issues/517#issuecomment-6195461586)
++retain the successful 81.052748042 s selected interval, two actual model calls,
++one cache hit, six verified synthetic arms and confirmed owned cleanup. Earlier
++conformance, negative controls, daemon-fault evidence and unsuccessful attempts
++are reused in their original scopes. No empty-engine qualification, model run,
++rebuild, download, copy benchmark or new observer is needed for this disposition.
++
++The remaining decision is the treatment of an unmet literal complete-cost
++criterion. This proposal supersedes the prior plan's next-action instructions;
++it does not retrospectively change historical evidence or mark all C6 criteria met.
++
++## Final gap register
++
++| Item | Disposition | Consequence |
++|---|---|---|
++| Authentic Chronos CPU conformance, worker controls and integrated selected flow | Obtained, for the exact admitted artifacts/inputs/platform; retain failed attempts | Engineering evidence usable in its stated scope |
++| Original CLI acquisition wall/CPU, historical build/provisioning CPU, prior shared-daemon export CPU | Irrecoverable for those past attempts; retain null and original source/reason | A new acquisition/build cannot repair history; no historical complete total |
++| Pre-cgroup guest CPU for retained attempts | Irrecoverable for those attempts; partial control counter remains partial | Do not substitute wall time or configured limits |
++| Host XPC/virtualization-service CPU | Unobserved within the admitted owned-process boundary; do not claim universally unmeasurable | Attribution outside this boundary would be a distinct future study, not a continuation/retry |
++| Final metrology-attestation publication | Explicitly outside v2 selected-operation interval; v1 publication gap preserved | Finite product measurement obtained; broader complete-cost criterion remains unmet |
++| Known setup inventory | 122.785988585 s, nine source receipts, N=1 with original clocks | Separate inventory; never splice into a single measured end-to-end episode or erase unknown CPU |
++| Root ledger versus nested guest/host counters | Separate scoped observations; some root bindings/coverage remain incomplete | No synthetic merge, overlapping CPU sum, summed memory peaks or fabricated complete aggregate |
++
++## Recommended owner decision
++
++Stop measurement work on the current T007 cost-history claim and record
++**partial engineering result / complete-cost acceptance infeasible from retained
++evidence and the admitted boundary**. Administratively resolve T007 as cancelled
++for its unmet complete-cost remainder, not as completed. Preserve the obtained
++conformance/integration evidence and the original unchecked T007 criterion.
++
++Exact proposed adoption text:
++
++> I adopt SPEC-045/T007/disposition-20261015-v1. Preserve the obtained exact-scope
++> conformance, controls and selected-flow evidence. Cancel the remaining original
++> complete-cost obligation for this FC.2 task as infeasible from retained history
++> and the admitted observation boundary. Record T007 as partial/infeasible and,
++> after reviewed source/tracking support is integrated, close issue #517 with
++> state_reason=not_planned. Keep its original task checkbox unchecked and all
++> complete-cost/economic/utility acceptance flags false. No further execution,
++> provisioning or counter-attribution study is authorized. This decision does
++> not close parent #510, milestone #20, FC.1 or any source, experiment, scientific,
++> ADR or promotion gate.
++
++This is a scope/cancellation decision, not permission to weaken a constitutional
++MUST or claim the original requirement passed. If an applicable superior authority
++prevents this disposition, keep the issue open and document the conflict; no run.
++
++## Implementation after adoption — one bounded tracking-only delivery
++
++1. Add the signed-by-provenance owner decision, this gap register and links to
++   immutable receipts to the feature-local source; no historical assurance refresh.
++2. Preserve `[ ] T007` and original REQ-005/REQ-006 criteria. Add a separate
++   `cancelled-partial/infeasible` disposition and stable proposal/decision reference.
++3. Extend registered tracking narrowly to represent a cancelled disposition and
++   GitHub `state_reason=not_planned`, without treating it as completion. Existing
++   overrides currently map closure to `completed`; a manual issue closure alone
++   would be incoherent. Cover absent/invalid decision, completed-versus-cancelled
++   reason, preserved unchecked source and unrelated-state isolation with synthetic
++   tracking tests. Review the exact source/config/synchronizer change with Luna.
++4. Validate and integrate that bounded tracking change, audit only milestone #20,
++   review the exact resulting operations, close #517 as `not_planned`, and obtain
++   issue/Project readback. Project needs a visible cancellation/partial annotation;
++   a generic Done field must not be described as accepted completion.
++5. Report **7 completed tasks + 1 cancelled/partial task**, never 8/8 completed.
++   Parent #510 and milestone #20 remain open pending their own explicit scope
++   decision; FC.1 states and acceptance gates remain unchanged.
++
++There is no new milestone or replacement task for these irrecoverable costs.
++A future prospective whole-deployment economic study, if ever requested, would
++have a new population, instrumentation and exact admission. It is not created,
++scheduled or authorized here. Until the owner adopts this proposal and the bounded
++tracking delivery is reviewed/integrated, T007 remains OPEN. Publication, hashes,
++Luna review and PR merge do not adopt this proposal on the owner's behalf.
+diff --git a/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json b/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2f9b60eac11a40a2054064067b78bc17dd195f1
+--- /dev/null
++++ b/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json
+@@ -0,0 +1,23 @@
++{
++  "version": "agent-braid-task-cancellation-v1",
++  "taskId": "SPEC-045/T007",
++  "decision": "adopted",
++  "disposition": "cancelled-partial-infeasible",
++  "stateReason": "not_planned",
++  "criterionCompleted": false,
++  "taskLineSha256": "daf03135bff3b9c75427f8648038588148d02083db5b62ae4748dc19f21f9b79",
++  "sourceReference": "Direct human owner instruction in Codex on 2026-10-15: adopt the T007 proposal, integrate not_planned closure, preserve original unchecked criterion, obtain Luna review and post-merge CI; no new model/VM executions. Integrator-recorded provenance, not an independently authenticated signature.",
++  "reason": "Partial engineering result obtained; original complete-cost remainder cancelled as infeasible from retained history and the admitted observation boundary. Historical unknowns remain null; no complete/economic/utility acceptance.",
++  "proposalId": "SPEC-045/T007/disposition-20261015-v1",
++  "proposalSha256": "e547a7b1b79c47700df1bba7f28ef0a37f322d26a194b047a17f552ae5217a7a",
++  "proposalReference": "https://github.com/jayanez/agent-braid/issues/517#issuecomment-6195710041",
++  "proposalPath": "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
++  "obtainedEvidenceReference": "https://github.com/jayanez/agent-braid/issues/517#issuecomment-6195461586",
++  "softwareMergeCommit": "6c0dd972daf05ccc4b2dd28ed7a1f680b0401c0f",
++  "parentAndMilestoneClosureAuthorized": false,
++  "fullDeploymentCostAccepted": false,
++  "economicCostAccepted": false,
++  "utilityAccepted": false,
++  "executionAuthorization": false,
++  "newModelOrVmExecutionAuthorized": false
++}
+diff --git a/specs/045-local-forecasting-capabilities/t007-disposition.md b/specs/045-local-forecasting-capabilities/t007-disposition.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1cd41f1601463f53442e8a164e9a44d3d3dc400
+--- /dev/null
++++ b/specs/045-local-forecasting-capabilities/t007-disposition.md
+@@ -0,0 +1,17 @@
++# T007 owner-adopted partial/infeasible disposition
++
++The owner explicitly adopted [proposal v1](evidence/t007-disposition-proposal-2026-10-15.md) on 2026-10-15. The [integrator-recorded decision](evidence/t007-owner-disposition-2026-10-15.json) binds its exact proposal hash, direct owner instruction and original unchecked T007 line. It records actual session provenance; it is not a cryptographic identity attestation. Historical assurance and criteria are unchanged.
++
++## Obtained result and unmet remainder
++
++PR #523 is merged at `6c0dd972daf05ccc4b2dd28ed7a1f680b0401c0f`; its repository and tracking CI passed. [The one approved selected-flow episode](https://github.com/jayanez/agent-braid/issues/517#issuecomment-6195461586) records two model calls, a real cache hit, six verified synthetic Git arms and confirmed cleanup within an 81.052748042 s selected interval. Luna independently reviewed the raw bindings/outcome and publication. Existing conformance, worker/daemon controls and failed attempts retain their original evidence. No experiment was repeated for this disposition.
++
++Original acquisition wall/CPU, historical provisioning/build and shared-export CPU were not retained; another run cannot recover them. Pre-cgroup guest CPU remains unknown for retained attempts. Host XPC CPU is outside the admitted owned-process observation boundary, without claiming universal impossibility. Product export/readback is measured under v2; final metrology attestation is excluded, with the v1 publication gap preserved. Known setup and nested host/guest counters retain separate clocks/scopes; overlapping CPU and memory peaks are never summed into a fabricated complete total.
++
++The literal complete-cost criterion is **unmet**. The adopted outcome is **cancelled-partial/infeasible**, not completed. The original T007 checkbox stays unchecked. All full-deployment/economic/utility acceptance flags remain false. The record does not waive a constitutional obligation or grant source, FC.1 experiment, scientific, ADR or promotion acceptance. It authorizes no further model/VM/provisioning/counter-attribution execution.
++
++## Tracking and readback
++
++The registered cancellation uses GitHub `state_reason=not_planned`; it is separate from legacy evidence-backed completed overrides. The synchronizer validates the decision hash, explicit adoption/noncompletion and unchanged original task line, rejects symlinks and conflicts, and includes reason changes in the reviewed plan digest. It updates the State-basis annotation without rewriting the criterion or unrelated issue prose. Bytes/schema validate consistency, not human authority; the direct owner instruction is the adoption source.
++
++Apply only the reviewed milestone-20 operations after integration, then verify the issue closed with `not_planned`, no remaining scoped operations, and the visible Project cancellation/partial annotation. A generic Project Done field is administrative and must not imply completion. Report **7 completed + 1 cancelled/partial**. Parent #510 and milestone #20 remain open until a separate scope decision; FC.1 stays unchanged. No replacement cost task/milestone or automatic measurement iteration is created.
+diff --git a/specs/045-local-forecasting-capabilities/tasks.md b/specs/045-local-forecasting-capabilities/tasks.md
+index 35404c8f3203034fbdd6bb0bc83e0b6c917e2e74..96c935aa116e922fcc22900adf5da93b5d94eeae 100644
+--- a/specs/045-local-forecasting-capabilities/tasks.md
++++ b/specs/045-local-forecasting-capabilities/tasks.md
+@@ -64,3 +64,7 @@ PR #521 is integrated at `ff01ce46213854b3dd0116f9a4eb28efb740448b`. The scoped
+ ## Selected-flow measurement preparation (2026-10-15)
+ 
+ The additive implementation in [selected-flow-implementation-2026-10-15.md](selected-flow-implementation-2026-10-15.md) reuses the obtained worker control and paired Git harness, defines the separate finite v2 observation boundary, and prepares fresh model/cache-to-policy collection. It closes no original criterion. T007 remains open for authentic selected-flow capture and literal complete-cost acceptance; T008 stays closed. New execution requires its exact reviewed package and owner admission.
++
++## Owner-adopted T007 cancellation (2026-10-15)
++
++The [disposition](t007-disposition.md) and [owner provenance record](evidence/t007-owner-disposition-2026-10-15.json) adopt the reviewed proposal to cancel T007's unmet complete-cost remainder as partial/infeasible. The exact original T007 line and unchecked checkbox above remain unchanged. The selected-flow measurement is obtained in the linked public receipts; no new model/VM execution accompanies this decision. Registered tracking requests `closed/not_planned`, separately from completion, after reviewed integration and scoped readback. Report seven completed tasks plus one cancelled/partial task; T008 stays completed. Parent #510 and milestone #20 stay open; no FC.1/source/experiment/scientific/ADR/promotion gate is accepted. Dated historical supplements retain their original scopes and status.
+diff --git a/tests/test_github_tracking.py b/tests/test_github_tracking.py
+index 79d4261742e1f9f2a035ee8299ed318b3aa4c920..7bac5b62ffc1fd220a19d26a428d66117f6e4a95 100644
+--- a/tests/test_github_tracking.py
++++ b/tests/test_github_tracking.py
+@@ -37,7 +37,7 @@ class TrackingTests(unittest.TestCase):
+                 source_tasks[key] = {
+                     "parent": spec_id,
+                     "milestone": config["specs"][folder.name]["milestone"],
+-                    "state": "closed" if checked == "x" or key in config["task_state_overrides"] else "open",
++                    "state": "closed" if checked == "x" or key in config["task_state_overrides"] or key in config.get("task_cancellations", {}) else "open",
+                 }
+         keys = [item["key"] for item in desired]
+         self.assertEqual(len(keys), len(set(keys)), "duplicate tracking identity")
+diff --git a/tests/test_tracking_cancellations.py b/tests/test_tracking_cancellations.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..16f8b6182471994b5149eb5747acdf2d6e19134d
+--- /dev/null
++++ b/tests/test_tracking_cancellations.py
+@@ -0,0 +1,173 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Cancellation is a bound owner disposition, never a completed criterion."""
++from copy import deepcopy
++import hashlib
++import io
++import json
++from pathlib import Path
++from contextlib import redirect_stdout
++import tempfile
++import unittest
++from unittest.mock import patch
++
++from scripts.sync_github_tracking import source_inventory, build_plan, apply_plan, milestone_plan
++
++
++class CancellationTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++        self.folder = self.root / 'specs/001-example'
++        self.folder.mkdir(parents=True)
++        (self.folder / 'spec.md').write_text('# Example\n')
++        (self.folder / 'assurance.json').write_text('{"requirements": []}')
++        self.line = '- [ ] T001: Original complete-cost criterion.'
++        (self.folder / 'tasks.md').write_text(self.line + '\n')
++        self.decision = dict(version='agent-braid-task-cancellation-v1', taskId='SPEC-001/T001',
++                             decision='adopted', disposition='cancelled-partial-infeasible',
++                             stateReason='not_planned', criterionCompleted=False,
++                             taskLineSha256=hashlib.sha256(self.line.encode()).hexdigest(),
++                             sourceReference='Direct owner instruction', reason='Irrecoverable history')
++        self.config = dict(repository='owner/repo', project_url='example', milestones={'M': 'bounded'},
++                           specs={'001-example': {'milestone': 'M', 'state': 'open'}},
++                           closed_milestones=[], task_state_overrides={}, project_review_pending=[])
++        self.config_path = self.root / 'config.json'
++        self.save()
++
++    def save(self):
++        raw = (json.dumps(self.decision) + '\n').encode()
++        (self.folder / 'decision.json').write_bytes(raw)
++        self.config['task_cancellations'] = {'SPEC-001/T001': {
++            'decision': 'specs/001-example/decision.json', 'sha256': hashlib.sha256(raw).hexdigest()}}
++        self.config_path.write_text(json.dumps(self.config))
++
++    def inventory(self):
++        return source_inventory(self.root, self.config_path)
++
++    def fixtures(self):
++        config, desired = self.inventory()
++        milestones = {'M': {'number': 1, 'state': 'open'}}
++        issues = {item['key']: dict(number=i + 1, id=i + 1, title=item['title'], body=item['body'],
++                                   state='open', milestone={'title': 'M', 'number': 1})
++                  for i, item in enumerate(desired)}
++        return config, desired, milestones, issues, {'children': {'SPEC-001': {2}}, 'unmarked_titles': set()}
++
++    def test_adopted_disposition_closes_without_checking_original_criterion(self):
++        _, desired = self.inventory()
++        item = desired[1]
++        self.assertEqual(('closed', 'not_planned'), (item['state'], item['state_reason']))
++        self.assertIn('cancelled', item['body'].lower())
++        self.assertIn('not completed', item['body'])
++        self.assertEqual(self.line + '\n', (self.folder / 'tasks.md').read_text())
++
++    def test_no_cancellation_preserves_unchecked_open_task(self):
++        self.config.pop('task_cancellations')
++        self.config_path.write_text(json.dumps(self.config))
++        self.assertEqual('open', self.inventory()[1][1]['state'])
++
++    def test_absent_altered_or_escaping_decision_refuses(self):
++        for name in ('missing', 'hash', 'escape', 'symlink'):
++            with self.subTest(name=name):
++                self.save()
++                if name == 'missing': (self.folder / 'decision.json').unlink()
++                elif name == 'hash': (self.folder / 'decision.json').write_text('{}')
++                elif name == 'escape':
++                    self.config['task_cancellations']['SPEC-001/T001']['decision'] = '../decision.json'
++                    self.config_path.write_text(json.dumps(self.config))
++                else:
++                    (self.folder / 'decision.json').rename(self.folder / 'target.json')
++                    (self.folder / 'decision.json').symlink_to(self.folder / 'target.json')
++                with self.assertRaises((ValueError, OSError)): self.inventory()
++                if name == 'symlink': (self.folder / 'decision.json').unlink()
++
++    def test_decision_scope_authority_and_noncompletion_are_required(self):
++        for key, value in [('decision', 'proposed'), ('taskId', 'SPEC-001/T002'),
++                           ('stateReason', 'completed'), ('criterionCompleted', True),
++                           ('version', 'other'), ('sourceReference', ''), ('reason', '')]:
++            with self.subTest(key=key):
++                old = deepcopy(self.decision)
++                self.decision[key] = value; self.save()
++                with self.assertRaises(ValueError): self.inventory()
++                self.decision = old
++
++    def test_symlinked_directory_and_malformed_binding_refuse(self):
++        (self.root / 'alias').symlink_to(self.folder, target_is_directory=True)
++        for binding in ({'decision': None, 'sha256': 'a' * 64},
++                        {'decision': 'alias/decision.json', 'sha256': 'a' * 64},
++                        {'decision': 'specs/001-example/decision.json', 'sha256': None}):
++            with self.subTest(binding=binding):
++                self.config['task_cancellations'] = {'SPEC-001/T001': binding}
++                self.config_path.write_text(json.dumps(self.config))
++                with self.assertRaises(ValueError): self.inventory()
++
++    def test_registered_fc2_cancellation_is_distinct_from_seven_completions(self):
++        _, desired = source_inventory()
++        tasks = [x for x in desired if x['parent'] == 'SPEC-045']
++        cancelled = [x for x in tasks if x.get('state_reason') == 'not_planned']
++        self.assertEqual(['SPEC-045/T007'], [x['key'] for x in cancelled])
++        self.assertEqual(7, sum(x['state'] == 'closed' and x not in cancelled for x in tasks))
++        from scripts.sync_github_tracking import ROOT
++        self.assertRegex((ROOT / 'specs/045-local-forecasting-capabilities/tasks.md').read_text(),
++                         r'(?m)^- \[ \] T007 .*Capture approved actual Chronos CPU conformance and complete costs\.')
++
++    def test_changed_or_checked_criterion_and_completed_override_refuse(self):
++        for change in ('changed', 'checked', 'override', 'unknown'):
++            with self.subTest(change=change):
++                self.save()
++                (self.folder / 'tasks.md').write_text(self.line + '\n')
++                if change == 'changed': (self.folder / 'tasks.md').write_text(self.line + ' Changed.\n')
++                elif change == 'checked': (self.folder / 'tasks.md').write_text(self.line.replace('[ ]', '[x]') + '\n')
++                elif change == 'override': self.config['task_state_overrides'] = {'SPEC-001/T001': 'completed'}
++                else: self.config['task_cancellations']['SPEC-001/T002'] = self.config['task_cancellations']['SPEC-001/T001']
++                self.config_path.write_text(json.dumps(self.config))
++                with self.assertRaises(ValueError): self.inventory()
++                self.config['task_state_overrides'] = {}
++
++    def test_planned_and_applied_reason_is_not_planned(self):
++        config, desired, milestones, issues, extra = self.fixtures()
++        operations = build_plan(config, desired, milestones, issues, extra)
++        self.assertEqual([{'action': 'set_state', 'key': 'SPEC-001/T001', 'from': 'open',
++                           'to': 'closed', 'state_reason': 'not_planned'}], operations)
++        with patch('scripts.sync_github_tracking.gh_api', return_value={}) as api, redirect_stdout(io.StringIO()):
++            apply_plan('owner/repo', config, desired, milestones, issues, operations)
++        self.assertEqual({'state': 'closed', 'state_reason': 'not_planned'}, api.call_args.kwargs['body'])
++
++    def test_already_closed_completed_reason_is_repaired_then_idempotent(self):
++        args = self.fixtures()
++        args[3]['SPEC-001/T001'].update(state='closed', state_reason='completed')
++        operations = build_plan(*args)
++        self.assertEqual('not_planned', operations[0]['state_reason'])
++        args[3]['SPEC-001/T001']['state_reason'] = 'not_planned'
++        self.assertEqual([], build_plan(*args))
++
++    def test_reviewed_reason_drift_refuses_before_remote_writes(self):
++        config, desired, milestones, issues, extra = self.fixtures()
++        ops = build_plan(config, desired, milestones, issues, extra)
++        ops[0]['state_reason'] = 'completed'
++        with patch('scripts.sync_github_tracking.gh_api') as api, self.assertRaises(ValueError):
++            apply_plan('owner/repo', config, desired, milestones, issues, ops)
++        api.assert_not_called()
++
++    def test_state_basis_update_preserves_task_and_additional_sections(self):
++        args = self.fixtures()
++        item = args[3]['SPEC-001/T001']
++        item['body'] = item['body'].replace(next(x for x in item['body'].splitlines() if x.startswith('- State basis:')),
++                                          '- State basis: Source checkbox in tasks.md.') + '\n## Retained note\nKeep me.\n'
++        before = item['body']; ops = build_plan(*args)
++        self.assertEqual(['set_state', 'update_state_basis'], [op['action'] for op in ops])
++        with patch('scripts.sync_github_tracking.gh_api', side_effect=lambda *a, **kw: {**item, **kw['body']}) as api, redirect_stdout(io.StringIO()):
++            apply_plan('owner/repo', args[0], args[1], args[2], args[3], ops)
++        after = api.call_args.kwargs['body']['body']
++        self.assertEqual(before.split('- State basis:')[0], after.split('- State basis:')[0])
++        self.assertTrue(after.endswith('\n## Retained note\nKeep me.\n'))
++
++    def test_milestone_scope_does_not_close_unrelated_items(self):
++        config, desired, milestones, issues, extra = self.fixtures()
++        config.update(milestone_numbers={'M': 1, 'Other': 2})
++        config['milestones']['Other'] = 'other'
++        other = dict(key='SPEC-999', kind='spec', title='Unrelated', state='closed', parent=None, milestone='Other')
++        desired.append(other); milestones['Other'] = {'number': 2, 'state': 'open'}
++        issues['SPEC-999'] = dict(number=9, id=9, title='Unrelated', state='open', milestone={'number': 2})
++        plan = milestone_plan(config, desired, milestones, issues, extra, 1)[-1]
++        self.assertEqual({'SPEC-001/T001'}, {op['key'] for op in plan})

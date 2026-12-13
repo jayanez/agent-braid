@@ -1,0 +1,106 @@
+{
+  "canaryId": "braid-082-6ed38545832609dfe388cf9b",
+  "executionAuthorization": false,
+  "family": "050",
+  "files": [
+    {
+      "path": "tasks/pr-1649/reference-solution.patch",
+      "sha256": "6f79c3966871cb461f6b23435c09c0fcb9eb6688d92befb9a39b7beeae11448e"
+    },
+    {
+      "path": "tasks/pr-1649/statement.md",
+      "sha256": "2da59d604d0f494f1b3690b0a0e9cf513d551b98fbda4d867348c246bc27b4c5"
+    },
+    {
+      "path": "tasks/pr-1649/tests.patch",
+      "sha256": "08279f688e19ae703b09bf630d24fbac1842167759b2d9af8faa31577e979c3c"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+  "lineage": "lineage-15",
+  "oracle": {
+    "failToPass": [
+      "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
+      "test_harness_tools.SubprocessAdapterTests.test_double_entry_is_test_only",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_contained_executor_gate",
+      "test_harness_tools.SubprocessAdapterTests.test_public_run_helper_refuses_a_non_contained_executor_before_run"
+    ],
+    "passToPass": [
+      "test_harness_tools.SubprocessAdapterTests.test_argv_template_and_helper_pin_are_strict",
+      "test_harness_tools.SubprocessAdapterTests.test_c5_admission_agrees_with_the_component_registry",
+      "test_harness_tools.SubprocessAdapterTests.test_contained_executor_refuses_every_unqualified_helper",
+      "test_harness_tools.SubprocessAdapterTests.test_e3_contract_still_never_runs_in_process",
+      "test_harness_tools.SubprocessAdapterTests.test_environment_is_literal_and_denies_loader_and_secret_names",
+      "test_harness_tools.SubprocessAdapterTests.test_exec_limits_and_flags_are_bounded",
+      "test_harness_tools.SubprocessAdapterTests.test_exec_record_is_drafted_bound_and_grants_nothing",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_env_deny",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_helper_root",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_network_declaration",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_pinned_helper_reaches_only_the_containment_refusal",
+      "test_harness_tools.ToolContractTests.test_allowlist_round_trip_names_exact_contracts",
+      "test_harness_tools.ToolContractTests.test_checker_must_be_independent_and_exactly_true",
+      "test_harness_tools.ToolContractTests.test_checker_receives_immutable_views",
+      "test_harness_tools.ToolContractTests.test_compiles_immutable_implemented_contract_without_authority",
+      "test_harness_tools.ToolContractTests.test_context_disagreeing_with_its_bytes_is_refused",
+      "test_harness_tools.ToolContractTests.test_contract_declarations_may_not_exceed_the_effect_class",
+      "test_harness_tools.ToolContractTests.test_contract_paths_must_be_safe_and_positive",
+      "test_harness_tools.ToolContractTests.test_deadline_is_enforced_on_the_injected_clock",
+      "test_harness_tools.ToolContractTests.test_deeply_nested_input_is_refused_not_crashed",
+      "test_harness_tools.ToolContractTests.test_e0_and_e1_effect_classes_run_within_their_declaration",
+      "test_harness_tools.ToolContractTests.test_e5_is_refused_and_e3_e4_stay_blocked",
+      "test_harness_tools.ToolContractTests.test_forged_allowlist_and_contract_set_are_refused",
+      "test_harness_tools.ToolContractTests.test_forged_contract_hash_is_refused",
+      "test_harness_tools.ToolContractTests.test_helper_cannot_mutate_the_input_record",
+      "test_harness_tools.ToolContractTests.test_helper_cannot_swallow_a_context_refusal",
+      "test_harness_tools.ToolContractTests.test_helper_exceptions_are_sanitized_and_teardown_still_runs",
+      "test_harness_tools.ToolContractTests.test_helper_raised_profile_error_is_sanitized",
+      "test_harness_tools.ToolContractTests.test_input_is_typed_and_bounded",
+      "test_harness_tools.ToolContractTests.test_missing_helper_or_checker_is_refused",
+      "test_harness_tools.ToolContractTests.test_module_never_starts_processes_or_opens_resources",
+      "test_harness_tools.ToolContractTests.test_no_global_registry_exists",
+      "test_harness_tools.ToolContractTests.test_output_over_bound_or_malformed_is_refused",
+      "test_harness_tools.ToolContractTests.test_output_with_str_subclass_key_is_refused",
+      "test_harness_tools.ToolContractTests.test_parse_refuses_forged_or_escalated_contracts",
+      "test_harness_tools.ToolContractTests.test_path_escape_and_uninventoried_paths_are_refused",
+      "test_harness_tools.ToolContractTests.test_resource_drift_and_missing_files_are_refused",
+      "test_harness_tools.ToolContractTests.test_run_rechecks_contract_identity_inside_the_allowlist",
+      "test_harness_tools.ToolContractTests.test_runs_helper_with_independent_check_and_teardown",
+      "test_harness_tools.ToolContractTests.test_spec_schemas_and_inventories_are_bounded",
+      "test_harness_tools.ToolContractTests.test_teardown_runs_after_refusals_and_a_kept_context_is_dead",
+      "test_harness_tools.ToolContractTests.test_tool_not_in_allowlist_is_refused",
+      "test_harness_tools.ToolContractTests.test_undeclared_effects_are_refused_at_run_time",
+      "test_harness_tools.ToolContractTests.test_unexpected_missing_and_duplicate_artifacts_are_refused",
+      "test_harness_tools.ToolContractTests.test_unlisted_checker_and_bad_arguments_are_refused",
+      "test_harness_tools.ToolContractTests.test_unlisted_helper_is_refused_not_auto_registered",
+      "test_harness_tools.ToolContractTests.test_write_and_ops_budgets_are_enforced",
+      "test_harness_tools.ToolContractTests.test_wrong_output_fails_the_independent_check"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "f37c6c8a5e13018a7286030b7475ba245dd7a9ee",
+    "mergeDate": "2026-11-24",
+    "prNumber": 1649,
+    "preFixCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "pending",
+  "referenceSolutionSha256": "6f79c3966871cb461f6b23435c09c0fcb9eb6688d92befb9a39b7beeae11448e",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1649/statement.md",
+    "sha256": "2da59d604d0f494f1b3690b0a0e9cf513d551b98fbda4d867348c246bc27b4c5"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1649"
+}

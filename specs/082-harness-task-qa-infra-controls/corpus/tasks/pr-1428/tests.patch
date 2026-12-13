@@ -1,0 +1,146 @@
+diff --git a/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json b/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json
+index 79aa6ceed30e2d4f65abf0bbdd71cee4f608697c..b4d2d4413b4157161aad2f1610b535af987cbe06 100644
+--- a/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json
++++ b/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json
+@@ -71,6 +71,16 @@
+       "question": "T008 has used all 4 units of its cap (MAX_UNITS = 4 in scripts/har_t008_unit.py). None of the 4 completed: one hit window-reset, one ended with no breach but completed=false, and the last (20261114c) was rejected as paid-route by the event bug fixed in #1397. Running another unit needs a higher cap. How many more units do you authorize? Weekly is at 31 % (stop above 80 %), Haiku, subscription only, EUR 0, at most 30 min per unit. The change goes into the issuance PR, which already edits that file. Undo: you lower the cap again with a record.",
+       "answer": "+1 unit, cap 5 (Recommended)",
+       "terms": "The T008-6 terms otherwise unchanged; cap 5 serial units for the whole cohort (one unit left). Implementation pending: scripts/har_t008_unit.py still has MAX_UNITS = 4 in the pull request that adds this record, so the driver refuses a fifth unit until a reviewed change sets the cap. executionAuthorization stays false."
++    },
++    {
++      "id": "T008-10",
++      "answeredAt": "2026-11-18",
++      "supersedes": "T008-9",
++      "topic": "Reconciling two founder answers on the T008 cap",
++      "channels": "T008-9 '+1 unit, cap 5 (Recommended)' was answered in this orchestrator session; the HAR plan session relayed a founder answer '2 unidades (Recomendado)' to a question there (each unit at most 30 min, EUR 0, subscription only, within the D2 caps, not counted toward the 16 T014 units, one unit for the verdict and one spare for a host failure, the second not used if the first completes). The two disagreed, so the founder was asked again here.",
++      "question": "There are two different T008 answers from you. You told me \"+1 unit, cap 5 (Recommended)\" (recorded in #1426; PR #1428 sets the cap to 5). The HAR plan session says you answered \"2 unidades (Recomendado)\" there: one unit for the verdict and one spare for a host failure, the second not used if the first completes, outside the 16 T014 units. Which one holds? Cap 6 means changing PR #1428 (6 instead of 5) and a new founder record that supersedes T008-9. Undo: lower the cap again with a record.",
++      "answer": "2 units, cap 6 (Recommended)",
++      "terms": "The T008-6 terms otherwise unchanged; cap 6 serial units for the whole cohort (two units left; the second only if the first does not complete because of a host failure). Not counted toward the 16 T014 units. Implemented by scripts/har_t008_unit.py MAX_UNITS = 6 in the pull request that adds this answer. executionAuthorization stays false."
+     }
+   ],
+   "hostObservation": {
+diff --git a/specs/048-harness-variant-laboratory/evidence/t008.json b/specs/048-harness-variant-laboratory/evidence/t008.json
+index 7a42c65cd46e718444aa85dd36588d22c12d2282..48ef9280aff77f687796b5bc6c884bd96cd58902 100644
+--- a/specs/048-harness-variant-laboratory/evidence/t008.json
++++ b/specs/048-harness-variant-laboratory/evidence/t008.json
+@@ -5,8 +5,8 @@
+     "decision": "qualification-authorized (T008-6: Mismos términos, nuevos registros)",
+     "launch": "T008-7: Lanzador root sin GUI (headless root launcher; check passwordless, run with the owner's password)",
+     "record": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+-    "scope": "Claude only, the 2026-11-17 issued SPEC-065 records (T008-6 terms moved unchanged from the 2026-11-14 records without a new question, after the founder issued T015 on 2026-11-17: Issue, same terms), D2 caps, EUR 0, subscription route, window 2026-11-09T20:30Z to 2026-11-30, at most 4 serial units for the whole cohort as enforced by scripts/har_t008_unit.py (all 4 used); the founder raised the cap to 5 on 2026-11-17 (T008-9), not yet implemented in the driver",
+-    "sha256": "29b5b74b930c9a7a177d0ede6adaa99c51d9e2fa4eeb52ef28d4ebafc56d6b72",
++    "scope": "Claude only, the 2026-11-17 issued SPEC-065 records (T008-6 terms moved unchanged from the 2026-11-14 records without a new question, after the founder issued T015 on 2026-11-17: Issue, same terms), D2 caps, EUR 0, subscription route, window 2026-11-09T20:30Z to 2026-11-30, at most 6 serial units for the whole cohort as enforced by scripts/har_t008_unit.py (4 used, 2 left: one for the verdict, one spare for a host failure); the founder raised the cap to 5 on 2026-11-17 (T008-9) and to 6 on 2026-11-18 (T008-10, supersedes T008-9)",
++    "sha256": "171c7a807f1c3f5957262469d3ce660be7718514979dbe17969c8e917d8551c7",
+     "supersedes": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261114.json (sha256 29dc699494674858390e102f800c9e7d1a60fae034baafa7f08002a714738d8c) for the bound records; it superseded founder-decisions-20261113.json (sha256 0132118f9d04c6c39b5b59a879343719168ccb31d2315f4b557ad85feaa6ad5c), which superseded founder-decisions-20261106.json (sha256 6f5394dae371c2c8082153db3ce3ab99fd02d86d4c5372b931c0926f5ce7b4a0) for the Claude profile",
+     "verdict": "not decided: qualified only after native units complete within the caps"
+   },
+@@ -107,22 +107,22 @@
+   },
+   "inputs": {
+     "agent_braid/harness_admission.py": "49197a2518d8df9b66658ec6c279d079bc1cf915a9c3570673f524dca60b5901",
+-    "agent_braid/harness_host_claude.py": "e409512d7b4d20bc5c38a28a2ee1cc31344832718f76ee2f067d25d610d1b9e1",
++    "agent_braid/harness_host_claude.py": "5e117c11ee7940161ab89fac4a23ea9752a1930b8a15f0bbe773b11c4753c95c",
+     "agent_braid/harness_hosts.py": "6295ee85c92bab40279ce0497067d4d6bd212c9037b02d30f4b1b00cf18cd3dc",
+     "agent_braid/harness_hosts_native.py": "4094003a800238db3a45360ba38e06ec8393133d047437dcd3a9e78ad569c816",
+     "agent_braid/harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
+     "agent_braid/harness_manifest.py": "6624d79de56e702062ba02cefb5cab3d6ec7a58b310c3520d7bdbe024df7fe61",
+     "scripts/har_t008_install.sh": "5bf6ec9601c381b67e2387c1146727cd7abc03553a72285747b834f73b6ac2b9",
+     "scripts/har_t008_launch.sh": "0fdf95c02b215e3ec1f3ba0f8362e290d7bd2e7e8b6ce2337bb51194aff7b156",
+-    "scripts/har_t008_unit.py": "038f48097d1d095811f68723afc840d6feb4e8e306641922e8446fdf71b7235b",
++    "scripts/har_t008_unit.py": "de3300736fe705100aab0ed7b0cef095c24c54980a8390b8ee6be09262533645",
+     "scripts/har_t009_launch.sh": "b14933019be52e029a6754ce99277f502b626141462129ea9e6a876f4d29f4a4",
+     "specs/048-harness-variant-laboratory/contracts/interface.md": "c39fc6a3037c056e826934d4fd2898f171f97e9d6a43fe4fa9d4b04ea8fc7b45",
+-    "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json": "29b5b74b930c9a7a177d0ede6adaa99c51d9e2fa4eeb52ef28d4ebafc56d6b72",
++    "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json": "171c7a807f1c3f5957262469d3ce660be7718514979dbe17969c8e917d8551c7",
+     "specs/048-harness-variant-laboratory/evidence/founder-review-20261031.json": "38bedbba82de5c219f3c0a3f6c8f2e3a0309824abeea536862bdc20e3ab4eddc",
+     "specs/049-harness-evaluation-learning/evidence/registration/d2-caps-founder-decision-20261031.json": "b1851e1c1e0d075368cd8193c97ae1e322fcce8a5d94f23762f3dd4aed4d2d88",
+     "specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-17.json": "33f89889bb7936d9715fdcb3f8e98d699849ebf720cfe60be2233673982d50c8",
+     "tests/test_har_t008_launch.py": "b5c8d2025bb5b3c47b4e52940cba01a310908eea6636e0b8572847e1af1d9e19",
+-    "tests/test_har_t008_unit.py": "476bba0a9cd18ee4560b01cd1cd5c45b634781a1a6cf0e1c50425c45c34af8c9",
++    "tests/test_har_t008_unit.py": "4923461cb0f75f7deb5a549e4a830f993dcd0d5d4127ecf4f942262bf31d0d4d",
+     "tests/test_harness_hosts.py": "a98ed9b5b1824c497abac262c9a99bc4de0443af9e7d06158f3415f25bc33be5",
+     "tests/test_harness_hosts_native.py": "c581693748e321daa18af1ab83999a913ee175da6abbb3cab9acc95279775ac6"
+   },
+diff --git a/specs/048-harness-variant-laboratory/tasks.md b/specs/048-harness-variant-laboratory/tasks.md
+index 2e7a2a81264d057a366f653feca01d0f1ad5a2c1..60da10877fe735f312e3b7797b0240de35c3a346 100644
+--- a/specs/048-harness-variant-laboratory/tasks.md
++++ b/specs/048-harness-variant-laboratory/tasks.md
+@@ -23,6 +23,7 @@ T001 offline architecture/adoption is recorded; T002–T004 and T011 are complet
+   Progress 2026-11-14, later (task stays open): SPEC-065 T014 issued the 2026-11-14 records (`issuance-2026-11-14.json`, containment `87c7b520…`, host `625bb211…`, bundle `t009-20261114a`, expires 2026-12-14T18:42:10Z); the founder answered "Issue, same terms". The T008-6 binding moves to those records under the same terms (at most 4 units for the whole cohort, units already started count, window to 2026-11-30, D2 caps, EUR 0): `evidence/founder-decisions-20261114.json` (founder answer T008-8 "Confirm, same terms (Recommended)", 2026-11-14) supersedes `founder-decisions-20261113.json` for the bound records only. `scripts/har_t008_unit.py` now trusts only `issuance-2026-11-14.json` and that record; the launcher must be reinstalled from the merge commit before the next unit; tested with doubles only; no unit, no verdict.
+   Progress 2026-11-16 (task stays open): unit `t008-20261114c` (Claude 2.1.292, tools on; unit report kept in the lab output outside the repository) failed: the breach check stopped on a paid-route reading taken AFTER the run, and the host adapter settled the terminal `unobserved` because it marked the non-init `system` events emitted with tools on (hook, summary and thinking-token subtypes) as `unknown-event-type`. The adapter now ignores only the six informational `system` subtypes seen with tools on (`hook_started`, `hook_progress`, `hook_response`, `task_summary`, `thinking_tokens`, `post_turn_summary`) without reading or exporting their content; any other `system` subtype still fails closed as `unknown-event-type`; this edits a SPEC-065 environment-hash input, so the 2026-11-14 qualification is void for the next unit and re-qualification is required; no lab evidence was edited; no verdict.
+   Progress 2026-11-17 (task stays open): SPEC-065 T015 issued the 2026-11-17 records (`issuance-2026-11-17.json`, containment `5a9f05c6…`, host `f2f65ae0…`, bundle `t009-20261117c`, expires 2026-12-17T22:19:29Z); the founder answered "Issue, same terms". The T008-6 binding moves to those records under the same terms, without a new T008 question: `evidence/founder-decisions-20261117.json` supersedes `founder-decisions-20261114.json` for the bound records only. All 4 units of the cap are used, none completed. The founder also answered T008-9 "+1 unit, cap 5 (Recommended)" (recorded verbatim in the same record), but `scripts/har_t008_unit.py` still has `MAX_UNITS = 4` in this change, so the driver refuses a fifth unit until a reviewed change sets the cap to 5. `scripts/har_t008_unit.py` now trusts only `issuance-2026-11-17.json` and that record; the launcher must be reinstalled from the merge commit before the next unit; tested with doubles only; no unit, no verdict.
++  Progress 2026-11-18, cap (task stays open): `scripts/har_t008_unit.py` now has `MAX_UNITS = 6` (founder T008-10, which supersedes T008-9 after two different answers were reconciled), so two units are left: one for the verdict and one spare used only after a host failure; tests updated with doubles only; the launcher must be reinstalled from the merge commit before the unit; no unit, no verdict.
+ 
+ - [x] T009 (REQ-001 SC-001 REQ-002 SC-002 REQ-003 SC-003 REQ-004 SC-004 REQ-005 SC-005 REQ-006 SC-006 REQ-007 SC-007 REQ-008 SC-008): Run deterministic adversarial integration and baseline controls. Dependencies: T003 T004 T005 T006 T007 T011 T012 T015; no dependency on native T008. Target files: tests/test_harness_integration.py; evidence/engineering/. Acceptance: Exercise both task-continuity and coordination fixtures, input contamination, shared resource aliasing, unavailable observations and full cleanup accounting. Deterministic success is not native qualification. Verification: Planned after implementation: `.venv-speckit/bin/python -m unittest discover -s tests -p "test_harness*.py" -v`; execute the smallest relevant module(s), then quick/pr profiles. Manual decisions need actual decision records rather than unit-test substitution. Planned evidence: specs/048-harness-variant-laboratory/evidence/t009.json with exact candidate, input hashes, commands, exits and limits; obtained: `evidence/t009.json` and `evidence/engineering/t009-controls.md` (29 deterministic integration tests over both fixtures, 270 harness tests; simulated backend only, no host, native or independent-review claim).
+ 
+diff --git a/tests/test_har_t008_unit.py b/tests/test_har_t008_unit.py
+index 26599afa7ee1da3ab2b0d441bc3674045d5bf928..96a8180724a6699ec8fb4e2482cd61d62ab47ed9 100644
+--- a/tests/test_har_t008_unit.py
++++ b/tests/test_har_t008_unit.py
+@@ -45,8 +45,8 @@ class DriverTests(unittest.TestCase):
+                                          datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc)))
+ 
+     def test_the_cohort_is_capped_below_the_d2_maximum(self):
+-        self.assertEqual(driver.MAX_UNITS, 4)
+-        self.assertEqual(driver.parser().get_default("units"), 4)
++        self.assertEqual(driver.MAX_UNITS, 6)
++        self.assertEqual(driver.parser().get_default("units"), 6)
+ 
+     def test_reset_instants_parse_or_are_refused(self):
+         day = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+@@ -239,7 +239,7 @@ class DryRunTests(_LabDirCase):
+     def test_the_issued_environment_is_ready(self):
+         code, report = self.dry_run()
+         self.assertEqual((code, report["verdict"], report["wiring"]), (0, "ready", "ok"))
+-        self.assertEqual((report["issuedExpiresAt"], report["unitsRemaining"]), (ISSUED.expires_at, 4))
++        self.assertEqual((report["issuedExpiresAt"], report["unitsRemaining"]), (ISSUED.expires_at, 6))
+         self.assertIs(report["executionAuthorization"], False)
+ 
+     def test_another_environment_or_none_refuses(self):
+@@ -259,9 +259,9 @@ class DryRunTests(_LabDirCase):
+         self.assertEqual((code, report["wiring"]), (2, "decision-record:record-drift"))
+ 
+     def test_spent_units_are_carried_over_and_exhaust_the_cohort(self):
+-        driver.write_ledger(self.parent / "t008-20261113a", 3, create=True)
++        driver.write_ledger(self.parent / "t008-20261113a", 5, create=True)
+         self.assertEqual(self.dry_run()[1]["unitsRemaining"], 1)
+-        driver.write_ledger(self.parent / "t008-20261113a", 4)
++        driver.write_ledger(self.parent / "t008-20261113a", 6)
+         code, report = self.dry_run()
+         self.assertEqual((code, report["wiring"]), (2, "cohort-units-exhausted"))
+ 
+@@ -283,7 +283,7 @@ class DryRunTests(_LabDirCase):
+         self.assertEqual(self.run_cohort(FOUNDER_DECISIONS=SUPERSEDED_DECISIONS), ["decision-record:record-drift"])
+ 
+     def test_an_exhausted_cohort_refuses_before_any_prompt(self):
+-        driver.write_ledger(self.parent / "t008-20261113a", 4, create=True)
++        driver.write_ledger(self.parent / "t008-20261113a", 6, create=True)
+         self.assertEqual(self.run_cohort(), ["cohort-units-exhausted"])
+ 
+     def test_ctrl_c_before_the_units_still_prints_one_report(self):
+@@ -305,7 +305,7 @@ class CohortLedgerTests(_LabDirCase):
+     crash after the launch point, or a completed unit, counts exactly once. ``run_native_unit`` is a double that
+     calls ``on_launch`` where the real one calls it, right before the host session."""
+ 
+-    def cohort(self, unit, *, units=4, raises=None):
++    def cohort(self, unit, *, units=6, raises=None):
+         stack, report = self.patched()
+         out_dir = Path(self.argv[self.argv.index("--out-dir") + 1])
+         run = mock.MagicMock(stopped=None)
+@@ -363,14 +363,14 @@ class CohortLedgerTests(_LabDirCase):
+         self.assertEqual((started, result["verdict"]), (2, "cohort-finished"))
+ 
+     def test_the_cap_holds_across_labels(self):
+-        driver.write_ledger(self.parent / "t008-20261113d", 3, create=True)
++        driver.write_ledger(self.parent / "t008-20261113d", 5, create=True)
+         seen = []
+ 
+         def complete(*, on_launch, **_):
+             on_launch()
+             seen.append(1)
+             return mock.Mock(result=None)
+-        self.assertEqual(self.cohort(complete)[0], 4)
++        self.assertEqual(self.cohort(complete)[0], 6)
+         self.assertEqual(seen, [1])  # only the one unit left was attempted
+ 
+ 

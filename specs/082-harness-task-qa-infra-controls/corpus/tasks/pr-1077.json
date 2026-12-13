@@ -1,0 +1,104 @@
+{
+  "canaryId": "braid-082-a22d0fb1507f27d84336a528",
+  "executionAuthorization": false,
+  "family": "065",
+  "files": [
+    {
+      "path": "tasks/pr-1077/reference-solution.patch",
+      "sha256": "3f44ee105b7912347162759d3e659d00515c52eccbf3b0a4895dd64f38a39e64"
+    },
+    {
+      "path": "tasks/pr-1077/statement.md",
+      "sha256": "5b917740d2ab7da68b9042e89b26335badb7167bba5eaec8a9401f363c6671a8"
+    },
+    {
+      "path": "tasks/pr-1077/tests.patch",
+      "sha256": "fefa856d7b54ea01e04ae1356886d97620aeb612aa83c58c97ac5d193ab2b69b"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+  "lineage": "lineage-08",
+  "oracle": {
+    "failToPass": [
+      "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ],
+    "passToPass": [
+      "test_harness_containment_macos.AuthTokenTests.test_a_fifo_is_refused_without_blocking",
+      "test_harness_containment_macos.AuthTokenTests.test_a_missing_file_is_no_token_and_a_valid_one_is_returned_without_its_newline",
+      "test_harness_containment_macos.AuthTokenTests.test_a_symlink_a_directory_a_second_link_and_another_owner_are_refused",
+      "test_harness_containment_macos.AuthTokenTests.test_every_unsafe_file_refuses_with_a_fixed_reason",
+      "test_harness_containment_macos.AuthTokenTests.test_the_environment_hash_binds_the_credential_method_and_the_token_names",
+      "test_harness_containment_macos.AuthTokenTests.test_the_sandbox_profile_keeps_the_token_file_out_of_the_childs_reach",
+      "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+      "test_harness_containment_macos.ConstructionTests.test_records_are_verified_and_bound_to_this_backend",
+      "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+      "test_harness_containment_macos.PolicyTests.test_child_environment_is_built_from_scratch",
+      "test_harness_containment_macos.PolicyTests.test_cli_version_outside_window_refuses",
+      "test_harness_containment_macos.PolicyTests.test_environment_hash_binds_every_input",
+      "test_harness_containment_macos.PolicyTests.test_exec_probe_is_an_allowed_executable_per_entry",
+      "test_harness_containment_macos.PolicyTests.test_fixture_interpreter_never_writes_bytecode",
+      "test_harness_containment_macos.PolicyTests.test_invalid_policies_refuse",
+      "test_harness_containment_macos.PolicyTests.test_launch_probe_is_launch_plus_exactly_the_interpreter_literal",
+      "test_harness_containment_macos.PolicyTests.test_limits_carry_the_founder_disk_bounds",
+      "test_harness_containment_macos.PolicyTests.test_probe_catalog_hash_is_derived_from_the_probes_module_and_cannot_drift",
+      "test_harness_containment_macos.PolicyTests.test_profile_is_deny_default_and_deterministic",
+      "test_harness_containment_macos.PolicyTests.test_shared_ancestor_refuses_swappable_paths",
+      "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+      "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+      "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone",
+      "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record",
+      "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_of_a_process_that_is_gone_is_none",
+      "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_reads_start_parent_group_and_state_without_task_access",
+      "test_harness_containment_macos.ProcessAccountingTests.test_lineage_adopts_a_tagged_process_whatever_its_parent_and_group",
+      "test_harness_containment_macos.ProcessAccountingTests.test_lineage_asks_again_for_an_environment_it_could_not_read",
+      "test_harness_containment_macos.ProcessAccountingTests.test_resident_bytes_sums_readable_tasks_and_fails_closed_on_an_unreadable_member",
+      "test_harness_containment_macos.ProcessAccountingTests.test_tagged_finds_the_run_tag_only_as_a_whole_environment_string",
+      "test_harness_containment_macos.ProcessAccountingTests.test_the_task_read_reports_the_larger_of_resident_size_and_physical_footprint",
+      "test_harness_containment_macos.ProcessAccountingTests.test_unreadable_tasks_are_counted_for_the_evidence_and_never_raise",
+      "test_harness_containment_macos.ProxyTests.test_sni_parser",
+      "test_harness_containment_macos.RefusalTests.test_concurrent_run_on_the_account_refuses",
+      "test_harness_containment_macos.RefusalTests.test_env_deny_variable_in_parent",
+      "test_harness_containment_macos.RefusalTests.test_launch_arguments_refused_and_recorded",
+      "test_harness_containment_macos.RefusalTests.test_not_the_dedicated_user",
+      "test_harness_containment_macos.RefusalTests.test_operator_refusal_is_one_pure_rule",
+      "test_harness_containment_macos.RefusalTests.test_os_build_outside_window",
+      "test_harness_containment_macos.RefusalTests.test_run_launch_probe_has_its_own_lock_and_validates_input",
+      "test_harness_containment_macos.RefusalTests.test_run_launch_probe_refuses_and_records_under_its_own_entry",
+      "test_harness_containment_macos.RefusalTests.test_run_probe_cancel_must_be_an_event",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_process_that_vanished_before_it_was_classified_is_unrelated",
+      "test_harness_containment_macos.SupervisedRunTests.test_lineage_follows_grandchildren_whatever_the_listing_order",
+      "test_harness_containment_macos.SupervisedRunTests.test_lineage_keeps_a_reparented_member_of_the_childs_group_and_the_root",
+      "test_harness_containment_macos.SupervisedRunTests.test_remove_tree_reports_what_it_cannot_remove",
+      "test_harness_containment_macos.SupervisedRunTests.test_remove_tree_undoes_what_the_child_set",
+      "test_harness_containment_macos.SupervisedRunTests.test_sweep_never_runs_as_another_user",
+      "test_harness_containment_macos.SupervisedRunTests.test_the_environment_hash_covers_the_transport_and_the_quota_module"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "40d21e181f2599297a86c3e05915171b3ffa533b",
+    "mergeDate": "2026-11-04",
+    "prNumber": 1077,
+    "preFixCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "pending",
+  "referenceSolutionSha256": "3f44ee105b7912347162759d3e659d00515c52eccbf3b0a4895dd64f38a39e64",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1077/statement.md",
+    "sha256": "5b917740d2ab7da68b9042e89b26335badb7167bba5eaec8a9401f363c6671a8"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1077"
+}

@@ -1,0 +1,666 @@
+diff --git a/agent_braid/view_cli.py b/agent_braid/view_cli.py
+index 7651c6bd7b6297bbadd0fc40e8728ffaeb788032..f7e0272dad67ecd769d5b237c68ad54e37474c7a 100644
+--- a/agent_braid/view_cli.py
++++ b/agent_braid/view_cli.py
+@@ -20,8 +20,8 @@ resource. Nothing is left behind by a refusal: the runtime directory is created
+ input was checked and is removed again when the port cannot be bound; the ingest token file is
+ removed when the server stops (Ctrl-C or SIGTERM). The web bundle is read from the source checkout
+ (`integrations/agent-braid-view/web`) when that directory exists, else from the installed package
+-(`agent_braid/view_assets/web`, shipped by the build, T043); the vendored files are served from the
+-`vendor` directory of the resolved bundle. The viewer never writes host configuration. This module
++(`agent_braid/view_assets/web`, shipped by the build, T043). Only the files named in `BUNDLE_FILES` are
++served (T047); the vendored files come from the `vendor` directory of the resolved bundle. The viewer never writes host configuration. This module
+ imports no network code; the server modules are loaded only by the subcommands that need them.
+ """
+ from __future__ import annotations
+@@ -39,14 +39,18 @@ import sys
+ from pathlib import Path
+ from typing import Any, Callable
+ 
++from .view_paths import WEB_PACKAGE_DIR, WEB_SOURCE_DIR, vendor_dir_of
++
+ SURFACES = ("web", "mod", "tui", "mcp-app")
+ HOSTS = ("claude", "codex")
+ RUNTIME_DIR_NAME = "agent-braid-view"
+ TOKEN_ENV = "AGENT_BRAID_VIEW_TOKEN"
+ HOOK_TIMEOUT_SECONDS = 5
+-BUNDLE_DIR = Path(__file__).resolve().parent.parent / "integrations" / "agent-braid-view" / "web"
++BUNDLE_DIR = WEB_SOURCE_DIR
++# The only first-party files `/web/<file>` may serve (vendored files follow vendor/manifest.json). A new
++# file of the bundle is added here; a test pins the list to the files of the source bundle.
++BUNDLE_FILES = ("index.html", "style.css", "loom.js", "braid-scene.js")
+ MAX_BUNDLE_FILE_BYTES = 8 * 1024 * 1024
+-MAX_BUNDLE_FILES = 64
+ _IMPORT_MAP = re.compile(rb"<script\b[^>]*\btype\s*=\s*[\"']?importmap[\"']?[^>]*>(.*?)</script\s*>",
+                          re.DOTALL | re.IGNORECASE)
+ 
+@@ -169,32 +173,33 @@ def resolve_bundle_dir() -> Path:
+     The installed copy lives beneath the `agent_braid` package (`view_assets/web`, written by `build_support.py`).
+     When neither has an `index.html` the source-checkout path is returned so `load_bundle` refuses it.
+     """
+-    installed = Path(__file__).resolve().parent / "view_assets" / "web"
+-    for candidate in (BUNDLE_DIR, installed):
++    for candidate in (BUNDLE_DIR, WEB_PACKAGE_DIR):
+         if (candidate / "index.html").is_file():
+             return candidate
+     return BUNDLE_DIR
+ 
+ 
+ def load_bundle(directory: Path) -> tuple[dict[str, bytes], str | None]:
+-    """The flat first-party bundle files and the SHA-256 (base64) of the single inline import map."""
++    """The listed first-party bundle files (`BUNDLE_FILES`) and the SHA-256 (base64) of the inline import map.
++
++    Any other file of the directory, a hidden file, a link or a subdirectory (vendored code) is not read.
++    """
+     files: dict[str, bytes] = {}
+-    try:
+-        with os.scandir(directory) as scan:
+-            entries = sorted(scan, key=lambda entry: entry.name)
+-        for entry in entries:
+-            if entry.name.startswith(".") or not entry.is_file(follow_symlinks=False):
+-                continue  # subdirectories (vendored code) and links are not served by the flat bundle
+-            if len(files) >= MAX_BUNDLE_FILES:
+-                raise CliError("view: bundle: the web bundle has too many files")
+-            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+-            with os.fdopen(os.open(entry.path, flags), "rb") as stream:
++    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
++    for name in BUNDLE_FILES:
++        path = directory / name
++        try:
++            if not stat.S_ISREG(os.lstat(path).st_mode):
++                continue
++            with os.fdopen(os.open(path, flags), "rb") as stream:
+                 content = stream.read(MAX_BUNDLE_FILE_BYTES + 1)
+-            if len(content) > MAX_BUNDLE_FILE_BYTES:
+-                raise CliError(f"view: bundle: {entry.name} is larger than the bundle file bound")
+-            files[entry.name] = content
+-    except OSError as exc:
+-        raise CliError(f"view: bundle: cannot read the web bundle: {exc.strerror}") from exc
++        except FileNotFoundError:
++            continue
++        except OSError as exc:
++            raise CliError(f"view: bundle: cannot read the web bundle: {exc.strerror}") from exc
++        if len(content) > MAX_BUNDLE_FILE_BYTES:
++            raise CliError(f"view: bundle: {name} is larger than the bundle file bound")
++        files[name] = content
+     if "index.html" not in files:
+         raise CliError("view: bundle: the web bundle has no index.html")
+     index = files["index.html"]
+@@ -227,42 +232,18 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) ->
+         raise CliError(f"view serve: surface {args.surface} is planned and not implemented; nothing was started")
+     runtime_dir = _runtime_dir(args)
+     from .view_hooks import HookIngest
+-    from .view_loom import LoomError
+-    from .view_serve import HOOK_PATH, ServeError, ViewServer, load_replay, read_replay_file
+-    from .view_store import LoomStore
+-    from .view_tail import MAX_ROOTS, ArtifactTail, TailError, root_label
++    from .view_serve import HOOK_PATH, ServeError, ViewServer
+ 
+     bundle_dir = resolve_bundle_dir()
+     bundle, import_map_sha256 = load_bundle(bundle_dir)
+-    store = LoomStore()
+-    try:
+-        if args.replay is not None:
+-            load_replay(store, read_replay_file(args.replay))
+-    except LoomError as exc:
+-        raise CliError(f"view serve: replay refused: {exc}", 1) from exc
+-    except ServeError as exc:
+-        raise CliError(f"view serve: {exc}") from exc
+-    discovered: list[Path] = []
+-    notes: list[str] = []
+-    if not args.watch and not args.no_discover:
+-        discovered, notes = discover_watch_roots()
+-    roots = list(args.watch) or discovered
+-    try:
+-        tail = ArtifactTail(store, roots) if roots else None
+-    except TailError as exc:
+-        if args.watch:
+-            raise CliError(f"view serve: watch: {exc.detail}") from exc
+-        tail, discovered = None, []
+-        notes.append(f"the discovered roots cannot be watched ({exc.detail})")
+-    if len(discovered) > MAX_ROOTS:
+-        notes.append(f"{len(discovered) - MAX_ROOTS} further result roots exceed the bound of {MAX_ROOTS} roots "
+-                     "and are not watched")
++    store = _replayed_store(args)
++    tail, discovered, notes = _watcher(args, store)
+     hooks = HookIngest(store)
+     created = _ensure_private_directory(runtime_dir)
+     try:
+         server = ViewServer(store, runtime_dir, port=args.port, bundle=bundle,
+                             ingest_handlers={HOOK_PATH: hooks.handle}, names_inventory=hooks.dropped_names,
+-                            import_map_sha256=import_map_sha256, vendor_dir=bundle_dir / "vendor")
++                            import_map_sha256=import_map_sha256, vendor_dir=vendor_dir_of(bundle_dir))
+     except ServeError as exc:
+         _remove_created(created)
+         raise CliError(f"view serve: {exc}") from exc
+@@ -271,15 +252,7 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) ->
+         raise CliError(f"view serve: cannot bind port {args.port}: {exc.strerror}") from exc
+     previous = _stop_on_sigterm()
+     try:
+-        lines = ["Agent Braid activity viewer (read-only), surface web, loopback only.",
+-                 f"Open once in a browser: {server.open_url}",
+-                 f"Ingest token file (owner-only): {server.token_path}"]
+-        if tail is not None:
+-            source = "discovered from the plugin registry" if discovered else "given with --watch"
+-            lines.append(f"Watching result roots {source} (read-only); the page shows only these labels:")
+-            lines.extend(f"  {root_label(index)}: {root}" for index, root in enumerate(tail.roots))
+-        lines.extend(f"Discovery note: {note}" for note in notes)
+-        print("\n".join(lines), flush=True)
++        print("\n".join(_banner(server, tail, discovered, notes)), flush=True)
+         if tail is not None:
+             tail.start()
+         try:
+@@ -298,6 +271,60 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) ->
+     return 0
+ 
+ 
++def _replayed_store(args: argparse.Namespace) -> Any:
++    """A store holding the `--replay` stream, if one was given; a refused stream is exit code 1."""
++    from .view_loom import LoomError
++    from .view_serve import ServeError, load_replay, read_replay_file
++    from .view_store import LoomStore
++
++    store = LoomStore()
++    try:
++        if args.replay is not None:
++            load_replay(store, read_replay_file(args.replay))
++    except LoomError as exc:
++        raise CliError(f"view serve: replay refused: {exc}", 1) from exc
++    except ServeError as exc:
++        raise CliError(f"view serve: {exc}") from exc
++    return store
++
++
++def _watcher(args: argparse.Namespace, store: Any) -> tuple[Any, list[Path], list[str]]:
++    """The artifact watcher for `--watch` or the discovered roots: `(tail or None, discovered roots, notes)`."""
++    from .view_tail import MAX_ROOTS, ArtifactTail, TailError
++
++    discovered: list[Path] = []
++    notes: list[str] = []
++    if not args.watch and not args.no_discover:
++        discovered, notes = discover_watch_roots()
++    roots = list(args.watch) or discovered
++    try:
++        tail = ArtifactTail(store, roots) if roots else None
++    except TailError as exc:
++        if args.watch:
++            raise CliError(f"view serve: watch: {exc.detail}") from exc
++        tail, discovered = None, []
++        notes.append(f"the discovered roots cannot be watched ({exc.detail})")
++    if len(discovered) > MAX_ROOTS:
++        notes.append(f"{len(discovered) - MAX_ROOTS} further result roots exceed the bound of {MAX_ROOTS} roots "
++                     "and are not watched")
++    return tail, discovered, notes
++
++
++def _banner(server: Any, tail: Any, discovered: list[Path], notes: list[str]) -> list[str]:
++    """The start text: the one-time URL, the token file and, when watching, the label to path mapping."""
++    from .view_roots import root_label
++
++    lines = ["Agent Braid activity viewer (read-only), surface web, loopback only.",
++             f"Open once in a browser: {server.open_url}",
++             f"Ingest token file (owner-only): {server.token_path}"]
++    if tail is not None:
++        source = "discovered from the plugin registry" if discovered else "given with --watch"
++        lines.append(f"Watching result roots {source} (read-only); the page shows only these labels:")
++        lines.extend(f"  {root_label(index)}: {root}" for index, root in enumerate(tail.roots))
++    lines.extend(f"Discovery note: {note}" for note in notes)
++    return lines
++
++
+ def _stop_on_sigterm() -> Any:
+     """Make SIGTERM end `serve` like Ctrl-C; return the previous handler (None off the main thread)."""
+     def stop(signum: int, frame: Any) -> None:
+@@ -312,7 +339,7 @@ def _stop_on_sigterm() -> Any:
+ def _remove_own_token(server: Any) -> None:
+     """Delete the token file when it still holds this server's token, so a stopped viewer leaves none."""
+     try:
+-        if server.token_path.read_text() == server._ingest_token:
++        if server.token_path.read_text() == server.ingest_token:
+             server.token_path.unlink()
+     except OSError:
+         pass
+diff --git a/agent_braid/view_hooks.py b/agent_braid/view_hooks.py
+index 66c12b9d8ffd7593a2266aeaf02b1b6b3607f6aa..91f09cea1c5177f177fe6210388d044f2a9f441d 100644
+--- a/agent_braid/view_hooks.py
++++ b/agent_braid/view_hooks.py
+@@ -12,6 +12,10 @@ Contract (specs/061-activity-viewer/contracts/ui-security-privacy.md):
+   other value is read, stored or echoed. The names (never the values) of every other field go to a bounded
+   inventory for host verification.
+ * The viewer never answers a decision: it returns nothing, and a refusal stores nothing.
++* A strand that was closed stays closed (REQ-003, T047): a later event that would continue it is not shown
++  as activity; one `shape-unpinned` gap naming the strand says so, so the silence never looks clean. A
++  repeated `SessionEnd` or `SubagentStop` is a no-op. At most `MAX_TRACKED_STRANDS` strands are tracked;
++  beyond that nothing new is opened and one `stream-truncated` gap says so.
+ 
+ Mapping, from the host verification receipt (evidence/hv-t030-20261101.json): OpenTelemetry carries no
+ agent id, so a subagent strand comes from the hook `agent_id`; no HTTP `SessionStart` was delivered under
+@@ -28,8 +32,8 @@ import threading
+ import time
+ from typing import Any, Callable, Iterator
+ 
++from agent_braid.view_ingest import MAX_INVENTORY_NAME_LENGTH, MAX_INVENTORY_NAMES, IngestRefusal
+ from agent_braid.view_loom import SCHEMA_VERSION, TEXT_MAX_LENGTH, TEXT_PATTERN
+-from agent_braid.view_serve import IngestRefusal, MAX_INVENTORY_NAME_LENGTH, MAX_INVENTORY_NAMES
+ from agent_braid.view_store import LoomStore
+ 
+ OBSERVATIONAL_EVENTS = ("SessionStart", "SessionEnd", "SubagentStart", "SubagentStop", "PostToolUse")
+@@ -37,6 +41,7 @@ OBSERVATIONAL_EVENTS = ("SessionStart", "SessionEnd", "SubagentStart", "Subagent
+ # (its name is not inventoried as dropped) but no Loom field carries it, so it is not stored.
+ ALLOWED_FIELDS = ("hook_event_name", "session_id", "agent_id", "agent_type", "tool_name", "tool_use_id")
+ MAX_IDENTIFIER_LENGTH = 256
++MAX_TRACKED_STRANDS = 1024  # the store's own strand cap is 256; this bounds the ids remembered beyond it
+ _TEXT = re.compile(TEXT_PATTERN)
+ _NAME_SEGMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")  # a schema-like name; a data-like key is not inventoried
+ _MAX_NAME_WALK = 20_000  # payload nodes inspected for the inventory; the body limit is 256 KiB
+@@ -87,8 +92,11 @@ class HookIngest:
+     """Turns observational Claude Code hook payloads into Loom strand events in `store`."""
+ 
+     def __init__(self, store: LoomStore, *, clock: Callable[[], int] = time.monotonic_ns,
+-                 salt: bytes | None = None) -> None:
++                 salt: bytes | None = None, max_strands: int = MAX_TRACKED_STRANDS) -> None:
++        if max_strands < 1:
++            raise ValueError("max_strands is at least 1")
+         self.store = store
++        self._max_strands = max_strands
+         self._clock = clock
+         self._origin = clock()
+         self._salt = salt if salt is not None else secrets.token_bytes(32)
+@@ -96,7 +104,7 @@ class HookIngest:
+         self._strands: dict[str, str] = {}  # strandId -> "open" | "closed" | "refused" (store cap)
+         self._children: dict[str, list[str]] = {}  # session strandId -> open subagent strandIds
+         self._names: set[str] = set()
+-        self._gaps: set[str] = set()
++        self._gaps: set[str] = set()  # gaps already stored: an event name, a closed strand id or "tracking"
+ 
+     def dropped_names(self) -> list[str]:
+         """Names of the payload fields that were dropped, sorted; never their values."""
+@@ -117,13 +125,15 @@ class HookIngest:
+             session = _identifier(payload.get("session_id"))
+             agent = _identifier(payload.get("agent_id"))
+             if session is None or (agent is None and event in ("SubagentStart", "SubagentStop")):
+-                self._gap(event)
++                self._gap(event, "shape-unpinned")
+                 return
+             session_strand = self._hash("session", session)
+             agent_strand = self._hash("agent", agent) if agent is not None else None
+             if event == "SessionEnd":
+                 self._end_session(session_strand)
+                 return
++            if event == "SubagentStop" and self._strands.get(agent_strand) == "closed":
++                return  # a repeated stop: already shown as closed
+             if not self._ensure_session(session_strand):
+                 return
+             if agent_strand is None:
+@@ -160,16 +170,21 @@ class HookIngest:
+         }
+         return self.store.append(event) is not None
+ 
+-    def _gap(self, event: str) -> None:
+-        """An observational event without the identifiers this mapping needs: one gap per event name."""
+-        if event not in self._gaps:
+-            self._gaps.add(event)
+-            self._append("observation.gap", {"reason": "shape-unpinned", "strandId": None,
+-                                             "fromSeq": None, "toSeq": None})
++    def _gap(self, key: str, reason: str, strand: str | None = None) -> None:
++        """One gap per `key` (an event name, a closed strand id or "tracking"), so a flood stores one."""
++        if key not in self._gaps:
++            self._gaps.add(key)
++            self._append("observation.gap", {"reason": reason, "strandId": strand, "fromSeq": None, "toSeq": None})
+ 
+     def _open(self, strand: str, role: str, label: str, parent: str | None) -> bool:
+-        if strand in self._strands:
+-            return self._strands[strand] == "open"
++        state = self._strands.get(strand)
++        if state == "closed":
++            self._gap(strand, "shape-unpinned", strand)  # an event for a strand already shown as closed
++        if state is not None:
++            return state == "open"
++        if len(self._strands) >= self._max_strands:
++            self._gap("tracking", "stream-truncated")  # too many ids remembered: nothing new is opened
++            return False
+         stored = self._append("strand.open", {"strandId": strand, "host": "claude", "role": role,
+                                               "label": label, "parentStrandId": parent})
+         self._strands[strand] = "open" if stored else "refused"  # a cap refusal: store nothing further
+@@ -194,6 +209,8 @@ class HookIngest:
+             self._append("strand.close", {"strandId": strand, "outcome": "unknown"})
+ 
+     def _end_session(self, session_strand: str) -> None:
++        if self._strands.get(session_strand) == "closed":
++            return  # a repeated end: already shown as closed
+         if not self._ensure_session(session_strand):
+             return
+         for child in self._children.pop(session_strand, []):
+diff --git a/agent_braid/view_ingest.py b/agent_braid/view_ingest.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e75e2d148ad717dfb2a478b6d6e97c76a877f1d
+--- /dev/null
++++ b/agent_braid/view_ingest.py
+@@ -0,0 +1,25 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""What an ingest handler may say to the viewer server, without any network code (SPEC-061 T047).
++
++`IngestRefusal` and the dropped-names inventory limits are shared by the server (`view_serve`, which owns
++the sockets) and the hook ingest (`view_hooks`). They live here so that loading a handler does not load the
++network modules.
++"""
++from __future__ import annotations
++
++INGEST_STATUSES = (400, 403, 503)
++MAX_INVENTORY_NAMES = 256
++MAX_INVENTORY_NAME_LENGTH = 64
++
++
++class IngestRefusal(Exception):
++    """An ingest handler refuses its input; the server answers `status` and stores nothing."""
++
++    def __init__(self, status: int) -> None:
++        if status not in INGEST_STATUSES:
++            raise ValueError(f"an ingest refusal is one of {INGEST_STATUSES}")
++        super().__init__(f"ingest refused with {status}")
++        self.status = status
++
++
++__all__ = ["INGEST_STATUSES", "IngestRefusal", "MAX_INVENTORY_NAMES", "MAX_INVENTORY_NAME_LENGTH"]
+diff --git a/agent_braid/view_paths.py b/agent_braid/view_paths.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..7012865f027ccccb6fe3c9cfaa2e951e759f92a0
+--- /dev/null
++++ b/agent_braid/view_paths.py
+@@ -0,0 +1,17 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Where the first-party web bundle and its vendored files live (SPEC-061 T047): derived once, no network code."""
++from __future__ import annotations
++
++from pathlib import Path
++
++WEB_SOURCE_DIR = Path(__file__).resolve().parent.parent / "integrations" / "agent-braid-view" / "web"
++WEB_PACKAGE_DIR = Path(__file__).resolve().parent / "view_assets" / "web"  # written by build_support.py (T043)
++VENDOR_DIRNAME = "vendor"
++
++
++def vendor_dir_of(bundle_dir: Path) -> Path:
++    """The vendored-code directory of a web bundle directory."""
++    return bundle_dir / VENDOR_DIRNAME
++
++
++__all__ = ["VENDOR_DIRNAME", "WEB_PACKAGE_DIR", "WEB_SOURCE_DIR", "vendor_dir_of"]
+diff --git a/agent_braid/view_roots.py b/agent_braid/view_roots.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0b97d016f46502392b76909c4d6358487c08ebdc
+--- /dev/null
++++ b/agent_braid/view_roots.py
+@@ -0,0 +1,61 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Root identity for watched artifact roots, kept beside the store (SPEC-061 REQ-010, T044, T047).
++
++The event contract names no root. The watcher (`view_tail`) gives each watched root a stable, non-path label
++("root 1" to "root 8", in start order) and records it per `seq` in a `RootLabels` registry that belongs to
++one store. The server reads the labels through `replay_with_roots` without importing the watcher.
++"""
++from __future__ import annotations
++
++import threading
++import weakref
++from typing import Any
++
++from .view_store import LoomStore
++
++
++def root_label(index: int) -> str:
++    """The label of the watched root at zero-based position `index`: "root 1", "root 2", ..."""
++    return f"root {index + 1}"
++
++
++class RootLabels:
++    """Which watched root stored which `seq`, kept beside (never inside) the store's events."""
++
++    def __init__(self) -> None:
++        self.lock = threading.Lock()  # held by the watcher across append + record, and by readers
++        self._by_seq: dict[int, str] = {}
++
++    def record(self, seq: int, label: str) -> None:
++        self._by_seq[seq] = label
++
++    def prune(self, oldest_seq: int | None) -> None:
++        """Forget the events the store's ring has evicted (those older than `oldest_seq`)."""
++        for seq in [seq for seq in self._by_seq if oldest_seq is None or seq < oldest_seq]:
++            del self._by_seq[seq]
++
++    def copy(self) -> dict[int, str]:
++        return dict(self._by_seq)
++
++
++_REGISTRIES: "weakref.WeakKeyDictionary[LoomStore, RootLabels]" = weakref.WeakKeyDictionary()
++_REGISTRIES_LOCK = threading.Lock()
++
++
++def root_labels_of(store: LoomStore) -> RootLabels:
++    """The registry belonging to `store` (created empty on first use, released with the store)."""
++    with _REGISTRIES_LOCK:
++        registry = _REGISTRIES.get(store)
++        if registry is None:
++            registry = _REGISTRIES[store] = RootLabels()
++        return registry
++
++
++def replay_with_roots(store: LoomStore) -> tuple[list[dict[str, Any]], dict[int, str]]:
++    """`store.replay()` plus the `seq` -> root label map, read together so they agree."""
++    registry = root_labels_of(store)
++    with registry.lock:
++        return store.replay(), registry.copy()
++
++
++__all__ = ["RootLabels", "replay_with_roots", "root_label", "root_labels_of"]
+diff --git a/agent_braid/view_serve.py b/agent_braid/view_serve.py
+index 627367423c33626c0d2d9d0acda0136a3dee6a85..031d1af51bc9585314c0133b0e45c46052873dcd 100644
+--- a/agent_braid/view_serve.py
++++ b/agent_braid/view_serve.py
+@@ -49,9 +49,11 @@ from typing import Any, Callable, Iterable, Mapping
+ from urllib.parse import parse_qs
+ 
+ from agent_braid.view_loom import MAX_EVENTS, MAX_LINE_BYTES, MAX_SEQ, canonical_bytes, parse_stream
++from agent_braid.view_ingest import INGEST_STATUSES, MAX_INVENTORY_NAME_LENGTH, MAX_INVENTORY_NAMES, IngestRefusal
+ from agent_braid.view_model import build_model
++from agent_braid.view_paths import WEB_SOURCE_DIR, vendor_dir_of
++from agent_braid.view_roots import replay_with_roots
+ from agent_braid.view_store import LoomStore, StoreError, SubscriberDropped
+-from agent_braid.view_tail import replay_with_roots
+ 
+ LOOPBACK_HOSTS = ("127.0.0.1", "::1")
+ MAX_CONNECTIONS = 32
+@@ -63,13 +65,11 @@ MAX_JSON_DEPTH = 64
+ INGEST_TOKEN_NAME = "view-ingest-token"
+ COOKIE_PREFIX = "braid_view"  # each server names its own cookie "<prefix>_<port>"
+ HOOK_PATH = "/hook/claude"
+-INGEST_STATUSES = (400, 403, 503)
+ EVENT_POLL_SECONDS = 0.25
+-MAX_INVENTORY_NAMES = 256
+-MAX_INVENTORY_NAME_LENGTH = 64
++_MAX_REQUEST_LINE = 65537  # the http.server request-line limit (its _MAXLINE + 1)
+ MAX_REPLAY_BYTES = MAX_EVENTS * (MAX_LINE_BYTES + 1)
+ VENDOR_PREFIX = "/web/vendor/"
+-VENDOR_DIR = Path(__file__).resolve().parent.parent / "integrations" / "agent-braid-view" / "web" / "vendor"
++VENDOR_DIR = vendor_dir_of(WEB_SOURCE_DIR)
+ VENDOR_MANIFEST = "manifest.json"
+ MAX_VENDOR_FILE_BYTES = 8 * 1024 * 1024
+ MAX_VENDOR_MANIFEST_BYTES = 64 * 1024
+@@ -108,16 +108,6 @@ class ServeError(RuntimeError):
+         self.detail = detail
+ 
+ 
+-class IngestRefusal(Exception):
+-    """An ingest handler refuses its input; the server answers `status` and stores nothing."""
+-
+-    def __init__(self, status: int) -> None:
+-        if status not in INGEST_STATUSES:
+-            raise ValueError(f"an ingest refusal is one of {INGEST_STATUSES}")
+-        super().__init__(f"ingest refused with {status}")
+-        self.status = status
+-
+-
+ class BodyError(ValueError):
+     """A request body is not acceptable JSON; the server answers 400."""
+ 
+@@ -380,6 +370,11 @@ class ViewServer(ThreadingHTTPServer):
+         """The URL printed once at start. It embeds the single-use open code; do not log it elsewhere."""
+         return f"http://{self.url_host}/open?code={self._open_code}"
+ 
++    @property
++    def ingest_token(self) -> str:
++        """The bearer token of this run (the one written to `token_path`); never log it."""
++        return self._ingest_token
++
+     def response_headers(self) -> list[tuple[str, str]]:
+         return [("Content-Security-Policy", self._csp), ("X-Content-Type-Options", "nosniff"),
+                 ("Referrer-Policy", "no-referrer"), ("Cache-Control", "no-store"),
+@@ -484,6 +479,60 @@ class ViewServer(ThreadingHTTPServer):
+         super().server_close()
+ 
+ 
++class _DeadlineReader:
++    """The request input stream with one deadline for the whole request, not one timeout per read.
++
++    Every socket read still times out at `timeout`, and no read may outlast the deadline `timeout` seconds
++    after the connection was accepted. A client that sends one byte at a time therefore cannot hold a
++    connection slot for longer than `timeout`. Running out of time raises TimeoutError, as a slow read does.
++    """
++
++    def __init__(self, stream: Any, connection: socket.socket, timeout: float) -> None:
++        self._stream = stream
++        self._connection = connection
++        self._timeout = timeout
++        self._deadline = time.monotonic() + timeout
++
++    def _one_receive(self, action: Callable[[], bytes]) -> bytes:
++        remaining = self._deadline - time.monotonic()
++        if remaining <= 0:
++            raise TimeoutError("the request deadline passed")
++        self._connection.settimeout(min(self._timeout, remaining))
++        try:
++            return action()
++        finally:
++            self._connection.settimeout(self._timeout)  # writes (event stream) keep the per-operation timeout
++
++    def readline(self, limit: int = -1) -> bytes:
++        if limit is None or limit < 0:
++            limit = _MAX_REQUEST_LINE
++        line = bytearray()
++        while len(line) < limit:
++            buffered = self._one_receive(lambda: self._stream.peek(1))  # at most one receive
++            if not buffered:
++                break
++            window = buffered[:limit - len(line)]
++            end = window.find(b"\n")
++            take = len(window) if end < 0 else end + 1
++            line += self._stream.read(take)  # bytes already buffered: no further receive
++            if end >= 0:
++                break
++        return bytes(line)
++
++    def read(self, size: int = -1) -> bytes:
++        parts: list[bytes] = []
++        while size < 0 or size > 0:
++            chunk = self._one_receive(lambda: self._stream.read1(65536 if size < 0 else size))
++            if not chunk:
++                break
++            parts.append(chunk)
++            size -= len(chunk) if size > 0 else 0
++        return b"".join(parts)
++
++    def close(self) -> None:
++        self._stream.close()
++
++
+ class _Handler(BaseHTTPRequestHandler):
+     protocol_version = "HTTP/1.0"  # one request per connection; no keep-alive holding a slot
+     server: ViewServer
+@@ -491,6 +540,7 @@ class _Handler(BaseHTTPRequestHandler):
+     def setup(self) -> None:
+         self.timeout = self.server.socket_timeout
+         super().setup()
++        self.rfile = _DeadlineReader(self.rfile, self.connection, self.timeout)
+ 
+     def log_message(self, format: str, *args: Any) -> None:
+         pass  # access logging is off
+diff --git a/agent_braid/view_tail.py b/agent_braid/view_tail.py
+index 44c97ae86996bd8334c4d0996720344c82ff0629..edacba9398b511bdabc465e207f8d1e60c982fd1 100644
+--- a/agent_braid/view_tail.py
++++ b/agent_braid/view_tail.py
+@@ -22,7 +22,8 @@ system or reaches the network.
+ 
+ Root identity (REQ-010): the event contract names no root and `evidenceRef.path` stays relative to
+ it. The watcher therefore gives each watched root a stable, non-path label ("root 1" to "root 8", in
+-start order) and keeps it beside the store, per `seq`, in a `RootLabels` registry. `replay_with_roots`
++start order) and keeps it beside the store, per `seq`, in a `RootLabels` registry (defined in `view_roots`, so the server
++does not import the watcher). `replay_with_roots`
+ returns the retained events with the labels read in the same step, and `build_model(events, roots=...)`
+ turns them into a per-element `root`. A label never contains a path or a user name. The labels are
+ per store, so one store has one watcher: two watchers on one store would both start at "root 1".
+@@ -35,7 +36,6 @@ import os
+ import stat
+ import threading
+ import time
+-import weakref
+ from pathlib import Path
+ from typing import Any, Callable, Mapping
+ 
+@@ -45,6 +45,7 @@ from .view_adapters import (
+     events_from_scheduler, read_artifact,
+ )
+ from .view_loom import SCHEMA_VERSION, LoomError, validate_event
++from .view_roots import RootLabels, replay_with_roots, root_label, root_labels_of
+ from .view_store import LoomStore
+ 
+ MAX_ROOTS = 8
+@@ -66,50 +67,6 @@ KNOWN_ARTIFACTS: Mapping[str, Adapter] = {
+ }
+ 
+ 
+-def root_label(index: int) -> str:
+-    """The label of the watched root at zero-based position `index`: "root 1", "root 2", ..."""
+-    return f"root {index + 1}"
+-
+-
+-class RootLabels:
+-    """Which watched root stored which `seq`, kept beside (never inside) the store's events."""
+-
+-    def __init__(self) -> None:
+-        self.lock = threading.Lock()  # held by the watcher across append + record, and by readers
+-        self._by_seq: dict[int, str] = {}
+-
+-    def record(self, seq: int, label: str) -> None:
+-        self._by_seq[seq] = label
+-
+-    def prune(self, oldest_seq: int | None) -> None:
+-        """Forget the events the store's ring has evicted (those older than `oldest_seq`)."""
+-        for seq in [seq for seq in self._by_seq if oldest_seq is None or seq < oldest_seq]:
+-            del self._by_seq[seq]
+-
+-    def copy(self) -> dict[int, str]:
+-        return dict(self._by_seq)
+-
+-
+-_REGISTRIES: "weakref.WeakKeyDictionary[LoomStore, RootLabels]" = weakref.WeakKeyDictionary()
+-_REGISTRIES_LOCK = threading.Lock()
+-
+-
+-def root_labels_of(store: LoomStore) -> RootLabels:
+-    """The registry belonging to `store` (created empty on first use, released with the store)."""
+-    with _REGISTRIES_LOCK:
+-        registry = _REGISTRIES.get(store)
+-        if registry is None:
+-            registry = _REGISTRIES[store] = RootLabels()
+-        return registry
+-
+-
+-def replay_with_roots(store: LoomStore) -> tuple[list[dict[str, Any]], dict[int, str]]:
+-    """`store.replay()` plus the `seq` -> root label map, read together so they agree."""
+-    registry = root_labels_of(store)
+-    with registry.lock:
+-        return store.replay(), registry.copy()
+-
+-
+ class TailError(ValueError):
+     """The watcher could not be created; `reason` is a stable name."""
+ 

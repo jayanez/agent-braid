@@ -1,0 +1,437 @@
+diff --git a/docs/tooling/VIEWER.md b/docs/tooling/VIEWER.md
+index 2552633ddd66568b2978aae5311f7061ed78e3ef..4594f946b03436143ee8d6606747fd9ec72cd862 100644
+--- a/docs/tooling/VIEWER.md
++++ b/docs/tooling/VIEWER.md
+@@ -114,7 +114,10 @@ Watching result roots discovered from the plugin registry (read-only); the page
+ **Hooks.** `serve` accepts Claude Code HTTP hooks at `/hook/claude` for
+ `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop` and `PostToolUse` only.
+ Decision events are refused. The viewer keeps an allowlist of payload field names and
+-drops every other field.
++drops every other field. A session or subagent that was shown as closed stays closed: if
++Claude Code keeps sending events for it, the page shows
++one gap naming that strand instead of new activity, so the missing activity is not mistaken
++for none.
+ 
+ ### `view validate FILE`
+ 
+diff --git a/specs/061-activity-viewer/contracts/ui-security-privacy.md b/specs/061-activity-viewer/contracts/ui-security-privacy.md
+index 2694de81d365a7828851b886b82f03e9f4144e45..d5f856714a898819af5ece2d0d8d1a0b6aa51a35 100644
+--- a/specs/061-activity-viewer/contracts/ui-security-privacy.md
++++ b/specs/061-activity-viewer/contracts/ui-security-privacy.md
+@@ -56,7 +56,9 @@ its own boundary review where it widens a route, an origin or a credential (see
+   such as `1e400`) and depth beyond 64, checked without recursion.
+ - At most 8 Server-Sent Events subscribers (each receives a heartbeat every 15
+   seconds and is dropped when it cannot be written), at most 32 concurrent
+-  connections and a 10-second socket timeout.
++  connections and a 10-second socket timeout. The timeout also bounds the whole request: reading
++  the request line, headers and body stops at one 10-second deadline, so a client that sends one
++  byte at a time does not keep a connection slot.
+ 
+ ### Refusal statuses
+ 
+@@ -83,7 +85,7 @@ records whether the installed Claude Code treats these responses as non-blocking
+ | Method | Route | Credential | Effect |
+ |---|---|---|---|
+ | GET | `/open?code=<c>` | open code | sets the read cookie, `303` to `/` |
+-| GET | `/` and `/web/<file>` | read cookie | static bundle; only files listed in the bundle manifest |
++| GET | `/` and `/web/<file>` | read cookie | static bundle; only the first-party files the viewer lists (`BUNDLE_FILES`, pinned to the source bundle by a test); the vendored files by the vendor manifest below |
+ | GET | `/events` | read cookie | SSE, resumes from `Last-Event-ID` |
+ | GET | `/snapshot` | read cookie | current viewer model and the dropped-attribute names inventory |
+ | GET | `/frame.svg`, `/frame.txt` | read cookie | pure frame rendering |
+@@ -124,7 +126,11 @@ OTLP level (resource, scope, log record, metric data point and exemplar):
+   `SessionEnd`, `SubagentStart`, `SubagentStop`, `PostToolUse` only), `agent_id`,
+   `agent_type`, `session_id`, `tool_name`, `tool_use_id` (identifiers salted). Pinned from the
+   T030 receipt. An HTTP `SessionStart` was not delivered under `claude -p`, so nothing
+-  depends on it: a strand opens on the first event that mentions it. Every other payload
++  depends on it: a strand opens on the first event that mentions it. A strand that was
++  closed stays closed: an event that would continue it adds one `shape-unpinned` gap naming the
++  strand instead of activity, and a repeated `SessionEnd` or `SubagentStop` adds nothing. At most
++  1,024 strand identifiers are tracked; beyond that no new strand opens and one
++  `stream-truncated` gap says so. Every other payload
+   name (for example `tool_input.*`, `tool_response.*`, `last_assistant_message`, `cwd`,
+   `transcript_path`, `agent_transcript_path`, `scratchpad_dir`, prompt fields) is dropped and
+   only its name enters the dropped-attribute inventory.
+diff --git a/tests/test_view_cli.py b/tests/test_view_cli.py
+index 01f8b250222508b56a426cf028c731bc9a8865dd..c064965cf3996b03b303a387955c209db8009786 100644
+--- a/tests/test_view_cli.py
++++ b/tests/test_view_cli.py
+@@ -3,7 +3,6 @@
+ import argparse
+ import contextlib
+ import hashlib
+-import http.client
+ import io
+ import json
+ import os
+@@ -17,10 +16,10 @@ import time
+ import unittest
+ from pathlib import Path
+ from unittest import mock
+-from urllib.parse import urlsplit
+ 
+ from agent_braid import cli, plugin_registry, view_cli
+ from agent_braid.view_hooks import OBSERVATIONAL_EVENTS
++from tests.view_http_helpers import http_request, read_cookie
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ FIXTURES = ROOT / "tests/fixtures/view"
+@@ -68,6 +67,8 @@ class TempCase(unittest.TestCase):
+         (self.bundle / "index.html").write_text("<!doctype html><title>t</title>")
+         (self.bundle / "loom.js").write_text("//js")
+         (self.bundle / ".hidden").write_text("secret")
++        (self.bundle / "notes.txt").write_text("not a listed bundle file")
++        (self.bundle / "linked.js").symlink_to(self.bundle / "loom.js")
+         (self.bundle / "vendor").mkdir()
+         (self.bundle / "vendor" / "x.js").write_text("//vendor")
+         patch = mock.patch.object(view_cli, "BUNDLE_DIR", self.bundle)
+@@ -157,19 +158,11 @@ class ServeCase(TempCase):
+ 
+     @staticmethod
+     def request(server, method, path, headers=None, body=None):
+-        connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
+-        try:
+-            connection.request(method, path, body=body, headers=dict(headers or {}))
+-            response = connection.getresponse()
+-            return response.status, dict(response.getheaders()), response.read()
+-        finally:
+-            connection.close()
++        status, response, data = http_request(server.port, method, path, headers, body)
++        return status, dict(response.getheaders()), data
+ 
+     def cookie(self, server):
+-        target = urlsplit(server.open_url)
+-        status, headers, _ = self.request(server, "GET", f"{target.path}?{target.query}")
+-        self.assertEqual(status, 303)
+-        return {"Cookie": headers["Set-Cookie"].split(";")[0]}
++        return {"Cookie": read_cookie(server.port, server.open_url)}
+ 
+     def snapshot(self, server, cookie=None):
+         status, _, body = self.request(server, "GET", "/snapshot", cookie or self.cookie(server))
+@@ -193,6 +186,8 @@ class ServeTests(ServeCase):
+         self.assertEqual(self.request(server, "GET", "/web/loom.js", cookie)[0], 200)
+         self.assertEqual(self.request(server, "GET", "/web/vendor/x.js", cookie)[0], 404)
+         self.assertEqual(self.request(server, "GET", "/web/.hidden", cookie)[0], 404)
++        self.assertEqual(self.request(server, "GET", "/web/notes.txt", cookie)[0], 404)  # present, not listed
++        self.assertEqual(self.request(server, "GET", "/web/linked.js", cookie)[0], 404)
+         self.assertTrue(self.snapshot(server, cookie)["model"])
+         replayed = server.store.replay()
+         self.assertTrue(replayed)
+@@ -566,6 +561,21 @@ class ServeRefusalTests(TempCase):
+         self.assertIn("watch", err)
+         self.assert_no_side_effect()
+ 
++    def test_only_the_listed_bundle_files_are_loaded(self):
++        files, _ = view_cli.load_bundle(self.bundle)
++        self.assertEqual(sorted(files), ["index.html", "loom.js"])  # listed and present; the rest is ignored
++
++    def test_a_listed_name_that_is_a_directory_or_link_is_not_loaded(self):
++        (self.bundle / "style.css").mkdir()
++        (self.bundle / "braid-scene.js").symlink_to(self.bundle / "loom.js")
++        files, _ = view_cli.load_bundle(self.bundle)
++        self.assertEqual(sorted(files), ["index.html", "loom.js"])
++
++    def test_the_list_names_exactly_the_files_of_the_source_bundle(self):
++        web = Path(view_cli.__file__).resolve().parent.parent / "integrations" / "agent-braid-view" / "web"
++        present = sorted(entry.name for entry in web.iterdir() if entry.is_file())
++        self.assertEqual(present, sorted(view_cli.BUNDLE_FILES))
++
+     def test_missing_bundle_is_refused(self):
+         with mock.patch.object(view_cli, "BUNDLE_DIR", self.base / "nowhere"):
+             code, out, err = invoke("view", "serve", "--runtime-dir", str(self.runtime))
+diff --git a/tests/test_view_hooks.py b/tests/test_view_hooks.py
+index 1cea4e3d0810a8aece10e6202f48d4a6555a0e52..19d44ce16693ddb0fc097e73f8bde5d06e45a138 100644
+--- a/tests/test_view_hooks.py
++++ b/tests/test_view_hooks.py
+@@ -2,6 +2,8 @@
+ """SPEC-061 T019: observational Claude Code hook ingest (procedure_005, hook part)."""
+ import http.client
+ import json
++import subprocess
++import sys
+ import tempfile
+ import threading
+ import unittest
+@@ -11,13 +13,13 @@ from agent_braid import view_hooks, view_serve
+ from agent_braid.view_hooks import HookIngest
+ from agent_braid.view_serve import IngestRefusal, ViewServer
+ from agent_braid.view_store import LoomStore
++from tests.view_http_helpers import JSON, http_request, read_cookie
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ FIXTURES = ROOT / "tests/fixtures/view/hooks"
+ RECEIPT = ROOT / "specs/061-activity-viewer/evidence/hv-t030-20261101.json"
+ CONTRACT = ROOT / "specs/061-activity-viewer/contracts/ui-security-privacy.md"
+ SENTINEL = "SENTINEL"
+-JSON = {"Content-Type": "application/json"}
+ 
+ 
+ def fixture(name):
+@@ -89,14 +91,55 @@ class MappingTests(IngestCase):
+                 self.hooks.handle(payload)  # no exception: the server would otherwise answer 500
+         self.assertTrue(all(event["executionAuthorization"] is False for event in self.events()))
+ 
+-    def test_events_for_a_closed_strand_are_not_stored(self):
++    def test_an_event_for_a_closed_strand_is_not_shown_as_activity_and_leaves_one_gap(self):
+         self.hooks.handle(fixture("subagent-start"))
+         self.hooks.handle(fixture("subagent-stop"))
++        subagent = self.data("strand.open")[1]["strandId"]
+         count = len(self.events())
+         self.hooks.handle(fixture("post-tool-use-subagent"))
++        self.hooks.handle(fixture("post-tool-use-subagent"))
++        events = self.events()
++        self.assertEqual(len(events), count + 1)
++        self.assertEqual(kinds(events).count("strand.update"), 0)
++        self.assertEqual(events[-1]["kind"], "observation.gap")
++        self.assertEqual(events[-1]["data"], {"reason": "shape-unpinned", "strandId": subagent,
++                                              "fromSeq": None, "toSeq": None})
++
++    def test_a_repeated_stop_or_end_is_a_no_op(self):
++        self.hooks.handle(fixture("subagent-start"))
++        self.hooks.handle(fixture("subagent-stop"))
++        self.hooks.handle(fixture("session-end"))
++        count = len(self.events())
+         self.hooks.handle(fixture("subagent-stop"))
++        self.hooks.handle(fixture("session-end"))
+         self.assertEqual(len(self.events()), count)
+ 
++    def test_activity_after_the_session_ended_leaves_a_gap_naming_the_session(self):
++        self.hooks.handle(fixture("session-end"))
++        session = self.data("strand.open")[0]["strandId"]
++        self.hooks.handle(fixture("post-tool-use-main"))
++        gaps = self.data("observation.gap")
++        self.assertEqual([(gap["reason"], gap["strandId"]) for gap in gaps], [("shape-unpinned", session)])
++        self.assertEqual(self.data("strand.update"), [])
++
++    def test_strand_tracking_is_bounded_and_the_overflow_is_announced_once(self):
++        hooks = HookIngest(self.store, max_strands=3)
++        for index in range(10):
++            hooks.handle({**fixture("post-tool-use-main"), "session_id": f"session-{index}"})
++        self.assertEqual(kinds(self.events()).count("strand.open"), 3)
++        gaps = self.data("observation.gap")
++        self.assertEqual([gap["reason"] for gap in gaps], ["stream-truncated"])
++        hooks.handle({**fixture("post-tool-use-main"), "session_id": "session-0"})  # a tracked strand still works
++        self.assertEqual(kinds(self.events()).count("strand.update"), 4)
++
++    def test_loading_the_hook_ingest_does_not_load_the_network_modules(self):
++        code = ("import sys; sys.path.insert(0, sys.argv[1]); import agent_braid.view_hooks; "
++                "print(sorted(name for name in ('socket', 'socketserver', 'http.server', 'agent_braid.view_serve') "
++                "if name in sys.modules))")
++        result = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT)], capture_output=True, text=True,
++                                check=True)
++        self.assertEqual(result.stdout.strip(), "[]")
++
+     def test_session_end_closes_open_subagents_then_the_session(self):
+         self.hooks.handle(fixture("subagent-start"))
+         self.hooks.handle(fixture("session-end"))
+@@ -290,14 +333,8 @@ class ServerCase(unittest.TestCase):
+         thread.join(5)
+ 
+     def request(self, method, path, headers=None, body=None):
+-        headers = {"Host": f"127.0.0.1:{self.server.port}", **(headers or {})}
+-        connection = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=5)
+-        try:
+-            connection.request(method, path, body=body, headers=headers)
+-            response = connection.getresponse()
+-            return response.status, response.read()
+-        finally:
+-            connection.close()
++        status, _, data = http_request(self.server.port, method, path, headers, body)
++        return status, data
+ 
+     def post(self, payload):
+         body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+@@ -306,15 +343,7 @@ class ServerCase(unittest.TestCase):
+ 
+ class HttpTests(ServerCase):
+     def cookie(self):
+-        connection = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=5)
+-        try:
+-            connection.request("GET", self.server.open_url.split(str(self.server.port), 1)[1],
+-                               headers={"Host": f"127.0.0.1:{self.server.port}"})
+-            response = connection.getresponse()
+-            response.read()
+-            return response.getheader("Set-Cookie").split(";")[0]
+-        finally:
+-            connection.close()
++        return read_cookie(self.server.port, self.server.open_url)
+ 
+     def stream(self, cookie):
+         """The first retained events of `/events` as text (one `data:` line per stored event)."""
+diff --git a/tests/test_view_serve.py b/tests/test_view_serve.py
+index 9abe66378e804f9dd1d258c20dd55732f011151a..c5ac65c2e09451cdee07dff80ef0b885a581857c 100644
+--- a/tests/test_view_serve.py
++++ b/tests/test_view_serve.py
+@@ -2,24 +2,27 @@
+ """SPEC-061 T016, T017: loopback server checks, route table, event stream, snapshot and replay."""
+ import contextlib
+ import hashlib
+-import http.client
+ import io
+ import json
+ import os
+ import re
+ import socket
+ import stat
++import subprocess
++import sys
+ import tempfile
+ import threading
+ import time
+ import unittest
+ from pathlib import Path
+ 
+-from agent_braid import view_loom, view_serve, view_tail
++from agent_braid import view_ingest, view_loom, view_roots, view_serve, view_tail
+ from agent_braid.view_serve import IngestRefusal, ServeError, ViewServer
+ from agent_braid.view_model import build_model
+ from agent_braid.view_store import LoomStore
++from tests.view_http_helpers import JSON, http_request
+ 
++ROOT = Path(__file__).resolve().parents[1]
+ CONTRACT = Path(__file__).resolve().parents[1] / "specs/061-activity-viewer/contracts/ui-security-privacy.md"
+ IMPORT_MAP_HASH = "A" * 43 + "="  # base64 of 32 bytes
+ CONTRACT_HEADERS = {
+@@ -27,7 +30,6 @@ CONTRACT_HEADERS = {
+     "referrer-policy": "no-referrer",
+     "cache-control": "no-store",
+ }
+-JSON = {"Content-Type": "application/json"}
+ 
+ 
+ class ServerCase(unittest.TestCase):
+@@ -58,15 +60,7 @@ class ServerCase(unittest.TestCase):
+         self.thread.join(5)
+ 
+     def request(self, method, path, headers=None, body=None, host=None):
+-        headers = dict(headers or {})
+-        headers.setdefault("Host", host or f"127.0.0.1:{self.port}")
+-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+-        try:
+-            connection.request(method, path, body=body, headers=headers)
+-            response = connection.getresponse()
+-            return response.status, response, response.read()
+-        finally:
+-            connection.close()
++        return http_request(self.port, method, path, headers, body, host)
+ 
+     def raw(self, data: bytes, port=None):
+         with socket.create_connection(("127.0.0.1", port or self.port), timeout=5) as sock:
+@@ -97,6 +91,31 @@ class ServerCase(unittest.TestCase):
+         self.assertEqual([item for items in self.received.values() for item in items], [])
+ 
+ 
++class ModuleBoundaryTests(unittest.TestCase):
++    def test_the_server_does_not_import_the_watcher_or_the_adapters(self):
++        code = ("import sys; sys.path.insert(0, sys.argv[1]); import agent_braid.view_serve; "
++                "print(sorted(name for name in ('agent_braid.view_tail', 'agent_braid.view_adapters') "
++                "if name in sys.modules))")
++        result = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT)], capture_output=True, text=True,
++                                check=True)
++        self.assertEqual(result.stdout.strip(), "[]")
++
++    def test_the_ingest_refusal_and_inventory_limits_are_the_shared_ones(self):
++        self.assertIs(view_serve.IngestRefusal, view_ingest.IngestRefusal)
++        self.assertEqual(view_serve.MAX_INVENTORY_NAMES, view_ingest.MAX_INVENTORY_NAMES)
++        self.assertEqual(view_serve.MAX_INVENTORY_NAME_LENGTH, view_ingest.MAX_INVENTORY_NAME_LENGTH)
++
++    def test_the_watcher_keeps_exposing_the_root_registry(self):
++        self.assertIs(view_tail.replay_with_roots, view_roots.replay_with_roots)
++        self.assertIs(view_tail.root_labels_of, view_roots.root_labels_of)
++        self.assertEqual(view_tail.root_label(1), view_roots.root_label(1))
++
++
++class TokenTests(ServerCase):
++    def test_the_ingest_token_property_is_the_one_in_the_token_file(self):
++        self.assertEqual(self.server.ingest_token, self.token)
++
++
+ class BindTests(unittest.TestCase):
+     def make(self, **kwargs):
+         tmp = tempfile.TemporaryDirectory()
+@@ -620,6 +639,49 @@ class ConnectionLimitTests(ServerCase):
+             self.assertEqual(sock.recv(10), b"")
+             self.assertLess(time.monotonic() - started, 3)
+ 
++    def test_a_client_dripping_headers_is_closed_at_one_request_deadline(self):
++        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as sock:
++            started = time.monotonic()
++            closed = False
++            sock.sendall(b"GET / HTTP/1.0\r\n")
++            while time.monotonic() - started < 3 and not closed:
++                time.sleep(0.2)  # each pause is below the 0.5 s read timeout, the total is not
++                try:
++                    sock.sendall(b"X-Drip: 1\r\n")
++                    sock.settimeout(0.01)
++                    closed = sock.recv(1) == b""
++                except socket.timeout:
++                    pass
++                except OSError:
++                    closed = True
++            self.assertTrue(closed, "the connection outlived the request deadline")
++            self.assertLess(time.monotonic() - started, 2)
++
++    def test_a_client_dripping_the_body_is_refused_at_one_request_deadline(self):
++        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as sock:
++            sock.sendall((f"POST /v1/logs HTTP/1.0\r\nHost: 127.0.0.1:{self.port}\r\n"
++                          f"Content-Type: application/json\r\nAuthorization: Bearer {self.token}\r\n"
++                          "Content-Length: 100\r\n\r\n").encode())
++            started = time.monotonic()
++            answer = b""
++            while time.monotonic() - started < 3 and not answer:
++                time.sleep(0.2)
++                try:
++                    sock.sendall(b" ")
++                    sock.settimeout(0.01)
++                    answer = sock.recv(12)
++                except socket.timeout:
++                    pass
++                except OSError:
++                    break
++            self.assertTrue(answer.startswith(b"HTTP/1.0 400"), answer)
++            self.assertLess(time.monotonic() - started, 2)
++        self.refused_state_unchanged()
++
++    def test_a_normal_request_is_served_inside_the_deadline(self):
++        self.assertEqual(self.request("GET", "/")[0], 404)
++        self.assertEqual(self.post("/v1/logs", b"{}")[0], 200)
++
+     def test_a_stalled_body_is_refused_with_400_at_the_socket_timeout_and_stores_nothing(self):
+         with socket.create_connection(("127.0.0.1", self.port), timeout=5) as sock:
+             sock.sendall((f"POST /v1/logs HTTP/1.0\r\nHost: 127.0.0.1:{self.port}\r\nContent-Type: application/json\r\n"
+diff --git a/tests/view_http_helpers.py b/tests/view_http_helpers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3776c896c9bd49af3e8d5368795394d0bff9be56
+--- /dev/null
++++ b/tests/view_http_helpers.py
+@@ -0,0 +1,31 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Small HTTP client helpers shared by the activity-viewer tests (SPEC-061 T047)."""
++import http.client
++from urllib.parse import urlsplit
++
++JSON = {"Content-Type": "application/json"}
++
++
++def http_request(port, method, path, headers=None, body=None, host=None):
++    """One request to the loopback server: `(status, response, body)`.
++
++    The `Host` header defaults to the server's own `127.0.0.1:<port>`; pass `host` for another spelling.
++    """
++    headers = dict(headers or {})
++    headers.setdefault("Host", host or f"127.0.0.1:{port}")
++    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
++    try:
++        connection.request(method, path, body=body, headers=headers)
++        response = connection.getresponse()
++        return response.status, response, response.read()
++    finally:
++        connection.close()
++
++
++def read_cookie(port, open_url):
++    """Spend the one-time open URL and return the `name=value` read cookie."""
++    target = urlsplit(open_url)
++    status, response, _ = http_request(port, "GET", f"{target.path}?{target.query}")
++    if status != 303:
++        raise AssertionError(f"the open URL answered {status}, not 303")
++    return response.getheader("Set-Cookie").split(";")[0]

@@ -1,0 +1,72 @@
+{
+  "canaryId": "braid-082-64f1015ffbd0ccd1dcdc4ddd",
+  "executionAuthorization": false,
+  "family": "m4",
+  "files": [
+    {
+      "path": "tasks/pr-462/reference-solution.patch",
+      "sha256": "a6fc3f08f765983cccfb584ed4839cfe6ce40b654b81f6caad4a2df8df0ce779"
+    },
+    {
+      "path": "tasks/pr-462/statement.md",
+      "sha256": "513a946f7c136fa4f52a325f8ed223f4bc1ceb0fcd0e8f342a094e91ef607a7c"
+    },
+    {
+      "path": "tasks/pr-462/tests.patch",
+      "sha256": "ed605f8b7fa38972aca3e3b966a116d006989e1eff8d0a62f384e1f9841de34f"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "c87abf2be8e0d402cfd817066d7cdc57741cc13d",
+  "lineage": "lineage-02",
+  "oracle": {
+    "failToPass": [
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_all_twenty_slots_remain_when_dispatch_budget_expires",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_complete_synthetic_rows_keep_six_measured_ratios_and_all_warmups",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_exact_gate_runs_before_any_callback_or_fixture_preparation",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_protocol_schedule_is_frozen_and_contains_twenty_unique_slots",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_same_slot_recovery_requires_consumed_bound_resume_grant_and_never_becomes_valid",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_trial_engine_accepts_preparation_descriptors_before_factory",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_unknown_treatment_failure_stops_dispatch_and_preserves_remaining_slots"
+    ],
+    "passToPass": [
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_capture_output_inside_git_common_storage_is_refused_before_runner",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_cli_capture_path_is_refused",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_fresh_verifier_checks_all_twenty_slot_dispositions_and_rejects_tree_mismatch",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_fresh_verifier_failure_preserves_owned_run_and_grant_evidence",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_owned_synthetic_git_treatments_retain_outputs_for_fresh_readonly_inspection",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_owned_synthetic_interruption_resume_and_readonly_inspection_ingest_same_slot",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_phase_accounting_rejects_residual_double_count",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_review_after_capture_and_capture_after_action_are_rejected",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_review_must_bind_raw_manifest_and_capture_must_bind_review",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_truthy_but_non_boolean_authority_response_is_rejected_before_factory",
+      "test_m4_real_workload_trials.RealWorkloadTrialTests.test_verified_but_incomplete_capture_still_retains_treatment_evidence"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "93af108811eb214139c943355646a6a62e99a871",
+    "mergeDate": "2026-10-08",
+    "prNumber": 462,
+    "preFixCommit": "c87abf2be8e0d402cfd817066d7cdc57741cc13d",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "pending",
+  "referenceSolutionSha256": "a6fc3f08f765983cccfb584ed4839cfe6ce40b654b81f6caad4a2df8df0ce779",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-462/statement.md",
+    "sha256": "513a946f7c136fa4f52a325f8ed223f4bc1ceb0fcd0e8f342a094e91ef607a7c"
+  },
+  "stratum": "repair",
+  "taskId": "pr-462"
+}

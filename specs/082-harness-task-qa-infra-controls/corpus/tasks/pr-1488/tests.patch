@@ -1,0 +1,180 @@
+diff --git a/specs/067-assurance-profiles/contracts/assurance-profile.md b/specs/067-assurance-profiles/contracts/assurance-profile.md
+index edbb9c5834fffcbe404441ccce0177a00c536484..32883fc5587b8427ef67e1a55869778f99ca75fc 100644
+--- a/specs/067-assurance-profiles/contracts/assurance-profile.md
++++ b/specs/067-assurance-profiles/contracts/assurance-profile.md
+@@ -69,7 +69,11 @@ any content that differs from a fresh compilation of the inputs
+ (`input-hash-mismatch`). Compilation refuses a classification whose reasons the
+ profile would not derive from its paths and changed-line count, apart from the
+ impact-dependent `sensitive-path` reason (`invalid-diff-summary`), so a
+-classification computed under another profile does not compile.
++classification computed under another profile does not compile; a profile whose
++rule is below its own `pre-pr-review` depth or mode is refused there as by the
++classifier (`invalid-risk-rule`). A path glob ending in `/**` matches the
++directory its prefix glob names and everything below it (`docs/*/**` matches
++`docs/guides/example.md`).
+ 
+ ## Receipt (`braid-harness-gate-receipt/v0.1`)
+ 
+@@ -85,7 +89,9 @@ and digest, refuses an artifact that is not exactly what those inputs compile to
+ (`invalid-artifact`; a re-sealed, self-consistent artifact is not trusted), then
+ checks commit binding, that `profileDigest` and `riskClass` equal the verified
+ artifact's, the REQ-003 human-only checkpoints at `human-only` with a human
+-approval whatever the artifact says, depth not below the effective depth, every
++approval whatever the artifact says, depth not below the effective depth and, at
++the effective depth, `depthSource` equal to the compiled one
++(`depth-source-mismatch`), every
+ required review present, every command with an exit code, and that approvals
+ match the mode. The digest detects
+ inconsistent edits only; receipts live in an operator-owned store written by the
+diff --git a/specs/067-assurance-profiles/evidence/t009.json b/specs/067-assurance-profiles/evidence/t009.json
+index f7d3ff6980791edcb3acae0f1f0c7113d8d9c361..430e87563e930cc867e4e3ed6a7701a69fc0103c 100644
+--- a/specs/067-assurance-profiles/evidence/t009.json
++++ b/specs/067-assurance-profiles/evidence/t009.json
+@@ -23,7 +23,7 @@
+   },
+   "fixedBeforeObservation": "Everything below, except the items listed under openItems, is fixed by this record. No outcome, arm assignment result or cost has been observed, collected or computed. Any change to arms, strata, outcome definitions, windows or stop rules after the first observation needs a new registration version recorded before the changed data is read; the earlier version and its data stay as registered and are reported with the change.",
+   "arms": {
+-    "definition": "Realized pre-PR review depth of a merged PR, read from the head-bound gate receipts (SPEC-067 REQ-005/REQ-007). Depths are R0 to R4 as defined in spec.md. A PR without gate receipts has no registered depth and is excluded from the confirmatory comparison.",
++    "definition": "Receipt-reported pre-PR review depth of a merged PR, read from the head-bound gate receipts (SPEC-067 REQ-005/REQ-007); a receipt records reported reviews, so realized depth is reserved for depths corroborated by separately bound observations. Depths are R0 to R4 as defined in spec.md. A PR without gate receipts has no registered depth and is excluded from the confirmatory comparison.",
+     "primaryContrast": "Adjacent depths inside one stratum (for example R1 versus R2 for code with no escalation; R2 versus R3 where the raise-only classifier does not decide the depth).",
+     "assignment": "Observational by default: depth is whatever the configured profile and the raise-only classifier produced. Any deliberate assignment of a depth above the profile default needs its own founder decision record; assignment never lowers a depth below a REQ-003 floor or below a classifier escalation.",
+     "knownConfounding": "The classifier raises depth for sensitive, large and shared-file diffs, so depth correlates with risk. Comparisons are therefore made inside strata and an unadjusted pooled contrast is not a registered result. Residual confounding (author, track, time, reviewer correlation) is reported as a limit."
+diff --git a/specs/067-assurance-profiles/evidence/t011.json b/specs/067-assurance-profiles/evidence/t011.json
+index bba5796366598a8db8b1f8330dee08422da29edb..792cd3c96aebc2e7a298aaefd460ca8d810e9a69 100644
+--- a/specs/067-assurance-profiles/evidence/t011.json
++++ b/specs/067-assurance-profiles/evidence/t011.json
+@@ -130,7 +130,7 @@
+     "SC-009": [
+       {
+         "path": "specs/067-assurance-profiles/evidence/t009.json",
+-        "sha256": "f4e9926ddd80229d163c777835ee212336fb38afb8a57950febcdb026fec2c31"
++        "sha256": "0ec9a54039ac0a5154dce1661cafc13609e2e37f7d89c0d339c1074914b6bf2c"
+       }
+     ],
+     "SC-010": [
+diff --git a/specs/067-assurance-profiles/tasks.md b/specs/067-assurance-profiles/tasks.md
+index 5a2096ecdec6160c4aa9cd6ca147b184153fd1ca..f11558f2af4ea811d7225f88cee9fddf1a9c036c 100644
+--- a/specs/067-assurance-profiles/tasks.md
++++ b/specs/067-assurance-profiles/tasks.md
+@@ -141,6 +141,7 @@ shared object store fails the portable-root check).
+   Obtained (C67 fixes, 2026-11-21, #1477): owner decision "Arreglar y re-revisar (Recomendado)". C67-002: `verify_receipt` now takes the compilation inputs (profile, scope documents, classification), refuses any artifact that is not exactly their fresh compilation (`verify_artifact`, `invalid-artifact`) and holds the `HUMAN_ONLY` checkpoints at `human-only` with a human approval independently of the artifact; negative controls: re-sealed artifact with an autonomous `release` and with an R0 `pre-pr-review`. C67-003: `compile_artifact` (so `verify_artifact`) re-derives the size, shared-file and operator-rule reasons from the classification's paths and line count under the profile (`check_profile_binding`) and refuses a stale classification (`invalid-diff-summary`). C67-004: the size and shared-file defaults need their canonical R3 reason; omission tests rebuilt on non-sensitive paths with R2 variants. C67-007: a lone surrogate in `ownerStatement` is `invalid-record`. C67-008: the nested-recursion case sits under the existing `profile` key. C67-009: `evidence/t009.json` wording (before any observation; its pointer hash in `evidence/t011.json` updated). C67-001: the packet `review/codex-t011-20261116.md` stays as run (historical); the next packet must say that the candidate's own `assurance.json` is `current`/`null` and the historical binding lives in the later freeze commit. C67-005 and C67-006 are T012 and T013. Remaining: re-freeze (obtained-evidence hashes and `evidence/t011.json` refresh), repeat the Codex review, human review.
+   Obtained (re-freeze, 2026-11-21): authority and evidence snapshots frozen `historical` at develop `5bd9b5c7` (the #1477 merge) with `validate_spec_kit.py freeze` on a clean detached checkout; the authority inventory gains `docs/adr/0043-harness-mcp-readonly-surface.md`; `human_review` stays pending. All 10 `obtained_evidence` entries rebound to `evidence/t011.json` at `5bd9b5c7` (sha256 `86533edd...`, was `c4754c82...`), whose `taskEvidence` pointers all match their files there; `evidence/t011.json` is not edited, so its recorded runs stay the 2026-11-08 ones (194 tests). The four T011 test modules at `5bd9b5c7`: 201 tests, OK. `assumptions` now records that Q1 to Q6 were decided on 2026-11-02. New packet `review/codex-t011-20261121.md` with output schema, pinned to `5bd9b5c7`: it states that the candidate's own `assurance.json` cannot name the candidate (the binding lives in the later freeze commit) and asks Codex to re-check C67-002 to C67-004 and C67-007 to C67-009 and to look for regressions. Remaining: the owner runs the packet, triage, human review.
+   Obtained (Codex re-review, 2026-11-21): the owner ran `review/codex-t011-20261121.md` (codex-cli 0.169.0-alpha.11.1, read-only, pinned `5bd9b5c7`); raw output `evidence/review/codex-t011-20261121.raw.json` (sha256 `95d1f533...`) and triage `evidence/review/codex-t011-20261121.json`. 17 findings, all CONFIRMED: C67-002/003 (the first-review blockers) closed, plus C67-004/007/008/009 closed; new C67-012 (profile binding skips the raise-only check; lowers nothing) and C67-013 (an operator glob with a wildcard before `/**` never matches, so the raise is silently missed) medium; C67-014 to C67-019 low. C67-013 blocks approval in the triage. The four T011 test modules at develop `f8060a8b`: 201 tests, OK. Remaining: owner decision on fixing C67-012 to C67-019, then human review.
++  Obtained (C67 re-review fixes, 2026-11-21): owner decision "Arreglar 012–019 (Recomendado)": fix all, re-freeze, orchestrator re-check of the touched lines, no third Codex pass. C67-012: `check_profile_binding` applies the raise-only check, so compilation and verification refuse a below-floor profile with `invalid-risk-rule`. C67-013: a `/**` pattern glob-matches its prefix (`docs/*/**` matches `docs/guides/example.md`), keeping the bare-directory match. C67-014: at the effective depth a receipt's `depthSource` must equal the compiled one (new reason `depth-source-mismatch`). C67-015: docs-only is refused only by the canonical `sensitive-path` reason, not an operator rule of that name. C67-016: `build_authorization` refuses a non-UTF-8-encodable owner statement with `invalid-authorization`. C67-017: `verify_artifact` maps `RecursionError` to `invalid-artifact`. C67-018: the floor test also stubs `_check_mode`. C67-019: `evidence/t009.json` names the arm receipt-reported depth (`evidence/t011.json` SC-009 pointer rebound to `0ec9a540...`). Contract updated. Four T011 test modules: 207 tests, OK; the six new tests fail on the unfixed code and the floor test fails with the guard removed. Remaining: re-freeze at the new develop tip, human review.
+ 
+ - [ ] T012 (REQ-006 / SC-006): Codex finding C67-005: restrict the track-brief
+   free-text fields (ownership, isolation, model, effort) in
+diff --git a/tests/test_harness_assurance.py b/tests/test_harness_assurance.py
+index eb5c3c078b6d4ca6a492838b7b94070bbaff908e..b93f589064a96099f2e79a0d010d803e2c7e858a 100644
+--- a/tests/test_harness_assurance.py
++++ b/tests/test_harness_assurance.py
+@@ -929,6 +929,13 @@ class VerifyArtifactTests(unittest.TestCase):
+         docs = {"user": {"schema": ha.SETTINGS_FORMAT, "scope": "user"}}
+         verify_refused(self, "input-hash-mismatch", artifact, documents=docs)
+ 
++    def test_deeply_nested_artifact_is_a_fixed_refusal(self):  # C67-017
++        artifact = compiled()
++        nested = []
++        for _ in range(5000):
++            nested = [nested]
++        verify_refused(self, "invalid-artifact", {**artifact, "profile": nested})
++
+     def test_non_json_values_are_refused_with_a_fixed_reason(self):
+         artifact = compiled()
+         artifact["risk"] = {1, 2}
+diff --git a/tests/test_harness_assurance_receipts.py b/tests/test_harness_assurance_receipts.py
+index 827b2e425420c047d711b4781a8056f230e7200e..a77e41fd57b26e389984a85ba1d85cf7b851043a 100644
+--- a/tests/test_harness_assurance_receipts.py
++++ b/tests/test_harness_assurance_receipts.py
+@@ -522,10 +522,11 @@ class C67ReviewFindingTests(unittest.TestCase):
+             refused(self, "mode-below-effective",
+                     receipt(forged, checkpoint="release", author="agent-x", approvals=[]), art=forged,
+                     inputs=inputs_of(art))
+-            for checkpoint in ha.HUMAN_ONLY:
+-                r = receipt(art, checkpoint=checkpoint, approvals=[])
+-                refused(self, "approval-mismatch", r, art=art)
+-                verify(receipt(art, checkpoint=checkpoint), art)
++            # C67-018: with the mode check also bypassed, only the floor guard can refuse the missing approval
++            with mock.patch.object(rc, "_check_mode", lambda *a, **k: None):
++                for checkpoint in ha.HUMAN_ONLY:
++                    refused(self, "approval-mismatch", receipt(art, checkpoint=checkpoint, approvals=[]), art=art)
++                    verify(receipt(art, checkpoint=checkpoint), art)
+ 
+     def test_lone_surrogate_in_the_owner_statement_is_an_invalid_record(self):
+         record = {**authorization(), "ownerStatement": "ok\ud800"}
+@@ -535,5 +536,25 @@ class C67ReviewFindingTests(unittest.TestCase):
+         self.assertEqual(evaluate(record)["fallbackReason"], "invalid-record")
+ 
+ 
++class C67ReReviewFindingTests(unittest.TestCase):
++    """SPEC-067 T011 Codex re-review findings (evidence/review/codex-t011-20261121.json)."""
++
++    def test_depth_source_at_the_effective_depth_is_bound(self):  # C67-014
++        art = artifact(paths=("docs/x.md",), lines=401)
++        r = receipt(art)
++        self.assertEqual((r["depth"], r["depthSource"]), ("R3", "risk"))
++        verify(r, art)
++        refused(self, "depth-source-mismatch", resealed(r, depthSource="repository"), art=art)
++        above = resealed(r, depth="R4", depthSource="repository", reviews=reviews_for(at_depth("R4")))
++        with self.assertRaises(rc.ReceiptError) as ctx:  # above the effective depth the source is not compared
++            verify(above, art)
++        self.assertNotEqual(ctx.exception.reason, "depth-source-mismatch")
++
++    def test_builder_refuses_a_lone_surrogate_owner_statement(self):  # C67-016
++        with self.assertRaises(rc.ReceiptError) as ctx:
++            authorization(owner_statement="ok\ud800")
++        self.assertEqual(ctx.exception.reason, "invalid-authorization")
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tests/test_harness_assurance_risk.py b/tests/test_harness_assurance_risk.py
+index 5b284a148dc95c9cb8a9b6ee24b31ae450234f0a..1f640b04581ac5699bc689e1e1152348b9fb62c5 100644
+--- a/tests/test_harness_assurance_risk.py
++++ b/tests/test_harness_assurance_risk.py
+@@ -348,5 +348,45 @@ class DeterminismTests(unittest.TestCase):
+         self.assertEqual(loaded, impact("agent_braid/cli.py", "README.md"))
+ 
+ 
++
++class C67ReReviewFindingTests(unittest.TestCase):
++    """SPEC-067 T011 Codex re-review findings (evidence/review/codex-t011-20261121.json)."""
++
++    def test_below_floor_profile_is_refused_by_compilation_and_verification(self):  # C67-012
++        strict = ha.preset("strict")
++        genuine_cls = classify(["README.md"], 10, strict)
++        genuine = ha.compile_artifact(strict, None, genuine_cls)
++        for kw in ({"raiseTo": "R2"}, {"modeAtLeast": "notify"}):
++            bad = with_rule(copy.deepcopy(strict), match={"paths": ["docs/**"], "minChangedLines": 0}, **kw)
++            for call in (lambda: ha.compile_artifact(bad, None, genuine_cls),
++                         lambda: ha.verify_artifact(genuine, bad, None, genuine_cls),
++                         lambda: risk.check_profile_binding(bad, genuine_cls)):
++                with self.assertRaises(ha.AssuranceError) as ctx:
++                    call()
++                self.assertEqual(ctx.exception.reason, "invalid-risk-rule")
++
++    def test_wildcard_prefix_before_double_star_matches(self):  # C67-013
++        profile = with_rule(ha.preset("standard"), match={"paths": ["docs/*/**"], "minChangedLines": 0})
++        for path in ("docs/guides/example.md", "docs/guides/deep/x.md", "docs/guides"):
++            self.assertEqual(classify([path], 10, profile)["raiseDepthTo"], "R3", path)
++        for path in ("docs", "README.md", "notes/guides/a.md"):
++            self.assertIsNone(classify([path], 10, profile)["raiseDepthTo"], path)
++        plain = with_rule(ha.preset("standard"), match={"paths": ["docs/**"], "minChangedLines": 0})
++        for path in ("docs", "docs/x.md", "docs/a/b.md"):
++            self.assertEqual(classify([path], 10, plain)["raiseDepthTo"], "R3", path)
++        self.assertIsNone(classify(["docsx/a.md"], 10, plain)["raiseDepthTo"])
++
++    def test_operator_rule_named_sensitive_path_keeps_a_docs_only_diff_valid(self):  # C67-015
++        profile = with_rule(ha.preset("standard"), id="sensitive-path",
++                            match={"paths": ["docs/x.md"], "minChangedLines": 0})
++        cls = classify(["docs/x.md"], 10, profile)
++        self.assertTrue(cls["docsOnly"])
++        self.assertEqual(ha.compile_artifact(profile, None, cls)["reviews"]["depth"], "R3")
++        forged = dict(cls, reasons=sorted([*cls["reasons"], dict(risk.SENSITIVE_REASON)], key=risk._reason_key))
++        with self.assertRaises(ha.AssuranceError) as ctx:  # the canonical reason still forbids docs-only
++            ha.compile_artifact(profile, None, forged)
++        self.assertEqual(ctx.exception.reason, "invalid-diff-summary")
++
++
+ if __name__ == "__main__":
+     unittest.main()

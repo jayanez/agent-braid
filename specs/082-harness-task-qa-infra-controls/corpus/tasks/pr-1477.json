@@ -1,0 +1,107 @@
+{
+  "canaryId": "braid-082-1d2dab4a8786a676ab71cf91",
+  "executionAuthorization": false,
+  "family": "067",
+  "files": [
+    {
+      "path": "tasks/pr-1477/reference-solution.patch",
+      "sha256": "8f6ea8e5f15d4b90743f02bde859be2cd03c859d65d805098f3a6b3fa5a2bfcf"
+    },
+    {
+      "path": "tasks/pr-1477/statement.md",
+      "sha256": "ba9032f3a87d09b4d8abbc14833255227836156405dc38ae5ce5dcae01ab4ffb"
+    },
+    {
+      "path": "tasks/pr-1477/tests.patch",
+      "sha256": "57f0b4240c4f828bce0facda047ca0ec82a72fe813bf971b40b53d2c56c954ec"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+  "lineage": "lineage-14",
+  "oracle": {
+    "failToPass": [
+      "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
+      "test_harness_assurance_risk.ClassificationConsistencyTests.test_hidden_size_and_shared_file_reasons_are_refused",
+      "test_harness_assurance_risk.ProfileBindingTests.test_line_threshold_and_sensitive_reason_are_bound",
+      "test_harness_assurance_risk.ProfileBindingTests.test_stale_classification_from_another_profile_is_refused"
+    ],
+    "passToPass": [
+      "test_harness_assurance_receipts.ReceiptBuildTests.test_receipt_is_deterministic",
+      "test_harness_assurance_receipts.ReceiptBuildTests.test_unknown_checkpoint_or_tampered_artifact_is_refused",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_bad_time_or_checkpoint_argument_is_an_error",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_each_failing_condition_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_edited_or_malformed_record_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_expired_and_not_yet_valid_fall_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_horizon_over_30_days_or_inverted_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_missing_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_missing_verbatim_statement_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_non_admitting_checkpoint_falls_back_even_when_the_record_names_it",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_non_permitted_issuer_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_out_of_scope_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_record_is_hashed_and_keeps_the_verbatim_statement",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_record_not_listed_in_the_profile_falls_back",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_revocation_at_the_evaluation_moment_counts_and_conditions_must_be_a_mapping",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_revoked_falls_back_from_the_revocation_moment",
+      "test_harness_assurance_receipts.StandingAuthorizationTests.test_valid_authorization_is_cited",
+      "test_harness_assurance_risk.ApplyTests.test_forged_classification_is_refused",
+      "test_harness_assurance_risk.ApplyTests.test_malformed_resolved_view_is_refused",
+      "test_harness_assurance_risk.ApplyTests.test_never_lowers_depth_or_mode_for_any_result",
+      "test_harness_assurance_risk.ApplyTests.test_only_pre_pr_review_changes_and_floors_hold",
+      "test_harness_assurance_risk.ApplyTests.test_r4_stays_r4",
+      "test_harness_assurance_risk.ApplyTests.test_raise_to_r3_records_source_and_reason",
+      "test_harness_assurance_risk.ClassificationConsistencyTests.test_dir_glob_matches_the_bare_directory_and_path_count_is_bounded",
+      "test_harness_assurance_risk.ClassificationConsistencyTests.test_every_classifier_output_is_consistent",
+      "test_harness_assurance_risk.ClassificationConsistencyTests.test_internally_inconsistent_classifications_are_refused",
+      "test_harness_assurance_risk.ClassificationConsistencyTests.test_residual_a_self_consistent_docs_only_claim_is_not_recomputed_from_the_diff",
+      "test_harness_assurance_risk.DefaultRuleTests.test_docs_only_class_is_reported",
+      "test_harness_assurance_risk.DefaultRuleTests.test_docs_only_with_a_big_diff_is_elevated",
+      "test_harness_assurance_risk.DefaultRuleTests.test_each_shared_file_raises",
+      "test_harness_assurance_risk.DefaultRuleTests.test_empty_diff_is_not_docs_only",
+      "test_harness_assurance_risk.DefaultRuleTests.test_no_match_leaves_depth_and_mode",
+      "test_harness_assurance_risk.DefaultRuleTests.test_sensitive_path_raises_to_r3_with_reason",
+      "test_harness_assurance_risk.DefaultRuleTests.test_shared_file_set_is_the_founder_q5_set",
+      "test_harness_assurance_risk.DefaultRuleTests.test_size_over_400_raises_and_exactly_400_does_not",
+      "test_harness_assurance_risk.DeterminismTests.test_inputs_are_not_mutated_and_advisory_only",
+      "test_harness_assurance_risk.DeterminismTests.test_loader_uses_the_repository_classifier",
+      "test_harness_assurance_risk.DeterminismTests.test_repeated_and_reordered_input_is_byte_identical",
+      "test_harness_assurance_risk.InputTests.test_impact_must_describe_the_same_paths",
+      "test_harness_assurance_risk.InputTests.test_invalid_impact_is_refused",
+      "test_harness_assurance_risk.InputTests.test_invalid_profile_is_refused_whole",
+      "test_harness_assurance_risk.InputTests.test_invalid_summaries_are_refused_with_a_fixed_reason",
+      "test_harness_assurance_risk.InputTests.test_paths_are_normalized_sorted_and_deduplicated",
+      "test_harness_assurance_risk.OperatorRuleTests.test_glob_pattern_rule",
+      "test_harness_assurance_risk.OperatorRuleTests.test_operator_rule_below_profile_depth_or_mode_is_refused",
+      "test_harness_assurance_risk.OperatorRuleTests.test_operator_rule_matches_path_and_lines",
+      "test_harness_assurance_risk.OperatorRuleTests.test_operator_rule_named_like_a_default_cannot_replace_it",
+      "test_harness_assurance_risk.OperatorRuleTests.test_rule_below_effective_depth_or_mode_leaves_configured_value",
+      "test_harness_assurance_risk.OperatorRuleTests.test_rule_mode_raise_picks_an_allowed_mode"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "5bd9b5c7c3d3691912754d5f999f82699122b55a",
+    "mergeDate": "2026-11-21",
+    "prNumber": 1477,
+    "preFixCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "pending",
+  "referenceSolutionSha256": "8f6ea8e5f15d4b90743f02bde859be2cd03c859d65d805098f3a6b3fa5a2bfcf",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1477/statement.md",
+    "sha256": "ba9032f3a87d09b4d8abbc14833255227836156405dc38ae5ce5dcae01ab4ffb"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1477"
+}

@@ -1,0 +1,81 @@
+{
+  "canaryId": "braid-082-b315041619b453262757a0d5",
+  "executionAuthorization": false,
+  "family": "048",
+  "files": [
+    {
+      "path": "tasks/pr-1428/reference-solution.patch",
+      "sha256": "3c61bd58061c48115931e204c97457dc30ef3ff22a1f77bf9ce9e3ba906b3a08"
+    },
+    {
+      "path": "tasks/pr-1428/statement.md",
+      "sha256": "b5f5c2065220c80c5cc1787de674a1efc809fc6d1b8fcdd569fe5322668a259b"
+    },
+    {
+      "path": "tasks/pr-1428/tests.patch",
+      "sha256": "e615c5ecc1f0949d40d0288526d91358137d568a7c3d151fc8f78f1d32a2261a"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
+  "lineage": "lineage-08",
+  "oracle": {
+    "failToPass": [
+      "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
+      "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
+      "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
+      "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
+      "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum",
+      "test_har_t008_unit.DriverTests.test_the_pinned_founder_record_parses_to_claude_authorized_and_codex_refused",
+      "test_har_t008_unit.DryRunTests.test_an_exhausted_cohort_refuses_before_any_prompt",
+      "test_har_t008_unit.DryRunTests.test_the_issued_environment_is_ready",
+      "test_har_t008_unit.RecordTests.test_the_driver_names_the_2026_11_17_records"
+    ],
+    "passToPass": [
+      "test_har_t008_unit.DriverTests.test_a_unit_must_be_able_to_end_inside_the_window",
+      "test_har_t008_unit.DriverTests.test_reset_instants_parse_or_are_refused",
+      "test_har_t008_unit.DriverTests.test_units_are_limited_to_the_founders_window_and_the_issued_validity",
+      "test_har_t008_unit.DryRunTests.test_a_cohort_on_a_superseded_record_refuses_before_any_prompt",
+      "test_har_t008_unit.DryRunTests.test_a_superseded_founder_record_refuses",
+      "test_har_t008_unit.DryRunTests.test_another_environment_or_none_refuses",
+      "test_har_t008_unit.DryRunTests.test_ctrl_c_before_the_units_still_prints_one_report",
+      "test_har_t008_unit.DryRunTests.test_outside_the_window_refuses",
+      "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+      "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+      "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+      "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+      "test_har_t008_unit.LedgerTests.test_an_unreadable_or_planted_ledger_refuses",
+      "test_har_t008_unit.LedgerTests.test_units_are_summed_over_every_attempt_and_a_label_is_used_once",
+      "test_har_t008_unit.RecordTests.test_the_founder_record_keeps_the_terms_and_grants_nothing",
+      "test_har_t008_unit.RecordTests.test_the_founder_record_names_exactly_the_records_the_driver_trusts",
+      "test_har_t008_unit.RecordTests.test_the_superseded_founder_record_is_refused",
+      "test_har_t008_unit.RecordTests.test_the_superseded_issuances_are_refused"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "62da916b5620d88f9aa9e50d988e8ee59e0e2ce1",
+    "mergeDate": "2026-11-17",
+    "prNumber": 1428,
+    "preFixCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "pending",
+  "referenceSolutionSha256": "3c61bd58061c48115931e204c97457dc30ef3ff22a1f77bf9ce9e3ba906b3a08",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1428/statement.md",
+    "sha256": "b5f5c2065220c80c5cc1787de674a1efc809fc6d1b8fcdd569fe5322668a259b"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1428"
+}

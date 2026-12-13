@@ -1,0 +1,306 @@
+diff --git a/specs/048-harness-variant-laboratory/tasks.md b/specs/048-harness-variant-laboratory/tasks.md
+index db6e099a81ecda2c16ee3a00283f0c7b5c976e5f..da2f6d9b4a7b9788bc582b562a1f0b8e800e50d7 100644
+--- a/specs/048-harness-variant-laboratory/tasks.md
++++ b/specs/048-harness-variant-laboratory/tasks.md
+@@ -19,6 +19,7 @@ T001 offline architecture/adoption is recorded; T002–T004 and T011 are complet
+ - [ ] T008 (REQ-003 SC-003 REQ-004 SC-004 REQ-006 SC-006 REQ-007 SC-007): Qualify separately scoped native Codex/Claude laboratory adapters. Dependencies: T001 T004 T005 T007 T013 T014; native source, host, containment and zero-spend admission required. Target files: agent_braid/harness_hosts.py; tests/test_harness_hosts.py. Acceptance: Reuse an existing trusted admission seam only where its contract matches. Record independent Codex and Claude profile decisions, actual controls, route/quota observations, compatibility and limitations; unsupported profiles stay refused. Partial host qualification never implies both-host acceptance. This task remains pending if qualification is infeasible. Verification: Planned after implementation: `.venv-speckit/bin/python -m unittest discover -s tests -p "test_harness*.py" -v`; execute the smallest relevant module(s), then quick/pr profiles. Manual decisions need actual decision records rather than unit-test substitution. Planned evidence: specs/048-harness-variant-laboratory/evidence/t008.json with exact candidate, input hashes, commands, exits and limits; obtained: none. Progress 2026-11-06 (task stays open): founder Claude profile record `evidence/founder-decisions-20261106.json` (units authorized, window 2026-11-09T20:30Z to 2026-11-30, at most 4 units, Codex refused); native wiring `agent_braid/harness_hosts_native.py` and driver `scripts/har_t008_unit.py` tested with doubles; no native unit run yet (weekly quota 81 % above the D2 stop); qualified verdict pending the units.
+   Progress 2026-11-08 (#1160): one-command lab wrapper `scripts/har_t008_lab.py` (24 tests, reviewed) and owner packet `evidence/engineering/t008-owner-packet.md`; no native unit run, no verdict. Live window opens 2026-11-09T20:30Z.
+   Progress 2026-11-13 (task stays open): SPEC-065 T013 superseded the 2026-11-06 issuance (void on macOS 26B131); founder record `evidence/founder-decisions-20261113.json` re-authorizes the same terms on the 2026-11-13 records (T008-6) and chooses a headless root launcher (T008-7). `scripts/har_t008_unit.py` now trusts only `issuance-2026-11-13.json` (containment `fa59fbae…`, host `9022b771…`, bundle `t009-20261113c`, expires 2026-12-13T16:14:45Z) and a founder record bound to it; its dry run runs every no-quota check of the cohort, including the environment hash recomputed in the lab's own `Background` session; the four-unit cap now holds across attempt labels (per-attempt unit ledger). `scripts/har_t008_launch.sh` (check and run, own session through `launchctl asuser`, lock shared with the T009 launcher) and `scripts/har_t008_install.sh` (code copy, rendered launcher, check-only sudoers rule) replace the GUI-session wrapper `scripts/har_t008_lab.py` (retired); tested with doubles only, nothing native ran; no unit, no verdict.
++  Progress 2026-11-14 (task stays open): attempts `d` (window reset imminent) and `e` (usage reading refused) stopped before any unit; `f` stopped on a breach at a window reset; `g` ran one contained unit for 49 s with quota delta 0 but settled `completed=False` from three host-adapter blockers (alias model id, version suffix, `rate_limit_event`), fixed in #1363 with a `hostRuns` report; 1 unit of 4 left; waits on SPEC-065/T014 re-qualification because the adapter is an environment-hash input.
+ 
+ - [x] T009 (REQ-001 SC-001 REQ-002 SC-002 REQ-003 SC-003 REQ-004 SC-004 REQ-005 SC-005 REQ-006 SC-006 REQ-007 SC-007 REQ-008 SC-008): Run deterministic adversarial integration and baseline controls. Dependencies: T003 T004 T005 T006 T007 T011 T012 T015; no dependency on native T008. Target files: tests/test_harness_integration.py; evidence/engineering/. Acceptance: Exercise both task-continuity and coordination fixtures, input contamination, shared resource aliasing, unavailable observations and full cleanup accounting. Deterministic success is not native qualification. Verification: Planned after implementation: `.venv-speckit/bin/python -m unittest discover -s tests -p "test_harness*.py" -v`; execute the smallest relevant module(s), then quick/pr profiles. Manual decisions need actual decision records rather than unit-test substitution. Planned evidence: specs/048-harness-variant-laboratory/evidence/t009.json with exact candidate, input hashes, commands, exits and limits; obtained: `evidence/t009.json` and `evidence/engineering/t009-controls.md` (29 deterministic integration tests over both fixtures, 270 harness tests; simulated backend only, no host, native or independent-review claim).
+ 
+diff --git a/specs/065-native-claude-containment/assurance.json b/specs/065-native-claude-containment/assurance.json
+index 947d102ba95f6ee078278c6bc7523e8929a60beb..63ac5fdb1a57aae3aaf4689194335d4ab736d4c2 100644
+--- a/specs/065-native-claude-containment/assurance.json
++++ b/specs/065-native-claude-containment/assurance.json
+@@ -15,7 +15,7 @@
+   ],
+   "assumptions": "Single-operator founder macOS machine (observed macOS 27.0.1 build 26A434); Claude Code 2.1.292 at /opt/homebrew/bin/claude; subscription (Max) route with extra usage disabled; F5 STRICT isolation bound and NC-1 to NC-11 decided in specs/065-native-claude-containment/evidence/founder-decisions-20261031.json (T001); same-UID processes outside the sandbox are not hostile during a run; values to be observed by probe are fixed only in a reviewed T009 evidence bundle.",
+   "authority_snapshot": {
+-    "commit": null,
++    "commit": "a526b5eb460fad5009cbc928aed5df21addc2279",
+     "hashes": {
+       "ARCHITECTURE.md": "f81bb7994f87844011cc38f482e772a510233a63847981695d6c3e8bb4d29243",
+       "CONSTITUTION.md": "ff7196976a1736a639947c2ab26e8da157fef23c89ba9881312f2a36459964eb",
+@@ -106,13 +106,13 @@
+       "schemas/governance/public-export-manifest.schema.json": "11eb7f2594939ae9fd0c9e6cfe4423a80aba686d6cdfdd8b73b0fb84b0840aa8",
+       "schemas/governance/release-validation-record.schema.json": "d9943f0c9f5520ea52e3b12bfba88240d03f8011b433fc5e35cb49549ab6e819"
+     },
+-    "mode": "current"
++    "mode": "historical"
+   },
+   "compatibility": "Offline profile byte-compatible (bytes, digests, views, refusal reasons); qualification record formats unchanged; plugin, AIM, grants, telemetry, observation format and every SPEC-048/049 artifact unchanged; native profile is a new closed schema under the same manifest format.",
+   "domain": "Agent Braid harness laboratory native execution of one host (Claude Code CLI, read-only tools) on one macOS machine, under the SPEC-048 manifest, lab, host-adapter and qualification contracts.",
+   "evidence_snapshot": {
+-    "commit": null,
+-    "mode": "current"
++    "commit": "a526b5eb460fad5009cbc928aed5df21addc2279",
++    "mode": "historical"
+   },
+   "execution_contract": "Native runs only with a verified containment record and a verified Claude host record whose environment hash equals the native manifest's and that have not expired; pre-session self-checks and the quota gate pass before every session; refuse rather than degrade; no retry, no alternative or paid route; executionAuthorization stays false; issuance is a human act outside code.",
+   "human_review": "pending",
+diff --git a/specs/065-native-claude-containment/tasks.md b/specs/065-native-claude-containment/tasks.md
+index 373fd8e0176cef0a39b30c35c9b5b8630b0eedda..e866c102f35cd35d3e6f6b82c68d9b861c02827c 100644
+--- a/specs/065-native-claude-containment/tasks.md
++++ b/specs/065-native-claude-containment/tasks.md
+@@ -427,6 +427,19 @@ shared object store fails the portable-root check).
+   hash, another host, partial effects and an expired record refuse; 711 targeted tests OK. The 2026-11-06 record is
+   superseded. `executionAuthorization` false; normal use still needs SPEC-048/T008 and the NC-11 check.
+ 
++- [ ] T014 (REQ-004 / SC-004; REQ-009 / SC-009): Re-qualify after the host-adapter terminal fixes of PR #1363 (bare init
++  version, resolved alias id, `rate_limit_event`). Pending. `agent_braid/harness_host_claude.py` is an input of the
++  environment hash (`harness_containment_macos._component_hashes`), so once #1363 merges the 2026-11-13 issuance
++  (`evidence/qualification/issuance-2026-11-13.json`) no longer matches and native use is refused until a new T009
++  attempt and a new founder issuance exist. Why the adapter changed: the 2026-11-13 T008 unit ran contained for 49 s
++  (quota delta 0) but settled `completed=False`; a real capture of the pinned `claude-2.1.292` (exact `build_plan`
++  argv, tools off, model `haiku`, operator account, outside the lab, 2026-11-14) shows `--version` printing
++  `2.1.292 (Claude Code)` while init reports the bare `2.1.292`, init `model` `claude-haiku-4-5-20251001` for the
++  `haiku` alias, `apiKeySource` `none`, session ids equal to the request, `permission_denials` empty, exit 0, empty
++  stderr, and the event sequence `system/init`, `assistant`, `rate_limit_event`, `result/success`. Each of the three
++  differences alone forced a non-completed terminal. Acceptance: a new bundle on the fixed adapter, its issuance, and
++  the T008 driver pointed at it; `executionAuthorization` stays false. Nothing native ran for this task.
++
+ ## Unblocking map
+ 
+ | Task | Needs |
+@@ -441,7 +454,8 @@ shared object store fails the portable-root check).
+ | T011 | T010 |
+ | T012 | T003–T011 |
+ | T013 | T009, T010, founder decisions of 2026-11-13, security re-check, owner's `run` |
+-| SPEC-048/T008 (Claude profile) | T011 plus its own acceptance items |
++| T014 | #1363 merged, new T009 attempt, founder issuance |
++| SPEC-048/T008 (Claude profile) | T011, T014 plus its own acceptance items |
+ | SPEC-049/T004 | SPEC-048/T008 decision plus its own source/route/quota approval |
+ 
+ Scientific limit: T009/T010 describe one machine, OS build, CLI version and
+diff --git a/tests/test_har_t008_unit.py b/tests/test_har_t008_unit.py
+index a6e69e9d607ff024598d72c9f2eacbec3c8fc9e9..72945159f3c823077c7b5732d2741460912ca187 100644
+--- a/tests/test_har_t008_unit.py
++++ b/tests/test_har_t008_unit.py
+@@ -20,6 +20,8 @@ import har_t009_attempt as t9  # noqa: E402
+ from agent_braid import harness_hosts as hh  # noqa: E402
+ from agent_braid import harness_hosts_native as hn  # noqa: E402
+ 
++from tests import test_harness_host_claude as host_fixtures  # noqa: E402
++
+ ISSUED = hn.issued_records((ROOT / driver.ISSUANCE).read_bytes(), **driver.TRUSTED)
+ QUALIFICATION = "specs/065-native-claude-containment/evidence/qualification/"
+ SUPERSEDED_ISSUANCE = QUALIFICATION + "issuance-2026-11-06.json"
+@@ -63,6 +65,47 @@ class DriverTests(unittest.TestCase):
+         driver.check_window(end - timedelta(minutes=30), ISSUED)
+ 
+ 
++class HostSummaryTests(unittest.TestCase):
++    FIELDS = {"terminal", "streamErrors", "transportErrors", "exitCode", "timedOut", "cancelled", "settled",
++              "outputTruncated", "hostVersion", "hostModel"}
++
++    def test_a_completed_alias_run_reports_fixed_fields_only(self):
++        f = host_fixtures
++        result = f.run((f.init(model="claude-haiku-4-5-20251001"),
++                        f.assistant({"type": "text", "text": "ASSISTANT-WORDS " + f.SECRET}), f.result()),
++                       request=driver.hc.ClaudeRequest(f.SESSION, model="haiku"))
++        summary = driver.host_summary(result, "haiku")
++        self.assertEqual(set(summary), self.FIELDS)
++        self.assertEqual((summary["terminal"], summary["streamErrors"], summary["hostModel"]),
++                         ("completed", [], "claude-haiku-4-5-20251001"))
++        self.assertTrue(summary["settled"])
++        text = json.dumps(summary)
++        for leaked in ("ASSISTANT-WORDS", f.SECRET, f.SESSION, "reading"):
++            self.assertNotIn(leaked, text)
++
++    def test_host_model_is_published_only_if_requested_or_a_resolved_family_id(self):
++        f = host_fixtures
++        for model, request, shown in (("claude-haiku-4-5-20251001", "haiku", True), ("claude-test", "claude-test", True),
++                                      ("claude-sonnet-4-5", "haiku", False), ("claude-haiku-evil", "haiku", False)):
++            result = f.run((f.init(model=model), f.result()), request=driver.hc.ClaudeRequest(f.SESSION, model=request))
++            self.assertEqual(driver.host_summary(result, request)["hostModel"], model if shown else None)
++
++    def test_a_model_drift_names_its_fixed_code(self):
++        f = host_fixtures
++        result = f.run((f.init(model="claude-sonnet-4-5"), f.result()),
++                       request=driver.hc.ClaudeRequest(f.SESSION, model="haiku"))
++        summary = driver.host_summary(result)
++        self.assertEqual((summary["terminal"], summary["streamErrors"]), ("failed", ["model-drift"]))
++
++    def test_transport_errors_are_listed_and_the_report_carries_the_runs(self):
++        f = host_fixtures
++        result = f.run((f.init(model="bad model"), f.result()))
++        self.assertIn("model-invalid", driver.host_summary(result)["transportErrors"])
++        report = driver._report(mock.Mock(attempt="a"), mock.Mock(**{"verdict.return_value.to_dict.return_value":
++                                {"units": 1}}), mock.Mock(), None, "cohort-finished", [{"unit": 1}])
++        self.assertEqual(report["hostRuns"], [{"unit": 1}])
++
++
+ class RecordTests(unittest.TestCase):
+     """SPEC-065 T013 superseded the 2026-11-06 issuance (void on macOS 26B131); the founder re-authorized the same
+     terms on the 2026-11-13 records (founder-decisions-20261113.json). The driver names only those."""
+diff --git a/tests/test_harness_host_claude.py b/tests/test_harness_host_claude.py
+index 80ae7674aa8d3e92b668e0a15bd32627423ae5d0..7e50358b443e8dfdacf4a5abfc14ff0d78ba91fa 100644
+--- a/tests/test_harness_host_claude.py
++++ b/tests/test_harness_host_claude.py
+@@ -2,6 +2,7 @@
+ """Claude host adapter controls with deterministic doubles; no native dispatch or qualification."""
+ from dataclasses import FrozenInstanceError, replace
+ from hashlib import sha256
++import json
+ import threading
+ import unittest
+ 
+@@ -15,7 +16,8 @@ from tests.test_harness_manifest import make_manifest
+ NOW = 1_800_000_000
+ SECRET = "sk-test-SECRET-0123456789"
+ SESSION = "123e4567-e89b-42d3-a456-426614174000"
+-VERSION = "2.1.0 (Claude Code)"
++VERSION = "2.1.0 (Claude Code)"  # what `--version` prints
++BARE_VERSION = "2.1.0"  # what the init event reports
+ WINDOW = hc.CompatibilityWindow((2, 0, 0), (3, 0, 0))
+ NOTE = b"owned note\n"
+ 
+@@ -40,7 +42,7 @@ def make_inventory():
+ 
+ def init(**over):
+     return {"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-test",
+-            "claude_code_version": VERSION, "apiKeySource": "none", **over}
++            "claude_code_version": BARE_VERSION, "apiKeySource": "none", **over}
+ 
+ 
+ def assistant(*blocks):
+@@ -110,7 +112,7 @@ class ClaudeHostTests(unittest.TestCase):
+         self.assertEqual(outcome.transport, "double")
+         self.assertEqual(data["source"], "fixture")
+         self.assertEqual([e["kind"] for e in data["events"]], ["start", "message", "tool", "terminal"])
+-        self.assertEqual((outcome.host_version, outcome.host_model), (VERSION, "claude-test"))
++        self.assertEqual((outcome.host_version, outcome.host_model), (BARE_VERSION, "claude-test"))
+         self.assertFalse(outcome.executionAuthorization)
+         self.assertFalse(outcome.to_dict()["executionAuthorization"])
+         self.assertNotIn("secret body", repr(data))  # tool results never exported
+@@ -335,7 +337,7 @@ class ClaudeHostTests(unittest.TestCase):
+             self.assertEqual(double.launches, [])
+ 
+     def test_version_reported_in_init_must_match_discovery(self):
+-        outcome = run((init(claude_code_version="2.9.9 (Claude Code)"), result()))
++        outcome = run((init(claude_code_version="2.9.9"), result()))
+         self.assertEqual(self.state(outcome), "failed")
+         outcome = run((result(),))
+         self.assertEqual(self.state(outcome), "refused")
+@@ -385,6 +387,76 @@ class ClaudeHostTests(unittest.TestCase):
+         self.assertEqual(self.state(drift), "failed")
+         self.assertEqual(drift.observation.to_dict()["events"][-2]["text"], "model-drift")
+ 
++    def test_real_captured_stream_completes(self):
++        """Shape captured from the pinned 2.1.292 binary (tools off, haiku, 2026-11-14)."""
++        lines = (init(claude_code_version="2.1.292", model="claude-haiku-4-5-20251001"),
++                 assistant({"type": "text", "text": "ok"}),
++                 {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "note": SECRET}},
++                 result())
++        outcome = run(lines, double=hc.ClaudeHostDouble(lines, version="2.1.292 (Claude Code)"),
++                      request=hc.ClaudeRequest(SESSION, model="haiku"),
++                      compatibility=hc.CompatibilityWindow((2, 1, 292), (2, 1, 293)))
++        data = outcome.observation.to_dict()
++        self.assertEqual(self.state(outcome), "completed")
++        self.assertEqual(data["loss"]["transportErrors"], [])
++        self.assertEqual([e["kind"] for e in data["events"]], ["start", "message", "terminal"])
++        self.assertNotIn(SECRET, json.dumps(data))
++
++    def test_a_different_init_version_is_drift_and_other_unknown_types_stay_unobserved(self):
++        lines = (init(claude_code_version="2.1.293"), result())
++        outcome = run(lines, double=hc.ClaudeHostDouble(lines, version="2.1.292 (Claude Code)"),
++                      compatibility=hc.CompatibilityWindow((2, 1, 292), (2, 1, 294)))
++        self.assertEqual(self.state(outcome), "failed")
++        self.assertIn("version-drift", [e.get("text") for e in outcome.observation.to_dict()["events"]])
++        for odd in ({"type": "rate_limit_events"}, {"type": "system", "subtype": "rate_limit_event"},
++                    {"type": "stream_event"}):
++            outcome = run((init(), odd, result()))
++            self.assertEqual(self.state(outcome), "unobserved", odd)
++            self.assertIn("unknown-event-type", outcome.observation.to_dict()["loss"]["transportErrors"])
++
++    def test_family_alias_accepts_only_its_resolved_id(self):
++        def state(alias, model):
++            return self.state(run((init(model=model), result()), request=hc.ClaudeRequest(SESSION, model=alias)))
++        for model in ("claude-haiku-4-5-20251001", "claude-haiku-4-5", "claude-haiku-4", "claude-haiku-4-5-1-20251001"):
++            self.assertEqual(state("haiku", model), "completed", model)
++        self.assertEqual(state("sonnet", "claude-sonnet-4-5-20250929"), "completed")
++        self.assertEqual(state("opus", "claude-opus-4-1"), "completed")
++        self.assertEqual(state("haiku", "haiku"), "completed")  # exact still passes
++        for alias, model in (("haiku", "claude-sonnet-4-5-20250929"), ("haiku", "claude-haiku-evil"),
++                             ("haiku", "claude-haiku-"), ("haiku", "claude-haiku"), ("haiku", "claude-haiku-4-"),
++                             ("haiku", "claude-haiku-4-5-20251001-x"),
++                             ("haiku", "xclaude-haiku-4"), ("haiku", "other-model")):
++            drifted = run((init(model=model), result()), request=hc.ClaudeRequest(SESSION, model=alias))
++            self.assertEqual(self.state(drifted), "failed", model)
++            self.assertEqual(drifted.observation.to_dict()["events"][-2]["text"], "model-drift", model)
++
++    def test_non_string_reported_model_never_matches(self):
++        for value in (7, ["haiku"], {"a": 1}):
++            self.assertFalse(hc.model_matches("haiku", value))
++        self.assertFalse(hc.model_matches("claude-test", 7))
++        self.assertTrue(hc.model_matches("haiku", "claude-haiku-4-5"))
++
++    def test_versions_with_leading_zeros_are_refused(self):
++        for text in ("02.1.292", "2.1.00", "2.01.3", "2.1.292 (Claude Code)x", "00.0.0"):
++            with self.assertRaises(hc.ClaudeHostError, msg=text):
++                hc.parse_version(text)
++            with self.assertRaises(hc.ClaudeHostError, msg=text):
++                run(double=hc.ClaudeHostDouble(GOOD, version=text))
++        self.assertEqual(hc.parse_version("0.10.0 (Claude Code)"), (0, 10, 0))
++        outcome = run((init(claude_code_version="02.1.0"), result()))
++        self.assertEqual(self.state(outcome), "failed")
++        self.assertIn("version-drift", [e.get("text") for e in outcome.observation.to_dict()["events"]])
++
++    def test_a_malformed_reported_model_never_completes(self):
++        outcome = run((init(model="claude-haiku-4\n"), result()), request=hc.ClaudeRequest(SESSION, model="haiku"))
++        self.assertEqual(self.state(outcome), "unobserved")
++
++    def test_a_non_alias_model_keeps_exact_equality(self):
++        pinned = hc.ClaudeRequest(SESSION, model="claude-haiku-4-5-20251001")
++        self.assertEqual(self.state(run((init(model="claude-haiku-4-5-20251001"), result()), request=pinned)),
++                         "completed")
++        self.assertEqual(self.state(run((init(model="claude-haiku-4-5"), result()), request=pinned)), "failed")
++
+     def test_session_mismatch_blocks_completion(self):
+         other = "223e4567-e89b-42d3-a456-426614174000"
+         self.assertEqual(self.state(run((init(session_id=other), result()))), "failed")
+diff --git a/tests/test_harness_transport_claude.py b/tests/test_harness_transport_claude.py
+index 7eb0b937c03f424140bd2254b5d54a5054394d6d..e8fd6891eb9ff8c001f86f2ac114b192e2f9d939 100644
+--- a/tests/test_harness_transport_claude.py
++++ b/tests/test_harness_transport_claude.py
+@@ -33,7 +33,8 @@ from tests.test_harness_manifest import make_native_manifest
+ 
+ NOW = 1_800_000_000
+ CLOCK = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
+-BUILD_TEXT = "2.1.292 (Claude Code)"
++BUILD_TEXT = "2.1.292 (Claude Code)"  # `--version` output
++INIT_VERSION = "2.1.292"  # the init event reports the bare version
+ BACKEND = "macos-dedicated-user-sandbox-exec"
+ FAKE_CLAUDE = b"#!/bin/sh\necho fake claude, never executed\n"
+ NOTE = b"owned note\n"
+@@ -45,7 +46,7 @@ def line(event):
+ 
+ 
+ def good_chunks(**init_over):
+-    return [line(init(claude_code_version=BUILD_TEXT, **init_over)),
++    return [line(init(claude_code_version=INIT_VERSION, **init_over)),
+             line(assistant({"type": "text", "text": "reading"})), line(result())]
+ 
+ 
+@@ -350,8 +351,8 @@ class NativeTransportTests(unittest.TestCase):
+         for label, chunks in (
+                 ("one chunk", [b"".join(good_chunks(apiKeySource="ANTHROPIC_API_KEY"))]),
+                 ("line by line", good_chunks(apiKeySource="ANTHROPIC_API_KEY")),
+-                ("split mid-line", [line(init(claude_code_version=BUILD_TEXT, apiKeySource="apiKey"))[:20],
+-                                    line(init(claude_code_version=BUILD_TEXT, apiKeySource="apiKey"))[20:]
++                ("split mid-line", [line(init(claude_code_version=INIT_VERSION, apiKeySource="apiKey"))[:20],
++                                    line(init(claude_code_version=INIT_VERSION, apiKeySource="apiKey"))[20:]
+                                     + line(result())])):
+             for honour in (True, False):
+                 with self.subTest(label, honour_kill=honour):
+@@ -467,7 +468,7 @@ class NativeTransportTests(unittest.TestCase):
+                 with self.assertRaises(hc.ClaudeHostError):
+                     self.go(fx=fx, transport=fx.transport())
+                 self.assertEqual(fx.launcher.run_calls, [])
+-        drifted = [line(init(claude_code_version="2.1.291 (Claude Code)")), line(result())]
++        drifted = [line(init(claude_code_version="2.1.291")), line(result())]
+         fx = Fixture(self, chunks=drifted)
+         outcome = self.go(fx=fx, transport=fx.transport())
+         self.assertEqual(self.state(outcome), "failed")

@@ -1,0 +1,90 @@
+{
+  "canaryId": "braid-082-6445035570b9919ea074d8db",
+  "executionAuthorization": false,
+  "family": "066",
+  "files": [
+    {
+      "path": "tasks/pr-1299/reference-solution.patch",
+      "sha256": "2aac9f7c2ee97a4de52a7ff585fd971d6bd699f77ba0b77cbca6654e394d0756"
+    },
+    {
+      "path": "tasks/pr-1299/statement.md",
+      "sha256": "a5b1c6e8fccfbc8e39c40d5b43d933f9214535e9d52af5ca44eab00ca1492f88"
+    },
+    {
+      "path": "tasks/pr-1299/tests.patch",
+      "sha256": "d29eb4217bd894a985e1e942d1d6f89f11235eba1e244e94a8ace9e7e4d66a94"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "7e764596175ebfeea3f77466694f7331309507f8",
+  "lineage": "lineage-12",
+  "oracle": {
+    "failToPass": [
+      "test_spec066_git_history_replay.HardeningTests.test_many_local_branches_do_not_exhaust_the_enumeration_budget"
+    ],
+    "passToPass": [
+      "test_spec066_git_history_replay.GateTests.test_h5_unregistered_repository_is_refused",
+      "test_spec066_git_history_replay.GateTests.test_h6_admitted_repository_is_refused_without_the_addendum",
+      "test_spec066_git_history_replay.GateTests.test_h6_real_consent_does_not_list_the_family",
+      "test_spec066_git_history_replay.GateTests.test_sanitized_environment_keys_are_pinned",
+      "test_spec066_git_history_replay.GateTests.test_subdirectory_of_an_outer_repository_is_re_admitted_at_its_toplevel",
+      "test_spec066_git_history_replay.HardeningTests.test_a_failing_shallow_probe_is_an_error_not_a_data_state",
+      "test_spec066_git_history_replay.HardeningTests.test_duplicate_branch_tips_make_one_pair",
+      "test_spec066_git_history_replay.HardeningTests.test_fast_forward_shaped_pairs_are_not_diverged_and_not_labelled",
+      "test_spec066_git_history_replay.HardeningTests.test_repository_config_cannot_run_a_program_through_git_log",
+      "test_spec066_git_history_replay.HardeningTests.test_total_analysis_failure_stops_the_run",
+      "test_spec066_git_history_replay.HardeningTests.test_unexpected_exception_prints_a_closed_message_only",
+      "test_spec066_git_history_replay.HardeningTests.test_wrong_owner_identity_is_visible_in_the_evidence",
+      "test_spec066_git_history_replay.LabelTests.test_cap_samples_deterministically",
+      "test_spec066_git_history_replay.LabelTests.test_exit_one_without_tree_line_is_not_a_conflict",
+      "test_spec066_git_history_replay.LabelTests.test_h10_planner_agreement_is_recorded_and_never_changes_the_label",
+      "test_spec066_git_history_replay.LabelTests.test_h11_git_older_than_2_38_is_reported_not_guessed",
+      "test_spec066_git_history_replay.LabelTests.test_h1_h2_clean_and_conflicting_pairs_are_labelled_by_merge_tree",
+      "test_spec066_git_history_replay.LabelTests.test_h3_pair_without_merge_base_stays_unlabelled",
+      "test_spec066_git_history_replay.LabelTests.test_h4_oracle_failure_stays_unlabelled_and_is_never_imputed",
+      "test_spec066_git_history_replay.LabelTests.test_h7c_octopus_merge_is_skipped_with_its_reason",
+      "test_spec066_git_history_replay.LabelTests.test_h8_pair_over_64_paths_is_unlabelled",
+      "test_spec066_git_history_replay.LabelTests.test_join_keys_are_random_across_runs",
+      "test_spec066_git_history_replay.LabelTests.test_owner_identity_is_required",
+      "test_spec066_git_history_replay.LabelTests.test_shallow_repository_is_objects_missing",
+      "test_spec066_git_history_replay.LabelTests.test_third_party_authors_are_excluded_and_counted",
+      "test_spec066_git_history_replay.SafetyTests.test_h7_no_object_or_file_is_written_into_the_repository",
+      "test_spec066_git_history_replay.SafetyTests.test_h7b_merge_drivers_and_attributes_of_the_repository_are_not_used",
+      "test_spec066_git_history_replay.SafetyTests.test_h9_no_commit_path_author_or_ref_in_any_output",
+      "test_spec066_git_history_replay.SafetyTests.test_salt_is_read_never_created",
+      "test_spec066_git_history_replay.SafetyTests.test_the_shadow_store_is_not_written",
+      "test_spec066_git_history_replay.ScriptTests.test_dry_run_prints_counts_and_writes_nothing",
+      "test_spec066_git_history_replay.ScriptTests.test_mode_is_required_and_a_bad_addendum_fails_closed",
+      "test_spec066_git_history_replay.ScriptTests.test_write_stores_records_and_evidence",
+      "test_spec066_git_history_replay.StoreTests.test_record_validation_rejects_open_shapes",
+      "test_spec066_git_history_replay.StoreTests.test_unsafe_store_is_refused"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "050afb8bcc78ac4418eb2080749efc1088922953",
+    "mergeDate": "2026-11-12",
+    "prNumber": 1299,
+    "preFixCommit": "7e764596175ebfeea3f77466694f7331309507f8",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "pending",
+  "referenceSolutionSha256": "2aac9f7c2ee97a4de52a7ff585fd971d6bd699f77ba0b77cbca6654e394d0756",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1299/statement.md",
+    "sha256": "a5b1c6e8fccfbc8e39c40d5b43d933f9214535e9d52af5ca44eab00ca1492f88"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1299"
+}

@@ -70,7 +70,11 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   canary id, rights basis, origin-specific provenance. Dependencies: T006 T007.
   Target files: `corpus/tasks/`
   (public), private store (private-holdout). Verification: procedure_002. Planned
-  evidence: `evidence/t008-tasks.json`; obtained: none.
+  evidence: `evidence/t008-tasks.json`; obtained: partial, not ticked. Obtained
+  2026-12-13: `evidence/t008-tasks.json` records 28 of the 30 public tasks built
+  (discovery 14 of 15, holdout 14 of 15) by `scripts/har_corpus_tasks.py`; `pr-1074`
+  and `pr-1084` exceed the schema's 256 pass-to-pass limit (owner decision pending);
+  the 7 private-holdout tasks are constructed by the owner from the private store.
 
 ## Phase P3 — task QA
 

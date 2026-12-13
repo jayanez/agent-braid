@@ -1,0 +1,1576 @@
+diff --git a/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc2ba3630b0cf4f420a69255a1777046b4db5339
+--- /dev/null
++++ b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json
+@@ -0,0 +1,459 @@
++{
++  "version": "agent-braid-synthetic-mutation-controls-v1",
++  "domain": "synthetic in-memory guards",
++  "inputHashes": {
++    "agent_braid/forecast_resources.py": "851a92343d2ac0f08552921cd81e51949b8fc037fa5d0278c259d09585a8f034",
++    "agent_braid/forecast_advice.py": "a2ad6a1ab6e866b93043c3a03fbd4323998d97eefc9cdedccd72ad68901567ff",
++    "agent_braid/forecast_cache.py": "193b709999183701e4b6cc89dc2568e2bbc7e5e3840abafadcf26caac6be829d",
++    "tests/forecast_resource_helpers.py": "fdfc5a9d7378ea6ca9ece67f9b73bae3feeed3c2076f255aadef9e0c381d347c",
++    "tests/test_forecast_resource_catalogue.py": "4578957099475c522989162bafcdb355fe96605c950b7f195fde1e7bb6af2f15",
++    "tests/test_forecast_cache.py": "2fbc1e25ee5b96fe074cee623c5dd2304a5376f4045d9522e05badf5759db0e4",
++    "specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json": "a11a3c8e8e069dc01e4e4d73644724afece62375624b8e868e53d2f0d6bd621c",
++    "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py": "07a9baf1d8ac321a2f3e9b214cbc3de1ca1cea3c0edb7038b999c82a12ecfdb5"
++  },
++  "mutations": [
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "catalogue = parse_record",
++      "expression": "digest(catalogue) == expected_digest",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_configured_pin_host_and_all_revisions_cannot_be_self_asserted (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 55, in test_configured_pin_host_and_all_revisions_cannot_be_self_asserted\n    with self.assertRaisesRegex(ForecastError, 'catalogue-not-allowlisted'):\n         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "catalogue = parse_record",
++      "expression": "digest(catalogue) == expected_digest",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 26, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    raw = catalogue(); registry = self.registry(raw)\n                                  ~~~~~~~~~~~~~^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 17, in registry\n    return ResourceCatalogue(raw, **config)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 114, in __init__\n    require(digest(catalogue) == expected_digest, 'catalogue-not-allowlisted')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: catalogue-not-allowlisted\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "resource['hostId'] == self._host_id",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_configured_pin_host_and_all_revisions_cannot_be_self_asserted (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted) (config={'host_id': 'another-local'})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 59, in test_configured_pin_host_and_all_revisions_cannot_be_self_asserted\n    with self.subTest(config=config), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "resource['hostId'] == self._host_id",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 165, in resolve\n    profile = self._profile(profile_id)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 142, in _profile\n    require(resource['hostId'] == self._host_id, 'resource-host-drift')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-host-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['availabilityReceipt']['clockId'] == self._clock_id",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_configured_pin_host_and_all_revisions_cannot_be_self_asserted (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted) (config={'clock_id': 'another-clock-epoch'})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 59, in test_configured_pin_host_and_all_revisions_cannot_be_self_asserted\n    with self.subTest(config=config), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['availabilityReceipt']['clockId'] == self._clock_id",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 165, in resolve\n    profile = self._profile(profile_id)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 143, in _profile\n    require(metadata['availabilityReceipt']['clockId'] == self._clock_id, 'resource-clock-drift')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-clock-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['runtimeRevision'] == self._runtime",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_configured_pin_host_and_all_revisions_cannot_be_self_asserted (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted) (config={'runtime_revision': '5555555555555555555555555555555555555555555555555555555555555555'})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 59, in test_configured_pin_host_and_all_revisions_cannot_be_self_asserted\n    with self.subTest(config=config), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['runtimeRevision'] == self._runtime",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 165, in resolve\n    profile = self._profile(profile_id)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 144, in _profile\n    require(metadata['runtimeRevision'] == self._runtime, 'resource-runtime-drift')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-runtime-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['isolation']['revision'] == self._isolation",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_configured_pin_host_and_all_revisions_cannot_be_self_asserted (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted) (config={'isolation_revision': '6666666666666666666666666666666666666666666666666666666666666666'})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 59, in test_configured_pin_host_and_all_revisions_cannot_be_self_asserted\n    with self.subTest(config=config), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['isolation']['revision'] == self._isolation",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 165, in resolve\n    profile = self._profile(profile_id)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 145, in _profile\n    require(metadata['isolation']['revision'] == self._isolation, 'resource-isolation-drift')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-isolation-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['inventoryRevision'] == self._inventory",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_configured_pin_host_and_all_revisions_cannot_be_self_asserted (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted) (config={'inventory_revision': '7777777777777777777777777777777777777777777777777777777777777777'})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 59, in test_configured_pin_host_and_all_revisions_cannot_be_self_asserted\n    with self.subTest(config=config), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "metadata['inventoryRevision'] == self._inventory",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 165, in resolve\n    profile = self._profile(profile_id)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 146, in _profile\n    require(metadata['inventoryRevision'] == self._inventory, 'resource-inventory-drift')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-inventory-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _registered_profile(",
++      "expression": "resource['profileRevision'] == digest(metadata)",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_missing_isolation_receipt_and_forged_metadata_are_rejected",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_missing_isolation_receipt_and_forged_metadata_are_rejected (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_missing_isolation_receipt_and_forged_metadata_are_rejected)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 73, in test_missing_isolation_receipt_and_forged_metadata_are_rejected\n    with self.assertRaisesRegex(ForecastError, 'resource-metadata-drift'):\n         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _registered_profile(",
++      "expression": "resource['profileRevision'] == digest(metadata)",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 26, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    raw = catalogue(); registry = self.registry(raw)\n                                  ~~~~~~~~~~~~~^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 17, in registry\n    return ResourceCatalogue(raw, **config)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 121, in __init__\n    profile = _registered_profile(raw_profile)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 64, in _registered_profile\n    require(resource['profileRevision'] == digest(metadata), 'resource-metadata-drift')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-metadata-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _registered_profile(",
++      "expression": "receipt['observationsDigest'] == digest(observations)",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_availability_receipt_cannot_change_identity_clock_or_observations",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_availability_receipt_cannot_change_identity_clock_or_observations (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_availability_receipt_cannot_change_identity_clock_or_observations) (field='observationsDigest')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 85, in test_availability_receipt_cannot_change_identity_clock_or_observations\n    with self.subTest(field=key), self.assertRaises(ForecastError):\n                                  ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _registered_profile(",
++      "expression": "receipt['observationsDigest'] == digest(observations)",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 26, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    raw = catalogue(); registry = self.registry(raw)\n                                  ~~~~~~~~~~~~~^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 17, in registry\n    return ResourceCatalogue(raw, **config)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 121, in __init__\n    profile = _registered_profile(raw_profile)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 91, in _registered_profile\n    require(receipt['observationsDigest'] == digest(observations), 'resource-observations-drift')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-observations-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def validate_resource(",
++      "expression": "profile['observedNs'] <= now_ns < profile['expiresNs']",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse",
++      "killed": true,
++      "failures": 2,
++      "errors": 0,
++      "diagnostic": "FF\n======================================================================\nFAIL: test_unknown_stale_future_modes_and_each_budget_refuse (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse) (change={'now_ns': 99})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 47, in test_unknown_stale_future_modes_and_each_budget_refuse\n    with self.subTest(change=change), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n======================================================================\nFAIL: test_unknown_stale_future_modes_and_each_budget_refuse (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse) (change={'now_ns': 200})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 47, in test_unknown_stale_future_modes_and_each_budget_refuse\n    with self.subTest(change=change), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=2)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def validate_resource(",
++      "expression": "profile['observedNs'] <= now_ns < profile['expiresNs']",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 167, in resolve\n    resource = validate_resource(resource, expected_digest=digest(resource), now_ns=now_ns,\n                                 authority_verifier=self)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 52, in validate_resource\n    require(profile['observedNs'] <= now_ns < profile['expiresNs'], 'stale-resource')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: stale-resource\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _registered_profile(",
++      "expression": "all(isolation[name] for name in _CONTROLS[:3])",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_missing_isolation_receipt_and_forged_metadata_are_rejected",
++      "killed": true,
++      "failures": 2,
++      "errors": 0,
++      "diagnostic": "bbee910f316460085154536390629c03073127eb8366179928ac1bf8e2bcdab6'}, 'metadata': {'runtimeRevision': '1111111111111111111111111111111111111111111111111111111111111111', 'inventoryRevision': '2222222222222222222222222222222222222222222222222222222222222222', 'platform': {'system': 'synthetic-linux', 'architecture': 'synthetic-cpu', 'logicalCpuCount': 4, 'memoryBytes': 4294967296}, 'isolation': {'revision': '3333333333333333333333333333333333333333333333333333333333333333', 'receiptDigest': '4444444444444444444444444444444444444444444444444444444444444444', 'scope': 'owned-git-index-scratch-v1', 'ownedScratch': True, 'independentGrants': False, 'verifierRequired': True, 'hardCpuLimitSupported': False, 'hardMemoryLimitSupported': False}, 'availabilityReceipt': {'version': 'agent-braid-resource-availability-v1', 'sourceKind': 'synthetic', 'profileId': 'synthetic-preparation', 'hostId': 'synthetic-local', 'inventoryRevision': '2222222222222222222222222222222222222222222222222222222222222222', 'observedNs': 100, 'expiresNs': 200, 'observationsDigest': '4efaf008dbd1afa2dba72512278d5306d4f3f963374326fca308400be69856be', 'clockId': 'synthetic-clock-epoch', 'timeUnit': 'monotonic-ns'}}}], 'executionAuthorization': False})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 70, in test_missing_isolation_receipt_and_forged_metadata_are_rejected\n    with self.subTest(raw=raw), self.assertRaises(ForecastError):\n                                ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nFAILED (failures=2)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _registered_profile(",
++      "expression": "all(isolation[name] for name in _CONTROLS[:3])",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 26, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    raw = catalogue(); registry = self.registry(raw)\n                                  ~~~~~~~~~~~~~^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 17, in registry\n    return ResourceCatalogue(raw, **config)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 121, in __init__\n    profile = _registered_profile(raw_profile)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 78, in _registered_profile\n    require(all(isolation[name] for name in _CONTROLS[:3]), 'resource-isolation-incomplete')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-isolation-incomplete\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "all(metadata['isolation'][name] for name in self._required_controls)",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unsupported_configured_enforcement_refuses_without_invented_caps",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_unsupported_configured_enforcement_refuses_without_invented_caps (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unsupported_configured_enforcement_refuses_without_invented_caps)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 100, in test_unsupported_configured_enforcement_refuses_without_invented_caps\n    with self.assertRaisesRegex(ForecastError, 'resource-enforcement-unavailable'):\n         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _profile(",
++      "expression": "all(metadata['isolation'][name] for name in self._required_controls)",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 165, in resolve\n    profile = self._profile(profile_id)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 147, in _profile\n    require(all(metadata['isolation'][name] for name in self._required_controls),\n    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n            'resource-enforcement-unavailable')\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-enforcement-unavailable\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def validate_resource(",
++      "expression": "type(authority_verifier) is ResourceCatalogue",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 155, in test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile\n    validate_resource(raw, expected_digest=digest(raw), now_ns=150,\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                      authority_verifier=lambda p: True)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 56, in validate_resource\n    authority_verifier._admit(profile)\n    ^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'function' object has no attribute '_admit'\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def validate_resource(",
++      "expression": "type(authority_verifier) is ResourceCatalogue",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_requires_external_review_on_every_use_and_passes_a_copy",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "l_review_on_every_use_and_passes_a_copy (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_requires_external_review_on_every_use_and_passes_a_copy)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 136, in test_permissioned_requires_external_review_on_every_use_and_passes_a_copy\n    self.assertEqual(4, self.resolve(registry, mode='serial', workers=1)['resource']['caps']['operations'])\n                        ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 167, in resolve\n    resource = validate_resource(resource, expected_digest=digest(resource), now_ns=now_ns,\n                                 authority_verifier=self)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 55, in validate_resource\n    require(type(authority_verifier) is ResourceCatalogue, 'resource-not-admitted')\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-not-admitted\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _admit(",
++      "expression": "'parallel' in resource['allowedModes']",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_requires_external_review_on_every_use_and_passes_a_copy",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_permissioned_requires_external_review_on_every_use_and_passes_a_copy (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_requires_external_review_on_every_use_and_passes_a_copy)\n----------------------------------------------------------------------\nagent_braid.forecast_data.ForecastError: resource-enforcement-unavailable\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 133, in test_permissioned_requires_external_review_on_every_use_and_passes_a_copy\n    with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):\n         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: \"resource-not-admitted\" does not match \"resource-enforcement-unavailable\"\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def _admit(",
++      "expression": "'parallel' in resource['allowedModes']",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_parallel_cannot_remove_minimum_enforcement",
++      "killed": true,
++      "failures": 3,
++      "errors": 0,
++      "diagnostic": "ind': 'permissioned', 'version': 'agent-braid-forecast-resource-v2'}}, {'metadata': {'availabilityReceipt': {'clockId': 'synthetic-clock-epoch', 'expiresNs': 200, 'hostId': 'synthetic-local', 'inventoryRevision': '2222222222222222222222222222222222222222222222222222222222222222', 'observationsDigest': 'bcf3477ac379e52ec89f51b4c56c82c3f9a0dca136f6cb566bb2972c4738e30b', 'observedNs': 100, 'profileId': 'synthetic-preparation', 'sourceKind': 'permissioned', 'timeUnit': 'monotonic-ns', 'version': 'agent-braid-resource-availability-v1'}, 'inventoryRevision': '2222222222222222222222222222222222222222222222222222222222222222', 'isolation': {'hardCpuLimitSupported': False, 'hardMemoryLimitSupported': False, 'independentGrants': True, 'ownedScratch': True, 'receiptDigest': '4444444444444444444444444444444444444444444444444444444444444444', 'revision': '3333333333333333333333333333333333333333333333333333333333333333', 'scope': 'owned-git-index-scratch-v1', 'verifierRequired': True}, 'platform': {'architecture': 'synthetic-cpu', 'logicalCpuCount': 4, 'memoryBytes': 4294967296, 'system': 'synthetic-linux'}, 'runtimeRevision': '1111111111111111111111111111111111111111111111111111111111111111'}, 'resource': {'allowedModes': ['serial', 'parallel'], 'caps': {'operations': 4, 'patchBytes': 262144, 'scratchBytes': 67108864}, 'executionContract': 'authorized-serial-index-patch-v1', 'expiresNs': 200, 'hostId': 'synthetic-local', 'maxWorkers': 4, 'observedNs': 100, 'profileId': 'synthetic-preparation', 'profileRevision': '2e2605084268e17a16accd0abd0eb0fe3141f46be9daa0b61cef87fec59b87d1', 'sourceKind': 'permissioned', 'version': 'agent-braid-forecast-resource-v2'}}] is not false\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (failures=3)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def resolve(",
++      "expression": "workers <= operations and (workers == 1 if mode == 'serial' else workers >= 2)",
++      "replacement": "True",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse",
++      "killed": true,
++      "failures": 2,
++      "errors": 0,
++      "diagnostic": "FF\n======================================================================\nFAIL: test_unknown_stale_future_modes_and_each_budget_refuse (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse) (change={'workers': 3, 'operations': 2})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 47, in test_unknown_stale_future_modes_and_each_budget_refuse\n    with self.subTest(change=change), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n======================================================================\nFAIL: test_unknown_stale_future_modes_and_each_budget_refuse (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse) (change={'mode': 'serial', 'workers': 2})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 47, in test_unknown_stale_future_modes_and_each_budget_refuse\n    with self.subTest(change=change), self.assertRaises(ForecastError):\n                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=2)\n"
++    },
++    {
++      "module": "agent_braid/forecast_resources.py",
++      "checkpoint": "def resolve(",
++      "expression": "workers <= operations and (workers == 1 if mode == 'serial' else workers >= 2)",
++      "replacement": "False",
++      "test": "tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": "E\n======================================================================\nERROR: test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 27, in test_registered_synthetic_profile_is_bound_copied_and_never_authority\n    receipt = self.resolve(registry)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_resource_catalogue.py\", line 23, in resolve\n    return registry.resolve('synthetic-preparation', **request)\n           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_resources.py\", line 174, in resolve\n    require(workers <= operations and (workers == 1 if mode == 'serial' else workers >= 2),\n    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n            'resource-worker-budget')\n            ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: resource-worker-budget\n\n----------------------------------------------------------------------\nRan 1 test in 0.001s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "key=self.cache.key(",
++      "expression": "cancellation is not None and cancellation.is_set()",
++      "replacement": "True",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match",
++      "killed": true,
++      "failures": 0,
++      "errors": 9,
++      "diagnostic": "\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='values')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='alpha')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n----------------------------------------------------------------------\nRan 1 test in 0.007s\n\nFAILED (errors=9)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "key=self.cache.key(",
++      "expression": "cancellation is not None and cancellation.is_set()",
++      "replacement": "False",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_cancellation_during_cache_read_precedes_consuming_its_payload",
++      "killed": true,
++      "failures": 0,
++      "errors": 1,
++      "diagnostic": " line 135, in test_cancellation_during_cache_read_precedes_consuming_its_payload\n    result = session.predict(request, cancellation=cancellation)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_advice.py\", line 56, in predict\n    cached=validate_forecast(cached,window,request['horizon'])\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_outputs.py\", line 36, in validate_forecast\n    keys(result,('version','sourceKind','inputDigest','resourceReceiptDigest','partitionDigest','transformDigest',\n    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                 'modelDigest','targetIds','units','futureTimesNs','quantileLevels','quantiles','median','status',\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                 'reasonCodes','intervalCalibration','costs','evidenceClass','executionAuthorization','packetDigest'))\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 23, in keys\n    require(type(value) is dict and set(value) == set(names), 'invalid-record-fields')\n    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: invalid-record-fields\n\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nFAILED (errors=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "key=self.cache.key(",
++      "expression": "deadline is not None and time.monotonic()>=deadline",
++      "replacement": "True",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match",
++      "killed": true,
++      "failures": 0,
++      "errors": 9,
++      "diagnostic": "\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='values')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='alpha')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n----------------------------------------------------------------------\nRan 1 test in 0.006s\n\nFAILED (errors=9)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "key=self.cache.key(",
++      "expression": "deadline is not None and time.monotonic()>=deadline",
++      "replacement": "False",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_a_miss_never_invokes_the_backend",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_cancel_or_deadline_during_a_miss_never_invokes_the_backend (tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_a_miss_never_invokes_the_backend) (status='timed-out')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 167, in test_cancel_or_deadline_during_a_miss_never_invokes_the_backend\n    self.assertEqual(0, worker.calls)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nAssertionError: 0 != 1\n\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "else:result=predict_baseline(",
++      "expression": "cancellation is not None and cancellation.is_set()",
++      "replacement": "True",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match",
++      "killed": true,
++      "failures": 0,
++      "errors": 9,
++      "diagnostic": "\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='values')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='alpha')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n----------------------------------------------------------------------\nRan 1 test in 0.014s\n\nFAILED (errors=9)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "else:result=predict_baseline(",
++      "expression": "cancellation is not None and cancellation.is_set()",
++      "replacement": "False",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_cancellation_after_backend_does_not_commit_an_incomplete_result",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "t call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 145, in test_cancellation_after_backend_does_not_commit_an_incomplete_result\n    put.assert_not_called()\n    ~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/opt/homebrew/Cellar/python@3.13/3.13.11/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/mock.py\", line 940, in assert_not_called\n    raise AssertionError(msg)\nAssertionError: Expected 'put' to not have been called. Called 1 times.\nCalls: [call('a1c20e9de283c984a82cb21cbed0c09aaa7ff1b18903577cc5ee84b4af69d18f', {'costs': {'containerMemoryBytes': None, 'containerMemoryReason': 'not-observed', 'modelCpuNs': None, 'modelCpuReason': 'not-observed', 'rssBytes': None, 'rssReason': 'not-observed', 'rssScope': 'not-observed', 'wallNs': 0}, 'evidenceClass': 'heuristic', 'executionAuthorization': False, 'futureTimesNs': [400000000], 'inputDigest': 'e4783e730947e477b46843d089a7e4faa32a299326b14eac52380d054191440e', 'intervalCalibration': 'not-evaluated', 'median': [[4]], 'modelDigest': 'cc868003fb6bca3e6c94d5c05a3f91eb7743f76a381883b74355479459f3fb00', 'packetDigest': '94a34aba7cc57f137679221b77a5b5b446e099cfd953e608216328599c8276d8', 'partitionDigest': 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'quantileLevels': [0.1, 0.5, 0.9], 'quantiles': [[[3, 4, 5]]], 'reasonCodes': [], 'resourceReceiptDigest': '6d39d9c66846bcf02e929843415154e9cf675cd97db2daf31c649a239be92574', 'sourceKind': 'synthetic', 'status': 'forecast', 'targetIds': ['load'], 'transformDigest': 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'units': ['count'], 'version': 'agent-braid-forecast-v1'})].\n\n----------------------------------------------------------------------\nRan 1 test in 0.003s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "if result['status']=='forecast':self.cache.put",
++      "expression": "cancellation is not None and cancellation.is_set()",
++      "replacement": "True",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match",
++      "killed": true,
++      "failures": 0,
++      "errors": 9,
++      "diagnostic": "\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='values')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='alpha')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n----------------------------------------------------------------------\nRan 1 test in 0.015s\n\nFAILED (errors=9)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "if result['status']=='forecast':self.cache.put",
++      "expression": "cancellation is not None and cancellation.is_set()",
++      "replacement": "False",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_cache_commit_removes_only_its_entry",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_cancel_or_deadline_during_cache_commit_removes_only_its_entry (tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_cache_commit_removes_only_its_entry) (terminal='cancelled')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 227, in test_cancel_or_deadline_during_cache_commit_removes_only_its_entry\n    self.assertEqual(terminal, result['status'])\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'cancelled' != 'forecast'\n- cancelled\n+ forecast\n\n\n----------------------------------------------------------------------\nRan 1 test in 0.007s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "if result['status']=='forecast':self.cache.put",
++      "expression": "deadline is not None and time.monotonic()>=deadline",
++      "replacement": "True",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match",
++      "killed": true,
++      "failures": 0,
++      "errors": 9,
++      "diagnostic": "\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='values')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='alpha')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 70, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    first = session.predict(request); first_key = session.last_cache_receipt['key']\n                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n----------------------------------------------------------------------\nRan 1 test in 0.014s\n\nFAILED (errors=9)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "if result['status']=='forecast':self.cache.put",
++      "expression": "deadline is not None and time.monotonic()>=deadline",
++      "replacement": "False",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_cache_commit_removes_only_its_entry",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_cancel_or_deadline_during_cache_commit_removes_only_its_entry (tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_cache_commit_removes_only_its_entry) (terminal='timed-out')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 227, in test_cancel_or_deadline_during_cache_commit_removes_only_its_entry\n    self.assertEqual(terminal, result['status'])\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 'timed-out' != 'forecast'\n- timed-out\n+ forecast\n\n\n----------------------------------------------------------------------\nRan 1 test in 0.006s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "if cached is not None:",
++      "expression": "cached['modelDigest']==model_digest",
++      "replacement": "True",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact",
++      "killed": true,
++      "failures": 1,
++      "errors": 0,
++      "diagnostic": "F\n======================================================================\nFAIL: test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact (tests.test_forecast_cache.CacheConformanceTests.test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 249, in test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact\n    with self.assertRaisesRegex(ForecastError, 'cached-artifact-drift'):\n         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ForecastError not raised\n\n----------------------------------------------------------------------\nRan 1 test in 0.002s\n\nFAILED (failures=1)\n"
++    },
++    {
++      "module": "agent_braid/forecast_advice.py",
++      "checkpoint": "if cached is not None:",
++      "expression": "cached['modelDigest']==model_digest",
++      "replacement": "False",
++      "test": "tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match",
++      "killed": true,
++      "failures": 0,
++      "errors": 9,
++      "diagnostic": "ompletion-20261015/agent_braid/forecast_advice.py\", line 57, in predict\n    if request['backend']=='chronos2':require(cached['modelDigest']==model_digest,'cached-artifact-drift')\n                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: cached-artifact-drift\n\n======================================================================\nERROR: test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) (identity='alpha')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/tests/test_forecast_cache.py\", line 76, in test_each_causal_identity_misses_and_cached_uncached_numerics_match\n    cached = session.predict(changed)\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_advice.py\", line 57, in predict\n    if request['backend']=='chronos2':require(cached['modelDigest']==model_digest,'cached-artifact-drift')\n                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/agent-braid-fc2-completion-20261015/agent_braid/forecast_data.py\", line 20, in require\n    if not condition: raise ForecastError(reason)\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nagent_braid.forecast_data.ForecastError: cached-artifact-drift\n\n----------------------------------------------------------------------\nRan 1 test in 0.026s\n\nFAILED (errors=9)\n"
++    }
++  ],
++  "survivors": 0,
++  "sourceFilesModified": false,
++  "modelOrVmExecution": false
++}
+diff --git a/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e2ee9dd6fbecb90993ca68206a497f24409f2ce
+--- /dev/null
++++ b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py
+@@ -0,0 +1,96 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Fixed synthetic guard checks, mutating module source in child memory only.
++
++Run with the isolated development Python from the repository root. JSON goes to
++stdout; this script neither edits source nor provisions/runs a model or daemon.
++Only the fixed tests below can run. A surviving mutation fails the procedure.
++"""
++import hashlib
++import importlib
++import io
++import json
++from pathlib import Path
++import subprocess
++import sys
++import unittest
++
++ROOT = Path(__file__).resolve().parents[4]
++sys.path.insert(0, str(ROOT))
++R = 'tests.test_forecast_resource_catalogue.ResourceCatalogueTests.'
++C = 'tests.test_forecast_cache.CacheConformanceTests.'
++HEALTHY = R + 'test_registered_synthetic_profile_is_bound_copied_and_never_authority'
++CACHE_HEALTHY = C + 'test_each_causal_identity_misses_and_cached_uncached_numerics_match'
++# module, unique checkpoint, condition/expression, negative-control test, healthy test
++GUARDS = [
++ ('resources', 'catalogue = parse_record', 'digest(catalogue) == expected_digest', 'test_configured_pin_host_and_all_revisions_cannot_be_self_asserted', HEALTHY),
++ ('resources', 'def _profile(', "resource['hostId'] == self._host_id", 'test_configured_pin_host_and_all_revisions_cannot_be_self_asserted', HEALTHY),
++ ('resources', 'def _profile(', "metadata['availabilityReceipt']['clockId'] == self._clock_id", 'test_configured_pin_host_and_all_revisions_cannot_be_self_asserted', HEALTHY),
++ ('resources', 'def _profile(', "metadata['runtimeRevision'] == self._runtime", 'test_configured_pin_host_and_all_revisions_cannot_be_self_asserted', HEALTHY),
++ ('resources', 'def _profile(', "metadata['isolation']['revision'] == self._isolation", 'test_configured_pin_host_and_all_revisions_cannot_be_self_asserted', HEALTHY),
++ ('resources', 'def _profile(', "metadata['inventoryRevision'] == self._inventory", 'test_configured_pin_host_and_all_revisions_cannot_be_self_asserted', HEALTHY),
++ ('resources', 'def _registered_profile(', "resource['profileRevision'] == digest(metadata)", 'test_missing_isolation_receipt_and_forged_metadata_are_rejected', HEALTHY),
++ ('resources', 'def _registered_profile(', "receipt['observationsDigest'] == digest(observations)", 'test_availability_receipt_cannot_change_identity_clock_or_observations', HEALTHY),
++ ('resources', 'def validate_resource(', "profile['observedNs'] <= now_ns < profile['expiresNs']", 'test_unknown_stale_future_modes_and_each_budget_refuse', HEALTHY),
++ ('resources', 'def _registered_profile(', 'all(isolation[name] for name in _CONTROLS[:3])', 'test_missing_isolation_receipt_and_forged_metadata_are_rejected', HEALTHY),
++ ('resources', 'def _profile(', "all(metadata['isolation'][name] for name in self._required_controls)", 'test_unsupported_configured_enforcement_refuses_without_invented_caps', HEALTHY),
++ ('resources', 'def validate_resource(', 'type(authority_verifier) is ResourceCatalogue', 'test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile', R + 'test_permissioned_requires_external_review_on_every_use_and_passes_a_copy'),
++ ('resources', 'def _admit(', "'parallel' in resource['allowedModes']", 'test_permissioned_parallel_cannot_remove_minimum_enforcement', R + 'test_permissioned_requires_external_review_on_every_use_and_passes_a_copy'),
++ ('resources', 'def resolve(', "workers <= operations and (workers == 1 if mode == 'serial' else workers >= 2)", 'test_unknown_stale_future_modes_and_each_budget_refuse', HEALTHY),
++ ('advice', 'key=self.cache.key(', 'cancellation is not None and cancellation.is_set()', 'test_cancellation_during_cache_read_precedes_consuming_its_payload', CACHE_HEALTHY),
++ ('advice', 'key=self.cache.key(', 'deadline is not None and time.monotonic()>=deadline', 'test_cancel_or_deadline_during_a_miss_never_invokes_the_backend', CACHE_HEALTHY),
++ ('advice', 'else:result=predict_baseline(', 'cancellation is not None and cancellation.is_set()', 'test_cancellation_after_backend_does_not_commit_an_incomplete_result', CACHE_HEALTHY),
++ ('advice', "if result['status']=='forecast':self.cache.put", 'cancellation is not None and cancellation.is_set()', 'test_cancel_or_deadline_during_cache_commit_removes_only_its_entry', CACHE_HEALTHY),
++ ('advice', "if result['status']=='forecast':self.cache.put", 'deadline is not None and time.monotonic()>=deadline', 'test_cancel_or_deadline_during_cache_commit_removes_only_its_entry', CACHE_HEALTHY),
++ ('advice', 'if cached is not None:', "cached['modelDigest']==model_digest", 'test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact', CACHE_HEALTHY),
++]
++
++
++def child(index, value):
++    module, checkpoint, expression, negative, healthy = GUARDS[index]
++    name = 'agent_braid.forecast_' + module
++    loaded = importlib.import_module(name)
++    source = Path(loaded.__file__).read_text()
++    assert source.count(checkpoint) == 1, checkpoint
++    at = source.index(expression, source.index(checkpoint))
++    changed = source[:at] + value + source[at + len(expression):]
++    exec(compile(changed, loaded.__file__, 'exec'), loaded.__dict__)
++    target = (R if module == 'resources' else C) + negative if value == 'True' else healthy
++    # For if-conditions in _admit/cancellation/deadline, False disables the guard;
++    # require() predicates use True to disable. The call-site kind is explicit.
++    conditional = expression.startswith(('cancellation ', 'deadline ', "'parallel'"))
++    if conditional:
++        target = (R if module == 'resources' else C) + negative if value == 'False' else healthy
++    stream = io.StringIO()
++    result = unittest.TextTestRunner(stream=stream, verbosity=1).run(unittest.defaultTestLoader.loadTestsFromName(target))
++    return {'test': target, 'killed': not result.wasSuccessful(), 'failures': len(result.failures),
++            'errors': len(result.errors), 'diagnostic': stream.getvalue()[-1800:]}
++
++
++def main():
++    if len(sys.argv) == 4 and sys.argv[1] == 'child':
++        index = int(sys.argv[2]); value = sys.argv[3]
++        assert 0 <= index < len(GUARDS) and value in ('True', 'False')
++        print(json.dumps(child(index, value))); return 0
++    assert len(sys.argv) == 1
++    rows = []
++    for index, (module, checkpoint, expression, _, _) in enumerate(GUARDS):
++        for value in ('True', 'False'):
++            process = subprocess.run([sys.executable, str(Path(__file__).resolve()), 'child', str(index), value],
++                                     cwd=ROOT, capture_output=True, text=True, timeout=30, check=True)
++            result = json.loads(process.stdout)
++            rows.append(dict(module='agent_braid/forecast_' + module + '.py', checkpoint=checkpoint,
++                             expression=expression, replacement=value, **result))
++    inputs = {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in (
++        ROOT / 'agent_braid/forecast_resources.py', ROOT / 'agent_braid/forecast_advice.py',
++        ROOT / 'agent_braid/forecast_cache.py', ROOT / 'tests/forecast_resource_helpers.py',
++        ROOT / 'tests/test_forecast_resource_catalogue.py', ROOT / 'tests/test_forecast_cache.py',
++        ROOT / 'specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json',
++        Path(__file__).resolve())}
++    print(json.dumps({'version': 'agent-braid-synthetic-mutation-controls-v1', 'domain': 'synthetic in-memory guards',
++                      'inputHashes': inputs, 'mutations': rows, 'survivors': sum(not row['killed'] for row in rows),
++                      'sourceFilesModified': False, 'modelOrVmExecution': False}, indent=2))
++    return int(any(not row['killed'] for row in rows))
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba1af42ec8f78ff35ca43b6fe5d3e91c6ab87336
+--- /dev/null
++++ b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json
+@@ -0,0 +1,33 @@
++{
++  "version": "agent-braid-technical-review-v1",
++  "requestedModel": "gpt-6-luna",
++  "configuredModel": "gpt-6-luna",
++  "runtimeIdentityIndependentlyInspected": false,
++  "status": "reviewed-no-material-findings",
++  "scope": "resource/cache synthetic software only; source checkboxes remain open",
++  "sourceInputHashes": {
++    "agent_braid/forecast_resources.py": "851a92343d2ac0f08552921cd81e51949b8fc037fa5d0278c259d09585a8f034",
++    "agent_braid/forecast_advice.py": "a2ad6a1ab6e866b93043c3a03fbd4323998d97eefc9cdedccd72ad68901567ff",
++    "agent_braid/forecast_cache.py": "193b709999183701e4b6cc89dc2568e2bbc7e5e3840abafadcf26caac6be829d",
++    "tests/forecast_resource_helpers.py": "fdfc5a9d7378ea6ca9ece67f9b73bae3feeed3c2076f255aadef9e0c381d347c",
++    "tests/test_forecast_resource_catalogue.py": "4578957099475c522989162bafcdb355fe96605c950b7f195fde1e7bb6af2f15",
++    "tests/test_forecast_cache.py": "2fbc1e25ee5b96fe074cee623c5dd2304a5376f4045d9522e05badf5759db0e4",
++    "specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json": "a11a3c8e8e069dc01e4e4d73644724afece62375624b8e868e53d2f0d6bd621c",
++    "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py": "07a9baf1d8ac321a2f3e9b214cbc3de1ca1cea3c0edb7038b999c82a12ecfdb5"
++  },
++  "priorFindings": [
++    {
++      "finding": "raw permissioned v2 callback bypassed full-profile metadata review",
++      "resolution": "exact configured ResourceCatalogue type required; pinned lookup, full-context external verification on every use; callback/subclass controls refuse"
++    },
++    {
++      "finding": "permissioned parallel could omit required enforcement controls",
++      "resolution": "permissioned parallel CPU/memory enforcement minimum is internal and cannot be removed; serial-only full-profile admission is separate"
++    }
++  ],
++  "reviewerExecutedTests": false,
++  "resourceAdmission": false,
++  "executionAuthorization": false,
++  "findingsRemaining": 0,
++  "reviewOutcome": "Both initial authority findings corrected and rechecked; exact full-profile gate, non-removable parallel requirements, copied external review and resource/cache/clock bindings are consistent. All enumerated input hashes checked read-only. Original task checkboxes/dependencies remain open; no resource/source/model/VM/utility acceptance."
++}
+diff --git a/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..624869414ab3f13cbd3bd7d884273b2f0640885d
+--- /dev/null
++++ b/specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt
+@@ -0,0 +1,46 @@
++test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact (tests.test_forecast_cache.CacheConformanceTests.test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact) ... ok
++test_a_misbound_cache_packet_refuses_instead_of_relabelling_its_values (tests.test_forecast_cache.CacheConformanceTests.test_a_misbound_cache_packet_refuses_instead_of_relabelling_its_values) ... ok
++test_already_cancelled_or_expired_hit_never_even_reads_cache (tests.test_forecast_cache.CacheConformanceTests.test_already_cancelled_or_expired_hit_never_even_reads_cache) ... ok
++test_cache_storage_and_sessions_do_not_share_mutable_results (tests.test_forecast_cache.CacheConformanceTests.test_cache_storage_and_sessions_do_not_share_mutable_results) ... ok
++test_cancel_or_deadline_during_a_miss_never_invokes_the_backend (tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_a_miss_never_invokes_the_backend) ... ok
++test_cancel_or_deadline_during_cache_commit_removes_only_its_entry (tests.test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_cache_commit_removes_only_its_entry) ... ok
++test_cancellation_after_backend_does_not_commit_an_incomplete_result (tests.test_forecast_cache.CacheConformanceTests.test_cancellation_after_backend_does_not_commit_an_incomplete_result) ... ok
++test_cancellation_during_cache_read_never_delivers_the_hit (tests.test_forecast_cache.CacheConformanceTests.test_cancellation_during_cache_read_never_delivers_the_hit) ... ok
++test_cancellation_during_cache_read_precedes_consuming_its_payload (tests.test_forecast_cache.CacheConformanceTests.test_cancellation_during_cache_read_precedes_consuming_its_payload) ... ok
++test_changed_artifact_or_backend_cannot_reuse_another_prediction (tests.test_forecast_cache.CacheConformanceTests.test_changed_artifact_or_backend_cannot_reuse_another_prediction) ... ok
++test_each_causal_identity_misses_and_cached_uncached_numerics_match (tests.test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match) ... ok
++test_hit_emits_current_cost_rather_than_original_inference_cost (tests.test_forecast_cache.CacheConformanceTests.test_hit_emits_current_cost_rather_than_original_inference_cost) ... ok
++test_terminal_backend_results_never_populate_the_cache (tests.test_forecast_cache.CacheConformanceTests.test_terminal_backend_results_never_populate_the_cache) ... ok
++test_availability_receipt_cannot_change_identity_clock_or_observations (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_availability_receipt_cannot_change_identity_clock_or_observations) ... ok
++test_catalogue_shape_and_contract_do_not_widen_the_existing_runtime (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_catalogue_shape_and_contract_do_not_widen_the_existing_runtime) ... ok
++test_configured_pin_host_and_all_revisions_cannot_be_self_asserted (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted) ... ok
++test_empty_actual_catalogue_does_not_admit_any_host (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_empty_actual_catalogue_does_not_admit_any_host) ... ok
++test_legacy_permissioned_record_cannot_bypass_missing_metadata (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_legacy_permissioned_record_cannot_bypass_missing_metadata) ... ok
++test_missing_isolation_receipt_and_forged_metadata_are_rejected (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_missing_isolation_receipt_and_forged_metadata_are_rejected) ... ok
++test_new_reviewed_inventory_is_a_new_resource_receipt_and_old_context_refuses (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_new_reviewed_inventory_is_a_new_resource_receipt_and_old_context_refuses) ... ok
++test_permissioned_parallel_cannot_remove_minimum_enforcement (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_parallel_cannot_remove_minimum_enforcement) ... ok
++test_permissioned_public_validation_uses_exact_catalogue_and_sanitizes_errors (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_public_validation_uses_exact_catalogue_and_sanitizes_errors) ... ok
++test_permissioned_requires_external_review_on_every_use_and_passes_a_copy (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_requires_external_review_on_every_use_and_passes_a_copy) ... ok
++test_registered_synthetic_profile_is_bound_copied_and_never_authority (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority) ... ok
++test_synthetic_profile_flows_to_forecast_advice_and_cannot_dispatch (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_synthetic_profile_flows_to_forecast_advice_and_cannot_dispatch) ... ok
++test_unknown_stale_future_modes_and_each_budget_refuse (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse) ... ok
++test_unsupported_configured_enforcement_refuses_without_invented_caps (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_unsupported_configured_enforcement_refuses_without_invented_caps) ... ok
++test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile (tests.test_forecast_resource_catalogue.ResourceCatalogueTests.test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile) ... ok
++test_expiry_wrong_digest_unknown_modes_and_real_without_authority_refuse (tests.test_forecast_resources.ForecastResourceTests.test_expiry_wrong_digest_unknown_modes_and_real_without_authority_refuse) ... ok
++test_fresh_allowlisted_resource_and_copy (tests.test_forecast_resources.ForecastResourceTests.test_fresh_allowlisted_resource_and_copy) ... ok
++test_cache_reemits_current_cost_and_changed_inputs_miss (tests.test_forecast_session.ForecastSessionTests.test_cache_reemits_current_cost_and_changed_inputs_miss) ... ok
++test_chronos_entry_budget_includes_validation_and_translation (tests.test_forecast_session.ForecastSessionTests.test_chronos_entry_budget_includes_validation_and_translation) ... ok
++test_closed_busy_cancelled_and_timeout_are_explicit (tests.test_forecast_session.ForecastSessionTests.test_closed_busy_cancelled_and_timeout_are_explicit) ... ok
++test_default_and_absent_chronos_do_not_load_model (tests.test_forecast_session.ForecastSessionTests.test_default_and_absent_chronos_do_not_load_model) ... ok
++test_revoked_approval_unloads_owned_worker_and_clears_cache (tests.test_forecast_session.ForecastSessionTests.test_revoked_approval_unloads_owned_worker_and_clears_cache) ... ok
++test_validation_expiry_prevents_worker_and_cache_expiry_prevents_cached_result (tests.test_forecast_session.ForecastSessionTests.test_validation_expiry_prevents_worker_and_cache_expiry_prevents_cached_result) ... ok
++test_expired_forged_and_promoted_requests_are_refused (tests.test_forecast_policy.ForecastPolicyTests.test_expired_forged_and_promoted_requests_are_refused) ... ok
++test_ineligible_fast_option_is_excluded_and_fallback_is_explicit (tests.test_forecast_policy.ForecastPolicyTests.test_ineligible_fast_option_is_excluded_and_fallback_is_explicit) ... ok
++test_real_catalogue_needs_independent_verifier_and_synthetic_cannot_dispatch (tests.test_forecast_policy.ForecastPolicyTests.test_real_catalogue_needs_independent_verifier_and_synthetic_cannot_dispatch) ... ok
++test_shadow_keeps_reference_and_consultation_can_propose_parallel (tests.test_forecast_policy.ForecastPolicyTests.test_shadow_keeps_reference_and_consultation_can_propose_parallel) ... ok
++test_wide_intervals_abstain_and_off_mode_never_selects (tests.test_forecast_policy.ForecastPolicyTests.test_wide_intervals_abstain_and_off_mode_never_selects) ... ok
++
++----------------------------------------------------------------------
++Ran 41 tests in 0.109s
++
++OK
+diff --git a/specs/034-workload-forecast-data/evidence/t005.json b/specs/034-workload-forecast-data/evidence/t005.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..9eda7456b3e11d6b06ca7357bbdaf1facfb7dce4
+--- /dev/null
++++ b/specs/034-workload-forecast-data/evidence/t005.json
+@@ -0,0 +1,74 @@
++{
++  "version": "agent-braid-fc-task-engineering-receipt-v1",
++  "sourceBaseCommit": "76e9992fc9fe8f1ac17532da6088b4f0d1fa63c9",
++  "candidateBinding": "Changed executable/fixture inputs are bound by hashes; remaining dependencies are unchanged from sourceBaseCommit. This is not an execution of the unmodified base tree.",
++  "inputHashes": {
++    "agent_braid/forecast_resources.py": "851a92343d2ac0f08552921cd81e51949b8fc037fa5d0278c259d09585a8f034",
++    "agent_braid/forecast_advice.py": "a2ad6a1ab6e866b93043c3a03fbd4323998d97eefc9cdedccd72ad68901567ff",
++    "agent_braid/forecast_cache.py": "193b709999183701e4b6cc89dc2568e2bbc7e5e3840abafadcf26caac6be829d",
++    "tests/forecast_resource_helpers.py": "fdfc5a9d7378ea6ca9ece67f9b73bae3feeed3c2076f255aadef9e0c381d347c",
++    "tests/test_forecast_resource_catalogue.py": "4578957099475c522989162bafcdb355fe96605c950b7f195fde1e7bb6af2f15",
++    "tests/test_forecast_cache.py": "2fbc1e25ee5b96fe074cee623c5dd2304a5376f4045d9522e05badf5759db0e4",
++    "specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json": "a11a3c8e8e069dc01e4e4d73644724afece62375624b8e868e53d2f0d6bd621c",
++    "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py": "07a9baf1d8ac321a2f3e9b214cbc3de1ca1cea3c0edb7038b999c82a12ecfdb5"
++  },
++  "domain": "owned synthetic numerical and protocol fixtures only; injected permissioned verification is not actual admission",
++  "disposition": "partial-synthetic-engineering; original criterion and dependency closure pending",
++  "criterionCompleted": false,
++  "environment": {
++    "python": "3.13.11",
++    "platform": "Darwin/arm64",
++    "dependencies": "stdlib core; isolated existing development interpreter"
++  },
++  "executed": [
++    {
++      "command": "/tmp/agent-braid-fc1-reconcile-20261014/.venv-speckit/bin/python -m unittest tests.test_forecast_cache tests.test_forecast_resource_catalogue tests.test_forecast_resources tests.test_forecast_session tests.test_forecast_policy -v",
++      "exitCode": 0,
++      "tests": 41,
++      "skipped": 0,
++      "raw": {
++        "path": "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt",
++        "sha256": "67b481a51b25bcd7258196e35e5106c6656cfa7ce378c2c1fa26e23b3e0adec0"
++      }
++    },
++    {
++      "command": "/tmp/agent-braid-fc1-reconcile-20261014/.venv-speckit/bin/python specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py",
++      "exitCode": 0,
++      "mutations": 40,
++      "survivors": 0,
++      "sourceFilesModified": false,
++      "raw": {
++        "path": "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json",
++        "sha256": "b1cf525b8f03a26390e844484e307e5c26d0adcab3a43b3418e5d04aa3e1a159"
++      }
++    }
++  ],
++  "review": {
++    "path": "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json",
++    "status": "reviewed-no-material-findings",
++    "sha256": "b06dda5db8f2538f36b7428ec5b122590d0cd3cacb77cfa1bd13ddde58a14fe8"
++  },
++  "attemptAccounting": "Development red checks exposed cancellation/deadline bugs and review exposed two resource authority gaps. A first mutation pass retained one survivor; its precedence test was strengthened and the final 40 fixed mutations were killed. Development diagnostics are retained privately; they are not model/VM qualification attempts or standalone acceptance receipts. No hidden automatic retry is performed by the delivered runtime.",
++  "newModelOrVmExecution": false,
++  "actualResourceProfileAdmitted": false,
++  "realWorkloadUtilityAccepted": false,
++  "completeCostAccepted": false,
++  "executionAuthorization": false,
++  "limits": [
++    "No actual host observations or real resource profile admission.",
++    "No real source collection, Chronos/VM/container provisioning or native benchmark execution.",
++    "Synthetic numerical parity and current cache wall receipts do not establish real Chronos performance or complete deployment costs.",
++    "Historical assurance/model packages and obtained native observations retain original inputs/scope; they were not repeated or reassigned.",
++    "Both original tasks remain unchecked; FC.1 stays six completed original tasks."
++  ],
++  "task": "SPEC-034/T005",
++  "requirements": [
++    "REQ-005"
++  ],
++  "scenarios": [
++    "SC-005"
++  ],
++  "unmetDependencies": [
++    "Applicable SPEC-034/T001 technical/resource review and actually admitted profile with current availability/enforcement receipt; T002 already completed."
++  ]
++}
+diff --git a/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json b/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d92e33400b5e24ec6c2e2dc620b5b6eab611532
+--- /dev/null
++++ b/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json
+@@ -0,0 +1,61 @@
++{
++  "version": "agent-braid-resource-catalogue-v1",
++  "sourceKind": "synthetic",
++  "profiles": [
++    {
++      "resource": {
++        "version": "agent-braid-forecast-resource-v2",
++        "sourceKind": "synthetic",
++        "profileId": "synthetic-preparation",
++        "hostId": "synthetic-local",
++        "executionContract": "authorized-serial-index-patch-v1",
++        "allowedModes": [
++          "serial",
++          "parallel"
++        ],
++        "maxWorkers": 4,
++        "observedNs": 100,
++        "expiresNs": 200,
++        "caps": {
++          "operations": 4,
++          "patchBytes": 262144,
++          "scratchBytes": 67108864
++        },
++        "profileRevision": "b1b82f95231f3ef86f5041118868c8797917d7c430de8c61f0ebb68fbf9ab450"
++      },
++      "metadata": {
++        "runtimeRevision": "1111111111111111111111111111111111111111111111111111111111111111",
++        "inventoryRevision": "2222222222222222222222222222222222222222222222222222222222222222",
++        "platform": {
++          "system": "synthetic-linux",
++          "architecture": "synthetic-cpu",
++          "logicalCpuCount": 4,
++          "memoryBytes": 4294967296
++        },
++        "isolation": {
++          "revision": "3333333333333333333333333333333333333333333333333333333333333333",
++          "receiptDigest": "4444444444444444444444444444444444444444444444444444444444444444",
++          "scope": "owned-git-index-scratch-v1",
++          "ownedScratch": true,
++          "independentGrants": true,
++          "verifierRequired": true,
++          "hardCpuLimitSupported": false,
++          "hardMemoryLimitSupported": false
++        },
++        "availabilityReceipt": {
++          "version": "agent-braid-resource-availability-v1",
++          "sourceKind": "synthetic",
++          "profileId": "synthetic-preparation",
++          "hostId": "synthetic-local",
++          "inventoryRevision": "2222222222222222222222222222222222222222222222222222222222222222",
++          "observedNs": 100,
++          "expiresNs": 200,
++          "observationsDigest": "bcf3477ac379e52ec89f51b4c56c82c3f9a0dca136f6cb566bb2972c4738e30b",
++          "clockId": "synthetic-clock-epoch",
++          "timeUnit": "monotonic-ns"
++        }
++      }
++    }
++  ],
++  "executionAuthorization": false
++}
+diff --git a/specs/034-workload-forecast-data/implementation-status.md b/specs/034-workload-forecast-data/implementation-status.md
+index fa271491ae264d880a12bc4a44909c0ece1fdb1f..e71745f6011b089a6f890bc498f69328d510b4ba 100644
+--- a/specs/034-workload-forecast-data/implementation-status.md
++++ b/specs/034-workload-forecast-data/implementation-status.md
+@@ -3,3 +3,5 @@
+ The owner authorized synthetic software implementation on 2026-10-13 through the linked FC.2 delivery in [SPEC-045](../045-local-forecasting-capabilities/spec.md). See its [technical boundary review](../045-local-forecasting-capabilities/synthetic-boundary-review.md). Original task IDs and acceptance criteria remain intact; engineering progress does not satisfy pending real-source, model, experiment or adoption gates. M4 is now bounded-complete; historical SPEC-021 utility NO-GO is retained. Earlier planning text and frozen assurance evidence retain their historical scope.
+ 
+ Current task dispositions and the FC.2 delivery boundary are mapped in [integration and tracking readiness](../045-local-forecasting-capabilities/delivery-readiness.md). Only SPEC-034/T002 and T004 have proposed original-task software closure; no source/profile/experiment/adoption gate is inferred.
++
++The [resource/cache tranche](resource-cache-controls-2026-10-15.md) obtains additional software controls for T005 and SPEC-035/T006. Both remain open with their original criteria and dependencies; six original FC.1 tasks remain completed. Its additive receipts do not refresh historical assurance or admit a real resource/source.
+diff --git a/specs/034-workload-forecast-data/resource-cache-controls-2026-10-15.md b/specs/034-workload-forecast-data/resource-cache-controls-2026-10-15.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c435371c2311a0af2a9747271ee5d7c1883013a
+--- /dev/null
++++ b/specs/034-workload-forecast-data/resource-cache-controls-2026-10-15.md
+@@ -0,0 +1,121 @@
++# Resource and cache engineering controls (2026-10-15)
++
++This is the synthetic implementation tranche of SPEC-034/T005 and SPEC-035/T006.
++It is additive to the [original-task retrospective](../035-chronos2-forecast-adapter/retrospective-2026-10-15.md).
++The original criteria and checkboxes are preserved. Both tasks remain **open**:
++T005 still needs its applicable T001 review and an actually admitted local profile;
++T006 retains that explicit T005 predecessor. Passing these controls is not a
++resource admission, real workload experiment, complete-cost result or promotion.
++
++## Resource registration and point-of-use checks
++
++`agent_braid.forecast_resources.ResourceCatalogue` is configured by trusted host
++code, outside a forecast/advice request. Its root pin, expected opaque host/clock IDs,
++runtime/isolation/inventory revisions and external admission verifier are not
++request-supplied allowlisting claims. A matching self-computed hash is integrity,
++not authority. The implementation reads no host data and creates no capacity.
++
++A catalogue has zero or one profile. The **real catalogue is empty/unadmitted**.
++The [one-profile fixture](fixtures/synthetic-resource-catalogue.json) is test-only,
++`sourceKind: synthetic`, fixed-clock numerical data; its platform, CPUs, memory,
++receipt hashes and slots are fabricated simulation inputs, never host observations.
++No real profile is registered by shipping that fixture.
++
++A profile binds its v2 resource record to complete metadata through
++`profileRevision = digest(metadata)`. Metadata names runtime and inventory
++revisions, platform observation units, the isolation revision/receipt, explicit
++supported controls and a versioned availability receipt. The availability receipt
++binds source/profile/host/inventory identity, clock epoch identity, explicit
++monotonic-nanosecond units, observed/expiry times and numerical
++observations/caps. Canonical hashes cover all of these bytes. Changed metadata,
++revisions, bounds or freshness therefore change the resource digest carried by
++the window and cache key. Version-1 synthetic records retain compatibility;
++permissioned v1 records refuse because they cannot bind the complete metadata.
++
++`resolve` checks the configured host/revisions, known profile ID, current supplied
++runtime clock, mode, worker count and operation/patch/scratch budgets. Unknown,
++stale, future, malformed, over-budget or unsupported profiles refuse. The returned
++eligibility receipt names the checked time, requested budgets, profile/root/resource
++digests and copied metadata. It always has `executionAuthorization: false`.
++Logical CPU count and memory observations do not derive worker capacity or quotas.
++The profile's explicit caps still need independent admission and enforcement.
++
++For permissioned resources, `validate_resource` accepts only the exact configured
++`ResourceCatalogue` verifier type, not a callback returning true or a subclass
++with a bypassed check. It finds the exact pinned record and validates its complete
++context, then calls the externally configured verifier with a defensive copy of
++the **full profile and availability receipt on every use**. The existing advice
++validator already calls this gate. A positive callback receiving only a raw
++resource can no longer bypass metadata review. External verifier errors refuse
++without exposing private error content. Current session/MCP real-source paths
++remain unadmitted; this does not wire an active permissioned consumer.
++
++A permissioned profile declaring parallel must have CPU and memory enforcement
++support backed by its reviewed isolation/availability receipts and the external
++verifier. This conservative feature admission minimum cannot be removed through
++`required_controls`; that configuration can only add requirements. Flags alone
++are never proof that controls exist or limits were applied. The synthetic fixture
++can simulate unsupported hard limits without authorizing parallel work. Serial
++may use explicit unsupported-hard-limit metadata only through its separately
++configured **serial-only** profile and full external admission. An invalid profile
++is not silently rewritten as serial. These are preparation-resource checks, not
++admission of the distinct Chronos worker/image/VM or a change to runtime grants.
++
++## Causal cache and cancellation
++
++The bounded, in-process, caller-owned cache continues to hash the full canonical
++request plus the complete artifact manifest identity. That includes cutoff,
++values/masks/availability, covariates, target ordering/units, preprocessing and
++partition identity, resource receipt, backend, alpha and horizon. Runtime and
++isolation/capability revisions enter through the bound resource metadata; model
++capability/profile/lock revisions enter through its manifest. There is no
++caller-selected compatibility override. Implementation code and its fixed
++capabilities cannot change inside a session; caches are not persisted or shared
++with a new process/package. Each session owns its copied entries and LRU bound.
++
++On a hit, the stored packet is validated against the current window/horizon and
++Chronos artifact before any fresh envelope can relabel values. The new envelope
++and cache receipt measure the current lookup/validation wall interval and retain
++the original forecast digest separately; unknown model CPU/RSS counters stay
++null with reasons. Stub timing controls do not become real Chronos/Docker costs.
++
++Cancellation/deadline checks cover entry, lookup (hit or miss), validated cached
++output, backend completion and cache commit. A cancelled/timed-out lookup cannot
++start the backend; a cancelled completion cannot be stored. If interruption
++arrives during commit, that entry is discarded and no successful cache receipt
++is emitted. Previous diagnostic hits are cleared for the new accepted attempt.
++Terminal backend results never warm the cache. Other valid cached results retain
++the normal bounded LRU semantics. There is one active request, no extra queue,
++automatic retry, model load or background service.
++
++## Executed evidence and review
++
++The task-local partial receipts [T005](evidence/t005.json) and
++[T006](../035-chronos2-forecast-adapter/evidence/t006.json) bind production, fixture,
++test and raw-output hashes. The focused tests use baseline math and a numerical
++Chronos-shaped stub; the injected permissioned verifiers are protocol controls,
++not real admission. No model, VM, container or real source collection runs.
++
++The [guard mutation procedure](evidence/resource-cache-controls-2026-10-15/mutation_check.py)
++changes source **only in a child process's memory**, never in checkout files.
++It tests both permissive and over-restrictive mutations against named negative
++and healthy controls. Its [report](evidence/resource-cache-controls-2026-10-15/mutation-report.json)
++records every attempt and survivor. Earlier red cancellation, expiry and authority
++controls are retained; these are code-regression checks, not repeated one-shot
++qualification packages. Final technical review provenance and limitations are
++recorded in the [review record](evidence/resource-cache-controls-2026-10-15/review.json).
++Historical assurance, authority snapshots, exact approved packages and actual-model
++observations retain their original bytes and scopes.
++
++## Remaining admission work
++
++T005 cannot close until the applicable T001 technical/resource phase and a real
++local resource's exact identity, observations, supported/applied controls,
++availability/expiry and independent authority have an admitted receipt. There
++are no actual slots or silently fabricated observations in this delivery. A
++concrete acquisition/qualification procedure would need its reviewed exact scope
++before any approval request; no such execution is authorized by this document.
++T006's software controls can be obtained now, but its T005 predecessor remains
++open. T001's real-source/privacy phase, FC.1 registration/launch/interpretation,
++complete cost and promotion gates remain independent. FC.2/T007's owner-adopted
++cancellation does not cancel either task or SPEC-035/T008.
+diff --git a/specs/034-workload-forecast-data/resource-catalogue.md b/specs/034-workload-forecast-data/resource-catalogue.md
+index 837dcde3ba74c5c29725609c2565765fb887e28a..14925dc5be5a280e875626a8c5705bfde01bbc80 100644
+--- a/specs/034-workload-forecast-data/resource-catalogue.md
++++ b/specs/034-workload-forecast-data/resource-catalogue.md
+@@ -19,3 +19,7 @@ their execution contract and actual resource receipt are already reviewed. Remot
+ host dispatch, migration and automatic provisioning remain unavailable. If the
+ registered population cannot provide measured choice diversity, where benefit is
+ inconclusive. Unknown/stale/over-budget profiles refuse placement advice.
++
++## Current synthetic implementation
++
++The [resource/cache engineering tranche](resource-cache-controls-2026-10-15.md) implements a trusted, pinned catalogue and complete versioned profile metadata. The [synthetic fixture](fixtures/synthetic-resource-catalogue.json) contains one test-only profile; the real catalogue remains empty and unadmitted. No actual host/slot observation is inferred from that fixture or the prior FC.2 worker envelope. T005 and its applicable T001 review remain open.
+diff --git a/specs/034-workload-forecast-data/tasks.md b/specs/034-workload-forecast-data/tasks.md
+index 3113b677d9bc95c138592cf218c35343e1db17cc..5e3002c0fec6622922a7a71e40b35ca1ac5b3763 100644
+--- a/specs/034-workload-forecast-data/tasks.md
++++ b/specs/034-workload-forecast-data/tasks.md
+@@ -26,7 +26,7 @@ Only T002 and T004 are complete for bounded synthetic engineering, with the expl
+   Dependencies: T001 T002. Target files: agent_braid/forecast_resources.py; tests/test_forecast_resources.py.
+   Verification: Reject unknown/stale/over-budget resource IDs; describe actual admitted local slots without claiming distributed placement support.
+   Planned commands after implementation: `.venv-speckit/bin/python -m unittest discover -s tests -p "test_forecast*.py" -v` plus the requirement-specific procedure in `specs/034-workload-forecast-data/validation-plan.md`; source/model/launch/founder decisions require their actual reviewer record.
+-  Planned evidence: `specs/034-workload-forecast-data/evidence/t005.json`. Obtained evidence: none.
++  Planned evidence: `specs/034-workload-forecast-data/evidence/t005.json`. Obtained evidence: `evidence/t005.json` and `resource-cache-controls-2026-10-15.md` record the synthetic registry, full-profile/refusal controls and bounded engineering review. Actual profile admission and the applicable T001 predecessor remain pending; the original criterion is not marked complete.
+ - [ ] T006 (REQ-001 REQ-003 REQ-004 / SC-001 SC-003 SC-004): Freeze and collect the approved prospective source window.
+   Dependencies: T003 T004 T005; source rights and numerical capture budget reviewed. Target files: specs/034-workload-forecast-data/source-register.md; private capture receipts.
+   Verification: Freeze source/candidate hashes, temporal cutoffs, partitions, duration and storage limits before capture; retain all failures and exclusions.
+diff --git a/specs/035-chronos2-forecast-adapter/evidence/t006.json b/specs/035-chronos2-forecast-adapter/evidence/t006.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..0f19c442c72cfab3bb1b0ec188895f745e8598a7
+--- /dev/null
++++ b/specs/035-chronos2-forecast-adapter/evidence/t006.json
+@@ -0,0 +1,74 @@
++{
++  "version": "agent-braid-fc-task-engineering-receipt-v1",
++  "sourceBaseCommit": "76e9992fc9fe8f1ac17532da6088b4f0d1fa63c9",
++  "candidateBinding": "Changed executable/fixture inputs are bound by hashes; remaining dependencies are unchanged from sourceBaseCommit. This is not an execution of the unmodified base tree.",
++  "inputHashes": {
++    "agent_braid/forecast_resources.py": "851a92343d2ac0f08552921cd81e51949b8fc037fa5d0278c259d09585a8f034",
++    "agent_braid/forecast_advice.py": "a2ad6a1ab6e866b93043c3a03fbd4323998d97eefc9cdedccd72ad68901567ff",
++    "agent_braid/forecast_cache.py": "193b709999183701e4b6cc89dc2568e2bbc7e5e3840abafadcf26caac6be829d",
++    "tests/forecast_resource_helpers.py": "fdfc5a9d7378ea6ca9ece67f9b73bae3feeed3c2076f255aadef9e0c381d347c",
++    "tests/test_forecast_resource_catalogue.py": "4578957099475c522989162bafcdb355fe96605c950b7f195fde1e7bb6af2f15",
++    "tests/test_forecast_cache.py": "2fbc1e25ee5b96fe074cee623c5dd2304a5376f4045d9522e05badf5759db0e4",
++    "specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json": "a11a3c8e8e069dc01e4e4d73644724afece62375624b8e868e53d2f0d6bd621c",
++    "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py": "07a9baf1d8ac321a2f3e9b214cbc3de1ca1cea3c0edb7038b999c82a12ecfdb5"
++  },
++  "domain": "owned synthetic numerical and protocol fixtures only; injected permissioned verification is not actual admission",
++  "disposition": "partial-synthetic-engineering; original criterion and dependency closure pending",
++  "criterionCompleted": false,
++  "environment": {
++    "python": "3.13.11",
++    "platform": "Darwin/arm64",
++    "dependencies": "stdlib core; isolated existing development interpreter"
++  },
++  "executed": [
++    {
++      "command": "/tmp/agent-braid-fc1-reconcile-20261014/.venv-speckit/bin/python -m unittest tests.test_forecast_cache tests.test_forecast_resource_catalogue tests.test_forecast_resources tests.test_forecast_session tests.test_forecast_policy -v",
++      "exitCode": 0,
++      "tests": 41,
++      "skipped": 0,
++      "raw": {
++        "path": "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt",
++        "sha256": "67b481a51b25bcd7258196e35e5106c6656cfa7ce378c2c1fa26e23b3e0adec0"
++      }
++    },
++    {
++      "command": "/tmp/agent-braid-fc1-reconcile-20261014/.venv-speckit/bin/python specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py",
++      "exitCode": 0,
++      "mutations": 40,
++      "survivors": 0,
++      "sourceFilesModified": false,
++      "raw": {
++        "path": "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json",
++        "sha256": "b1cf525b8f03a26390e844484e307e5c26d0adcab3a43b3418e5d04aa3e1a159"
++      }
++    }
++  ],
++  "review": {
++    "path": "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json",
++    "status": "reviewed-no-material-findings",
++    "sha256": "b06dda5db8f2538f36b7428ec5b122590d0cd3cacb77cfa1bd13ddde58a14fe8"
++  },
++  "attemptAccounting": "Development red checks exposed cancellation/deadline bugs and review exposed two resource authority gaps. A first mutation pass retained one survivor; its precedence test was strengthened and the final 40 fixed mutations were killed. Development diagnostics are retained privately; they are not model/VM qualification attempts or standalone acceptance receipts. No hidden automatic retry is performed by the delivered runtime.",
++  "newModelOrVmExecution": false,
++  "actualResourceProfileAdmitted": false,
++  "realWorkloadUtilityAccepted": false,
++  "completeCostAccepted": false,
++  "executionAuthorization": false,
++  "limits": [
++    "No actual host observations or real resource profile admission.",
++    "No real source collection, Chronos/VM/container provisioning or native benchmark execution.",
++    "Synthetic numerical parity and current cache wall receipts do not establish real Chronos performance or complete deployment costs.",
++    "Historical assurance/model packages and obtained native observations retain original inputs/scope; they were not repeated or reassigned.",
++    "Both original tasks remain unchecked; FC.1 stays six completed original tasks."
++  ],
++  "task": "SPEC-035/T006",
++  "requirements": [
++    "REQ-006"
++  ],
++  "scenarios": [
++    "SC-006"
++  ],
++  "unmetDependencies": [
++    "SPEC-034/T005 remains open; T004/T005 are already completed in their bounded recorded domains."
++  ]
++}
+diff --git a/specs/035-chronos2-forecast-adapter/retrospective-2026-10-15.md b/specs/035-chronos2-forecast-adapter/retrospective-2026-10-15.md
+index a83ff61a4ca3ea2c70c7bfa709c02aad1b218c4f..0b588dfc9b2077a79157116ea9590a2be20ef795 100644
+--- a/specs/035-chronos2-forecast-adapter/retrospective-2026-10-15.md
++++ b/specs/035-chronos2-forecast-adapter/retrospective-2026-10-15.md
+@@ -81,3 +81,7 @@ Pure cache-key and deferral tests, task-specific acceptance publications and a
+ reviewed FC.1 resource profile are concrete follow-up opportunities; they are
+ not executed or completed by this retrospective. No new milestone, model/VM
+ package, source capture or experiment is proposed here.
++
++## Subsequent resource/cache engineering tranche
++
++The [additive resource/cache controls](../034-workload-forecast-data/resource-cache-controls-2026-10-15.md) now supply the direct synthetic cache controls previously missing in the T006 row and a metadata-rich resource validator. This supersedes that software-gap description only; no real profile has been admitted and the T005/T006 dependency/checkbox dispositions above remain open. The earlier review and historical evidence remain bound to their original inputs.
+diff --git a/specs/035-chronos2-forecast-adapter/tasks.md b/specs/035-chronos2-forecast-adapter/tasks.md
+index 7122bb0ac75f5dbdc7d0aac18954468ed8bbe7b0..6a6f8b8854ad73537841a49916ed1570524ce973 100644
+--- a/specs/035-chronos2-forecast-adapter/tasks.md
++++ b/specs/035-chronos2-forecast-adapter/tasks.md
+@@ -31,7 +31,7 @@ T002–T005 are complete for bounded software acceptance in their recorded domai
+   Dependencies: T004 T005; SPEC-034/T005. Target files: agent_braid/forecast_cache.py; tests/test_forecast_cache.py.
+   Verification: Exercise changed cutoff, masks, artifact and resource revision plus cancellation; retain causal cached/uncached parity and costs.
+   Planned commands after implementation: `.venv-speckit/bin/python -m unittest discover -s tests -p "test_forecast*.py" -v` plus the requirement-specific procedure in `specs/035-chronos2-forecast-adapter/validation-plan.md`; source/model/launch/founder decisions require their actual reviewer record.
+-  Planned evidence: `specs/035-chronos2-forecast-adapter/evidence/t006.json`. Obtained evidence: none.
++  Planned evidence: `specs/035-chronos2-forecast-adapter/evidence/t006.json`. Obtained evidence: `evidence/t006.json` and `../034-workload-forecast-data/resource-cache-controls-2026-10-15.md` record direct causal-key, parity, receipt, deadline and cancellation controls. SPEC-034/T005 remains an unmet predecessor; the original task stays open.
+ - [ ] T007 (REQ-001 REQ-003 REQ-004 REQ-005 REQ-006 REQ-007 / SC-001 SC-003 SC-004 SC-005 SC-006 SC-007): Validate the installed optional wheel and adapter controls.
+   Dependencies: T004 T005 T006. Target files: tests/test_forecast_chronos_packaging.py; specs/035-chronos2-forecast-adapter/evidence/.
+   Verification: Run synthetic/stub refusal and packaging procedures; classify every unavailable real-model/device procedure as pending.
+diff --git a/tests/forecast_resource_helpers.py b/tests/forecast_resource_helpers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..afe2d51129736749148f412d4900f26ae4bef084
+--- /dev/null
++++ b/tests/forecast_resource_helpers.py
+@@ -0,0 +1,26 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Test-only catalogue. Its numbers never attest to a real host or slot."""
++import json
++from pathlib import Path
++
++from agent_braid.forecast_data import digest
++
++
++def catalogue():
++    path = (Path(__file__).resolve().parents[1] / 'specs' /
++            '034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json')
++    return json.loads(path.read_text())
++
++
++def rebind(profile):
++    """Simulate a separately configured revision, never an admission decision."""
++    resource, metadata = profile['resource'], profile['metadata']
++    observation = {k: resource[k] for k in ('caps', 'allowedModes', 'maxWorkers')}
++    observation.update(platform=metadata['platform'], isolation=metadata['isolation'])
++    receipt = metadata['availabilityReceipt']
++    for key in ('sourceKind', 'profileId', 'hostId', 'observedNs', 'expiresNs'):
++        receipt[key] = resource[key]
++    receipt['inventoryRevision'] = metadata['inventoryRevision']
++    receipt['observationsDigest'] = digest(observation)
++    resource['profileRevision'] = digest(metadata)
++    return profile
+diff --git a/tests/test_forecast_cache.py b/tests/test_forecast_cache.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..faad4377cee8ef84895803ba18ab4c4b831a55a0
+--- /dev/null
++++ b/tests/test_forecast_cache.py
+@@ -0,0 +1,252 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Direct cache conformance with synthetic windows and a numerical stub only."""
++import threading
++import unittest
++from copy import deepcopy
++from unittest.mock import patch
++
++from agent_braid.forecast_advice import ForecastSession
++from agent_braid.forecast_baselines import predict_baseline
++from agent_braid.forecast_cache import ForecastCache
++from agent_braid.forecast_data import ForecastError, digest
++from agent_braid.forecast_outputs import envelope, validate_forecast
++from tests.forecast_helpers import window
++from tests.forecast_resource_helpers import catalogue, rebind
++from tests.test_forecast_worker import manifest, TestControlVerifier
++
++
++class CacheConformanceTests(unittest.TestCase):
++    def session(self):
++        session = ForecastSession(manifest(), artifact_verifier=TestControlVerifier())
++        self.addCleanup(session.close)
++        class SyntheticWorker:
++            loaded = True
++            def __init__(self):
++                self.calls = 0
++                self.after_result = lambda: None
++            def forecast(self, w, h, **kwargs):
++                self.calls += 1
++                quantiles = predict_baseline(w, h)['quantiles']
++                result = envelope(w, h, model_digest=digest(session.adapter.manifest),
++                                  quantiles=quantiles)
++                self.after_result()
++                return result
++            def close(self):
++                self.loaded = False
++        worker = SyntheticWorker(); session.adapter.worker = worker
++        request = dict(version='agent-braid-forecast-request-v1', backend='chronos2',
++                       window=window(), horizon=1, alpha=.3)
++        request['window']['resourceReceiptDigest'] = digest(catalogue()['profiles'][0]['resource'])
++        return session, worker, request
++
++    def test_each_causal_identity_misses_and_cached_uncached_numerics_match(self):
++        def mask(r):
++            w = r['window']; w['values'][0][0] = None; w['observedMask'][0][0] = False
++            w['availableAtNs'][0][0] = None; w['missingReasons'][0][0] = 'synthetic-missing'
++        def resource_revision(r):
++            profile = catalogue()['profiles'][0]
++            profile['metadata']['inventoryRevision'] = '9' * 64; rebind(profile)
++            r['window']['resourceReceiptDigest'] = digest(profile['resource'])
++        def capability_revision(r):
++            profile = catalogue()['profiles'][0]
++            profile['metadata']['isolation']['revision'] = '8' * 64
++            profile['metadata']['runtimeRevision'] = '7' * 64
++            rebind(profile)
++            r['window']['resourceReceiptDigest'] = digest(profile['resource'])
++        changes = {
++            'cutoff': lambda r: r['window'].update(cutoffNs=400000000),
++            'mask': mask,
++            'resource-inventory': resource_revision,
++            'resource-capability-runtime-isolation': capability_revision,
++            'preprocessing': lambda r: r['window'].update(transformDigest='d' * 64),
++            'partition': lambda r: r['window'].update(partitionDigest='e' * 64),
++            'horizon': lambda r: r.update(horizon=5),
++            'values': lambda r: r['window']['values'][0].__setitem__(-1, 8),
++            'alpha': lambda r: r.update(alpha=.5),
++        }
++        for name, change in changes.items():
++            with self.subTest(identity=name):
++                session, worker, request = self.session()
++                first = session.predict(request); first_key = session.last_cache_receipt['key']
++                changed = deepcopy(request); change(changed)
++                uncached = session.predict(changed)
++                self.assertEqual(2, worker.calls)
++                self.assertFalse(session.last_cache_receipt['cacheHit'])
++                self.assertNotEqual(first_key, session.last_cache_receipt['key'])
++                cached = session.predict(changed)
++                self.assertEqual(2, worker.calls)
++                self.assertTrue(session.last_cache_receipt['cacheHit'])
++                self.assertEqual(uncached['packetDigest'], session.last_cache_receipt['originalForecastDigest'])
++                validate_forecast(cached, changed['window'], changed['horizon'])
++                for field in ('quantiles', 'median', 'modelDigest', 'inputDigest', 'futureTimesNs'):
++                    self.assertEqual(uncached[field], cached[field])
++                self.assertFalse(cached['executionAuthorization'])
++                self.assertEqual('forecast', first['status'])
++
++    def test_changed_artifact_or_backend_cannot_reuse_another_prediction(self):
++        session, worker, request = self.session()
++        original = session.predict(request); key = session.last_cache_receipt['key']
++        session.adapter.manifest['imageId'] = 'sha256:' + 'f' * 64
++        changed = session.predict(request)
++        self.assertEqual(2, worker.calls)
++        self.assertFalse(session.last_cache_receipt['cacheHit'])
++        self.assertNotEqual(key, session.last_cache_receipt['key'])
++        self.assertNotEqual(original['modelDigest'], changed['modelDigest'])
++        session.predict(request); self.assertTrue(session.last_cache_receipt['cacheHit'])
++        request['backend'] = 'persistence'
++        session.predict(request); self.assertFalse(session.last_cache_receipt['cacheHit'])
++        self.assertEqual(2, worker.calls)
++
++    def test_hit_emits_current_cost_rather_than_original_inference_cost(self):
++        session, worker, request = self.session()
++        first = session.predict(request)
++        with patch('agent_braid.forecast_advice.time.monotonic_ns', side_effect=[100, 500]), \
++             patch('agent_braid.forecast_advice.time.monotonic', return_value=0), \
++             patch('agent_braid.forecast_outputs.monotonic_ns', return_value=350):
++            cached = session.predict(request)
++        self.assertEqual(1, worker.calls)
++        self.assertEqual(250, cached['costs']['wallNs'])
++        self.assertEqual(400, session.last_cache_receipt['wallNs'])
++        self.assertEqual(first['packetDigest'], session.last_cache_receipt['originalForecastDigest'])
++        self.assertEqual(cached['packetDigest'], session.last_cache_receipt['currentForecastDigest'])
++        self.assertIsNone(cached['costs']['modelCpuNs'])
++        self.assertEqual('not-observed', cached['costs']['modelCpuReason'])
++
++    def test_cancellation_during_cache_read_never_delivers_the_hit(self):
++        session, worker, request = self.session(); session.predict(request); session.predict(request)
++        self.assertTrue(session.last_cache_receipt['cacheHit'])
++        cancellation = threading.Event(); get = session.cache.get
++        def cancel_read(key):
++            value = get(key); cancellation.set(); return value
++        with patch.object(session.cache, 'get', side_effect=cancel_read):
++            result = session.predict(request, cancellation=cancellation)
++        self.assertEqual('cancelled', result['status'])
++        self.assertIsNone(result['quantiles'])
++        self.assertIsNone(session.last_cache_receipt)
++        self.assertEqual(1, worker.calls)
++
++    def test_cancellation_during_cache_read_precedes_consuming_its_payload(self):
++        session, worker, request = self.session(); session.predict(request)
++        cancellation = threading.Event()
++        def cancelled_payload(key):
++            cancellation.set()
++            return {'status': 'must-not-consume-cancelled-payload'}
++        with patch.object(session.cache, 'get', side_effect=cancelled_payload):
++            result = session.predict(request, cancellation=cancellation)
++        self.assertEqual('cancelled', result['status'])
++        self.assertIsNone(session.last_cache_receipt)
++        self.assertEqual(1, worker.calls)
++
++    def test_cancellation_after_backend_does_not_commit_an_incomplete_result(self):
++        session, worker, request = self.session(); cancellation = threading.Event()
++        worker.after_result = cancellation.set
++        with patch.object(session.cache, 'put', wraps=session.cache.put) as put:
++            result = session.predict(request, cancellation=cancellation)
++        put.assert_not_called()
++        self.assertEqual('cancelled', result['status'])
++        self.assertFalse(session.cache.records)
++        self.assertIsNone(session.last_cache_receipt)
++        cancellation.clear(); worker.after_result = lambda: None
++        self.assertEqual('forecast', session.predict(request, cancellation=cancellation)['status'])
++        self.assertEqual(2, worker.calls)
++
++    def test_cancel_or_deadline_during_a_miss_never_invokes_the_backend(self):
++        for status in ('cancelled', 'timed-out'):
++            with self.subTest(status=status):
++                session, worker, request = self.session(); cancellation = threading.Event()
++                clock = [100.0]
++                def interrupted_lookup(key):
++                    if status == 'cancelled': cancellation.set()
++                    else: clock[0] = 102.0
++                    return None
++                with patch.object(session.cache, 'get', side_effect=interrupted_lookup), \
++                     patch('agent_braid.forecast_advice.time.monotonic_ns', return_value=100000000000), \
++                     patch('agent_braid.forecast_advice.time.monotonic', side_effect=lambda: clock[0]):
++                    result = session.predict(request, cancellation=cancellation)
++                self.assertEqual(status, result['status'])
++                self.assertEqual(0, worker.calls)
++                self.assertFalse(session.cache.records)
++                self.assertIsNone(session.last_cache_receipt)
++
++    def test_already_cancelled_or_expired_hit_never_even_reads_cache(self):
++        for status in ('cancelled', 'timed-out'):
++            with self.subTest(status=status):
++                session, worker, request = self.session(); session.predict(request)
++                cancellation = threading.Event()
++                if status == 'cancelled': cancellation.set()
++                with patch.object(session.cache, 'get') as get, \
++                     patch('agent_braid.forecast_advice.time.monotonic_ns', return_value=100000000000), \
++                     patch('agent_braid.forecast_advice.time.monotonic', return_value=100.0):
++                    result = session.predict(request, cancellation=cancellation,
++                                             deadline=99.0 if status == 'timed-out' else None)
++                self.assertEqual(status, result['status']); get.assert_not_called()
++                self.assertEqual(1, worker.calls)
++                self.assertIsNone(session.last_cache_receipt)
++
++    def test_terminal_backend_results_never_populate_the_cache(self):
++        for status in ('unavailable', 'refused', 'timed-out', 'cancelled'):
++            with self.subTest(status=status):
++                session, worker, request = self.session()
++                terminal = envelope(request['window'], 1, model_digest=digest(session.adapter.manifest),
++                                    status=status, reasons=('synthetic-control',))
++                with patch.object(worker, 'forecast', return_value=terminal) as call:
++                    self.assertEqual(status, session.predict(request)['status'])
++                    self.assertEqual(status, session.predict(request)['status'])
++                self.assertEqual(2, call.call_count)
++                self.assertFalse(session.cache.records)
++                self.assertFalse(session.last_cache_receipt['cacheHit'])
++
++    def test_cache_storage_and_sessions_do_not_share_mutable_results(self):
++        cache = ForecastCache(capacity=2); source = {'values': [1]}
++        cache.put('first', source); source['values'][0] = 9
++        read = cache.get('first'); read['values'][0] = 8
++        self.assertEqual([1], cache.get('first')['values'])
++        cache.put('second', source); cache.get('first'); cache.put('third', source)
++        self.assertIsNone(cache.get('second'))
++        first, worker1, request = self.session(); second, worker2, _ = self.session()
++        output = first.predict(request); output['quantiles'][0][0][1] = 999
++        self.assertNotEqual(999, first.predict(request)['median'][0][0])
++        self.assertEqual('forecast', second.predict(request)['status'])
++        self.assertEqual((1, 1), (worker1.calls, worker2.calls))
++
++    def test_cancel_or_deadline_during_cache_commit_removes_only_its_entry(self):
++        for terminal in ('cancelled', 'timed-out'):
++            with self.subTest(terminal=terminal):
++                session, worker, request = self.session(); cancellation = threading.Event()
++                original = session.predict(request); original_key = session.last_cache_receipt['key']
++                changed = deepcopy(request); changed['horizon'] = 5
++                put = session.cache.put; clock = [100.0]
++                def interrupted_put(key, result):
++                    put(key, result)
++                    if terminal == 'cancelled': cancellation.set()
++                    else: clock[0] = 102.0
++                with patch.object(session.cache, 'put', side_effect=interrupted_put), \
++                     patch('agent_braid.forecast_advice.time.monotonic_ns', return_value=100000000000), \
++                     patch('agent_braid.forecast_advice.time.monotonic', side_effect=lambda: clock[0]):
++                    result = session.predict(changed, cancellation=cancellation)
++                self.assertEqual(terminal, result['status'])
++                self.assertIsNone(session.last_cache_receipt)
++                self.assertEqual([original_key], list(session.cache.records))
++                self.assertEqual(original, session.cache.get(original_key))
++                self.assertEqual(2, worker.calls)
++
++    def test_a_misbound_cache_packet_refuses_instead_of_relabelling_its_values(self):
++        session, worker, request = self.session(); output = session.predict(request)
++        key = session.last_cache_receipt['key']
++        output['inputDigest'] = 'e' * 64
++        output['packetDigest'] = digest({k: v for k, v in output.items() if k != 'packetDigest'})
++        session.cache.put(key, output)
++        with self.assertRaisesRegex(ForecastError, 'forecast-input-drift'):
++            session.predict(request)
++        self.assertIsNone(session.last_cache_receipt)
++        self.assertEqual(1, worker.calls)
++
++    def test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact(self):
++        session, worker, request = self.session(); output = session.predict(request)
++        key = session.last_cache_receipt['key']; output['modelDigest'] = 'a' * 64
++        output['packetDigest'] = digest({k: v for k, v in output.items() if k != 'packetDigest'})
++        session.cache.put(key, output)
++        with self.assertRaisesRegex(ForecastError, 'cached-artifact-drift'):
++            session.predict(request)
++        self.assertEqual(1, worker.calls)
++        self.assertIsNone(session.last_cache_receipt)
+diff --git a/tests/test_forecast_resource_catalogue.py b/tests/test_forecast_resource_catalogue.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1109af2d53f7043e46cc6f92bcaf4e3dc27c4e79
+--- /dev/null
++++ b/tests/test_forecast_resource_catalogue.py
+@@ -0,0 +1,208 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++import unittest
++from copy import deepcopy
++
++from agent_braid.forecast_data import ForecastError, digest
++from agent_braid.forecast_resources import ResourceCatalogue, validate_resource
++from tests.forecast_resource_helpers import catalogue, rebind
++
++
++class ResourceCatalogueTests(unittest.TestCase):
++    def registry(self, raw=None, **overrides):
++        raw = catalogue() if raw is None else raw
++        config = dict(expected_digest=digest(raw), host_id='synthetic-local', clock_id='synthetic-clock-epoch',
++                      runtime_revision='1' * 64, inventory_revision='2' * 64,
++                      isolation_revision='3' * 64)
++        config.update(overrides)
++        return ResourceCatalogue(raw, **config)
++
++    def resolve(self, registry, **overrides):
++        request = dict(now_ns=150, mode='parallel', workers=2, operations=2,
++                       patch_bytes=1024, scratch_bytes=4096)
++        request.update(overrides)
++        return registry.resolve('synthetic-preparation', **request)
++
++    def test_registered_synthetic_profile_is_bound_copied_and_never_authority(self):
++        raw = catalogue(); registry = self.registry(raw)
++        receipt = self.resolve(registry)
++        self.assertEqual('synthetic', receipt['sourceKind'])
++        self.assertEqual(digest(raw), receipt['catalogueDigest'])
++        self.assertEqual(digest(raw['profiles'][0]), receipt['profileDigest'])
++        self.assertEqual(digest(raw['profiles'][0]['resource']), receipt['resourceDigest'])
++        self.assertFalse(receipt['executionAuthorization'])
++        self.assertFalse(receipt['metadata']['isolation']['hardMemoryLimitSupported'])
++        raw['profiles'][0]['resource']['caps']['operations'] = 2
++        receipt['resource']['caps']['operations'] = 2
++        self.assertEqual(4, self.resolve(registry)['resource']['caps']['operations'])
++
++    def test_unknown_stale_future_modes_and_each_budget_refuse(self):
++        registry = self.registry()
++        with self.assertRaisesRegex(ForecastError, 'unknown-resource'):
++            registry.resolve('unknown', now_ns=150, mode='serial', workers=1,
++                             operations=2, patch_bytes=1, scratch_bytes=1)
++        for change in (dict(now_ns=99), dict(now_ns=200), dict(mode='remote'),
++                       dict(workers=5), dict(workers=True), dict(workers=3, operations=2),
++                       dict(operations=5), dict(patch_bytes=262145),
++                       dict(scratch_bytes=67108865), dict(mode='serial', workers=2)):
++            with self.subTest(change=change), self.assertRaises(ForecastError):
++                self.resolve(registry, **change)
++        self.assertEqual('serial', self.resolve(registry, mode='serial', workers=1)['mode'])
++
++    def test_configured_pin_host_and_all_revisions_cannot_be_self_asserted(self):
++        raw = catalogue()
++        changed = deepcopy(raw); changed['profiles'][0]['resource']['caps']['patchBytes'] = 100
++        rebind(changed['profiles'][0])
++        with self.assertRaisesRegex(ForecastError, 'catalogue-not-allowlisted'):
++            self.registry(changed, expected_digest=digest(raw))
++        for config in (dict(host_id='another-local'), dict(clock_id='another-clock-epoch'), dict(runtime_revision='5' * 64),
++                       dict(isolation_revision='6' * 64), dict(inventory_revision='7' * 64)):
++            with self.subTest(config=config), self.assertRaises(ForecastError):
++                self.resolve(self.registry(**config))
++
++    def test_missing_isolation_receipt_and_forged_metadata_are_rejected(self):
++        for mutate in (lambda m: m['isolation'].pop('receiptDigest'),
++                       lambda m: m['isolation'].pop('hardCpuLimitSupported'),
++                       lambda m: m['isolation'].update(ownedScratch=False),
++                       lambda m: m['isolation'].update(independentGrants=False),
++                       lambda m: m['platform'].update(memoryBytes=True)):
++            raw = catalogue(); mutate(raw['profiles'][0]['metadata'])
++            rebind(raw['profiles'][0])
++            with self.subTest(raw=raw), self.assertRaises(ForecastError):
++                self.resolve(self.registry(raw))
++        raw = catalogue(); raw['profiles'][0]['metadata']['runtimeRevision'] = '5' * 64
++        with self.assertRaisesRegex(ForecastError, 'resource-metadata-drift'):
++            self.registry(raw)
++
++    def test_availability_receipt_cannot_change_identity_clock_or_observations(self):
++        for key, value in [('hostId', 'other-local'), ('profileId', 'other-profile'),
++                           ('sourceKind', 'permissioned'), ('expiresNs', 201),
++                           ('observedNs', True), ('clockId', True), ('timeUnit', 'seconds'),
++                           ('inventoryRevision', '8' * 64),
++                           ('observationsDigest', '9' * 64)]:
++            raw = catalogue(); profile = raw['profiles'][0]
++            profile['metadata']['availabilityReceipt'][key] = value
++            profile['resource']['profileRevision'] = digest(profile['metadata'])
++            with self.subTest(field=key), self.assertRaises(ForecastError):
++                self.registry(raw)
++
++    def test_new_reviewed_inventory_is_a_new_resource_receipt_and_old_context_refuses(self):
++        raw = catalogue(); old = self.resolve(self.registry(raw))
++        raw['profiles'][0]['metadata']['inventoryRevision'] = '5' * 64
++        rebind(raw['profiles'][0])
++        with self.assertRaisesRegex(ForecastError, 'resource-inventory-drift'):
++            self.resolve(self.registry(raw))
++        new = self.resolve(self.registry(raw, inventory_revision='5' * 64))
++        self.assertNotEqual(old['resourceDigest'], new['resourceDigest'])
++        self.assertNotEqual(old['profileDigest'], new['profileDigest'])
++
++    def test_unsupported_configured_enforcement_refuses_without_invented_caps(self):
++        registry = self.registry(required_controls=('hardMemoryLimitSupported',))
++        with self.assertRaisesRegex(ForecastError, 'resource-enforcement-unavailable'):
++            self.resolve(registry)
++
++    def test_empty_actual_catalogue_does_not_admit_any_host(self):
++        raw = catalogue(); raw.update(sourceKind='permissioned', profiles=[])
++        registry = self.registry(raw, authority_verifier=lambda p: True)
++        with self.assertRaisesRegex(ForecastError, 'unknown-resource'):
++            self.resolve(registry)
++
++    def test_catalogue_shape_and_contract_do_not_widen_the_existing_runtime(self):
++        changes = [lambda c: c.update(version='latest'),
++                   lambda c: c.update(executionAuthorization=True),
++                   lambda c: c.update(sourceKind='remote'),
++                   lambda c: c['profiles'].append(deepcopy(c['profiles'][0])),
++                   lambda c: c['profiles'][0]['resource'].update(executionContract='remote-dispatch-v1'),
++                   lambda c: c['profiles'][0]['metadata']['isolation'].update(scope='distributed'),
++                   lambda c: c['profiles'][0]['resource'].update(allowedModes=[{}])]
++        for mutate in changes:
++            raw = catalogue(); mutate(raw)
++            for profile in raw['profiles']: rebind(profile)
++            with self.subTest(raw=raw), self.assertRaises(ForecastError):
++                self.registry(raw)
++
++    def test_permissioned_requires_external_review_on_every_use_and_passes_a_copy(self):
++        # Injected test verifier proves the protocol, not real-resource admission.
++        raw = catalogue(); raw['sourceKind'] = 'permissioned'
++        raw['profiles'][0]['resource']['sourceKind'] = 'permissioned'
++        raw['profiles'][0]['resource']['allowedModes'] = ['serial']
++        raw['profiles'][0]['resource']['maxWorkers'] = 1
++        rebind(raw['profiles'][0]); calls = []; allowed = [True]
++        def verifier(profile):
++            calls.append(deepcopy(profile)); profile['resource']['caps']['operations'] = 99
++            return allowed[0]
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            self.resolve(self.registry(raw), mode='serial', workers=1)
++        registry = self.registry(raw, authority_verifier=verifier)
++        self.assertEqual(4, self.resolve(registry, mode='serial', workers=1)['resource']['caps']['operations'])
++        self.assertEqual(4, self.resolve(registry, mode='serial', workers=1)['resource']['caps']['operations'])
++        allowed[0] = False
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            self.resolve(registry, mode='serial', workers=1)
++        self.assertEqual(3, len(calls))
++        self.assertTrue(all(p == raw['profiles'][0] for p in calls))
++
++    def test_legacy_permissioned_record_cannot_bypass_missing_metadata(self):
++        from tests.test_forecast_resources import resource
++        raw = resource(); raw['sourceKind'] = 'permissioned'
++        with self.assertRaisesRegex(ForecastError, 'resource-profile-metadata-required'):
++            validate_resource(raw, expected_digest=digest(raw), now_ns=150,
++                              authority_verifier=lambda p: True)
++
++    def test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile(self):
++        raw = catalogue()['profiles'][0]['resource']; raw['sourceKind'] = 'permissioned'
++        raw['profileRevision'] = '9' * 64
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            validate_resource(raw, expected_digest=digest(raw), now_ns=150,
++                              authority_verifier=lambda p: True)
++        class FakeCatalogue(ResourceCatalogue):
++            def __init__(self): pass
++            def _admit(self, resource): pass
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            validate_resource(raw, expected_digest=digest(raw), now_ns=150,
++                              authority_verifier=FakeCatalogue())
++
++    def test_permissioned_parallel_cannot_remove_minimum_enforcement(self):
++        raw = catalogue(); raw['sourceKind'] = 'permissioned'
++        raw['profiles'][0]['resource']['sourceKind'] = 'permissioned'; rebind(raw['profiles'][0])
++        calls = []
++        registry = self.registry(raw, required_controls=(), authority_verifier=lambda p: calls.append(p) or True)
++        for mode, workers in [('parallel', 2), ('serial', 1)]:
++            with self.subTest(mode=mode), self.assertRaisesRegex(ForecastError, 'resource-enforcement-unavailable'):
++                self.resolve(registry, mode=mode, workers=workers)
++        self.assertFalse(calls)
++
++    def test_permissioned_public_validation_uses_exact_catalogue_and_sanitizes_errors(self):
++        raw = catalogue(); raw['sourceKind'] = 'permissioned'
++        r = raw['profiles'][0]['resource']; r.update(sourceKind='permissioned', allowedModes=['serial'], maxWorkers=1)
++        rebind(raw['profiles'][0]); calls = []
++        registry = self.registry(raw, authority_verifier=lambda p: calls.append(p) or True)
++        validated = validate_resource(r, expected_digest=digest(r), now_ns=150, authority_verifier=registry)
++        self.assertEqual(r, validated); self.assertEqual([raw['profiles'][0]], calls)
++        changed = deepcopy(r); changed['caps']['operations'] = 3
++        with self.assertRaisesRegex(ForecastError, 'resource-not-allowlisted'):
++            validate_resource(changed, expected_digest=digest(changed), now_ns=150, authority_verifier=registry)
++        self.assertEqual(1, len(calls))
++        def failed(profile): raise RuntimeError('private-control-error')
++        registry = self.registry(raw, authority_verifier=failed)
++        with self.assertRaisesRegex(ForecastError, '^resource-not-admitted$'):
++            validate_resource(r, expected_digest=digest(r), now_ns=150, authority_verifier=registry)
++
++    def test_synthetic_profile_flows_to_forecast_advice_and_cannot_dispatch(self):
++        from agent_braid.forecast_advice import ForecastSession
++        from agent_braid.forecast_policy import advise, verify_consumption
++        from tests.test_forecast_policy import request
++        receipt = self.resolve(self.registry()); policy = request()
++        policy['resource'] = receipt['resource']; policy['resourceDigest'] = receipt['resourceDigest']
++        policy['window']['resourceReceiptDigest'] = receipt['resourceDigest']
++        with_session = dict(version='agent-braid-forecast-request-v1', backend='persistence',
++                            window=policy['window'], horizon=1, alpha=.3)
++        session = ForecastSession(); self.addCleanup(session.close)
++        policy['forecast'] = session.predict(with_session)
++        cached = session.predict(with_session)
++        self.assertTrue(session.last_cache_receipt['cacheHit'])
++        self.assertEqual(receipt['resourceDigest'], cached['resourceReceiptDigest'])
++        advice = advise(policy)
++        self.assertEqual('serial', advice['selectedAction'])
++        self.assertFalse(advice['executionAuthorization'])
++        with self.assertRaisesRegex(ForecastError, 'synthetic-advice-cannot-dispatch'):
++            verify_consumption(advice, policy, plan_digest='d' * 64, now_ns=150)

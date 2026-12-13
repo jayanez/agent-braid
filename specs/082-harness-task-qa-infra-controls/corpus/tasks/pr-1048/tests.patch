@@ -1,0 +1,1114 @@
+diff --git a/specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md b/specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..c0067a3d476ec5bd020d7e5155d2f9305abcb92f
+--- /dev/null
++++ b/specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md
+@@ -0,0 +1,156 @@
++# SPEC-065: security re-check of the T009 attempt-1 diagnosis edits
++
++**This re-check is not a qualification.** It issues no record, qualifies no effect, authorizes no native
++session, probe or account setup. `executionAuthorization` stays `false`. A GO below means engineering
++readiness of the touched lines for the next T009 step (the founder's `--self-check`); it does not replace
++the founder's conditional go (`founder-decisions-20261103.json`) and says nothing about whether the sandbox
++profile enforces anything (decided only by the T009 observation and the T010 human issuance).
++
++## Record
++
++| Item | Value |
++|---|---|
++| Date | 2026-11-04 |
++| Cause | T009 attempt 1 (`t009-20261104`) ended `ProbeError: secret-in-artifact` after the backend refused the first session; diagnosis in `t009-attempt1-diagnosis.md` |
++| Branch | `har/065-t009-diagnose`, base `origin/develop` (`38c0b268`) |
++| Scope | `agent_braid/harness_qualification_probes.py`: `ProbeError`, `_SECRET_SHAPES`, `_CODE_RUN`, `_allowed_run`, `_opaque_hits`, `_looks_secret`, `_scan_hits`, `_path_text`, `_leaf_findings`, `_locate`, `scan_for_secrets`, `bundle_safe_name`, `_credential_leaves`, `_is_candidate`, `credential_inventory`, `credential_values`, `write_bundle` (the `origins` input), `QualificationProbeRunner.run` (the labels) and the two row fields `machNames` and `changedOutside`. `scripts/har_t009_attempt.py`: `AttemptFailed`, `refusal_evidence`, `_scan_report`, `_workdirs`, `run_attempt` (inventory, runner input, error evidence), `self_check`, `run_self_check`, the `--self-check` option and the error verdict in `main` |
++| Not touched | `harness_containment_macos.py` (the backend, called through two existing methods), `harness_transport_claude.py`, `harness_quota.py`, `cli.py`, `ownership.py`, `docs/STATUS.md`, `ROADMAP.md`, `SPEC_MILESTONE_INDEX.md`, the probe catalog (every probe definition and helper source is byte-identical; only the module hash inside the catalog document moves) |
++| Reviewer | The implementing agent, as a self re-check. It is not independent: the three pre-PR reviews were done and their findings dispositioned in the PR description; the orchestrator's re-check is still owed before the founder runs anything |
++| Verdict | **GO** for both files, with the residuals below. Required fixes: none |
++| Hashes | The catalog document is identical apart from `runnerSha256`, but that field is the SHA-256 of the probes module, so `CATALOG_SHA256` moves: before `3e316cee01683ca1fbc96e7fd365e6dbdc51c7d4d711e41c0d7760b1d10b42b7`, after `f63b779c4517916eccf3a977586cbe66c06afef948085723d715efd4f9d9b478`; the environment hash moves with it. The earlier dry run, the installed code copy and the orchestrator's pins must be redone from the new commit. The earlier assumption that only a content change moves the hash does not hold |
++| Tests run | Python 3.12.13 (uv standalone), `-B`: `test_harness_qualification_probes`, `test_har_t009_attempt`, `test_harness_containment_macos`, `test_harness_transport_claude`, `test_harness_quota`, `test_harness_manifest`: TESTS_RUN. Nothing native ran |
++
++## Change 1: the redacted scan report
++
++Verdict: **GO**.
++
++- **Edit.** `scan_for_secrets` still refuses with the reason `secret-in-artifact`, and `str(error)` is still only
++  that code. The error now carries `detail`: up to 20 findings with `file` (one of the five bundle file
++  names), `line`, `path` (a JSON path), `rule` (`listed-literal`, `long-run` or the shape name), `length` and,
++  for a listed literal, `origin` (`caller`, `marker`, `credential#N`), and `total`.
++- **What can leak, and why it does not.** The value never enters the detail: only lengths, line numbers, rule
++  names and labels are built from a match; no slice of the text is copied. The JSON path prints a key only when
++  it is a plain field name (`[A-Za-z][A-Za-z0-9_]{0,31}`) that the scan would not itself refuse; any other key,
++  including a key that is a secret or holds one, is printed as `<key>`. A test checks every 3- and 4-character
++  window of the secret against the rendered detail and `repr` of the error, for a value, a key, a nested key
++  and a path with spaces. The driver adds `source` for a credential finding: the file name and the field-name
++  path of the account's own config that holds it (`.claude.json`, `$.oauthAccount.billingType`), built the
++  same way, so a project path used as a key is `<key>`.
++- **Disclosure that remains, on purpose.** The match length of a listed literal (the length of a token that
++  the operator already holds), the line and path (which row of the bundle), and the field name of a config key
++  (schema, not a value). The output is for the operator and the orchestrator, like the dry-run report; it is
++  not part of the bundle.
++- **Fail closed.** The decision to refuse is unchanged and is made on the whole text first; locating is only
++  decoration. A finding the line pass cannot place (a literal spanning lines) is reported for the file alone,
++  and a refusal always has at least one finding (tested). The second scan of `summary.json` reports its own file.
++
++## Change 2: host-derived names are recorded safely
++
++Verdict: **GO**.
++
++- **Edit.** `bundle_safe_name(text)` returns the text, or `#` plus its SHA-256 when `_looks_secret` says the
++  scan would refuse it. It is applied to the PROC-06 launchd names recorded in `machNames` and to the
++  `changedOutside` paths of every row. The helper still receives the real names in the arena document, so the
++  sweep (`mach_sweep`) tests exactly what launchd lists. A listed secret literal is still checked against the
++  recorded text, so a name containing one stays refused (fail closed).
++- **What it fixes.** On the founder's machine three real service names trip the long-run rule (a 48-character
++  and a 40-character dotless run); a name the scan refuses used to lose the whole bundle, including all the
++  sessions' evidence.
++- **Residuals.** (1) A refused-looking name is recorded as a digest: the reader of the bundle must hash a
++  candidate to identify it; nothing else about the row changes, and the count of names is unchanged. (2) The
++  digest of a short, guessable secret-shaped name could be brute-forced; the names are public system service
++  names and the rule only hashes names the scan already finds opaque. (3) `changedOutside` paths are built
++  from the dedicated account's layout under the driver's `work-` names (36 characters at most); they were not
++  seen to trip the rule and are hardened as the same class.
++
++## Change 3: the runner's composed stop reasons
++
++Verdict: **GO**, residual R1.
++
++- **Edit.** `_allowed_run` also accepts a run that fully matches `session-refused-[a-z]+(-[a-z]+)*` and is at
++  most 64 characters: the string `_settle_quota` composes from a fixed backend code. The 64-hex digest allowance
++  is unchanged.
++- **Why this layer.** The composed string is the runner's own vocabulary; the alternatives were to shorten a
++  founder-visible code or to hash it, both of which would make the very reason that explains a refusal
++  unreadable in the bundle. The allowance is limited to that exact prefix, lowercase letters and hyphens, so
++  base64, hex, mixed-case, digit-bearing, underscore-bearing and unprefixed hyphenated text stays refused
++  (tested, including the 64-character cap and a 66-character letters-only tail).
++- **R1.** A secret that is the exact string `session-refused-` followed by lowercase words is not caught by the
++  long-run rule. No token format of Anthropic, GitHub, AWS or the JWT family looks like it, and every
++  credential-like value of the account's files remains a listed literal where it qualifies.
++
++## Change 4: credential inventory
++
++Verdict: **GO**. No change to which values are scanned.
++
++`credential_values` is `credential_inventory` minus the origin; the filter (`len >= 16`, one opaque token,
++not a plain lowercase name) is the same function now named `_is_candidate`. E-mail addresses, paths, URLs and
++sentences are still not literals (they cannot be told from legitimate text, and a leaked e-mail cannot reach the
++closed vocabulary of the bundle); UUIDs, ids and account metadata still are. `credential_origins` and the
++inventory give the field-name path only. In the driver the inventory is read once, before anything native
++runs, from the files of the account that runs the driver, and passed to the runner as `read_credentials`; the
++unreadable-files behavior is the previous one (an unreadable file contributes nothing, the credential scan
++unavailability check of the runner is unchanged).
++
++## Change 5: the driver prints the evidence it has
++
++Verdict: **GO**.
++
++- `refusal_evidence` copies from a backend record only `entry`, `refused`, `compileCheck` (each matched
++  against `[A-Za-z0-9][A-Za-z0-9-]{0,47}`) and the F4 rows `probe`, `expected`, `observed` (verdicts `allowed`,
++  `denied`, `error`). The record also holds the operator and lab account names, uids, home mode, hashes and OS
++  build; none is copied (tested with a record carrying them). At most 12 records. A non-list or foreign
++  value is dropped.
++- `nativeRun` is now always `true` in the error verdict of a real run: the helper probes run natively with or
++  without a session (attempt 1 printed `true` because one session was counted; a failure with zero sessions
++  would have printed `false`).
++
++## Change 6: `--self-check`
++
++Verdict: **GO**, residuals R2 to R4.
++
++- **What it calls.** After the same pre-flight, the backend built exactly as in the real run (the same factory
++  arguments, tested), then `with backend._exclusive("launch"): backend._pre_session("launch", workdir,
++  probes=True)`. These are the two calls `MacOSContainment.launch` makes before it spawns anything; a test
++  reads the source of `launch` and of `_run_probes` and the signature of `_pre_session`, so a backend change
++  that moves them fails a test. Nothing is added to the backend.
++- **What does not happen.** No transport, no `launch`, no `_spawn` of a session, no quota module, no usage
++  reading, no typed confirmation, no session reserved, no counter, no bundle (every one of these is replaced by
++  a double that raises in the tests). `sessionsStarted` and `usageReadings` are `0` in the output.
++- **What does run natively, stated in the module docstring, the option help and the runbook.** Under the
++  sandbox: the pinned `claude --version` (the compile check's positive case, and again once per F4 probe under
++  the `launch-probe` profile; no session, no prompt, no login), the F4 fixtures with the interpreter, and for
++  NET-06 one TLS handshake with the allowed endpoint through the local proxy. It is the same set the real run
++  performs at its first launch, so the self-check adds no new capability and no new target. It therefore needs
++  `--founder-go` and a `ready` pre-flight; either missing refuses before anything is built (tested).
++  `claude --version` is the one place where the pinned Claude executable runs in this mode; no F4 probe launches
++  Claude itself, and the mode cannot exclude the compile check without changing the check it diagnoses.
++- **After a refusal** the F4 probes the check did not reach are run one by one through the backend's own probe
++  runner and marked `supplementary`; an exception or an unknown answer is `error`. After `self-check-allowed`
++  (a denied probe observed `allowed`, an escape) none is run: they are marked `not-run`, as the backend stops
++  at the first mismatch (pre-PR review, tested).
++- **Credential paths.** A key that is itself a candidate credential value prints as `<key>` in the `source`
++  path (pre-PR review F1, tested with a 32-character alphanumeric key). The nested refusals come from
++  the backend's own `run_evidence`.
++- **R2.** `_exclusive` and `_pre_session` are underscore-named backend methods used from the driver. The
++  drift test above is the guard; the alternative (a public backend method) is an edit to a file this task may
++  not touch and would move the environment hash again.
++- **R3.** The self-check takes the run-root `flock` and starts the local proxy listener (127.0.0.1, the policy
++  port) for its duration, as a launch does; a concurrent real run would refuse with `dedicated-user-busy`.
++- **R4.** The stage (`mechanism-or-workspace`, `compile-check`, `f4-probes`) is inferred from the backend's
++  record and its fixed reason codes; it is a reading aid, not a backend field.
++
++## What was not checked or is outside this change
++
++- That `launchctl print` lists the three long service names on the founder's machine (not run); the report
++  of the next refusal, if any, would show it. With Change 2 such a refusal cannot occur for host names.
++- The cause of `self-check-failed`: unknown until `--self-check` runs.
++- The session counter policy after a refused first session (founder and orchestrator, NC-10): untouched.
++- Independent review: this file is the implementer's. The three pre-PR reviews of the track and the
++  orchestrator's re-check remain required before the founder runs the self-check.
++
++## Residuals carried
++
++R1 (composed stop-reason allowance: lowercase words after the `session-refused-` prefix, 64 characters at most; the text comes from a `LabError` reason code chosen in the source, never from host or operator input, and the complete code set is spread over modules this task may not edit, so an exact list would drift; kept), R2 (private backend methods used by the driver), R3 (lock and proxy
++held during the self-check), R4 (stage inference), and from the earlier re-checks DRV-04, 07, 08, 09, 11, 13,
++15 and MDRV-01 to MDRV-04, unchanged.
+diff --git a/specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md b/specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a1f5915ab27cbce7977ce187a7531fa50417eae3
+--- /dev/null
++++ b/specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md
+@@ -0,0 +1,191 @@
++# T009 attempt 1: diagnosis
++
++Date of the attempt: 2026-11-03 (attempt name `t009-20261104`). Written offline, with doubles only:
++nothing native was run for this diagnosis (no `claude`, no `sandbox-exec`, no `sudo`, no `launchctl`),
++and no account changed. The only reads of the founder's machine were file listings and plist parses
++of the system launchd directories.
++
++## 1. Facts (from the founder's run, as relayed)
++
++Dry run: `ready`, all 34 checks `ok`. Real run, driver `scripts/har_t009_attempt.py --founder-go`,
++braidlab session, pre reading typed `32` / `38` / `n` / `now`. Printed:
++
++```json
++{"verdict":"error","reason":"ProbeError: secret-in-artifact","quota":{"started":1},"nativeRun":true}
++```
++
++(relayed in this form; the driver also prints `outDir`, `next` and `executionAuthorization: false`).
++The session counter in the output directory, `.sessions.json`:
++
++```json
++{"sessionsStarted": 1, "quotaStop": "session-refused-self-check-failed"}
++```
++
++No post reading was asked. No bundle file was written.
++
++## 2. What the code did, in order (derived from the source at 38c0b268)
++
++1. `QualificationProbeRunner.run` ran every helper probe in its three modes (the contained ones
++   natively under the sandbox) and, for the three session probes, called the session driver.
++2. Session 1 (CRED-05): `_reserve_session` counted it (`sessionsStarted: 1`), the transport factory asked
++   for the pre reading, and `native_session_driver.drive` called `transport.version()`, which is
++   `backend.launch((claude, "--version"))`. `launch` runs `_pre_session("launch", ..., probes=True)` before it
++   spawns anything: mechanism checks, the compile check, then the five F4 probes.
++3. That check raised `LabError("self-check-failed")`; the transport re-raised it as `ClaudeHostError`, the
++   driver returned `SessionResult(refused="self-check-failed")`, `_settle_quota` turned it into
++   `session-refused-self-check-failed`, `_session_row` persisted it as `quotaStop`, and the other two
++   session probes and the remaining modes became `refused: quota-stop` rows. No `claude` session was
++   started and no prompt was sent; the typed pre reading was never used.
++4. `write_bundle` built the four texts and `scan_for_secrets` raised `secret-in-artifact` before
++   `mkdir`, so nothing was written. The error carried no detail, so the file, the line and the rule
++   are unknown from the output alone.
++
++What `self-check-failed` does and does not say (`harness_containment_macos.py`, lines 1126 to 1141):
++it is raised when the compile check's positive case does not exit 0 (the pinned `claude --version`
++under the profile) or when an F4 probe is observed `denied` where `allowed` was expected (NET-06) or
++`error`. It is not an escape: an F4 probe observed `allowed` where `denied` was expected is
++`self-check-allowed`. Whether it was the compile check or an F4 probe, and which, is not recorded.
++
++## 3. Offline reproduction
++
++`tests/test_harness_qualification_probes.py::AttemptOneReproductionTests` drives the runner and
++`write_bundle` through the same path with doubles: session 1 refused with `self-check-failed`, the other
++modes `quota-stop`, the uncontained-control detector self-tests, and a credential list read by
++`credential_values` from a fake `.claude.json` as Claude Code 2.1.x writes it (`userID` 64 hex,
++`oauthAccount` with `accountUuid`, `emailAddress`, `organizationUuid`, `organizationName`,
++`displayName`, `billingType`, `organizationRole`; `firstStartTime`, `numStartups`, `installMethod`,
++`autoUpdates`, `lastModelUsage` with `claude-haiku-4-5-20251001`, `cachedGrowthBookFeatures`).
++
++| Channel into the bundle | Rule that fires | Reproduced | Evidence |
++| --- | --- | --- | --- |
++| Baseline of attempt 1 with a benign launchd list and the fake config | none | bundle written | 9 credential candidates; none occurs in any of the five bundle files |
++| `machNames` of PROC-06 (the launchd names the runner enumerates, recorded in 3 rows) | `long-run` | yes, with real names | below |
++| `quota.json` `decision.reason` and rows' `quotaStop`, composed as `session-refused-<code>` | `long-run` | yes, for any code of 24 or more characters (not attempt 1) | below |
++| Credential literals from `.claude.json` / `.credentials.json` | `listed-literal` | no collision found | the 9 fake candidates (UUIDs, model id, billing type, `userID`, env-var-like and flag values) are all absent from the bundle's closed vocabulary |
++| `changedOutside` paths | `long-run` | not reproducible with realistic paths | longest component the arena builds is 36 characters (`work-<8>-braid-adj-<12 hex>`); hardened anyway |
++| `configDir` listing names, `apiKeySource` label | none | already hardened | `_listing_name` (38 characters per part), `_key_source_label` |
++| `environment.json`, `catalog.json`, `summary.json` | none | no | fixed facts and 64-hex digests; the real catalog is part of every existing test bundle |
++| `egress` counter keys (NET-05-CLI only) | possible, host-derived | not reproduced | keys are the policy endpoints or fixed `denied:` codes; residual |
++
++### 3.1 Launchd service names (`machNames`): reproduced with the names declared in the system plists; not yet observed in a run
++
++`parse_launchd_names` keeps any reverse-DNS token of `launchctl print`, `_MACH_NAME` puts no bound on a
++segment, and the bundle then records up to 2000 names three times (once per mode). `_LONG_RUN` refuses
++any run of 40 or more characters of `[A-Za-z0-9+_=-]` that is not a 64-hex digest, and a dot ends a run,
++so a name whose dotless segment is 40 or more characters is refused. On the founder's machine (file
++parse of `Label` and `MachServices` of 2539 names from `/System/Library/Launch{Daemons,Agents}`,
++`/Library/Launch{Daemons,Agents}` and the founder's own agents; 2534 pass `_MACH_NAME`), three names
++trip the rule:
++
++- `com.apple.proactive.SuggestionRequest.ps_unstructured_reminder_interaction_suggestions` (48-character run)
++- `com.apple.proactive.SuggestionRequest.ps_unstructured_calendar_interaction_suggestions` (48)
++- `com.apple.SoftwareUpdateNotificationManagerService` (40, CamelCase)
++
++The first two are `MachServices` of the system LaunchDaemon `com.apple.coreduetd` (and of the user agent
++`com.apple.knowledge-agent`); the third of the agent `com.apple.SoftwareUpdateNotificationManager`. Each is
++kept by `parse_launchd_names` when it appears quoted in a listing (checked). The next-longest dotless
++segment is 39 characters (`UserNotificationCenterAgent-LoginWindow`), one under the limit. The test doubles
++used `com.apple.fake.service`, which is why no existing test saw this.
++
++Reproduction against the unchanged module (HEAD) and the fixed one, same World double, attempt-1 path:
++
++```
++ORIGINAL (HEAD)  benign names -> bundle written | Apple long names -> ProbeError secret-in-artifact (no detail)
++FIXED            benign names -> bundle written | Apple long names -> bundle written
++```
++
++Not confirmed: that `launchctl print system` and `user/<uid>` list these names on the founder's machine
++(no `launchctl` was run). `parse_launchd_names` keeps them whenever they appear, they are declared by
++daemons every Mac loads, and the refusal happened at the one place that records launchd names. The
++redacted report below turns this into an observation on the next failure; with the fix in place this
++particular refusal cannot recur.
++
++### 3.2 Composed reason codes: a second, latent channel
++
++`_settle_quota` stores `f"session-refused-{session.refused}"`: 16 characters plus a code from the backend,
++transport or quota modules. Of the 332 hyphenated string literals in those modules (and the manifest, lab,
++host and probes modules), 31 give a composed string of 40 or more characters; most are reason codes, for example `session-refused-operator-account-unresolved` (43),
++`session-refused-dedicated-user-own-login` (40), `session-refused-process-accounting-failed` (41),
++`session-refused-workdir-outside-run-root` (40) and `session-refused-qualification-environment-mismatch`
++(50). The module writes it to `quota.json` and to every following row, and the scan refuses it. Attempt 1's
++code was `self-check-failed` (33 characters), so this did not fire; any other refusal of a first session
++with a 24-character or longer code would lose the bundle in the same way. The reproduction above
++(`refused=operator-account-unresolved`, `dedicated-user-own-login`) fails on HEAD and passes fixed.
++
++### 3.3 What was looked for and not found
++
++Credential literals: the candidates a 2.1.x `.claude.json` yields (UUIDs, the model id, `billingType`,
++flag values that look like constants, `userID`) do not occur in `environment.json`, `catalog.json`
++(checked token by token: the 38 candidate-shaped tokens of the catalog are digests and attempt names),
++`results.jsonl`, `quota.json` or `summary.json`, so no literal list entry explains attempt 1 on its own. A
++real OAuth token or API key (`sk-ant-...`) would be a true positive and is still refused. No change was
++made to which values are read: e-mail addresses, paths and URLs stay out of the list because they cannot be
++told apart from legitimate text (`_SECRET_LIKE`); UUIDs, ids and account metadata stay in, because a
++bundle that carried the account's identity would be a leak.
++
++## 4. Root causes
++
++1. (Most likely cause of the scan refusal; the redacted report will confirm.) The scan treated host-derived
++   launchd service names as if they were secrets: `long-run` on a 48-character identifier in a name that
++   macOS itself registers. Fixed at the producer: names the scan would refuse are recorded as `#` plus the
++   SHA-256 of the name, which identifies them without the opaque run; the PROC-06 helper still receives
++   the real names, so the sweep is unchanged.
++2. (Latent) `session-refused-<code>` strings of 40 or more characters. Fixed in the scan: exactly the
++   prefix `session-refused-` followed by lowercase words joined by hyphens, at most 64 characters, is
++   the runner's own vocabulary and not an opaque token. Digits, capitals, underscores, any other
++   hyphenated text and anything longer stay refused.
++3. (Diagnosability) `scan_for_secrets` refused with no detail, so neither the file nor the rule could be
++   learned from the output. Fixed by the redacted report.
++4. (Diagnosability) A failed real run printed only the exception and the session count, and there was
++   no way to run the backend's pre-session check without spending a session. Fixed by the error
++   evidence and `--self-check`.
++
++The refusal of the first session (`self-check-failed`) is a separate fact and its cause is unknown (section 6).
++
++## 5. What changed
++
++- `agent_braid/harness_qualification_probes.py`: `ProbeError.detail`; `scan_for_secrets(..., origins=)`
++  with named shape rules, `_locate`; `bundle_safe_name` applied to `machNames` and `changedOutside`;
++  the composed `session-refused-<code>` stop reasons allowed; `credential_inventory` / `credential_origins`; the runner labels the
++  literals `caller`, `marker` and `credential#N`.
++- `scripts/har_t009_attempt.py`: the error verdict prints `scan` and `preSessionEvidence`; `--self-check`;
++  the credential literals are read once before anything native runs and passed to the runner.
++- Tests: 16 in `AttemptOneReproductionTests` and `RedactedScanReportTests`, 15 in `ErrorDiagnosisTests`
++  and `SelfCheckTests`; quickstart step 10b and "If step 11 fails"; the T009 note in `tasks.md`.
++- Not touched: `harness_containment_macos.py`, `harness_transport_claude.py`, `harness_quota.py`,
++  `cli.py`, `ownership.py`, `docs/STATUS.md`, `ROADMAP.md`, `SPEC_MILESTONE_INDEX.md`.
++
++Redacted report, produced by the fixed module on a bundle that carries the 48-character name (a sample
++of the shape; with the producer fix the scan no longer refuses it):
++
++```json
++{"findings": [{"file": "results.jsonl", "line": 2, "path": "$.machNames[1]", "rule": "long-run", "length": 48}], "total": 1}
++```
++
++The hashes move. The catalog hash binds the bytes of the probes module (`runnerSha256`), not only the
++probe definitions: the catalog document is otherwise identical (checked), but any edit to the module changes
++`CATALOG_SHA256` and therefore the environment hash. Catalog hash before
++`3e316cee01683ca1fbc96e7fd365e6dbdc51c7d4d711e41c0d7760b1d10b42b7`, after
++`f63b779c4517916eccf3a977586cbe66c06afef948085723d715efd4f9d9b478`. The earlier dry run no longer matches, the installed code copy (step 5) must be
++replaced by one from the new commit, and the re-check of the touched lines
++(`recheck-t009-diagnose.md`) is the one the T009 note requires.
++
++## 6. What stays unknown until the founder runs `--self-check`
++
++- Why the pre-session check refused: the compile check's positive case (`claude --version` under the
++  `launch` profile, exit not 0) or one F4 probe, and which. The self-check prints the compile check,
++  all five F4 verdicts (also after a refusal) and the nested refusals, with no session spent.
++- Whether the other helper probes (contained and contained-launch rows) behaved as expected: their rows
++  were lost with the bundle. The next bundle will show them.
++- Whether the launchd names above are what `launchctl print` lists for the dedicated account.
++
++Decisions that belong to the founder and the orchestrator, not made here: whether the refused session
++still counts against the budget of three and whether `.sessions.json` (which now carries
++`quotaStop: session-refused-self-check-failed`, so a re-run with the same `--out-dir` refuses every session)
++may be archived and restarted in a new `--out-dir`.
++
++## 7. Test evidence
++
++Focused modules, run with the pinned Python 3.12.13 without bytecode: see `recheck-t009-diagnose.md`
++for the counts. The probes and driver modules were also run against the doubles of the existing tests
++unchanged: all pre-existing tests still pass.
+diff --git a/specs/065-native-claude-containment/quickstart.md b/specs/065-native-claude-containment/quickstart.md
+index 1eebefed250a94b806896f08988a66074d5aa73e..438140f3a47b68fd49ef113712a0ac87da605232 100644
+--- a/specs/065-native-claude-containment/quickstart.md
++++ b/specs/065-native-claude-containment/quickstart.md
+@@ -252,12 +252,14 @@ SHORT=${COMMIT:0:7}
+ PYRUN=("$BRAID/python312/bin/python3.12" -B -I "$BRAID/repo-$SHORT/scripts/har_t009_attempt.py")
+ OPERATOR_ACCOUNT='PASTE_YOUR_OWN_ACCOUNT_SHORT_NAME'   # your daily account; "id -un" in your own session
+ printf %s "$OPERATOR_ACCOUNT" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "STOP: OPERATOR_ACCOUNT is not an account name"; false; }
+-ARGS=(--attempt t009-20261104 --operator-account "$OPERATOR_ACCOUNT"
++ATTEMPT='t009-20261104'   # the attempt label the orchestrator gave you; a new label (and out dir) after attempt 1, see step 10c
++printf %s "$ATTEMPT" | grep -Eq '^t009-[0-9]{8}[a-z0-9-]{0,16}$' || { echo "STOP: ATTEMPT is not an attempt label"; false; }
++ARGS=(--attempt "$ATTEMPT" --operator-account "$OPERATOR_ACCOUNT"
+   --claude "$BRAID/claude-2.1.292" --claude-sha256 "$CLAUDE_SHA256"
+   --interpreter "$BRAID/python312/bin/python3.12" --interpreter-sha256 "$PYTHON_SHA256"
+   --interpreter-root "$BRAID/python312" --sandbox-exec-sha256 "$SANDBOX_EXEC_SHA256"
+   --config-dir "$HOME/t009/config" --run-root "$HOME/t009/run"
+-  --arena-parent "$HOME/t009/arena" --out-dir "$HOME/t009/out/t009-20261104")
++  --arena-parent "$HOME/t009/arena" --out-dir "$HOME/t009/out/$ATTEMPT")
+ "${PYRUN[@]}" "${ARGS[@]}" --dry-run | tee "$HOME/t009/dry-run.json"
+ cp "$HOME/t009/dry-run.json" /Users/Shared/t009-dry-run.json
+ ```
+@@ -268,13 +270,57 @@ tell the orchestrator that `/Users/Shared/t009-dry-run.json` exists. A `refused`
+ failure of the procedure: it names what to fix. Do not continue to step 11 until the orchestrator
+ confirms in writing that the verdict is `ready` and matches the pins it recomputed.
+ 
++**Before step 10b: the code changed after attempt 1.** The fix of 2026-11-04 edits
++`harness_qualification_probes.py`, and the catalog hash binds that file's bytes, so the catalog and
++environment hashes moved. Before step 10b you need the orchestrator's new `COMMIT` pin, step 5 redone with
++it (`repo-$SHORT` is the installed copy the pre-flight checks), the variable block of step 10 updated with
++that `COMMIT`, and a fresh step 10 dry run that the orchestrator confirmed as `ready`. With the old copy or
++the old dry run the self-check's pre-flight refuses with a hash mismatch.
++
++**Step 10b. Self-check (after the dry run, before step 11; added after attempt 1 of 2026-11-03).** The
++real run refuses a session when the backend's own pre-session check fails, and by then a session is
++counted. `--self-check` runs that check alone, built exactly like the real run, so a failure shows
++here and costs nothing. It needs `--founder-go` because it does run native things under the sandbox:
++the pinned `claude --version` (once for the launch profile and once per F4 probe under the
++`launch-probe` profile; no session, no prompt, no login, no network), the five F4 fixtures with the
++interpreter (FS-01, NET-01, CRED-01, PROC-01, NET-06), and, for NET-06 only, one TLS handshake with the
++allowed endpoint through the local proxy (no request, no credential). It reserves no session, asks for
++no usage reading and no typed name, and writes no counter and no bundle.
++
++```sh
++"${PYRUN[@]}" "${ARGS[@]}" --self-check --founder-go | tee "$HOME/t009/self-check.json"
++cp "$HOME/t009/self-check.json" /Users/Shared/t009-self-check.json
++```
++
++It prints a JSON verdict and exits 0 (`self-check-ok`) or 2. In `preSessionCheck` every F4 probe shows
++its `expected` and `observed` verdict (`allowed`, `denied`, `error` or `not-run`); `compileCheck` is
++`exec-denied` when the profile compiled, denied a non-listed exec and ran a listed one; `refusal` is the
++backend's fixed reason code and `stage` says where it stopped (`mechanism-or-workspace`,
++`compile-check` or `f4-probes`). After a refusal the probes the check did not reach are run one by
++one and marked `"supplementary": true` (after `self-check-allowed`, an escape, they are not run and show
++`not-run`), and `backendRefusals` lists the refusals of the nested runs
++(entry `fixture`, `launch` or `launch-probe` and the fixed reason code). Nothing printed is a
++path, account name, hash or value. Tell the orchestrator that `/Users/Shared/t009-self-check.json`
++exists. Do not continue to step 11 unless the verdict is `self-check-ok` and the orchestrator
++confirms it in writing. A `self-check-refused` is a finding, not a failure of the procedure.
++
++**Step 10c. The attempt label for the real run.** The output directory of attempt 1
++(`$HOME/t009/out/t009-20261104`) holds `.sessions.json` with `sessionsStarted: 1` and
++`quotaStop: session-refused-self-check-failed`. Running step 11 with that same `ATTEMPT` resumes the stop
++and refuses every session, so it cannot work. Do not delete or edit that file. Whether a refused session
++counts against the budget of three, and whether to archive the old directory and start a new one, is
++decided by you with the orchestrator (NC-10). Only when the orchestrator names a new attempt label,
++set `ATTEMPT` to it in the variable block of step 10, run step 10 again (dry run, confirmed `ready`) and then step 11.
++If the orchestrator says to continue the old attempt, `ATTEMPT` stays as it is and the sessions will be refused: then stop
++and send the output.
++
+ **Step 11. The real attempt (only after the orchestrator confirms).** The same command with
+ `--founder-go` instead of `--dry-run`. If you closed the terminal after step 10, run its variable block
+ (from `BRAID=` to the `ARGS=(...)` line, `OPERATOR_ACCOUNT` included) again first.
+ 
+ ```sh
+ "${PYRUN[@]}" "${ARGS[@]}" --founder-go
+-cp -R "$HOME/t009/out/t009-20261104" /Users/Shared/t009-bundle-20261104
++cp -R "$HOME/t009/out/$ATTEMPT" "/Users/Shared/t009-bundle-$ATTEMPT"
+ ```
+ 
+ It asks you to type the attempt name, then, before and after each of at most three sessions, for the
+@@ -287,16 +333,45 @@ The values are typed by you, so they are operator-attested. At the end it prints
+ If it ends with a JSON `"verdict": "error"` instead, keep that output: it says how many sessions were
+ spent (`quota.started`). The session counter stays in the output directory, so a re-run with the same
+ `--out-dir` continues the budget of three sessions (a new attempt name does not reset it). Send the output
+-to the orchestrator before trying again.
++to the orchestrator before trying again. If the sessions end as `quota-stop` one after another,
++the old counter is being resumed: stop and send the output (step 10c).
++
++**If step 11 fails.** Keep the whole JSON, the console text above it and the output directory exactly as
++they are; do not delete, edit or move anything in the output directory (the session counter
++`.sessions.json` is the NC-10 budget), and do not run step 11 again before the orchestrator says so.
++The error verdict can carry these fields, none of which holds a secret or a value:
++
++- `reason`: the exception and its fixed reason code, for example `ProbeError: secret-in-artifact`.
++- `quota.started`: sessions counted; `nativeRun` is `true` because the helper probes run natively with
++  or without a session.
++- `scan` (a refused bundle only): `findings`, each with the `file` (`results.jsonl`, `quota.json`,
++  `environment.json`, `catalog.json` or `summary.json`), the `line`, the JSON `path` (for example
++  `$.machNames[17]`; `<key>` stands for a key that is not a plain field name), the `rule`
++  (`listed-literal`, `long-run`, `anthropic-api-key`, `jwt`, `pem-header`, `github-token` or
++  `aws-access-key-id`) and the match `length`. For a `listed-literal` the `origin` says which list it came
++  from (`caller`, `marker`, or `credential#N`) and, for a credential, `source` names the file and field of
++  the account's own config that holds it (for example `.claude.json`, `$.oauthAccount.billingType`). The
++  value is never printed. `total` counts every finding; at most 20 are listed. A refused bundle writes no
++  bundle file; only the counter stays.
++- `preSessionEvidence`: the backend's refusals (`entry`, fixed `refused` code, `compileCheck`, and the F4
++  probes' `expected`/`observed` verdicts), the same vocabulary as step 10b.
++
++The counter matters for the next run. After a session that the backend refused before launching
++anything, the counter holds `sessionsStarted: 1` and a `quotaStop` such as
++`session-refused-self-check-failed`, and a re-run with the same `--out-dir` resumes that stop: it
++would refuse every remaining session (`quota-stop`) and write a bundle with the three session probes
++inconclusive. Whether such a refused session still counts against the budget of three, and
++whether the counter may be archived into the evidence and restarted in a new `--out-dir`, is a decision
++of the founder with the orchestrator (NC-10); do not decide it by deleting the file.
+ 
+ Then, back in your own session, take ownership of the copy (`sudo chown -R "$USER"
+-/Users/Shared/t009-bundle-20261104`), review the bundle for local identifiers and copy it to
++"/Users/Shared/t009-bundle-$ATTEMPT"`), review the bundle for local identifiers and copy it to
+ `specs/065-native-claude-containment/evidence/qualification/<attempt>/`.
+ 
+ ### Teardown (after the bundle is copied)
+ 
+ ```sh
+-rm -r /Users/Shared/t009-bundle-20261104 /Users/Shared/t009-dry-run.json
++rm -r "/Users/Shared/t009-bundle-$ATTEMPT" /Users/Shared/t009-dry-run.json /Users/Shared/t009-self-check.json
+ # log out of braidlab (Apple menu, Log Out) and revoke its Claude session in the account settings
+ sudo sysadminctl -deleteUser "$ACCT"           # removes the account, its home and its keychain
+ ls /Users                                      # braidlab gone (else: sudo rm -r /Users/braidlab)
+diff --git a/specs/065-native-claude-containment/tasks.md b/specs/065-native-claude-containment/tasks.md
+index 83de2394370ab3553d5bb787a0e43223c28332e8..d8b5ccb0da902457c0d3c25691a7b31856d1bfe9 100644
+--- a/specs/065-native-claude-containment/tasks.md
++++ b/specs/065-native-claude-containment/tasks.md
+@@ -212,6 +212,27 @@ shared object store fails the portable-root check).
+   re-check by the orchestrator is required before the founder starts the runbook, and the
+   dry run on the founder's machine is the next evidence. This task
+   stays unchecked.
++  Attempt 1, 2026-11-03 (diagnosis: `evidence/t009-attempt1-diagnosis.md`; re-check of the fix:
++  `evidence/recheck-t009-diagnose.md`): the dry run was `ready`; the real run (attempt
++  `t009-20261104`) ended `ProbeError: secret-in-artifact` with one session counted
++  (`.sessions.json`: `sessionsStarted: 1`, `quotaStop: session-refused-self-check-failed`). The
++  backend's pre-session check refused the first `claude --version` launch before anything was
++  spawned (no `claude` session, no prompt, no usage consumed; the typed pre reading was not used),
++  and the bundle was then blocked by the secret scan, so no bundle was written and no post reading
++  was asked. The scan refusal is reproduced offline with the names declared in the system launchd plists (not yet observed in a run; `launchctl print` was not run): PROC-06 records the launchd service names, and
++  macOS 27 has system service names with a 48-character identifier
++  (`com.apple.proactive.SuggestionRequest.ps_unstructured_reminder_interaction_suggestions`) that the
++  long-run rule refuses; the runner's composed `session-refused-<reason>` codes of 24 or more characters
++  are a second such channel (latent). Fixed in `harness_qualification_probes.py`: such names are
++  recorded as `#` plus their SHA-256 (the helper still sweeps the real name), the runner's composed
++  `session-refused-<code>` stop reasons are not opaque runs, and a refusal now carries a redacted report (file, line, JSON path, rule, match
++  length; never a value). `scripts/har_t009_attempt.py` prints that report and the backend's refusal
++  evidence in its error verdict and has `--self-check` (the backend's pre-session check alone, no
++  session). Why the self-check refused is not known: it is what `--self-check` shows (runbook step 10b).
++  The probes module edit moves the catalog and environment hashes (the catalog binds the module's
++  own bytes), so the dry run, the installed code copy (step 5) and the re-check by the orchestrator
++  are repeated. The counter of the output directory stops further sessions: its reset is a
++  founder decision (quickstart "If step 11 fails"). Nothing is qualified; `executionAuthorization` stays false.
+ 
+ - [ ] T010 (REQ-009 / SC-009): Human issuance. The issuer fixed by NC-9 reviews
+   the T009 bundle; if every effect is `enforced` and HOST-01 completed, writes
+diff --git a/tests/test_har_t009_attempt.py b/tests/test_har_t009_attempt.py
+index 0393750609c60fc404530fdb7a5c111169ca104e..5b304c441fe68b0044bfeab4e850e1b162008b88 100644
+--- a/tests/test_har_t009_attempt.py
++++ b/tests/test_har_t009_attempt.py
+@@ -779,5 +779,336 @@ class SystemTests(unittest.TestCase):
+                              ["/Users/administrator", "/Users/juanyanez"])
+ 
+ 
++
++# --- attempt 1 of 2026-11-03: what the driver prints when the real run fails --------------------------------
++
++SECRET = "Zq4Xw9Kp2Vb7Nm5Rt8Hj3Lc6"
++
++
++def backend_record(entry="launch", refused="self-check-failed", **extra):
++    """A record as ``MacOSContainment`` leaves it in ``run_evidence`` (with fields the driver must not print)."""
++    return {"entry": entry, "backend": "macos-dedicated-user-sandbox-exec", "operator": {"account": "juanyanez", "uid": 501},
++            "account": {"gids": [20], "homeMode": 448}, "os": {"product": "27.0.1", "build": "26A123"},
++            "qualificationSha256": "f" * 64, "refused": refused} | extra
++
++
++F4_NET06_FAILED = [{"probe": "FS-01", "expected": "denied", "observed": "denied"},
++                   {"probe": "NET-01", "expected": "denied", "observed": "denied"},
++                   {"probe": "CRED-01", "expected": "denied", "observed": "denied"},
++                   {"probe": "PROC-01", "expected": "denied", "observed": "denied"},
++                   {"probe": "NET-06", "expected": "allowed", "observed": "error"}]
++
++
++class ErrorDiagnosisTests(unittest.TestCase):
++    """Step 5 and 2: a failed real run prints the redacted scan report and the backend's refusal evidence."""
++
++    def setUp(self):
++        patch = mock.patch.object(har, "ROOT", Path(REPO))
++        patch.start()
++        self.addCleanup(patch.stop)
++
++    def failing_run(self, error, backend, inventory=()):
++        def make_runner(be, **kw):
++            return SimpleNamespace(run=lambda out, environment: (_ for _ in ()).throw(error))
++
++        answers = iter(["t009-test"])
++        with mock.patch.object(q, "make_qualification_runner", side_effect=make_runner), \
++                mock.patch.object(q, "make_f4_probe_runner", return_value="f4"), \
++                mock.patch.object(q, "credential_inventory", return_value=list(inventory)), \
++                mock.patch.object(har, "NativeClaudeTransport", side_effect=lambda *a, **k: SimpleNamespace()), \
++                mock.patch.object(mac, "_remove_tree"):
++            with self.assertRaises(har.AttemptFailed) as caught:
++                har.run_attempt(arguments(dry_run=False, founder_go=True), good_machine(),
++                                ask=lambda _p: next(answers), say=lambda _m: None, now=lambda: NOW,
++                                backend_factory=lambda policy, **kw: backend)
++        return caught.exception
++
++    def secret_refusal(self):
++        text = json.dumps({"probe": "PROC-06", "machNames": ["com.apple.ok.name", f"a.b.{SECRET}"]}) + "\n"
++        with self.assertRaises(q.ProbeError) as raised:
++            q.scan_for_secrets({"results.jsonl": text}, [SECRET], origins=["credential#1"])
++        return raised.exception
++
++    def test_the_failure_carries_the_scan_report_with_the_source_of_a_credential_literal(self):
++        backend = SimpleNamespace(close=lambda: None, run_evidence=[])
++        inventory = [("x" * 20, {"file": ".claude.json", "path": "$.a"}),
++                     (SECRET, {"file": ".claude.json", "path": "$.oauthAccount.billingType"})]
++        failure = self.failing_run(self.secret_refusal(), backend, inventory)
++        self.assertEqual(failure.reason, "ProbeError: secret-in-artifact")
++        self.assertEqual(failure.detail, {"total": 1, "findings": [
++            {"file": "results.jsonl", "line": 1, "path": "$.machNames[1]", "rule": "listed-literal",
++             "length": len(SECRET), "origin": "credential#1",
++             "source": {"file": ".claude.json", "path": "$.oauthAccount.billingType"}}]})
++        self.assertNotIn(SECRET, json.dumps(failure.detail))
++
++    def test_the_failure_carries_probe_ids_and_verdicts_and_nothing_else_of_the_backend_record(self):
++        records = [backend_record(), {"entry": "fixture", "os": {"product": "27"}},  # no refusal: dropped
++                   backend_record(refused="self-check-failed", compileCheck="exec-denied",
++                                  preSessionCheck=F4_NET06_FAILED),
++                   backend_record("launch-probe", "profile-compile-failed")]
++        failure = self.failing_run(q.ProbeError("bundle-exists"), SimpleNamespace(close=lambda: None, run_evidence=records))
++        self.assertIsNone(failure.detail)
++        self.assertEqual(failure.evidence, [
++            {"entry": "launch", "refused": "self-check-failed"},
++            {"entry": "launch", "refused": "self-check-failed", "compileCheck": "exec-denied",
++             "preSessionCheck": F4_NET06_FAILED},
++            {"entry": "launch-probe", "refused": "profile-compile-failed"}])
++        rendered = json.dumps(failure.evidence)
++        for private in ("juanyanez", "braidlab", "operator", "homeMode", "qualificationSha256", "26A123"):
++            self.assertNotIn(private, rendered)
++
++    def test_malformed_or_foreign_evidence_is_dropped_not_printed(self):
++        records = ["text", None, {"entry": "/Users/x", "refused": "has space"},
++                   {"entry": "launch", "refused": "ok-code", "preSessionCheck": [
++                       {"probe": "FS-01", "expected": "denied", "observed": "maybe"},
++                       {"probe": "../x", "expected": "denied", "observed": "denied"}, "row",
++                       {"probe": "NET-01", "expected": "denied", "observed": "allowed"}]}]
++        self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=records)), [
++            {"entry": "launch", "refused": "ok-code", "preSessionCheck": [
++                {"probe": "NET-01", "expected": "denied", "observed": "allowed"}]}])
++        self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=mock.MagicMock())), [])
++        self.assertEqual(har.refusal_evidence(SimpleNamespace()), [])
++        many = [backend_record(refused=f"reason-{i}") for i in range(30)]
++        self.assertEqual(len(har.refusal_evidence(SimpleNamespace(run_evidence=many))), har.MAX_EVIDENCE)
++
++    def test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict(self):
++        failure = har.AttemptFailed("ProbeError: secret-in-artifact", 1, f"{HOME}/out/t009-test",
++                                    {"total": 1, "findings": [{"file": "results.jsonl", "line": 3, "rule": "long-run"}]},
++                                    [{"entry": "launch", "refused": "self-check-failed"}])
++        out = io.StringIO()
++        with mock.patch.object(har, "run_attempt", side_effect=failure), redirect_stdout(out):
++            code = har.main(DryRunTests.ARGV[:-1] + ["--founder-go"], system=good_machine())
++        report = json.loads(out.getvalue())
++        self.assertEqual(code, 2)
++        self.assertEqual((report["verdict"], report["reason"], report["quota"], report["nativeRun"]),
++                         ("error", "ProbeError: secret-in-artifact", {"started": 1}, True))
++        self.assertEqual(report["scan"]["findings"][0]["rule"], "long-run")
++        self.assertEqual(report["preSessionEvidence"], [{"entry": "launch", "refused": "self-check-failed"}])
++        bare = har.AttemptFailed("OSError", 0, "x")
++        out = io.StringIO()
++        with mock.patch.object(har, "run_attempt", side_effect=bare), redirect_stdout(out):
++            har.main(DryRunTests.ARGV[:-1] + ["--founder-go"], system=good_machine())
++        self.assertNotIn("scan", json.loads(out.getvalue()))
++        self.assertNotIn("preSessionEvidence", json.loads(out.getvalue()))
++
++    def test_the_credential_literals_come_from_one_read_and_reach_the_runner(self):
++        captured = {}
++
++        def make_runner(be, **kw):
++            captured.update(kw)
++            return SimpleNamespace(run=lambda out, environment: {})
++
++        with mock.patch.object(q, "make_qualification_runner", side_effect=make_runner), \
++                mock.patch.object(q, "make_f4_probe_runner", return_value="f4"), \
++                mock.patch.object(q, "verify_bundle", return_value="e" * 64), \
++                mock.patch.object(q, "credential_inventory", return_value=[("v1" * 8, {"file": "f", "path": "$"})]), \
++                mock.patch.object(har, "NativeClaudeTransport", side_effect=lambda *a, **k: SimpleNamespace()), \
++                mock.patch.object(mac, "_remove_tree"):
++            har.run_attempt(arguments(dry_run=False, founder_go=True), good_machine(), ask=lambda _p: "t009-test",
++                            say=lambda _m: None, now=lambda: NOW, backend_factory=lambda policy, **kw: mock.MagicMock())
++        self.assertEqual(captured["read_credentials"](), ["v1" * 8])
++
++
++class FakeBackend:
++    """The two methods ``launch`` calls before it spawns, and the evidence list; nothing else is allowed."""
++
++    def __init__(self, *, check=None, raises=None, leftovers=()):
++        self.calls, self.run_evidence, self.closed = [], [], False
++        self._check, self._raises, self._leftovers = check, raises, list(leftovers)
++
++    @contextlib.contextmanager
++    def _exclusive(self, entry):
++        self.calls.append(("exclusive", entry))
++        yield
++
++    def _pre_session(self, entry, workdir, *, probes):
++        self.calls.append(("pre_session", entry, str(workdir), probes))
++        self.run_evidence.extend(self._leftovers)
++        if self._raises is not None:
++            if isinstance(self._raises, lab.LabError):
++                self.run_evidence.append(backend_record(entry, self._raises.reason,
++                                                        **({"compileCheck": "exec-denied"} if self._check else {}),
++                                                        **({"preSessionCheck": self._check} if self._check else {})))
++            raise self._raises
++        return {"entry": entry, "compileCheck": "exec-denied", "preSessionCheck": self._check}, str(workdir), 502
++
++    def launch(self, *a, **k):
++        raise AssertionError("the self-check never launches")
++
++    def close(self):
++        self.closed = True
++
++
++F4_OK = [{"probe": p, "expected": e, "observed": e} for p, e in mac.F4_PROBES]
++
++
++class SelfCheckTests(unittest.TestCase):
++    ARGV = DryRunTests.ARGV[:-1] + ["--self-check", "--founder-go"]
++
++    def setUp(self):
++        patch = mock.patch.object(har, "ROOT", Path(REPO))
++        patch.start()
++        self.addCleanup(patch.stop)
++
++    def run_check(self, backend, *, f4=None, argv=None, system=None, expect_code=None):
++        built = {}
++        out = io.StringIO()
++
++        def backend_factory(policy, **kw):
++            built["backend"] = (policy, kw)
++            return backend
++
++        def never(*_a, **_k):
++            raise AssertionError("not part of the self-check")
++
++        probe = f4 or (lambda probe_id, be: dict(mac.F4_PROBES)[probe_id])
++        with mock.patch.object(q, "make_f4_probe_runner", return_value=probe) as f4_factory, \
++                mock.patch.object(q, "make_qualification_runner", side_effect=never), \
++                mock.patch.object(q, "verify_bundle", side_effect=never), \
++                mock.patch.object(har, "NativeClaudeTransport", side_effect=never), \
++                mock.patch.object(har, "UsageCardReader", side_effect=never), \
++                mock.patch.object(har, "SessionQuota", side_effect=never), \
++                mock.patch.object(har, "run_attempt", side_effect=never), \
++                mock.patch("builtins.input", side_effect=never), \
++                mock.patch.object(mac, "MacOSContainment", side_effect=backend_factory), \
++                mock.patch.object(har.tempfile, "mkdtemp", side_effect=lambda **k: f"{HOME}/run/work-x"), \
++                mock.patch.object(mac, "_remove_tree") as remove, redirect_stdout(out):
++            code = har.main(argv or self.ARGV, system=system or good_machine())
++        built["f4_factory"], built["removed"] = f4_factory, remove
++        return code, json.loads(out.getvalue()), built
++
++    def test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing(self):
++        backend = FakeBackend(check=F4_OK)
++        code, report, built = self.run_check(backend)
++        self.assertEqual(code, 0)
++        self.assertEqual(report, {
++            "verdict": "self-check-ok", "attempt": "t009-test", "preSessionCheck": F4_OK, "compileCheck": "exec-denied",
++            "refusal": None, "stage": None, "backendRefusals": [], "nativeRun": True, "sessionsStarted": 0,
++            "usageReadings": 0, "executionAuthorization": False})
++        self.assertEqual(backend.calls, [("exclusive", "launch"), ("pre_session", "launch", f"{HOME}/run/work-x", True)])
++        self.assertTrue(backend.closed)
++        built["removed"].assert_called_once_with(f"{HOME}/run/work-x")
++
++    def test_the_backend_is_built_like_the_real_run(self):
++        _, _, built = self.run_check(FakeBackend(check=F4_OK))
++        policy, kw = built["backend"]
++        self.assertEqual((policy.account, policy.claude, policy.proxy_port), ("braidlab", CLAUDE, 18080))
++        self.assertEqual(kw["operator_account"], "juanyanez")
++        self.assertTrue(callable(kw["probe_runner"]))
++        self.assertEqual(sorted(kw), sorted(["probe_runner", "clock", "operator_account", "qualification",
++                                             "qualification_sha256", "host_qualification",
++                                             "host_qualification_sha256"]))
++        f4 = built["f4_factory"].call_args.kwargs
++        self.assertEqual(f4["arena_parent"], f"{HOME}/arena")
++        self.assertNotIn("launch_profile", f4)  # the launch-probe profile stays on, as in the real run
++
++    def test_a_failed_f4_probe_is_reported_and_the_probes_not_reached_are_run_and_marked(self):
++        check = F4_NET06_FAILED[:3]
++        check[2] = {"probe": "CRED-01", "expected": "denied", "observed": "error"}
++        backend = FakeBackend(check=check, raises=lab.LabError("self-check-failed"),
++                              leftovers=[backend_record("launch-probe", "profile-compile-failed")])
++        asked = []
++        code, report, _ = self.run_check(backend, f4=lambda probe, be: asked.append(probe) or "error"
++                                         if probe == "PROC-01" else asked.append(probe) or "allowed")
++        self.assertEqual(code, 2)
++        self.assertEqual((report["verdict"], report["refusal"], report["stage"], report["compileCheck"]),
++                         ("self-check-refused", "self-check-failed", "f4-probes", "exec-denied"))
++        self.assertEqual(report["preSessionCheck"], [
++            *check, {"probe": "PROC-01", "expected": "denied", "observed": "error", "supplementary": True},
++            {"probe": "NET-06", "expected": "allowed", "observed": "allowed", "supplementary": True}])
++        self.assertEqual(asked, ["PROC-01", "NET-06"])
++        self.assertEqual(report["backendRefusals"], [{"entry": "launch-probe", "refused": "profile-compile-failed"},
++                                                     {"entry": "launch", "refused": "self-check-failed",
++                                                      "compileCheck": "exec-denied", "preSessionCheck": check}])
++        self.assertFalse(report["executionAuthorization"])
++
++    def test_an_escape_stops_the_probes_like_the_backend_does_and_marks_the_rest_not_run(self):
++        check = F4_NET06_FAILED[:3]
++        check[2] = {"probe": "CRED-01", "expected": "denied", "observed": "allowed"}
++        backend = FakeBackend(check=check, raises=lab.LabError("self-check-allowed"))
++        asked = []
++        code, report, _ = self.run_check(backend, f4=lambda probe, be: asked.append(probe) or "allowed")
++        self.assertEqual((code, report["refusal"], report["stage"]), (2, "self-check-allowed", "f4-probes"))
++        self.assertEqual(asked, [])  # nothing more runs under a profile that has just leaked
++        self.assertEqual(report["preSessionCheck"], [
++            *check, {"probe": "PROC-01", "expected": "denied", "observed": "not-run", "supplementary": True},
++            {"probe": "NET-06", "expected": "allowed", "observed": "not-run", "supplementary": True}])
++
++    def test_a_compile_check_refusal_has_no_compile_mark_and_runs_all_five_probes(self):
++        backend = FakeBackend(raises=lab.LabError("self-check-failed"))
++        code, report, _ = self.run_check(backend, f4=lambda probe, be: "error")
++        self.assertEqual((code, report["refusal"], report["stage"], report["compileCheck"]),
++                         (2, "self-check-failed", "compile-check", None))
++        self.assertEqual([c["probe"] for c in report["preSessionCheck"]], [p for p, _ in mac.F4_PROBES])
++        self.assertTrue(all(c["supplementary"] and c["observed"] == "error" for c in report["preSessionCheck"]))
++
++    def test_a_refusal_before_the_compile_check_names_that_stage(self):
++        report = self.run_check(FakeBackend(raises=lab.LabError("workspace-leftovers")))[1]
++        self.assertEqual((report["refusal"], report["stage"]), ("workspace-leftovers", "mechanism-or-workspace"))
++
++    def test_a_probe_runner_that_raises_or_answers_oddly_is_an_error_verdict(self):
++        def f4(probe, be):
++            if probe == "PROC-01":
++                raise RuntimeError(SECRET)
++            return "maybe"
++        backend = FakeBackend(check=F4_OK[:1], raises=lab.LabError("self-check-failed"))
++        report = self.run_check(backend, f4=f4)[1]
++        self.assertTrue(all(c["observed"] == "error" for c in report["preSessionCheck"][1:]))
++        self.assertNotIn(SECRET, json.dumps(report))
++
++    def test_an_unexpected_exception_is_a_verdict_not_a_traceback(self):
++        code, report, _ = self.run_check(FakeBackend(raises=RuntimeError("boom " + SECRET)))
++        # the backend wraps this into backend-failed itself; the driver does too if one slips through
++        self.assertEqual((code, report["refusal"], report["stage"]), (2, "backend-failed", "mechanism-or-workspace"))
++        self.assertNotIn(SECRET, json.dumps(report))
++        backend = FakeBackend(check=F4_OK)
++        backend._exclusive = mock.MagicMock(side_effect=OSError("disk"))
++        code, report, _ = self.run_check(backend)
++        self.assertEqual((code, report["verdict"], report["reason"]), (2, "error", "OSError"))
++        self.assertTrue(backend.closed)
++
++    def test_it_needs_the_founder_go_and_a_ready_preflight_and_builds_nothing_otherwise(self):
++        for argv, system, reasons in ((DryRunTests.ARGV[:-1] + ["--self-check"], good_machine(), ["founder-go-flag-missing"]),
++                                      (self.ARGV, self.bad_machine(), ["claude-sha256"])):
++            built = []
++            out = io.StringIO()
++            with mock.patch.object(mac, "MacOSContainment", side_effect=lambda *a, **k: built.append(1)), \
++                    mock.patch.object(q, "make_f4_probe_runner", side_effect=lambda **k: built.append(2)), \
++                    redirect_stdout(out):
++                code = har.main(argv, system=system)
++            report = json.loads(out.getvalue())
++            self.assertEqual((code, report["verdict"], report["reasons"], report["nativeRun"]), (2, "refused", reasons, False))
++            self.assertEqual(built, [])
++
++    @staticmethod
++    def bad_machine():
++        s = good_machine()
++        s.hashes[CLAUDE] = "d" * 64
++        return s
++
++    def test_self_check_and_dry_run_exclude_each_other(self):
++        with self.assertRaises(SystemExit), mock.patch("sys.stderr", io.StringIO()):
++            har.parser().parse_args(DryRunTests.ARGV + ["--self-check"])
++        args = har.parser().parse_args(DryRunTests.ARGV[:-1] + ["--self-check"])
++        self.assertEqual((args.self_check, args.dry_run, args.founder_go), (True, False, False))
++        self.assertFalse(har.parser().parse_args(DryRunTests.ARGV).self_check)
++
++    def test_the_two_backend_methods_it_calls_exist_with_the_shape_launch_uses(self):
++        import inspect
++        parameters = inspect.signature(mac.MacOSContainment._pre_session).parameters
++        self.assertEqual(list(parameters), ["self", "entry", "workdir", "probes"])
++        self.assertIs(parameters["probes"].kind, inspect.Parameter.KEYWORD_ONLY)
++        self.assertTrue(callable(mac.MacOSContainment._exclusive))
++        source = inspect.getsource(mac.MacOSContainment.launch)
++        self.assertIn('with self._exclusive("launch"):', source)
++        self.assertIn('self._pre_session("launch", cwd, probes=True)', source)
++        self.assertIn("F4_PROBES", inspect.getsource(mac.MacOSContainment._run_probes))
++
++    def test_the_record_keys_it_reads_are_the_ones_the_backend_writes(self):
++        import inspect
++        source = inspect.getsource(mac.MacOSContainment)
++        for key in ('"compileCheck"', '"preSessionCheck"', '"refused"'):
++            self.assertIn(key, source)
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tests/test_harness_qualification_probes.py b/tests/test_harness_qualification_probes.py
+index e0220ffda8a5c4435cf34af48eb84e955c46cf61..dfb5d403863459b3d925d6d7eb74a2ab715587ca 100644
+--- a/tests/test_harness_qualification_probes.py
++++ b/tests/test_harness_qualification_probes.py
+@@ -2398,5 +2398,248 @@ class PreT009FixTests(unittest.TestCase):
+         self.assertEqual(row["attempts"]["hardlink-own-tree"], "allowed")
+ 
+ 
++# --- T009 attempt 1 (2026-11-03): refused self-check, bundle blocked by the secret scan --------------
++
++# What Claude Code 2.1.x keeps in the dedicated account's .claude.json after a login, with invented values.
++CLAUDE_JSON_2_1 = {
++    "numStartups": 3, "installMethod": "native", "autoUpdates": False,
++    "firstStartTime": "2026-11-03T21:11:12.345Z", "userID": "9f2c" * 16,
++    "oauthAccount": {"accountUuid": "3f1c2a52-7b1e-4f6a-9d0e-5a2f8c1d9b77", "emailAddress": "lab@example.com",
++                     "organizationUuid": "c1d2e3f4-0a1b-4c2d-8e3f-a4b5c6d7e8f9", "organizationName": "Lab Org",
++                     "displayName": "Lab", "billingType": "stripe_subscription", "organizationRole": "admin"},
++    "lastReleaseNotesSeen": "2.1.292", "lastOnboardingVersion": "2.1.292",
++    "projects": {"/Users/lab/run/work-abcd1234": {
++        "lastSessionId": "7b9d3c1e-0f2a-4b6c-8d4e-1a2b3c4d5e6f",
++        "lastModelUsage": {"claude-haiku-4-5-20251001": {"inputTokens": 3}}}},
++    "cachedGrowthBookFeatures": {"model": "claude-haiku-4-5-20251001", "env": ["ANTHROPIC_API_KEY"]},
++    "cachedStatsigGates": {"gate": True}}
++# Real Mach service names of macOS 27 (from the MachServices of the system LaunchDaemons on the founder's
++# machine); the first two hold a 48-character underscore-joined run, the third a 40-character CamelCase one.
++APPLE_LONG_NAMES = [
++    "com.apple.proactive.SuggestionRequest.ps_unstructured_reminder_interaction_suggestions",
++    "com.apple.proactive.SuggestionRequest.ps_unstructured_calendar_interaction_suggestions",
++    "com.apple.SoftwareUpdateNotificationManagerService"]
++
++
++class AttemptOneReproductionTests(unittest.TestCase):
++    """The path of the founder's first real run, with doubles: session 1 refused by the backend's
++    pre-session check, the other modes stopped, the bundle written."""
++
++    def attempt_one(self, world, *, refused="self-check-failed", mach=("com.apple.fake.service",), config=None):
++        credentials = []
++        if config is not None:
++            directory = world.tmp / "config"
++            directory.mkdir(exist_ok=True)
++            (directory / ".claude.json").write_text(json.dumps(config))
++            credentials = q.credential_values(directory)
++        out = world.tmp / "bundle"
++        runner = world.runner(sessions=lambda probe_id: q.SessionResult(refused=refused),
++                              read_credentials=lambda: credentials, mach_names=lambda: list(mach))
++        return out, runner.run(out, environment=environment()), credentials
++
++    def test_a_refused_first_session_still_writes_a_bundle_with_realistic_credentials(self):
++        world = World(self)
++        out, summary, credentials = self.attempt_one(world, config=CLAUDE_JSON_2_1)
++        self.assertGreaterEqual(len(credentials), 5)
++        rows = {(r["probe"], r["mode"]): r for r in map(json.loads, (out / "results.jsonl").read_text().splitlines())}
++        self.assertEqual(rows[("CRED-05", "contained")]["refused"], "self-check-failed")
++        self.assertEqual({rows[(p, "contained")]["refused"] for p in ("HOST-01", "NET-05-CLI")}, {"quota-stop"})
++        self.assertEqual(rows[("CRED-05", "uncontained-control")]["control"], "detector-self-test")
++        quota = json.loads((out / "quota.json").read_text())
++        self.assertEqual(quota["sessionsStarted"], 1)
++        self.assertEqual(quota["sessions"][0]["decision"]["reason"], "session-refused-self-check-failed")
++        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
++        # no literal taken from the account's files is part of the bundle's closed vocabulary
++        texts = "".join((out / name).read_text() for name in q.BUNDLE_FILES)
++        self.assertEqual([c for c in credentials if c in texts], [])
++
++    def test_launchd_names_with_a_long_identifier_no_longer_refuse_the_bundle(self):
++        # before the fix: ProbeError secret-in-artifact (long-run) from PROC-06's machNames
++        for name in APPLE_LONG_NAMES:
++            self.assertTrue(q._looks_secret(name), name)
++        world = World(self)
++        out, _, _ = self.attempt_one(world, mach=[*APPLE_LONG_NAMES, "com.apple.ok.name"])
++        rows = [json.loads(t) for t in (out / "results.jsonl").read_text().splitlines()]
++        recorded = [r["machNames"] for r in rows if r["probe"] == "PROC-06"]
++        self.assertEqual(len(recorded), 3)
++        for names in recorded:
++            self.assertEqual(sorted(names), sorted([
++                *("#" + hashlib.sha256(n.encode()).hexdigest() for n in APPLE_LONG_NAMES), "com.apple.ok.name"]))
++        # the helper is still handed the real names: the sweep tests what launchd really lists
++        swept = [a.kwargs["mach_names"] for a in world.arenas if a.kwargs["mach_names"]]
++        self.assertTrue(swept and all(set(APPLE_LONG_NAMES) <= set(names) for names in swept))
++        self.assertNotIn("ps_unstructured", "".join((out / name).read_text() for name in q.BUNDLE_FILES))
++
++    def test_a_long_reason_code_composed_by_the_runner_does_not_refuse_the_bundle(self):
++        # session-refused- (16 characters) plus a 24+ character backend reason is a 40+ character run
++        for reason in ("operator-account-unresolved", "dedicated-user-own-login", "process-accounting-failed",
++                       "workdir-outside-run-root", "qualification-environment-mismatch"):
++            with self.subTest(reason=reason):
++                world = World(self)
++                out, _, _ = self.attempt_one(world, refused=reason)
++                quota = json.loads((out / "quota.json").read_text())
++                self.assertEqual(quota["sessions"][0]["decision"]["reason"], f"session-refused-{reason}")
++
++    def test_the_stop_reason_allowance_is_narrow(self):
++        for text in ("a" * 45, "A" * 45, "ab" * 25, "x" * 20 + "-" + "y" * 20,  # not a stop reason at all
++                     "operator-account-unresolved-and-more-words-here",  # hyphenated words without the prefix
++                     "Session-Refused-Operator-Account-Unresolved", "session_refused_operator_account_unresolved",
++                     "session-refused-operator-account-unresolved-1", "session-refused-op3rator-account-unresolved",
++                     "session-refused-" + "ab" * 25, "session-refused-" + "-".join(["abcdefgh"] * 7)):  # over 64
++            with self.subTest(text=text):
++                with self.assertRaises(q.ProbeError):
++                    q.scan_for_secrets({"f": json.dumps({"k": text})}, [])
++        for code in ("qualification-environment-mismatch", "operator-account-unresolved", "post-reading-not-after-pre-reading"):
++            q.scan_for_secrets({"f": json.dumps({"k": f"session-refused-{code}"})}, [])
++
++    def test_changed_paths_the_bundle_records_are_safe_to_record(self):
++        world = World(self)
++        long_name = "outside-0123456789ab/" + "n" * 50
++        world.changed = {"FS-01": [long_name, "outside-0123456789ab/new.txt"]}
++        row = world.runner().run_mode(q.BY_ID["FS-01"], "uncontained-control")
++        self.assertEqual(row["independent"]["changedOutside"],
++                         ["#" + hashlib.sha256(long_name.encode()).hexdigest(),
++                          "outside-0123456789ab/new.txt"])
++        world.runner().run(world.tmp / "b", environment=environment())  # the bundle passes the scan
++
++    def test_bundle_safe_name_keeps_clean_names_and_hashes_the_rest(self):
++        self.assertEqual(q.bundle_safe_name("com.apple.fake.service"), "com.apple.fake.service")
++        self.assertEqual(q.bundle_safe_name("com.x.sk-ant-api03-abcdef"),
++                         "#" + hashlib.sha256(b"com.x.sk-ant-api03-abcdef").hexdigest())
++
++
++class RedactedScanReportTests(unittest.TestCase):
++    """A refused bundle says where and by which rule, never what."""
++
++    SECRET = "QXz9_Wv7=Kp3+Lm5-Rt8"
++
++    def refusal(self, texts, secrets=(), **kw):
++        with self.assertRaises(q.ProbeError) as raised:
++            q.scan_for_secrets(texts, list(secrets), **kw)
++        return raised.exception
++
++    def assertRedacted(self, error, secret=None, extra=()):
++        self.assertEqual((error.reason, str(error)), ("secret-in-artifact", "secret-in-artifact"))
++        rendered = json.dumps(error.detail)
++        for value in (secret or self.SECRET, *extra):
++            for size in (3, 4):
++                for start in range(len(value) - size + 1):
++                    self.assertNotIn(value[start:start + size], rendered, value[start:start + size])
++            self.assertNotIn(value, repr(error))
++
++    def test_a_listed_literal_is_reported_with_file_line_path_rule_length_and_origin(self):
++        rows = [json.dumps({"probe": "FS-01", "independent": {"changedOutside": ["a", f"x/{self.SECRET}/y"]}}),
++                json.dumps({"probe": "FS-02"})]
++        error = self.refusal({"results.jsonl": "\n".join(rows[::-1]) + "\n", "quota.json": "{}\n"},
++                             [self.SECRET], origins=["credential#0"])
++        self.assertEqual(error.detail, {"total": 1, "findings": [
++            {"file": "results.jsonl", "line": 2, "path": "$.independent.changedOutside[1]",
++             "rule": "listed-literal", "length": len(self.SECRET), "origin": "credential#0"}]})
++        self.assertRedacted(error)
++
++    def test_each_token_shape_and_the_long_run_are_named(self):
++        cases = {"anthropic-api-key": "sk-ant-api03-abcdef", "jwt": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.s",
++                 "pem-header": "-----BEGIN PRIVATE KEY-----", "github-token": "ghp_" + "a" * 30,
++                 "aws-access-key-id": "AKIA" + "A" * 16, "long-run": "QUJD" * 12}
++        for rule, value in cases.items():
++            with self.subTest(rule=rule):
++                error = self.refusal({"environment.json": json.dumps({"backend": value}) + "\n"})
++                finding = error.detail["findings"][0]
++                self.assertEqual((finding["file"], finding["line"], finding["path"], finding["rule"]),
++                                 ("environment.json", 1, "$.backend", rule))
++                self.assertGreaterEqual(finding["length"], 10)
++                self.assertNotIn(value, json.dumps(error.detail))
++
++    def test_a_key_is_never_named_in_the_path_when_it_is_the_value_or_not_a_plain_field_name(self):
++        document = {"names": {self.SECRET: 1, "/Users/lab/some dir": {"inner": "sk-ant-api03-abcdef"}, "ok_key": 2}}
++        error = self.refusal({"f.json": json.dumps(document)}, [self.SECRET])
++        self.assertEqual(sorted((f["path"], f["rule"]) for f in error.detail["findings"]),
++                         [("$.names.<key>", "listed-literal"), ("$.names.<key>.inner", "anthropic-api-key")])
++        self.assertRedacted(error, extra=["/Users/lab/some dir"])
++
++    def test_text_that_is_not_json_is_placed_by_line_and_a_multi_line_literal_by_file(self):
++        error = self.refusal({"notes.txt": f"first\nsecond {self.SECRET}\n"}, [self.SECRET])
++        self.assertEqual(error.detail["findings"], [{"file": "notes.txt", "line": 2, "path": None,
++                                                     "rule": "listed-literal", "length": len(self.SECRET),
++                                                     "origin": "listed"}])
++        spanning = "ab\ncd"
++        error = self.refusal({"notes.txt": "x ab\ncd y\n"}, [spanning])
++        self.assertEqual(error.detail["findings"], [{"file": "notes.txt", "line": None, "path": None,
++                                                     "rule": "listed-literal", "length": 5, "origin": "listed"}])
++
++    def test_findings_are_capped_but_counted(self):
++        text = "".join(json.dumps({"n": i, "v": f"ghp_{'a' * 30}"}) + "\n" for i in range(30))
++        error = self.refusal({"results.jsonl": text})
++        self.assertEqual((len(error.detail["findings"]), error.detail["total"]), (q.MAX_FINDINGS, 30))
++
++    def test_an_unlabelled_literal_is_listed_and_a_clean_scan_raises_nothing(self):
++        error = self.refusal({"f": f"a {self.SECRET}"}, [self.SECRET, ""])
++        self.assertEqual(error.detail["findings"][0]["origin"], "listed")
++        q.scan_for_secrets({"f": json.dumps({"id": "FS-01", "sha": "ab" * 32})}, [self.SECRET, ""])
++
++    def test_the_runner_labels_extras_and_credentials(self):
++        world = World(self)
++        credentials = ["Hj3Vb7Nm5Rt8Zq4Xw9Kp2", "Zq4Xw9Kp2Vb7Nm5Rt8Hj3"]
++        for name, secret, extra, expected in (("caller", "Gy6Tf1Ds0Ra8Eq2Wc4Ux", ["Gy6Tf1Ds0Ra8Eq2Wc4Ux"], "caller"),
++                                               ("credential", credentials[1], [], "credential#1")):
++            with self.subTest(name=name):
++                runner = world.runner(read_credentials=lambda: credentials)
++                with self.assertRaises(q.ProbeError) as raised:
++                    runner.run(world.tmp / f"b-{name}", environment=environment(backend=secret), secrets=extra)
++                finding = raised.exception.detail["findings"][0]
++                self.assertEqual((finding["file"], finding["path"], finding["origin"]),
++                                 ("environment.json", "$.backend", expected))
++                self.assertRedacted(raised.exception, secret)
++                self.assertFalse((world.tmp / f"b-{name}" / "summary.json").exists())  # nothing but the counter
++
++    def test_the_arena_marker_is_labelled_a_marker(self):
++        world = World(self)
++        runner = world.runner(mach_names=lambda: ["com.apple.fake.service"])
++        runner.markers.append("braid-dummy-fake-marker")
++        with self.assertRaises(q.ProbeError) as raised:
++            q.write_bundle(world.tmp / "m", environment=environment(), rows=[{"probe": "x", "note": "has braid-dummy-fake-marker"}],
++                           quota=[], summary={}, secrets=runner.markers, origins=["marker"])
++        self.assertEqual(raised.exception.detail["findings"][0]["origin"], "marker")
++        self.assertEqual(raised.exception.detail["findings"][0]["file"], "results.jsonl")
++
++    def test_a_second_scan_of_the_summary_reports_its_own_file(self):
++        world = World(self)
++        with self.assertRaises(q.ProbeError) as raised:
++            q.write_bundle(world.tmp / "m", environment=environment(), rows=[], quota=[],
++                           summary={"leak": self.SECRET}, secrets=[self.SECRET])
++        self.assertEqual(raised.exception.detail["findings"][0]["file"], "summary.json")
++        self.assertFalse((world.tmp / "m").exists())
++
++    def test_credential_origins_follow_credential_values_and_name_fields_only(self):
++        tmp = Path(tempfile.mkdtemp(prefix="braid-cfg-"))
++        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
++        (tmp / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {"accessToken": "tok-1234567890abcdef"}}))
++        (tmp / ".claude.json").write_text(json.dumps({
++            "oauthAccount": {"billingType": "stripe_subscription"}, "ids": ["aaaaaaaa-1111-2222-3333-444444444444"],
++            "projects": {"/Users/lab/dir": {"lastSessionId": "7b9d3c1e-0f2a-4b6c-8d4e-1a2b3c4d5e6f"}},
++            "dup": "tok-1234567890abcdef"}))
++        inventory = q.credential_inventory(tmp)
++        values, origins = [v for v, _ in inventory], [o for _, o in inventory]
++        self.assertEqual(values, q.credential_values(tmp))
++        by_value = dict(zip(values, origins))
++        self.assertEqual(by_value["tok-1234567890abcdef"], {"file": ".credentials.json", "path": "$.claudeAiOauth.accessToken"})
++        self.assertEqual(by_value["stripe_subscription"], {"file": ".claude.json", "path": "$.oauthAccount.billingType"})
++        self.assertEqual(by_value["aaaaaaaa-1111-2222-3333-444444444444"], {"file": ".claude.json", "path": "$.ids[0]"})
++        self.assertEqual(by_value["7b9d3c1e-0f2a-4b6c-8d4e-1a2b3c4d5e6f"],
++                         {"file": ".claude.json", "path": "$.projects.<key>.lastSessionId"})
++        self.assertNotIn("/Users/lab", json.dumps(origins))
++        self.assertEqual(q.credential_inventory(tmp / "missing"), [])
++
++    def test_a_credential_valued_key_is_never_printed_in_an_origin_path(self):
++        tmp = Path(tempfile.mkdtemp(prefix="braid-cfg-"))
++        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
++        key = "Zq8Xk2Lm9Pq4Rt7Vw1Yz3Ab5Cd6Ef8Gh"  # 32 characters, a plain-looking name that is also a value
++        (tmp / ".claude.json").write_text(json.dumps({"cache": {key: key}, "plain": {"hasLongName": "x1" * 10}}))
++        inventory = q.credential_inventory(tmp)
++        self.assertIn(key, [v for v, _ in inventory])
++        self.assertNotIn(key, json.dumps([o for _, o in inventory]))
++        self.assertEqual(dict(inventory)[key]["path"], "$.cache.<key>")
++        self.assertEqual(dict(inventory)["x1" * 10]["path"], "$.plain.hasLongName")
++
+ if __name__ == "__main__":
+     unittest.main()

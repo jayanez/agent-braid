@@ -1,0 +1,373 @@
+diff --git a/specs/072-lightning-prompt-optimization/assurance.json b/specs/072-lightning-prompt-optimization/assurance.json
+index 04a74baff31a5b350125a39ae948de2e7d9b41a3..de328d6a5df4122d404105debfb81fa1f869a31d 100644
+--- a/specs/072-lightning-prompt-optimization/assurance.json
++++ b/specs/072-lightning-prompt-optimization/assurance.json
+@@ -348,7 +348,7 @@
+               "limits": "Static and import-closure checks cover the modules present at this commit; a fake-host run cannot show what a real host process writes outside the sandbox (SPEC-071 OS sandbox evidence covers that). Unchanged skill bytes are asserted for the repository copy only.",
+               "outcome": "passed: A complete fake optimization run (baseline seed run, then a GEPA arm on fake hosts) leaves the repository analyze skill file byte- and mtime-identical and reports the best candidate as a 64-hex bestSha256 with no skill text in the summary. Every agent_braid/lightning_*.py module and scripts/spec072_*.py script imports only the standard library, other lightning modules and an explicit allowlist (plugin_registry, harness_host_claude, the T013 format-only harness_evaluation and system_one, the SPEC-069 scoring, native-run, fixture and plugin-build scripts, and the BL.2 development-arms script the T010 held-out script reuses); no lightning module names decide, begin, execute, recover, harness_promotion, import_module, __import__ or any grant identifier; importing all of them in a fresh interpreter loads no promotion, lifecycle, runtime-policy, git-execution, scheduler or MCP module; the SPEC-070 module boundary also admits trace_adapter and system_one_shadow, the second imported on use by the SPEC-074 System One reader, and importing the Lightning modules loads no socket, asyncio, ssl, http or urllib.request module; no MCP server module or integration JSON manifest mentions lightning; pyproject has no runtime dependency and no lightning extra. Negative control: adding `from .harness_promotion import decide` to a lightning module fails the allowlist, name and import-closure checks.",
+               "path": "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+-              "sha256": "1786b6c9616651e0531125d820887ccd2ac4ce57b6f1bf3b51594ab75666b4b8"
++              "sha256": "daf51d4695af666a2ba4e18ee698c6bd6a7eaf7bc0384e8ce582d6c049e522be"
+             }
+           ],
+           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits.",
+diff --git a/specs/072-lightning-prompt-optimization/evidence/procedure_009.json b/specs/072-lightning-prompt-optimization/evidence/procedure_009.json
+index 09bd7daf081776d8c1a97a47cf410cedb749ae2d..06477ab445c48318ff5c0004bac6f7f01c91007d 100644
+--- a/specs/072-lightning-prompt-optimization/evidence/procedure_009.json
++++ b/specs/072-lightning-prompt-optimization/evidence/procedure_009.json
+@@ -2,11 +2,11 @@
+  "command": "python -m unittest tests.test_lightning_cli.BL2BoundaryTests",
+  "environment": {
+   "platform": "macOS-27.2.1",
+-  "python": "3.12.13"
++  "python": "3.13.11"
+  },
+  "inputs": {
+   "agent_braid/forecast_mcp.py": "6fba537f5506791f6e160dad7bfd8f92e0183019ac8b7c026ecb8aacd83b2f24",
+-  "agent_braid/lightning_adapter.py": "2a849e0dde8ecba82d4ae518d27ed6d1d7cc332b7ba57db205237e4bc0432177",
++  "agent_braid/lightning_adapter.py": "7d755aa59fa18deaba2574cbb1d9784d55e6f9ca2541bc2a0cc5b9e3aad7fb13",
+   "agent_braid/lightning_algorithm.py": "1eabfb899845e3bc76470b65c632336dba13e7050b08578bd4c4be51b8df22c4",
+   "agent_braid/lightning_apo.py": "3abe6c6a0f72219c5abc6bcf7bfc7d7af371a38045650875603f98c3344c38c2",
+   "agent_braid/lightning_arm.py": "89bd97f96964eac0efe8ffda63134c3d77090d2f86b101df9820c011f8539701",
+diff --git a/specs/074-lightning-trace-consent/assurance.json b/specs/074-lightning-trace-consent/assurance.json
+index cccfe17aec5d401500a5e36dd7d80d01a8a6cf18..5bd8df73b196ff92697b300d4a5f87726f5a0fa2 100644
+--- a/specs/074-lightning-trace-consent/assurance.json
++++ b/specs/074-lightning-trace-consent/assurance.json
+@@ -173,7 +173,7 @@
+               "limits": "Temporary homes; no content is read or stored. The gate is the adapter's entry check; it reads rollout and Loom sources since T007 and host transcripts and System One since T008 (procedure_006). Content storage with consent, redaction and retention is procedure_005 (T006).",
+               "outcome": "passed: T003: with no profile, consent none, or an invalid profile (unparseable, redacted without its consent record, an unknown level) the store refuses a content-bearing record with store-consent and writes nothing, and the adapter gate and `lightning status` traceContent report content-consent-required; status itself refuses an invalid profile with its config-* code. An explicit content_consent none overrides a redacted profile, and an unknown explicit level is refused. With consent redacted the gate opens only for listed sources (others: source-not-consented), and a record that stays unclean after redaction is refused with redaction-incomplete, leaving only a content-free stub (C2: redact on ingest). Negative control: invalid configuration never reads as redacted. Content-free kinds are unchanged (SPEC-070 store suite).",
+               "path": "specs/074-lightning-trace-consent/evidence/procedure_002.json",
+-              "sha256": "62ebb6ede85ae53a448ea84990309ebf3a26c7836539127a6acbffe4c245d2d0"
++              "sha256": "535c3aae4dce3272c864c470c27f67b58bc7f89450b3fe8bd19f2479ba0dbe89"
+             }
+           ],
+           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits.",
+@@ -267,9 +267,9 @@
+             {
+               "command": "python -m unittest tests.test_lightning_adapter tests.test_spec074_consent_gate tests.test_lightning_cli",
+               "limits": "Synthetic sources in temporary directories: the SPEC-023 generic trace fixture and episodes built by system_one_shadow.build_episode; no real host transcript or System One store is read, and trace_adapter admits synthetic traces only, so real host transcripts cannot be read until a real-source admission exists. Recorded traces and episodes are content-free by contract, so host-transcript records carry tools and statuses, not prompts. The full System One isolation test is procedure_007 (T009). Loom carries no model text or reward, which the loss notes state. Refused content stubs carry no attempt, so content-refused is a run-level note. Redaction limits are those of procedure_003 and procedure_004.",
+-              "outcome": "passed: T007: lightning_adapter turns one attempt's SPEC-070 events plus its redacted content records into braid-lightning-triplet/v0.1 records, one per model_request, and braid-lightning-messages/v0.1 user and assistant turns; the committed Loom corpus becomes one triplet per strand and one system message per event. Every text is redacted with the run salt and post-scanned (redaction classes counted), and each record carries source, sourceSha256 and sorted loss notes. Rewards match by first-occurrence (nearest earlier unrewarded request) or first-sibling (others refused with reward-match); a second content record for one request is ignored with content-duplicate. Outputs are deterministic for the same inputs and salt. Without consent, or for an unlisted source, prompt, response and messages are null or empty with content-consent-required while rewards stay. An unparseable Loom stream or an unknown attempt is refused with source-invalid. Negative control: with redaction switched off a canary in a Loom label reaches the output and the clean check fails. T008: a recorded host transcript (trace_adapter.read_trace and import_trace) becomes one triplet per host turn, in the source's operation order, with its tool as the tool call, a salted turn pseudonym as attemptId (an email canary in the trace attempt id never reaches the output, with or without consent) and prompt-missing, model-text-unavailable and reward-unavailable notes, and one system message per turn whose losses are the triplets' non-reward losses. A System One day file is read through system_one_shadow.read_day, the reader report() also uses (opened read-only, each line through validate_episode; an invalid or torn line is skipped and recorded as episode-invalid), and becomes one triplet per episode (System 2 pairs as prompt, System One answer as response, reward-unavailable) and user and assistant messages. Both are redacted, consent-gated per source (the loss names the gate's refusal: content-consent-required or source-not-consented) and refused with source-invalid when the trace does not validate or the day file cannot be read (missing path, a directory, no path). The episode file's bytes, mtime and directory listing are unchanged after reading. system_one_shadow is imported on use, and importing the Lightning modules in a fresh interpreter loads no socket, asyncio, ssl, http or urllib.request module. Loom strand and operation ids are free text too (a key or a dotted name is a valid id): each id at a reference position of the view_loom data schema (strandId, parentStrandId, waitingOn, crossing left and right, wave strands, planned waves, hazard units) is named once per stream by the salted, domain-separated pseudonym strand-<hmac16>, and the same map names triplets and messages; other fields (reportId, planId, scheduleId, manifestDigest, labels, tool names) are not renamed. Colliding pseudonyms refuse the stream with source-invalid. Host-transcript turns keep turn-<hmac16>. The test builds the stream from dicts: a token as a strand id and dotted names placed only in waves, hazard units and a v0.2 waitingOn target, none of which reaches an output; a strand id equal to the reportId, planId, scheduleId and manifestDigest is renamed at its strand positions while those fields keep the raw value. Negative controls: shrinking the renamed positions to strandId, dropping the list positions, renaming by value at any depth, dropping the loom HMAC domain, or dropping the collision check each fail it.",
++              "outcome": "passed: T007: lightning_adapter turns one attempt's SPEC-070 events plus its redacted content records into braid-lightning-triplet/v0.1 records, one per model_request, and braid-lightning-messages/v0.1 user and assistant turns; the committed Loom corpus becomes one triplet per strand and one system message per event. Every text is redacted with the run salt and post-scanned (redaction classes counted), and each record carries source, sourceSha256 and sorted loss notes. Rewards match by first-occurrence (nearest earlier unrewarded request) or first-sibling (others refused with reward-match); a second content record for one request is ignored with content-duplicate. Outputs are deterministic for the same inputs and salt. Without consent, or for an unlisted source, prompt, response and messages are null or empty with content-consent-required while rewards stay. An unparseable Loom stream or an unknown attempt is refused with source-invalid. Negative control: with redaction switched off a canary in a Loom label reaches the output and the clean check fails. T008: a recorded host transcript (trace_adapter.read_trace and import_trace) becomes one triplet per host turn, in the source's operation order, with its tool as the tool call, a salted turn pseudonym as attemptId (an email canary in the trace attempt id never reaches the output, with or without consent) and prompt-missing, model-text-unavailable and reward-unavailable notes, and one system message per turn whose losses are the triplets' non-reward losses. A System One day file is read through system_one_shadow.read_day, the reader report() also uses (opened read-only, each line through validate_episode; an invalid or torn line is skipped and recorded as episode-invalid), and becomes one triplet per episode (System 2 pairs as prompt, System One answer as response, reward-unavailable) and user and assistant messages. Both are redacted, consent-gated per source (the loss names the gate's refusal: content-consent-required or source-not-consented) and refused with source-invalid when the trace does not validate or the day file cannot be read (missing path, a directory, no path). The episode file's bytes, mtime and directory listing are unchanged after reading. system_one_shadow is imported on use, and importing the Lightning modules in a fresh interpreter loads no socket, asyncio, ssl, http or urllib.request module. Loom strand and operation ids are free text too (a key or a dotted name is a valid id): each id at a reference position of the view_loom data schema (strandId, parentStrandId, waitingOn, crossing left and right, wave strands, planned waves, hazard units) is named once per stream by the salted, domain-separated pseudonym strand-<hmac16>, and the same map names triplets and messages; other fields (reportId, planId, scheduleId, manifestDigest, labels, tool names) are not renamed. Colliding pseudonyms refuse the stream with source-invalid. Host-transcript turns keep turn-<hmac16>; rollout attempts are attempt-<hmac16> (run salt) and System One episodes episode-<hmac16>; turn, strand, attempt and episode names each use their own HMAC domain, and adapter refusals carry no source value. The test builds the stream from dicts: a token as a strand id and dotted names placed only in waves, hazard units and a v0.2 waitingOn target, none of which reaches an output; a strand id equal to the reportId, planId, scheduleId and manifestDigest is renamed at its strand positions while those fields keep the raw value. Negative controls: shrinking the renamed positions to strandId, dropping the list positions, renaming by value at any depth, dropping the loom HMAC domain, or dropping the collision check each fail it.",
+               "path": "specs/074-lightning-trace-consent/evidence/procedure_006.json",
+-              "sha256": "2a4abea56e6b6f8ee3bbb8d849640ada79ed405b48805eade2ef4e55d000fdb3"
++              "sha256": "c9651e5c535280f24bb3b90ceb609fe632c1d975430ab05a472c2500efcdcd73"
+             }
+           ],
+           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits.",
+@@ -293,7 +293,7 @@
+               "limits": "Temporary directories with synthetic episodes; the real user store under ~/.local/share is never touched (default_directory is patched). Opens are observed through os.open and builtins.open in this process only; the static check covers attribute access on the name system_one_shadow, not aliases or dynamic access. Isolation from other writers (the live System One worker) is not tested.",
+               "outcome": "passed: T009: a real shadow store (two episodes written by system_one_shadow.append into a temporary directory) is read through system_one_triplets and system_one_messages with consent none, with system-one unlisted and with it listed; after each pass the directory's mode and mtime and every entry's name, mode, size, mtime and bytes (day file and store lock) are unchanged. Every os.open under the store is read-only with O_NOFOLLOW (one per reader call) and builtins.open is never used. A triplet and a messages record are refused by validate_episode, append (StoreRefused) and build_episode, and the store is unchanged after those attempts. Statically, Lightning modules reach system_one_shadow only through read_day (no from-import), and no system_one module mentions lightning. Negative controls: a reader that writes a file next to the day file fails the snapshot comparison; opening the day file O_RDWR fails the read-only check; a reference to system_one_shadow.append in the adapter fails the static check.",
+               "path": "specs/074-lightning-trace-consent/evidence/procedure_007.json",
+-              "sha256": "3f328ceabbf4100d8c001e9e416170f3ac85ff9ebfc370350ac06613624c3e7e"
++              "sha256": "8c2a7de38ff24750c8ff38ed28437315f0691c0264e12b2d08a7192eac9be7cf"
+             }
+           ],
+           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits.",
+@@ -315,9 +315,9 @@
+             {
+               "command": "python -m unittest tests.test_spec074_boundaries tests.test_lightning_cli",
+               "limits": "Dynamic guard covers this process and the listed entry points only; C extensions or a module bound to socket or subprocess names before the patch are outside it (the static checks cover Lightning module imports, not trace_adapter, view_loom or system_one_shadow, which are reused read paths). SPEC-071/072 commands lightning run and report are not BL.4 paths and are covered by their own boundary tests; refusals print text to stderr, not JSON, so executionAuthorization is checked on successful outputs. Telemetry is checked as absent for BL.4 paths, not across other features. Sources are synthetic and temporary.",
+-              "outcome": "passed: T010: with HOME moved to a temporary directory and socket.socket, create_connection, socketpair, getaddrinfo, fromfd, subprocess.Popen, os.system, os.popen, fork, forkpty, posix_spawn(p), exec* and spawnv(e) replaced by failing stubs, every BL.4 CLI command runs and succeeds: lightning init preview and apply with consent redacted and all four sources, validate, status, sweep, purge --expired, purge --run-id and --all (preview and apply), and init lowering consent to none (13 outputs). Each output is JSON with executionAuthorization false and carries neither synthetic canary (a token and an email placed in a stored rollout and as a host-transcript attempt id). Every adapter reader (rollout, Loom, host transcript, System One triplets and messages) runs under the same guard with content consent, and its output holds no canary. No BL.4 path calls tooling_telemetry observe, record_lifecycle or record_view, and the temporary telemetry directory holds no canary byte. Static half (tests.test_lightning_cli BoundaryTests and BL2BoundaryTests): Lightning modules import only the standard library and listed local modules, import no socket, subprocess, http, urllib or asyncio, a fresh interpreter importing them loads no socket, asyncio, ssl, http or urllib.request module and no promotion, execution or MCP module, no MCP tool or plugin manifest mentions lightning, and the project has no runtime dependency. Negative controls: socket.create_connection, socket.socket, subprocess.run and os.system raise when called directly; a socket call injected into the adapter gate fails the path test; a telemetry call is seen by the recorder.",
++              "outcome": "passed: T010: with HOME moved to a temporary directory and socket.socket, create_connection, socketpair, getaddrinfo, fromfd, subprocess.Popen, os.system, os.popen, fork, forkpty, posix_spawn(p), exec* and spawnv(e) replaced by failing stubs, every BL.4 CLI command runs and succeeds: lightning init preview and apply with consent redacted and all four sources, validate, status, sweep, purge --expired, purge --run-id and --all (preview and apply), and init lowering consent to none (13 outputs). Each output is JSON with executionAuthorization false and carries neither synthetic canary (a token and an email placed in a stored rollout and as a host-transcript attempt id). Every adapter reader (rollout, Loom, host transcript, System One triplets and messages) runs under the same guard with content consent, and its output holds no canary. No BL.4 path calls tooling_telemetry observe, record_lifecycle or record_view, and the temporary telemetry directory holds no canary byte. Static half (tests.test_lightning_cli BoundaryTests and BL2BoundaryTests): Lightning modules import only the standard library and listed local modules, import no socket, subprocess, http, urllib or asyncio, a fresh interpreter importing them loads no socket, asyncio, ssl, http or urllib.request module and no promotion, execution or MCP module, no MCP tool or plugin manifest mentions lightning, and the project has no runtime dependency. Negative controls: socket.create_connection, socket.socket, subprocess.run and os.system raise when called directly; a socket call injected into the adapter gate fails the path test; a telemetry call is seen by the recorder. Source-id leak test (follow-up to #1368): with a name-shaped rollout attempt id and host-transcript attempt id and a real System One episode id, no triplet, message or adapter error (str and args) carries a raw id, and each refusal has no __cause__ and no shown context. Rollout attempts are named attempt-<hmac16> with the run salt and episodes episode-<hmac16>; turns, strands, attempts and episodes each use their own HMAC domain, pinned by one known name per kind, so no name of an e-mail value shares the redactor's e-mail tag hex. Refusals use fixed texts: No events for the attempt, Run refused (store code), Host transcript refused: <trace_adapter code from a fixed allowlist, else other>, Loom stream refused: <reason code>, System One episodes refused. Negative controls: keeping the raw rollout attempt id or the raw episode id fails the leak test (shown by a patched pseudonym); interpolating the attempt id or the store error, or chaining the System One, Loom or trace error with from exc, fails it too; changing, sharing or dropping a domain fails the pinned-name test. trace_adapter messages are themselves codes, so dropping the transcript allowlist changes no text the test sees. Carried over from #1369 (superseded): a process launch inside a CLI path is caught; a run's event, rollout and result files hold no canary, prompt or response field or redaction placeholder while traces.jsonl holds the redacted content, and the event schema refuses a model_request with a prompt field; no *mcp*.py module mentions lightning and mcp_runtime.TOOLS has no Lightning tool.",
+               "path": "specs/074-lightning-trace-consent/evidence/procedure_008.json",
+-              "sha256": "00c1281fe252d06815d3e42c210667872a05d482f12643804ac9e7d44bc6f995"
++              "sha256": "f9c72ec2ba7ce4e701bf31454b4d40aa7293a3ad94dd676b42a1bfe4328b80c0"
+             }
+           ],
+           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits.",
+diff --git a/specs/074-lightning-trace-consent/contracts/triplet.md b/specs/074-lightning-trace-consent/contracts/triplet.md
+index b5a75062b6dffa0c4377064f962689040d53cbfa..d8ce9ae246c7cf3108678fc02d5dec96c28620f9 100644
+--- a/specs/074-lightning-trace-consent/contracts/triplet.md
++++ b/specs/074-lightning-trace-consent/contracts/triplet.md
+@@ -9,7 +9,8 @@ v0.x (`adapter/triplet.py` `Triplet`/`Transition`, `adapter/messages.py`
+ | Field | Type | Rule |
+ |---|---|---|
+ | `schema` | const | `braid-lightning-triplet/v0.1` |
+-| `rolloutId`, `attemptId` | id | from the SPEC-070 data model |
++| `rolloutId` | id | rollout: the SPEC-070 event's rollout id; other sources: `<source>-<first 16 hex of sourceSha256>` |
++| `attemptId` | pseudonym | `<kind>-<16 hex>`: HMAC-SHA256 of the raw id in a domain per kind, never the raw id. `attempt-` (rollout attempt id, keyed by the run salt), `turn-` (host-transcript attempt id), `strand-` (Loom strand or operation id), `episode-` (System One episode id), keyed by the salt the caller passes; stable for one salt and value |
+ | `source` | enum `rollout`, `host-transcript`, `loom`, `system-one` | consented source |
+ | `sourceSha256` | hex | digest of the source bytes read |
+ | `prompt` | object `{text}` or null | redacted; null when consent is `none` |
+diff --git a/specs/074-lightning-trace-consent/evidence/procedure_002.json b/specs/074-lightning-trace-consent/evidence/procedure_002.json
+index a5b49ce3120df65d8f1fc5ab47ef5e044c16b959..ab58b3ea55948fcd706f355d7c2e654275fd452d 100644
+--- a/specs/074-lightning-trace-consent/evidence/procedure_002.json
++++ b/specs/074-lightning-trace-consent/evidence/procedure_002.json
+@@ -5,7 +5,7 @@
+   "python": "3.13.11"
+  },
+  "inputs": {
+-  "agent_braid/lightning_adapter.py": "2a849e0dde8ecba82d4ae518d27ed6d1d7cc332b7ba57db205237e4bc0432177",
++  "agent_braid/lightning_adapter.py": "7d755aa59fa18deaba2574cbb1d9784d55e6f9ca2541bc2a0cc5b9e3aad7fb13",
+   "agent_braid/lightning_cli.py": "ba217234f8b0fb06f1099d0daf9a6242f1d223ac58b35d5dfc0c1d8bece0e93d",
+   "agent_braid/lightning_config.py": "cb7e9d6c5ed7622e470c378ac4211393f8e21913db10b10fa05eff07af8d9d55",
+   "agent_braid/lightning_store.py": "cfd524bf042f2dd7af9e9ef395420a9ed215606962ff0026c1f23dbf546fb2a0",
+diff --git a/specs/074-lightning-trace-consent/evidence/procedure_006.json b/specs/074-lightning-trace-consent/evidence/procedure_006.json
+index 95899a6e8bddba8214e5821b3b8bb39f52a7c976..ecc34ca9af08fb4e42b614935bd2603db1473592 100644
+--- a/specs/074-lightning-trace-consent/evidence/procedure_006.json
++++ b/specs/074-lightning-trace-consent/evidence/procedure_006.json
+@@ -5,7 +5,7 @@
+   "python": "3.13.11"
+  },
+  "inputs": {
+-  "agent_braid/lightning_adapter.py": "2a849e0dde8ecba82d4ae518d27ed6d1d7cc332b7ba57db205237e4bc0432177",
++  "agent_braid/lightning_adapter.py": "7d755aa59fa18deaba2574cbb1d9784d55e6f9ca2541bc2a0cc5b9e3aad7fb13",
+   "agent_braid/lightning_redact.py": "774e27ae55a1e71ab49205a0daa6d47d374160b46fd90b2c77891b566fbeecf2",
+   "agent_braid/lightning_schema.py": "3a5b70ded3d8696ec59eb1873d89fddb6b5400aca4443ae3a228ac804d81dc19",
+   "agent_braid/lightning_store.py": "cfd524bf042f2dd7af9e9ef395420a9ed215606962ff0026c1f23dbf546fb2a0",
+@@ -14,15 +14,15 @@
+   "agent_braid/view_loom.py": "12c530fabc056ef789a07fd0351875e79befc7242cb96bead99119d2e0a1c9be",
+   "specs/023-recorded-trace-adapters/fixtures/generic.json": "c08156f0f57bc2ba1e331a2d4050af3c78de3d3b01de6ed253a1008c893af387",
+   "tests/fixtures/view/loom/valid-corpus.jsonl": "107a393f57d462e0eff9b8f4961357c009e19ef9b7747528513d39ae2e9f9299",
+-  "tests/test_lightning_adapter.py": "3a98cd700882035a34eb2fa3476a0a3e3dd0632a53a71b76aff111d7fb9cf56e",
++  "tests/test_lightning_adapter.py": "a76a87504295d2878a32432ed2b5cb31db09c2ff6c8974ce75fbfe26d618fc29",
+   "tests/test_lightning_cli.py": "663e2d7357e385e4c626857ac0d772eaed0095d38edb4febf0cd41920ee27782",
+   "tests/test_spec074_consent_gate.py": "c29b59929ab6371e9e9f8748468b0139a045aca21c4a2d1c31446da9e9bef598"
+  },
+  "limits": "Synthetic sources in temporary directories: the SPEC-023 generic trace fixture and episodes built by system_one_shadow.build_episode; no real host transcript or System One store is read, and trace_adapter admits synthetic traces only, so real host transcripts cannot be read until a real-source admission exists. Recorded traces and episodes are content-free by contract, so host-transcript records carry tools and statuses, not prompts. The full System One isolation test is procedure_007 (T009). Loom carries no model text or reward, which the loss notes state. Refused content stubs carry no attempt, so content-refused is a run-level note. Redaction limits are those of procedure_003 and procedure_004.",
+- "outcome": "passed: T007: lightning_adapter turns one attempt's SPEC-070 events plus its redacted content records into braid-lightning-triplet/v0.1 records, one per model_request, and braid-lightning-messages/v0.1 user and assistant turns; the committed Loom corpus becomes one triplet per strand and one system message per event. Every text is redacted with the run salt and post-scanned (redaction classes counted), and each record carries source, sourceSha256 and sorted loss notes. Rewards match by first-occurrence (nearest earlier unrewarded request) or first-sibling (others refused with reward-match); a second content record for one request is ignored with content-duplicate. Outputs are deterministic for the same inputs and salt. Without consent, or for an unlisted source, prompt, response and messages are null or empty with content-consent-required while rewards stay. An unparseable Loom stream or an unknown attempt is refused with source-invalid. Negative control: with redaction switched off a canary in a Loom label reaches the output and the clean check fails. T008: a recorded host transcript (trace_adapter.read_trace and import_trace) becomes one triplet per host turn, in the source's operation order, with its tool as the tool call, a salted turn pseudonym as attemptId (an email canary in the trace attempt id never reaches the output, with or without consent) and prompt-missing, model-text-unavailable and reward-unavailable notes, and one system message per turn whose losses are the triplets' non-reward losses. A System One day file is read through system_one_shadow.read_day, the reader report() also uses (opened read-only, each line through validate_episode; an invalid or torn line is skipped and recorded as episode-invalid), and becomes one triplet per episode (System 2 pairs as prompt, System One answer as response, reward-unavailable) and user and assistant messages. Both are redacted, consent-gated per source (the loss names the gate's refusal: content-consent-required or source-not-consented) and refused with source-invalid when the trace does not validate or the day file cannot be read (missing path, a directory, no path). The episode file's bytes, mtime and directory listing are unchanged after reading. system_one_shadow is imported on use, and importing the Lightning modules in a fresh interpreter loads no socket, asyncio, ssl, http or urllib.request module. Loom strand and operation ids are free text too (a key or a dotted name is a valid id): each id at a reference position of the view_loom data schema (strandId, parentStrandId, waitingOn, crossing left and right, wave strands, planned waves, hazard units) is named once per stream by the salted, domain-separated pseudonym strand-<hmac16>, and the same map names triplets and messages; other fields (reportId, planId, scheduleId, manifestDigest, labels, tool names) are not renamed. Colliding pseudonyms refuse the stream with source-invalid. Host-transcript turns keep turn-<hmac16>. The test builds the stream from dicts: a token as a strand id and dotted names placed only in waves, hazard units and a v0.2 waitingOn target, none of which reaches an output; a strand id equal to the reportId, planId, scheduleId and manifestDigest is renamed at its strand positions while those fields keep the raw value. Negative controls: shrinking the renamed positions to strandId, dropping the list positions, renaming by value at any depth, dropping the loom HMAC domain, or dropping the collision check each fail it.",
++ "outcome": "passed: T007: lightning_adapter turns one attempt's SPEC-070 events plus its redacted content records into braid-lightning-triplet/v0.1 records, one per model_request, and braid-lightning-messages/v0.1 user and assistant turns; the committed Loom corpus becomes one triplet per strand and one system message per event. Every text is redacted with the run salt and post-scanned (redaction classes counted), and each record carries source, sourceSha256 and sorted loss notes. Rewards match by first-occurrence (nearest earlier unrewarded request) or first-sibling (others refused with reward-match); a second content record for one request is ignored with content-duplicate. Outputs are deterministic for the same inputs and salt. Without consent, or for an unlisted source, prompt, response and messages are null or empty with content-consent-required while rewards stay. An unparseable Loom stream or an unknown attempt is refused with source-invalid. Negative control: with redaction switched off a canary in a Loom label reaches the output and the clean check fails. T008: a recorded host transcript (trace_adapter.read_trace and import_trace) becomes one triplet per host turn, in the source's operation order, with its tool as the tool call, a salted turn pseudonym as attemptId (an email canary in the trace attempt id never reaches the output, with or without consent) and prompt-missing, model-text-unavailable and reward-unavailable notes, and one system message per turn whose losses are the triplets' non-reward losses. A System One day file is read through system_one_shadow.read_day, the reader report() also uses (opened read-only, each line through validate_episode; an invalid or torn line is skipped and recorded as episode-invalid), and becomes one triplet per episode (System 2 pairs as prompt, System One answer as response, reward-unavailable) and user and assistant messages. Both are redacted, consent-gated per source (the loss names the gate's refusal: content-consent-required or source-not-consented) and refused with source-invalid when the trace does not validate or the day file cannot be read (missing path, a directory, no path). The episode file's bytes, mtime and directory listing are unchanged after reading. system_one_shadow is imported on use, and importing the Lightning modules in a fresh interpreter loads no socket, asyncio, ssl, http or urllib.request module. Loom strand and operation ids are free text too (a key or a dotted name is a valid id): each id at a reference position of the view_loom data schema (strandId, parentStrandId, waitingOn, crossing left and right, wave strands, planned waves, hazard units) is named once per stream by the salted, domain-separated pseudonym strand-<hmac16>, and the same map names triplets and messages; other fields (reportId, planId, scheduleId, manifestDigest, labels, tool names) are not renamed. Colliding pseudonyms refuse the stream with source-invalid. Host-transcript turns keep turn-<hmac16>; rollout attempts are attempt-<hmac16> (run salt) and System One episodes episode-<hmac16>; turn, strand, attempt and episode names each use their own HMAC domain, and adapter refusals carry no source value. The test builds the stream from dicts: a token as a strand id and dotted names placed only in waves, hazard units and a v0.2 waitingOn target, none of which reaches an output; a strand id equal to the reportId, planId, scheduleId and manifestDigest is renamed at its strand positions while those fields keep the raw value. Negative controls: shrinking the renamed positions to strandId, dropping the list positions, renaming by value at any depth, dropping the loom HMAC domain, or dropping the collision check each fail it.",
+  "procedure": "procedure_006",
+  "result": "OK",
+  "scenario": "SC-006",
+  "specification": "SPEC-074 BL.4",
+- "testsRun": 45
++ "testsRun": 46
+ }
+diff --git a/specs/074-lightning-trace-consent/evidence/procedure_007.json b/specs/074-lightning-trace-consent/evidence/procedure_007.json
+index 699e9b384669756e9e0bfb91acb71e544bef0687..c0f473f61b403f02d5f6a7b80809f22a839e4f62 100644
+--- a/specs/074-lightning-trace-consent/evidence/procedure_007.json
++++ b/specs/074-lightning-trace-consent/evidence/procedure_007.json
+@@ -5,9 +5,9 @@
+   "python": "3.13.11"
+  },
+  "inputs": {
+-  "agent_braid/lightning_adapter.py": "2a849e0dde8ecba82d4ae518d27ed6d1d7cc332b7ba57db205237e4bc0432177",
++  "agent_braid/lightning_adapter.py": "7d755aa59fa18deaba2574cbb1d9784d55e6f9ca2541bc2a0cc5b9e3aad7fb13",
+   "agent_braid/system_one_shadow.py": "7c21ec6ac2d89b3d51ce937931dc560d859bd3f1838f548576a6e23380ed753a",
+-  "tests/test_lightning_adapter.py": "3a98cd700882035a34eb2fa3476a0a3e3dd0632a53a71b76aff111d7fb9cf56e",
++  "tests/test_lightning_adapter.py": "a76a87504295d2878a32432ed2b5cb31db09c2ff6c8974ce75fbfe26d618fc29",
+   "tests/test_spec074_system_one_isolation.py": "266abce81f18ded11c4984ba105a37b6bca99a40bc4ef9e9f2f9a0f72d384942"
+  },
+  "limits": "Temporary directories with synthetic episodes; the real user store under ~/.local/share is never touched (default_directory is patched). Opens are observed through os.open and builtins.open in this process only; the static check covers attribute access on the name system_one_shadow, not aliases or dynamic access. Isolation from other writers (the live System One worker) is not tested.",
+diff --git a/specs/074-lightning-trace-consent/evidence/procedure_008.json b/specs/074-lightning-trace-consent/evidence/procedure_008.json
+index 534e36d3663a65510160b42ea4af4428b1b18b0e..99a90000c611edb1647929401a36b7fd7735c490 100644
+--- a/specs/074-lightning-trace-consent/evidence/procedure_008.json
++++ b/specs/074-lightning-trace-consent/evidence/procedure_008.json
+@@ -2,26 +2,29 @@
+  "command": "python -m unittest tests.test_spec074_boundaries tests.test_lightning_cli",
+  "environment": {
+   "platform": "macOS-27.2.1",
+-  "python": "3.12.13"
++  "python": "3.13.11"
+  },
+  "inputs": {
+-  "agent_braid/lightning_adapter.py": "2a849e0dde8ecba82d4ae518d27ed6d1d7cc332b7ba57db205237e4bc0432177",
++  "agent_braid/lightning_adapter.py": "7d755aa59fa18deaba2574cbb1d9784d55e6f9ca2541bc2a0cc5b9e3aad7fb13",
+   "agent_braid/lightning_cli.py": "ba217234f8b0fb06f1099d0daf9a6242f1d223ac58b35d5dfc0c1d8bece0e93d",
+   "agent_braid/lightning_config.py": "cb7e9d6c5ed7622e470c378ac4211393f8e21913db10b10fa05eff07af8d9d55",
+   "agent_braid/lightning_redact.py": "774e27ae55a1e71ab49205a0daa6d47d374160b46fd90b2c77891b566fbeecf2",
++  "agent_braid/lightning_schema.py": "3a5b70ded3d8696ec59eb1873d89fddb6b5400aca4443ae3a228ac804d81dc19",
+   "agent_braid/lightning_store.py": "cfd524bf042f2dd7af9e9ef395420a9ed215606962ff0026c1f23dbf546fb2a0",
++  "agent_braid/mcp_runtime.py": "32d30a6a167235e1ab8ca89acdc32b23eb74412e2ac0555fe7c9118d1d816d83",
++  "agent_braid/system_one_shadow.py": "7c21ec6ac2d89b3d51ce937931dc560d859bd3f1838f548576a6e23380ed753a",
+   "agent_braid/tooling_telemetry.py": "2643db58f41356a35c44b829c76f425a3fe82f2202912e14f85b24e458783c23",
+   "agent_braid/trace_adapter.py": "4da8a0cb5b4885df80681c9005ec82b0ff685d7dd9ed1d577eac3655af637332",
+   "agent_braid/view_loom.py": "12c530fabc056ef789a07fd0351875e79befc7242cb96bead99119d2e0a1c9be",
+-  "tests/test_lightning_adapter.py": "3a98cd700882035a34eb2fa3476a0a3e3dd0632a53a71b76aff111d7fb9cf56e",
++  "tests/test_lightning_adapter.py": "a76a87504295d2878a32432ed2b5cb31db09c2ff6c8974ce75fbfe26d618fc29",
+   "tests/test_lightning_cli.py": "663e2d7357e385e4c626857ac0d772eaed0095d38edb4febf0cd41920ee27782",
+-  "tests/test_spec074_boundaries.py": "293115e50c2d6d78a5de2866d86ac7159ef00f014af861e10197ca90847972f8"
++  "tests/test_spec074_boundaries.py": "a4977d693233235b6c75d77d7f3638d88d2a95f9ae990bcb0a9aef1d4d92577e"
+  },
+  "limits": "Dynamic guard covers this process and the listed entry points only; C extensions or a module bound to socket or subprocess names before the patch are outside it (the static checks cover Lightning module imports, not trace_adapter, view_loom or system_one_shadow, which are reused read paths). SPEC-071/072 commands lightning run and report are not BL.4 paths and are covered by their own boundary tests; refusals print text to stderr, not JSON, so executionAuthorization is checked on successful outputs. Telemetry is checked as absent for BL.4 paths, not across other features. Sources are synthetic and temporary.",
+- "outcome": "passed: T010: with HOME moved to a temporary directory and socket.socket, create_connection, socketpair, getaddrinfo, fromfd, subprocess.Popen, os.system, os.popen, fork, forkpty, posix_spawn(p), exec* and spawnv(e) replaced by failing stubs, every BL.4 CLI command runs and succeeds: lightning init preview and apply with consent redacted and all four sources, validate, status, sweep, purge --expired, purge --run-id and --all (preview and apply), and init lowering consent to none (13 outputs). Each output is JSON with executionAuthorization false and carries neither synthetic canary (a token and an email placed in a stored rollout and as a host-transcript attempt id). Every adapter reader (rollout, Loom, host transcript, System One triplets and messages) runs under the same guard with content consent, and its output holds no canary. No BL.4 path calls tooling_telemetry observe, record_lifecycle or record_view, and the temporary telemetry directory holds no canary byte. Static half (tests.test_lightning_cli BoundaryTests and BL2BoundaryTests): Lightning modules import only the standard library and listed local modules, import no socket, subprocess, http, urllib or asyncio, a fresh interpreter importing them loads no socket, asyncio, ssl, http or urllib.request module and no promotion, execution or MCP module, no MCP tool or plugin manifest mentions lightning, and the project has no runtime dependency. Negative controls: socket.create_connection, socket.socket, subprocess.run and os.system raise when called directly; a socket call injected into the adapter gate fails the path test; a telemetry call is seen by the recorder.",
++ "outcome": "passed: T010: with HOME moved to a temporary directory and socket.socket, create_connection, socketpair, getaddrinfo, fromfd, subprocess.Popen, os.system, os.popen, fork, forkpty, posix_spawn(p), exec* and spawnv(e) replaced by failing stubs, every BL.4 CLI command runs and succeeds: lightning init preview and apply with consent redacted and all four sources, validate, status, sweep, purge --expired, purge --run-id and --all (preview and apply), and init lowering consent to none (13 outputs). Each output is JSON with executionAuthorization false and carries neither synthetic canary (a token and an email placed in a stored rollout and as a host-transcript attempt id). Every adapter reader (rollout, Loom, host transcript, System One triplets and messages) runs under the same guard with content consent, and its output holds no canary. No BL.4 path calls tooling_telemetry observe, record_lifecycle or record_view, and the temporary telemetry directory holds no canary byte. Static half (tests.test_lightning_cli BoundaryTests and BL2BoundaryTests): Lightning modules import only the standard library and listed local modules, import no socket, subprocess, http, urllib or asyncio, a fresh interpreter importing them loads no socket, asyncio, ssl, http or urllib.request module and no promotion, execution or MCP module, no MCP tool or plugin manifest mentions lightning, and the project has no runtime dependency. Negative controls: socket.create_connection, socket.socket, subprocess.run and os.system raise when called directly; a socket call injected into the adapter gate fails the path test; a telemetry call is seen by the recorder. Source-id leak test (follow-up to #1368): with a name-shaped rollout attempt id and host-transcript attempt id and a real System One episode id, no triplet, message or adapter error (str and args) carries a raw id, and each refusal has no __cause__ and no shown context. Rollout attempts are named attempt-<hmac16> with the run salt and episodes episode-<hmac16>; turns, strands, attempts and episodes each use their own HMAC domain, pinned by one known name per kind, so no name of an e-mail value shares the redactor's e-mail tag hex. Refusals use fixed texts: No events for the attempt, Run refused (store code), Host transcript refused: <trace_adapter code from a fixed allowlist, else other>, Loom stream refused: <reason code>, System One episodes refused. Negative controls: keeping the raw rollout attempt id or the raw episode id fails the leak test (shown by a patched pseudonym); interpolating the attempt id or the store error, or chaining the System One, Loom or trace error with from exc, fails it too; changing, sharing or dropping a domain fails the pinned-name test. trace_adapter messages are themselves codes, so dropping the transcript allowlist changes no text the test sees. Carried over from #1369 (superseded): a process launch inside a CLI path is caught; a run's event, rollout and result files hold no canary, prompt or response field or redaction placeholder while traces.jsonl holds the redacted content, and the event schema refuses a model_request with a prompt field; no *mcp*.py module mentions lightning and mcp_runtime.TOOLS has no Lightning tool.",
+  "procedure": "procedure_008",
+  "result": "OK",
+  "scenario": "SC-008",
+  "specification": "SPEC-074 BL.4",
+- "testsRun": 23
++ "testsRun": 28
+ }
+diff --git a/specs/074-lightning-trace-consent/validation-plan.md b/specs/074-lightning-trace-consent/validation-plan.md
+index c569d0fe33236ec06959d50f09c0dd8642a33f8f..c5289294906216cb4144f9d4f34bc760da42d6db 100644
+--- a/specs/074-lightning-trace-consent/validation-plan.md
++++ b/specs/074-lightning-trace-consent/validation-plan.md
+@@ -15,6 +15,6 @@ and committed fixtures; canaries are synthetic.
+ | procedure_003 | SC-003 | `tests/test_lightning_redact.py` | every class replaced by its placeholder; post-scan clean | disable one pattern → test fails |
+ | procedure_004 | SC-004 | `tests/test_spec074_canary_corpus.py` (corpus `tests/fixtures/spec074-canaries/corpus.json`, generator `scripts/spec074_canary_corpus.py`) | 100% canaries caught in all encodings; none in any output | drop base64 handling → failure reported |
+ | procedure_005 | SC-005 | `tests/test_spec074_retention_purge.py` (injected clock) | records past retention removed; purge leaves no content bytes | retention 91 refused; sweep skipped → test fails |
+-| procedure_006 | SC-006 | `tests/test_lightning_adapter.py` | deterministic redacted triplets/messages per source with losses; Loom strand and operation references (schema positions only) as salted, domain-separated `strand-<hmac16>` pseudonyms shared by triplets and messages, host-transcript attempt ids as `turn-<hmac16>` | unredacted text in output (must fail); raw id at any reference position, renamed non-reference field or colliding names (must fail) |
++| procedure_006 | SC-006 | `tests/test_lightning_adapter.py` | deterministic redacted triplets/messages per source with losses; Loom strand and operation references (schema positions only) as salted, domain-separated `strand-<hmac16>` pseudonyms shared by triplets and messages, host-transcript attempt ids as `turn-<hmac16>`, rollout attempt ids as `attempt-<hmac16>`, System One episode ids as `episode-<hmac16>`, each kind in its own HMAC domain | unredacted text in output (must fail); raw id at any reference position, renamed non-reference field or colliding names, or a changed or shared HMAC domain (must fail) |
+ | procedure_007 | SC-007 | `tests/test_spec074_system_one_isolation.py` | shadow directory bytes and mtimes unchanged | adapter write into shadow dir detected |
+-| procedure_008 | SC-008 | `tests/test_spec074_boundaries.py`, `tests/test_lightning_cli.py` (`BoundaryTests`, `BL2BoundaryTests`) | no socket, subprocess, non-stdlib import or MCP tool; every CLI output `executionAuthorization: false`; no BL.4 telemetry event | patched socket call fails test; socket in the adapter gate fails the path |
++| procedure_008 | SC-008 | `tests/test_spec074_boundaries.py`, `tests/test_lightning_cli.py` (`BoundaryTests`, `BL2BoundaryTests`) | no socket, subprocess, non-stdlib import or MCP tool; every CLI output `executionAuthorization: false`; no BL.4 telemetry event; run telemetry files content-free; no adapter output or error names a raw source id | patched socket call fails test; socket or process in the adapter gate fails the path; raw rollout attempt id, raw episode id, an interpolated refusal or a chained cause fails the leak test |
+diff --git a/tests/test_lightning_adapter.py b/tests/test_lightning_adapter.py
+index 482dc242ac0f3b349417574d2a78c9c80c523a82..2bb12ed39617f1277748fd1a3c5f4d72eb18438e 100644
+--- a/tests/test_lightning_adapter.py
++++ b/tests/test_lightning_adapter.py
+@@ -109,7 +109,9 @@ class AdapterTests(unittest.TestCase):
+         self.assertEqual([t['reward'] for t in triplets], [0.25, None, 1.0])
+         first, second, third = triplets
+         self.assertEqual(first['schema'], adapter.TRIPLET_SCHEMA)
+-        self.assertEqual((first['source'], first['rolloutId'], first['attemptId']), ('rollout', 'ro-1', 'at-1'))
++        self.assertEqual((first['source'], first['rolloutId'], first['attemptId']),
++                         ('rollout', 'ro-1', adapter._pseudonym(store.RunStore(self.home, 'run-1')._salt(), 'at-1',
++                                                                 'attempt')))
+         self.assertRegex(first['prompt']['text'], r'^mail \[REDACTED:email:[0-9a-f]{8}\]$')
+         self.assertEqual(first['response'], {'text': 'key [REDACTED:token]', 'toolCalls': [{'name': 'Edit'}]})
+         self.assertEqual(first['redaction'], {'classes': {'email': 1, 'token': 1}, 'scanClean': True})
+@@ -252,6 +254,19 @@ class AdapterTests(unittest.TestCase):
+         self.assertEqual((caught.exception.code, str(caught.exception)),
+                          ('source-invalid', 'Loom strand pseudonyms collide'))
+ 
++    def test_each_name_kind_has_its_own_hmac_domain(self):
++        """Pinned names per kind for one value and salt: a changed or shared domain changes one of them."""
++        self.assertEqual({kind: adapter._pseudonym(SALT, 'owner.example.org', kind)
++                          for kind in ('turn', 'strand', 'attempt', 'episode')},
++                         {'turn': 'turn-73b0fdd9133ea441', 'strand': 'strand-5ac81f24760fc4ff',
++                          'attempt': 'attempt-5d939b3f983ed637', 'episode': 'episode-888cda5fdc908872'})
++        hexes = {adapter._pseudonym(SALT, EMAIL, kind).split('-', 1)[1]
++                 for kind in ('turn', 'strand', 'attempt', 'episode')}
++        self.assertEqual(len(hexes), 4)
++        tag = redact.Redactor(SALT).redact(EMAIL)  # [REDACTED:email:<8 hex>] for the same value and salt
++        self.assertRegex(tag, r'^\[REDACTED:email:[0-9a-f]{8}\]$')
++        self.assertFalse(any(h.startswith(tag[-9:-1]) for h in hexes))  # no name is linkable to the email tag
++
+     def test_unredacted_output_is_detected(self):
+         """Negative control: with redaction switched off the canary reaches the output, and the check fails."""
+         self.consent()
+diff --git a/tests/test_spec074_boundaries.py b/tests/test_spec074_boundaries.py
+index f54fa0ad4ba551cea29a484b930ad37ec939d3df..acf2dcae2ec5a44416faf2f169ba3af624cd772f 100644
+--- a/tests/test_spec074_boundaries.py
++++ b/tests/test_spec074_boundaries.py
+@@ -21,11 +21,16 @@ import unittest
+ from unittest.mock import patch
+ 
+ from agent_braid import lightning_adapter as adapter
++from agent_braid import mcp_runtime
+ from agent_braid import lightning_store as store
+ from agent_braid import tooling_telemetry as telemetry
++from agent_braid.lightning_schema import EVENT_SCHEMA, Event, LightningSchemaError
+ from tests.test_lightning_adapter import (DIGEST, EMAIL, LOOM, SALT, T0, TOKEN, cli, episode_line, request, reward,
+                                           trace_bytes)
+ 
++ROOT = Path(__file__).resolve().parents[1]
++NAME = 'owner.example.org'  # a name-shaped identifier: valid as an attempt id, not caught by redaction
++
+ BLOCKED = {socket: ('socket', 'create_connection', 'socketpair', 'getaddrinfo', 'fromfd'),
+            subprocess: ('Popen',),
+            os: ('system', 'popen', 'fork', 'forkpty', 'posix_spawn', 'posix_spawnp', 'execv', 'execve', 'execvp',
+@@ -161,6 +166,111 @@ class BoundaryTests(unittest.TestCase):
+             pass  # an unknown operation is refused after the call was recorded
+         self.assertEqual([name for name, _, _ in self.telemetry_calls], ['record_view'])
+ 
++    def test_a_process_inside_a_bl4_path_fails_it(self):
++        """Negative control (from #1369): an adapter gate that launched a process would fail every status call."""
++        with patch.object(adapter, 'gate', lambda *args, **kwargs: subprocess.run(['true'])), \
++                self.assertRaisesRegex(AssertionError, 'boundary: subprocess.Popen'):
++            self.command('status')
++
++    def test_run_telemetry_records_carry_no_content(self):
++        """From #1369: event, rollout and result files hold no content; content lives only in the trace file."""
++        self.init('--trace-consent', 'redacted', '--trace-sources', 'rollout')
++        self.read_every_source()
++        run = store.RunStore(self.home, 'run-1')
++        files = [path for path in run.root.iterdir() if path.name in store.KINDS.values()]
++        self.assertTrue(files)
++        for path in files:
++            text = path.read_text()
++            for marker in (*CANARIES, 'mail ', '"prompt"', '"response"', 'REDACTED'):
++                self.assertNotIn(marker, text, path.name)
++        self.assertIn('REDACTED', (run.root / store.CONTENT_FILE).read_text())  # negative control: content exists
++        with self.assertRaises(LightningSchemaError):  # the event schema admits no content field
++            Event.parse({'schema': EVENT_SCHEMA, 'rolloutId': 'ro-1', 'attemptId': 'at-1', 'sequence': 9,
++                         'eventType': 'model_request', 'timestamp': T0,
++                         'data': {**request(1).to_dict()['data'], 'prompt': 'text'}})
++
++    def test_no_mcp_module_or_runtime_tool_reaches_lightning(self):
++        """From #1369: every MCP module, not only tooling_mcp and plugin_mcp, and the runtime tool list."""
++        self.assertEqual([tool for tool in mcp_runtime.TOOLS if 'lightning' in tool], [])
++        modules = sorted((ROOT / 'agent_braid').glob('*mcp*.py'))
++        self.assertGreater(len(modules), 2)
++        self.assertEqual([p.name for p in modules if 'lightning' in p.read_text().lower()], [])
++
++
++class IdentifierLeakTests(unittest.TestCase):
++    """Source ids may hold free text, so no adapter output or error names one (owner review of #1368)."""
++
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.base = Path(self.tmp.name).resolve()
++        self.home = self.base / 'state'
++        flags = ['lightning', 'init', '--home', str(self.home), '--non-interactive', '--trace-consent', 'redacted',
++                 '--trace-sources', 'rollout,host-transcript,loom,system-one']
++        preview = json.loads(cli(*flags)[1])['previewDigest']
++        self.assertEqual(cli(*flags, '--apply', '--preview-digest', preview)[0], 0)
++
++    def outputs(self):
++        run = store.RunStore(self.home, 'run-1')
++        run.create(config_digest=DIGEST, now=T0)
++        for item in (request(1), reward(2, 0.5)):
++            run.append('event', Event.parse({**item.to_dict(), 'attemptId': NAME}))
++        run.append('trace', {'attemptId': NAME, 'sequence': 1, 'prompt': 'plain', 'response': 'x'}, now=T0 + 1)
++        transcript, day = self.base / 'trace.json', self.base / 'episodes.jsonl'
++        transcript.write_bytes(trace_bytes(attempt=NAME))
++        line = episode_line()
++        day.write_bytes(line)
++        episode = json.loads(line)['episodeId']
++        records = [adapter.rollout_triplets(self.home, 'run-1', NAME),
++                   adapter.rollout_messages(self.home, 'run-1', NAME),
++                   adapter.transcript_triplets(self.home, transcript, SALT),
++                   adapter.transcript_messages(self.home, transcript, SALT),
++                   adapter.system_one_triplets(self.home, day, SALT),
++                   adapter.system_one_messages(self.home, day, SALT)]
++        errors = []
++        for call in (lambda: adapter.rollout_triplets(self.home, 'run-1', NAME + '.x'),
++                     lambda: adapter.rollout_triplets(self.home, NAME, NAME),
++                     lambda: adapter.transcript_triplets(self.home, self.write(trace_bytes(attempt=NAME)[:-9]), SALT),
++                     lambda: adapter.loom_triplets(self.home, b'{"seq":1,"id":"' + NAME.encode() + b'"}\n', SALT),
++                     lambda: adapter.system_one_triplets(self.home, self.base / NAME, SALT)):
++            with self.assertRaises(adapter.AdapterError) as caught:
++                call()
++            exc = caught.exception
++            self.assertIsNone(exc.__cause__)  # raised `from None`: the chain carries no source value
++            self.assertTrue(exc.__context__ is None or exc.__suppress_context__)  # no implicit chain either
++            errors.append(' '.join(map(str, (exc, *exc.args))))
++        return records, errors, episode
++
++    def write(self, data):
++        path = self.base / 'broken.json'
++        path.write_bytes(data)
++        return path
++
++    def test_no_output_or_error_names_a_source_id(self):
++        records, errors, episode = self.outputs()
++        self.assertTrue(records[0][0]['prompt'] and records[4][0]['prompt'])  # content was read
++        text = json.dumps(records) + '\n'.join(errors)
++        for raw in (NAME, episode):
++            self.assertNotIn(raw, text)
++        self.assertRegex(records[0][0]['attemptId'], r'^attempt-[0-9a-f]{16}$')
++        self.assertRegex(records[4][0]['attemptId'], r'^episode-[0-9a-f]{16}$')
++        self.assertEqual(records[0], adapter.rollout_triplets(self.home, 'run-1', NAME))  # stable per run salt
++        self.assertEqual(errors, [
++            'No events for the attempt No events for the attempt', 'Run refused Run refused',
++            'Host transcript refused: invalid-json Host transcript refused: invalid-json',
++            'Loom stream refused: execution-authorization Loom stream refused: execution-authorization',
++            'System One episodes refused System One episodes refused'])  # str(exc), then exc.args
++
++    def test_a_raw_id_in_an_output_is_detected(self):
++        """Negative control: an adapter that kept the raw attempt or episode id would fail the leak check."""
++        real = adapter._pseudonym
++        with patch.object(adapter, '_pseudonym', lambda salt, value, kind='turn': value
++                          if kind in ('attempt', 'episode') else real(salt, value, kind)):
++            records, errors, episode = self.outputs()
++        text = json.dumps(records) + '\n'.join(errors)
++        self.assertIn(NAME, text)
++        self.assertIn(episode, text)
++
+ 
+ if __name__ == '__main__':
+     unittest.main()
