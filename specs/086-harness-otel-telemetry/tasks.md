@@ -169,3 +169,20 @@ Every result keeps `executionAuthorization: false`.
   criterion on real records is registered by hash in
   `evidence/h1-real-registration-20261213.json`. AT-2026-004 carries a dated note only;
   its decision stays `watch` and its capability delta is not amended, since nothing is adopted.
+- [x] T016 (REQ-011 / SC-012): Prepare the owner-run capture and metadata-only redaction script for the registered real-record H1 measurement.
+  Added 2026-12-13 by owner decision item 6 ("Corridas del laboratorio nativo tras recualificar
+  SPEC-065"; [owner record](evidence/owner-decisions-20261213.md)): the agent prepares the capture
+  and redaction script; the owner runs native laboratory attempts after the SPEC-065
+  re-qualification on the macOS machine. Dependencies: T015. Target files:
+  `scripts/har_otel_capture.py`, `scripts/har_otel_h1.py`, `tests/test_har_otel_capture.py`.
+  Verification: procedure_004, procedure_005, procedure_012 on synthetic records only. Planned
+  evidence: `evidence/t016-capture.json`; obtained: that record (2026-12-13). The script reads a
+  laboratory root offline, keeps only identities, hashes, times, outcome classes and counts
+  (allowlist), drops every other field and counts the drops per field name, keeps each source
+  SHA-256 as `sourceSha256` plus its own `recordSha256`, refuses symlinks, non-regular files,
+  files over 1 MiB and an output directory inside the input root, and prints counts only.
+  `scripts/har_otel_h1.py` gained `--records DIR` as a dated amendment; the registration file and
+  its criterion hash are untouched and the amended script hash is recorded in the evidence.
+  Synthetic only; real measurement pending owner runs: the synthetic end-to-end H1 evaluation
+  (21 bound, 100 % retention, 0 of 8 seeded canaries in the output) is not the real-record
+  result, and T015 stays "not adopted yet".

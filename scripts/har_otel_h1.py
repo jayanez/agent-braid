@@ -293,6 +293,131 @@ def synthetic_c() -> dict:
     return result
 
 
+# --- captured records (T016 amendment, 2026-12-13) -----------------------------------------
+# Reads a directory written by scripts/har_otel_capture.py and evaluates the registered H1
+# criterion (evidence/h1-real-registration-20261213.json) on it. The criterion block is read
+# nowhere here: the constants below restate it and the registration file stays unedited.
+
+REGISTERED_MINIMUM_BOUND = 20
+REGISTERED_RETENTION = 1.0
+
+
+def fixtures_from_records(records: Sequence[Mapping[str, Any]]) -> dict:
+    """Rebuild converter inputs from redacted records; nothing beyond the allowlisted fields."""
+    by_kind: dict[str, list[Mapping[str, Any]]] = {}
+    for record in records:
+        by_kind.setdefault(record["kind"], []).append(record)
+    ends = {r["fields"]["attemptId"]: r for r in by_kind.get("journal-end", [])}
+    observed = {r["fields"]["attemptId"]: r for r in by_kind.get("observation", [])}
+    attempts = []
+    for record in by_kind.get("journal-start", []):
+        f = record["fields"]
+        end = ends.get(f["attemptId"])
+        seen = observed.get(f["attemptId"])
+        attempts.append(otel.JournalAttempt(
+            attempt_id=f["attemptId"],
+            start={"attemptId": f["attemptId"], "manifestSha256": f["manifestSha256"], "at": f["at"]},
+            start_sha256=record["sourceSha256"],
+            end=None if end is None else {"kind": end["fields"]["endKind"], "attemptId": f["attemptId"],
+                                          "at": end["fields"]["at"], "state": end["fields"]["state"]},
+            observation=None if seen is None else {
+                "terminal": seen["fields"]["terminal"],
+                "events": [{"kind": "tool"}] * seen["fields"]["toolEventCount"],
+                "loss": {"missingSeq": [0] * seen["fields"]["loss"]["missingSeqCount"],
+                         "duplicateSeq": [0] * seen["fields"]["loss"]["duplicateSeqCount"],
+                         "transportErrors": [""] * seen["fields"]["loss"]["transportErrorCount"],
+                         "malformedEvents": seen["fields"]["loss"]["malformedEvents"]}}))
+    registrations = {r["sourceSha256"]: r["fields"] for r in by_kind.get("registration", [])}
+    evaluations = []
+    for record in by_kind.get("report", []):
+        registration = registrations.get(record["fields"]["registrationSha256"])
+        if registration is not None:
+            evaluations.append(otel.Evaluation(
+                registration_sha256=record["fields"]["registrationSha256"],
+                profile_sha256=registration["profileSha256"], arms=dict(registration["arms"]),
+                cells=list(record["fields"]["rows"])))
+    trials = [otel.TrialRecord(record={"attempts": r["fields"]["attempts"]}, sha256=r["sourceSha256"])
+              for r in by_kind.get("trial", [])]
+    return {"journal_attempts": attempts, "evaluations": evaluations, "trials": trials}
+
+
+def measure_records(records: Sequence[Mapping[str, Any]], *, minimum: int = REGISTERED_MINIMUM_BOUND) -> dict:
+    """The four H1 rates on captured records, expected values taken straight from the records."""
+    fixtures = fixtures_from_records(records)
+    try:
+        data, report = otel.convert(service_version=SERVICE_VERSION, **fixtures)
+    except otel.OtelError as exc:
+        return {"verdict": "conversion refused (a miss, reported not adjusted)", "reason": exc.reason,
+                "executionAuthorization": False}
+    doc = json.loads(data)
+    spans = [(s, _attrs(s)) for rs in doc["resourceSpans"] for ss in rs["scopeSpans"] for s in ss["spans"]]
+    agents = [(s, a) for s, a in spans if a["gen_ai.operation.name"] == "invoke_agent"]
+    by_source: dict[str, list] = {}
+    for s, a in agents:
+        by_source.setdefault(a["agent_braid.source_sha256"][7:], []).append((s, a))
+    starts = {a.attempt_id: a for a in fixtures["journal_attempts"]}
+    expected = {}
+    for evaluation in fixtures["evaluations"]:
+        for cell in evaluation.cells:
+            if cell["outcome"] != "not-attempted" and cell["attemptId"] in starts:
+                expected[cell["attemptId"]] = (evaluation.profile_sha256, evaluation.arms[cell["arm"]],
+                                               cell["outcome"])
+    identity_ok = outcome_ok = 0
+    for name, (profile, candidate, outcome) in expected.items():
+        matches = by_source.get(starts[name].start_sha256, [])
+        a = matches[0][1] if len(matches) == 1 else {}
+        identity_ok += (a.get("gen_ai.agent.version") == "sha256:" + candidate
+                        and a.get("gen_ai.agent.id") == "sha256:" + profile)
+        outcome_ok += a.get("agent_braid.outcome") == outcome
+    trial_total = trial_ok = infra_total = infra_ok = 0
+    for trial in fixtures["trials"]:
+        got = [(a["agent_braid.outcome"], a.get("error.type"), s.get("status", {}).get("code"))
+               for s, a in by_source.get(trial.sha256, [])]
+        want = []
+        for item in trial.record["attempts"]:
+            outcome = otel.TRIAL_OUTCOMES[item["outcome"]]
+            infra = outcome == "infra-error"
+            want.append((outcome, otel.ERROR_TYPES[item["infraSubclass"]] if infra else None,
+                         otel.STATUS_ERROR if infra else None))
+            infra_total += infra
+        trial_total += len(want)  # every captured attempt has a start time (capture schema)
+        if sorted(got, key=str) == sorted(want, key=str):
+            trial_ok += len(want)
+            infra_ok += sum(1 for w in want if w[0] == "infra-error")
+    dropped = report["droppedAttributes"]
+    bound = report["boundAttempts"]
+    identity = _rate(identity_ok, len(expected))
+    outcome_rate = _rate(outcome_ok, len(expected))
+    holds = (bound >= minimum and len(expected) == bound and dropped == 0
+             and identity["rate"] == REGISTERED_RETENTION and outcome_rate["rate"] == REGISTERED_RETENTION)
+    if bound < minimum:
+        verdict = "inconclusive: fewer than the registered minimum of bound attempts (not a pass)"
+    else:
+        verdict = "H1 holds on the supplied records" if holds else "H1 does not hold on the supplied records (a miss, not adjusted)"
+    return {
+        "criterion": {"source": "evidence/h1-real-registration-20261213.json (not read here; restated)",
+                      "minimumBoundAttempts": minimum, "identityRetention": "100 %",
+                      "outcomeClassRetention": "100 %", "contentFields": 0},
+        "records": {kind: sum(1 for r in records if r["kind"] == kind) for kind in sorted({r["kind"] for r in records})},
+        "boundAttempts": bound, "unboundAttempts": report["unboundAttempts"], "spans": report["spans"],
+        "identityRetention": {"overBoundRecords": identity, "unboundCount": report["unboundAttempts"]},
+        "outcomeClassRetention": {"boundJournalAttempts": outcome_rate,
+                                  "trialAttempts": _rate(trial_ok, trial_total),
+                                  "infraErrorSeparation": _rate(infra_ok, infra_total)},
+        "contentFields": {"droppedAttributesAtConversion": dropped,
+                          "recordsCarryOnlyAllowlistedFields": True},
+        "conformanceGapRate": {"gapCounts": report["gaps"]},
+        "verdict": verdict, "provenance": "unknown to this script: real only if the owner produced the "
+                                          "records from native attempts after the SPEC-065 re-qualification",
+        "executionAuthorization": False}
+
+
+def run_records(directory: Path) -> dict:
+    from scripts import har_otel_capture as capture
+    return {"format": "braid-har-h1-records-report/v0.1", "task": "T016",
+            "measurement": measure_records(capture.read_records(directory)), "executionAuthorization": False}
+
+
 def run(root: Path) -> dict:
     head = _git(root, "rev-parse", "HEAD").decode().strip()
     return {"format": "braid-har-task-evidence/v0.1", "task": "T012", "baseCommit": head,
@@ -304,8 +429,19 @@ def run(root: Path) -> dict:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--records", type=Path, default=None,
+                        help="directory written by scripts/har_otel_capture.py (T016 amendment)")
     args = parser.parse_args(argv)
-    print(json.dumps(run(args.root), indent=2, sort_keys=True, allow_nan=False))
+    if args.records is not None:
+        try:
+            result = run_records(args.records)
+        except Exception as exc:  # sanitized: a reason code, never a value
+            reason = getattr(exc, "reason", "records-unreadable")
+            print(json.dumps({"refused": reason, "executionAuthorization": False}))
+            return 2
+    else:
+        result = run(args.root)
+    print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
     return 0
 
 
