@@ -1,21 +1,57 @@
 {
+  "claudeHalf": {
+    "blindnessDisclosure": "The reviewer saw the tasks.md T011 line that the 27 public tasks passed local checks; no per-task QA result, no corpus/qa file and no other review was read.",
+    "index": {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/index.json",
+      "sha256": "e947730eebabdc925e45d34815314441a495b8cab9a853a5a02be7bb7dc16717"
+    },
+    "needsOwner": [
+      "pr-526",
+      "pr-959",
+      "pr-1026",
+      "pr-1048",
+      "pr-1348",
+      "pr-1380",
+      "pr-1477"
+    ],
+    "recordedAt": "2026-12-13T13:41:53Z",
+    "rejects": [
+      "pr-1069",
+      "pr-1078",
+      "pr-1134",
+      "pr-1376"
+    ],
+    "reviewer": {
+      "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files",
+      "label": "model",
+      "modelId": "claude-opus-5-5",
+      "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+      "name": "claude"
+    },
+    "status": "ran",
+    "tasksReviewed": 27,
+    "verdictCounts": {
+      "accept": 16,
+      "needs-owner": 7,
+      "reject": 4
+    }
+  },
   "date": "2026-12-13",
   "deviationsPending": [
-    "Claude blind review of each public task by a subagent",
     "Codex blind review pinned to the corpus commit (codex exec -s read-only)",
     "two cross-critiques per task citing the other report hash",
     "owner adjudication of every disagreement (label human)"
   ],
-  "done": "nothing: no blind Claude review was produced and corpus/reviews/ holds no record",
+  "done": "Claude blind half ran on 2026-12-13: a Claude Code subagent (claude-opus-5-5) given only each task record, its task folder and the REQ-002/REQ-008 contract text wrote one blind review per built public task (27, pr-1049 excluded as rejected) under corpus/reviews/claude/, and index.json records the SHA-256 of every review file before any Codex review exists",
   "executionAuthorization": false,
-  "limits": "No review, hash or label exists. T012 is not complete.",
+  "limits": "Only the Claude blind half exists. No Codex review, cross-critique or owner adjudication exists, so no task can be qa-passed (SC-008). Verdicts are a model's reading of the task files, label model; they change no qaStatus. T012 is not complete.",
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
   "ownerOrder": "\"Claude aquí y Codex después (Recomendado)\" (evidence/owner-decisions-20261213.md)",
   "part": "Claude half (OD-4)",
   "procedure": "The coordinator (or a later session with a subagent tool) records each review file hash in corpus/reviews/ before any other review is seen; reviews of private-holdout tasks stay in the private store",
-  "reason": "The blind review must be a separate Claude subagent (model opus) given only the task folder and no QA result. The implementer session that ran T008 to T010 has no subagent tool (no Agent or Task tool; the only session-spawning tools are the remote-session ones), and a review by the same session that saw every QA result would not be blind and could not honestly be labeled as one (REQ-008, SC-008).",
+  "reason": "Earlier deviation: the implementer session had no subagent tool. Resolved for the Claude half by a separate blind subagent run on 2026-12-13.",
   "spec": "082-harness-task-qa-infra-controls",
-  "status": "pending; not ticked",
+  "status": "Claude half done; Codex half and owner adjudication pending; not ticked",
   "task": "SPEC-082/T012",
   "taskFolder": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-N/ (statement.md, tests.patch, reference-solution.patch) and pr-N.json",
   "tasksReady": [
