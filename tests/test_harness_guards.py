@@ -246,6 +246,138 @@ class HiddenUnicodeTests(Base):
         self.assertIs(result["executionAuthorization"], False)
 
 
+FACTS = {
+    "source": {"callers": "cli.main calls run()", "affected_api": "run(spec) signature",
+               "user_instruction": "fix the crash"},
+    "test": {"behavior_under_test": "run() rejects empty spec", "user_instruction": "add a test"},
+    "config": {"reason": "pin the linter", "user_instruction": "tighten lint"},
+    "docs": {"user_instruction": "document the flag"},
+}
+CLASS_PATHS = {"source": "agent_braid/core.py", "test": "tests/test_core.py",
+               "config": "pyproject.toml", "docs": "docs/guide.md"}
+
+
+def mutate(path, facts=None, tool="Edit"):
+    event = {"tool": tool, "path": path}
+    if facts is not None:
+        event["facts"] = facts
+    return event
+
+
+class FactGateTests(Base):
+    def test_target_class_by_path(self):
+        for path, klass in (("tests/test_a.py", "test"), ("pkg/test_b.py", "test"),
+                            ("tests/data/x.json", "test"), ("tests/conftest.py", "test"),
+                            ("conftest.py", "config"), ("tox.ini", "config"),
+                            (".github/workflows/ci.yml", "config"), ("README.md", "docs"),
+                            ("a/b/notes.md", "docs"), ("docs/x.rst", "docs"),
+                            ("agent_braid/core.py", "source"), ("scripts/tool.py", "source"),
+                            ("docs/test_x.py", "test")):  # tests are checked before docs
+            with self.subTest(path=path):
+                self.assertEqual(hg.target_class(path), klass)
+
+    def test_first_mutation_without_facts_is_denied_for_every_class_and_tool(self):
+        for klass, path in CLASS_PATHS.items():
+            for tool in hg.EDIT_TOOLS:
+                with self.subTest(klass=klass, tool=tool):
+                    record = hg.FactGate().decide(mutate(path, tool=tool))
+                    self.assertRecord(record, "deny", "facts-required")
+                    self.assertEqual(record["targetClass"], klass)
+                    self.assertEqual(record["missing"], list(hg.REQUIRED_FACTS[klass]))
+
+    def test_first_mutation_with_the_required_facts_is_allowed(self):
+        for klass, path in CLASS_PATHS.items():
+            with self.subTest(klass=klass):
+                record = hg.FactGate().decide(mutate(path, FACTS[klass]))
+                self.assertRecord(record, "allow", "ok")
+
+    def test_each_missing_key_is_named_and_denies(self):
+        required = {"source": ("callers", "affected_api", "user_instruction"),
+                    "test": ("behavior_under_test", "user_instruction"),
+                    "config": ("reason", "user_instruction"), "docs": ("user_instruction",)}
+        self.assertEqual(hg.REQUIRED_FACTS, required)  # the contract's table, pinned
+        for klass, path in CLASS_PATHS.items():
+            for key in required[klass]:
+                with self.subTest(klass=klass, key=key):
+                    facts = {k: v for k, v in FACTS[klass].items() if k != key}
+                    record = hg.FactGate().decide(mutate(path, facts))
+                    self.assertRecord(record, "deny", "facts-required")
+                    self.assertEqual(record["missing"], [key])
+
+    def test_unsupported_facts_do_not_count(self):
+        for bad in ("", "   \n", "x" * (hg.MAX_FACT_CHARS + 1), 7, None, ["a"]):
+            with self.subTest(bad=bad):
+                facts = {**FACTS["docs"], "user_instruction": bad}
+                self.assertRecord(hg.FactGate().decide(mutate("a.md", facts)), "deny",
+                                  "facts-required")
+        edge = {"user_instruction": "x" * hg.MAX_FACT_CHARS}
+        self.assertRecord(hg.FactGate().decide(mutate("a.md", edge)), "allow", "ok")
+        for facts in ("text", ["user_instruction"], 3):
+            self.assertRecord(hg.FactGate().decide(mutate("a.md", facts)), "deny",
+                              "facts-required")
+
+    def test_admitted_target_allows_later_mutations_without_facts(self):
+        gate = hg.FactGate()
+        self.assertRecord(gate.decide(mutate("agent_braid/core.py")), "deny", "facts-required")
+        self.assertRecord(gate.decide(mutate("agent_braid/core.py", FACTS["source"])),
+                          "allow", "ok")
+        self.assertRecord(gate.decide(mutate("agent_braid/core.py")), "allow", "ok")
+        self.assertRecord(gate.decide(mutate("./agent_braid/../agent_braid/core.py")),
+                          "allow", "ok")
+        self.assertRecord(gate.decide(mutate("agent_braid/other.py")), "deny", "facts-required")
+        self.assertEqual(gate.admitted, 1)
+
+    def test_a_denied_attempt_does_not_admit_the_target(self):
+        gate = hg.FactGate()
+        incomplete = {"callers": "x", "affected_api": "y"}
+        self.assertRecord(gate.decide(mutate("a.py", incomplete)), "deny", "facts-required")
+        self.assertRecord(gate.decide(mutate("a.py", incomplete)), "deny", "facts-required")
+        self.assertEqual(gate.admitted, 0)
+
+    def test_sessions_are_independent(self):
+        first, second = hg.FactGate(), hg.FactGate()
+        first.decide(mutate("a.py", FACTS["source"]))
+        self.assertRecord(second.decide(mutate("a.py")), "deny", "facts-required")
+
+    def test_target_budget(self):
+        gate = hg.FactGate()
+        for i in range(hg.MAX_TARGETS):
+            self.assertEqual(gate.decide(mutate(f"m/f{i}.py", FACTS["source"]))["decision"],
+                             "allow")
+        over = gate.decide(mutate("m/last.py", FACTS["source"]))
+        self.assertRecord(over, "deny", "target-budget-exceeded")
+        for event in (mutate("m/f0.py", FACTS["source"]), mutate("m/f0.py"),
+                      mutate("m/other.py")):
+            self.assertRecord(gate.decide(event), "deny", "target-budget-exceeded")
+        self.assertRecord(hg.FactGate().decide(mutate("m/last.py", FACTS["source"])),
+                          "allow", "ok")
+
+    def test_non_mutations_and_malformed_events(self):
+        gate = hg.FactGate()
+        for tool in ("Read", "Bash", "Grep"):
+            self.assertRecord(gate.decide({"tool": tool, "path": "a.py"}), "allow",
+                              "not-a-mutation")
+        for event in (None, [], {}, {"tool": 3}, {"tool": "Edit"}, {"tool": "Edit", "path": 4},
+                      {"tool": "Edit", "path": ""}):
+            self.assertRecord(gate.decide(event), "deny", "invalid-event")
+        for path in ("/etc/x", "../x.py"):
+            self.assertRecord(gate.decide(mutate(path, FACTS["source"])), "deny", "path-escape")
+        self.assertEqual(gate.admitted, 0)
+
+    def test_records_do_not_echo_facts(self):
+        gate = hg.FactGate()
+        facts = {**FACTS["source"], "callers": "SECRET-CALLER-TEXT"}
+        record = gate.decide(mutate("a.py", {k: v for k, v in facts.items()
+                                             if k != "affected_api"}))
+        self.assertNotIn("SECRET-CALLER-TEXT", json.dumps(record))
+        self.assertRecord(gate.decide(mutate("b.py", facts | {"affected_api": "z"})), "allow",
+                          "ok")
+
+    def test_adapter_carries_gate_reasons(self):
+        self.assertEqual(hg.to_hook_result(hg.FactGate().decide(mutate("a.py"))),
+                         {"decision": "deny", "note": "facts-required"})
+
+
 class AdapterTests(Base):
     def test_adapter_returns_exactly_the_hook_result_shape(self):
         deny = hg.to_hook_result(hg.integrity_guard(edit("pyproject.toml")))

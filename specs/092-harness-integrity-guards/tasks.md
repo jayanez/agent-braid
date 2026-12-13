@@ -41,10 +41,12 @@ or uses the network. Every result keeps `executionAuthorization: false`.
   `evidence/t005.json`; obtained: that record (2026-12-13).
   Obtained 2026-12-13: G1, G2 and the C6 adapter in `harness_guards.py`; 23 tests pass, 61 of 61 mutation controls killed.
   Not obtained: native wiring or qualification; Bash write forms outside the contract are undetected.
-- [ ] T006 (REQ-008 / SC-008): G3 fact-forcing pre-mutation gate policy.
+- [x] T006 (REQ-008 / SC-008): G3 fact-forcing pre-mutation gate policy.
   Dependencies: T005. Target files: `agent_braid/harness_guards.py`,
   `tests/test_harness_guards.py`. Verification: procedure_008. Planned evidence:
-  `evidence/t006.json`; obtained: none.
+  `evidence/t006.json`; obtained: that record (2026-12-13).
+  Obtained 2026-12-13: `FactGate` in `harness_guards.py`; 35 tests pass, 25 of 25 mutation controls killed.
+  Not obtained: the registered accuracy trial (T007); fact truth is not verified.
 - [ ] T007 (REQ-008 / SC-008): Register the G3 offline decision-accuracy trial on a
   labelled synthetic event corpus by hash before running it; run it and record the
   result, negative included. Dependencies: T006. Target files:
