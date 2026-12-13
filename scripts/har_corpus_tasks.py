@@ -133,8 +133,11 @@ def behaviours(entry: dict, body: str, solution_patch: bytes, solution_paths: li
     characters, and a duplicate are left out; at most 8 are kept, the title included.
     """
     out = [title(entry["subject"])]
+    head = out[0].rstrip(".;:! ").lower()
     names = {PurePosixPath(p).name for p in solution_paths} | set(solution_paths)
     for text in bullets(body):
+        if head and CONVENTIONAL.sub("", text, count=1).rstrip(".;:! ").lower().startswith(head):
+            continue  # a bullet that repeats the title (or starts with it) adds no behaviour
         kind = CONVENTIONAL.match(text)
         if kind and kind.group(1) in NON_BEHAVIOUR_TYPES:
             continue

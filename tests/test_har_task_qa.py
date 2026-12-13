@@ -462,6 +462,12 @@ class AmendedConstructionTests(unittest.TestCase):
         self.assertEqual(out[:3], ["add and sub are wrong", "first behaviour wraps onto a second line",
                                    "third"])
         self.assertEqual(len(out), tasks.MAX_BEHAVIOURS)
+        # Title-repeat bullets (case and trailing punctuation ignored, type prefix ignored) are skipped.
+        repeat = "* fix(calc): Add and SUB are wrong.\n* ADD and sub are wrong, again\n- a real behaviour\n"
+        self.assertEqual(tasks.behaviours(self.entry, repeat, b"", []), ["add and sub are wrong", "a real behaviour"])
+        # Mutation control: with the title unknown (empty head) the same bullets are kept.
+        other = dict(self.entry, subject="fix(calc): other title (#1)")
+        self.assertEqual(len(tasks.behaviours(other, repeat, b"", [])), 4)
         # Mutation control: a bullet that repeats a long solution line is left out.
         line = "the solution adds this exact long line of code here"
         patch = ("+++ b/x.py\n+" + line + "\n").encode()

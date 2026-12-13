@@ -285,7 +285,8 @@ expressible.
   message body (at most 8 items; no `chore`, `docs` or `test` entries, no file name, no
   item over 200 characters, no line of 40 or more characters of the solution), and appends the lines of `corpus/statement-addenda.json`
   for the task under "Required interface details", through the same leak check. `pr-1074`
-  and `pr-1084` stay rejected as not expressible and `pr-1049` stays rejected; the frozen
+  and `pr-1084` stay rejected as not expressible; `pr-1049` is readmitted (owner, "Readmit
+  (Recommended)", 2026-12-13) and `pr-782` is rejected as flaky; the frozen
   manifest assignment is unchanged. The pinned selection rule is not edited: it admits
   candidates only. T009, T010 and T013 evidence invalidated by the rebuild is regenerated;
   the blind Claude review of the earlier construction is superseded.

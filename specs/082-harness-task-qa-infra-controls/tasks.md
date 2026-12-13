@@ -99,9 +99,13 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `pr-1084` are `rejected` as not expressible under the frozen schema (owner decision,
   `evidence/owner-decisions-20261213.md`). The private-holdout tasks are constructed
   and checked by the owner from the private store. Rerun 2026-12-13 after the OD-8
-  rebuild; the first run's evidence is superseded (it was `pr-1049` that failed then;
-  under the observed oracle `pr-1049` passes, see the open question in
-  `evidence/t009-oracle.json`).
+  rebuild; the first run's evidence is superseded (it was `pr-1049` that failed then).
+  Owner rulings 2026-12-13 (`evidence/owner-decisions-20261213.md`): `pr-1049` is
+  readmitted ("Readmit (Recommended)"; its `qa-incomplete` status is an
+  owner-confirmed readmission under the observed oracle) and `pr-782` stays `rejected`
+  as flaky ("Reject, per the rule (Recommended)"). `pr-1428` is kept ("Keep, review
+  decides (Recommended)"): its oracle has 1 fail-to-pass test, and the T012 blind
+  review decides whether that is adequate.
 - [x] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.

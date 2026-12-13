@@ -104,14 +104,16 @@
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.records.json": "b9554bc14964701bf24850bb3d2b279965cdb3a1c5ebc89663a362a271e9617b",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.json": "2137e98dd35768d5ab48c2d7238c03b702999751898738e4712796958ccc0ec2",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.records.json": "2ec331993de104ad2cc079c725bd587bf928bd4a0ed9f806b30a59758874400f",
-    "tests/test_har_task_qa.py": "a9632413b6b44e3cb1192fc6fbe66198c3290f35d49545bd59e95d7ab95bb9b5"
+    "tests/test_har_task_qa.py": "778d46445c7884840b38c4fa04d75d4aefbcc6f73a12a43e768869b15136f3e6"
   },
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
   "pending": [
     "T012 cross review and owner adjudication",
     "private-holdout tasks: owner, from the private store"
   ],
-  "pr1049Note": "pr-1049 passed oracle 3 of 3 and the no-op failed under the amended construction: its earlier rejection came from 46 inventory fail-to-pass ids that do not fail-then-pass on this host (macOS containment tests the static skip rule cannot see), and the observed oracle (6 fail-to-pass, 103 pass-to-pass) no longer contains them. Its status here is the result of the check; whether the earlier owner statement that it stays rejected still applies is an open question for the advisor.",
+  "pr1049Note": "pr-1049 passed oracle 3 of 3 and the no-op failed under the amended construction: its earlier rejection came from 46 inventory fail-to-pass ids that do not fail-then-pass on this host (macOS containment tests the static skip rule cannot see), and the observed oracle (6 fail-to-pass, 103 pass-to-pass) no longer contains them. The owner confirmed the readmission on 2026-12-13 (\"Readmit (Recommended)\"): its qa-incomplete status is an owner-confirmed readmission, and the task record, manifest and QA record agree.",
+  "pr1428Note": "pr-1428 is kept by owner ruling 2026-12-13 (\"Keep, review decides (Recommended)\"). Its observed oracle has 1 fail-to-pass test (9 in the inventory; 8 need documentation or specification files that tests.patch no longer carries); the T012 blind review decides whether that is adequate.",
+  "pr782Note": "pr-782 stays rejected (flaky oracle) by the owner rule as confirmed on 2026-12-13 (\"Reject, per the rule (Recommended)\"); the manifest, task record and QA record all read rejected.",
   "rejected": [
     {
       "reason": "oracle run 2 of 3 failed one pass-to-pass test (test_harness_lab.ChildFailureTests.test_timeout_is_interrupted_and_group_is_settled), runs 1 and 3 passed: a flaky oracle rejects the task (owner decision 2026-12-13, REQ-006). The same test failed in a parallel run of the first construction and passed 3 of 3 in the serial rerun of that construction.",

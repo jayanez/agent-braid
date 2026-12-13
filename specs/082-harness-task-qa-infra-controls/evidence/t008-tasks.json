@@ -96,9 +96,9 @@
   "openQuestions": [],
   "outcome": "28 of 30 public tasks reconstructed (discovery 14 of 15, holdout 14 of 15); 2 blocked as not expressible under the frozen schema and 0 refused; the 7 private-holdout tasks are constructed by the owner from the private store",
   "outputs": {
-    "scripts/har_corpus_tasks.py": "5dfbf37458c0e4c98dedf6cd16c7dffad85e43560489746c49ff37592b78f8fe",
+    "scripts/har_corpus_tasks.py": "9f5bc6495d5322f7a36068c976bb92c874181740154f697eaf757e8fc27b81d1",
     "scripts/har_task_qa.py": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7",
-    "tests/test_har_task_qa.py": "a9632413b6b44e3cb1192fc6fbe66198c3290f35d49545bd59e95d7ab95bb9b5"
+    "tests/test_har_task_qa.py": "778d46445c7884840b38c4fa04d75d4aefbcc6f73a12a43e768869b15136f3e6"
   },
   "ownerDecisions": "evidence/owner-decisions-20261213.md: schema limit (reject as not expressible), resource budget, conventions, pinned host, construction amendment (OD-8) and pr-1376 domain strings (OD-9)",
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
