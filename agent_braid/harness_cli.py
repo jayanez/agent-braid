@@ -28,6 +28,7 @@ import time
 from .harness_evaluation import COHORTS, REPORT_FORMAT
 from .harness_journal import JournalError, inspect_attempt
 from .harness_manifest import BINDING_NAMES, ManifestError, verify_manifest
+from .harness_pointers import LABELS, PointerError, PointerJournal, corpus_sha256
 from .harness_promotion import AUTOMATIC_PROMOTION, PromotionError, ProfileRegistry
 from .harness_records import MAX_RECORD_BYTES, Record, RecordError, attempt_status_record, compare, decode
 from .harness_surface import SurfaceError, import_candidate
@@ -85,7 +86,8 @@ _COMMAND_HELP = {
     "recover-inspect": "report what recovery an attempt needs without performing it (read-only)",
     "compare": "field-level comparison of two records of the same kind (read-only)",
     "capabilities": "list these commands, their effects and the activation status (read-only)",
-    "registry-status": "report a T013 profile registry's active, pending and audit state (read-only)",
+    "registry-status": "report a T013 profile registry's active, pending and audit state; with "
+                       "--pointers also the SPEC-085 pointer view and divergence (read-only)",
     "evaluation-summary": "summarize a T003 evaluation report per stratum (read-only)",
     "evidence": "inventory a spec directory's evidence files against its tasks (read-only)",
 }
@@ -122,6 +124,11 @@ def add_parser(subparsers):
     commands.add_parser("capabilities", help=_COMMAND_HELP["capabilities"])
     registry_parser = commands.add_parser("registry-status", help=_COMMAND_HELP["registry-status"])
     registry_parser.add_argument("registry", type=Path)
+    registry_parser.add_argument("--pointers", type=Path, default=None, metavar="JOURNAL",
+                                 help="SPEC-085 pointer journal of the same scope to show beside the registry")
+    registry_parser.add_argument("--corpus-manifest", type=Path, default=None, metavar="MANIFEST",
+                                 help="SPEC-082 corpus manifest file; its bytes are hashed to mark "
+                                      "pointer evidence fresh or stale (needs --pointers)")
     summary_parser = commands.add_parser("evaluation-summary",
                                          help=_COMMAND_HELP["evaluation-summary"])
     summary_parser.add_argument("report", type=Path)
@@ -236,12 +243,86 @@ def _capabilities() -> dict:
                          for name in COMMANDS}}
 
 
-def _registry_status(path: Path) -> dict:
+def _adopted_before(journal: PointerJournal, seq: int) -> str | None:
+    """The ``adopted`` hash standing before record ``seq`` (records are replayed in order)."""
+    adopted = None
+    for record in journal.records[:seq]:
+        if record["label"] == "adopted":
+            adopted = record["toSha256"]
+    return adopted
+
+
+def _evidence_freshness(journal: PointerJournal, record, corpus: str | None) -> dict:
+    """Fresh or stale evidence of a label's last record against the current hashes (REQ-008).
+
+    Baseline: the ``adopted`` hash the gate was checked against must still be the current one
+    (an ``adopted`` record's own baseline is the one it replaced, so only its internal
+    consistency is checked). Corpus: the gate's corpus hash must equal the hash of the manifest
+    file named now; without a manifest it is ``unknown``, never ``fresh``. Nothing moves."""
+    if record is None:
+        return {"status": "none"}
+    gate = record["gate"]
+    if gate is None:  # experimental move, or a rollback (OD-4: no fresh verdict needed)
+        return {"status": "not-required"}
+    before = _adopted_before(journal, record["seq"])
+    consistent = before is None or gate["baselineSha256"] == before
+    if record["label"] == "adopted":
+        baseline = "fresh" if consistent else "stale"
+    else:
+        baseline = "fresh" if consistent and journal.labels["adopted"] == before else "stale"
+    current = "unknown" if corpus is None else "fresh" if gate["corpusSha256"] == corpus else "stale"
+    status = ("stale" if "stale" in (baseline, current)
+              else "unknown" if current == "unknown" else "fresh")
+    return {"status": status, "baseline": baseline, "corpus": current, "gate": thaw(gate)}
+
+
+def _pointer_view(journal: PointerJournal, registry: ProfileRegistry, corpus: str | None) -> dict:
+    labels = journal.labels
+    views = {}
+    for label in LABELS:
+        last = next((r for r in reversed(journal.records) if r["label"] == label), None)
+        views[label] = {
+            "sha256": labels[label],
+            "lastRecord": None if last is None else {
+                "seq": last["seq"], "kind": last["kind"], "at": last["at"],
+                "fromSha256": last["fromSha256"], "actor": thaw(last["actor"]),
+                "reason": last["reason"], "evidence": thaw(last["evidence"]),
+                "recordSha256": sha256(canonical(thaw(last))).hexdigest()},
+            "evidence": _evidence_freshness(journal, last, corpus)}
+    active = registry.active
+    profile = None if active is None else registry.decisions[active]["profile"]["candidateSha256"]
+    adopted = labels["adopted"]
+    if adopted == profile:
+        case = "both-empty" if adopted is None else "equal"
+    else:
+        case = "adopted-only" if profile is None else "profile-only" if adopted is None else "different"
+    return {"sha256": journal.sha256, "scope": journal.scope, "tip": journal.tip,
+            "history": len(journal.records), "labels": views,
+            "divergence": {"status": "aligned" if adopted == profile else "divergent", "case": case,
+                           "adopted": adopted, "activeProfileCandidateSha256": profile},
+            "corpusManifest": "unread" if corpus is None else "hashed",
+            "limits": ["a label grants nothing: no launch, grant, admission or activation follows",
+                       "pointer records prove binding, not authenticity; the actor is self-asserted "
+                       "and protection is the owner-merged pull request",
+                       "freshness compares recorded hashes with the current adopted pointer and the "
+                       "corpus manifest named now; it does not re-run any verdict and moves nothing"],
+            "executionAuthorization": False}
+
+
+def _registry_status(path: Path, pointers: Path | None = None, corpus: Path | None = None) -> dict:
+    if pointers is None and corpus is not None:
+        raise CliRefusal("pointers-required")
     registry = ProfileRegistry.from_bytes(_read(path))
+    view = None
+    if pointers is not None:
+        journal = PointerJournal.from_bytes(_read(pointers))
+        if journal.scope != registry.scope:
+            raise CliRefusal("scope-mismatch")
+        view = _pointer_view(journal, registry, None if corpus is None else corpus_sha256(corpus))
     decisions = registry.decisions
     last = registry.journal[-1] if registry.journal else None
     active = registry.active
-    return {"sha256": registry.sha256, "scope": registry.scope,
+    result = {"sha256": registry.sha256, "scope": registry.scope,
             "automaticPromotion": AUTOMATIC_PROMOTION, "ordinaryUseActivation": _ACTIVATION,
             "active": None if active is None else {
                 "decisionSha256": active, "profile": thaw(decisions[active]["profile"])},
@@ -253,6 +334,9 @@ def _registry_status(path: Path) -> dict:
             "journal": {"entries": len(registry.journal),
                         "lastEvent": None if last is None else last["event"],
                         "lastAt": None if last is None else last["at"]}}
+    if view is not None:
+        result["pointers"] = view
+    return result
 
 
 def _pick(value, keys: tuple[str, ...], counts: tuple[str, ...] = ()) -> dict:
@@ -452,7 +536,7 @@ def _dispatch(args) -> dict:
     if command == "capabilities":
         return _capabilities()
     if command == "registry-status":
-        return _registry_status(args.registry)
+        return _registry_status(args.registry, args.pointers, args.corpus_manifest)
     if command == "evaluation-summary":
         return _evaluation_summary(args)
     if command == "evidence":
@@ -468,7 +552,7 @@ def run(args) -> int:
     try:
         result = _dispatch(args)
     except (CliRefusal, RecordError, ManifestError, JournalError, SurfaceError,
-            PromotionError) as exc:
+            PromotionError, PointerError) as exc:
         extra = exc.extra if isinstance(exc, CliRefusal) else {}
         _emit({"status": "refused", "reason": exc.reason, "executionAuthorization": False, **extra})
         return 2
