@@ -67,13 +67,16 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
   Dependencies: T003, an owner go for this task. Target files: `scripts/har_harbor_gates.py`.
   Verification: procedure_006.
   Planned evidence: `evidence/t006-network.json`; obtained: none.
-- [ ] T007 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-004 / SC-004 REQ-006 / SC-006): Record the gate outcome: feasible, or infeasible with the failing gate (OD-6).
+- [x] T007 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-004 / SC-004 REQ-006 / SC-006): Record the gate outcome: feasible, infeasible with the failing gate, or blocked (OD-6, amended 2026-12-13).
   A failed gate stops P2 to P5: it closes this task with its evidence and the
   remaining gates marked not run, and that infeasible record is the final result
   (OD-6); no later phase runs. Dependencies: T003, then T006, T005 and T004 in that
-  order (OQ-1) unless an earlier gate failed.
+  order (OQ-1) unless an earlier gate failed or was blocked.
   Target files: none. Verification: procedure_007.
-  Planned evidence: `evidence/t007-feasibility.json`; obtained: none.
+  Planned evidence: `evidence/t007-feasibility.json`; obtained: that file (2026-12-13):
+  outcome blocked (not infeasible); T004 not run (blocked by provider terms, `evidence/t004-outcome.json`);
+  P2 to P5 not run. Closed under option (c) of `evidence/owner-decisions-20261202c.md`
+  (`evidence/owner-decisions-20261213.md`). T004 stays unticked and reopens with the terms.
 
 ## Phase P2 — adapter
 

@@ -28,17 +28,17 @@ policy; ATIF ingestion; the macOS shadow and its agreement rule; negative contro
 
 Exclusions (each is a MUST NOT):
 
-- The first PR MUST NOT install Harbor, a container runtime or an image, and MUST NOT
+- EX-1: The first PR MUST NOT install Harbor, a container runtime or an image, and MUST NOT
   run any job, trial or native session.
-- Harbor's default metric (a mean with missing rewards counted as 0) MUST NOT be used
+- EX-2: Harbor's default metric (a mean with missing rewards counted as 0) MUST NOT be used
   as a verdict or as an input to promotion.
-- A credential, token or secret MUST NOT enter any image, layer, exported job
+- EX-3: A credential, token or secret MUST NOT enter any image, layer, exported job
   config, trajectory or committed evidence.
-- No paid route: cash spend MUST stay at EUR 0.
-- The substrate MUST NOT grant execution authority, promote a candidate or move a
+- EX-4: No paid route: cash spend MUST stay at EUR 0.
+- EX-5: The substrate MUST NOT grant execution authority, promote a candidate or move a
   SPEC-085 pointer. `executionAuthorization` is false on every record.
-- No change to the ADR 0035 mechanism or to the frozen SPEC-065 files.
-- Native Pi sessions on the host are out of scope (SPEC-081 covers Pi installation).
+- EX-6: No change to the ADR 0035 mechanism or to the frozen SPEC-065 files.
+- EX-7: Native Pi sessions on the host are out of scope (SPEC-081 covers Pi installation).
 
 ## Requirements and acceptance scenarios
 
@@ -176,7 +176,7 @@ task and names its config hash, its scope and the maximum number of runs (owner,
   write is present (the SPEC-082 run register is not such a registry), and a job
   without a recorded owner go refuses to start.
 
-## Owner decisions open
+## Owner decisions
 
 - **OD-1 ADR 0045.** Accept as proposed, amend, or reject. Recommended: accept after
   the T002 review findings are triaged; acceptance authorizes no job. Decided
@@ -199,6 +199,16 @@ task and names its config hash, its scope and the maximum number of runs (owner,
 - **OD-6 Fallback if a gate fails.** (a) record infeasible and stay on the current
   laboratory path; (b) open a separate Inspect AI spec. Recommended: (a) now, (b) only
   by a later owner decision.
+  Amended 2026-12-13 (owner, see `evidence/owner-decisions-20261213.md`): a gate can also end
+  "blocked", a third outcome next to feasible and infeasible. A gate is blocked when the
+  provider terms block it (for T004, the terms of the OD-3 (a) route, recorded in
+  `evidence/t004-outcome.json`). Blocked is not a failure and is not missing or
+  inconclusive evidence. It closes T007 as "blocked": the substrate is not recorded as
+  infeasible, Harbor runs no job, the later phases do not start, and the gates after the
+  blocked one are marked not run. It is reversible: it reopens only when the provider
+  terms or the credential route change, through a new terms check and a new owner
+  decision. ADR 0045 is not edited; the owner reading is in
+  `evidence/owner-decisions-20261202d.md` and `evidence/owner-decisions-20261213.md`.
 
 ## Non-goals
 
@@ -233,8 +243,9 @@ Closed value sets this specification uses, each defined where it is stated:
   `missing`.
 - Per-task shadow outcome (REQ-009, SC-009): agreement, disagreement, `inconclusive`,
   `blocked`.
-- Feasibility gate result (plan, procedure_007): pass, fail, or not run for a gate
-  after a failed one.
+- Feasibility gate result (plan, procedure_007): pass, fail, `blocked` (gate blocked by
+  provider terms, OD-6, amended 2026-12-13), or not run for a gate after a failed or
+  blocked one.
 - `executionAuthorization` (REQ-011): `false` only; no value grants authority.
 
 ## Dependencies
