@@ -7,10 +7,10 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P0 — review
 
-- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-7. There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-9 (OD-8 and OD-9 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
   Dependencies: none. Target files: `evidence/t001-owner-review.md`.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
-  obtained: that record (2026-11-23). OD-1, OD-2, OD-3 and OD-5 to OD-7 took the
+  obtained: that record (2026-11-23). OD-1, OD-2, OD-3, OD-5, OD-6 and OD-7 took the
   recommended option. OD-4 took a new option (d): cross adversarial review by Claude
   and Codex, with owner adjudication.
 - [x] T002 (REQ-001 / SC-001): Run the Codex review of this spec on the merged candidate; record raw output and triage
@@ -80,7 +80,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P3 — task QA
 
-- [x] T009 (REQ-006 / SC-006): Run the oracle check (3 fresh runs) and the no-op check per task, locally with no
+- [ ] T009 (REQ-006 / SC-006): Run the oracle check (3 fresh runs) and the no-op check per task, locally with no
   model; set `rejected` on any other result. Dependencies: T008. Target files:
   `scripts/har_task_qa.py`, `tests/test_har_task_qa.py`. Verification:
   procedure_006. Planned evidence: `evidence/t009-oracle.json`; obtained:
@@ -90,7 +90,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `pr-1084` are `rejected` as not expressible under the frozen schema (owner decision,
   `evidence/owner-decisions-20261213.md`). The private-holdout tasks are constructed
   and checked by the owner from the private store.
-- [x] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
+- [ ] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.
   Verification: procedure_007. Planned evidence: `evidence/t010-probes.json`;
@@ -98,7 +98,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   failed on the 27 tasks that passed T009 and the planted weak verifier was caught on
   all 27; `pr-1049` was not probed. The private-holdout tasks are probed by the owner
   from the private store.
-- [x] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
+- [ ] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
   available, record every task as `qa-incomplete`. Dependencies: T010, OD-6, SPEC-084
   gates. Target files: `evidence/t011-exploit-agent/`.
   Verification: procedure_007. Planned evidence: `evidence/t011-exploit-agent.json`;

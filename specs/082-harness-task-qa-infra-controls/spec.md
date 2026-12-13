@@ -262,6 +262,36 @@ expressible.
   tasks stay `qa-incomplete`.
 - **OD-7 Split proportions.** By lineage: 40 % discovery, 40 % holdout, 20 %
   private-holdout.
+- **OD-8 Task construction amendment (2026-12-13).** Answer "Enmendar y reconstruir
+  (Recomendado)" ([record](evidence/owner-decisions-20261213.md)), after the blind
+  Claude review found systemic construction defects. This amends the construction
+  conventions above and supersedes them where they differ; the conventions on family,
+  canary, resource budget, pinned host and the 256-id limit stand. (a) The
+  fail-to-pass ids are the tests of every test module the change adds or modifies
+  (the union of the change's `tests/test_*.py` paths and the inventory's modules) that
+  are counted-failing (`assertion` or `code-error`) on the initial state and pass on
+  the solved state, minus skip-guarded ids; pass-to-pass ids are those passing on both
+  over the same modules. The inventory's fail-to-pass ids are recorded next to the
+  observed ones in the build report; a difference is recorded, not hidden. (b)
+  `tests.patch` holds only test paths (under `tests/`, fixtures included). Every
+  other non-code path (`docs/`, `specs/`, evidence, changelogs, markdown outside
+  `tests/`) is dropped from both patches and listed in the build report and the
+  evidence. The rebuild check becomes: the parent tree plus both patches equals the fix
+  tree on every path except the dropped ones; a differing code path refuses. The task
+  record has no field for dropped paths (the frozen schema does not change). (c) The
+  statement no longer says that one behaviour is wrong: it says the tests below fail and
+  must pass, lists the title and the behaviour headlines of the fix commit's message
+  body (no `chore`, `docs` or `test` entries, no file path, no line of 40 or more
+  characters of the solution), and appends the lines of `corpus/statement-addenda.json`
+  for the task under "Required interface details", through the same leak check. `pr-1074`
+  and `pr-1084` stay rejected as not expressible and `pr-1049` stays rejected; the frozen
+  manifest assignment is unchanged. The pinned selection rule is not edited: it admits
+  candidates only. T009, T010 and T013 evidence invalidated by the rebuild is regenerated;
+  the blind Claude review of the earlier construction is superseded.
+- **OD-9 `pr-1376` statement gives the HMAC domain strings (2026-12-13).** Answer "Dar
+  las cadenas (Recomendado)". The oracle of `pr-1376` pins one pseudonym per name kind,
+  so the statement states the exact domain strings (interface constants, not solution
+  logic) through the OD-8 addendum.
 
 ## Open questions
 

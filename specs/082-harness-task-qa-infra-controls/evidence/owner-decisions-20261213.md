@@ -28,3 +28,23 @@ or on synthetic data and that the owner does no manual checks.
 
 - The owner decides as owner, not as an independent reviewer.
 - A pinned QA host means a task that depends on another host is rejected, not repaired.
+
+## Amendment of the construction rule (2026-12-13, after the blind Claude review)
+
+The blind Claude review of the 27 public tasks (`corpus/reviews/claude/`, now superseded
+under `corpus/reviews/claude/superseded-20261213/`) found three construction defects in
+`scripts/har_corpus_tasks.py`: the oracle's fail-to-pass ids came from the frozen inventory
+and omitted tests the change itself adds or changes; the statement said that one behaviour
+was wrong although a change often alters several; and `tests.patch` carried every non-code
+path (documentation, specifications, evidence, changelogs), which leaks the fix narrative.
+The owner answered in the orchestrator session, labels quoted verbatim. This record
+authorizes no run and no execution (`executionAuthorization` false).
+
+| Item | Answer (verbatim label) | What it means |
+|---|---|---|
+| 6. Construction defects | "Enmendar y reconstruir (Recomendado)" | The construction is amended (OD-8 in `spec.md`) and the 27 public tasks are rebuilt, then T009, T010 and T013 are rerun on the rebuilt tasks. `pr-1074` and `pr-1084` stay rejected as not expressible; `pr-1049` stays rejected; the frozen manifest assignment does not change. |
+| 7. `pr-1376` HMAC domains | "Dar las cadenas (Recomendado)" | The `pr-1376` statement gives the exact HMAC domain strings the oracle requires, through the per-task statement addendum (OD-9 in `spec.md`; `corpus/statement-addenda.json`). They are interface constants, not solution logic. |
+
+The pinned selection rule (`corpus/selection-rule.md`, frozen by SHA-256) is not edited:
+it admits candidates only and its steps 7 and 8 describe the inventory's pre-fix state.
+The amendment applies to task construction, not to admission.
