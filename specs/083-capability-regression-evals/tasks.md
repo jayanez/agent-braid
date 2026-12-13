@@ -89,6 +89,7 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   `specs/083-capability-regression-evals/evidence/registration/`. Verification:
   procedure_003 and procedure_010. Planned evidence:
   `evidence/t009-registration.json` with its SHA-256; obtained: none.
+  Owner decision 2026-12-13 (`evidence/owner-decisions-20261213.md`, "Sellar descriptivo cuando 082 congele el corpus"): T009 will be sealed descriptive-only once SPEC-082 T016 freezes the corpus; it is not sealed before that freeze.
 - [ ] T010 (REQ-006 / SC-006 REQ-008 / SC-008 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012): Compute and record the first regression verdict once all
   registered trials have ended or a stop fired. Trials come from SPEC-084 or the
   existing laboratory under their own admission. Any verdict, `inconclusive`

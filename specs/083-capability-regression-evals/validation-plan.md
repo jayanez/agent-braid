@@ -1,6 +1,7 @@
 # SPEC-083: Validation plan
 
-Status: draft; no procedure has obtained evidence. Each procedure records the exact
+Status: draft; evidence obtained for T001 to T007; T008 not done by owner decision
+(`evidence/t008-not-done-20261201.md`); T009 and T010 have none. Each procedure records the exact
 candidate commit, input and fixture hashes, command, exit, outcome and limits.
 Passing checks do not prove statistical validity or utility and are not approval.
 
