@@ -324,6 +324,12 @@ recorded against its task in [tasks.md](tasks.md), and the release decision reco
 (T012) and the publication record (T015) exist. A failing REQ-008 or a "not shipped"
 decision completes verification as a negative result (REQ-008, REQ-010).
 
+Commands that exist for these checks: `python3 -m scripts.validate_spec_kit` for this
+spec's structure; `.venv-speckit/bin/python -m scripts.validate_change --base develop --profile quick`
+(the `quick` profile of `tasks.md`) for the code tasks; `python3 -m unittest
+tests.test_harness_skill` for procedure_002 to procedure_004. The held-out run (T010)
+has its own run plan in `evidence/t010-run-plan.json`.
+
 ## Dependencies
 
 ADR 0044 (this spec's decision), ADR 0043 (Rejected), ADR 0037 (OpenCode plugin),
