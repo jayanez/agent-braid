@@ -24,6 +24,18 @@
   local build with an automated driver, report Wilson intervals.
 - **This PR.** Spec, plan, tasks, validation plan and assurance record. No code.
 
+## Technical context
+
+- Language and runtime: Python 3.12 or later (`requires-python` in `pyproject.toml`)
+  for the `agent_braid` package, the build script and the tests; one JavaScript file
+  for the OpenCode plugin entry (`opencode/index.js`); the skill itself is Markdown.
+- Test framework: `unittest` (for example `tests/test_harness_skill.py`).
+- Architecture: the skill is a plugin-only static file with no code and no state; the
+  build copies it into each host layout; the harness CLI is reached only through the
+  plugin `launch`.
+- Storage and interfaces: no new store, schema or interface; the host registry row and
+  the profile format bump (`braid-harness-profile/v0.2`) are the only data changes.
+
 ## Constitution check
 
 | Article | Obligation | How the plan meets it |
