@@ -1,7 +1,7 @@
 {
   "format": "braid-harness-task-review-index/v0.1-draft",
-  "spec": "SPEC-082",
-  "task": "T012",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
   "half": "claude",
   "reviewKind": "blind",
   "reviewer": {
@@ -135,7 +135,7 @@
     {
       "taskId": "pr-1348",
       "path": "corpus/reviews/claude/pr-1348.json",
-      "sha256": "0f21761f8ac76849a34003675f42ca74196f075f298b9fdbbb4c7132bd419d93",
+      "sha256": "757745ac33114ea7ee77881294dab9450a197bdf932386c0eb7c42e8f61f3a1c",
       "verdict": "accept"
     },
     {

@@ -1,7 +1,7 @@
 {
   "format": "braid-harness-task-review/v0.1-draft",
-  "spec": "SPEC-082",
-  "task": "T012",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
   "reviewKind": "blind",
   "taskId": "pr-1348",
   "taskRecord": {
