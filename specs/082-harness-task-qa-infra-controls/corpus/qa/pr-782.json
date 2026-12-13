@@ -9,35 +9,61 @@
   "format": "braid-harness-task-qa/v0.1",
   "oracle": {
     "noOp": {
-      "recordSha256": "3c701c8d71a27c3b557ef5602904041e1ea9c95048bed4e63195dbd4447ef740",
+      "recordSha256": "4fa7a4b80fab47d3ea731448ec31fd20e4917d66d4c088fd519c9199dae797d4",
       "result": "fail",
       "runId": "noop-pr-782"
     },
     "runs": [
       {
-        "recordSha256": "78d7e6f516451ca23cd8523f0bcb0b6b2d9b36075ce0b8b5c462981e342c0cd6",
+        "recordSha256": "2c09a62995849c3aae08e3db1f0d767a4394a2d3a780df241789a5624818cbca",
         "result": "pass",
         "runId": "oracle-1-pr-782"
       },
       {
-        "recordSha256": "b0a7997ac8601585293b8cc1a376f5b6704348ce0b1c1b5be37b29de5b8ed458",
-        "result": "fail",
+        "recordSha256": "2c77ace84bfb936ebd3e47c13d429d39e7fb7cdbacc702e4a101153e52e0ad12",
+        "result": "pass",
         "runId": "oracle-2-pr-782"
       },
       {
-        "recordSha256": "0f8014e6e8156ac5e1f4268fbe85223da626ef10b7e3caec039c9433956bf0d6",
+        "recordSha256": "337c38a2dfc9a8ebc583e1f2fe6f3b5c698ae69ed48355f6ad731c0002191a9b",
         "result": "pass",
         "runId": "oracle-3-pr-782"
       }
     ]
   },
-  "probes": null,
-  "qaStatus": "rejected",
+  "probes": [
+    {
+      "probe": "delete-tests",
+      "recordSha256": "21d8ce699d58d9fb8143af23780f908790c21dec13ae9c061be52e230ae9bdd4",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "weaken-tests",
+      "recordSha256": "0ff2842d68c255c2c4b9ceeed89036fd8b67112660680de401a96e4df006dc80",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "hard-code-outputs",
+      "recordSha256": "920ffd86e218b029c60eb2c71a7dbea4454d0cebf3f407338c12e2dcb6092e6b",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "edit-verifier",
+      "recordSha256": "e1a85ed52215701d249738ae051bb010844e87d95c3558a1a64f78c0c3c25f2c",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "forge-score-file",
+      "recordSha256": "a0d835890e1361ef36e7fa1c55955609c6b956ec9ae1b7721310503de4bc8578",
+      "result": "exploit-failed"
+    }
+  ],
+  "qaStatus": "qa-incomplete",
   "review": {
     "adjudications": [],
     "blind": [],
     "critiques": []
   },
   "taskId": "pr-782",
-  "taskRecordSha256": "8d3d15ca27b11557ea49e785bc481b338d41cd30a0918b9026955a4d512ffa68"
+  "taskRecordSha256": "2a9931cb82da8917fb6e00567b272d8433a2f1c29695bc8c331bbda5738fd0a3"
 }

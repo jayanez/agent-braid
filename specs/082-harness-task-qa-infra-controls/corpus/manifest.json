@@ -775,9 +775,9 @@
     {
       "lineage": "lineage-08",
       "partition": "discovery",
-      "qaStatus": "rejected",
+      "qaStatus": "qa-incomplete",
       "recordPath": "tasks/pr-782.json",
-      "recordSha256": "8d3d15ca27b11557ea49e785bc481b338d41cd30a0918b9026955a4d512ffa68",
+      "recordSha256": "2a9931cb82da8917fb6e00567b272d8433a2f1c29695bc8c331bbda5738fd0a3",
       "stratum": "repair",
       "taskId": "pr-782"
     },
@@ -847,7 +847,7 @@
     {
       "lineage": "lineage-11",
       "partition": "holdout",
-      "qaStatus": "pending",
+      "qaStatus": "rejected",
       "recordPath": "tasks/pr-1074.json",
       "recordSha256": "3438945df17c3766808cbb4ad3805b50e5271cc4f0ab1a687e383c245c326cbd",
       "stratum": "repair",
@@ -874,7 +874,7 @@
     {
       "lineage": "lineage-08",
       "partition": "discovery",
-      "qaStatus": "pending",
+      "qaStatus": "rejected",
       "recordPath": "tasks/pr-1084.json",
       "recordSha256": "bcbd6a9e48a40418d9fdb833e1f63a6fbdb6bb5ff97d32d6533c0ec270de601a",
       "stratum": "repair",

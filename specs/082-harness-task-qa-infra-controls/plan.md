@@ -50,6 +50,18 @@
   tests (see Rollback).
 - Private store: a local directory outside the repository (OD-3, ADR 0018).
 
+## Task construction (owner decision 2026-12-13)
+
+- The initial state is the fixing change's parent plus `tests.patch` (its non-code
+  paths); `reference-solution.patch` holds its code paths and rebuilds the fix tree.
+- The statement is the change title without type, scope and number plus the
+  fail-to-pass ids; the family is the title's scope or `unscoped`; the canary id is
+  issued once.
+- The resource budget is 900 s, 1 CPU, 2048 MiB memory and 1024 MiB disk.
+- QA runs on the pinned host (Linux, Python 3.13), serially; a flaky oracle rejects.
+- A task with more than 256 pass-to-pass ids is rejected as not expressible; the
+  schema is unchanged. Source: `evidence/owner-decisions-20261213.md`.
+
 ## Constitutional check
 
 | Article | Obligation | How the plan meets it |

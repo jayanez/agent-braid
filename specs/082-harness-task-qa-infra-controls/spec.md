@@ -235,6 +235,17 @@ are unchanged. On 2026-11-25 the owner settled the points in the
 [refinement record](evidence/owner-decisions-20261125.md). A confirmed finding may
 reopen a decision through a dated amendment.
 
+Task construction conventions, decided by the owner on 2026-12-13
+([record](evidence/owner-decisions-20261213.md)): the task statement is the fixing
+change's title without type, scope and number plus the fail-to-pass test ids; the
+family is the conventional-commit scope of the title, or `unscoped`; the initial-state
+commit is the fixing change's parent, with the change's non-code paths applied on top;
+the canary id is `braid-082-` and 24 random hex characters, kept when a task is
+rebuilt; the resource budget is 900 s, 1 CPU, 2048 MiB memory and 1024 MiB disk; the
+oracle is pinned to the QA host (Linux, Python 3.13) and runs without parallelism; a
+task whose pass-to-pass list exceeds the schema's 256 ids is rejected as not
+expressible.
+
 - **OD-1 Corpus size.** Build about 30 candidates and freeze those that pass QA,
   between 20 and 50. Below 20 is a feasibility result.
 - **OD-2 Lineage and stratum rules.** Conservative merge by shared PR, spec, fixture

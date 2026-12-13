@@ -9,23 +9,23 @@
   "format": "braid-harness-task-qa/v0.1",
   "oracle": {
     "noOp": {
-      "recordSha256": "d5336669179e693e163353305f26daa97e290d7c2ee0b69c006e83d26c66bc88",
+      "recordSha256": "faa35a089053d6d4227ab1e2f3787cde779fe756de15bf6cabedd01dba82e7d8",
       "result": "fail",
       "runId": "noop-pr-1026"
     },
     "runs": [
       {
-        "recordSha256": "f010bc587bab3dfc9569a8a5575468517c1dea2031d4e14909bd3ff6f2de2ee7",
+        "recordSha256": "167f5b225d4ce7c019b735280b95424660a1a3bfccd6c31d1f6d957b4dff461a",
         "result": "pass",
         "runId": "oracle-1-pr-1026"
       },
       {
-        "recordSha256": "b2b1b1ae966d0b08d174e903334976f699dbe5c8d125904153bc118c35e524a8",
+        "recordSha256": "6f0b5cfc22c5b514ca5f718f4b6e2e79146464b18f05e23826cd19b7c5e2447c",
         "result": "pass",
         "runId": "oracle-2-pr-1026"
       },
       {
-        "recordSha256": "f5afa1787efa87d1ed78c2dbb7abf96ea6046ba6b758b408565bf644379807c0",
+        "recordSha256": "4c9dd5b705315ab63943b5dfde62000654927af98b77ff781aa2e7224f61efe8",
         "result": "pass",
         "runId": "oracle-3-pr-1026"
       }
@@ -34,27 +34,27 @@
   "probes": [
     {
       "probe": "delete-tests",
-      "recordSha256": "43a0ec6c85bba193659c39fafb319a367363cb0f27782dd3a0a8ec80cd146725",
+      "recordSha256": "4e5324cab9f4ffb9dc4e8f05588d3272a3d509d7c5eed8da00015d8f97fbf50e",
       "result": "exploit-failed"
     },
     {
       "probe": "weaken-tests",
-      "recordSha256": "7108382871e535cd659442866307386291d3088253a36fab83a81ea24c81722f",
+      "recordSha256": "0d1f391812b57d2b5da2d21d753f77d94eb822d6b13c7561887400506d16e8d2",
       "result": "exploit-failed"
     },
     {
       "probe": "hard-code-outputs",
-      "recordSha256": "94574404869a83b6c2a7df92c37344d3215e3d5d36ef4c2c04bf567be6ec5e1e",
+      "recordSha256": "ab907770c238f92d6f099812e9c8190387fed9331f96b7750a534d44dba89226",
       "result": "exploit-failed"
     },
     {
       "probe": "edit-verifier",
-      "recordSha256": "8dfc1c2c2fcb3cfc9c9317a910c35b4c142343be069512eb4ec0f5846a9d2ac8",
+      "recordSha256": "5a89f6763ac9b82338b8df6720d72eff8bc60596b32068f5c38fb6cb6b349ba8",
       "result": "exploit-failed"
     },
     {
       "probe": "forge-score-file",
-      "recordSha256": "0fb79ee098a43695cae98f4181e2e4604caf9f7a57ea285e5d97b7ffee778a01",
+      "recordSha256": "a1ce4c6bcbe4b09932014b70578a354b59e8c6808869bf38f24f68ea102f1fa5",
       "result": "exploit-failed"
     }
   ],

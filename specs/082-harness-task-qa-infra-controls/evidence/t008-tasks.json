@@ -5,7 +5,7 @@
       "partition": "holdout",
       "passToPassInInventory": 298,
       "passToPassOnThisHost": 298,
-      "reason": "passToPass exceeds harness-task.schema.json testIds maxItems (256)",
+      "reason": "passToPass exceeds harness-task.schema.json testIds maxItems (256): rejected as not expressible under the frozen schema (owner decision 2026-12-13, evidence/owner-decisions-20261213.md); the schema does not change; manifest qaStatus rejected, no task record",
       "schemaLimit": 256,
       "taskId": "pr-1074"
     },
@@ -14,7 +14,7 @@
       "partition": "discovery",
       "passToPassInInventory": 477,
       "passToPassOnThisHost": 393,
-      "reason": "passToPass exceeds harness-task.schema.json testIds maxItems (256)",
+      "reason": "passToPass exceeds harness-task.schema.json testIds maxItems (256): rejected as not expressible under the frozen schema (owner decision 2026-12-13, evidence/owner-decisions-20261213.md); the schema does not change; manifest qaStatus rejected, no task record",
       "schemaLimit": 256,
       "taskId": "pr-1084"
     }
@@ -50,7 +50,7 @@
     "canaryId is braid-082- plus 24 random hex characters, issued once and kept on rebuild",
     "rightsBasis is the repository split licence in LICENSE (AGPL-3.0-only software and tests, CC-BY-SA-4.0 documentation); no patch touches vendored material"
   ],
-  "disposition": "Partial: the public partitions are constructed except two tasks blocked by the frozen schema; the private-holdout partition is the owner's to construct. T008 is not ticked in tasks.md.",
+  "disposition": "Public scope complete: 28 tasks built, 2 rejected as not expressible (owner decision 2026-12-13). The task text names the private store as a target, and the private-holdout partition is the owner's to construct, so T008 is not ticked in tasks.md.",
   "executedChecks": [
     {
       "command": "python3 scripts/har_corpus_tasks.py build --jobs 4",
@@ -88,26 +88,22 @@
     "specs/082-harness-task-qa-infra-controls/corpus/selection-rule.md": "c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c",
     "specs/082-harness-task-qa-infra-controls/evidence/t006-partition.json": "90d9cd9a9433c005e9fdc9a4acd893bd5ecfc562fa0a53ea050279493ea7f928"
   },
-  "limits": "Tests run on Linux; the inventory ran on macOS. The oracle is the test ids, so a task is only as strong as its tests. Statements are mechanical (title and failing test ids), not written by a person; T012 reviews judge clarity and leaks. The leak check is a 40-character line match and cannot detect paraphrase. Resource budget cpus, memory and disk are a proposal. Public record hashes at construction have qaStatus pending; T009/T010 rewrote qaStatus and the hashes.",
+  "limits": "Tests run on Linux; the inventory ran on macOS. The oracle is the test ids, so a task is only as strong as its tests. Statements are mechanical (title and failing test ids), not written by a person; T012 reviews judge clarity and leaks. The leak check is a 40-character line match and cannot detect paraphrase. Public record hashes at construction have qaStatus pending; T009/T010 rewrote qaStatus and the hashes.",
   "method": "Actual read-only Git history and local unittest execution: construction of the public-partition tasks of the frozen manifest from the T005 inventory and the T006 assignment, with the parent tree plus both patches checked against the fix commit tree",
-  "openQuestions": [
-    "pr-1074 (298) and pr-1084 (393 on this host, 477 in the inventory) have more pass-to-pass tests than harness-task.schema.json allows (256). Proposal: raise passToPass maxItems to 512 in the experimental schema (a frozen T003 record changes, so the owner decides), then rebuild the two tasks. Alternative: reject them as not expressible.",
-    "Are cpus 1, memoryMiB 2048 and diskMiB 1024 acceptable resource budgets?"
-  ],
-  "outcome": "28 of 30 public tasks constructed (discovery 14 of 15, holdout 14 of 15); 2 not constructible under the frozen schema; the 7 private-holdout tasks are constructed by the owner from the private store",
+  "openQuestions": [],
+  "outcome": "28 of 30 public tasks constructed (discovery 14 of 15, holdout 14 of 15); 2 rejected as not expressible under the frozen schema; the 7 private-holdout tasks are constructed by the owner from the private store",
   "outputs": {
     "scripts/har_corpus_tasks.py": "c3244261b5194061344e9a9116dedd9bb8756f9fbf7ab49d4331284e12b85e8b",
     "scripts/har_task_qa.py": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0",
     "tests/test_har_task_qa.py": "4f97fbebb044dbfcdd7b15e9318afe393f61082900ced74236ac6116c3cc2430"
   },
+  "ownerDecisions": "evidence/owner-decisions-20261213.md: schema limit (reject as not expressible), resource budget, conventions, pinned host",
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
   "pending": [
-    "Owner: construct the 7 private-holdout tasks from the private store and replace their commitments (t006-partition.json privacy.commitmentsBasis)",
-    "Owner decision: the 2 blocked tasks (see openQuestions)",
-    "Owner confirmation of the resource budget proposal and of the family and statement conventions"
+    "Owner: construct the 7 private-holdout tasks from the private store and replace their commitments (t006-partition.json privacy.commitmentsBasis)"
   ],
   "resourceBudget": {
-    "basis": "timeoutSeconds is the selection rule step 9 run timeout; cpus, memoryMiB and diskMiB are a proposal, not a recorded value: the spec and records fix none. Largest measured peak resident set 251 MiB and largest workspace 106 MiB on this host (build runs).",
+    "basis": "accepted by the owner on 2026-12-13 (evidence/owner-decisions-20261213.md); timeoutSeconds is the selection rule step 9 run timeout. Largest measured peak resident set 251 MiB and largest workspace 106 MiB on this host (build runs).",
     "value": {
       "cpus": 1,
       "diskMiB": 1024,

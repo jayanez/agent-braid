@@ -9,23 +9,23 @@
   "format": "braid-harness-task-qa/v0.1",
   "oracle": {
     "noOp": {
-      "recordSha256": "f76a9b0f6f265e1a7dd3db614502e2fdb34c6f73b78430579abd59a0572b2d20",
+      "recordSha256": "f7590aeafb7d52efef6b5d0641d914e7b7dfda63253e504bd8492d3791b1a9d3",
       "result": "fail",
       "runId": "noop-pr-1049"
     },
     "runs": [
       {
-        "recordSha256": "b5f435cc223164e3631788712cf4d061045d814d94db3bc73a09798b967a8ce2",
+        "recordSha256": "81ddc7b5be07183362ea34be68ea16e7fef1491ff215739721bac0415593885e",
         "result": "fail",
         "runId": "oracle-1-pr-1049"
       },
       {
-        "recordSha256": "f4f219310e711520af1059a86a7c7c38420b0dd00f70fedf64bc68e091e90eaf",
+        "recordSha256": "1e68c89792e1afd05bc517de80c99cf3d56c1bd0d4504462988a0128b0bf92e7",
         "result": "fail",
         "runId": "oracle-2-pr-1049"
       },
       {
-        "recordSha256": "453ca1775120cde18a3ad50eebec5354d40195d9927edb185d0c9e6467b204bb",
+        "recordSha256": "4b663d480e8e9b8167eff32fe9920f020ebe3be1255e3e7cd62361a9c123d720",
         "result": "fail",
         "runId": "oracle-3-pr-1049"
       }

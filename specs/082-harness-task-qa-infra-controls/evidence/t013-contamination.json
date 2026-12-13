@@ -23,7 +23,7 @@
   "pending": [
     "Owner: stated knowledge cutoff of each model (Claude, Codex, agents under test)",
     "Private-holdout rows in the private store",
-    "pr-1074 and pr-1084 rows after the owner decision"
+    "pr-1074 and pr-1084 have no row: rejected as not expressible (owner decision 2026-12-13)"
   ],
   "spec": "082-harness-task-qa-infra-controls",
   "task": "SPEC-082/T013",

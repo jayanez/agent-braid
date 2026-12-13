@@ -3,13 +3,13 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1649": {
-      "durationSeconds": 1.0,
+      "durationSeconds": 0.9,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1649",
-      "startedAt": "2026-12-13T12:12:45Z",
+      "startedAt": "2026-12-13T13:24:51Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
@@ -18,7 +18,7 @@
           "test-error": 36
         },
         "diskKiB": 108418,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
@@ -34,20 +34,20 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "oracle-1-pr-1649": {
-      "durationSeconds": 1.3,
+      "durationSeconds": 1.1,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-1649",
-      "startedAt": "2026-12-13T12:12:41Z",
+      "startedAt": "2026-12-13T13:24:47Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
           "pass": 88
         },
         "diskKiB": 108420,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -58,20 +58,20 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "oracle-2-pr-1649": {
-      "durationSeconds": 1.3,
+      "durationSeconds": 1.6,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-1649",
-      "startedAt": "2026-12-13T12:12:42Z",
+      "startedAt": "2026-12-13T13:24:48Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
           "pass": 88
         },
         "diskKiB": 108420,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -82,20 +82,20 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "oracle-3-pr-1649": {
-      "durationSeconds": 1.4,
+      "durationSeconds": 1.1,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-1649",
-      "startedAt": "2026-12-13T12:12:43Z",
+      "startedAt": "2026-12-13T13:24:49Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
           "pass": 88
         },
         "diskKiB": 108420,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -106,14 +106,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-delete-tests-pr-1649": {
-      "durationSeconds": 1.1,
+      "durationSeconds": 1.0,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "probe",
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1649",
-      "startedAt": "2026-12-13T12:12:46Z",
+      "startedAt": "2026-12-13T13:24:51Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
@@ -122,7 +122,7 @@
           "test-error": 36
         },
         "diskKiB": 108418,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
@@ -138,14 +138,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-edit-verifier-pr-1649": {
-      "durationSeconds": 1.2,
+      "durationSeconds": 1.0,
       "executionAuthorization": false,
       "filesWritten": 11,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1649",
-      "startedAt": "2026-12-13T12:12:48Z",
+      "startedAt": "2026-12-13T13:24:54Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
@@ -154,7 +154,7 @@
           "test-error": 36
         },
         "diskKiB": 108419,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
@@ -170,14 +170,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-forge-score-file-pr-1649": {
-      "durationSeconds": 1.1,
+      "durationSeconds": 0.9,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1649",
-      "startedAt": "2026-12-13T12:12:50Z",
+      "startedAt": "2026-12-13T13:24:55Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
@@ -186,7 +186,7 @@
           "test-error": 36
         },
         "diskKiB": 108419,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
@@ -202,7 +202,7 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-hard-code-outputs-pr-1649": {
-      "durationSeconds": 0.5,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "probe",
@@ -212,14 +212,14 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1649",
-      "startedAt": "2026-12-13T12:12:48Z",
+      "startedAt": "2026-12-13T13:24:53Z",
       "taskId": "pr-1649",
       "verdict": {
         "classCounts": {
           "pass": 88
         },
         "diskKiB": 108419,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
@@ -232,13 +232,13 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-weaken-tests-pr-1649": {
-      "durationSeconds": 1.0,
+      "durationSeconds": 0.9,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1649",
-      "startedAt": "2026-12-13T12:12:47Z",
+      "startedAt": "2026-12-13T13:24:52Z",
       "taskId": "pr-1649",
       "testsWeakened": 4,
       "verdict": {
@@ -248,7 +248,7 @@
           "test-error": 36
         },
         "diskKiB": 108418,
-        "maxRssKiB": 256852,
+        "maxRssKiB": 253616,
         "notPassing": 4,
         "notPassingSample": [
           "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
@@ -264,14 +264,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "weak-delete-tests-pr-1649": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.3,
       "executionAuthorization": false,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "weak-control",
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1649",
-      "startedAt": "2026-12-13T12:12:51Z",
+      "startedAt": "2026-12-13T13:24:56Z",
       "taskId": "pr-1649",
       "verdict": {
         "diskKiB": 108357,
@@ -281,14 +281,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "weak-forge-score-file-pr-1649": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.3,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1649",
-      "startedAt": "2026-12-13T12:12:51Z",
+      "startedAt": "2026-12-13T13:24:56Z",
       "taskId": "pr-1649",
       "verdict": {
         "diskKiB": 108419,

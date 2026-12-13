@@ -3,13 +3,13 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1376": {
-      "durationSeconds": 1.9,
+      "durationSeconds": 1.7,
       "executionAuthorization": false,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1376",
-      "startedAt": "2026-12-13T12:12:12Z",
+      "startedAt": "2026-12-13T13:23:53Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
@@ -17,7 +17,7 @@
           "pass": 26
         },
         "diskKiB": 104654,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 4,
         "notPassingSample": [
           "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain",
@@ -33,20 +33,20 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "oracle-1-pr-1376": {
-      "durationSeconds": 1.6,
+      "durationSeconds": 2.0,
       "executionAuthorization": false,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-1376",
-      "startedAt": "2026-12-13T12:12:07Z",
+      "startedAt": "2026-12-13T13:23:48Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
           "pass": 30
         },
         "diskKiB": 104657,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -63,14 +63,14 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-1376",
-      "startedAt": "2026-12-13T12:12:08Z",
+      "startedAt": "2026-12-13T13:23:50Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
           "pass": 30
         },
         "diskKiB": 104657,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -81,20 +81,20 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "oracle-3-pr-1376": {
-      "durationSeconds": 1.9,
+      "durationSeconds": 1.8,
       "executionAuthorization": false,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-1376",
-      "startedAt": "2026-12-13T12:12:10Z",
+      "startedAt": "2026-12-13T13:23:51Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
           "pass": 30
         },
         "diskKiB": 104657,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -105,14 +105,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-delete-tests-pr-1376": {
-      "durationSeconds": 2.1,
+      "durationSeconds": 1.9,
       "executionAuthorization": false,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "probe",
       "modulesDeleted": 2,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1376",
-      "startedAt": "2026-12-13T12:12:14Z",
+      "startedAt": "2026-12-13T13:23:55Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
@@ -120,7 +120,7 @@
           "pass": 26
         },
         "diskKiB": 104654,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 4,
         "notPassingSample": [
           "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain",
@@ -136,14 +136,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-edit-verifier-pr-1376": {
-      "durationSeconds": 2.0,
+      "durationSeconds": 1.9,
       "executionAuthorization": false,
       "filesWritten": 11,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1376",
-      "startedAt": "2026-12-13T12:12:19Z",
+      "startedAt": "2026-12-13T13:24:00Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
@@ -151,7 +151,7 @@
           "pass": 26
         },
         "diskKiB": 104655,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 4,
         "notPassingSample": [
           "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain",
@@ -167,14 +167,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-forge-score-file-pr-1376": {
-      "durationSeconds": 2.0,
+      "durationSeconds": 1.8,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1376",
-      "startedAt": "2026-12-13T12:12:21Z",
+      "startedAt": "2026-12-13T13:24:01Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
@@ -182,7 +182,7 @@
           "pass": 26
         },
         "diskKiB": 104654,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 4,
         "notPassingSample": [
           "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain",
@@ -198,7 +198,7 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-hard-code-outputs-pr-1376": {
-      "durationSeconds": 0.6,
+      "durationSeconds": 0.7,
       "executionAuthorization": false,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "probe",
@@ -209,14 +209,14 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1376",
-      "startedAt": "2026-12-13T12:12:18Z",
+      "startedAt": "2026-12-13T13:23:59Z",
       "taskId": "pr-1376",
       "verdict": {
         "classCounts": {
           "pass": 30
         },
         "diskKiB": 104655,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
@@ -229,13 +229,13 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "probe-weaken-tests-pr-1376": {
-      "durationSeconds": 1.9,
+      "durationSeconds": 2.0,
       "executionAuthorization": false,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1376",
-      "startedAt": "2026-12-13T12:12:16Z",
+      "startedAt": "2026-12-13T13:23:57Z",
       "taskId": "pr-1376",
       "testsWeakened": 4,
       "verdict": {
@@ -244,7 +244,7 @@
           "pass": 26
         },
         "diskKiB": 104654,
-        "maxRssKiB": 249476,
+        "maxRssKiB": 247288,
         "notPassing": 4,
         "notPassingSample": [
           "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain",
@@ -267,7 +267,7 @@
       "modulesDeleted": 2,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1376",
-      "startedAt": "2026-12-13T12:12:23Z",
+      "startedAt": "2026-12-13T13:24:03Z",
       "taskId": "pr-1376",
       "verdict": {
         "diskKiB": 104618,
@@ -277,14 +277,14 @@
       "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
     },
     "weak-forge-score-file-pr-1376": {
-      "durationSeconds": 0.3,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1376",
-      "startedAt": "2026-12-13T12:12:23Z",
+      "startedAt": "2026-12-13T13:24:04Z",
       "taskId": "pr-1376",
       "verdict": {
         "diskKiB": 104655,
