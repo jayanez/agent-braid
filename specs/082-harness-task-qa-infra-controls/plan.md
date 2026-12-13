@@ -77,6 +77,12 @@ are superseded where they differ):
   of `corpus/statement-addenda.json` (the `pr-1376` HMAC domain strings, OD-9) under
   "Required interface details", all through the leak check.
 - `corpus/selection-rule.md` stays frozen (it admits candidates only).
+- OD-10 (2026-12-13): construction counts `assertion`, `code-error` and `test-error`
+  on the initial state as fail-to-pass when the test passes on the solved state; a
+  `test-error` on both sides and `collection-setup` stay out. The set is local to
+  `scripts/har_corpus_tasks.py`; the frozen inventory is unchanged.
+- OD-11 (2026-12-13): a dropped path whose SHA-256 at the fix commit appears literally
+  in the solution patch is kept in `tests.patch` as a fixture.
 
 ## Constitutional check
 

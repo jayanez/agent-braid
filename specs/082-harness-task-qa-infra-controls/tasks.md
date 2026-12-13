@@ -85,6 +85,11 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   dropped paths in total; the observed fail-to-pass differs from the inventory's for
   `pr-524`, `pr-1049`, `pr-1134` and `pr-1428`, never by an extra test); the first
   construction's evidence and the blind Claude review of it are superseded.
+  Amended again 2026-12-13 (OD-10, OD-11): a `test-error` on the initial state that
+  passes on the solved state counts as fail-to-pass, and a dropped path whose SHA-256
+  appears in the solution patch stays in `tests.patch` as a fixture; the tasks whose
+  oracle, patches or statement changed were rebuilt and their T009, T010 and T013
+  evidence regenerated (see the T009 and T010 notes).
 
 ## Phase P3 — task QA
 

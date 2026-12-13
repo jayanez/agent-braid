@@ -59,3 +59,14 @@ The owner answered three questions raised by the rebuilt-corpus QA (`evidence/t0
 | 8. `pr-1049` | Item 4 above said it stays rejected. Under the observed oracle (OD-8) it passes oracle 3 of 3 with a failing no-op: 6 fail-to-pass and 103 pass-to-pass; the 46 inventory ids that failed on this host were macOS-only and no longer count. | "Readmit (Recommended)" | Its `qa-incomplete` status is an owner-confirmed readmission; it supersedes "stays rejected" in item 4. |
 | 9. `pr-782` | Oracle run 2 of 3 failed one pass-to-pass test (`test_harness_lab.ChildFailureTests.test_timeout_is_interrupted_and_group_is_settled`) in the serial rerun; the same test failed in the earlier parallel run. | "Reject, per the rule (Recommended)" | Rejected as flaky (item 4, REQ-006); manifest, task record and QA record read `rejected`. |
 | 10. `pr-1428` | The observed oracle has 1 fail-to-pass test (9 in the inventory; 8 need documentation or specification files that `tests.patch` no longer carries). | "Keep, review decides (Recommended)" | The task is kept; the T012 blind review decides whether 1 fail-to-pass test is adequate. |
+
+## Rulings after the blind review of the rebuilt corpus (2026-12-13)
+
+The blind Claude review of the OD-8 corpus accepted 23 tasks, rejected `pr-1069`,
+`pr-1078` and `pr-1134` as oracle-too-thin, and left `pr-1428` to the owner. Labels
+verbatim. This record authorizes no run (`executionAuthorization` false).
+
+| Item | Question and evidence | Answer (verbatim label) | What it means |
+|---|---|---|---|
+| 11. `test-error` rule | Tests that cannot run before the fix (their helper is missing) are classed `test-error`, which the construction did not count, so the oracles of the thin tasks lacked tests that fail before and pass after. | "A: Contar test-error→pass (Recomendado)" | OD-10 in `spec.md`: `test-error` on the initial state and pass on the solved state is fail-to-pass; `test-error` on both sides and `collection-setup` stay out. |
+| 12. `pr-1428` | The observed oracle has 1 fail-to-pass test; the other 8 inventory ids read a file that OD-8 dropped, and the reference solution pins that file's content. | "Keep the file as a fixture (Recommended)" | OD-11 in `spec.md`: a dropped path whose SHA-256 at the fix commit appears in the solution patch stays in `tests.patch`. |

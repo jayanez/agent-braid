@@ -294,6 +294,19 @@ expressible.
   las cadenas (Recomendado)". The oracle of `pr-1376` pins one pseudonym per name kind,
   so the statement states the exact domain strings (interface constants, not solution
   logic) through the OD-8 addendum.
+- **OD-10 `test-error` counts at construction (2026-12-13).** Answer "A: Contar
+  test-error→pass (Recomendado)". Task construction counts a test classed
+  `test-error` on the initial state that passes on the solved state as fail-to-pass,
+  like `assertion` and `code-error` (a test that cannot even run before the fix, for
+  example because a helper it calls is missing). A `test-error` on both sides stays
+  out of both lists; `collection-setup` (import or setUp errors) stays excluded. The
+  set is local to `scripts/har_corpus_tasks.py`; the frozen inventory and its pinned
+  selection rule are history and are not changed, and the build report keeps the
+  fields that compare the observed oracle with the inventory's.
+- **OD-11 Hash-pinned fixtures stay in `tests.patch` (2026-12-13).** Answer "Keep the
+  file as a fixture (Recommended)" (for `pr-1428`). A path that OD-8 would drop is kept
+  in `tests.patch` as a fixture when the reference solution pins its content: the
+  file's SHA-256 at the fix commit appears literally in the solution patch.
 
 ## Open questions
 
