@@ -239,6 +239,7 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
         initial, solved, expected = base / "initial", base / "solved", base / "fix"
         inventory.export(parent, initial, repo)
         qa.apply_patch(tests_patch, initial) if tests_patch else None
+        qa.git_seed(initial)  # OD-12: one deterministic commit after tests.patch; the solution stays uncommitted
         qa.copy_tree(initial, solved)
         qa.apply_patch(solution_patch, solved)
         inventory.export(fix, expected, repo)

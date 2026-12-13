@@ -200,10 +200,34 @@ def patch_paths(patch: bytes) -> list[str]:
     return sorted({chunk.split("\t", 2)[2] for chunk in process.stdout.decode("utf-8").split("\x00") if chunk})
 
 
+SEED_IDENTITY = {"GIT_AUTHOR_NAME": "braid-task", "GIT_AUTHOR_EMAIL": "task@example.invalid",
+                 "GIT_COMMITTER_NAME": "braid-task", "GIT_COMMITTER_EMAIL": "task@example.invalid",
+                 "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+0000", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+0000"}
+SEED_MESSAGE = "task initial state"
+
+
+def git_seed(tree: Path) -> None:
+    """Make ``tree`` a local git repository with one deterministic commit of its current state (OD-12).
+
+    Fixed identity, dates and message, ``-c`` configuration only, no template, hook, remote or network; the
+    solution applied afterwards shows as uncommitted changes. A tree that already has ``.git`` is refused.
+    """
+    if (tree / ".git").exists():
+        raise QaError("tree-already-seeded")
+    base = ["git", "-c", "core.autocrlf=false", "-c", "core.hooksPath=/dev/null", "-c", "user.name=braid-task",
+            "-c", "user.email=task@example.invalid", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"]
+    env = {**_env_git(), **SEED_IDENTITY}
+    for args in (["init", "-q", "--template="], ["add", "-A", "-f"], ["commit", "-q", "--allow-empty", "-m", SEED_MESSAGE]):
+        process = subprocess.run([*base, *args], cwd=tree, capture_output=True, check=False, env=env)
+        if process.returncode:
+            raise QaError("git-seed-failed")
+
+
 def prepare_initial(bundle: Bundle, target: Path) -> None:
-    """The initial state: the initial-state commit with ``tests.patch`` applied."""
+    """The initial state: the initial-state commit with ``tests.patch`` applied, seeded as a git repository."""
     inventory.export(bundle.initial_commit, target, bundle.repo)
     apply_patch(bundle.tests_patch, target)
+    git_seed(target)
 
 
 def copy_tree(source: Path, target: Path) -> None:
@@ -215,7 +239,7 @@ def tree_digest(root: Path, ignore: frozenset[str] | set[str] = frozenset()) -> 
     digest = sha256()
     for path in sorted(p for p in root.rglob("*") if not p.is_dir() or p.is_symlink()):
         rel = path.relative_to(root).as_posix()
-        if rel in ignore:
+        if rel in ignore or rel == ".git" or rel.startswith(".git/"):
             continue
         if path.is_symlink():
             digest.update(f"L {rel} {os.readlink(path)}\n".encode())

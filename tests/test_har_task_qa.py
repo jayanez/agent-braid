@@ -555,6 +555,61 @@ class AmendedConstructionTests(unittest.TestCase):
             self.assertEqual(caught.exception.code, "no-fail-to-pass")
 
 
+GIT_TEST = ("import subprocess\nimport unittest\n\n\nclass GitTests(unittest.TestCase):\n"
+            "    def test_reads_the_tracked_files(self):\n"
+            "        out = subprocess.run(['git', 'ls-files'], capture_output=True, text=True, check=True).stdout\n"
+            "        self.assertIn('pkg/calc.py', out.split())\n")
+
+
+class GitSeedTests(unittest.TestCase):
+    """OD-12: trees are seeded as local git repositories with one deterministic commit."""
+
+    def tree(self, base: Path) -> Path:
+        tree = base / "t"
+        write(tree, "pkg/calc.py", FIXED_CALC)
+        write(tree, "tests/test_git.py", GIT_TEST)
+        return tree
+
+    def test_a_git_reading_test_passes_in_a_seeded_tree_and_fails_unseeded(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            tree = self.tree(Path(scratch))
+            unseeded = qa.run_tests(tree, ["test_git"], sys.executable)
+            self.assertNotEqual(unseeded["results"]["test_git.GitTests.test_reads_the_tracked_files"], "pass")
+            qa.git_seed(tree)
+            seeded = qa.run_tests(tree, ["test_git"], sys.executable)
+            self.assertEqual(seeded["results"]["test_git.GitTests.test_reads_the_tracked_files"], "pass")
+
+    def test_seeding_is_deterministic_local_and_invisible_to_the_digest(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            first, second = self.tree(Path(scratch) / "a"), self.tree(Path(scratch) / "b")
+            before = qa.tree_digest(first)
+            qa.git_seed(first)
+            qa.git_seed(second)
+            self.assertEqual(qa.tree_digest(first), before)  # the digests of seeded and unseeded trees are equal
+            self.assertEqual(git(first, "rev-parse", "HEAD"), git(second, "rev-parse", "HEAD"))
+            self.assertEqual(git(first, "remote"), "")
+            self.assertEqual(git(first, "status", "--porcelain"), "")
+            write(first, "pkg/calc.py", "changed\n")  # the solution shows as an uncommitted change
+            self.assertIn("pkg/calc.py", git(first, "status", "--porcelain"))
+            with self.assertRaises(qa.QaError):
+                qa.git_seed(first)
+            # Mutation control: a digest that did not skip .git would see the seed.
+            self.assertNotEqual(qa.tree_digest(first, ignore={"pkg/calc.py"}), "")
+            raw = sorted(p.name for p in (first / ".git").iterdir())
+            self.assertIn("HEAD", raw)
+
+    def test_a_built_task_is_graded_in_a_seeded_tree(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            repo, entry = make_repo(Path(scratch))
+            corpus_dir = Path(scratch) / "corpus"
+            tasks.build_task(entry, MANIFEST_TASK, sys.executable, repo, corpus_dir)
+            bundle = qa.load_bundle(corpus_dir / "tasks/pr-1.json", repo, corpus_dir)
+            workspace = Path(scratch) / "ws"
+            qa.prepare_initial(bundle, workspace)
+            self.assertEqual(git(workspace, "log", "--format=%s"), qa.SEED_MESSAGE)
+            self.assertEqual(git(workspace, "status", "--porcelain"), "")
+
+
 class CommittedCorpusTests(unittest.TestCase):
     """Consistency of the committed public tasks with the manifest; nothing is run."""
 
