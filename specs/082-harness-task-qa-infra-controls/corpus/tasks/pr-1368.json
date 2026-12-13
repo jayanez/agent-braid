@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1368/statement.md",
-      "sha256": "73463cbe43b1d4aa5f9633628f6ce412f2a65c18a30eaf4e7ae0f6ff98d34c17"
+      "sha256": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1"
     },
     {
       "path": "tasks/pr-1368/tests.patch",
@@ -21,6 +21,7 @@
   "lineage": "lineage-13",
   "oracle": {
     "failToPass": [
+      "test_lightning_adapter.AdapterTests.test_loom_messages_and_triplets",
       "test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms"
     ],
     "passToPass": [
@@ -65,7 +66,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1368/statement.md",
-    "sha256": "73463cbe43b1d4aa5f9633628f6ce412f2a65c18a30eaf4e7ae0f6ff98d34c17"
+    "sha256": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1"
   },
   "stratum": "repair",
   "taskId": "pr-1368"

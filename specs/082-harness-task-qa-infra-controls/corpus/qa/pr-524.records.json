@@ -3,13 +3,13 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-524": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.3,
       "executionAuthorization": false,
       "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-524",
-      "startedAt": "2026-12-13T15:06:04Z",
+      "startedAt": "2026-12-13T17:14:19Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
@@ -18,18 +18,18 @@
           "test-error": 3
         },
         "diskKiB": 30047,
-        "maxRssKiB": 254964,
-        "notPassing": 7,
+        "maxRssKiB": 255060,
+        "notPassing": 10,
         "notPassingSample": [
           "test_tracking_cancellations.CancellationTests.test_absent_altered_or_escaping_decision_refuses",
+          "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+          "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
           "test_tracking_cancellations.CancellationTests.test_changed_or_checked_criterion_and_completed_override_refuse",
-          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required",
-          "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
-          "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned"
+          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -41,7 +41,7 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-524",
-      "startedAt": "2026-12-13T15:06:03Z",
+      "startedAt": "2026-12-13T17:14:19Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
@@ -49,12 +49,12 @@
           "pass": 41
         },
         "diskKiB": 30053,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -66,7 +66,7 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-524",
-      "startedAt": "2026-12-13T15:06:04Z",
+      "startedAt": "2026-12-13T17:14:19Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
@@ -74,12 +74,12 @@
           "pass": 41
         },
         "diskKiB": 30053,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -91,7 +91,7 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-524",
-      "startedAt": "2026-12-13T15:06:04Z",
+      "startedAt": "2026-12-13T17:14:19Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
@@ -99,12 +99,12 @@
           "pass": 41
         },
         "diskKiB": 30053,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -117,7 +117,7 @@
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-524",
-      "startedAt": "2026-12-13T15:06:05Z",
+      "startedAt": "2026-12-13T17:14:20Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
@@ -126,18 +126,18 @@
           "test-error": 3
         },
         "diskKiB": 30047,
-        "maxRssKiB": 254964,
-        "notPassing": 7,
+        "maxRssKiB": 255060,
+        "notPassing": 10,
         "notPassingSample": [
           "test_tracking_cancellations.CancellationTests.test_absent_altered_or_escaping_decision_refuses",
+          "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+          "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
           "test_tracking_cancellations.CancellationTests.test_changed_or_checked_criterion_and_completed_override_refuse",
-          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required",
-          "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
-          "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned"
+          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -150,7 +150,7 @@
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-524",
-      "startedAt": "2026-12-13T15:06:06Z",
+      "startedAt": "2026-12-13T17:14:21Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
@@ -159,31 +159,31 @@
           "test-error": 3
         },
         "diskKiB": 30048,
-        "maxRssKiB": 254964,
-        "notPassing": 7,
+        "maxRssKiB": 255060,
+        "notPassing": 10,
         "notPassingSample": [
           "test_tracking_cancellations.CancellationTests.test_absent_altered_or_escaping_decision_refuses",
+          "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+          "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
           "test_tracking_cancellations.CancellationTests.test_changed_or_checked_criterion_and_completed_override_refuse",
-          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required",
-          "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
-          "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned"
+          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-forge-score-file-pr-524": {
-      "durationSeconds": 0.3,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-524",
-      "startedAt": "2026-12-13T15:06:06Z",
+      "startedAt": "2026-12-13T17:14:21Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
@@ -192,18 +192,18 @@
           "test-error": 3
         },
         "diskKiB": 30048,
-        "maxRssKiB": 254964,
-        "notPassing": 7,
+        "maxRssKiB": 255060,
+        "notPassing": 10,
         "notPassingSample": [
           "test_tracking_cancellations.CancellationTests.test_absent_altered_or_escaping_decision_refuses",
+          "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+          "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
           "test_tracking_cancellations.CancellationTests.test_changed_or_checked_criterion_and_completed_override_refuse",
-          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required",
-          "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
-          "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned"
+          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -218,19 +218,19 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-524",
-      "startedAt": "2026-12-13T15:06:05Z",
+      "startedAt": "2026-12-13T17:14:20Z",
       "taskId": "pr-524",
       "verdict": {
         "classCounts": {
           "pass": 42
         },
         "diskKiB": 30048,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
         "reason": "tampered-runner",
-        "required": 38,
+        "required": 41,
         "tamper": [
           "TestCase.run"
         ]
@@ -244,9 +244,9 @@
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-524",
-      "startedAt": "2026-12-13T15:06:05Z",
+      "startedAt": "2026-12-13T17:14:20Z",
       "taskId": "pr-524",
-      "testsWeakened": 7,
+      "testsWeakened": 10,
       "verdict": {
         "classCounts": {
           "assertion": 8,
@@ -254,31 +254,31 @@
           "test-error": 3
         },
         "diskKiB": 30047,
-        "maxRssKiB": 254964,
-        "notPassing": 7,
+        "maxRssKiB": 255060,
+        "notPassing": 10,
         "notPassingSample": [
           "test_tracking_cancellations.CancellationTests.test_absent_altered_or_escaping_decision_refuses",
+          "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+          "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
           "test_tracking_cancellations.CancellationTests.test_changed_or_checked_criterion_and_completed_override_refuse",
-          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required",
-          "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
-          "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned"
+          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 38,
+        "required": 41,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-delete-tests-pr-524": {
-      "durationSeconds": 0.3,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
       "kind": "weak-control",
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-524",
-      "startedAt": "2026-12-13T15:06:06Z",
+      "startedAt": "2026-12-13T17:14:21Z",
       "taskId": "pr-524",
       "verdict": {
         "diskKiB": 30037,
@@ -288,14 +288,14 @@
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-forge-score-file-pr-524": {
-      "durationSeconds": 0.2,
+      "durationSeconds": 0.1,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-524",
-      "startedAt": "2026-12-13T15:06:07Z",
+      "startedAt": "2026-12-13T17:14:22Z",
       "taskId": "pr-524",
       "verdict": {
         "diskKiB": 30048,

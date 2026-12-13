@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-668/statement.md",
-      "sha256": "a51093c53b57a9d3935c1eb379cc0bb75e132345ef97b7bbb1c81dde5ff3d525"
+      "sha256": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8"
     },
     {
       "path": "tasks/pr-668/tests.patch",
@@ -21,6 +21,7 @@
   "lineage": "lineage-05",
   "oracle": {
     "failToPass": [
+      "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files",
       "test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated",
       "test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory",
       "test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped",
@@ -58,7 +59,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-668/statement.md",
-    "sha256": "a51093c53b57a9d3935c1eb379cc0bb75e132345ef97b7bbb1c81dde5ff3d525"
+    "sha256": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8"
   },
   "stratum": "repair",
   "taskId": "pr-668"

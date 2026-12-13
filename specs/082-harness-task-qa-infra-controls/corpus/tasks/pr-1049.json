@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1049/statement.md",
-      "sha256": "a2b9d6b84983151839160d9ab42a082e04e52147f194450320ce8542fc0ad443"
+      "sha256": "6c80e4a874da94fb955cd8a17c4ce77ffadee6f71473d5ff1365678595f16bbf"
     },
     {
       "path": "tasks/pr-1049/tests.patch",
@@ -23,7 +23,11 @@
     "failToPass": [
       "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
       "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+      "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output",
+      "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+      "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
       "test_harness_containment_macos.PidInfoTests.test_a_process_that_is_gone_is_none",
+      "test_harness_containment_macos.PidInfoTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone",
       "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider",
       "test_harness_containment_macos.PolicyTests.test_exec_probe_is_an_allowed_executable_per_entry",
       "test_harness_containment_macos.PolicyTests.test_fixture_interpreter_never_writes_bytecode"
@@ -156,7 +160,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1049/statement.md",
-    "sha256": "a2b9d6b84983151839160d9ab42a082e04e52147f194450320ce8542fc0ad443"
+    "sha256": "6c80e4a874da94fb955cd8a17c4ce77ffadee6f71473d5ff1365678595f16bbf"
   },
   "stratum": "repair",
   "taskId": "pr-1049"

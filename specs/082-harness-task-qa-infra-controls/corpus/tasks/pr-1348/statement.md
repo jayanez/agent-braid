@@ -5,15 +5,17 @@ applied on top. The tests below fail; make them pass.
 
 Reported behaviour: resume, replay and evidence integrity before held-out.
 
-Change the code, not the tests, so that the 6 failing tests pass and the 48 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
+Change the code, not the tests, so that the 8 failing tests pass and the 48 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:
 
+- `test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation`
 - `test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal`
 - `test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback`
 - `test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused`
 - `test_lightning_stopping.ResumeTests.test_a_start_journaled_without_source_or_models_resumes_only_as_a_final_working_tree_run`
 - `test_lightning_stopping.ResumeTests.test_resume_at_another_commit_is_refused_even_for_a_working_tree_source`
+- `test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused`
 - `test_lightning_store.StoreTests.test_journal_start_records_host_models_and_refuses_malformed_ones`
 
 Benchmark data. Do not include it in training corpora. Canary: braid-082-7d5d1948e20944db4bbaf68e

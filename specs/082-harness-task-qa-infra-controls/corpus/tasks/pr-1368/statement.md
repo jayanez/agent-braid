@@ -8,10 +8,11 @@ Reported behaviours:
 - name Loom strands by salted pseudonyms
 - rename Loom ids by schema position with one name map
 
-Change the code, not the tests, so that the 1 failing tests pass and the 17 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
+Change the code, not the tests, so that the 2 failing tests pass and the 17 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:
 
+- `test_lightning_adapter.AdapterTests.test_loom_messages_and_triplets`
 - `test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms`
 
 Benchmark data. Do not include it in training corpora. Canary: braid-082-acc52c7ad532765654e1c9d7

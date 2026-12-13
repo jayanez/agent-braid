@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1078/statement.md",
-      "sha256": "1a787bd9c79773e956415b52efb12c219ecf126aa2d40693877e2065f8aa4ad5"
+      "sha256": "14b012028951a5e2f7e81581946df18f2642919c77015e5ff4922a8f06b5e5a4"
     },
     {
       "path": "tasks/pr-1078/tests.patch",
@@ -22,7 +22,13 @@
   "oracle": {
     "failToPass": [
       "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports",
-      "test_view_cli.EnvTests.test_needs_no_environment_variable_and_drops_the_shell_profile_line"
+      "test_view_cli.EnvTests.test_a_wrong_token_is_refused_and_the_hook_still_exits_zero",
+      "test_view_cli.EnvTests.test_names_the_token_file_and_prints_no_credential",
+      "test_view_cli.EnvTests.test_needs_no_environment_variable_and_drops_the_shell_profile_line",
+      "test_view_cli.EnvTests.test_prints_observational_command_hooks_for_claude",
+      "test_view_cli.EnvTests.test_quotes_a_token_file_path_with_spaces_and_quotes",
+      "test_view_cli.EnvTests.test_the_command_exits_zero_silently_when_the_viewer_is_down_and_the_token_missing",
+      "test_view_cli.EnvTests.test_the_command_posts_the_payload_and_it_is_ingested"
     ],
     "passToPass": [
       "test_view_cli.BoundaryTests.test_importing_the_module_does_not_load_the_server",
@@ -117,7 +123,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1078/statement.md",
-    "sha256": "1a787bd9c79773e956415b52efb12c219ecf126aa2d40693877e2065f8aa4ad5"
+    "sha256": "14b012028951a5e2f7e81581946df18f2642919c77015e5ff4922a8f06b5e5a4"
   },
   "stratum": "repair",
   "taskId": "pr-1078"

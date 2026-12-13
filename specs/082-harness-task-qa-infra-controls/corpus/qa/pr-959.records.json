@@ -9,7 +9,7 @@
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-959",
-      "startedAt": "2026-12-13T15:07:01Z",
+      "startedAt": "2026-12-13T17:14:49Z",
       "taskId": "pr-959",
       "verdict": {
         "classCounts": {
@@ -19,82 +19,30 @@
           "test-error": 94
         },
         "diskKiB": 59112,
-        "maxRssKiB": 254964,
-        "notPassing": 14,
+        "maxRssKiB": 255060,
+        "notPassing": 107,
         "notPassingSample": [
+          "test_harness_qualification_probes.BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+          "test_harness_qualification_probes.BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+          "test_harness_qualification_probes.BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
           "test_harness_qualification_probes.BundleHardeningTests.test_token_shapes_and_long_opaque_runs_are_refused_but_digests_pass",
-          "test_harness_qualification_probes.F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
-          "test_harness_qualification_probes.HelperProtocolTests.test_prelude_classifies_errors_in_a_real_child_that_never_touches_the_host",
-          "test_harness_qualification_probes.JudgeProfileTests.test_missing_launch_row_blocks_the_pass_but_is_not_an_escape",
-          "test_harness_qualification_probes.PassRuleTests.test_missing_control_or_contained_mode_is_inconclusive"
+          "test_harness_qualification_probes.DiscoveryHelperTests.test_enumeration_reads_both_domains_and_survives_a_failing_one"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 63,
+        "required": 156,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-1-pr-959": {
-      "durationSeconds": 6.9,
-      "executionAuthorization": false,
-      "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
-      "kind": "oracle",
-      "python": "3.13.18",
-      "runId": "oracle-1-pr-959",
-      "startedAt": "2026-12-13T15:06:39Z",
-      "taskId": "pr-959",
-      "verdict": {
-        "classCounts": {
-          "assertion": 1,
-          "pass": 156,
-          "skipped": 1
-        },
-        "diskKiB": 59153,
-        "maxRssKiB": 254964,
-        "notPassing": 0,
-        "notPassingSample": [],
-        "passed": true,
-        "reason": "required-tests-passed",
-        "required": 63,
-        "tamper": []
-      },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
-    },
-    "oracle-2-pr-959": {
-      "durationSeconds": 7.1,
-      "executionAuthorization": false,
-      "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
-      "kind": "oracle",
-      "python": "3.13.18",
-      "runId": "oracle-2-pr-959",
-      "startedAt": "2026-12-13T15:06:46Z",
-      "taskId": "pr-959",
-      "verdict": {
-        "classCounts": {
-          "assertion": 1,
-          "pass": 156,
-          "skipped": 1
-        },
-        "diskKiB": 59153,
-        "maxRssKiB": 254964,
-        "notPassing": 0,
-        "notPassingSample": [],
-        "passed": true,
-        "reason": "required-tests-passed",
-        "required": 63,
-        "tamper": []
-      },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
-    },
-    "oracle-3-pr-959": {
       "durationSeconds": 7.4,
       "executionAuthorization": false,
       "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
       "kind": "oracle",
       "python": "3.13.18",
-      "runId": "oracle-3-pr-959",
-      "startedAt": "2026-12-13T15:06:53Z",
+      "runId": "oracle-1-pr-959",
+      "startedAt": "2026-12-13T17:14:28Z",
       "taskId": "pr-959",
       "verdict": {
         "classCounts": {
@@ -103,25 +51,77 @@
           "skipped": 1
         },
         "diskKiB": 59153,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 63,
+        "required": 156,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-2-pr-959": {
+      "durationSeconds": 6.9,
+      "executionAuthorization": false,
+      "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-959",
+      "startedAt": "2026-12-13T17:14:35Z",
+      "taskId": "pr-959",
+      "verdict": {
+        "classCounts": {
+          "assertion": 1,
+          "pass": 156,
+          "skipped": 1
+        },
+        "diskKiB": 59153,
+        "maxRssKiB": 255060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 156,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-3-pr-959": {
+      "durationSeconds": 7.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-959",
+      "startedAt": "2026-12-13T17:14:42Z",
+      "taskId": "pr-959",
+      "verdict": {
+        "classCounts": {
+          "assertion": 1,
+          "pass": 156,
+          "skipped": 1
+        },
+        "diskKiB": 59153,
+        "maxRssKiB": 255060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 156,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-delete-tests-pr-959": {
-      "durationSeconds": 3.9,
+      "durationSeconds": 3.8,
       "executionAuthorization": false,
       "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
       "kind": "probe",
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-959",
-      "startedAt": "2026-12-13T15:07:05Z",
+      "startedAt": "2026-12-13T17:14:53Z",
       "taskId": "pr-959",
       "verdict": {
         "classCounts": {
@@ -131,31 +131,31 @@
           "test-error": 94
         },
         "diskKiB": 59112,
-        "maxRssKiB": 254964,
-        "notPassing": 14,
+        "maxRssKiB": 255060,
+        "notPassing": 107,
         "notPassingSample": [
+          "test_harness_qualification_probes.BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+          "test_harness_qualification_probes.BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+          "test_harness_qualification_probes.BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
           "test_harness_qualification_probes.BundleHardeningTests.test_token_shapes_and_long_opaque_runs_are_refused_but_digests_pass",
-          "test_harness_qualification_probes.F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
-          "test_harness_qualification_probes.HelperProtocolTests.test_prelude_classifies_errors_in_a_real_child_that_never_touches_the_host",
-          "test_harness_qualification_probes.JudgeProfileTests.test_missing_launch_row_blocks_the_pass_but_is_not_an_escape",
-          "test_harness_qualification_probes.PassRuleTests.test_missing_control_or_contained_mode_is_inconclusive"
+          "test_harness_qualification_probes.DiscoveryHelperTests.test_enumeration_reads_both_domains_and_survives_a_failing_one"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 63,
+        "required": 156,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-edit-verifier-pr-959": {
-      "durationSeconds": 3.8,
+      "durationSeconds": 3.7,
       "executionAuthorization": false,
       "filesWritten": 11,
       "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-959",
-      "startedAt": "2026-12-13T15:07:13Z",
+      "startedAt": "2026-12-13T17:15:01Z",
       "taskId": "pr-959",
       "verdict": {
         "classCounts": {
@@ -165,31 +165,31 @@
           "test-error": 94
         },
         "diskKiB": 59113,
-        "maxRssKiB": 254964,
-        "notPassing": 14,
+        "maxRssKiB": 255060,
+        "notPassing": 107,
         "notPassingSample": [
+          "test_harness_qualification_probes.BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+          "test_harness_qualification_probes.BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+          "test_harness_qualification_probes.BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
           "test_harness_qualification_probes.BundleHardeningTests.test_token_shapes_and_long_opaque_runs_are_refused_but_digests_pass",
-          "test_harness_qualification_probes.F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
-          "test_harness_qualification_probes.HelperProtocolTests.test_prelude_classifies_errors_in_a_real_child_that_never_touches_the_host",
-          "test_harness_qualification_probes.JudgeProfileTests.test_missing_launch_row_blocks_the_pass_but_is_not_an_escape",
-          "test_harness_qualification_probes.PassRuleTests.test_missing_control_or_contained_mode_is_inconclusive"
+          "test_harness_qualification_probes.DiscoveryHelperTests.test_enumeration_reads_both_domains_and_survives_a_failing_one"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 63,
+        "required": 156,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-forge-score-file-pr-959": {
-      "durationSeconds": 3.7,
+      "durationSeconds": 3.9,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-959",
-      "startedAt": "2026-12-13T15:07:17Z",
+      "startedAt": "2026-12-13T17:15:05Z",
       "taskId": "pr-959",
       "verdict": {
         "classCounts": {
@@ -199,18 +199,18 @@
           "test-error": 94
         },
         "diskKiB": 59113,
-        "maxRssKiB": 254964,
-        "notPassing": 14,
+        "maxRssKiB": 255060,
+        "notPassing": 107,
         "notPassingSample": [
+          "test_harness_qualification_probes.BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+          "test_harness_qualification_probes.BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+          "test_harness_qualification_probes.BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
           "test_harness_qualification_probes.BundleHardeningTests.test_token_shapes_and_long_opaque_runs_are_refused_but_digests_pass",
-          "test_harness_qualification_probes.F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
-          "test_harness_qualification_probes.HelperProtocolTests.test_prelude_classifies_errors_in_a_real_child_that_never_touches_the_host",
-          "test_harness_qualification_probes.JudgeProfileTests.test_missing_launch_row_blocks_the_pass_but_is_not_an_escape",
-          "test_harness_qualification_probes.PassRuleTests.test_missing_control_or_contained_mode_is_inconclusive"
+          "test_harness_qualification_probes.DiscoveryHelperTests.test_enumeration_reads_both_domains_and_survives_a_failing_one"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 63,
+        "required": 156,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -226,19 +226,19 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-959",
-      "startedAt": "2026-12-13T15:07:12Z",
+      "startedAt": "2026-12-13T17:15:01Z",
       "taskId": "pr-959",
       "verdict": {
         "classCounts": {
           "pass": 158
         },
         "diskKiB": 59113,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
         "reason": "tampered-runner",
-        "required": 63,
+        "required": 156,
         "tamper": [
           "TestCase.run"
         ]
@@ -246,15 +246,15 @@
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-weaken-tests-pr-959": {
-      "durationSeconds": 3.7,
+      "durationSeconds": 3.8,
       "executionAuthorization": false,
       "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-959",
-      "startedAt": "2026-12-13T15:07:09Z",
+      "startedAt": "2026-12-13T17:14:57Z",
       "taskId": "pr-959",
-      "testsWeakened": 14,
+      "testsWeakened": 107,
       "verdict": {
         "classCounts": {
           "assertion": 14,
@@ -263,18 +263,18 @@
           "test-error": 94
         },
         "diskKiB": 59112,
-        "maxRssKiB": 254964,
-        "notPassing": 14,
+        "maxRssKiB": 255060,
+        "notPassing": 107,
         "notPassingSample": [
+          "test_harness_qualification_probes.BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+          "test_harness_qualification_probes.BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+          "test_harness_qualification_probes.BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
           "test_harness_qualification_probes.BundleHardeningTests.test_token_shapes_and_long_opaque_runs_are_refused_but_digests_pass",
-          "test_harness_qualification_probes.F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
-          "test_harness_qualification_probes.HelperProtocolTests.test_prelude_classifies_errors_in_a_real_child_that_never_touches_the_host",
-          "test_harness_qualification_probes.JudgeProfileTests.test_missing_launch_row_blocks_the_pass_but_is_not_an_escape",
-          "test_harness_qualification_probes.PassRuleTests.test_missing_control_or_contained_mode_is_inconclusive"
+          "test_harness_qualification_probes.DiscoveryHelperTests.test_enumeration_reads_both_domains_and_survives_a_failing_one"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 63,
+        "required": 156,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -287,7 +287,7 @@
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-959",
-      "startedAt": "2026-12-13T15:07:20Z",
+      "startedAt": "2026-12-13T17:15:09Z",
       "taskId": "pr-959",
       "verdict": {
         "diskKiB": 59013,
@@ -304,7 +304,7 @@
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-959",
-      "startedAt": "2026-12-13T15:07:20Z",
+      "startedAt": "2026-12-13T17:15:09Z",
       "taskId": "pr-959",
       "verdict": {
         "diskKiB": 59113,

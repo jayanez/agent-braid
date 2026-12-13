@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1013/statement.md",
-      "sha256": "f15e34b01e5bc98e7183d5cc78e87efa0bd3a322530d979411c8c98f36e86c1b"
+      "sha256": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8"
     },
     {
       "path": "tasks/pr-1013/tests.patch",
@@ -22,6 +22,7 @@
   "oracle": {
     "failToPass": [
       "test_view_serve.CredentialTests.test_open_code_is_exchanged_once_for_a_strict_http_only_cookie",
+      "test_view_serve.CredentialTests.test_requests_without_or_with_wrong_credentials_get_404",
       "test_view_serve.CredentialTests.test_two_viewers_on_loopback_keep_separate_sessions",
       "test_view_tail.BoundTests.test_when_a_store_cap_is_reached_the_newest_report_copies_win",
       "test_view_tail.IngestTests.test_nested_artifacts_get_a_root_relative_posix_evidence_path_with_newest_directory_first"
@@ -181,7 +182,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1013/statement.md",
-    "sha256": "f15e34b01e5bc98e7183d5cc78e87efa0bd3a322530d979411c8c98f36e86c1b"
+    "sha256": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8"
   },
   "stratum": "repair",
   "taskId": "pr-1013"

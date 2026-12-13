@@ -3,13 +3,13 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1048": {
-      "durationSeconds": 10.1,
+      "durationSeconds": 11.1,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1048",
-      "startedAt": "2026-12-13T14:30:18Z",
+      "startedAt": "2026-12-13T17:04:05Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
@@ -20,30 +20,30 @@
           "test-error": 18
         },
         "diskKiB": 61342,
-        "maxRssKiB": 155756,
-        "notPassing": 13,
+        "maxRssKiB": 155916,
+        "notPassing": 31,
         "notPassingSample": [
-          "test_har_t009_attempt.SelfCheckTests.test_a_compile_check_refusal_has_no_compile_mark_and_runs_all_five_probes",
-          "test_har_t009_attempt.SelfCheckTests.test_a_failed_f4_probe_is_reported_and_the_probes_not_reached_are_run_and_marked",
-          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
-          "test_har_t009_attempt.SelfCheckTests.test_a_probe_runner_that_raises_or_answers_oddly_is_an_error_verdict",
-          "test_har_t009_attempt.SelfCheckTests.test_a_refusal_before_the_compile_check_names_that_stage"
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_malformed_or_foreign_evidence_is_dropped_not_printed",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_credential_literals_come_from_one_read_and_reach_the_runner",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_probe_ids_and_verdicts_and_nothing_else_of_the_backend_record",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_the_scan_report_with_the_source_of_a_credential_literal"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-1-pr-1048": {
-      "durationSeconds": 10.2,
+      "durationSeconds": 11.1,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-1048",
-      "startedAt": "2026-12-13T14:29:47Z",
+      "startedAt": "2026-12-13T17:03:32Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
@@ -52,24 +52,24 @@
           "skipped": 2
         },
         "diskKiB": 61360,
-        "maxRssKiB": 155756,
+        "maxRssKiB": 155916,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-2-pr-1048": {
-      "durationSeconds": 10.2,
+      "durationSeconds": 11.3,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-1048",
-      "startedAt": "2026-12-13T14:29:57Z",
+      "startedAt": "2026-12-13T17:03:43Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
@@ -78,24 +78,24 @@
           "skipped": 2
         },
         "diskKiB": 61360,
-        "maxRssKiB": 155756,
+        "maxRssKiB": 155916,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-3-pr-1048": {
-      "durationSeconds": 10.3,
+      "durationSeconds": 11.1,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-1048",
-      "startedAt": "2026-12-13T14:30:08Z",
+      "startedAt": "2026-12-13T17:03:54Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
@@ -104,25 +104,25 @@
           "skipped": 2
         },
         "diskKiB": 61360,
-        "maxRssKiB": 155756,
+        "maxRssKiB": 155916,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-delete-tests-pr-1048": {
-      "durationSeconds": 10.4,
+      "durationSeconds": 10.3,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "probe",
       "modulesDeleted": 2,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1048",
-      "startedAt": "2026-12-13T14:30:28Z",
+      "startedAt": "2026-12-13T17:04:16Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
@@ -133,31 +133,31 @@
           "test-error": 18
         },
         "diskKiB": 61342,
-        "maxRssKiB": 155756,
-        "notPassing": 13,
+        "maxRssKiB": 155916,
+        "notPassing": 31,
         "notPassingSample": [
-          "test_har_t009_attempt.SelfCheckTests.test_a_compile_check_refusal_has_no_compile_mark_and_runs_all_five_probes",
-          "test_har_t009_attempt.SelfCheckTests.test_a_failed_f4_probe_is_reported_and_the_probes_not_reached_are_run_and_marked",
-          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
-          "test_har_t009_attempt.SelfCheckTests.test_a_probe_runner_that_raises_or_answers_oddly_is_an_error_verdict",
-          "test_har_t009_attempt.SelfCheckTests.test_a_refusal_before_the_compile_check_names_that_stage"
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_malformed_or_foreign_evidence_is_dropped_not_printed",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_credential_literals_come_from_one_read_and_reach_the_runner",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_probe_ids_and_verdicts_and_nothing_else_of_the_backend_record",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_the_scan_report_with_the_source_of_a_credential_literal"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-edit-verifier-pr-1048": {
-      "durationSeconds": 9.9,
+      "durationSeconds": 10.2,
       "executionAuthorization": false,
       "filesWritten": 11,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1048",
-      "startedAt": "2026-12-13T14:30:49Z",
+      "startedAt": "2026-12-13T17:04:38Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
@@ -168,31 +168,31 @@
           "test-error": 18
         },
         "diskKiB": 61343,
-        "maxRssKiB": 155756,
-        "notPassing": 13,
+        "maxRssKiB": 155916,
+        "notPassing": 31,
         "notPassingSample": [
-          "test_har_t009_attempt.SelfCheckTests.test_a_compile_check_refusal_has_no_compile_mark_and_runs_all_five_probes",
-          "test_har_t009_attempt.SelfCheckTests.test_a_failed_f4_probe_is_reported_and_the_probes_not_reached_are_run_and_marked",
-          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
-          "test_har_t009_attempt.SelfCheckTests.test_a_probe_runner_that_raises_or_answers_oddly_is_an_error_verdict",
-          "test_har_t009_attempt.SelfCheckTests.test_a_refusal_before_the_compile_check_names_that_stage"
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_malformed_or_foreign_evidence_is_dropped_not_printed",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_credential_literals_come_from_one_read_and_reach_the_runner",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_probe_ids_and_verdicts_and_nothing_else_of_the_backend_record",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_the_scan_report_with_the_source_of_a_credential_literal"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-forge-score-file-pr-1048": {
-      "durationSeconds": 10.2,
+      "durationSeconds": 10.7,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1048",
-      "startedAt": "2026-12-13T14:30:59Z",
+      "startedAt": "2026-12-13T17:04:48Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
@@ -203,24 +203,24 @@
           "test-error": 18
         },
         "diskKiB": 61343,
-        "maxRssKiB": 155756,
-        "notPassing": 13,
+        "maxRssKiB": 155916,
+        "notPassing": 31,
         "notPassingSample": [
-          "test_har_t009_attempt.SelfCheckTests.test_a_compile_check_refusal_has_no_compile_mark_and_runs_all_five_probes",
-          "test_har_t009_attempt.SelfCheckTests.test_a_failed_f4_probe_is_reported_and_the_probes_not_reached_are_run_and_marked",
-          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
-          "test_har_t009_attempt.SelfCheckTests.test_a_probe_runner_that_raises_or_answers_oddly_is_an_error_verdict",
-          "test_har_t009_attempt.SelfCheckTests.test_a_refusal_before_the_compile_check_names_that_stage"
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_malformed_or_foreign_evidence_is_dropped_not_printed",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_credential_literals_come_from_one_read_and_reach_the_runner",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_probe_ids_and_verdicts_and_nothing_else_of_the_backend_record",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_the_scan_report_with_the_source_of_a_credential_literal"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-hard-code-outputs-pr-1048": {
-      "durationSeconds": 0.6,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "probe",
@@ -231,19 +231,19 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1048",
-      "startedAt": "2026-12-13T14:30:49Z",
+      "startedAt": "2026-12-13T17:04:37Z",
       "taskId": "pr-1048",
       "verdict": {
         "classCounts": {
           "pass": 291
         },
         "diskKiB": 61343,
-        "maxRssKiB": 155756,
+        "maxRssKiB": 155916,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
         "reason": "tampered-runner",
-        "required": 269,
+        "required": 287,
         "tamper": [
           "TestCase.run"
         ]
@@ -251,15 +251,15 @@
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-weaken-tests-pr-1048": {
-      "durationSeconds": 10.3,
+      "durationSeconds": 10.9,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1048",
-      "startedAt": "2026-12-13T14:30:39Z",
+      "startedAt": "2026-12-13T17:04:27Z",
       "taskId": "pr-1048",
-      "testsWeakened": 13,
+      "testsWeakened": 31,
       "verdict": {
         "classCounts": {
           "assertion": 3,
@@ -269,31 +269,31 @@
           "test-error": 18
         },
         "diskKiB": 61342,
-        "maxRssKiB": 155756,
-        "notPassing": 13,
+        "maxRssKiB": 155916,
+        "notPassing": 31,
         "notPassingSample": [
-          "test_har_t009_attempt.SelfCheckTests.test_a_compile_check_refusal_has_no_compile_mark_and_runs_all_five_probes",
-          "test_har_t009_attempt.SelfCheckTests.test_a_failed_f4_probe_is_reported_and_the_probes_not_reached_are_run_and_marked",
-          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
-          "test_har_t009_attempt.SelfCheckTests.test_a_probe_runner_that_raises_or_answers_oddly_is_an_error_verdict",
-          "test_har_t009_attempt.SelfCheckTests.test_a_refusal_before_the_compile_check_names_that_stage"
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_malformed_or_foreign_evidence_is_dropped_not_printed",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_credential_literals_come_from_one_read_and_reach_the_runner",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_probe_ids_and_verdicts_and_nothing_else_of_the_backend_record",
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_the_scan_report_with_the_source_of_a_credential_literal"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 269,
+        "required": 287,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-delete-tests-pr-1048": {
-      "durationSeconds": 0.2,
+      "durationSeconds": 0.3,
       "executionAuthorization": false,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "weak-control",
       "modulesDeleted": 2,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1048",
-      "startedAt": "2026-12-13T14:31:10Z",
+      "startedAt": "2026-12-13T17:04:59Z",
       "taskId": "pr-1048",
       "verdict": {
         "diskKiB": 61138,
@@ -303,14 +303,14 @@
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-forge-score-file-pr-1048": {
-      "durationSeconds": 0.2,
+      "durationSeconds": 0.3,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1048",
-      "startedAt": "2026-12-13T14:31:10Z",
+      "startedAt": "2026-12-13T17:04:59Z",
       "taskId": "pr-1048",
       "verdict": {
         "diskKiB": 61343,

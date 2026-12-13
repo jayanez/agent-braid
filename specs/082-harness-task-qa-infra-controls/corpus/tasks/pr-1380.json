@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1380/statement.md",
-      "sha256": "d2de8c800296ddbe479832fba03253182b12b8022059b936965cb0d2712f7b9f"
+      "sha256": "5e04233c4b9ffca65bd256d88358d6c4a7393796201c1642f89a706acaee2a22"
     },
     {
       "path": "tasks/pr-1380/tests.patch",
@@ -24,7 +24,11 @@
       "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
       "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
       "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
-      "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels"
+      "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
+      "test_harness_hosts_native.NativeUnitTests.test_a_failing_on_launch_never_launches_and_settles_the_unit",
+      "test_harness_hosts_native.NativeUnitTests.test_a_host_error_after_on_launch_was_called_is_raised",
+      "test_harness_hosts_native.NativeUnitTests.test_on_launch_runs_once_after_admission_and_before_the_session",
+      "test_harness_hosts_native.NativeUnitTests.test_pre_launch_refusals_never_call_on_launch"
     ],
     "passToPass": [
       "test_har_t008_unit.DriverTests.test_a_unit_must_be_able_to_end_inside_the_window",
@@ -99,7 +103,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1380/statement.md",
-    "sha256": "d2de8c800296ddbe479832fba03253182b12b8022059b936965cb0d2712f7b9f"
+    "sha256": "5e04233c4b9ffca65bd256d88358d6c4a7393796201c1642f89a706acaee2a22"
   },
   "stratum": "repair",
   "taskId": "pr-1380"

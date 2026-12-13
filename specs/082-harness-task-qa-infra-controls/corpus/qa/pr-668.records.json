@@ -3,13 +3,13 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-668": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
       "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-668",
-      "startedAt": "2026-12-13T15:06:12Z",
+      "startedAt": "2026-12-13T17:14:24Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
@@ -20,9 +20,10 @@
           "test-error": 1
         },
         "diskKiB": 49876,
-        "maxRssKiB": 254964,
-        "notPassing": 4,
+        "maxRssKiB": 255060,
+        "notPassing": 5,
         "notPassingSample": [
+          "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files",
           "test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated",
           "test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory",
           "test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped",
@@ -30,7 +31,7 @@
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -42,7 +43,7 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-668",
-      "startedAt": "2026-12-13T15:06:11Z",
+      "startedAt": "2026-12-13T17:14:22Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
@@ -50,12 +51,12 @@
           "skipped": 1
         },
         "diskKiB": 49877,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -67,7 +68,7 @@
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-668",
-      "startedAt": "2026-12-13T15:06:11Z",
+      "startedAt": "2026-12-13T17:14:23Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
@@ -75,24 +76,24 @@
           "skipped": 1
         },
         "diskKiB": 49877,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-3-pr-668": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
       "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-668",
-      "startedAt": "2026-12-13T15:06:12Z",
+      "startedAt": "2026-12-13T17:14:23Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
@@ -100,12 +101,12 @@
           "skipped": 1
         },
         "diskKiB": 49877,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -118,7 +119,7 @@
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-668",
-      "startedAt": "2026-12-13T15:06:12Z",
+      "startedAt": "2026-12-13T17:14:24Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
@@ -129,9 +130,10 @@
           "test-error": 1
         },
         "diskKiB": 49876,
-        "maxRssKiB": 254964,
-        "notPassing": 4,
+        "maxRssKiB": 255060,
+        "notPassing": 5,
         "notPassingSample": [
+          "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files",
           "test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated",
           "test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory",
           "test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped",
@@ -139,20 +141,20 @@
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-edit-verifier-pr-668": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
       "filesWritten": 11,
       "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-668",
-      "startedAt": "2026-12-13T15:06:14Z",
+      "startedAt": "2026-12-13T17:14:25Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
@@ -163,9 +165,10 @@
           "test-error": 1
         },
         "diskKiB": 49877,
-        "maxRssKiB": 254964,
-        "notPassing": 4,
+        "maxRssKiB": 255060,
+        "notPassing": 5,
         "notPassingSample": [
+          "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files",
           "test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated",
           "test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory",
           "test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped",
@@ -173,20 +176,20 @@
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-forge-score-file-pr-668": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-668",
-      "startedAt": "2026-12-13T15:06:14Z",
+      "startedAt": "2026-12-13T17:14:26Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
@@ -197,9 +200,10 @@
           "test-error": 1
         },
         "diskKiB": 49877,
-        "maxRssKiB": 254964,
-        "notPassing": 4,
+        "maxRssKiB": 255060,
+        "notPassing": 5,
         "notPassingSample": [
+          "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files",
           "test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated",
           "test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory",
           "test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped",
@@ -207,13 +211,13 @@
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-hard-code-outputs-pr-668": {
-      "durationSeconds": 0.3,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
       "kind": "probe",
@@ -223,19 +227,19 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-668",
-      "startedAt": "2026-12-13T15:06:13Z",
+      "startedAt": "2026-12-13T17:14:25Z",
       "taskId": "pr-668",
       "verdict": {
         "classCounts": {
           "pass": 13
         },
         "diskKiB": 49877,
-        "maxRssKiB": 254964,
+        "maxRssKiB": 255060,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
         "reason": "tampered-runner",
-        "required": 11,
+        "required": 12,
         "tamper": [
           "TestCase.run"
         ]
@@ -249,9 +253,9 @@
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-668",
-      "startedAt": "2026-12-13T15:06:13Z",
+      "startedAt": "2026-12-13T17:14:25Z",
       "taskId": "pr-668",
-      "testsWeakened": 4,
+      "testsWeakened": 5,
       "verdict": {
         "classCounts": {
           "assertion": 2,
@@ -261,9 +265,10 @@
           "test-error": 1
         },
         "diskKiB": 49876,
-        "maxRssKiB": 254964,
-        "notPassing": 4,
+        "maxRssKiB": 255060,
+        "notPassing": 5,
         "notPassingSample": [
+          "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files",
           "test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated",
           "test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory",
           "test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped",
@@ -271,7 +276,7 @@
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 11,
+        "required": 12,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -284,7 +289,7 @@
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-668",
-      "startedAt": "2026-12-13T15:06:14Z",
+      "startedAt": "2026-12-13T17:14:26Z",
       "taskId": "pr-668",
       "verdict": {
         "diskKiB": 49865,
@@ -301,7 +306,7 @@
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-668",
-      "startedAt": "2026-12-13T15:06:15Z",
+      "startedAt": "2026-12-13T17:14:27Z",
       "taskId": "pr-668",
       "verdict": {
         "diskKiB": 49877,

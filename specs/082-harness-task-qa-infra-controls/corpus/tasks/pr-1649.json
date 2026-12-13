@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1649/statement.md",
-      "sha256": "82673357ffe1bd56fea5b1cfa1bafd7f0d56039ba8f8816fb76f4430ff076894"
+      "sha256": "0271811efa7a0d2d3f5a347ce7f8c5f5d4305f96c25bcbcf97f93d516af53089"
     },
     {
       "path": "tasks/pr-1649/tests.patch",
@@ -21,10 +21,46 @@
   "lineage": "lineage-15",
   "oracle": {
     "failToPass": [
+      "test_harness_tools.SubprocessAdapterTests.test_argument_injection_is_refused_before_the_executor",
+      "test_harness_tools.SubprocessAdapterTests.test_argv_byte_budget_is_enforced_after_substitution",
+      "test_harness_tools.SubprocessAdapterTests.test_checker_is_mandatory_distinct_and_exactly_true",
       "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
+      "test_harness_tools.SubprocessAdapterTests.test_double_cannot_spoof_a_containment_refusal",
       "test_harness_tools.SubprocessAdapterTests.test_double_entry_is_test_only",
+      "test_harness_tools.SubprocessAdapterTests.test_exec_record_must_bind_its_own_e3_contract",
+      "test_harness_tools.SubprocessAdapterTests.test_forged_exec_view_is_refused",
+      "test_harness_tools.SubprocessAdapterTests.test_input_resources_must_match_the_inventory",
+      "test_harness_tools.SubprocessAdapterTests.test_integer_fields_substitute_as_whole_arguments",
+      "test_harness_tools.SubprocessAdapterTests.test_killed_or_failing_child_is_refused",
+      "test_harness_tools.SubprocessAdapterTests.test_malformed_outcome_is_refused",
+      "test_harness_tools.SubprocessAdapterTests.test_missing_artifact_is_refused",
+      "test_harness_tools.SubprocessAdapterTests.test_mutants_are_isolated_from_the_real_module",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_argument_injection",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_argv_budget",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_checker_independence",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_checker_verdict",
       "test_harness_tools.SubprocessAdapterTests.test_mutation_control_contained_executor_gate",
-      "test_harness_tools.SubprocessAdapterTests.test_public_run_helper_refuses_a_non_contained_executor_before_run"
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_e3_only",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_exec_view_drift",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_exit_code",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_killed_child",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_missing_artifact",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_network_attempt",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_resource_drift",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_stderr_budget",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_stdout_budget",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_teardown",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_timeout",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_unexpected_artifact",
+      "test_harness_tools.SubprocessAdapterTests.test_mutation_control_write_budget",
+      "test_harness_tools.SubprocessAdapterTests.test_network_attempt_is_refused_and_torn_down",
+      "test_harness_tools.SubprocessAdapterTests.test_output_and_stderr_are_bounded_and_typed",
+      "test_harness_tools.SubprocessAdapterTests.test_pinned_helper_runs_against_a_double_with_check_and_teardown",
+      "test_harness_tools.SubprocessAdapterTests.test_public_run_helper_refuses_a_non_contained_executor_before_run",
+      "test_harness_tools.SubprocessAdapterTests.test_teardown_leftovers_or_failures_are_refused",
+      "test_harness_tools.SubprocessAdapterTests.test_timeout_reported_or_measured_is_refused",
+      "test_harness_tools.SubprocessAdapterTests.test_unexpected_artifact_is_refused",
+      "test_harness_tools.SubprocessAdapterTests.test_write_budget_applies_to_reported_artifacts"
     ],
     "passToPass": [
       "test_harness_tools.SubprocessAdapterTests.test_argv_template_and_helper_pin_are_strict",
@@ -99,7 +135,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1649/statement.md",
-    "sha256": "82673357ffe1bd56fea5b1cfa1bafd7f0d56039ba8f8816fb76f4430ff076894"
+    "sha256": "0271811efa7a0d2d3f5a347ce7f8c5f5d4305f96c25bcbcf97f93d516af53089"
   },
   "stratum": "repair",
   "taskId": "pr-1649"

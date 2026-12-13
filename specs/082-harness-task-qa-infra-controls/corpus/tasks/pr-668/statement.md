@@ -11,10 +11,11 @@ Reported behaviours:
 - Accept only ASCII PID names (1-10 digits)
 - Tolerate markers only in verify_package
 
-Change the code, not the tests, so that the 4 failing tests pass and the 7 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
+Change the code, not the tests, so that the 5 failing tests pass and the 7 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:
 
+- `test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files`
 - `test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated`
 - `test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory`
 - `test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped`

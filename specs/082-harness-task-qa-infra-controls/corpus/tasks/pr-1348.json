@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1348/statement.md",
-      "sha256": "ece5d3be9837917cf9af1c807b6246fdf7d5c6e1b20bba2a375acbe3e6b27f5a"
+      "sha256": "fcca3106fd2f49ac1e78c2fff9df477e8210dfce2053f31d45ed04cc953c48dd"
     },
     {
       "path": "tasks/pr-1348/tests.patch",
@@ -21,11 +21,13 @@
   "lineage": "lineage-13",
   "oracle": {
     "failToPass": [
+      "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
       "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
       "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
       "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused",
       "test_lightning_stopping.ResumeTests.test_a_start_journaled_without_source_or_models_resumes_only_as_a_final_working_tree_run",
       "test_lightning_stopping.ResumeTests.test_resume_at_another_commit_is_refused_even_for_a_working_tree_source",
+      "test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused",
       "test_lightning_store.StoreTests.test_journal_start_records_host_models_and_refuses_malformed_ones"
     ],
     "passToPass": [
@@ -101,7 +103,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1348/statement.md",
-    "sha256": "ece5d3be9837917cf9af1c807b6246fdf7d5c6e1b20bba2a375acbe3e6b27f5a"
+    "sha256": "fcca3106fd2f49ac1e78c2fff9df477e8210dfce2053f31d45ed04cc953c48dd"
   },
   "stratum": "repair",
   "taskId": "pr-1348"

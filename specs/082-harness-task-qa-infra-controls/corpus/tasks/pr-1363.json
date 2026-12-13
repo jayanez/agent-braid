@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1363/statement.md",
-      "sha256": "c6ff98edac211d205cd29c41144175773f97b17a62b52d1fba74bb0844c29d72"
+      "sha256": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922"
     },
     {
       "path": "tasks/pr-1363/tests.patch",
@@ -21,12 +21,17 @@
   "lineage": "lineage-08",
   "oracle": {
     "failToPass": [
+      "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+      "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+      "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+      "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
       "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality",
       "test_harness_host_claude.ClaudeHostTests.test_complete_stream_normalizes_to_a_hash_bound_completed_observation",
       "test_harness_host_claude.ClaudeHostTests.test_event_flood_and_oversize_fields_are_counted_not_trusted",
       "test_harness_host_claude.ClaudeHostTests.test_family_alias_accepts_only_its_resolved_id",
       "test_harness_host_claude.ClaudeHostTests.test_init_model_is_validated_redacted_and_pinned",
       "test_harness_host_claude.ClaudeHostTests.test_native_wall_bound_is_wider_but_shared_and_double_bounds_are_unchanged",
+      "test_harness_host_claude.ClaudeHostTests.test_non_string_reported_model_never_matches",
       "test_harness_host_claude.ClaudeHostTests.test_qualified_native_path_is_labelled_host_and_still_checks_the_stream",
       "test_harness_host_claude.ClaudeHostTests.test_real_captured_stream_completes",
       "test_harness_host_claude.ClaudeHostTests.test_unverified_or_paid_route_is_refused_not_completed",
@@ -141,7 +146,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1363/statement.md",
-    "sha256": "c6ff98edac211d205cd29c41144175773f97b17a62b52d1fba74bb0844c29d72"
+    "sha256": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922"
   },
   "stratum": "repair",
   "taskId": "pr-1363"

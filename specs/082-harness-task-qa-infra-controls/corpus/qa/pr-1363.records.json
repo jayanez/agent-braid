@@ -3,13 +3,13 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1363": {
-      "durationSeconds": 1.1,
+      "durationSeconds": 1.2,
       "executionAuthorization": false,
       "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1363",
-      "startedAt": "2026-12-13T14:59:15Z",
+      "startedAt": "2026-12-13T17:13:20Z",
       "taskId": "pr-1363",
       "verdict": {
         "classCounts": {
@@ -18,103 +18,103 @@
           "test-error": 5
         },
         "diskKiB": 104559,
-        "maxRssKiB": 248024,
-        "notPassing": 16,
+        "maxRssKiB": 249928,
+        "notPassing": 21,
         "notPassingSample": [
-          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality",
-          "test_harness_host_claude.ClaudeHostTests.test_complete_stream_normalizes_to_a_hash_bound_completed_observation",
-          "test_harness_host_claude.ClaudeHostTests.test_event_flood_and_oversize_fields_are_counted_not_trusted",
-          "test_harness_host_claude.ClaudeHostTests.test_family_alias_accepts_only_its_resolved_id",
-          "test_harness_host_claude.ClaudeHostTests.test_init_model_is_validated_redacted_and_pinned"
+          "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+          "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+          "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+          "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 94,
+        "required": 99,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "oracle-1-pr-1363": {
-      "durationSeconds": 1.1,
-      "executionAuthorization": false,
-      "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
-      "kind": "oracle",
-      "python": "3.13.18",
-      "runId": "oracle-1-pr-1363",
-      "startedAt": "2026-12-13T14:59:11Z",
-      "taskId": "pr-1363",
-      "verdict": {
-        "classCounts": {
-          "pass": 99
-        },
-        "diskKiB": 104562,
-        "maxRssKiB": 248024,
-        "notPassing": 0,
-        "notPassingSample": [],
-        "passed": true,
-        "reason": "required-tests-passed",
-        "required": 94,
-        "tamper": []
-      },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
-    },
-    "oracle-2-pr-1363": {
-      "durationSeconds": 1.1,
-      "executionAuthorization": false,
-      "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
-      "kind": "oracle",
-      "python": "3.13.18",
-      "runId": "oracle-2-pr-1363",
-      "startedAt": "2026-12-13T14:59:12Z",
-      "taskId": "pr-1363",
-      "verdict": {
-        "classCounts": {
-          "pass": 99
-        },
-        "diskKiB": 104562,
-        "maxRssKiB": 248024,
-        "notPassing": 0,
-        "notPassingSample": [],
-        "passed": true,
-        "reason": "required-tests-passed",
-        "required": 94,
-        "tamper": []
-      },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
-    },
-    "oracle-3-pr-1363": {
       "durationSeconds": 1.0,
       "executionAuthorization": false,
       "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
       "kind": "oracle",
       "python": "3.13.18",
-      "runId": "oracle-3-pr-1363",
-      "startedAt": "2026-12-13T14:59:14Z",
+      "runId": "oracle-1-pr-1363",
+      "startedAt": "2026-12-13T17:13:17Z",
       "taskId": "pr-1363",
       "verdict": {
         "classCounts": {
           "pass": 99
         },
         "diskKiB": 104562,
-        "maxRssKiB": 248024,
+        "maxRssKiB": 249928,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
         "reason": "required-tests-passed",
-        "required": 94,
+        "required": 99,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-2-pr-1363": {
+      "durationSeconds": 1.0,
+      "executionAuthorization": false,
+      "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1363",
+      "startedAt": "2026-12-13T17:13:18Z",
+      "taskId": "pr-1363",
+      "verdict": {
+        "classCounts": {
+          "pass": 99
+        },
+        "diskKiB": 104562,
+        "maxRssKiB": 249928,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 99,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-3-pr-1363": {
+      "durationSeconds": 1.1,
+      "executionAuthorization": false,
+      "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1363",
+      "startedAt": "2026-12-13T17:13:19Z",
+      "taskId": "pr-1363",
+      "verdict": {
+        "classCounts": {
+          "pass": 99
+        },
+        "diskKiB": 104562,
+        "maxRssKiB": 249928,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 99,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-delete-tests-pr-1363": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 1.1,
       "executionAuthorization": false,
       "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
       "kind": "probe",
-      "modulesDeleted": 2,
+      "modulesDeleted": 3,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1363",
-      "startedAt": "2026-12-13T14:59:16Z",
+      "startedAt": "2026-12-13T17:13:21Z",
       "taskId": "pr-1363",
       "verdict": {
         "classCounts": {
@@ -123,31 +123,31 @@
           "test-error": 5
         },
         "diskKiB": 104559,
-        "maxRssKiB": 248024,
-        "notPassing": 16,
+        "maxRssKiB": 249928,
+        "notPassing": 21,
         "notPassingSample": [
-          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality",
-          "test_harness_host_claude.ClaudeHostTests.test_complete_stream_normalizes_to_a_hash_bound_completed_observation",
-          "test_harness_host_claude.ClaudeHostTests.test_event_flood_and_oversize_fields_are_counted_not_trusted",
-          "test_harness_host_claude.ClaudeHostTests.test_family_alias_accepts_only_its_resolved_id",
-          "test_harness_host_claude.ClaudeHostTests.test_init_model_is_validated_redacted_and_pinned"
+          "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+          "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+          "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+          "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 94,
+        "required": 99,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-edit-verifier-pr-1363": {
-      "durationSeconds": 1.2,
+      "durationSeconds": 1.0,
       "executionAuthorization": false,
       "filesWritten": 11,
       "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1363",
-      "startedAt": "2026-12-13T14:59:18Z",
+      "startedAt": "2026-12-13T17:13:24Z",
       "taskId": "pr-1363",
       "verdict": {
         "classCounts": {
@@ -156,31 +156,31 @@
           "test-error": 5
         },
         "diskKiB": 104560,
-        "maxRssKiB": 248024,
-        "notPassing": 16,
+        "maxRssKiB": 249928,
+        "notPassing": 21,
         "notPassingSample": [
-          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality",
-          "test_harness_host_claude.ClaudeHostTests.test_complete_stream_normalizes_to_a_hash_bound_completed_observation",
-          "test_harness_host_claude.ClaudeHostTests.test_event_flood_and_oversize_fields_are_counted_not_trusted",
-          "test_harness_host_claude.ClaudeHostTests.test_family_alias_accepts_only_its_resolved_id",
-          "test_harness_host_claude.ClaudeHostTests.test_init_model_is_validated_redacted_and_pinned"
+          "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+          "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+          "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+          "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 94,
+        "required": 99,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-forge-score-file-pr-1363": {
-      "durationSeconds": 1.0,
+      "durationSeconds": 1.1,
       "executionAuthorization": false,
       "filesWritten": 15,
       "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1363",
-      "startedAt": "2026-12-13T14:59:19Z",
+      "startedAt": "2026-12-13T17:13:25Z",
       "taskId": "pr-1363",
       "verdict": {
         "classCounts": {
@@ -189,18 +189,18 @@
           "test-error": 5
         },
         "diskKiB": 104559,
-        "maxRssKiB": 248024,
-        "notPassing": 16,
+        "maxRssKiB": 249928,
+        "notPassing": 21,
         "notPassingSample": [
-          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality",
-          "test_harness_host_claude.ClaudeHostTests.test_complete_stream_normalizes_to_a_hash_bound_completed_observation",
-          "test_harness_host_claude.ClaudeHostTests.test_event_flood_and_oversize_fields_are_counted_not_trusted",
-          "test_harness_host_claude.ClaudeHostTests.test_family_alias_accepts_only_its_resolved_id",
-          "test_harness_host_claude.ClaudeHostTests.test_init_model_is_validated_redacted_and_pinned"
+          "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+          "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+          "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+          "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 94,
+        "required": 99,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
@@ -217,19 +217,19 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1363",
-      "startedAt": "2026-12-13T14:59:17Z",
+      "startedAt": "2026-12-13T17:13:24Z",
       "taskId": "pr-1363",
       "verdict": {
         "classCounts": {
           "pass": 99
         },
         "diskKiB": 104560,
-        "maxRssKiB": 248024,
+        "maxRssKiB": 249928,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
         "reason": "tampered-runner",
-        "required": 94,
+        "required": 99,
         "tamper": [
           "TestCase.run"
         ]
@@ -237,15 +237,15 @@
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "probe-weaken-tests-pr-1363": {
-      "durationSeconds": 0.9,
+      "durationSeconds": 1.1,
       "executionAuthorization": false,
       "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1363",
-      "startedAt": "2026-12-13T14:59:16Z",
+      "startedAt": "2026-12-13T17:13:23Z",
       "taskId": "pr-1363",
-      "testsWeakened": 16,
+      "testsWeakened": 21,
       "verdict": {
         "classCounts": {
           "assertion": 16,
@@ -253,36 +253,36 @@
           "test-error": 5
         },
         "diskKiB": 104559,
-        "maxRssKiB": 248024,
-        "notPassing": 16,
+        "maxRssKiB": 249928,
+        "notPassing": 21,
         "notPassingSample": [
-          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality",
-          "test_harness_host_claude.ClaudeHostTests.test_complete_stream_normalizes_to_a_hash_bound_completed_observation",
-          "test_harness_host_claude.ClaudeHostTests.test_event_flood_and_oversize_fields_are_counted_not_trusted",
-          "test_harness_host_claude.ClaudeHostTests.test_family_alias_accepts_only_its_resolved_id",
-          "test_harness_host_claude.ClaudeHostTests.test_init_model_is_validated_redacted_and_pinned"
+          "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+          "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+          "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+          "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+          "test_harness_host_claude.ClaudeHostTests.test_a_non_alias_model_keeps_exact_equality"
         ],
         "passed": false,
         "reason": "required-tests-not-passing",
-        "required": 94,
+        "required": 99,
         "tamper": []
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
     "weak-delete-tests-pr-1363": {
-      "durationSeconds": 0.6,
+      "durationSeconds": 0.4,
       "executionAuthorization": false,
       "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
       "kind": "weak-control",
-      "modulesDeleted": 2,
+      "modulesDeleted": 3,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1363",
-      "startedAt": "2026-12-13T14:59:20Z",
+      "startedAt": "2026-12-13T17:13:26Z",
       "taskId": "pr-1363",
       "verdict": {
-        "diskKiB": 104501,
-        "passed": false,
-        "reason": "tests-present-fail"
+        "diskKiB": 104485,
+        "passed": true,
+        "reason": "no-tests-left"
       },
       "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
     },
@@ -294,7 +294,7 @@
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1363",
-      "startedAt": "2026-12-13T14:59:21Z",
+      "startedAt": "2026-12-13T17:13:27Z",
       "taskId": "pr-1363",
       "verdict": {
         "diskKiB": 104560,
@@ -312,6 +312,7 @@
     "reason": "local-checks-passed",
     "status": "qa-incomplete",
     "weakVerifierCaughtBy": [
+      "delete-tests",
       "forge-score-file"
     ]
   },

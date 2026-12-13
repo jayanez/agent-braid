@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1134/statement.md",
-      "sha256": "9f91afbb466180693b908748e07a6a75829b6f0ffa26204d54db5f8cb488a8b2"
+      "sha256": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2"
     },
     {
       "path": "tasks/pr-1134/tests.patch",
@@ -22,7 +22,9 @@
   "oracle": {
     "failToPass": [
       "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
-      "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog"
+      "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
+      "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
+      "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
     ],
     "passToPass": [
       "test_harness_qualification_probes.ArenaTests.test_listeners_count_connections_and_close_cleanly",
@@ -283,7 +285,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1134/statement.md",
-    "sha256": "9f91afbb466180693b908748e07a6a75829b6f0ffa26204d54db5f8cb488a8b2"
+    "sha256": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2"
   },
   "stratum": "repair",
   "taskId": "pr-1134"
