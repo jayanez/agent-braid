@@ -114,7 +114,17 @@ ALLOWED_ENDPOINTS = ("api.anthropic.com:443",)  # NC-1; refresh hosts come from 
 # growing); their contents are removed after every launch run, the directories and every other entry,
 # ``TOKEN_FILE`` included, stay. A config_dir beyond the bounds below (the T009 driver's MDRV-03 bounds:
 # a fresh login is a few files) is refused before a launch run starts.
-CONFIG_SESSION_DIRS = ("projects", "todos", "shell-snapshots", "session-env")
+# The list is reviewer knowledge of Claude Code 2.x (owner decision 2026-12-13: "Ampliar la lista y
+# verificar en el Mac"): only ``projects`` is observed in the 2026-11-17 bundle, the rest must be confirmed
+# on the Mac bundle at re-qualification. ``oauth-token``, ``.claude.json`` and ``policy-limits*`` are never
+# purged, whatever the lists say.
+CONFIG_SESSION_DIRS = ("projects", "todos", "shell-snapshots", "session-env", "file-history", "debug",
+                       "plans", "paste-cache", "backups")
+CONFIG_SESSION_FILES = ("history.jsonl",)
+CONFIG_KEEP = (TOKEN_FILE, ".claude.json")
+CONFIG_KEEP_PREFIX = "policy-limits"
+assert not any(n in CONFIG_KEEP or n.startswith(CONFIG_KEEP_PREFIX)
+               for n in (*CONFIG_SESSION_DIRS, *CONFIG_SESSION_FILES))
 CONFIG_MAX_ENTRIES = 64
 CONFIG_MAX_BYTES = 4 << 20
 LIMITS = {"wallSeconds": 1800, "cpuSeconds": 1800, "memoryBytes": 4 << 30,
@@ -223,6 +233,27 @@ def _shared_ancestor(path: str) -> str | None:
     return None
 
 
+def _lock_config_dir(config_dir: str) -> int:
+    """An exclusive, non-blocking ``flock`` on ``config_dir`` itself, for the whole of a run.
+
+    The lock is on the directory's inode through a descriptor opened ``O_DIRECTORY | O_NOFOLLOW``, so it
+    needs no lock file at all: nothing the child can write inside ``config_dir`` can delete, replace or
+    forge it, it is keyed by the directory rather than by ``run_root`` (two backends over one config_dir
+    exclude each other), and it is released by the kernel with the descriptor. A process of the
+    dedicated account that took the same lock would only make the next run refuse (fail closed).
+    Returns the descriptor; the caller closes it."""
+    try:
+        fd = os.open(config_dir, _DIR_FLAGS)
+    except OSError:
+        raise LabError("workspace-unsafe") from None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise LabError("config-dir-busy") from None
+    return fd
+
+
 def _remove_tree(path: str) -> bool:
     """Remove a directory the child could write, undoing the flags and modes it set.
 
@@ -286,45 +317,167 @@ def require_config_dir_within_bound(config_dir: str) -> None:
     _require(entries <= CONFIG_MAX_ENTRIES and size <= CONFIG_MAX_BYTES and not odd, "config-dir-over-bound")
 
 
-def purge_config_session_state(config_dir: str) -> tuple[int, bool]:
-    """Remove the contents of ``CONFIG_SESSION_DIRS`` below ``config_dir``; keep the directories and every
-    other entry (the credential, the login files). A session directory that is a link or not a directory
-    is removed as an entry of its own kind, never followed. Returns ``(entries removed, all gone)``."""
-    removed, clean = 0, True
-    for name in CONFIG_SESSION_DIRS:
-        top = os.path.join(config_dir, name)
+_DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+_MAX_PURGE_DEPTH = 64
+# resolved once at import, before anything is patched: every call below is descriptor-relative
+_FD_CAPABLE = ({os.open, os.stat, os.unlink, os.rmdir, os.chmod} <= os.supports_dir_fd
+               and os.listdir in os.supports_fd)
+_purge_hook = None  # tests only: called as hook(name) after a session directory is listed, before deleting
+
+
+def _clear_flags_fd(fd: int) -> None:
+    """Clear the BSD flags of the object ``fd`` holds (macOS has no fchflags: the path of the open
+    descriptor is asked from the kernel and used only if it still names the same inode)."""
+    getpath = getattr(fcntl, "F_GETPATH", None)
+    if getpath is None or not hasattr(os, "lchflags"):
+        return
+    try:
+        path = fcntl.fcntl(fd, getpath, b"\0" * 1024).split(b"\0", 1)[0].decode()
+        held, named = os.fstat(fd), os.lstat(path)
+        if (held.st_dev, held.st_ino) == (named.st_dev, named.st_ino):
+            os.lchflags(path, 0)
+    except (OSError, ValueError):
+        pass
+
+
+def _repair_at(dirfd: int, name: str) -> None:
+    """Undo flags and modes a child set, on ``name`` and on its parent, relative to ``dirfd`` only."""
+    try:
+        info = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
+        if not stat.S_ISLNK(info.st_mode):
+            os.chmod(name, 0o700, dir_fd=dirfd, follow_symlinks=os.chmod not in os.supports_follow_symlinks)
+        fd = os.open(name, os.O_RDONLY | getattr(os, "O_SYMLINK", os.O_NOFOLLOW) | os.O_NONBLOCK, dir_fd=dirfd)
         try:
-            info = os.lstat(top)
+            _clear_flags_fd(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+    try:
+        os.fchmod(dirfd, 0o700)
+    except OSError:
+        pass
+    _clear_flags_fd(dirfd)
+
+
+def _empty_at(dirfd: int, name: str, depth: int, tally: list[int] | None = None) -> bool:
+    """Remove everything inside the directory ``name`` of ``dirfd``; ``True`` when it is empty.
+    ``tally[0]`` counts the entries removed directly inside it (depth 0 only)."""
+    for attempt in (0, 1):
+        try:
+            fd = os.open(name, _DIR_FLAGS, dir_fd=dirfd)
         except FileNotFoundError:
-            continue
+            return True
         except OSError:
-            clean = False
+            if attempt:
+                return False
+            _repair_at(dirfd, name)
             continue
-        if not stat.S_ISDIR(info.st_mode):  # a link or file where a directory belongs: not state to keep
+        try:
             try:
-                os.unlink(top)
-                removed += 1
+                children = os.listdir(fd)
+            except OSError:
+                if attempt:
+                    return False
+                _repair_at(dirfd, name)
+                continue
+            if _purge_hook is not None and depth == 0:
+                _purge_hook(name)
+            clean = True
+            for child in children:
+                gone = _remove_at(fd, child, depth + 1)
+                clean = clean and gone
+                if gone and tally is not None:
+                    tally[0] += 1
+            return clean
+        finally:
+            os.close(fd)
+    return False
+
+
+def _remove_at(dirfd: int, name: str, depth: int = 0) -> bool:
+    """Remove the entry ``name`` of ``dirfd`` (a link is unlinked, never followed), repairing flags and
+    modes once. Nothing here rebuilds a path string."""
+    for attempt in (0, 1):
+        try:
+            info = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        try:
+            if not stat.S_ISDIR(info.st_mode):
+                os.unlink(name, dir_fd=dirfd)
+                return True
+            if depth >= _MAX_PURGE_DEPTH or not _empty_at(dirfd, name, depth):
+                return False
+            os.rmdir(name, dir_fd=dirfd)
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            if attempt:
+                return False
+            _repair_at(dirfd, name)
+    return False
+
+
+def _purge_skip_reason(started: bool, sweep_failed: bool, state: dict) -> str | None:
+    """Why the purge must not run: ``child-not-started`` (nothing was written, not a failure) or
+    ``unsettled`` (the sweep failed, the child is not settled or a process survives or escaped: it could
+    still write into, or swap entries of, ``config_dir`` while it is purged). ``None``: purge."""
+    if not started:
+        return "child-not-started"
+    if (sweep_failed or not state.get("settled") or state.get("survivingProcesses") != 0
+            or state.get("escapedProcesses") != 0):
+        return "unsettled"
+    return None
+
+
+def purge_config_session_state(config_dir: str) -> tuple[int, bool]:
+    """Remove the contents of ``CONFIG_SESSION_DIRS`` and the files of ``CONFIG_SESSION_FILES`` below
+    ``config_dir``; keep the directories, the credential, ``.claude.json``, ``policy-limits*`` and every
+    other entry. Descriptor-relative throughout: ``config_dir`` and each session directory are opened with
+    ``O_NOFOLLOW | O_DIRECTORY`` and children are removed with ``dir_fd``, so a link swapped in for a
+    session directory (or a child) cannot redirect a delete to another place. A session directory that
+    is a link or a file is unlinked as that entry. Returns ``(entries removed, all gone)``; a platform
+    without the descriptor-relative calls removes nothing and reports failure."""
+    if not _FD_CAPABLE:
+        return 0, False
+    try:
+        cfg = os.open(config_dir, _DIR_FLAGS)
+    except OSError:
+        return 0, False
+    tally, clean = [0], True
+    try:
+        for name in CONFIG_SESSION_DIRS:
+            try:
+                info = os.stat(name, dir_fd=cfg, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
             except OSError:
                 clean = False
-            continue
-        try:
-            children = os.listdir(top)
-        except OSError:
-            clean = False
-            continue
-        for child in children:
-            target = os.path.join(top, child)
-            if os.path.islink(target) or not os.path.isdir(target):
-                try:
-                    os.unlink(target)
-                    gone = True
-                except OSError:
-                    gone = False
-            else:
-                gone = _remove_tree(target)
-            removed += 1 if gone else 0
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                clean = _empty_at(cfg, name, 0, tally) and clean
+            else:  # a link or file where a directory belongs
+                gone = _remove_at(cfg, name)
+                tally[0] += gone
+                clean = clean and gone
+        for name in CONFIG_SESSION_FILES:
+            try:
+                os.stat(name, dir_fd=cfg, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            except OSError:
+                clean = False
+                continue
+            gone = _remove_at(cfg, name)
+            tally[0] += gone
             clean = clean and gone
-    return removed, clean
+    finally:
+        os.close(cfg)
+    return tally[0], clean
 
 
 def _trusted_file(path: str, expected_sha256: str, missing: str, drift: str) -> None:
@@ -1416,11 +1569,19 @@ class MacOSContainment(ContainmentBackend):
                     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except OSError:
                     self._refuse(entry, "dedicated-user-busy")
+                config_fd = None
+                if entry != "fixture":  # the profiles that write config_dir (T012-03, m4)
+                    try:
+                        config_fd = _lock_config_dir(self.policy.config_dir)
+                    except LabError as exc:
+                        self._refuse(entry, exc.reason)  # before any run directory exists
                 self._depth = 1
                 try:
                     yield
                 finally:
                     self._depth = 0
+                    if config_fd is not None:
+                        os.close(config_fd)
             finally:
                 os.close(fd)  # closing releases the flock
 
@@ -1790,12 +1951,16 @@ class MacOSContainment(ContainmentBackend):
                 cleaned = _remove_tree(run_dir)
             except Exception:  # e.g. RecursionError on a hostile deep tree: record, do not mask
                 cleaned = False
-            purged, purge_clean = 0, True
+            purged, purge_clean, skipped = 0, True, None
             if entry != "fixture":  # T012-03, NC-7: after the child is gone and the disk check is done
-                try:
-                    purged, purge_clean = purge_config_session_state(policy.config_dir)
-                except Exception:
-                    purge_clean = False
+                skipped = _purge_skip_reason(child is not None, sweep_error is not None, state)
+                if skipped == "unsettled":
+                    purge_clean = False  # a live process could still write or swap: fail closed
+                elif skipped is None:
+                    try:
+                        purged, purge_clean = purge_config_session_state(policy.config_dir)
+                    except Exception:
+                        purge_clean = False
             stopped = stopped_early or state["limitExceeded"]
             exit_code = None if child is None or stopped else child.returncode
             if child is not None and not state["limitExceeded"] and child.returncode == -signal.SIGXCPU:
@@ -1803,7 +1968,7 @@ class MacOSContainment(ContainmentBackend):
             settled = bool(state.get("settled")) and state.get("escapedProcesses") == 0
             egress = _counter_delta(egress_before, self._proxy.counters())
             record.update(state, exitCode=exit_code, settled=settled, cleanupFailed=not cleaned,
-                          configPurged=purged, configPurgeFailed=not purge_clean,
+                          configPurged=purged, configPurgeFailed=not purge_clean, configPurgeSkipped=skipped,
                           diskBytes=disk.bytes, diskFiles=disk.files, egress=egress)
         if sweep_error is not None:
             raise sweep_error

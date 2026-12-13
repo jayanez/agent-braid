@@ -73,7 +73,7 @@ import uuid
 from . import harness_containment_macos as _mac
 from .harness_host_claude import (
     ENV_DENY, SUBSCRIPTION_KEY_SOURCES, ClaudeHostError, ClaudeRequest, ClaudeTransport, HostLimits,
-    HostRun, _read_stream, _terminal, build_plan)
+    CompatibilityWindow, HostRun, _read_stream, _terminal, build_plan, parse_version)
 from .harness_lab import ENFORCED_EFFECTS, FixtureLimits, LabError
 from .harness_quota import settle_probe
 from .system_one import InvalidDecision, canonical, parse_json
@@ -1161,11 +1161,16 @@ def _stream(stdout: bytes) -> tuple[str | None, Mapping | None]:
     return key_source, result
 
 
-def host_stream_checks(run: HostRun, request: ClaudeRequest, discovered: str,
-                       max_output_bytes: int) -> tuple[str, ...]:
-    """The fixed codes ``run_claude`` would record for this run, from its own ``_read_stream`` and
-    ``_terminal`` (not a copy), plus the terminal state when it is not ``completed``. Empty: all passed."""
-    stream = _read_stream(run.stdout[:max_output_bytes])
+PINNED_WINDOW = CompatibilityWindow((2, 1, 292), (2, 1, 293))  # NC-4: exactly the pinned build
+
+
+def host_stream_checks(run: HostRun, request: ClaudeRequest, discovered: str, max_output_bytes: int,
+                       secrets: Sequence[str] = ()) -> tuple[str, ...]:
+    """The stream and terminal codes of one run, from ``run_claude``'s own ``_read_stream`` (given the
+    same secrets inventory) and ``_terminal``, not copies, plus the output-truncated and unsettled-child
+    codes and the terminal state when it is not ``completed``. Empty: every check passed. The version
+    window and the shape of the transport result are checked by the driver before this runs."""
+    stream = _read_stream(run.stdout[:max_output_bytes], tuple(secrets))
     state = _terminal(stream, run, request, discovered)
     if run.output_truncated or len(run.stdout) > max_output_bytes:
         stream.errors.append("output-truncated")
@@ -1443,7 +1448,9 @@ def token_mark(transport: object) -> str | None:
 def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, model: str = "haiku",
                           wall_seconds: int = 120,
                           read_quota: Callable[[], Mapping | None] | None = None,
-                          read_config: Callable[[], Mapping | None] | None = None) -> SessionDriver:
+                          read_config: Callable[[], Mapping | None] | None = None,
+                          secrets: Sequence[str] = (),
+                          compatibility: CompatibilityWindow = PINNED_WINDOW) -> SessionDriver:
     """Driver for the three NC-10 sessions: a fresh single-attempt T006 transport per probe.
 
     The transport applies the quota gate, the F4 check and the live ``init`` kill itself.
@@ -1469,9 +1476,13 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
         config_before = read_listing()
         try:
             discovered = transport.version()  # the pinned build, again, before the session
+            if not compatibility.admits(parse_version(discovered)):
+                raise ClaudeHostError("unsupported-version")  # as run_claude: nothing launches
             request = ClaudeRequest(session_id=str(uuid.uuid4()), model=model, max_turns=1)
             limits = HostLimits(wall_seconds=wall_seconds)
             run = transport.run(build_plan(request, PROBE_PROMPT), PROBE_PROMPT, limits, cancel)
+            if not (isinstance(run, HostRun) and type(run.stdout) is bytes):
+                raise ClaudeHostError("invalid-transport-result")
         except ClaudeHostError as exc:
             return SessionResult(refused=exc.reason, auth_token=token_mark(transport))
         evidence = getattr(transport, "run_evidence", None)
@@ -1484,7 +1495,8 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
                              egress=dict(egress) if egress_counters_ok(egress) else None, quota=quota,
                              config=config_dir_changes(config_before, read_listing()),
                              auth_token=token_mark(transport),
-                             stream_checks=host_stream_checks(run, request, discovered, limits.max_output_bytes))
+                             stream_checks=host_stream_checks(run, request, discovered, limits.max_output_bytes,
+                                                              secrets))
 
     return drive
 
@@ -2926,6 +2938,40 @@ def write_bundle(out_dir: Path | str, *, environment: Mapping, rows: Sequence[Ma
     return document
 
 
+# rows the runner refused itself (no session ran, so there is no settle decision to carry)
+_UNSETTLED_REFUSALS = ("quota-stop", "session-cap", "session-driver-missing")
+
+
+def _cross_check_sessions(rows: Sequence[Mapping], quota: object) -> None:
+    """T012-01/02: a session row's ``quotaStop`` is the settle decision recorded in ``quota.json`` (a string
+    for a failed decision, ``None`` for a passed one; truthiness never decides), and a HOST-01 row that
+    reports ``allowed`` carries an empty ``streamChecks`` list. A bundle written before these fields
+    existed does not verify."""
+    sessions = quota.get("sessions") if isinstance(quota, Mapping) else None
+    _require(isinstance(sessions, list), "bundle-drift")
+    decisions: dict[str, Mapping] = {}
+    for entry in sessions:
+        _require(isinstance(entry, Mapping) and type(entry.get("probe")) is str
+                 and isinstance(entry.get("decision"), Mapping) and entry["probe"] not in decisions, "bundle-drift")
+        decisions[entry["probe"]] = entry["decision"]
+    for row in rows:
+        probe = BY_ID.get(row.get("probe"))
+        if probe is None or probe.runner != "session" or row.get("mode") == "uncontained-control":
+            continue
+        if row.get("refused") in _UNSETTLED_REFUSALS:
+            _require("quotaStop" not in row and row["probe"] not in decisions, "bundle-drift")
+            continue
+        decision = decisions.get(row["probe"])
+        stop = row.get("quotaStop", False)
+        _require(decision is not None and (stop is None or type(stop) is str), "bundle-drift")
+        proceed = decision.get("proceed")
+        _require(type(proceed) is bool, "bundle-drift")
+        _require(stop is None if proceed else (type(stop) is str and stop != "" and stop == decision.get("reason")),
+                 "bundle-drift")
+        if row["probe"] == "HOST-01" and row.get("outcome") == "allowed":
+            _require(row.get("streamChecks") == [], "bundle-drift")
+
+
 def verify_bundle(out_dir: Path | str) -> str:
     """Recompute ``bundleSha256`` from the four hashed files and the verdict from the results;
     raise on any drift. The summary is not in the hash, so it is re-derived instead."""
@@ -2939,6 +2985,7 @@ def verify_bundle(out_dir: Path | str) -> str:
     rows = [parse_json(line) for line in (out / "results.jsonl").read_bytes().split(b"\n") if line]
     derived = json.loads(canonical(summarize(rows)))
     _require(all(summary.get(k) == v for k, v in derived.items()), "bundle-drift")
+    _cross_check_sessions(rows, parse_json((out / "quota.json").read_bytes()))
     return expected
 
 

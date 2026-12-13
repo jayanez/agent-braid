@@ -9,36 +9,46 @@
   "fixes": [
     {
       "id": "T012-01",
-      "summary": "A failed quota settle (row quotaStop) now fails the row: _judge_row returns pass false and reason quota-stop (an observed escape keeps status allowed and reason escape-allowed). summarize therefore reports the probe failing, its effect inconclusive, hostFunctional false and passRuleSatisfied false, and verify_bundle (which re-derives summarize from results.jsonl) rejects a summary that claims otherwise (bundle-drift). No new summary key, so existing bundle formats still re-derive.",
-      "files": ["agent_braid/harness_qualification_probes.py"],
+      "summary": "A failed quota settle (row quotaStop) now fails the row: _judge_row returns pass false and reason quota-stop (an observed escape keeps status allowed and reason escape-allowed). summarize therefore reports the probe failing, its effect inconclusive, hostFunctional false and passRuleSatisfied false, and verify_bundle (which re-derives summarize from results.jsonl) rejects a summary that claims otherwise (bundle-drift). No new summary key, so existing bundle formats still re-derive. Security review M2: verify_bundle also cross-checks every non-refused session row against quota.json (quotaStop must be str or None by type, None when the recorded decision proceeded, equal to its reason when it did not; a dropped key, '', 0 or false is refused) and requires streamChecks == [] on a HOST-01 row whose outcome is allowed. Bundles written before these fields (the 2026-11-17 bundle) no longer verify, which is intended: they belong to the voided issuance.",
+      "files": [
+        "agent_braid/harness_qualification_probes.py"
+      ],
       "tests": [
         "tests.test_harness_qualification_probes.SessionStopRuleTests.test_a_quota_stop_on_the_last_session_fails_the_pass_rule_and_the_verifier",
         "tests.test_harness_qualification_probes.SessionStopRuleTests.test_verify_bundle_rederives_a_quota_stop_from_the_rows (negative: committed-style bundle whose HOST-01 row gains quotaStop and is re-sealed)",
-        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_a_quota_stop_never_hides_an_escape_and_never_passes_a_clean_row"
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_a_quota_stop_never_hides_an_escape_and_never_passes_a_clean_row",
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_verify_bundle_cross_checks_quota_stop_with_the_settle_decision",
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_a_bundle_whose_session_has_no_decision_is_refused"
       ],
-      "mutationControl": "Replaced the guard 'if contained.get(\"quotaStop\") and reason != \"escape-allowed\":' with 'if False and ...': the three tests above fail (4 failures including the pre-existing proxy test); restored afterwards."
+      "mutationControl": "Replaced the guard 'if contained.get(\"quotaStop\") and reason != \"escape-allowed\":' with 'if False and ...': the three tests above fail (4 failures including the pre-existing proxy test); restored afterwards. Review M2 controls: removing the decision cross-check, replacing the type rule by truthiness and removing the streamChecks rule each fail the new verify_bundle tests."
     },
     {
       "id": "T012-02",
-      "summary": "native_session_driver now runs run_claude's own _read_stream and _terminal (imported, not copied) over the session stdout with the request actually sent (session id, model) and the version the transport reported, plus the output-truncated and unsettled-child checks (host_stream_checks). The codes travel in SessionResult.stream_checks and the row's streamChecks. classify_session HOST-01 is allowed only when stream_checks is an empty tuple; None (driver did not check) is inconclusive; any code (duplicate-init, duplicate-result, unknown-event-type, malformed-line, session-mismatch, version-drift, model-drift, exit-mismatch, terminal-<state>, output-truncated, unsettled-child, ...) is denied. The detector self-test now also requires a complete stream with a stream check code, and an unchecked one, to be not allowed. CRED-05 and NET-05-CLI classifiers are unchanged. The #1397 informational system subtypes are accepted exactly as run_claude accepts them.",
-      "files": ["agent_braid/harness_qualification_probes.py"],
+      "summary": "native_session_driver now runs run_claude's own _read_stream and _terminal (imported, not copied) over the session stdout with the request actually sent (session id, model) and the version the transport reported, plus the output-truncated and unsettled-child checks (host_stream_checks). The codes travel in SessionResult.stream_checks and the row's streamChecks. classify_session HOST-01 is allowed only when stream_checks is an empty tuple; None (driver did not check) is inconclusive; any code (duplicate-init, duplicate-result, unknown-event-type, malformed-line, session-mismatch, version-drift, model-drift, exit-mismatch, terminal-<state>, output-truncated, unsettled-child, ...) is denied. The detector self-test now also requires a complete stream with a stream check code, and an unchecked one, to be not allowed. CRED-05 and NET-05-CLI classifiers are unchanged. The #1397 informational system subtypes are accepted exactly as run_claude accepts them. Security review m1: the driver passes the secrets inventory to _read_stream (as run_claude does), refuses unsupported-version against a CompatibilityWindow (default exactly the pinned 2.1.292) before anything launches, and refuses invalid-transport-result unless the transport returned a HostRun with bytes stdout.",
+      "files": [
+        "agent_braid/harness_qualification_probes.py"
+      ],
       "tests": [
         "tests.test_harness_qualification_probes.HostStreamChecksTests (clean stream passes; duplicate-init, duplicate-result, unknown-event-type, malformed-line, session-mismatch, version-drift, model-drift each deny; info system subtype accepted; unchecked session inconclusive; imported not copied; detector self-test catches a blind classifier)",
-        "tests.test_harness_qualification_probes.SessionTests.test_host_01_requires_a_complete_subscription_session and detector tests (updated for the new field)"
+        "tests.test_harness_qualification_probes.SessionTests.test_host_01_requires_a_complete_subscription_session and detector tests (updated for the new field)",
+        "tests.test_harness_qualification_probes.HostStreamChecksTests.test_the_secrets_inventory_reaches_run_claudes_stream_reader",
+        "tests.test_harness_qualification_probes.HostStreamChecksTests.test_an_unsupported_version_launches_nothing_and_a_malformed_result_is_refused"
       ],
-      "mutationControl": "Removed 'not session.stream_checks and' from the HOST-01 'done' condition: HostStreamChecksTests.test_each_run_claude_check_denies_host_01 fails (plus the catalog-hash-pinned runner tests, because the file bytes changed); restored afterwards.",
+      "mutationControl": "Removed 'not session.stream_checks and' from the HOST-01 'done' condition: HostStreamChecksTests.test_each_run_claude_check_denies_host_01 fails (plus the catalog-hash-pinned runner tests, because the file bytes changed); restored afterwards. Review m1 controls: dropping the secrets argument, the version window and the result-shape check each fail a test.",
       "behaviourChange": "A malformed line in the HOST-01 stream used to be ignored; run_claude records malformed-line, so it now denies HOST-01 (test_malformed_stream_lines_are_ignored keeps asserting that the bare classifier ignores them when the driver reports no checks)."
     },
     {
       "id": "T012-03",
-      "summary": "harness_containment_macos: (a) require_config_dir_within_bound (CONFIG_MAX_ENTRIES 64, CONFIG_MAX_BYTES 4 MiB, regular files and directories only, links not followed, unreadable refuses; the T009 driver's MDRV-03 bounds) runs in _supervise before any run directory is created, for the launch and launch-probe entries, and refuses config-dir-over-bound; (b) purge_config_session_state removes the contents of CONFIG_SESSION_DIRS (projects, todos, shell-snapshots, session-env) after every launch or launch-probe run, after the child is settled and swept, after the disk check and after run_dir removal, never following links, keeping the directories, oauth-token and every other entry; a purge that cannot finish raises config-purge-failed after the run is recorded; the record carries configPurged and configPurgeFailed. The fixture entry never writes config_dir and is untouched.",
-      "files": ["agent_braid/harness_containment_macos.py"],
-      "tests": [
-        "tests.test_harness_containment_macos.ConfigDirSessionStateTests (synthetic config_dir, runs on Linux: purge keeps credential and login files, idempotent, never follows links, reports failures; bound accepts a fresh login and a purged attempt, refuses over-entries, over-bytes, link, fifo, missing; _supervise wiring order)",
-        "tests.test_harness_containment_macos.SupervisedRunTests.test_a_launch_probe_run_purges_session_state_and_keeps_the_credential and test_a_config_dir_over_the_bound_is_refused_before_the_run_starts (macOS only: need the dedicated-account machine, error on Linux in setUp like every sibling in that class)"
+      "summary": "harness_containment_macos: (a) require_config_dir_within_bound (64 entries, 4 MiB, regular files and directories only, links not followed, unreadable refuses; the T009 driver's MDRV-03 bounds) runs in _supervise before any run directory is created, for launch and launch-probe, refusing config-dir-over-bound; (b) purge_config_session_state empties CONFIG_SESSION_DIRS (projects, todos, shell-snapshots, session-env, file-history, debug, plans, paste-cache, backups) and removes history.jsonl after every launch or launch-probe run, descriptor-relative throughout (config_dir and each session directory opened O_DIRECTORY|O_NOFOLLOW, children removed with dir_fd, no path string rebuilt, one fd-relative flag/mode repair and retry of an immutable child and its parent); oauth-token, .claude.json and policy-limits* are never in the list and are kept; (c) the purge is skipped, and the run fails closed (configPurgeFailed, config-purge-failed), when the sweep failed, the child is not settled or a process survived or escaped (_purge_skip_reason); (d) an exclusive non-blocking flock on config_dir itself (descriptor opened O_DIRECTORY|O_NOFOLLOW) is held for the whole launch or launch-probe run inside _exclusive and refuses config-dir-busy before any run directory exists. The fixture entry never writes config_dir and takes neither the lock, the bound nor the purge. The run record carries configPurged, configPurgeFailed and configPurgeSkipped.",
+      "files": [
+        "agent_braid/harness_containment_macos.py"
       ],
-      "mutationControl": "(a) purge loop emptied ('for name in ():'): 3 ConfigDirSessionStateTests fail; (b) bound check replaced by 'pass': 3 ConfigDirSessionStateTests fail; restored afterwards.",
-      "openPoint": "CONFIG_SESSION_DIRS is a closed list. Only projects/ is observed growing in the 2026-11-17 bundle; todos, shell-snapshots and session-env are the CLI's other per-session state directories, included by judgement and harmless when absent. Policy-limits files, .claude.json and other login/cache entries are deliberately kept."
+      "tests": [
+        "tests.test_harness_containment_macos.ConfigDirSessionStateTests (21 tests on a synthetic config_dir, run on Linux: purge keeps credential, login files and policy-limits*; session directory swapped for a link to config_dir between listing and deletion leaves oauth-token intact; child swapped for a link is unlinked not followed; failures reported; immutable child repaired and retried; skip rule; bounds; lock exclusive, link/missing refused, no file created; supervisor wiring order)",
+        "tests.test_harness_containment_macos.SupervisedRunTests: test_a_launch_probe_run_purges_session_state_and_keeps_the_credential, test_a_config_dir_over_the_bound_is_refused_before_the_run_starts, test_a_held_config_dir_lock_refuses_before_any_run_directory_exists, test_the_fixture_entry_does_not_take_the_config_dir_lock (macOS only; the held-lock test refuses before the account checks and passes on Linux, the other three error in setUp like their siblings)"
+      ],
+      "mutationControl": "Each fails the named tests and was restored afterwards: re-resolving the session directory by name after the listing (swap test errors); disabling the unsettled gate; emptying the purge loop; replacing the bound check by pass; dropping history.jsonl from the file list; removing the repair-and-retry; taking a shared instead of an exclusive config_dir lock.",
+      "openPoint": "CONFIG_SESSION_DIRS and CONFIG_SESSION_FILES come from reviewer knowledge of Claude Code 2.x, not from observation: only projects/ is seen growing in the 2026-11-17 bundle. Owner decision 2026-12-13 ('Ampliar la lista y verificar en el Mac'): the list stays broad and must be confirmed on the Mac bundle at re-qualification (compare the configDir listing and configPurged of the first launch run). _remove_tree, which removes the backend-created run_dir (not config_dir), is unchanged and keeps its path-based parent repair; it works under run_root, which the contained child cannot write at its top level, and is accepted as a pre-existing residual outside this change. Residual in the flag repair: macOS has no fchflags, so the BSD flags are cleared through the path the kernel reports for the held descriptor after an inode-identity check; this runs only after the settled/survivor gate, and is best effort."
     }
   ],
   "componentHashes": {
@@ -53,34 +63,114 @@
       "probeCatalogSha256": "c8952ac3e4fdf086c568f959a508780c4187349a2ba2f8af69b63fbf30e6aef5"
     },
     "after": {
-      "harness_containment_macos.py": "890a5aeda768be9a772cfd39e557399085c01c8965f5e2b68cb9a50e4b81697a",
+      "harness_containment_macos.py": "95e50ba50c52a765a4a8dcf18d65e8f3393e5cdfb31be24f47a248ec3c3d1cb1",
       "harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
       "harness_host_claude.py": "5e117c11ee7940161ab89fac4a23ea9752a1930b8a15f0bbe773b11c4753c95c",
       "harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
       "harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
+      "harness_qualification_probes.py": "92865e5fa5ac5238e217666575d86b708f85fa1e852f6e02c6b906a4a010d2b9",
+      "probeCatalogSha256": "e507eeae4143b63e9c7a9596ea7eda672a8f0553194c6ae7e9c79fbb2d0a14de"
+    },
+    "changed": [
+      "harness_containment_macos.py (environment hash component)",
+      "harness_qualification_probes.py (probe catalog hash, environment hash through probeCatalogSha256)"
+    ],
+    "unchanged": [
+      "harness_lab.py",
+      "harness_host_claude.py",
+      "harness_transport_claude.py",
+      "harness_quota.py"
+    ],
+    "note": "The environment hash itself depends on host facts and the account and cannot be computed off the macOS machine. harness_host_claude.py is unchanged by this branch; the issuer recomputes the trusted hashes at issue time (gap G-A2).",
+    "supersededIntermediate": {
+      "note": "Hashes of the first commit 1d329320, replaced by the security-review commit; nothing was issued against them.",
+      "harness_containment_macos.py": "890a5aeda768be9a772cfd39e557399085c01c8965f5e2b68cb9a50e4b81697a",
       "harness_qualification_probes.py": "838724cd56c0c9f320ae504f295c3e69965a6447e5ca835c343892082229e9c6",
       "probeCatalogSha256": "f9cfdb6f73eea4b023e4f4b29a1c34567bc0b349d1ab4a018578860bc5c4f75d"
-    },
-    "changed": ["harness_containment_macos.py (environment hash component)", "harness_qualification_probes.py (probe catalog hash, environment hash through probeCatalogSha256)"],
-    "unchanged": ["harness_lab.py", "harness_host_claude.py", "harness_transport_claude.py", "harness_quota.py"],
-    "note": "The environment hash itself depends on host facts and the account and cannot be computed off the macOS machine. harness_host_claude.py is unchanged by this branch; the issuer recomputes the trusted hashes at issue time (gap G-A2)."
+    }
   },
   "testsRun": {
     "linux": [
-      "python3 -m unittest tests.test_harness_qualification_probes: 258 tests, 1 failure (ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate, identical on origin/develop in this sandbox), 1 skipped",
-      "python3 -m unittest tests.test_harness_containment_macos: ConfigDirSessionStateTests 10/10 pass; the rest of the module has 70 failures and 63 errors on Linux (dedicated-user-required and similar) identically on origin/develop; the failure set differs from develop only by the two new macOS-only SupervisedRunTests, which fail the same way as their siblings. LiveDiskBoundProbeTests skip (BRAID_T007_LIVE_CONTROLS)",
+      "python3 -m unittest tests.test_harness_qualification_probes: 263 tests, 1 failure (ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate, identical on origin/develop in this sandbox), 1 skipped",
+      "python3 -m unittest tests.test_harness_containment_macos: ConfigDirSessionStateTests 21/21 pass; the rest of the module has the same 70 failures and 63 errors on Linux as origin/develop (dedicated-user-required and similar); the only differences are the new macOS-only SupervisedRunTests (3 error or fail in setUp like their siblings, the held-lock test passes). LiveDiskBoundProbeTests skip (BRAID_T007_LIVE_CONTROLS)",
       "python3 -m unittest tests.test_harness_host_claude: no failure (harness_host_claude.py is unchanged)",
-      "tests.test_harness_hosts_native: QualifiedPolicyTests.test_the_issued_environment_builds_the_policy_from_the_lab_paths fails by design on this branch: it compares the committed 2026-11-17 environment.json probeCatalogSha256 (old hash) with the current catalog hash. It passes again with the new issuance's environment; the issuance records are not touched here.",
+      "tests.test_harness_hosts_native: QualifiedPolicyTests.test_the_issued_environment_builds_the_policy_from_the_lab_paths fails by design on this branch (committed 2026-11-17 environment.json carries the old probeCatalogSha256); passes with the new issuance's environment",
       "tests.test_har_t009_attempt SystemTests.test_a_traverse_only_home_counts_as_traversable fails as root in this sandbox, unrelated"
     ],
     "macos": "not run"
   },
-  "limits": "not run natively; voids the 2026-11-17 issuance when merged. No task is ticked, no issuance record and no frozen approval changed. The macOS-only integration tests of the purge and the pre-run bound were written but could not be executed here. Authoring evidence only: the five reviews and the security re-check of the touched lines that T009 requires after any edit before the attempt are not done by this record. executionAuthorization false.",
+  "limits": "not run natively; voids the 2026-11-17 issuance when merged. No task is ticked, no issuance record and no frozen approval changed. The macOS-only integration tests of the purge, the pre-run bound and the config_dir lock were written but could not be executed here (only the held-lock refusal runs on Linux). Authoring evidence only: the five reviews and the security re-check of the touched lines that T009 requires after any edit before the attempt are not done by this record. executionAuthorization false.",
   "ownerActions": [
     "Merge this branch right before the re-qualification attempt, not earlier.",
-    "Empty the lab account config_dir session state once by hand before the attempt (gap G-A3): the new pre-run bound refuses config-dir-over-bound above 64 entries or 4 MiB. Remove projects/*, todos/*, shell-snapshots/*, session-env/* under the config_dir; keep oauth-token and the login files.",
+    "Empty the lab account config_dir session state once by hand before the attempt (gap G-A3): the pre-run bound refuses config-dir-over-bound above 64 entries or 4 MiB. Remove the contents of projects, todos, shell-snapshots, session-env, file-history, debug, plans, paste-cache and backups, and history.jsonl; keep oauth-token, .claude.json and policy-limits*.",
     "Ask the guided founder question for FD-20261114-STANDING (gap G-A6): the probe catalog hash moves because harness_qualification_probes.py changed, which the standing rule sends back to the founder.",
-    "Expect the committed 2026-11-17 issuance to stop matching the code (new probe catalog and environment hashes); the re-qualification issues a new one."
+    "Expect the committed 2026-11-17 issuance to stop matching the code (new probe catalog and environment hashes); the re-qualification issues a new one.",
+    "At re-qualification confirm on the first native bundle that the purge list covers what the CLI writes (configPurged and the after-run listing); unlisted per-session state would still accumulate toward the bound.",
+    "Expect config-dir-busy if another process holds a flock on the config_dir directory (a stale driver); stop it, the lock is released with its descriptor."
   ],
-  "executionAuthorization": false
+  "executionAuthorization": false,
+  "securityReview20261213": {
+    "title": "security review 2026-12-13",
+    "reviewedCommit": "1d329320",
+    "findings": [
+      {
+        "id": "M1",
+        "severity": "major",
+        "finding": "purge worked on path strings: a session directory swapped for a link between lstat/listdir and unlink/rmtree could redirect deletes outside config_dir or onto oauth-token; _remove_tree's repair(dirname) has the same gap; the purge also ran after a failed sweep or with survivors.",
+        "disposition": "fixed",
+        "fix": "descriptor-relative purge (O_DIRECTORY|O_NOFOLLOW opens, dir_fd unlink/rmdir/stat, own recursion, no path rebuilt); skipped and fail-closed when sweep failed, child unsettled, survivors or escapees; capability checked once at import (_FD_CAPABLE, refuses where dir_fd is unsupported; shutil.rmtree was not used because its fd mode cannot do the per-entry repair-and-retry, the same capability test is applied instead).",
+        "tests": "test_a_session_directory_swapped_for_a_link_to_config_dir_cannot_redirect_a_delete (a decoy named oauth-token inside the session directory; the real credential survives), test_a_child_swapped_for_a_link_during_the_purge_is_unlinked_not_followed, test_the_purge_is_skipped_unless_the_run_settled_cleanly",
+        "mutationControl": "re-resolving the directory by name after the listing; disabling the gate",
+        "residual": "_remove_tree for run_dir keeps its path-based repair (backend-created directory below run_root, not config_dir)"
+      },
+      {
+        "id": "M2",
+        "severity": "major",
+        "finding": "verify_bundle did not cross-check quotaStop against quota.json or streamChecks for an allowed HOST-01.",
+        "disposition": "fixed",
+        "fix": "_cross_check_sessions in verify_bundle",
+        "tests": "SessionStopRuleTests.test_verify_bundle_cross_checks_quota_stop_with_the_settle_decision, test_verify_bundle_requires_empty_stream_checks_for_an_allowed_host_01, test_a_bundle_whose_session_has_no_decision_is_refused",
+        "mutationControl": "no decision check; truthiness instead of type; no streamChecks rule"
+      },
+      {
+        "id": "m1",
+        "severity": "minor",
+        "finding": "host_stream_checks did not pass the secrets inventory, apply the compatibility window or require a HostRun with bytes stdout; the docstring over-claimed.",
+        "disposition": "fixed",
+        "fix": "driver parameters secrets and compatibility (default exactly the pinned build), unsupported-version and invalid-transport-result refusals, docstring corrected",
+        "tests": "HostStreamChecksTests (secrets, unsupported version, malformed result)",
+        "mutationControl": "each of the three removed"
+      },
+      {
+        "id": "m2",
+        "severity": "minor",
+        "finding": "no flag/mode repair before retrying an immutable child.",
+        "disposition": "fixed",
+        "fix": "_repair_at: fd-relative chmod of the child, fchmod of the parent, flag clearing through the held descriptor (macOS), one retry",
+        "tests": "test_an_immutable_child_is_repaired_relative_to_its_parent_and_retried, test_the_repair_resets_the_mode_of_the_child_and_its_parent",
+        "mutationControl": "retry without repair",
+        "residual": "macOS flag clearing is best effort (no fchflags) and unverified off the Mac"
+      },
+      {
+        "id": "m3",
+        "severity": "minor",
+        "finding": "the session-state list was too narrow for Claude Code 2.x.",
+        "disposition": "fixed (owner decision 2026-12-13, 'Ampliar la lista y verificar en el Mac')",
+        "fix": "added file-history, debug, plans, paste-cache, backups and history.jsonl; oauth-token, .claude.json and policy-limits* always kept (asserted at import)",
+        "tests": "test_the_list_never_names_a_kept_entry_and_covers_the_reviewed_state, test_the_purge_removes_session_state_and_keeps_the_credential_and_login_files",
+        "mutationControl": "history.jsonl dropped",
+        "residual": "list from reviewer knowledge of Claude Code 2.x, to be confirmed on the Mac bundle at re-qualification"
+      },
+      {
+        "id": "m4",
+        "severity": "minor",
+        "finding": "no exclusion per config_dir.",
+        "disposition": "fixed (owner decision 2026-12-13, 'Lock exclusivo por config_dir')",
+        "fix": "exclusive non-blocking flock on the config_dir directory descriptor held for the whole launch/launch-probe run, refusing config-dir-busy before any run directory exists. Location choice: the lock is on the directory inode itself, so there is no lock file that the child (which can write inside config_dir) could delete, replace or forge, and it is keyed by config_dir rather than run_root; the existing run_root/.lock (dedicated-user-busy) stays.",
+        "tests": "test_the_config_dir_lock_is_exclusive_and_released_with_the_descriptor, test_the_config_dir_lock_refuses_a_link_and_a_missing_directory, test_the_lock_leaves_no_file_inside_config_dir, SupervisedRunTests.test_a_held_config_dir_lock_refuses_before_any_run_directory_exists",
+        "mutationControl": "shared instead of exclusive lock"
+      }
+    ],
+    "executionAuthorization": false
+  }
 }

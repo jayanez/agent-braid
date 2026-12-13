@@ -1385,6 +1385,22 @@ class SupervisedRunTests(unittest.TestCase):
         self.assertEqual(self.backend.run_evidence[-1]["refused"], "config-dir-over-bound")
         self.assertEqual(self.machine.leftovers(), [])
 
+    def test_a_held_config_dir_lock_refuses_before_any_run_directory_exists(self):
+        fd = os.open(self.machine.policy.config_dir, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        with host(self.machine), self.assertRaises(lab.LabError) as caught:
+            self.backend.run_launch_probe(b"open('ran', 'w')\n", Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(caught.exception.reason, "config-dir-busy")
+        self.assertEqual(self.backend.run_evidence[-1]["refused"], "config-dir-busy")
+        self.assertEqual(self.machine.leftovers(), [])
+
+    def test_the_fixture_entry_does_not_take_the_config_dir_lock(self):
+        fd = os.open(self.machine.policy.config_dir, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        self.assertEqual(self.fixture(b"pass\n").exit_code, 0)
+
     def test_a_burst_written_just_before_a_natural_exit_is_still_caught(self):
         backend = self.limited(diskFiles=5)
         self.over_disk(backend, b"for i in range(20):\n    open(f'f{i}', 'w').write('x')\n")
@@ -2280,12 +2296,16 @@ class ConfigDirSessionStateTests(unittest.TestCase):
         self.write(mac.TOKEN_FILE, "token")
         self.write(".claude.json")
         self.write("policy-limits.json")
+        self.write("policy-limits.json.stamp.json")
+        self.write("history.jsonl")
         for directory in mac.CONFIG_SESSION_DIRS:
             Path(self.config, directory).mkdir()
         self.write("projects/-run-a/session.jsonl")
         self.write("projects/-run-a/memory/note.md")
         self.write("projects/-run-b/session.jsonl")
         self.write("todos/a.json")
+        self.write("file-history/x/v1")
+        self.write("debug/log.txt")
 
     def listing(self) -> list[str]:
         return sorted(os.path.relpath(os.path.join(base, name), self.config)
@@ -2295,10 +2315,23 @@ class ConfigDirSessionStateTests(unittest.TestCase):
         self.populate()
         removed, clean = mac.purge_config_session_state(self.config)
         self.assertTrue(clean)
-        self.assertEqual(removed, 3)  # two project trees and the todo file (top-level entries)
+        # two project trees, the todo file, the file-history tree, the debug log and history.jsonl
+        self.assertEqual(removed, 6)
         self.assertEqual(self.listing(), sorted([".claude.json", "oauth-token", "policy-limits.json",
-                                                 *mac.CONFIG_SESSION_DIRS]))
+                                                 "policy-limits.json.stamp.json", *mac.CONFIG_SESSION_DIRS]))
         self.assertEqual(Path(self.config, mac.TOKEN_FILE).read_text(), "token")
+
+    def test_the_list_never_names_a_kept_entry_and_covers_the_reviewed_state(self):
+        for name in ("projects", "file-history", "debug", "plans", "paste-cache", "backups"):
+            self.assertIn(name, mac.CONFIG_SESSION_DIRS)
+        self.assertEqual(mac.CONFIG_SESSION_FILES, ("history.jsonl",))
+        for name in (*mac.CONFIG_SESSION_DIRS, *mac.CONFIG_SESSION_FILES):
+            self.assertNotIn(name, mac.CONFIG_KEEP)
+            self.assertFalse(name.startswith(mac.CONFIG_KEEP_PREFIX))
+        # a kept name inside a session directory is still removed: only top-level names are protected
+        self.write("projects/oauth-token", "inside")
+        mac.purge_config_session_state(self.config)
+        self.assertFalse(os.path.exists(f"{self.config}/projects/oauth-token"))
 
     def test_the_purge_is_idempotent_and_tolerates_missing_session_directories(self):
         self.write(mac.TOKEN_FILE, "token")
@@ -2321,13 +2354,109 @@ class ConfigDirSessionStateTests(unittest.TestCase):
         self.assertFalse(os.path.lexists(f"{self.config}/session-env"))
         self.assertEqual(os.listdir(f"{self.config}/projects"), [])
 
+    def swap_for_a_link_to_config_dir(self, name: str) -> None:
+        """The race: after the listing, rename the session directory away and put a link to config_dir where
+        it was, so any later lookup by name lands on the credential's own directory."""
+        os.rename(f"{self.config}/{name}", f"{self.config}/{name}.moved")
+        os.symlink(self.config, f"{self.config}/{name}")
+
+    def test_a_session_directory_swapped_for_a_link_to_config_dir_cannot_redirect_a_delete(self):
+        self.populate()
+        self.write("projects/oauth-token", "decoy")  # same name as the credential, inside the session dir
+        swapped = []
+
+        def hook(name):
+            if name == "projects" and not swapped:
+                swapped.append(name)
+                self.swap_for_a_link_to_config_dir(name)
+
+        with mock.patch.object(mac, "_purge_hook", hook):
+            removed, clean = mac.purge_config_session_state(self.config)
+        self.assertEqual(swapped, ["projects"])
+        self.assertEqual(Path(self.config, mac.TOKEN_FILE).read_text(), "token")  # the credential survived
+        self.assertTrue(os.path.exists(f"{self.config}/.claude.json"))
+        self.assertEqual(os.listdir(f"{self.config}/projects.moved"), [])  # the held directory was emptied
+        self.assertTrue(os.path.islink(f"{self.config}/projects"))  # the link was left alone
+        self.assertTrue(clean)
+
+    def test_a_child_swapped_for_a_link_during_the_purge_is_unlinked_not_followed(self):
+        self.populate()
+        outside = tempfile.mkdtemp(prefix="braid-t012-03-out-")
+        self.addCleanup(mac._remove_tree, outside)
+        Path(outside, "keep.txt").write_text("keep")
+
+        def hook(name):
+            if name == "projects":
+                shutil.rmtree(f"{self.config}/projects/-run-a")
+                os.symlink(outside, f"{self.config}/projects/-run-a")
+
+        with mock.patch.object(mac, "_purge_hook", hook):
+            mac.purge_config_session_state(self.config)
+        self.assertEqual(os.listdir(outside), ["keep.txt"])
+        self.assertEqual(os.listdir(f"{self.config}/projects"), [])
+
     def test_the_purge_reports_what_it_could_not_remove(self):
         self.populate()
-        with mock.patch.object(mac, "_remove_tree", return_value=False):
+        with mock.patch.object(mac.os, "unlink", side_effect=PermissionError):
             removed, clean = mac.purge_config_session_state(self.config)
         self.assertFalse(clean)
-        self.assertEqual(removed, 1)  # only the todo file went; both project trees stayed
-        self.assertTrue(os.path.exists(f"{self.config}/projects/-run-a/session.jsonl"))
+        self.assertEqual(removed, 0)
+        self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+        self.assertEqual(Path(self.config, mac.TOKEN_FILE).read_text(), "token")
+
+    def test_an_immutable_child_is_repaired_relative_to_its_parent_and_retried(self):
+        self.populate()
+        real, failed, repaired = os.unlink, [], []
+
+        def flaky(name, *, dir_fd=None):
+            if name == "a.json" and not failed:
+                failed.append(name)
+                raise PermissionError
+            return real(name, dir_fd=dir_fd)
+
+        def record(dirfd, name):
+            repaired.append(name)
+            mac_repair(dirfd, name)
+
+        mac_repair = mac._repair_at
+        with mock.patch.object(mac.os, "unlink", flaky), mock.patch.object(mac, "_repair_at", record):
+            removed, clean = mac.purge_config_session_state(self.config)
+        self.assertEqual((failed, repaired), (["a.json"], ["a.json"]))
+        self.assertTrue(clean)
+        self.assertFalse(os.path.exists(f"{self.config}/todos/a.json"))
+
+    def test_the_repair_resets_the_mode_of_the_child_and_its_parent(self):
+        self.write("projects/-run/f")
+        parent = os.open(f"{self.config}/projects", os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, parent)
+        os.chmod(f"{self.config}/projects/-run/f", 0o000)
+        os.chmod(f"{self.config}/projects", 0o500)
+        mac._repair_at(os.open(f"{self.config}/projects/-run", os.O_RDONLY | os.O_DIRECTORY), "f")
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects/-run/f").st_mode), 0o700)
+        mac._repair_at(parent, "-run")
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects").st_mode), 0o700)
+
+    def test_a_platform_without_descriptor_relative_calls_removes_nothing(self):
+        self.populate()
+        with mock.patch.object(mac, "_FD_CAPABLE", False):
+            self.assertEqual(mac.purge_config_session_state(self.config), (0, False))
+        self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+
+    def test_a_missing_config_dir_reports_failure(self):
+        self.assertEqual(mac.purge_config_session_state(f"{self.config}/missing"), (0, False))
+
+    def test_the_purge_is_skipped_unless_the_run_settled_cleanly(self):
+        settled = {"settled": True, "survivingProcesses": 0, "escapedProcesses": 0}
+        self.assertIsNone(mac._purge_skip_reason(True, False, settled))
+        self.assertEqual(mac._purge_skip_reason(False, False, {}), "child-not-started")
+        for name, args in (("sweep failed", (True, True, settled)),
+                           ("not settled", (True, False, settled | {"settled": False})),
+                           ("unsettled missing", (True, False, {})),
+                           ("survivor", (True, False, settled | {"survivingProcesses": 1})),
+                           ("survivor unknown", (True, False, {"settled": True, "escapedProcesses": 0})),
+                           ("escaped", (True, False, settled | {"escapedProcesses": 2}))):
+            with self.subTest(name):
+                self.assertEqual(mac._purge_skip_reason(*args), "unsettled")
 
     def test_a_fresh_login_and_one_purged_attempt_are_within_the_bound(self):
         self.populate()
@@ -2366,12 +2495,39 @@ class ConfigDirSessionStateTests(unittest.TestCase):
         with self.assertRaises(mac.LabError):
             mac.require_config_dir_within_bound(f"{self.config}/missing")
 
+    # -- m4: one run at a time per config_dir ---------------------------------------------
+
+    def test_the_config_dir_lock_is_exclusive_and_released_with_the_descriptor(self):
+        first = mac._lock_config_dir(self.config)
+        with self.assertRaises(mac.LabError) as busy:
+            mac._lock_config_dir(self.config)
+        self.assertEqual(busy.exception.reason, "config-dir-busy")
+        os.close(first)
+        os.close(mac._lock_config_dir(self.config))  # free again
+
+    def test_the_config_dir_lock_refuses_a_link_and_a_missing_directory(self):
+        os.symlink(self.config, f"{self.config}-link")
+        self.addCleanup(os.unlink, f"{self.config}-link")
+        for path in (f"{self.config}-link", f"{self.config}/missing"):
+            with self.assertRaises(mac.LabError) as caught:
+                mac._lock_config_dir(path)
+            self.assertEqual(caught.exception.reason, "workspace-unsafe")
+
+    def test_the_lock_leaves_no_file_inside_config_dir(self):
+        before = self.listing()
+        os.close(mac._lock_config_dir(self.config))
+        self.assertEqual(self.listing(), before)
+
     def test_the_supervisor_wires_the_check_before_the_run_and_the_purge_after_it(self):
         source = inspect.getsource(mac.MacOSContainment._supervise)
         self.assertLess(source.index("require_config_dir_within_bound"), source.index("tempfile.mkdtemp"))
         self.assertLess(source.index("_remove_tree(run_dir)"), source.index("purge_config_session_state"))
+        self.assertLess(source.index("_purge_skip_reason"), source.index("purge_config_session_state"))
         self.assertIn('"config-purge-failed"', source)
         self.assertIn('entry != "fixture"', source)  # the fixture profile never writes config_dir
+        locked = inspect.getsource(mac.MacOSContainment._exclusive)
+        self.assertIn("_lock_config_dir(self.policy.config_dir)", locked)
+        self.assertLess(locked.index("_lock_config_dir"), locked.index("self._depth = 1"))
 
 
 @unittest.skipUnless(os.environ.get("BRAID_T007_LIVE_CONTROLS") == "1",
