@@ -241,8 +241,9 @@ Operational and quality constraints, each with its source:
 - **Tool name:** a value from an allowlist, otherwise `other` (REQ-003).
 - **Conformance gap:** a required attribute missing from the record; flagged, never
   guessed (REQ-003).
-- **Outcome classes:** correct, incorrect, ungraded and infrastructure error, plus
-  `unobserved` for a missing outcome; a task failure is not a span error and an
+- **Outcome classes:** correct, incorrect, ungraded, `not-completed`, `not-attempted`
+  and infrastructure error, plus `unobserved` for a missing outcome (amended 2026-12-13,
+  owner, see `evidence/owner-decisions-20261213.md`); a task failure is not a span error and an
   infrastructure error sets status ERROR with a closed `error.type` (REQ-008). The
   closed values are fixed in the mapping contract (T005).
 - **Span store:** the private local store of span files, separate from the SPEC-047

@@ -157,10 +157,15 @@ Every result keeps `executionAuthorization: false`.
   `evidence/t014-docs.md`; obtained: that record (2026-12-13): a SPEC-086 section in
   `docs/tooling/TELEMETRY.md` and in `docs/tooling/HARNESSING.md`, stating that exported
   spans cannot be recalled and that adoption (T015) is pending.
-- [ ] T015 (REQ-011 / SC-012): Record the adoption decision: ADR outcome, T012 result, owner decision and release (OD-8), or "not adopted".
+- [x] T015 (REQ-011 / SC-012): Record the adoption decision: ADR outcome, T012 result, owner decision and release (OD-8), or "not adopted".
   Update AT-2026-004 only after the decision, with the ADR disposition and the bounded
   decision recorded in the entry; the same update amends its capability delta from
   ingest to the egress path, keeping OD-7 (owner answer OQ-4, 2026-11-30). Dependencies: T003, T011 (and the owner's overhead
   decision that follows it), T012, T013. Target
   files: `research/adoption/2026-09-initial-triage.json`. Verification:
-  procedure_012. Planned evidence: `evidence/t015-adoption.json`; obtained: none.
+  procedure_012. Planned evidence: `evidence/t015-adoption.json`; obtained: that record
+  (2026-12-13): "not adopted yet; deferred pending the registered real-record H1
+  measurement" (OD-8, [owner record](evidence/owner-decisions-20261213.md)); the H1
+  criterion on real records is registered by hash in
+  `evidence/h1-real-registration-20261213.json`. AT-2026-004 carries a dated note only;
+  its decision stays `watch` and its capability delta is not amended, since nothing is adopted.
