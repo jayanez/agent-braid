@@ -1,5 +1,5 @@
 SpecTorque 0.4.0 · agent-braid
-21/30 (highest reachable 23.1) · 18 findings · 10 recognized decision markers · engine 0.1.37
+21/30 (highest reachable 23.1) · 13 findings · 15 recognized decision markers · engine 0.1.37
 
 E1  Unambiguity                ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
 E2  Singularity                ▓▓▓▓▓▓▓▓░░░░░░░ 1.6/3
@@ -13,15 +13,15 @@ C1  Scope discipline           ▓▓▓▓▓▓▓▓▓▓██░░░ 2.3
 C2  Implementation planning    ▓▓▓▓▓▓▓▓▓▓███░░ 2.5/3
 ▓ signal · █ verified · ░ missing
 
-Finding 1 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:68 · This statement may contain independent obligations.
-Finding 2 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:69 · This statement may contain independent obligations.
-Finding 3 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:81 · This statement may contain independent obligations.
-Finding 4 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:89 · This statement may contain independent obligations.
-Finding 5 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:98 · This statement may contain independent obligations.
-Finding 6 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:118 · This statement may contain independent obligations.
-Finding 7 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:127 · This statement may contain independent obligations.
-Finding 8 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:137 · This statement may contain independent obligations.
-Finding 9 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:146 · This statement may contain independent obligations.
-Finding 10 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:155 · This statement may contain independent obligations.
-Finding 11 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:162 · This statement may contain independent obligations.
-Finding 12 of 18 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:182 · This statement may contain independent obligations.
+Finding 1 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:71 · This statement may contain independent obligations.
+Finding 2 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:88 · This statement may contain independent obligations.
+Finding 3 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:101 · This statement may contain independent obligations.
+Finding 4 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:115 · This statement may contain independent obligations.
+Finding 5 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:171 · This statement may contain independent obligations.
+Finding 6 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:208 · This statement may contain independent obligations.
+Finding 7 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:230 · This statement may contain independent obligations.
+Finding 8 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:233 · This statement may contain independent obligations.
+Finding 9 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:244 · This statement may contain independent obligations.
+Finding 10 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:245 · This statement may contain independent obligations.
+Finding 11 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:246 · This statement may contain independent obligations.
+Finding 12 of 13 · E2.1 · warning · specs/092-harness-integrity-guards/spec.md:253 · This statement may contain independent obligations.

@@ -10,7 +10,7 @@
     23,
     24
   ],
-  "assumptions": "Hook event shapes are those modeled in harness_hooks; host behaviour is not observed. harness_search, harness_host_codex, harness_context, harness_experience and harness_lifecycle keep their current public functions. Upstream sources stay readable at the recorded commits.",
+  "assumptions": "Inputs of the guards are the shapes the contract defines; harness_hooks models event names and bounds payloads, not host event shapes, and host behaviour is not observed. harness_search, harness_host_codex, harness_experience and harness_promotion keep their public functions except the additions the contract names. Upstream sources stay readable at the recorded commits.",
   "authority_snapshot": {
     "commit": null,
     "hashes": {
@@ -116,7 +116,7 @@
     },
     "mode": "current"
   },
-  "compatibility": "Additive modules (harness_guards, harness_config_lint) and fields. Behaviour changes: an all-failed harness_search round becomes inconclusive instead of keep-base (U1), and the search policy identity changes with retry feedback (U2); both versioned. Earlier records are not re-derived. Rollback removes the new modules and reverts the two search changes.",
+  "compatibility": "Additive modules (harness_guards, harness_skill_admission, harness_config_lint) and fields. Behaviour changes: an all-failed harness_search search becomes inconclusive (no-scored-candidate) instead of keep-base, and SearchContext gains retry_feedback; the search result format moves to v0.2. ENV_ALLOWED of harness_host_codex admits NPM_CONFIG_PREFIX and PYTHONUSERBASE. Earlier records are not re-derived. Rollback removes the new modules and reverts the search and Codex changes.",
   "domain": "Offline policy functions over modeled hook events and texts, lints over caller-given configuration files, and harness search and context logic, all on synthetic or committed inputs.",
   "evidence_snapshot": {
     "commit": null,
@@ -163,43 +163,43 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t001-owner-review.md",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_001",
-          "then": "OD-1 to OD-4 are decided or deferred in a dated record and the spec is approved, amended or rejected.",
+          "then": "the open decisions OD-1 to OD-5 are decided or deferred in a dated record and the spec is approved, amended or rejected.",
           "when": "the owner reviews them"
         }
       ],
-      "text": "Owner review. The spec, plan and tasks are reviewed by the owner before any code."
+      "text": "Owner review. The owner MUST review the spec, plan and tasks before any code is written for T002 to T012."
     },
     {
       "id": "REQ-002",
       "scenarios": [
         {
-          "given": "searches where every slot raises, some slots raise, or proposals are empty",
+          "given": "three depth-1, width-3 searches whose proposers (a) raise in every slot, (b) raise in 1 slot and return in-surface proposals scored below the margin in 2 slots, and (c) return `{}` (rejected) in every slot",
           "id": "SC-002",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t002.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_002",
-          "then": "the first is inconclusive/proposer-unavailable, the second scores filled slots and counts failures, and only the third may be keep-base/no-valid-candidate.",
-          "when": "each decides"
+          "then": "(a) is `inconclusive` / `[\"no-scored-candidate\"]` with `proposerFailed` 3, (b) is `keep-base` / `[\"no-candidate-beats-base\"]` with `proposerFailed` 1, and (c) is `keep-base` / `[\"no-valid-candidate\"]` with `proposerFailed` 0.",
+          "when": "each search decides"
         }
       ],
-      "text": "Proposer failure is not keep-base (U1). An all-failed search round decides inconclusive with reason proposer-unavailable and reports a proposerFailed count."
+      "text": "Proposer failure is not keep-base (U1). When a `harness_search` search ends with 0 scored nodes in any round and at least 1 slot whose last `_obtain` outcome was `failed` (proposer exception at the transport limit), its decision MUST be `inconclusive` with reasons `[\"no-scored-candidate\"]`, the reason `harness_refinement.run_round` already gives for the same condition, and MUST NOT be `keep-base`. The result `counts` MUST carry `proposerFailed`, the number of slots whose last outcome was `failed`; those slots stay counted in `unfilled` too (`proposerFailed` ≤ `unfilled`). `harness_refinement.run_round` is unchanged."
     },
     {
       "id": "REQ-003",
       "scenarios": [
         {
-          "given": "a rejected attempt with in-surface and off-surface edits and free text",
+          "given": "a rejected proposal with 1 in-surface path, 1 off-surface path and free text, and a proposer exception",
           "id": "SC-003",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t002.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_003",
-          "then": "it holds only the fixed reason and the in-surface hashes, and the policy hash differs from the previous version.",
-          "when": "the retry context is built"
+          "then": "`retry_feedback` holds the reason code and exactly the in-surface path hash (or no hash after the exception), no off-surface path or text appears in the context, and results carry the v0.2 format.",
+          "when": "the next attempt's context is built"
         }
       ],
-      "text": "Bounded retry feedback (U2). A retry receives only a fixed-vocabulary rejection reason and in-surface change hashes; the search policy identity changes."
+      "text": "Bounded retry feedback (U2). On a retry after a rejected or failed attempt, `SearchContext.retry_feedback` MUST hold the previous attempt's reason code (the fixed code `_validate_proposal`, `_candidate_hash` or the duplicate check already records, or `proposer-failed`) and the per-path SHA-256 of the previous proposal's paths inside the slot's editable surface; it is `None` on a first attempt. Proposal text, off-surface paths and their hashes MUST NOT reach `SearchContext`. `RESULT_FORMAT` MUST move to `braid-harness-search-result/v0.2`."
     },
     {
       "id": "REQ-004",
@@ -211,91 +211,91 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t003.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_004",
-          "then": "every fix of 1cfe254..6868817 has a disposition and the checks pass.",
-          "when": "the Spec Kit and provenance checks run"
+          "then": "each of the 11 fixes in the research table has one disposition and the checks pass.",
+          "when": "the Spec Kit validator and the refinement tests (`UPSTREAM_REVISION` pin) run"
         }
       ],
-      "text": "Provenance refresh (U3). The upstream identity records that 6868817 was reviewed with a disposition per fix."
+      "text": "Provenance refresh (U3). `source-identity.json` of SPEC-048 MUST gain a `reviewedThrough` record for `6868817` (the adapted-from commit `1cfe254` stays) with one disposition per upstream fix listed in research.md, from `adopted`, `already-covered`, `not-applicable` and `deferred`. The headers of `harness_search.py` and `harness_refinement.py` MUST cite the reviewed range; `harness_manifest.py` MUST NOT be edited (REQ-014)."
     },
     {
       "id": "REQ-005",
       "scenarios": [
         {
-          "given": "two attempts",
+          "given": "two attempt directories, one nested in the other, one shared value and one symlinked directory",
           "id": "SC-005",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t004.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_005",
-          "then": "the four variables point inside each attempt's own directory, are distinct, and an injected shared value refuses.",
-          "when": "their environments are built"
+          "then": "the first two get distinct values inside their own directory, and the nested, shared and symlinked cases refuse with their codes.",
+          "when": "environments are built and registered"
         }
       ],
-      "text": "Per-attempt isolation environment (U4). The Codex adapter binds TMPDIR, HOME, NPM_CONFIG_PREFIX and PYTHONUSERBASE to the attempt directory and refuses shared values."
+      "text": "Per-attempt isolation environment (U4). A new function `harness_host_codex.attempt_env(attempt_dir, codex_home)` MUST return the 4 pairs `HOME`, `TMPDIR`, `NPM_CONFIG_PREFIX` and `PYTHONUSERBASE`, each a distinct lexical subpath of the absolute `attempt_dir`, plus `CODEX_HOME` set to the caller's `codex_home` so the existing login stays reachable; `ENV_ALLOWED` MUST admit the two new names. A caller-held `AttemptEnvRegistry` MUST refuse (`attempt-env-shared`) a second attempt whose four values equal or contain another registered attempt's. The check is lexical; the caller resolves `attempt_dir` and MUST refuse a symlink in it (`attempt-dir-symlink`)."
     },
     {
       "id": "REQ-006",
       "scenarios": [
         {
-          "given": "a labelled synthetic event set",
+          "given": "a labelled synthetic event set covering every protected pattern, every deny-list form, a `..` escape and ordinary edits and commands",
           "id": "SC-006",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t005.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_006",
-          "then": "every protected-path edit and deny-list command is denied with its reason, every ordinary event is allowed, and removing any one rule makes a test fail.",
+          "then": "each labelled event gets its expected decision and reason, and removing any one rule makes a test fail.",
           "when": "the guard runs"
         }
       ],
-      "text": "Integrity guard policy (G1). A pure function denies edits to protected paths and deny-list commands with fixed reason codes and actionable alternatives."
+      "text": "Integrity guard policy (G1). `harness_guards.integrity_guard(event)` MUST return `deny` for a modeled `PreToolUse` event that writes a protected path from the contract's list, by an edit tool or by a Bash write target the contract names (redirect, `tee`, `sed -i`), or that runs a command on the contract's deny list (including `--force-with-lease` and `+refspec` pushes), with 1 fixed reason code and 1 actionable alternative per denial; paths are normalized (separators, `.`, `..`) and a path escaping the workspace is denied as `path-escape`. Every other modeled event MUST get `allow`. Bash write targets not in the contract's forms are not detected (limit)."
     },
     {
       "id": "REQ-007",
       "scenarios": [
         {
-          "given": "texts with each class, ordinary non-ASCII text and an empty text",
+          "given": "texts with each class, Hebrew and Persian text with marks and joiners, an emoji ZWJ sequence and an empty text",
           "id": "SC-007",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t005.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_007",
-          "then": "each hidden character is reported, ordinary text is clean, and the scrubbed text differs only at the reported offsets.",
+          "then": "each hidden code point is reported at its index, the RTL and emoji texts are clean with advisory findings only, and the scrubbed text equals the input minus the reported code points.",
           "when": "checked"
         }
       ],
-      "text": "Hidden-Unicode detection (G2). A pure function reports zero-width, bidi and tag characters with offsets and returns a scrubbed candidate and its hash; it never rewrites a file."
+      "text": "Hidden-Unicode detection (G2). `harness_guards.hidden_unicode(text)` MUST report, for a text of at most 1 MiB in UTF-8, every code point of the contract's `zero-width`, `bidi-control` (U+202A–U+202E, U+2066–U+2069) and `tag` classes with its class and code-point index, and the contract's `advisory` code points (joiners and directional marks used by RTL scripts and emoji) as `advisory` findings that do not make the text unclean. With `return_text=True` it returns the scrubbed text: the input without the reported non-advisory code points. It MUST NOT write a file."
     },
     {
       "id": "REQ-008",
       "scenarios": [
         {
-          "given": "a session of synthetic events",
+          "given": "a synthetic session with targets of each class, a repeated target and 4,097 targets",
           "id": "SC-008",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t006.json; evidence/t007-registration.json; evidence/t007-trial.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_008",
-          "then": "the first mutation per target without facts is denied, a later one with facts is allowed, and the trial record reports accuracy with counts and limits.",
+          "then": "the first unsupported mutation per target is denied, a supported one is allowed, the 4,097th target and later mutations are denied with `target-budget-exceeded`, and the trial record reports accuracy with counts and limits.",
           "when": "the gate runs"
         }
       ],
-      "text": "Fact-forcing pre-mutation gate (G3). The first mutation per target needs stated facts; a registered offline trial measures decision accuracy on a labelled synthetic corpus."
+      "text": "Fact-forcing pre-mutation gate (G3). `harness_guards.FactGate` MUST deny (`facts-required`) the first mutation of each normalized target in a session until the event carries the required facts of the target's class from the contract, and MUST allow it afterwards. After 4,096 distinct targets every later mutation MUST be denied with `target-budget-exceeded` until a new `FactGate` is created. A trial registered by hash before it runs MUST measure decision accuracy on a labelled synthetic event corpus."
     },
     {
       "id": "REQ-009",
       "scenarios": [
         {
-          "given": "final turns with a trailing question outside code, a question in a code fence, a complete report and stop_hook_active true",
+          "given": "final turns with a trailing question outside code, a question inside a code fence, a missing required report, a missing required evidence reference, a complete turn, a second call for a denied `turn_id` and `stop_hook_active` true",
           "id": "SC-009",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t008.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_009",
-          "then": "only the first blocks, and the loop guard holds.",
+          "then": "the first, third and fourth are denied with their reasons and the others are allowed.",
           "when": "checked"
         }
       ],
-      "text": "Stop-turn output-form check (G4). Blocks at most once per turn and never when stop_hook_active is true."
+      "text": "Stop-turn output-form check (G4). `harness_guards.stop_check(turn, state)` MUST return `deny` with `chat-question`, `missing-report` or `missing-evidence` for a final turn that ends on a question outside a code fence, or lacks a report or evidence reference the turn input requires; it MUST deny at most 1 time per `turn_id` (the caller-held `state` records it) and MUST return `allow` when `stop_hook_active` is true."
     },
     {
       "id": "REQ-010",
@@ -307,11 +307,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t009.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_010",
-          "then": "the recorded precision and abstention counts are reproduced byte-identically, and a near-tie abstains.",
+          "then": "the recorded admitted and abstained counts are reproduced byte-identically, a near-tie abstains with `near-tie`, and a single matching skill is judged against a runner-up of 0.",
           "when": "admission runs"
         }
       ],
-      "text": "Deterministic skill admission (G5). At most one skill is admitted by a lexical score with floor, term match and margin; otherwise none; thresholds calibrated on a pinned corpus."
+      "text": "Deterministic skill admission (G5). A new module `harness_skill_admission` MUST admit at most 1 skill per request, and only when its exact `fractions.Fraction` BM25 score clears the fixed floor, the minimum term match and the fixed margin over the runner-up (0 when there is one skill); otherwise it MUST abstain with a fixed reason. The constants are pinned with a synthetic corpus whose SHA-256 is recorded; SC-010 is a regression pin, not a validation of accuracy."
     },
     {
       "id": "REQ-011",
@@ -323,43 +323,43 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t009.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_011",
-          "then": "each threshold fires once, never below it, and the stored entry is quarantined.",
+          "then": "each threshold fires once, never below it, and the stored entry's state is `quarantined`.",
           "when": "evaluated"
         }
       ],
-      "text": "Context-threshold checkpoints (G6). One checkpoint at 90 % and one at 96 % per session, stored as quarantined experience entries."
+      "text": "Context-threshold checkpoints (G6). `harness_skill_admission` MUST also provide `context_checkpoint`, which emits at most 1 checkpoint record (`braid-harness-checkpoint/v0.1`) when observed context usage first reaches 90 % and at most 1 when it first reaches 96 % in a session, and converts a checkpoint into an `ExperienceStore` proposal of kind `inconclusive` that `ExperienceStore.add` stores as `quarantined`; it MUST NOT produce an active entry."
     },
     {
       "id": "REQ-012",
       "scenarios": [
         {
-          "given": "synthetic configuration trees with each finding class and a clean tree",
+          "given": "synthetic trees with each finding class, a clean tree, a symlinked file, 257 files and a 1 MiB + 1 byte file",
           "id": "SC-012",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t010.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_012",
-          "then": "each finding is reported by rule id and location, the clean tree has none, and a changed hook command changes the fingerprint and is reported as drift.",
+          "then": "each finding is reported by rule and line, the clean tree has none, the bound cases refuse, and a changed hook command changes the fingerprint and the folded `toolSetSha256`.",
           "when": "linted"
         }
       ],
-      "text": "Agent-config security lint and hook drift (G7). Read-only lint of agent configuration and a hook fingerprint detected by check_drift."
+      "text": "Agent-config security lint and hook drift (G7). A new module `harness_config_lint` MUST report broad permission allowlists, bypass-permission settings, injection phrases and secret-like tokens in at most 256 caller-given files of at most 1 MiB each (checked with `lstat` before reading at most 1 MiB + 1 bytes), MUST refuse a symlink in any component (`symlink`) and a call over 256 files (`too-many-files`), and MUST use only patterns without nested quantifiers. Its `hook_fingerprint` over sorted (event, matcher, SHA-256 of command) triples MUST be folded by the caller into the `toolSetSha256` identity, so that `harness_lifecycle.check_drift` reports a changed hook as `stale-tool` with no change to `harness_promotion.IDENTITY`."
     },
     {
       "id": "REQ-013",
       "scenarios": [
         {
-          "given": "the shipped skills and a planted skill with an ungated publish line",
+          "given": "the shipped skills, a planted skill with an ungated publish line and a planted skill with \"never upload\"",
           "id": "SC-013",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t011.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_013",
-          "then": "the shipped skills pass or each failure is reported, and the planted skill fails.",
+          "then": "the shipped skills and the negated line pass and the ungated line fails.",
           "when": "the lint runs"
         }
       ],
-      "text": "Skill gate lint (G8). Every outward-facing instruction in a plugin SKILL.md names a gate that asks the user first."
+      "text": "Skill gate lint (G8). A test MUST fail for any line of `integrations/agent-braid/plugin/**/SKILL.md` or `integrations/agent-braid/skills/*/SKILL.md` that instructs a write outside the machine (push, pull request, comment, issue, publish, upload) without naming a gate that asks the user first; a line that forbids or negates the action (never, do not, no, not) is not an instruction. The shipped skills MUST pass with no exception list."
     },
     {
       "id": "REQ-014",
@@ -371,11 +371,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t012.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_014",
-          "then": "the SPEC-065 input hashes are unchanged, the plugin hook files are unchanged, admission is blocked for every new component, and no record claims authorization.",
+          "then": "the 9 file hashes equal their values at the base commit and in `UNHASHED`, the plugin hook files are unchanged, C6 admission is `blocked`, and no record claims authorization.",
           "when": "the boundary test runs"
         }
       ],
-      "text": "No activation. executionAuthorization false; guard components stay blocked; no plugin hook, host setting or SPEC-065 environment-hash input changes."
+      "text": "No activation. Every record and result MUST carry `executionAuthorization: false`. Each guard registered as a C6 hook entry goes through the contract's adapter to the `{decision, note}` result `harness_hooks` accepts, and `derive_admission` MUST keep C6 `blocked`. The change MUST NOT modify a plugin hook, a host setting, the SPEC-065 component-hash inputs (`harness_containment_macos.py`, `harness_lab.py`, `harness_host_claude.py`, `harness_transport_claude.py`, `harness_quota.py`) or the MDRV-04 pinned files of `harness_hosts_native.UNHASHED` (`harness_manifest.py`, `harness_context.py`, `harness_observation.py`, `system_one.py`)."
     },
     {
       "id": "REQ-015",
@@ -391,7 +391,7 @@
           "when": "the import and license checks run"
         }
       ],
-      "text": "Offline and licensed. No network, model call or new dependency; MIT notices kept; no CC BY-SA source used."
+      "text": "Offline and licensed. The code MUST import only the Python standard library and MUST NOT open a network connection or call a model. Ported logic MUST keep its MIT notice, and a CC BY-SA source MUST NOT be used."
     },
     {
       "id": "REQ-016",
@@ -403,11 +403,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t005.json; evidence/t010.json",
           "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
           "test_name": "procedure_016",
-          "then": "the token bytes appear in no output.",
+          "then": "neither the token bytes nor their SHA-256 appear in any output.",
           "when": "findings are serialized"
         }
       ],
-      "text": "No secret retention. Findings record rule id, path, offset and a SHA-256 of the match, never the matched text."
+      "text": "No secret retention. Findings MUST record rule, path and line (G7) or class and index (G2); a `secret-like` finding MUST record only its length, and other findings MAY add a SHA-256 of the match. No finding MUST contain matched text. The G2 scrubbed text, returned only on request, is the caller's own input and is outside this rule."
     },
     {
       "id": "REQ-017",
@@ -423,7 +423,7 @@
           "when": "the integration test and mutation controls run"
         }
       ],
-      "text": "Portfolio validation. Mutation control per guard, an integration test and a capability report with explicit gaps."
+      "text": "Portfolio validation. Each of the 8 guards and lints MUST have a mutation control, an integration test MUST run U1–G8 together offline, and a capability report MUST state what is implemented, what is not qualified or activated, and the remaining gaps."
     }
   ],
   "scientific_limits": "Engineering, not a research protocol. Guards are checked against modeled events and synthetic corpora; no host was run and nothing shows that any guard improves agent outcomes or prevents a real attack. Upstream audits are design input from shallow clones, not reproductions.",

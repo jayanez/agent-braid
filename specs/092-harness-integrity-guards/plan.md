@@ -8,59 +8,58 @@
   libraries with canonical JSON records and fixed refusal codes. New code follows the
   same pattern: pure functions, `executionAuthorization: false`, no clock, host,
   model or network.
-- Existing seams reused: `harness_hooks.EVENT_VOCAB` and the hook dispatch doubles,
-  `harness_components.derive_admission` (keeps C6/C7 `blocked`),
-  `harness_search.SearchContext` and its decision function, `harness_host_codex`
-  environment builder, `harness_context` budgets, `harness_experience` quarantine,
-  `harness_lifecycle.check_drift` identity fields.
-- Out of reach by design: the 4 SPEC-065 environment-hash inputs, plugin hook files
-  and host settings (REQ-014).
+- Existing seams reused: `harness_search._obtain`, `SearchContext` and the result
+  record; `harness_refinement._decide` (unchanged); `harness_host_codex.ENV_ALLOWED`
+  and `CodexLaunch.env`; `harness_hooks` registration and its payload bound;
+  `harness_components.derive_admission` (keeps C6 `blocked`);
+  `harness_experience.ExperienceStore.add` (stores proposals as `quarantined`);
+  `harness_promotion.IDENTITY` through `toolSetSha256` (unchanged schema).
+- Out of reach by design (REQ-014): the SPEC-065 component-hash inputs
+  (`harness_containment_macos.py`, `harness_lab.py`, `harness_host_claude.py`,
+  `harness_transport_claude.py`, `harness_quota.py`), the MDRV-04 pinned files in
+  `harness_hosts_native.UNHASHED` (`harness_manifest.py`, `harness_context.py`,
+  `harness_observation.py`, `system_one.py`), plugin hook files and host settings.
 
 ## Approach
 
-- **Pure functions, modeled events.** Guards (G1–G4) live in a new module
-  `agent_braid/harness_guards.py`. Each takes one modeled hook event (the shapes in
-  `harness_hooks.EVENT_VOCAB`) or one text and returns a canonical record with a
-  decision or findings, a fixed reason code and `executionAuthorization: false`. They
-  read no file, start no process and open no connection. They can be registered as
-  C6 hook doubles through `harness_hooks`; admission stays `blocked`
-  (`harness_components.derive_admission`).
-- **Upstream deltas in place.** U1 and U2 change `agent_braid/harness_search.py`
-  (decision for all-failed rounds; `SearchContext.retryFeedback` with a fixed reason
-  vocabulary and in-surface change hashes; search policy version bump). U4 changes the
-  environment builder of `agent_braid/harness_host_codex.py`. U3 edits
-  `specs/048-harness-variant-laboratory/research-evidence/source-identity.json`,
-  `upstream-adaptation.md` and adapted-module headers.
-- **Context.** G5 adds `admit_skill` to `agent_braid/harness_context.py` (Okapi BM25
-  over a closed tokenizer, constants `FLOOR`, `MIN_TERMS`, `MARGIN`), with a pinned
-  synthetic corpus `tests/fixtures/spec092-skill-admission.json` whose SHA-256 is
-  recorded. G6 adds `context_checkpoint` (thresholds 0.90 and 0.96, once each per
-  session) producing an experience entry that `harness_experience` stores as
-  quarantined.
-- **Lints.** G7: new `agent_braid/harness_config_lint.py` (read-only walk of caller
-  paths, no symlinks, bounded size) with a rule catalogue (broad allowlists such as
-  `Bash(*)`, injection phrases, secret-like tokens) and `hook_fingerprint`; drift
-  surfaced through `harness_lifecycle.check_drift` as an extra identity field. G8:
-  `tests/test_skill_gate_lint.py` scanning `integrations/agent-braid/plugin/**/SKILL.md`.
-- **Validation.** One test module per unit, each with a mutation control (rule removed
-  → test fails), plus `tests/test_harness_spec092_portfolio.py` running all units
-  together and the boundary checks of REQ-014 (SPEC-065 input hashes, plugin hook
-  files unchanged, admission `blocked`).
+- **U1, U2** in `agent_braid/harness_search.py`: count `proposerFailed` in `_expand_round`
+  from `_obtain`'s `failed` outcome; after `_decide`, map "0 scored nodes and
+  `proposerFailed` ≥ 1" to `inconclusive` / `no-scored-candidate`; add
+  `RetryFeedback` and `SearchContext.retry_feedback` built inside `_obtain` from the
+  previous attempt's ledger reason and in-surface path hashes; bump `RESULT_FORMAT`
+  to v0.2. `harness_refinement.py` gets only its header line (U3).
+- **U3**: `reviewedThrough` record in SPEC-048 `source-identity.json`, a dated
+  paragraph in `upstream-adaptation.md`, header lines of `harness_search.py` and
+  `harness_refinement.py`.
+- **U4** in `agent_braid/harness_host_codex.py`: `attempt_env`, `AttemptEnvRegistry`,
+  `check_attempt_dir`, two names added to `ENV_ALLOWED`.
+- **G1–G4** in a new `agent_braid/harness_guards.py`, with `to_hook_result` as the C6
+  adapter.
+- **G5, G6** in a new `agent_braid/harness_skill_admission.py` (not
+  `harness_context.py`, which MDRV-04 pins), with the pinned corpus
+  `tests/fixtures/spec092-skill-admission.json`.
+- **G7** in a new `agent_braid/harness_config_lint.py`; drift reaches
+  `check_drift` through `fold_tool_set` → `toolSetSha256` (`stale-tool`).
+- **G8** as `tests/test_skill_gate_lint.py`.
+- **Validation**: one test module per unit, each with a mutation control (rule
+  removed → a test fails); `tests/test_harness_spec092_portfolio.py` runs all units
+  together and asserts the 9 protected file hashes against the base commit and
+  `UNHASHED`, the plugin hook files and C6 admission.
 
 ## Constitution and authority gates
 
 - No grant, activation or promotion; `executionAuthorization` false everywhere.
-- SPEC-065 environment-hash inputs untouched (re-qualification is the owner's).
 - Offline, standard library, EUR 0. MIT notices in `docs/development/THIRD_PARTY.md`.
-- Behaviour changes (U1, U2) versioned and recorded; earlier records not re-derived.
+- Behaviour changes (U1, U2) versioned (search result v0.2); earlier records are not
+  re-derived.
 
 ## Phases
 
-- P0: T001 owner review.
-- P1: T002 U1+U2, T003 U3, T004 U4.
-- P2: T005 G1+G2, T006 G3 (+ T007 trial), T008 G4.
+- P0: T001 owner review (done), OD-5 confirmation of the revised text.
+- P1: T002 U1+U2, then T003 U3 (same files' headers), T004 U4.
+- P2: T005 G1+G2, T006 G3 and T007 trial, T008 G4.
 - P3: T009 G5+G6, T010 G7, T011 G8.
-- P4: T012 portfolio validation and capability report; HARNESSING.md update.
+- P4: T012 portfolio validation, capability report, HARNESSING.md.
 
 ## Risks
 
