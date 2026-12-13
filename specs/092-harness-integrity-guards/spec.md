@@ -120,7 +120,7 @@ check is lexical; the caller resolves `attempt_dir` and MUST refuse a symlink in
   then the first two get distinct values inside their own directory, and the nested,
   shared and symlinked cases refuse with their codes.
 
-**REQ-006 Integrity guard policy (G1).** `harness_guards.integrity_guard(event)` MUST
+**REQ-006 Integrity guard policy (G1).** `harness_integrity.integrity_guard(event)` MUST
 return `deny` for a modeled `PreToolUse` event that writes a protected path from the
 contract's list, by an edit tool or by a Bash write target the contract names
 (redirect, `tee`, `sed -i`), or that runs a command on the contract's deny list
@@ -135,7 +135,7 @@ detected (limit).
   runs, then each labelled event gets its expected decision and reason, and removing
   any one rule makes a test fail.
 
-**REQ-007 Hidden-Unicode detection (G2).** `harness_guards.hidden_unicode(text)`
+**REQ-007 Hidden-Unicode detection (G2).** `harness_integrity.hidden_unicode(text)`
 MUST report, for a text of at most 1 MiB in UTF-8, every code point of the
 contract's `zero-width`, `bidi-control` (U+202A–U+202E, U+2066–U+2069) and `tag`
 classes with its class and code-point index, and the contract's `advisory` code
@@ -150,7 +150,7 @@ write a file.
   advisory findings only, and the scrubbed text equals the input minus the reported
   code points.
 
-**REQ-008 Fact-forcing pre-mutation gate (G3).** `harness_guards.FactGate` MUST deny
+**REQ-008 Fact-forcing pre-mutation gate (G3).** `harness_integrity.FactGate` MUST deny
 (`facts-required`) the first mutation of each normalized target in a session until
 the event carries the required facts of the target's class from the contract, and
 MUST allow it afterwards. After 4,096 distinct targets every later mutation MUST be
@@ -164,7 +164,7 @@ synthetic event corpus.
   mutations are denied with `target-budget-exceeded`, and the trial record reports
   accuracy with counts and limits.
 
-**REQ-009 Stop-turn output-form check (G4).** `harness_guards.stop_check(turn,
+**REQ-009 Stop-turn output-form check (G4).** `harness_integrity.stop_check(turn,
 state)` MUST return `deny` with `chat-question`, `missing-report` or
 `missing-evidence` for a final turn that ends on a question outside a code fence, or
 lacks a report or evidence reference the turn input requires; it MUST deny at most
@@ -333,7 +333,7 @@ affected record format.
 
 Verification is complete when T001 to T012 are closed with evidence, or a task is
 left open with an explicit reason; when `python3 -m unittest
-tests.test_harness_guards tests.test_harness_skill_admission
+tests.test_harness_integrity tests.test_harness_skill_admission
 tests.test_harness_config_lint tests.test_skill_gate_lint tests.test_harness_search
 tests.test_harness_host_codex tests.test_harness_spec092_portfolio` and the `quick`
 profile pass on the candidate;

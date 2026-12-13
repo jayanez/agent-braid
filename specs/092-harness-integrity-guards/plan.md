@@ -33,7 +33,7 @@
   `harness_refinement.py`.
 - **U4** in `agent_braid/harness_host_codex.py`: `attempt_env`, `AttemptEnvRegistry`,
   `check_attempt_dir`, two names added to `ENV_ALLOWED`.
-- **G1–G4** in a new `agent_braid/harness_guards.py`, with `to_hook_result` as the C6
+- **G1–G4** in a new `agent_braid/harness_integrity.py`, with `to_hook_result` as the C6
   adapter.
 - **G5, G6** in a new `agent_braid/harness_skill_admission.py` (not
   `harness_context.py`, which MDRV-04 pins), with the pinned corpus

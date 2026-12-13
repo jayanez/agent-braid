@@ -40,7 +40,7 @@ adapted-from `commit` (`1cfe254…`) and `UPSTREAM_REVISION` stay. Headers edite
   symlink with `attempt-dir-symlink` (helper `check_attempt_dir(path)` uses `lstat`
   per component).
 
-## G1–G4: `agent_braid.harness_guards` (format `braid-harness-guard/v0.1`)
+## G1–G4: `agent_braid.harness_integrity` (format `braid-harness-guard/v0.1`)
 
 ### `integrity_guard(event)` — G1
 

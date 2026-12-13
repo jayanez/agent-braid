@@ -211,7 +211,7 @@ Limits:
 
 ## Integrity guards and context gates (SPEC-092)
 
-`agent_braid.harness_guards`, `agent_braid.harness_skill_admission` and
+`agent_braid.harness_integrity`, `agent_braid.harness_skill_admission` and
 `agent_braid.harness_config_lint` are offline Python libraries, not commands. They
 add no CLI, plugin, MCP or host setting, and no guard is wired to a host: a C6 hook
 entry that calls one runs only as a double through `harness_hooks`, and C6 admission

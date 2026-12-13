@@ -42,17 +42,17 @@ or uses the network. Every result keeps `executionAuthorization: false`.
 ## Phase P2 — guard policies
 
 - [x] T005 (REQ-006 / SC-006 REQ-007 / SC-007 REQ-016 / SC-016): G1 integrity guard and
-  G2 hidden-Unicode detection in `agent_braid/harness_guards.py`. Dependencies: T001
-  (OD-3). Target files: `agent_braid/harness_guards.py`, `tests/test_harness_guards.py`.
+  G2 hidden-Unicode detection in `agent_braid/harness_integrity.py`. Dependencies: T001
+  (OD-3). Target files: `agent_braid/harness_integrity.py`, `tests/test_harness_integrity.py`.
   Verification: procedure_006, procedure_007, procedure_016. Planned evidence:
   `evidence/t005.json`; obtained: that record (2026-12-13).
-  Obtained 2026-12-13: G1, G2 and the C6 adapter in `harness_guards.py`; 23 tests pass, 61 of 61 mutation controls killed.
+  Obtained 2026-12-13: G1, G2 and the C6 adapter in `harness_integrity.py`; 23 tests pass, 61 of 61 mutation controls killed.
   Not obtained: native wiring or qualification; Bash write forms outside the contract are undetected.
 - [x] T006 (REQ-008 / SC-008): G3 fact-forcing pre-mutation gate policy.
-  Dependencies: T005. Target files: `agent_braid/harness_guards.py`,
-  `tests/test_harness_guards.py`. Verification: procedure_008. Planned evidence:
+  Dependencies: T005. Target files: `agent_braid/harness_integrity.py`,
+  `tests/test_harness_integrity.py`. Verification: procedure_008. Planned evidence:
   `evidence/t006.json`; obtained: that record (2026-12-13).
-  Obtained 2026-12-13: `FactGate` in `harness_guards.py`; 35 tests pass, 25 of 25 mutation controls killed.
+  Obtained 2026-12-13: `FactGate` in `harness_integrity.py`; 35 tests pass, 25 of 25 mutation controls killed.
   Not obtained: the registered accuracy trial (T007); fact truth is not verified.
 - [x] T007 (REQ-008 / SC-008): Register the G3 offline decision-accuracy trial on a
   labelled synthetic event corpus by hash before running it; run it and record the
@@ -63,8 +63,8 @@ or uses the network. Every result keeps `executionAuthorization: false`.
   Obtained 2026-12-13: registered corpus (72 events, SHA-256 in the registration, commit 6f32bca2) before the run; trial 72/72 correct, 0 misses.
   Not obtained: independent labelling (the gate's author wrote the labels) or any outcome claim.
 - [x] T008 (REQ-009 / SC-009): G4 stop-turn output-form check with loop guard.
-  Dependencies: T005. Target files: `agent_braid/harness_guards.py`,
-  `tests/test_harness_guards.py`. Verification: procedure_009. Planned evidence:
+  Dependencies: T005. Target files: `agent_braid/harness_integrity.py`,
+  `tests/test_harness_integrity.py`. Verification: procedure_009. Planned evidence:
   `evidence/t008.json`; obtained: that record (2026-12-13).
   Obtained 2026-12-13: `stop_check` and caller-held `StopState`; 52 tests pass, 20 of 20 mutation controls killed.
   Not obtained: native wiring or qualification; the check judges form, not truth.

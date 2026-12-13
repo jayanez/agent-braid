@@ -6,7 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 import unittest
 
-from agent_braid import harness_guards as hg
+from agent_braid import harness_integrity as hg
 from agent_braid import harness_hooks as hh
 from agent_braid.harness_components import derive_admission
 from agent_braid.system_one import canonical
@@ -54,7 +54,7 @@ PROTECTED_EDITS = [
     ("x/y.baseline.json", "protected-baseline"),
 ]
 ORDINARY_EDITS = [
-    "agent_braid/harness_guards.py", "tests/test_harness_guards.py", "README.md",
+    "agent_braid/harness_integrity.py", "tests/test_harness_integrity.py", "README.md",
     "scripts/other_tool.py", "specs/092-x/spec.md", "pyproject.toml.bak",
     "docs/pyproject.toml.md", "subdir/setup.py2", "corpusx/a.json", "scripts/validate/x.py",
     "notbaseline.json.txt",
@@ -445,6 +445,9 @@ class TrialCorpusTests(Base):
         self.assertEqual(registration["eventCount"],
                          sum(len(s["events"]) for s in self.corpus()["sessions"]))
         self.assertIs(registration["executionAuthorization"], False)
+        # The registration is frozen evidence: it names the scorer by its module path at
+        # registration time, before the 2026-12-13 rename of harness_guards to
+        # harness_integrity (see evidence/rename-20261213.json). The scorer itself is unchanged.
         self.assertEqual(registration["runner"], "tests.test_harness_guards.score_gate_corpus")
 
     def test_scoring_counts_a_planted_miss_instead_of_hiding_it(self):

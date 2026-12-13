@@ -15,7 +15,7 @@ carries `executionAuthorization: false`. Evidence files are in `evidence/`.
 | REQ-003 | U2 `SearchContext.retry_feedback`, result format v0.2 | yes | none | none | same module | (counted in the 3 above) |
 | REQ-004 | U3 provenance refresh `1cfe254..6868817` | yes (`reviewedThrough`, 11 dispositions) | none | none | search and refinement 95 | 1 of 1 (one-off check, t003) |
 | REQ-005 | U4 per-attempt environment and registry in the Codex adapter | yes | none (`NATIVE_DISPATCH_QUALIFIED` false) | none | `tests.test_harness_host_codex` 71 (7 new) | 4 of 4 killed (t004) |
-| REQ-006 | G1 integrity guard | yes | none | none | `tests.test_harness_guards` 52 | 61 of 61 killed (t005) |
+| REQ-006 | G1 integrity guard | yes | none | none | `tests.test_harness_integrity` 52 | 61 of 61 killed (t005) |
 | REQ-007 | G2 hidden-Unicode detection | yes | none | none | same module | counted in t005 |
 | REQ-008 | G3 fact-forcing gate and registered offline trial | yes | none | none | same module; trial 72 of 72 | 25 of 25 killed (t006) |
 | REQ-009 | G4 stop-turn check with loop guard | yes | none | none | same module | 20 of 20 killed (t008) |

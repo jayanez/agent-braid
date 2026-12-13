@@ -16,7 +16,7 @@ from unittest import mock
 from agent_braid import harness_components as hc
 from agent_braid import harness_config_lint as cl
 from agent_braid import harness_experience as exp
-from agent_braid import harness_guards as hg
+from agent_braid import harness_integrity as hg
 from agent_braid import harness_host_codex as codex
 from agent_braid import harness_hooks as hh
 from agent_braid import harness_hosts_native as native
@@ -38,7 +38,7 @@ PROTECTED_AT_BASE = (
     "agent_braid/harness_containment_macos.py", "agent_braid/harness_lab.py",
     "agent_braid/harness_host_claude.py", "agent_braid/harness_transport_claude.py",
     "agent_braid/harness_quota.py")
-NEW_MODULES = ("harness_guards", "harness_skill_admission", "harness_config_lint")
+NEW_MODULES = ("harness_integrity", "harness_skill_admission", "harness_config_lint")
 CHANGED_MODULES = NEW_MODULES + ("harness_search", "harness_host_codex", "harness_refinement")
 # Synthetic secret-like token, assembled at run time so no scanner flags this file.
 TOKEN = "sk-" + "A1b2C3d4" * 3
