@@ -79,7 +79,7 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
 
 - [ ] T008 (REQ-005 / SC-005 REQ-011 / SC-011): Job config builder: one container per trial, `-k`, resources, model, effort,
   fresh run id, SPEC-082 task ids, candidate hash check inside the container, export.
-  It builds the trial image: a custom image with claude-code preinstalled and verified against the pinned release-manifest checksum is required before any Harbor result counts as evidence; no verdict may use trials with an unverified network install (owner, 2026-12-01, `evidence/owner-decisions-20261201.md`).
+  The job config builder builds the trial image: a custom image with claude-code preinstalled and verified against the pinned release-manifest checksum is required before any Harbor result counts as evidence; no verdict may use trials with an unverified network install (owner, 2026-12-01, `evidence/owner-decisions-20261201.md`).
   Dependencies: T007 feasible. Target files: `agent_braid/harness_harbor.py`,
   `tests/test_harness_harbor.py`. Verification: procedure_008, then `quick`.
   Planned evidence: `evidence/t008-adapter.json`; obtained: none.

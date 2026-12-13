@@ -214,6 +214,29 @@ transfer to the user's install without the shadow.
 - Pulled images are a new trust and supply-chain boundary; digests pin them.
 - Quota burn from `-k` attempts; the D2 caps and stop rules are the control.
 
+## Assumptions
+
+- Harbor adapters `claude-code`, `codex`, `opencode` and `pi` run as black boxes with
+  pinned versions.
+- A container runtime can be installed in an isolated environment after an owner go.
+- The SPEC-082 corpus and the SPEC-083 decision rules exist before the first job.
+- The SPEC-065 qualification is valid for the current OS build and CLI version when
+  the shadow runs.
+- Harbor facts come from vendor documentation read on 2026-11-22 and are unverified
+  locally.
+
+## Allowed values
+
+Closed value sets this specification uses, each defined where it is stated:
+
+- Outcome class of an ingested trial (REQ-007): `pass`, `fail`, `infra error`,
+  `missing`.
+- Per-task shadow outcome (REQ-009, SC-009): agreement, disagreement, `inconclusive`,
+  `blocked`.
+- Feasibility gate result (plan, procedure_007): pass, fail, or not run for a gate
+  after a failed one.
+- `executionAuthorization` (REQ-011): `false` only; no value grants authority.
+
 ## Dependencies
 
 ADR 0045, ADR 0035, SPEC-065 (shadow containment), SPEC-049 (registry, D2 caps, D3),

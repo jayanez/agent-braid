@@ -31,6 +31,37 @@
   `inconclusive` blocks, OQ-3) are registered before the first contributing trial on
   either side.
 
+## Technical context
+
+- Language and modules: Python modules under `agent_braid/` and scripts under
+  `scripts/`, as named in "Affected files for the later code phase"; tests under
+  `tests/`, run by the repository's validation profiles
+  ([VALIDATION_PROFILES.md](../../docs/development/VALIDATION_PROFILES.md)).
+- Harbor 0.27.0 and its adapters `claude-code`, `codex`, `opencode` and `pi` are
+  external black boxes, pinned by version and digest (REQ-003); no code is vendored.
+- Operator host: macOS, with a container runtime chosen under OD-2; on macOS the
+  runtime is a Linux VM (spec, Risks).
+- Shadow containment: ADR 0035 and SPEC-065, reached through a separate bridge.
+- Statistics and verdicts: SPEC-083; task corpus and infra controls: SPEC-082.
+
+## Data models
+
+Record kinds this feature defines, each in the Agent Braid evidence format with
+`executionAuthorization: false` (REQ-011); codec pattern from
+`agent_braid/harness_records.py`:
+
+- Job config (canonical form, hashed) and run envelope (run id, timestamps, execution
+  provenance; outside the hash), REQ-005.
+- Feasibility record per gate (pass, fail or not run), REQ-002 to REQ-004 and REQ-006.
+- Trial record mapped from an ATIF trajectory (trajectory hash, task id, trial,
+  attempt, candidate hash, resources, outcome class), REQ-007.
+- Registered agreement rule, shadow record, promotion block and owner-signed
+  explanation record, REQ-009.
+- Owner go record (config hash, scope, maximum runs), REQ-011.
+
+Evolution: the adapter modules and record formats are additive (see Rollback); SPEC-065
+artifacts are unchanged. Versioning of the new formats is decided in T008 and T009.
+
 ## Constitution check
 
 | Article | Obligation | How the plan meets it |
@@ -89,6 +120,9 @@ No MUST conflict found.
   [VALIDATION_PROFILES.md](../../docs/development/VALIDATION_PROFILES.md). Run
   `python3 -m scripts.validate_spec_kit`; the CI `validate` aggregate is the `pr`
   evidence.
+- Exit criteria for this PR: `python3 -m scripts.validate_spec_kit` passes and
+  `python3 -m scripts.check_spec_references specs/084-harbor-evaluation-substrate`
+  reports 0 errors.
 - Later code: targeted tests and `quick` while iterating; CI `pr` on the candidate.
   Gate checks and jobs are real-use evidence, captured separately from any profile.
 

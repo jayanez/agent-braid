@@ -1,0 +1,24 @@
+SpecTorque 0.4.0 · agent-a882e5b98986ba8c4
+17.7/30 (highest reachable 23.1) · 9 findings · 11 recognized decision markers · engine 0.1.37
+
+E1  Unambiguity                ▓▓▓▓▓▓▓▓░░░░░░░ 1.6/3
+E2  Singularity                ▓▓▓▓▓▓░░░░░░░░░ 1.2/3
+E3  Verifiability              ▓▓▓▓▓▓▓▓░░░░░░░ 1.5/3
+P1  Dependency control         ▓▓▓▓▓▓▓▓░░░░░░░ 1.5/3
+P2  Completeness               ▓▓▓▓▓▓▓▓░░░░░░░ 1.6/3
+I1  Conformance                ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
+I2  Consistency                ▓▓▓▓▓▓▓▓░░░░░░░ 1.5/3
+I3  Comprehensibility          ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
+C1  Scope discipline           ▓▓▓▓▓▓▓▓▓▓██░░░ 2.3/3
+C2  Implementation planning    ▓▓▓▓▓▓▓▓▓▓███░░ 2.5/3
+▓ signal · █ verified · ░ missing
+
+Finding 1 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:29 · Requirement has no stable identifier.
+Finding 2 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:31 · Requirement has no stable identifier.
+Finding 3 of 9 · E2.1 · warning · specs/084-harbor-evaluation-substrate/spec.md:31 · This statement may contain independent obligations.
+Finding 4 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:33 · Requirement has no stable identifier.
+Finding 5 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:35 · Requirement has no stable identifier.
+Finding 6 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:37 · Requirement has no stable identifier.
+Finding 7 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:38 · Requirement has no stable identifier.
+Finding 8 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:192 · Requirement has no stable identifier.
+Finding 9 of 9 · I1.2 · warning · specs/084-harbor-evaluation-substrate/spec.md:211 · Requirement has no stable identifier.
