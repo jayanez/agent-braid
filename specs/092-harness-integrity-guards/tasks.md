@@ -14,11 +14,14 @@ or uses the network. Every result keeps `executionAuthorization: false`.
 
 ## Phase P1 — upstream deltas
 
-- [ ] T002 (REQ-002 / SC-002 REQ-003 / SC-003): U1 all-failed search → `inconclusive` /
+- [x] T002 (REQ-002 / SC-002 REQ-003 / SC-003): U1 all-failed search → `inconclusive` /
   `no-scored-candidate` with a `proposerFailed` count; U2 `SearchContext.retry_feedback`
   and search result format v0.2. Dependencies: T001 (OD-2), OD-5. Target files:
   `agent_braid/harness_search.py`, `tests/test_harness_search.py`. Verification:
-  procedure_002, procedure_003. Planned evidence: `evidence/t002.json`; obtained: none.
+  procedure_002, procedure_003. Planned evidence: `evidence/t002.json`; obtained:
+  `evidence/t002.json` (2026-12-13).
+  Obtained 2026-12-13: `tests.test_harness_search` 65 tests OK (10 new); the 85 prior
+  search and refinement tests passed unchanged. Three mutation controls each fail 1 test.
 - [ ] T003 (REQ-004 / SC-004): U3 provenance refresh for `1cfe254..6868817`.
   Dependencies: T002 (same files' headers). Target files:
   `specs/048-harness-variant-laboratory/research-evidence/source-identity.json`,

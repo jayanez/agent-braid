@@ -683,6 +683,100 @@ class ReviewRegressionTests(SearchBase):
         self.assertEqual(arms["static"]["axes"], {"depthCost": 1, "widthCost": 3, "stageCount": 6})
 
 
+class ProposerFailureTests(SearchBase):
+    """SPEC-092 U1: a failed proposer is not evidence for keep-base."""
+
+    def run3(self, proposals, scores):
+        lab = self.lab(proposals, scores)
+        return lab.run(self.plan(width=3, compose=False), self.policy).to_dict()
+
+    def test_all_proposers_failing_is_inconclusive_with_a_count(self):
+        boom = RuntimeError("secret /private/path")
+        wire = self.run3({(1, s, 1): boom for s in (1, 2, 3)}, {"base": done(0)})
+        self.assertEqual((wire["decision"], wire["reasons"]), ("inconclusive", ["no-scored-candidate"]))
+        self.assertEqual((wire["counts"]["proposerFailed"], wire["counts"]["unfilled"]), (3, 3))
+        self.assertIsNone(wire["chosenCandidateSha256"])
+        self.assertNotIn("secret", json.dumps(wire))
+
+    def test_one_failure_beside_scored_candidates_stays_keep_base(self):
+        wire = self.run3({(1, 1, 1): RuntimeError("x"),
+                          (1, 2, 1): self.p("task", T, "t\n"),
+                          (1, 3, 1): self.p("general", M, "m\n")},
+                         {"base": done(0), (T,): done(0), (M,): done(0)})
+        self.assertEqual((wire["decision"], wire["reasons"]), ("keep-base", ["no-candidate-beats-base"]))
+        self.assertEqual(wire["counts"]["proposerFailed"], 1)
+
+    def test_rejected_proposals_without_failures_stay_keep_base(self):
+        wire = self.run3({(1, s, 1): {} for s in (1, 2, 3)}, {"base": done(0)})
+        self.assertEqual((wire["decision"], wire["reasons"]), ("keep-base", ["no-valid-candidate"]))
+        self.assertEqual(wire["counts"]["proposerFailed"], 0)
+
+    def test_last_outcome_decides_the_count(self):
+        # first attempt fails, the retry is rejected: the slot's last outcome is `rejected`
+        lab = self.lab({(1, 1, 1): RuntimeError("x"), (1, 1, 2): {}}, {"base": done(0)})
+        wire = lab.run(self.plan(width=1, compose=False, transportRetries=1, proposalRetries=0),
+                       self.policy).to_dict()
+        self.assertEqual(wire["counts"]["proposerFailed"], 0)
+        self.assertEqual(wire["counts"]["unfilled"], 1)
+
+
+class RetryFeedbackTests(SearchBase):
+    """SPEC-092 U2: bounded retry feedback and the v0.2 result format."""
+
+    def retry_lab(self, first, **over):
+        lab = self.lab({(1, 1, 1): first, (1, 1, 2): self.p("general", G, "g\n")},
+                       {"base": done(0), (G,): done(500_000)})
+        wire = lab.run(self.plan(width=1, compose=False, proposalRetries=1, transportRetries=1,
+                                 **over), self.policy).to_dict()
+        return lab, wire
+
+    def test_first_attempt_has_no_feedback_and_format_is_v0_2(self):
+        lab, wire = self.retry_lab({})
+        self.assertIsNone(lab.contexts[0].retry_feedback)
+        self.assertEqual(wire["format"], "braid-harness-search-result/v0.2")
+        self.assertEqual(hs.RESULT_FORMAT, "braid-harness-search-result/v0.2")
+
+    def test_rejection_feedback_holds_code_and_in_surface_hash_only(self):
+        mixed = proposal(self.manifest, "general",
+                         {G: b"in surface\n", "guidance/nope.md": b"off surface\n"},
+                         rationale="free text that must not leak")
+        lab, _ = self.retry_lab(mixed)
+        fb = lab.contexts[1].retry_feedback
+        self.assertEqual(fb.reason, "path-outside-surface")
+        from hashlib import sha256
+        self.assertEqual(fb.in_surface, ((G, sha256(b"in surface\n").hexdigest()),))
+        blob = repr(lab.contexts[1])
+        for leaked in ("nope.md", "off surface", "free text", sha256(b"off surface\n").hexdigest()):
+            self.assertNotIn(leaked, blob)
+
+    def test_exception_feedback_is_code_only(self):
+        lab, _ = self.retry_lab(RuntimeError("secret detail"))
+        self.assertEqual(lab.contexts[1].retry_feedback, hs.RetryFeedback("proposer-failed", ()))
+        self.assertNotIn("secret", repr(lab.contexts[1]))
+
+    def test_non_mapping_and_hostile_proposals_give_empty_hashes(self):
+        for bad in ("just text", 7, Flat({"changes": 5})):
+            lab, _ = self.retry_lab(bad)
+            self.assertEqual(lab.contexts[1].retry_feedback.in_surface, (), bad)
+            self.assertEqual(lab.contexts[1].retry_feedback.reason, "invalid-proposal")
+
+    def test_duplicate_candidate_reason_is_fed_back(self):
+        same = self.p("general", G, "g\n")
+        lab = self.lab({(1, 1, 1): same, (1, 2, 1): self.p("task", G, "g\n"),
+                        (1, 2, 2): self.p("task", T, "t\n")},
+                       {"base": done(0), (G,): done(500_000), (T,): done(500_000)})
+        lab.run(self.plan(width=2, compose=False, proposalRetries=1), self.policy)
+        second = [c for c in lab.contexts if (c.slot, c.attempt) == (2, 2)][0]
+        self.assertEqual(second.retry_feedback.reason, "duplicate-candidate")
+        self.assertEqual(len(second.retry_feedback.in_surface), 1)
+
+    def test_feedback_does_not_carry_across_slots(self):
+        lab = self.lab({(1, 1, 1): {}, (1, 2, 1): self.p("task", T, "t\n")},
+                       {"base": done(0), (T,): done(500_000)})
+        lab.run(self.plan(width=2, compose=False), self.policy)
+        self.assertTrue(all(c.retry_feedback is None for c in lab.contexts))
+
+
 class ModuleBoundaryTests(unittest.TestCase):
     def test_module_is_offline_and_reuses_refinement_instead_of_copying_it(self):
         tree = ast.parse(MODULE.read_text())
