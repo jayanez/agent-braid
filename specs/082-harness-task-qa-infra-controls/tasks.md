@@ -92,6 +92,9 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   evidence regenerated (see the T009 and T010 notes). Amended 2026-12-13 (OD-12):
   build and grading trees are seeded as local git repositories (one deterministic
   commit after `tests.patch`), the tasks whose oracle changed were rebuilt and rerun.
+  Amended again 2026-12-13 (OD-12b, which supersedes OD-12's one-commit seed): the
+  seed sits on the real history up to the initial commit, with a fail-closed leak
+  check (the fix commit absent); changed tasks rebuilt and rerun, `pr-1348` always.
 
 ## Phase P3 — task QA
 

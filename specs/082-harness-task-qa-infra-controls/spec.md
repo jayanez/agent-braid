@@ -317,6 +317,18 @@ expressible.
   same way, so a test that reads git sees the task's own files, and the solution shows
   as uncommitted changes, as an agent's tree does. `.git` is excluded from tree
   digests and from protected-path restoration.
+- **OD-12b Real history in the trees (2026-12-13).** Answer "A: Real history
+  (Recommended)", after the blind review of `pr-1348` found 5 tests that run
+  `git show <ancestor of the initial commit>:<file>`, which fail on both sides with a
+  one-commit seed. OD-12b supersedes OD-12's one-commit seed: the tree's git
+  repository holds the real history up to and including the task's initial commit
+  (`preFixCommit`) and nothing else, with `tests.patch` committed as one deterministic
+  seed commit on top (same fixed identity, date and message). The history comes from a
+  scratch task-only repository fetched by SHA over the local transport (no `--shared`,
+  alternates or `--reference` against the source), deleted after the build and QA. The
+  fix commit and every commit that is not an ancestor of the initial commit are
+  unreachable and absent as objects; a leak check fails closed in every seeded tree and
+  its result is recorded in the build report and the QA records.
 - **OD-12a `pr-1026` accepted with a recorded gap (2026-12-13).** Answer "Accept, note
   the gap (Recommended)". Before the fix `test_view_serve` fails at import
   (`collection-setup`), so its 93 tests are not graded; the task is accepted and

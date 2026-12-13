@@ -83,6 +83,12 @@ are superseded where they differ):
   `scripts/har_corpus_tasks.py`; the frozen inventory is unchanged.
 - OD-11 (2026-12-13): a dropped path whose SHA-256 at the fix commit appears literally
   in the solution patch is kept in `tests.patch` as a fixture.
+- OD-12b (2026-12-13) supersedes OD-12's one-commit seed: the tree's repository holds
+  the real history up to the initial commit plus one deterministic seed commit with
+  `tests.patch`, from a scratch task-only history (fetched by SHA, no alternates to the
+  source, deleted afterwards); a fail-closed leak check (fix commit absent, reachable
+  commits equal to the ancestors plus the seed, one ref, no remote in the reflog) runs
+  in every seeded tree.
 - OD-12 (2026-12-13): every build and grading tree is seeded as a local git repository
   with one deterministic commit after `tests.patch` and before the solution (fixed
   identity, date and message, `-c` config only, no remote or network), so tests that
