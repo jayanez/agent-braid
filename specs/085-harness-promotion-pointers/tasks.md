@@ -61,14 +61,15 @@ records the owner decisions. `executionAuthorization` is false throughout.
 
 ## Phase P2 — surfaces
 
-- [ ] T008 (REQ-008 / SC-008): Extend `harness registry-status` with a read-only pointer view and divergence report.
+- [x] T008 (REQ-008 / SC-008): Extend `harness registry-status` with a read-only pointer view and divergence report.
   The view marks each pointer's evidence fresh or stale against the current `adopted`
   and corpus hashes; the divergence rule is as confirmed (OC-1); with `--telemetry
   local` it writes only the user-local telemetry store (SC-008 as amended).
   Dependencies: T004. Target files: `agent_braid/harness_cli.py`,
   `tests/test_harness_cli.py`. Verification: procedure_008, then `quick`.
-  Planned evidence: `evidence/t008-cli-view.json`; obtained: none.
-- [ ] T009 (REQ-003 / SC-003 REQ-005 / SC-005 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012 REQ-014 / SC-014 REQ-015 / SC-015): Add the owner-run move script outside the plugin launch (OD-3 (a)) or record the OD-3 alternative.
+  Planned evidence: `evidence/t008-cli-view.json`; obtained: `evidence/t008-cli-view.json`
+  (2026-12-13): `registry-status --pointers [--corpus-manifest]`, read-only; 47 tests passed (7 new).
+- [x] T009 (REQ-003 / SC-003 REQ-005 / SC-005 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012 REQ-014 / SC-014 REQ-015 / SC-015): Add the owner-run move script outside the plugin launch (OD-3 (a)) or record the OD-3 alternative.
   Dependencies: T005 T006 T008; T001 (OD-2, OD-3). The script creates the branch,
   commits the journal, pushes and opens the pull request; it reads the typed count
   (the count standing after the SPEC-083 confirmation trials, initial count shown
@@ -79,19 +80,23 @@ records the owner decisions. `executionAuthorization` is false throughout.
   `scripts/har_pointer_move.py`, `tests/test_har_pointer_move.py`, the CI check.
   Verification: procedure_003 (output before the first write), procedure_004 (merge
   boundary check), procedure_005 (acknowledgement prompt) and procedure_009. Planned evidence: `evidence/t009-script.json`;
-  obtained: none.
-- [ ] T010 (REQ-008 / SC-008 REQ-013 / SC-013): Add the pointer view to the SPEC-080 `harness` skill text; no write instruction.
+  obtained: `evidence/t009-script.json` (2026-12-13): `scripts/har_pointer_move.py`,
+  `scripts/har_pointer_check.py` and a no-op CI step; 24 tests passed. The real `/dev/tty`,
+  push and pull request were not exercised (an owner run is pending).
+- [x] T010 (REQ-008 / SC-008 REQ-013 / SC-013): Add the pointer view to the SPEC-080 `harness` skill text; no write instruction.
   Dependencies: T008; SPEC-080 approved. Target files:
   `integrations/agent-braid/plugin/harness/SKILL.md` (planned by SPEC-080).
   Verification: procedure_008. Planned evidence: `evidence/t010-skill.json`;
-  obtained: none.
+  obtained: `evidence/t010-skill.json` (2026-12-13): pointer view added as flags of
+  `registry-status`; 27 skill tests passed (3 new).
 
 ## Phase P3 — rehearsal and release
 
-- [ ] T011 (REQ-004 / SC-004 REQ-007 / SC-007 REQ-009 / SC-009): Rehearse on synthetic fixtures: move, rollback, forged record, concurrent write; record outcomes.
+- [x] T011 (REQ-004 / SC-004 REQ-007 / SC-007 REQ-009 / SC-009): Rehearse on synthetic fixtures: move, rollback, forged record, concurrent write; record outcomes.
   Dependencies: T007 T008 T009. Target files:
   `specs/085-harness-promotion-pointers/evidence/`. Verification: procedure_011.
-  Planned evidence: `evidence/t011-rehearsal.json`; obtained: none. Synthetic
+  Planned evidence: `evidence/t011-rehearsal.json`; obtained: `evidence/t011-rehearsal.json` (2026-12-13): move,
+  rollback, forged record and concurrent write observed. Synthetic
   fixtures only; no real label is moved.
 - [ ] T012 (REQ-001 / SC-001 REQ-008 / SC-008): Record the release decision under OD-7, or a no-release outcome; update `docs/tooling/HARNESSING.md` only if released.
   Dependencies: T002 T011; T010 when the release includes the skill view; owner acceptance of the candidate. Target files:
