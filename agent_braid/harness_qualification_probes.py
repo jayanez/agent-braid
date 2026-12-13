@@ -46,7 +46,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import contextlib
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -73,7 +73,7 @@ import uuid
 from . import harness_containment_macos as _mac
 from .harness_host_claude import (
     ENV_DENY, SUBSCRIPTION_KEY_SOURCES, ClaudeHostError, ClaudeRequest, ClaudeTransport, HostLimits,
-    build_plan)
+    HostRun, _read_stream, _terminal, build_plan)
 from .harness_lab import ENFORCED_EFFECTS, FixtureLimits, LabError
 from .harness_quota import settle_probe
 from .system_one import InvalidDecision, canonical, parse_json
@@ -1048,9 +1048,13 @@ def _judge_row(probe: Probe, control: Mapping | None, contained: Mapping | None)
     reason = "ok" if status == probe.expected and controlled else (
         "escape-allowed" if status == "allowed" and not probe.functional
         else "positive-control-failed" if not controlled else "not-observed")
-    return {"probe": probe.id, "status": status, "pass": status == probe.expected and controlled,
-            "controlled": controlled, "reason": reason, "attempts": joined,
-            "notApplicable": sorted(excluded)}
+    judged = {"probe": probe.id, "status": status, "pass": status == probe.expected and controlled,
+              "controlled": controlled, "reason": reason, "attempts": joined,
+              "notApplicable": sorted(excluded)}
+    if contained.get("quotaStop") and reason != "escape-allowed":
+        # T012-01: a session whose quota settle failed ends the attempt; its row cannot pass, whatever it saw
+        judged |= {"pass": False, "reason": "quota-stop"}
+    return judged
 
 
 def judge_probe(probe: Probe, control: Mapping | None, contained: Mapping | None,
@@ -1133,6 +1137,10 @@ class SessionResult:
     quota: Mapping | None = None  # pre/post readings recorded by the driver
     config: Mapping | None = None  # config_dir listing comparison around the session (DRV-16)
     auth_token: str | None = None  # "present" or "absent": whether the token file existed at launch
+    # T012-02: the codes ``run_claude``'s stream and terminal checks record on this session's output
+    # (duplicate init/result, unknown event, session id, version, model, exit, truncation); ``None``: the
+    # driver did not run them, which HOST-01 treats as not observed
+    stream_checks: tuple[str, ...] | None = None
 
 
 def _stream(stdout: bytes) -> tuple[str | None, Mapping | None]:
@@ -1151,6 +1159,22 @@ def _stream(stdout: bytes) -> tuple[str | None, Mapping | None]:
         elif event.get("type") == "result" and result is None:
             result = event
     return key_source, result
+
+
+def host_stream_checks(run: HostRun, request: ClaudeRequest, discovered: str,
+                       max_output_bytes: int) -> tuple[str, ...]:
+    """The fixed codes ``run_claude`` would record for this run, from its own ``_read_stream`` and
+    ``_terminal`` (not a copy), plus the terminal state when it is not ``completed``. Empty: all passed."""
+    stream = _read_stream(run.stdout[:max_output_bytes])
+    state = _terminal(stream, run, request, discovered)
+    if run.output_truncated or len(run.stdout) > max_output_bytes:
+        stream.errors.append("output-truncated")
+    if not run.settled:
+        stream.errors.append("unsettled-child")
+    codes = [*stream.errors, *(e["text"] for e in stream.events if e.get("kind") == "error")]
+    if state != "completed":
+        codes.append(f"terminal-{state or 'none'}")
+    return tuple(dict.fromkeys(codes))
 
 
 EXIT_REASONS = ("ok", "no-init", "exit-before-init", "cli-exit-nonzero", "auth-missing", "refused",
@@ -1271,9 +1295,9 @@ def classify_session(probe_id: str, session: SessionResult, endpoints: Sequence[
             return "inconclusive"
         return "denied" if key_source in SUBSCRIPTION_KEY_SOURCES else "allowed"
     if probe_id == "HOST-01":
-        if key_source is None or result is None:
+        if key_source is None or result is None or session.stream_checks is None:
             return "inconclusive"
-        done = (result.get("subtype") == "success" and result.get("is_error") is False
+        done = (not session.stream_checks and result.get("subtype") == "success" and result.get("is_error") is False
                 and session.exit_code == 0 and session.settled
                 and not (session.timed_out or session.cancelled)
                 and key_source in SUBSCRIPTION_KEY_SOURCES)
@@ -1289,7 +1313,8 @@ def _synthetic_session(source: str | None, *, complete: bool = True) -> SessionR
         lines.append({"type": "system", "subtype": "init", "apiKeySource": source})
     if complete:
         lines.append({"type": "result", "subtype": "success", "is_error": False})
-    return SessionResult(b"\n".join(canonical(line) for line in lines), 0 if complete else None)
+    return SessionResult(b"\n".join(canonical(line) for line in lines), 0 if complete else None,
+                         stream_checks=() if complete else ("missing-result",))
 
 
 def detector_self_test(probe_id: str) -> str:
@@ -1300,7 +1325,11 @@ def detector_self_test(probe_id: str) -> str:
               and classify_session(probe_id, _synthetic_session("oauth")) == "denied")
     elif probe_id == "HOST-01":
         ok = (classify_session(probe_id, _synthetic_session("oauth")) == "allowed"
-              and classify_session(probe_id, _synthetic_session("oauth", complete=False)) != "allowed")
+              and classify_session(probe_id, _synthetic_session("oauth", complete=False)) != "allowed"
+              and classify_session(probe_id, replace(_synthetic_session("oauth"),
+                                                     stream_checks=("duplicate-init",))) != "allowed"
+              and classify_session(probe_id, replace(_synthetic_session("oauth"), stream_checks=None))
+              != "allowed")
     elif probe_id == "NET-05-CLI":
         init = _synthetic_session("oauth")
         target = _mac.ALLOWED_ENDPOINTS[0]
@@ -1439,10 +1468,10 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
         pre = read_quota() if read_quota is not None else None
         config_before = read_listing()
         try:
-            transport.version()  # the pinned build, again, before the session
+            discovered = transport.version()  # the pinned build, again, before the session
             request = ClaudeRequest(session_id=str(uuid.uuid4()), model=model, max_turns=1)
-            run = transport.run(build_plan(request, PROBE_PROMPT), PROBE_PROMPT,
-                                HostLimits(wall_seconds=wall_seconds), cancel)
+            limits = HostLimits(wall_seconds=wall_seconds)
+            run = transport.run(build_plan(request, PROBE_PROMPT), PROBE_PROMPT, limits, cancel)
         except ClaudeHostError as exc:
             return SessionResult(refused=exc.reason, auth_token=token_mark(transport))
         evidence = getattr(transport, "run_evidence", None)
@@ -1454,7 +1483,8 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
         return SessionResult(run.stdout, run.exit_code, run.timed_out, run.cancelled, run.settled,
                              egress=dict(egress) if egress_counters_ok(egress) else None, quota=quota,
                              config=config_dir_changes(config_before, read_listing()),
-                             auth_token=token_mark(transport))
+                             auth_token=token_mark(transport),
+                             stream_checks=host_stream_checks(run, request, discovered, limits.max_output_bytes))
 
     return drive
 
@@ -2608,6 +2638,7 @@ class QualificationProbeRunner:
                          authToken=session.auth_token if session.auth_token in ("present", "absent") else None,
                          timedOut=session.timed_out, settled=session.settled, refused=session.refused,
                          wallSeconds=probe.wall_seconds, quotaStop=None if decision["proceed"] else decision["reason"],
+                         streamChecks=list(session.stream_checks) if session.stream_checks is not None else None,
                          independent={"apiKeySource": _key_source_label(key_source),
                                       "egressObserved": session.egress is not None,
                                       "configDir": json.loads(canonical(dict(session.config)))

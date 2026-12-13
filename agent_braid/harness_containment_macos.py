@@ -109,6 +109,14 @@ ALLOWED_ENDPOINTS = ("api.anthropic.com:443",)  # NC-1; refresh hosts come from 
 # diskBytes/diskFiles: founder decision 2026-11-02 ("2 GB y 100.000 ficheros"), measured over
 # the candidate directory, the per-run TMPDIR and the dedicated user's config_dir together (founder
 # decision 2026-11-02c, DRV-06: every entry counts, hard links once).
+# T012-03 (NC-7, "session state purged after each run and the credential kept"): the CLI's per-run state
+# lives in these directories of the dedicated config_dir (the 2026-11-17 bundle shows only ``projects/``
+# growing); their contents are removed after every launch run, the directories and every other entry,
+# ``TOKEN_FILE`` included, stay. A config_dir beyond the bounds below (the T009 driver's MDRV-03 bounds:
+# a fresh login is a few files) is refused before a launch run starts.
+CONFIG_SESSION_DIRS = ("projects", "todos", "shell-snapshots", "session-env")
+CONFIG_MAX_ENTRIES = 64
+CONFIG_MAX_BYTES = 4 << 20
 LIMITS = {"wallSeconds": 1800, "cpuSeconds": 1800, "memoryBytes": 4 << 30,
           "fileSizeBytes": 64 << 20, "openFiles": 256, "descendants": 16,
           "diskBytes": 2 << 30, "diskFiles": 100_000}
@@ -242,6 +250,81 @@ def _remove_tree(path: str) -> bool:
         if not any([repair(t) for t in targets]):
             break
     return not os.path.lexists(path)
+
+
+def config_dir_measure(config_dir: str) -> tuple[int, int, int]:
+    """``(entries, bytes, odd)`` of everything below ``config_dir``, symbolic links not followed.
+
+    ``bytes`` sums regular files' sizes; ``odd`` counts entries that are neither regular files nor
+    directories. Stops counting just past the entry bound. An unlistable directory raises ``OSError``:
+    a check must not pass on content it could not see.
+    """
+    def fail(error: OSError) -> None:
+        raise error
+
+    entries = size = odd = 0
+    for base, dirs, files in os.walk(config_dir, followlinks=False, onerror=fail):
+        for name in (*dirs, *files):
+            info = os.lstat(os.path.join(base, name))
+            entries += 1
+            if stat.S_ISREG(info.st_mode):
+                size += info.st_size
+            elif not stat.S_ISDIR(info.st_mode):
+                odd += 1
+        if entries > CONFIG_MAX_ENTRIES:
+            break
+    return entries, size, odd
+
+
+def require_config_dir_within_bound(config_dir: str) -> None:
+    """Refuse ``config-dir-over-bound`` before a run when ``config_dir`` is more than a fresh login plus
+    one attempt: too many entries, too many bytes, a special file or a link, or unreadable."""
+    try:
+        entries, size, odd = config_dir_measure(config_dir)
+    except OSError:
+        raise LabError("config-dir-over-bound") from None
+    _require(entries <= CONFIG_MAX_ENTRIES and size <= CONFIG_MAX_BYTES and not odd, "config-dir-over-bound")
+
+
+def purge_config_session_state(config_dir: str) -> tuple[int, bool]:
+    """Remove the contents of ``CONFIG_SESSION_DIRS`` below ``config_dir``; keep the directories and every
+    other entry (the credential, the login files). A session directory that is a link or not a directory
+    is removed as an entry of its own kind, never followed. Returns ``(entries removed, all gone)``."""
+    removed, clean = 0, True
+    for name in CONFIG_SESSION_DIRS:
+        top = os.path.join(config_dir, name)
+        try:
+            info = os.lstat(top)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            clean = False
+            continue
+        if not stat.S_ISDIR(info.st_mode):  # a link or file where a directory belongs: not state to keep
+            try:
+                os.unlink(top)
+                removed += 1
+            except OSError:
+                clean = False
+            continue
+        try:
+            children = os.listdir(top)
+        except OSError:
+            clean = False
+            continue
+        for child in children:
+            target = os.path.join(top, child)
+            if os.path.islink(target) or not os.path.isdir(target):
+                try:
+                    os.unlink(target)
+                    gone = True
+                except OSError:
+                    gone = False
+            else:
+                gone = _remove_tree(target)
+            removed += 1 if gone else 0
+            clean = clean and gone
+    return removed, clean
 
 
 def _trusted_file(path: str, expected_sha256: str, missing: str, drift: str) -> None:
@@ -1600,6 +1683,8 @@ class MacOSContainment(ContainmentBackend):
         token = read_token(policy.config_dir, uid) if entry == "launch" else None  # before anything is created
         if entry == "launch":
             record["authToken"] = "present" if token else "absent"  # never the value
+        if entry != "fixture":  # T012-03: the fixture profile never writes config_dir
+            require_config_dir_within_bound(policy.config_dir)
         try:
             run_dir = tempfile.mkdtemp(prefix="run-", dir=policy.run_root)
         except OSError:
@@ -1705,6 +1790,12 @@ class MacOSContainment(ContainmentBackend):
                 cleaned = _remove_tree(run_dir)
             except Exception:  # e.g. RecursionError on a hostile deep tree: record, do not mask
                 cleaned = False
+            purged, purge_clean = 0, True
+            if entry != "fixture":  # T012-03, NC-7: after the child is gone and the disk check is done
+                try:
+                    purged, purge_clean = purge_config_session_state(policy.config_dir)
+                except Exception:
+                    purge_clean = False
             stopped = stopped_early or state["limitExceeded"]
             exit_code = None if child is None or stopped else child.returncode
             if child is not None and not state["limitExceeded"] and child.returncode == -signal.SIGXCPU:
@@ -1712,11 +1803,13 @@ class MacOSContainment(ContainmentBackend):
             settled = bool(state.get("settled")) and state.get("escapedProcesses") == 0
             egress = _counter_delta(egress_before, self._proxy.counters())
             record.update(state, exitCode=exit_code, settled=settled, cleanupFailed=not cleaned,
+                          configPurged=purged, configPurgeFailed=not purge_clean,
                           diskBytes=disk.bytes, diskFiles=disk.files, egress=egress)
         if sweep_error is not None:
             raise sweep_error
         _require(not state.get("callbackFailed"), "output-callback-failed")
         _require(state["limitExceeded"] != "disk", "disk-limit-exceeded")
+        _require(entry == "fixture" or not record["configPurgeFailed"], "config-purge-failed")
         _require(not preamble_failed, "rlimit-unenforceable")
         truncated = state["outputTruncated"] or len(data) > max_output
         record["outputTruncated"] = truncated

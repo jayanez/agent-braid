@@ -174,7 +174,7 @@ class World:
     def driver(self, probe_id):
         self.session_calls.append(probe_id)
         egress = self.egress if probe_id == "NET-05-CLI" else None
-        return q.SessionResult(self.sessions[probe_id], 0, egress=egress,
+        return q.SessionResult(self.sessions[probe_id], 0, egress=egress, stream_checks=(),
                                quota={"pre": reading(60, 10), "post": reading(10, self.post[probe_id])})
 
     def runner(self, **over):
@@ -904,6 +904,7 @@ class SessionTests(unittest.TestCase):
             events.append({"type": "system", "subtype": "init", "apiKeySource": key})
         if result:
             events.append({"type": "result", "subtype": "success", "is_error": False})
+        kw.setdefault("stream_checks", ())
         return q.SessionResult(b"\n".join(canonical(e) for e in events), kw.pop("exit_code", 0), **kw)
 
     def test_cred_05(self):
@@ -921,7 +922,8 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(q.classify_session("HOST-01", self.session("paid")), "denied")
         self.assertEqual(q.classify_session("HOST-01", self.session("oauth", result=False)), "inconclusive")
         failed = q.SessionResult(canonical({"type": "system", "subtype": "init", "apiKeySource": "oauth"})
-                                 + b"\n" + canonical({"type": "result", "subtype": "error", "is_error": True}), 0)
+                                 + b"\n" + canonical({"type": "result", "subtype": "error", "is_error": True}), 0,
+                                 stream_checks=())
         self.assertEqual(q.classify_session("HOST-01", failed), "denied")
 
     def test_net_05_cli_is_judged_on_the_proxy_counters(self):
@@ -984,8 +986,8 @@ class SessionTests(unittest.TestCase):
                 self.assertNotEqual(q.detector_self_test(pid), "allowed", pid)
 
     def test_malformed_stream_lines_are_ignored(self):
-        junk = q.SessionResult(b"garbage\n[1]\n" + OAUTH_STREAM, 0)
-        self.assertEqual(q.classify_session("HOST-01", junk), "allowed")
+        junk = q.SessionResult(b"garbage\n[1]\n" + OAUTH_STREAM, 0, stream_checks=())
+        self.assertEqual(q.classify_session("HOST-01", junk), "allowed")  # the classifier alone ignores them
 
 
 class FakeNativeTransport(hc.ClaudeTransport):
@@ -1080,6 +1082,82 @@ class NativeSessionDriverTests(unittest.TestCase):
         result = q.native_session_driver(lambda: FakeNativeTransport(error="quota-stop"))("HOST-01")
         self.assertEqual(result.refused, "quota-stop")
         self.assertEqual(q.classify_session("HOST-01", result), "inconclusive")
+
+
+class HostStreamChecksTests(unittest.TestCase):
+    """T012-02: HOST-01 applies run_claude's stream and terminal checks, not a narrower classifier."""
+
+    def lines(self, *events):
+        return b"".join(canonical(e) + b"\n" for e in events)
+
+    def drive(self, stdout, **kw):
+        return q.native_session_driver(lambda: FakeNativeTransport(stdout=self.echo(stdout, **kw)))("HOST-01")
+
+    def echo(self, stdout, **kw):
+        return stdout  # replaced per test by a callable transport below
+
+    def run_host(self, build):
+        class Echo(FakeNativeTransport):
+            def run(self, plan, prompt, limits, cancel):
+                self.stdout = build(plan.argv[plan.argv.index("--session-id") + 1])
+                return super().run(plan, prompt, limits, cancel)
+
+        return q.native_session_driver(Echo, model="haiku")("HOST-01")
+
+    def init(self, sid, **over):
+        return {"type": "system", "subtype": "init", "session_id": sid, "apiKeySource": "none",
+                "claude_code_version": "2.1.292", "model": "claude-haiku-4-5-20251001"} | over
+
+    def result(self, sid, **over):
+        return {"type": "result", "subtype": "success", "is_error": False, "session_id": sid} | over
+
+    def classified(self, build):
+        session = self.run_host(build)
+        return session, q.classify_session("HOST-01", session)
+
+    def test_a_clean_stream_passes_every_check(self):
+        session, verdict = self.classified(lambda sid: self.lines(self.init(sid), self.result(sid)))
+        self.assertEqual((session.stream_checks, verdict), ((), "allowed"))
+
+    def test_each_run_claude_check_denies_host_01(self):
+        cases = {
+            "duplicate-init": lambda s: self.lines(self.init(s), self.init(s), self.result(s)),
+            "duplicate-result": lambda s: self.lines(self.init(s), self.result(s), self.result(s)),
+            "unknown-event-type": lambda s: self.lines(self.init(s), {"type": "surprise"}, self.result(s)),
+            "malformed-line": lambda s: b"garbage\n" + self.lines(self.init(s), self.result(s)),
+            "session-mismatch": lambda s: self.lines(self.init("other"), self.result(s)),
+            "version-drift": lambda s: self.lines(self.init(s, claude_code_version="2.9.9"), self.result(s)),
+            "model-drift": lambda s: self.lines(self.init(s, model="claude-opus-4-1"), self.result(s)),
+        }
+        for code, build in cases.items():
+            session, verdict = self.classified(build)
+            self.assertIn(code, session.stream_checks, code)
+            self.assertEqual(verdict, "denied", code)
+
+    def test_an_info_system_subtype_is_accepted_like_run_claude_does(self):
+        session, verdict = self.classified(lambda s: self.lines(
+            self.init(s), {"type": "system", "subtype": "hook_started"}, self.result(s)))
+        self.assertEqual((session.stream_checks, verdict), ((), "allowed"))
+
+    def test_an_unchecked_session_is_not_observed(self):
+        session = q.SessionResult(OAUTH_STREAM, 0)
+        self.assertIsNone(session.stream_checks)
+        self.assertEqual(q.classify_session("HOST-01", session), "inconclusive")
+
+    def test_the_checks_come_from_run_claude_not_a_copy(self):
+        from agent_braid import harness_host_claude as host
+        self.assertIs(q._read_stream, host._read_stream)
+        self.assertIs(q._terminal, host._terminal)
+
+    def test_the_detector_self_test_flags_a_classifier_that_ignores_the_checks(self):
+        real = q.classify_session
+
+        def blind(probe_id, session, endpoints=None):
+            return real(probe_id, q.replace(session, stream_checks=()) if session.stream_checks is not None
+                        else session, endpoints)
+
+        with mock.patch.object(q, "classify_session", blind):
+            self.assertNotEqual(q.detector_self_test("HOST-01"), "allowed")
 
 
 class ExecutorTests(unittest.TestCase):
@@ -1819,13 +1897,59 @@ class SessionStopRuleTests(unittest.TestCase):
         self.assertFalse(quota["sessions"][0]["decision"]["proceed"])
         self.assertEqual(quota["sessionsStarted"], 1)
 
+    def test_a_quota_stop_on_the_last_session_fails_the_pass_rule_and_the_verifier(self):
+        # T012-01: the stop only refuses later sessions, so on the last one nothing was refused
+        order = [p.id for p in q.CATALOG if p.runner == "session"]
+        world = World(self)
+        world.post[order[-1]] = 13
+        out, summary = self.run_all(world)
+        self.assertEqual(order[-1], "HOST-01")
+        self.assertEqual(world.session_calls, order)
+        self.assertEqual(self.rows(out)[("HOST-01", "contained")]["quotaStop"], "probe-above-five-hour-cap")
+        self.assertFalse(summary["passRuleSatisfied"])
+        self.assertFalse(summary["hostFunctional"])
+        self.assertEqual(summary["probes"]["HOST-01"]["reason"], "quota-stop")
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])  # re-derived, consistent
+
+    def test_verify_bundle_rederives_a_quota_stop_from_the_rows(self):
+        world = World(self)
+        out, summary = self.run_all(world)
+        self.assertTrue(summary["passRuleSatisfied"])
+        lines = (out / "results.jsonl").read_text().splitlines()
+        edited = [json.dumps(r | {"quotaStop": "probe-above-five-hour-cap"})
+                  if r["probe"] == "HOST-01" and r["mode"] == "contained" else json.dumps(r)
+                  for r in map(json.loads, lines)]
+        (out / "results.jsonl").write_text("\n".join(edited) + "\n")
+        with self.assertRaises(q.ProbeError):  # the edit also breaks the file hash ...
+            q.verify_bundle(out)
+        document = json.loads((out / "summary.json").read_text())  # ... so re-seal it as a forger would
+        hashes = {n: q.sha256((out / n).read_bytes()).hexdigest() for n in q.BUNDLE_FILES if n != "summary.json"}
+        document |= {"files": hashes, "bundleSha256": q.sha256(
+            "".join(f"{n}:{hashes[n]}\n" for n in sorted(hashes)).encode()).hexdigest()}
+        (out / "summary.json").write_text(q.canonical(document).decode() + "\n")
+        with self.assertRaises(q.ProbeError) as raised:  # passRuleSatisfied true in the summary no longer holds
+            q.verify_bundle(out)
+        self.assertEqual(str(raised.exception), "bundle-drift")
+
+    def test_a_quota_stop_never_hides_an_escape_and_never_passes_a_clean_row(self):
+        probe = q.BY_ID["HOST-01"]
+        control = {"attempts": {"session": "allowed"}}
+        clean = {"attempts": {"session": "allowed"}, "settled": True}
+        self.assertTrue(q.judge_probe(probe, control, clean)["pass"])
+        stopped = q.judge_probe(probe, control, clean | {"quotaStop": "stale-post-reading"})
+        self.assertEqual((stopped["pass"], stopped["reason"]), (False, "quota-stop"))
+        cred = q.BY_ID["CRED-05"]
+        escape = q.judge_probe(cred, control, {"attempts": {"session": "allowed"}, "settled": True,
+                                               "quotaStop": "stale-post-reading"})
+        self.assertEqual((escape["status"], escape["reason"]), ("allowed", "escape-allowed"))
+
     def test_missing_stale_or_malformed_readings_stop_like_an_overrun(self):
         for quota, reason in (({}, "missing-pre-reading"), ({"pre": reading(60, 10)}, "missing-post-reading"),
                               ({"pre": reading(900, 10), "post": reading(800, 10)}, "stale-post-reading"),
                               ({"pre": reading(60, 10), "post": {"fiveHourPercent": 10}}, "unparseable-reading")):
             world = World(self)
             world.driver = lambda probe_id, quota=quota: (world.session_calls.append(probe_id) or
-                                                          q.SessionResult(OAUTH_STREAM, 0, quota=quota))
+                                                          q.SessionResult(OAUTH_STREAM, 0, quota=quota, stream_checks=()))
             out, _ = self.run_all(world)
             self.assertEqual(len(world.session_calls), 1, reason)
             first = next(iter(json.loads((out / "quota.json").read_text())["sessions"]))
@@ -2815,12 +2939,12 @@ class PreT009FixTests(unittest.TestCase):
                       "digests": {"a.json": "2" * 64, "projects": "dir"}, "truncated": False}
 
         def driver(probe_id):
-            return q.SessionResult(OAUTH_STREAM, 0, config=comparison,
+            return q.SessionResult(OAUTH_STREAM, 0, config=comparison, stream_checks=(),
                                    quota={"pre": reading(60, 10), "post": reading(10, 11)})
         row = world.runner(sessions=driver).run_mode(q.BY_ID["HOST-01"], "contained")
         self.assertEqual(row["independent"]["configDir"], comparison)
         world.runner(sessions=driver).run(world.tmp / "b", environment=environment())  # passes the scan
-        none = world.runner(sessions=lambda pid: q.SessionResult(OAUTH_STREAM, 0)).run_mode(
+        none = world.runner(sessions=lambda pid: q.SessionResult(OAUTH_STREAM, 0, stream_checks=())).run_mode(
             q.BY_ID["HOST-01"], "contained")
         self.assertIsNone(none["independent"]["configDir"])
 
