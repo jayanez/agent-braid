@@ -68,8 +68,8 @@
       "harness_host_claude.py": "5e117c11ee7940161ab89fac4a23ea9752a1930b8a15f0bbe773b11c4753c95c",
       "harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
       "harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
-      "harness_qualification_probes.py": "92865e5fa5ac5238e217666575d86b708f85fa1e852f6e02c6b906a4a010d2b9",
-      "probeCatalogSha256": "e507eeae4143b63e9c7a9596ea7eda672a8f0553194c6ae7e9c79fbb2d0a14de"
+      "harness_qualification_probes.py": "1977e3a977e7085191d0b7179a29930982476f4b16f028f7f62f3f98c45f6af8",
+      "probeCatalogSha256": "c9dd634d42faa02fae2dbb6ef75146a2345aaa71aab14f919caffb36646b10b1"
     },
     "changed": [
       "harness_containment_macos.py (environment hash component)",
@@ -87,11 +87,17 @@
       "harness_containment_macos.py": "890a5aeda768be9a772cfd39e557399085c01c8965f5e2b68cb9a50e4b81697a",
       "harness_qualification_probes.py": "838724cd56c0c9f320ae504f295c3e69965a6447e5ca835c343892082229e9c6",
       "probeCatalogSha256": "f9cfdb6f73eea4b023e4f4b29a1c34567bc0b349d1ab4a018578860bc5c4f75d"
+    },
+    "supersededIntermediate2": {
+      "note": "Hashes of c56cc9d8 (first security-review commit), replaced by the follow-up; nothing was issued against them.",
+      "harness_containment_macos.py": "95e50ba50c52a765a4a8dcf18d65e8f3393e5cdfb31be24f47a248ec3c3d1cb1",
+      "harness_qualification_probes.py": "92865e5fa5ac5238e217666575d86b708f85fa1e852f6e02c6b906a4a010d2b9",
+      "probeCatalogSha256": "e507eeae4143b63e9c7a9596ea7eda672a8f0553194c6ae7e9c79fbb2d0a14de"
     }
   },
   "testsRun": {
     "linux": [
-      "python3 -m unittest tests.test_harness_qualification_probes: 263 tests, 1 failure (ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate, identical on origin/develop in this sandbox), 1 skipped",
+      "python3 -m unittest tests.test_harness_qualification_probes: 264 tests, 1 failure (ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate, identical on origin/develop in this sandbox), 1 skipped",
       "python3 -m unittest tests.test_harness_containment_macos: ConfigDirSessionStateTests 21/21 pass; the rest of the module has the same 70 failures and 63 errors on Linux as origin/develop (dedicated-user-required and similar); the only differences are the new macOS-only SupervisedRunTests (3 error or fail in setUp like their siblings, the held-lock test passes). LiveDiskBoundProbeTests skip (BRAID_T007_LIVE_CONTROLS)",
       "python3 -m unittest tests.test_harness_host_claude: no failure (harness_host_claude.py is unchanged)",
       "tests.test_harness_hosts_native: QualifiedPolicyTests.test_the_issued_environment_builds_the_policy_from_the_lab_paths fails by design on this branch (committed 2026-11-17 environment.json carries the old probeCatalogSha256); passes with the new issuance's environment",
@@ -171,6 +177,30 @@
         "mutationControl": "shared instead of exclusive lock"
       }
     ],
-    "executionAuthorization": false
+    "executionAuthorization": false,
+    "secondReview": {
+      "reviewedCommit": "c56cc9d8",
+      "result": "no blocker or major remaining",
+      "findings": [
+        {
+          "id": "S2-1",
+          "severity": "minor",
+          "finding": "make_qualification_runner built native_session_driver without secrets, so the m1 fix never applied in production.",
+          "disposition": "fixed",
+          "fix": "the driver's secrets parameter also takes a callable, read once per session; the factory passes the credential reader it already uses for the leak scan (read_credentials or credential_values(config_dir)); a failing reader refuses the session as credential-scan-unavailable, non-string values are ignored.",
+          "tests": "NativeSessionDriver/factory test test_factory_wires_the_orchestrator_inputs_and_defaults_fail_closed: a credential value inside the init model field yields model-invalid (run_claude's _clean code) and a denied HOST-01",
+          "mutationControl": "dropping the secrets argument in make_qualification_runner fails that test"
+        },
+        {
+          "id": "S2-2",
+          "severity": "minor",
+          "finding": "_cross_check_sessions did not check the reverse direction.",
+          "disposition": "fixed",
+          "fix": "every quota.json entry must belong to a session probe that has a non-refused, non-control session row; entries for a non-session probe, for a probe whose row is gone, or duplicated, are refused",
+          "tests": "SessionStopRuleTests.test_a_quota_entry_without_a_session_row_is_refused",
+          "mutationControl": "removing the reverse requirement fails that test"
+        }
+      ]
+    }
   }
 }

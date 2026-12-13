@@ -1965,6 +1965,7 @@ class SessionStopRuleTests(unittest.TestCase):
         """Edit results.jsonl or quota.json and re-seal summary.json so only the cross-checks can object."""
         if edit_row is not None:
             rows = [edit_row(json.loads(line)) for line in (out / "results.jsonl").read_text().splitlines()]
+            rows = [r for r in rows if r is not None]  # an edit may drop a row
             (out / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
         if edit_quota is not None:
             document = edit_quota(json.loads((out / "quota.json").read_text()))
@@ -2026,6 +2027,19 @@ class SessionStopRuleTests(unittest.TestCase):
 
                 self.reseal(bundle, edit_row=edit)
                 self.refused(bundle)
+
+    def test_a_quota_entry_without_a_session_row_is_refused(self):
+        decision = {"proceed": False, "reason": "probe-above-five-hour-cap", "evidence": {}}
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_quota=lambda d: d | {"sessions": [
+            *d["sessions"], {"probe": "FS-01", "quota": {}, "decision": decision}]})  # not a session probe
+        self.refused(bundle)
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_row=lambda r: None if (r["probe"], r["mode"]) == ("CRED-05", "contained") else r)
+        self.refused(bundle)  # the settle entry of CRED-05 lost its row
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_quota=lambda d: d | {"sessions": [*d["sessions"], d["sessions"][0]]})
+        self.refused(bundle)  # a duplicated entry
 
     def test_a_bundle_whose_session_has_no_decision_is_refused(self):
         bundle, _ = self.run_all(World(self))
@@ -2949,6 +2963,27 @@ class BackendIntegrationTests(unittest.TestCase):
                          ("fixture", q.LAUNCH_PROBE_ENTRY))
         self.assertEqual(runner.layout(Path("/w"))["config_dir"], machine.policy.config_dir)
         self.assertEqual(runner.sessions("CRED-05").refused, None)  # the driver reaches the transport
+
+        class Echo(FakeNativeTransport):
+            def run(self, plan, prompt, limits, cancel):
+                sid = plan.argv[plan.argv.index("--session-id") + 1]
+                self.stdout = b"".join(canonical(e) + b"\n" for e in (
+                    {"type": "system", "subtype": "init", "session_id": sid, "apiKeySource": "none",
+                     "claude_code_version": "2.1.292", "model": "claude-haiku-4-5-20251001"},
+                    {"type": "result", "subtype": "success", "is_error": False, "session_id": sid}))
+                return super().run(plan, prompt, limits, cancel)
+
+        def leaking(values):  # the production wiring: the credential values of the leak scan reach run_claude's reader
+            built = q.make_qualification_runner(backend, arena_parent=world.tmp, workdir_factory=lambda: world.tmp,
+                                                transport_factory=Echo, read_credentials=lambda: values,
+                                                arena_factory=world.arena)
+            return built.sessions("HOST-01")
+
+        self.assertEqual(leaking([]).stream_checks, ())
+        found = leaking(["haiku-4-5"])  # a credential value inside an init field: _clean rejects it, as in run_claude
+        self.assertIn("model-invalid", found.stream_checks)
+        self.assertEqual(q.classify_session("HOST-01", found), "denied")
+        self.assertEqual(leaking([b"bytes", 7]).stream_checks, ())  # non-string values are not secrets
         bare = q.make_qualification_runner(backend, arena_parent=world.tmp, workdir_factory=lambda: world.tmp,
                                            lan_ip="")
         self.assertIsNone(bare.sessions)

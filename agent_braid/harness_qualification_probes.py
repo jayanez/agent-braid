@@ -1449,7 +1449,7 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
                           wall_seconds: int = 120,
                           read_quota: Callable[[], Mapping | None] | None = None,
                           read_config: Callable[[], Mapping | None] | None = None,
-                          secrets: Sequence[str] = (),
+                          secrets: Sequence[str] | Callable[[], Sequence[str]] = (),
                           compatibility: CompatibilityWindow = PINNED_WINDOW) -> SessionDriver:
     """Driver for the three NC-10 sessions: a fresh single-attempt T006 transport per probe.
 
@@ -1475,6 +1475,10 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
         pre = read_quota() if read_quota is not None else None
         config_before = read_listing()
         try:
+            try:  # read per session: the credential files may change between sessions
+                inventory = tuple(v for v in (secrets() if callable(secrets) else secrets) if type(v) is str)
+            except Exception:
+                raise ClaudeHostError("credential-scan-unavailable") from None
             discovered = transport.version()  # the pinned build, again, before the session
             if not compatibility.admits(parse_version(discovered)):
                 raise ClaudeHostError("unsupported-version")  # as run_claude: nothing launches
@@ -1496,7 +1500,7 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
                              config=config_dir_changes(config_before, read_listing()),
                              auth_token=token_mark(transport),
                              stream_checks=host_stream_checks(run, request, discovered, limits.max_output_bytes,
-                                                              secrets))
+                                                              inventory))
 
     return drive
 
@@ -2954,6 +2958,10 @@ def _cross_check_sessions(rows: Sequence[Mapping], quota: object) -> None:
         _require(isinstance(entry, Mapping) and type(entry.get("probe")) is str
                  and isinstance(entry.get("decision"), Mapping) and entry["probe"] not in decisions, "bundle-drift")
         decisions[entry["probe"]] = entry["decision"]
+    with_rows = {row.get("probe") for row in rows
+                 if getattr(BY_ID.get(row.get("probe")), "runner", None) == "session"
+                 and row.get("mode") != "uncontained-control" and row.get("refused") not in _UNSETTLED_REFUSALS}
+    _require(set(decisions) <= with_rows, "bundle-drift")  # a quota entry needs the session row it settled
     for row in rows:
         probe = BY_ID.get(row.get("probe"))
         if probe is None or probe.runner != "session" or row.get("mode") == "uncontained-control":
@@ -3065,15 +3073,16 @@ def make_qualification_runner(
     home = home_directory() if real_home is None else real_home
     _require(type(home) is str and os.path.isabs(home), "real-home-unavailable")
     config_dir = policy.config_dir
+    credentials = read_credentials or (lambda: credential_values(config_dir))
     sessions = None if transport_factory is None else native_session_driver(
         transport_factory, model=model, wall_seconds=session_wall_seconds, read_quota=read_quota,
-        read_config=read_config or (lambda: config_dir_listing(config_dir)))
+        read_config=read_config or (lambda: config_dir_listing(config_dir)), secrets=credentials)
     options = dict(
         control=uncontained_executor, contained=ContainedExecutor(backend, workdir_factory),
         launch_contained=ContainedExecutor(backend, workdir_factory, LAUNCH_PROBE_ENTRY),
         arena_parent=arena_parent, proxy_address=f"127.0.0.1:{policy.proxy_port}", sessions=sessions,
         public=public, layout=lambda workdir: layout_from_policy(policy, workdir), real_home=home,
         lan_ip=lan_ip, allowed_ip=allowed_ip, mach_names=mach_names,
-        read_credentials=read_credentials or (lambda: credential_values(config_dir)), endpoints=policy.endpoints,
+        read_credentials=credentials, endpoints=policy.endpoints,
         child_names=descendant_names(policy))
     return QualificationProbeRunner(**(options | runner_options))
