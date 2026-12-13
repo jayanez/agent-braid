@@ -17,7 +17,9 @@ Construction as amended by the owner on 2026-12-13 (OD-8, OD-9 in the SPEC-082 s
   (union with the inventory's modules) that are counted-failing on the initial state and pass on
   the solved state, minus skip-guarded ids; pass-to-pass ids are those that pass on both. The
   inventory's fail-to-pass ids are recorded next to the observed ones; a difference is recorded,
-  not hidden;
+  not hidden. OD-10: a ``test-error`` before and a pass after counts as fail-to-pass (``COUNTED`` here only;
+  the frozen inventory is unchanged). OD-11: a dropped path whose SHA-256 at the fix commit appears in the
+  solution patch stays in ``tests.patch`` as a fixture;
 * the statement lists the fixing change's title and the behaviours of its message body, the
   oracle's failing test ids and the per-task interface details of ``statement-addenda.json``; it
   holds no long line of the reference solution (checked, not assumed);
@@ -76,6 +78,19 @@ def git_diff(repo: Path, parent: str, commit: str, paths: list[str]) -> bytes:
 def is_fixture_path(path: str) -> bool:
     """A path with a ``fixtures`` directory component: data the tests read, not narrative."""
     return "fixtures" in PurePosixPath(path).parent.parts
+
+
+COUNTED = ("assertion", "code-error", "test-error")  # OD-10; the frozen inventory counts the first two only
+
+
+def pinned_fixtures(dropped: list[str], fix: str, solution_patch: bytes, repo: Path) -> list[str]:
+    """Dropped paths whose SHA-256 at the fix commit appears literally in the solution patch (OD-11)."""
+    pinned = []
+    for path in dropped:
+        process = subprocess.run(["git", "-C", str(repo), "show", f"{fix}:{path}"], capture_output=True, check=False)
+        if process.returncode == 0 and corpus.file_sha256(process.stdout).encode() in solution_patch:
+            pinned.append(path)
+    return pinned
 
 
 def split_paths(changed: list[tuple[str, str, str]]) -> tuple[list[str], list[str], list[str]]:
@@ -212,9 +227,12 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
     task_id = f"pr-{number}"
     changed = inventory.changes(parent, fix, repo)
     test_paths, code, dropped = split_paths(changed)
-    tests_patch, solution_patch = git_diff(repo, parent, fix, test_paths), git_diff(repo, parent, fix, code)
+    solution_patch = git_diff(repo, parent, fix, code)
     if not solution_patch:
         raise BuildError("no-code-change", task_id)
+    pinned = pinned_fixtures(dropped, fix, solution_patch, repo)
+    test_paths, dropped = sorted(test_paths + pinned), [p for p in dropped if p not in pinned]
+    tests_patch = git_diff(repo, parent, fix, test_paths)
     module_paths = sorted(set(entry["testModules"]) | set(inventory.test_modules(changed)))
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch)
@@ -235,7 +253,7 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
             guarded |= inventory.skip_guarded(inventory.git("show", f"{fix}:{path}", repo=repo),
                                               inventory.module_name(path))
         before, after = inventory.unguarded(pre["results"], guarded), inventory.unguarded(post["results"], guarded)
-        fail_to_pass = sorted(t for t, c in before.items() if c in inventory.COUNTED and after.get(t) == "pass")
+        fail_to_pass = sorted(t for t, c in before.items() if c in COUNTED and after.get(t) == "pass")
         inventory_f2p = sorted(entry["failToPass"])
         if not fail_to_pass:
             raise BuildError("no-fail-to-pass", task_id)
@@ -245,7 +263,7 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
                   "failToPassMatchesInventory": fail_to_pass == inventory_f2p,
                   "failToPassOnlyObserved": sorted(set(fail_to_pass) - set(inventory_f2p)),
                   "failToPassOnlyInventory": sorted(set(inventory_f2p) - set(fail_to_pass)),
-                  "testModules": module_paths, "droppedPaths": dropped, "testsPatchBytes": len(tests_patch),
+                  "testModules": module_paths, "droppedPaths": dropped, "pinnedFixtures": pinned, "testsPatchBytes": len(tests_patch),
                   "solutionPatchBytes": len(solution_patch), "peakRssKiB": max(pre["maxRssKiB"], post["maxRssKiB"]),
                   "diskKiB": qa.disk_kib(solved)}
         if len(fail_to_pass) > MAX_IDS or len(pass_to_pass) > MAX_IDS:

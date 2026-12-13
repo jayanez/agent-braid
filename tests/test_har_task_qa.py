@@ -350,6 +350,11 @@ BODY = ("* fix(calc): add subtracts instead of adding\n\nlong paragraph\n\n"
         "* fix(calc): sub adds instead of subtracting\n\n* chore(calc): recapture evidence\n\n"
         "* fix(calc): edit pkg/calc.py\n")
 DROPPED = ["CHANGELOG.md", "README.md", "docs/note.md", "specs/001-x/spec.md"]
+PINNED_SHA = "0dc8b4802768abafe42a81ca2399a8acf6e7f4b1f01a2fa5842ac379f9a9f432"  # sha256 of "pinned content\n"
+# test_neg cannot run before the fix (calc.neg is missing: test-error) and passes after; test_never fails both times.
+NEG_TEST = ("import unittest\nfrom pkg import calc\n\n\nclass NegTests(unittest.TestCase):\n"
+            "    def test_neg(self):\n        self.assertEqual(calc.neg(3), -3)\n\n"
+            "    def test_never(self):\n        self.assertEqual(calc.never_defined(3), 3)\n")
 
 
 def make_multi_repo(root: Path) -> tuple[Path, dict]:
@@ -365,7 +370,10 @@ def make_multi_repo(root: Path) -> tuple[Path, dict]:
     git(repo, "commit", "-q", "-m", "initial")
     parent = git(repo, "rev-parse", "HEAD")
     write(repo, "pkg/calc.py", FIXED_SUB)
-    write(repo, "pkg/extra.py", "VALUE = 1\n")
+    write(repo, "pkg/extra.py", f'VALUE = 1\nPIN = "{PINNED_SHA}"\n')
+    write(repo, "pkg/calc.py", FIXED_SUB + "\n\ndef neg(a):\n    return -a\n")
+    write(repo, "docs/pinned.md", "pinned content\n")
+    write(repo, "tests/test_neg.py", NEG_TEST)
     write(repo, "tests/test_calc.py", FIXED_TEST)
     write(repo, "tests/test_sub.py", SUB_TEST)
     write(repo, "tests/fixtures/data.txt", "data\n")
@@ -408,8 +416,8 @@ class AmendedConstructionTests(unittest.TestCase):
         self.assertEqual(self.report["status"], "built")
         self.assertEqual(self.report["droppedPaths"], DROPPED)
         self.assertEqual(qa.patch_paths(self.bundle.tests_patch),
-                         ["specs/001-x/fixtures/catalogue.json", "tests/fixtures/data.txt", "tests/test_calc.py",
-                          "tests/test_sub.py"])
+                         ["docs/pinned.md", "specs/001-x/fixtures/catalogue.json", "tests/fixtures/data.txt",
+                          "tests/test_calc.py", "tests/test_neg.py", "tests/test_sub.py"])
         # Mutation control: without the fixture rule the spec fixture is dropped.
         self.assertTrue(tasks.is_fixture_path("specs/001-x/fixtures/catalogue.json"))
         self.assertFalse(tasks.is_fixture_path("specs/001-x/fixtures.md"))
@@ -429,8 +437,10 @@ class AmendedConstructionTests(unittest.TestCase):
             self.assertIn("docs/note.md", qa.patch_paths(old.tests_patch))
 
     def test_a_test_added_by_the_change_is_in_the_oracle_even_when_the_inventory_omits_it(self):
-        self.assertEqual(self.bundle.fail_to_pass, ["test_calc.CalcTests.test_add", "test_sub.SubTests.test_sub"])
-        self.assertEqual(self.report["failToPassOnlyObserved"], ["test_sub.SubTests.test_sub"])
+        self.assertEqual(self.bundle.fail_to_pass, ["test_calc.CalcTests.test_add", "test_neg.NegTests.test_neg",
+                                                    "test_sub.SubTests.test_sub"])
+        self.assertEqual(self.report["failToPassOnlyObserved"],
+                         ["test_neg.NegTests.test_neg", "test_sub.SubTests.test_sub"])
         self.assertEqual(self.report["failToPassOnlyInventory"], [])
         self.assertFalse(self.report["failToPassMatchesInventory"])
         self.assertEqual(self.report["inventoryFailToPass"], 1)
@@ -440,6 +450,31 @@ class AmendedConstructionTests(unittest.TestCase):
             report = tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
             self.assertEqual(report["failToPass"], 1)
             self.assertTrue(report["failToPassMatchesInventory"])
+
+    def test_a_test_error_that_passes_after_counts_and_one_that_never_passes_does_not(self):
+        """OD-10: test-error before and pass after is fail-to-pass; test-error on both sides is in neither list."""
+        ids = self.bundle.fail_to_pass + self.bundle.pass_to_pass
+        self.assertIn("test_neg.NegTests.test_neg", self.bundle.fail_to_pass)
+        self.assertNotIn("test_neg.NegTests.test_never", ids)
+        # Mutation control: with the inventory's counted classes the test-error test is missed.
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(tasks, "COUNTED", ("assertion", "code-error")):
+            report = tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            old = qa.load_bundle(Path(other) / "tasks/pr-1.json", self.repo, Path(other))
+            self.assertNotIn("test_neg.NegTests.test_neg", old.fail_to_pass)
+            self.assertEqual(report["failToPass"], len(self.bundle.fail_to_pass) - 1)
+
+    def test_a_hash_pinned_dropped_file_moves_into_tests_patch_and_an_unpinned_one_stays_dropped(self):
+        """OD-11: docs/pinned.md's SHA-256 is literal in the solution patch; docs/note.md's is not."""
+        self.assertIn("docs/pinned.md", qa.patch_paths(self.bundle.tests_patch))
+        self.assertNotIn("docs/pinned.md", self.report["droppedPaths"])
+        self.assertEqual(self.report["pinnedFixtures"], ["docs/pinned.md"])
+        self.assertNotIn("docs/note.md", qa.patch_paths(self.bundle.tests_patch))
+        self.assertIn("docs/note.md", self.report["droppedPaths"])
+        # Mutation control: without the rule the pinned file is dropped like the others.
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(tasks, "pinned_fixtures",
+                                                                       lambda *a, **k: []):
+            report = tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            self.assertIn("docs/pinned.md", report["droppedPaths"])
 
     def test_statement_lists_every_behaviour_and_the_addendum_and_not_one_behaviour(self):
         self.assertNotIn("One behaviour", self.text)
