@@ -10,7 +10,7 @@ or deleted. SpecTorque is a structural text analysis (engine 0.1.37, rubric from
 
 | Check | Before | After |
 |---|---|---|
-| `python3 -m scripts.check_spec_references specs/083-capability-regression-evals` | 1 error (`T014` cited but not defined, spec.md:291), 0 warnings | 0 errors, 0 warnings |
+| `python3 -m scripts.check_spec_references specs/083-capability-regression-evals` | 1 error (SPEC-049 task 14 cited bare, as a task of this feature, spec.md:291), 0 warnings | 0 errors, 0 warnings |
 | SpecTorque total | 17.4/30 | 19.4/30 (highest reachable 23.1) |
 | SpecTorque findings | 5 (1 error, 4 warnings) | 1 (warning) |
 | E3 Verifiability | 1/3 | 1.5/3 |
@@ -22,8 +22,8 @@ The final analyze output is `evidence/spectorque-report-20261213.txt`.
 
 ## Changes
 
-1. spec.md Non-goals: `reanalysing T014` became `reanalysing SPEC-049 T014`. T014 is a
-   SPEC-049 task (as in Purpose and scope); the bare form read as a task of this
+1. spec.md Non-goals: the bare task reference after `reanalysing` now carries the
+   `SPEC-049` prefix. That task is a SPEC-049 task (as in Purpose and scope); the bare form read as a task of this
    feature and failed the reference check.
 2. spec.md Exclusions, three bullets (frozen values, claim boundary, margin): each now
    opens with `Under REQ-0xx,` so every normative line carries its covering
