@@ -1,0 +1,181 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_guards.py",
+      "sha256": "ef51f787fa4c645216de53a70fc980e0d3784984c671871d17e69d974c2ca0b7"
+    },
+    {
+      "path": "tests/test_harness_guards.py",
+      "sha256": "c2c976b3bac8956e5cd6b43e4eb77065f2cdd39fffc3e5535627993664252a5c"
+    }
+  ],
+  "baseCommit": "461469350382d59f5c9803b3f446dead1a3ef482",
+  "commands": [
+    {
+      "command": "python3 -m unittest tests.test_harness_guards",
+      "exit": 0,
+      "outcome": "OK",
+      "tests": 35
+    },
+    {
+      "command": "python3 -m scripts.validate_spec_kit",
+      "exit": 0,
+      "outcome": "Spec Kit structural gates passed"
+    }
+  ],
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "guards": {
+    "first unsupported mutation denied (procedure_008)": "FactGateTests: every class x every edit tool, each missing key, blank, over-500 and non-string facts",
+    "no echoed facts (REQ-016)": "test_records_do_not_echo_facts",
+    "supported mutation allowed and repeat allowed (procedure_008)": "admitted-target and alias tests",
+    "target budget (procedure_008)": "test_target_budget: 4,096 admitted, 4,097th and every later mutation denied, new gate resets"
+  },
+  "limits": [
+    "The offline decision-accuracy trial (T007) is a separate task; this record covers unit behaviour only.",
+    "Non-mutation tools (for example Bash) get `allow` / `not-a-mutation`; the contract does not name this reason code. A Bash write is a G1 matter, not G3.",
+    "Facts are only checked for presence, type and length; their truth is not verified.",
+    "Only normalized paths of edit tools are targets; a path escape is denied as `path-escape` and malformed events as `invalid-event` (neither named for G3 in the contract).",
+    "Nothing is wired as a native hook; C6 admission stays `blocked`."
+  ],
+  "mutationControls": {
+    "method": "Each mutation edits agent_braid/harness_guards.py on disk, runs the targeted test module, then restores the file byte-identically from a backup; killed means the run exited non-zero.",
+    "results": [
+      {
+        "killed": true,
+        "mutation": "class test: tests/** removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "class test: **/test_*.py removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "class docs: **/*.md removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "class docs: docs/** removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "class config removed",
+        "result": "FAILED (failures=10)"
+      },
+      {
+        "killed": true,
+        "mutation": "class order: docs before test",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key source.callers dropped",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key source.affected_api dropped",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key source.user_instruction dropped",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key test.behavior_under_test dropped",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key test.user_instruction dropped",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key config.reason dropped",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key config.user_instruction dropped",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fact key docs.user_instruction dropped",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "facts-required rule removed",
+        "result": "FAILED (failures=35)"
+      },
+      {
+        "killed": true,
+        "mutation": "admitted target no longer allowed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "target never admitted",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "budget: exhausted flag ignored",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "budget: limit check removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "facts: blank text accepted",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "facts: length bound removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "facts: type check removed",
+        "result": "FAILED (errors=13)"
+      },
+      {
+        "killed": true,
+        "mutation": "facts: non-dict accepted",
+        "result": "FAILED (errors=20)"
+      },
+      {
+        "killed": true,
+        "mutation": "path normalization removed",
+        "result": "FAILED (failures=1, errors=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "non-mutation tools gated",
+        "result": "FAILED (failures=1)"
+      }
+    ],
+    "summary": "25 mutations (class patterns and order, each of the 8 required fact keys dropped, facts-required rule, admission, repeat allow, both budget checks, fact type, blank and length checks, path normalization, non-mutation tools); 25 killed, 0 survivors. A first run left 6 fact-key mutations alive because the test read the keys from the module; the test now pins the contract table literally and the rerun killed all 25."
+  },
+  "outcome": "OK (35 tests; 25/25 mutation controls killed)",
+  "procedure": [
+    "procedure_008"
+  ],
+  "requirements": [
+    "REQ-008"
+  ],
+  "task": "T006"
+}
