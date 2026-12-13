@@ -777,6 +777,34 @@ class JournalTests(OperatorFixture):
         with self.assertRaises(ha.AssuranceError):
             ha.save_journal(self.space, "journal")
 
+    def test_journal_bytes_over_the_reader_cap_are_refused_keeping_the_stored_file(self):
+        first = self.adopt(ha.ProfileJournal(), self.versioned(1), 1)
+        ha.save_journal(self.space, first)
+        path = self.space.location(ha.JOURNAL_FILE)
+        with open(path, "rb") as handle:
+            stored = handle.read()
+        pending = first.begin(self.versioned(2), self.change(3), self.space).journal
+        committing = pending.to_bytes()
+        grown = len(pending.commit(self.change(4), self.space).journal.to_bytes())
+        self.assertGreater(grown, len(committing))
+        original = ha.MAX_BYTES
+        self.addCleanup(setattr, ha, "MAX_BYTES", original)
+        ha.MAX_BYTES = grown  # at the cap: still readable, so accepted
+        accepted = pending.commit(self.change(4), self.space).journal
+        self.assertEqual(len(accepted.to_bytes()), grown)
+        ha.MAX_BYTES = grown - 1  # one byte over the cap: the reader would refuse it, so the writer does
+        for refuse in (lambda: pending.commit(self.change(4), self.space),
+                       lambda: ha.save_journal(self.space, accepted)):
+            with self.assertRaises(ha.AssuranceError) as ctx:
+                refuse()
+            self.assertEqual(ctx.exception.reason, "journal-full")
+            with open(path, "rb") as handle:
+                self.assertEqual(handle.read(), stored)
+        self.assertEqual(ha.load_journal(self.space).to_bytes(), first.to_bytes())
+        ha.MAX_BYTES = grown
+        ha.save_journal(self.space, accepted)
+        self.assertEqual(ha.load_journal(self.space).to_bytes(), accepted.to_bytes())
+
     def test_resolve_from_the_journaled_active_profile(self):
         journal = self.adopt(ha.ProfileJournal(), self.versioned(1), 1)
         resolved = ha.resolve(journal.active_profile)

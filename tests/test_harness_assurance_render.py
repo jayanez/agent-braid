@@ -180,6 +180,33 @@ Advisory only: this profile grants no tool, merge, release or approval.
                 refused(self, "invalid-artifact", render.track_brief_section, art, **{**BRIEF, field: bad})
 
 
+    def test_free_text_refuses_mentions_secret_like_tokens_and_transcript_fragments_in_each_field(self):
+        art = artifact()
+        sensitive = (
+            "@someone owns this", "owner@example.org", "@", "team @ here",  # mentions
+            "sk-ant-api03-ABCDEF0123456789", "ghp_abcdefghijklmnop", "A" * 25, "token AKIAIOSFODNN7EXAMPLE123456",  # tokens
+            "user: paste of transcript line", "assistant> ran the tests", '"quoted turn"', "key=value",
+            "https://example.org/x", "line one, line two", "it's",  # transcript or URL shapes
+        )
+        for field in BRIEF:
+            for bad in sensitive:
+                with self.subTest(field=field, value=bad):
+                    refused(self, "invalid-artifact", render.track_brief_section, art, **{**BRIEF, field: bad})
+
+    def test_free_text_accepts_identifier_like_words_and_keeps_the_rendering(self):
+        art = artifact()
+        good = dict(ownership="SPEC-067 modules and tests", isolation="own worktree agent/har-067.t012",
+                    model="Sonnet 5.5", effort="xhigh+")
+        text = render.track_brief_section(art, **good)
+        for line in ("- Ownership: SPEC-067 modules and tests", "- Isolation: own worktree agent/har-067.t012",
+                     "- Model and effort: Sonnet 5.5, xhigh+"):
+            self.assertIn(line, text)
+        self.assertEqual(render.track_brief_section(art, **{**BRIEF, "effort": "  medium "}), brief(art))
+        self.assertIs(art["executionAuthorization"], False)
+        edge = "a" * 24
+        self.assertIn(edge, render.track_brief_section(art, **{**BRIEF, "model": edge}))
+
+
 class ArtifactRefusalTests(unittest.TestCase):
     calls = (brief, render.pre_pr_review_block)
 

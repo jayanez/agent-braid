@@ -558,9 +558,12 @@ class BoundaryTests(unittest.TestCase):
                        "harness_promotion import save", "promotion.save("):
             self.assertNotIn(writer, source)
         self.assertNotIn("AUTOMATIC_PROMOTION = True", source)
-        callers = [p for p in Path(hp.__file__).parent.rglob("*.py")
-                   if p.name != "harness_pointers.py" and "harness_pointers" in p.read_text()]
-        self.assertEqual(callers, [])
+        callers = sorted(p.name for p in Path(hp.__file__).parent.rglob("*.py")
+                         if p.name != "harness_pointers.py" and "harness_pointers" in p.read_text())
+        self.assertEqual(callers, ["harness_cli.py"])  # the read-only view (T008)
+        view = (Path(hp.__file__).parent / "harness_cli.py").read_text()
+        for writer in (".move(", ".rollback(", "save(", ".empty("):
+            self.assertNotIn(writer, view)
 
 
 
@@ -656,6 +659,9 @@ MUTATIONS = (
 
 
 SCANNED = ("agent_braid", "scripts", "integrations", "research")
+READERS = {"agent_braid/harness_cli.py"}
+CHECKERS = {"scripts/har_pointer_check.py"}  # re-applies a move in memory; never saves
+WRITERS = {"scripts/har_pointer_move.py"}  # the owner script: the only caller of save
 
 
 def pointer_users(root: Path) -> list[str]:
@@ -725,7 +731,15 @@ class ControlTests(unittest.TestCase):
                 self.assertFalse(_holds(check, mutant(text)))
 
     def test_no_code_path_moves_a_label(self):  # SC-003, SC-010
-        self.assertEqual(pointer_users(REPO), [])
+        # T008 and T009 add the only users: the read-only view, the owner script (the one
+        # writer) and the merge-boundary check (a reader). No evaluation or auto-promotion code.
+        users = pointer_users(REPO)
+        self.assertEqual(users, sorted(READERS | CHECKERS | WRITERS))
+        for rel in READERS:
+            text = (REPO / rel).read_text()
+            for writer in (".move(", ".rollback(", "save("):
+                self.assertNotIn(writer, text, rel)
+        self.assertNotIn("save(", (REPO / "scripts/har_pointer_check.py").read_text())
         from agent_braid import harness_promotion
         self.assertIs(harness_promotion.AUTOMATIC_PROMOTION, False)
         assessment = REPO / "specs/049-harness-evaluation-learning/auto-promotion-assessment.md"

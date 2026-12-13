@@ -1,0 +1,77 @@
+{
+  "artifacts": [
+    {
+      "path": "tests/test_har_pointer_move.py",
+      "sha256": "5144d90562b2f6e5ab478b62fca483aed7e1d4ec45419e2102c1ca8a4d786881"
+    },
+    {
+      "path": "scripts/har_pointer_move.py",
+      "sha256": "37797a1c0a9e2f026b9c131d6c426406ffceeadb4c28cfbdc77d8ce56de53895"
+    },
+    {
+      "path": "scripts/har_pointer_check.py",
+      "sha256": "fb6ba8b33863ba1678111523b152a4eac9bcc34c3e29135d6be5bbee5911f519"
+    }
+  ],
+  "baseCommit": "5d20247d3c2800e91e5e7170949f1f28d59ecb2b",
+  "command": "python3 -m unittest tests.test_har_pointer_move.RehearsalTests",
+  "date": "2026-12-13",
+  "environment": "a temporary git repository per run (git init, branch develop, a fixed corpus manifest file), a fake controlling terminal answering the typed count, and an injected command runner that runs local git for real and records, without executing, git push and gh. No network, no real remote, no real label, no real registry: every candidate hash, registration, verdict and registry is synthetic (tests.test_harness_pointers and tests.test_harness_promotion fixtures).",
+  "executionAuthorization": false,
+  "exit": 0,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Synthetic fixtures only; no real label moved and no real pull request opened. The real /dev/tty and a real push are an owner rehearsal still to run.",
+    "The merge is simulated by a local git merge and by advancing the remote-tracking ref; GitHub's merge ref, branch protection and required status checks are not rehearsed.",
+    "The concurrent write is rehearsed twice: two pull requests from one base against the check, and a stale local save against the extend-only save. A true parallel race of two processes is not run; the extend-only save is exercised sequentially, as in T004.",
+    "The rehearsal shows the specified refusals fire on forged and stale records; it does not show the pointer model improves auditability, which stays a design expectation (spec, Purpose).",
+    "Independent human review is pending; this is the executed rehearsal only."
+  ],
+  "outcome": "1 test passed (RehearsalTests) asserting every expected record and refusal below; the same run is part of the 24 tests of tests.test_har_pointer_move",
+  "outcomes": {
+    "concurrentWrite": {
+      "bothPullRequestsPassAgainstTheOriginalBase": true,
+      "secondAfterTheFirstMerged": "refused base-not-prefix",
+      "staleLocalSave": "refused concurrent-update; the stored journal is the winner's"
+    },
+    "forgedRecords": {
+      "agentActorOnTheTailRecord": "refused invalid-record",
+      "earlierRecordEdited": "refused broken-chain",
+      "executionAuthorizationTrue": "refused invalid-record",
+      "recordDroppedFromTheTail": "refused unexpected-change (its inputs file is still added)",
+      "recordedHardRegressionCountLowered": "refused record-mismatch",
+      "tailRegistrationHashChanged": "refused record-mismatch"
+    },
+    "move": {
+      "finalLabels": {
+        "adopted": "05ac712877320988c50a62e8c32194eb685d6387430d4bbeb85f337848fc188f",
+        "candidate": "05ac712877320988c50a62e8c32194eb685d6387430d4bbeb85f337848fc188f",
+        "experimental": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"
+      },
+      "steps": [
+        {"check": "accepted", "filesInCommit": 2, "history": 1, "name": "experimental a", "runnerWrites": ["checkout", "add", "commit", "push", "gh"]},
+        {"check": "accepted", "filesInCommit": 2, "history": 2, "name": "candidate (typed count 1, initial count 2 shown)", "runnerWrites": ["checkout", "add", "commit", "push", "gh"]},
+        {"check": "accepted", "filesInCommit": 2, "history": 3, "name": "adopted (approved same-scope decision, stratum synthetic)", "runnerWrites": ["checkout", "add", "commit", "push", "gh"]},
+        {"check": "accepted", "filesInCommit": 2, "history": 4, "name": "experimental b", "runnerWrites": ["checkout", "add", "commit", "push", "gh"]}
+      ]
+    },
+    "rollback": {
+      "check": "accepted",
+      "experimentalRepointedToA": true,
+      "historyBefore": 4,
+      "historyAfter": 5,
+      "kind": "rollback",
+      "revokedTarget": "a rollback to a hash whose cited registration evidence is revoked in the same-scope T013 registry is refused revoked-evidence, exit 2, with no branch, commit, push or pull request"
+    }
+  },
+  "procedures": {
+    "procedure_011": "move, rollback, forged record and concurrent write observed as listed in outcomes; every expected refusal and record observed; no real label moved"
+  },
+  "requirements": [
+    "REQ-004",
+    "REQ-007",
+    "REQ-009"
+  ],
+  "spec": "SPEC-085",
+  "task": "T011"
+}

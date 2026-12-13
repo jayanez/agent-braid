@@ -87,6 +87,33 @@ authenticity. The view does not resolve a profile against a current identity.
 `begin`, `commit`, `rollback` and revocation stay library calls under a human
 decision.
 
+#### Pointer view: `--pointers JOURNAL [--corpus-manifest MANIFEST]`
+
+SPEC-085 (read-only; decided on 2026-12-13 to ship in the next alpha, not yet
+released: no plugin release carries it yet). With `--pointers`, the command
+also reads a `braid-harness-pointers/v0.1` journal of the same scope (same file
+rules and 1 MiB bound) and adds a `pointers` object:
+
+- the journal `sha256`, `scope`, `tip` and `history` length;
+- for each label (`experimental`, `candidate`, `adopted`): its hash, its last
+  record (sequence, kind, tick, actor, reason, cited evidence, record hash) and
+  its evidence marked `fresh`, `stale`, `unknown`, `not-required` or `none`.
+  Evidence is stale when the `adopted` hash its gate was checked against has
+  since moved, or when its corpus hash differs from the SHA-256 of the
+  `--corpus-manifest` file named now; without that file the corpus side is
+  `unknown`, never `fresh`. Rollback and `experimental` records need no verdict;
+- a `divergence` report: `aligned` when the `adopted` pointer and the candidate
+  hash of the active profile are equal (both empty included), otherwise
+  `divergent` with its case (`different`, `adopted-only`, `profile-only`).
+
+Added refusals: `scope-mismatch` (a journal of another scope), `pointers-required`
+(`--corpus-manifest` without `--pointers`), `corpus-unavailable`, and the journal's
+own codes (`broken-chain`, `invalid-record`, `invalid-gate`, `time-regression`...).
+A label grants nothing and the view moves nothing; it only reports. Moves are made
+by the owner-run script `scripts/har_pointer_move.py` and land through an
+owner-merged pull request that the `scripts/har_pointer_check.py` check re-evaluates.
+With `--telemetry local` the only write is the user-local telemetry store.
+
 ### `evaluation-summary REPORT [--sha256 HASH]`
 
 Reads a T003 evaluation report or a SPEC-083 regression report (below), at most
@@ -170,6 +197,40 @@ operator contract.
 Every `harness` command accepts `--telemetry local` (default off) to count the
 call in the local telemetry store by subcommand name, outcome and coarse
 duration only; see [local telemetry](TELEMETRY.md).
+
+## Span derivation and export (SPEC-086, experimental)
+
+`agent-braid trace` is a top-level command, outside the `harness` group, so the
+`harness` help and the closed SPEC-047 operation list are unchanged and a `trace`
+call records no telemetry cell. It turns existing laboratory records into
+OpenTelemetry GenAI spans on request; it adds nothing to a harness run.
+
+- `trace derive` is the only span writer and the explicit local mode. It reads
+  journals (`--journal`), observations (`--observation`), evaluation report and
+  registration pairs (`--evaluation REPORT REGISTRATION`) and SPEC-082 trial records
+  (`--trial`) read-only, and writes one file to a private span store beside the
+  telemetry store. No harness command, `--telemetry local` flag, `OTEL_*` variable or
+  skill writes spans. A write fault never changes a record or a harness result; the
+  derivation result counts the spans lost.
+- One `invoke_agent` span per attempt or trial, one `invoke_workflow` parent per
+  evaluation report, and `gen_ai.agent.version` set to the candidate hash only for an
+  attempt bound by a SPEC-049 registration. An unbound attempt gets a flagged
+  conformance gap and no substitute value. Tool events without recorded times are
+  counted on the agent span; no `execute_tool` span is emitted in v0.1.
+- A task failure is not a span error; only an infrastructure error sets status ERROR.
+  A missing outcome is `unobserved`. Spans carry no score, verdict, content or path.
+- `trace status` counts local files; `trace purge` deletes them. Retention is 30 UTC
+  days.
+- `trace export --endpoint URL` sends pending files over OTLP/HTTP JSON to a literal
+  `127.0.0.1` or `[::1]` endpoint only, never during a harness run, with no
+  redirect following. An unacknowledged send stays pending and a retry reuses the same
+  span ids. **Exported spans cannot be recalled**: purge removes local files only.
+- `agent-braid telemetry audit-logs` reports the span mode, files per day, drops and
+  export state, read-only.
+
+Every result keeps `executionAuthorization: false`; no span grants, promotes or
+decides. Adoption of the track is pending an owner decision (SPEC-086 T015). See
+[local telemetry](TELEMETRY.md#harness-spans-spec-086-experimental-unreleased).
 
 ## Limits and what is not provided
 

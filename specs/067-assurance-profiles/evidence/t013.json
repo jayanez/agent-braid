@@ -1,0 +1,31 @@
+{
+  "task": "SPEC-067/T013",
+  "date": "2026-12-13",
+  "finding": "C67-006 (evidence/review/codex-t011-20261116.json)",
+  "candidateBinding": "Input hashes of the files below; branch claude/har-067-codex-findings before this evidence commit",
+  "executedChecks": [
+    {"command": "python3 -m unittest tests.test_harness_assurance", "exitCode": 0, "testsRun": 92, "scope": "was 91; one test added"},
+    {"command": "python3 -m unittest tests.test_harness_assurance tests.test_harness_assurance_render", "exitCode": 0, "testsRun": 114, "scope": "both T012 and T013 test files"},
+    {"command": "python3 scripts/validate_spec_kit.py", "exitCode": 0, "scope": "structural gates only"},
+    {"command": "mutation control: both `journal-full` byte-cap guards removed from agent_braid/harness_assurance.py, then reverted", "exitCode": 1, "testsRun": 92, "scope": "1 failure (the new test, AssuranceError not raised); reverted, 92 tests OK"}
+  ],
+  "behaviour": {
+    "rule": "a profile journal whose canonical bytes exceed MAX_BYTES (1048576, the cap the reader enforces) is refused with the existing fixed reason journal-full",
+    "guards": "ProfileJournal._append (the new journal is measured before it is returned) and save_journal (before the lock, the temporary file or any write), so the stored file is untouched",
+    "boundary": "a journal of exactly MAX_BYTES is still readable by read_operator_file and from_bytes and is accepted; one byte more is refused"
+  },
+  "negativeControls": [
+    "with MAX_BYTES set one byte below the size of the next journal, commit raises journal-full and save_journal of that journal raises journal-full",
+    "after both refusals the stored journal file bytes are identical to before and load_journal returns the previous journal"
+  ],
+  "positiveControls": [
+    "with MAX_BYTES equal to the next journal's size the commit is accepted, saved and loaded back byte-identically",
+    "all earlier journal tests, including the MAX_JOURNAL event cap, are unchanged"
+  ],
+  "inputs": {
+    "agent_braid/harness_assurance.py": "1580fa24b91b69d622ffb95694831c965469c5207b0ce2fc340b1cfd420b99c6",
+    "tests/test_harness_assurance.py": "cbc86630fd7422454263817aba3e7740d10ce66d203c2496d19eb0362caa2fe4"
+  },
+  "executionAuthorization": false,
+  "limits": "The boundary is exercised by lowering the module's MAX_BYTES to the measured journal sizes, not by writing a 1 MiB file. The guard prevents writing an unreadable journal; it does not recover a journal already above the cap. The text grants nothing. Structural checks are not scientific proof."
+}
