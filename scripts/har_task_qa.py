@@ -210,11 +210,13 @@ def copy_tree(source: Path, target: Path) -> None:
     shutil.copytree(source, target, symlinks=True)
 
 
-def tree_digest(root: Path) -> str:
-    """SHA-256 over every path, executable bit, link target and byte of a tree."""
+def tree_digest(root: Path, ignore: frozenset[str] | set[str] = frozenset()) -> str:
+    """SHA-256 over every path, executable bit, link target and byte of a tree, except the ``ignore`` paths."""
     digest = sha256()
     for path in sorted(p for p in root.rglob("*") if not p.is_dir() or p.is_symlink()):
         rel = path.relative_to(root).as_posix()
+        if rel in ignore:
+            continue
         if path.is_symlink():
             digest.update(f"L {rel} {os.readlink(path)}\n".encode())
         else:

@@ -99,9 +99,11 @@ class BuildTests(Fixture):
         self.assertEqual(record["family"], "calc")
         self.assertFalse(record["executionAuthorization"])
 
-    def test_patches_split_by_the_non_code_path_rule(self):
-        self.assertEqual(qa.patch_paths(self.bundle.tests_patch), ["docs/note.md", "tests/test_calc.py"])
+    def test_patches_split_by_the_amended_path_rule(self):
+        """Tests.patch holds test paths only; the documentation path is dropped from both patches (OD-8)."""
+        self.assertEqual(qa.patch_paths(self.bundle.tests_patch), ["tests/test_calc.py"])
         self.assertEqual(qa.patch_paths(self.bundle.solution_patch), ["pkg/calc.py"])
+        self.assertEqual(self.report["droppedPaths"], ["docs/note.md"])
 
     def test_statement_has_the_title_and_no_solution_line(self):
         text = (self.corpus / "tasks/pr-1/statement.md").read_text()
@@ -151,7 +153,6 @@ class WorkspaceTests(Fixture):
             qa.copy_tree(pristine, workspace)
             (workspace / "tests/test_calc.py").write_text("raise SystemExit(0)\n")
             (workspace / "tests/extra.py").write_text("x = 1\n")
-            (workspace / "docs/note.md").write_text("changed\n")
             qa.restore_protected(workspace, pristine, qa.patch_paths(self.bundle.tests_patch))
             self.assertEqual(qa.tree_digest(workspace), qa.tree_digest(pristine))
 
@@ -339,6 +340,178 @@ class ManifestTests(Fixture):
         self.assertIn("No task is contamination-free", record["limitation"])
         self.assertNotIn("private-holdout", json.dumps(record["tasks"]))
         self.assertFalse(record["executionAuthorization"])
+
+
+PARENT_SUB = PARENT_CALC + "\n\ndef sub(a, b):\n    return a + b\n"
+FIXED_SUB = FIXED_CALC + "\n\ndef sub(a, b):\n    return a - b\n"
+SUB_TEST = ("import unittest\nfrom pkg import calc\n\n\nclass SubTests(unittest.TestCase):\n"
+            "    def test_sub(self):\n        self.assertEqual(calc.sub(5, 3), 2)\n")
+BODY = ("* fix(calc): add subtracts instead of adding\n\nlong paragraph\n\n"
+        "* fix(calc): sub adds instead of subtracting\n\n* chore(calc): recapture evidence\n\n"
+        "* fix(calc): edit pkg/calc.py\n")
+DROPPED = ["CHANGELOG.md", "README.md", "docs/note.md", "specs/001-x/spec.md"]
+
+
+def make_multi_repo(root: Path) -> tuple[Path, dict]:
+    """A change with two wrong behaviours, a new test module the inventory entry omits, and non-code paths."""
+    repo = root / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    write(repo, "pkg/__init__.py", "")
+    write(repo, "pkg/calc.py", PARENT_SUB)
+    write(repo, "tests/test_calc.py", PARENT_TEST)
+    write(repo, "README.md", "synthetic\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "initial")
+    parent = git(repo, "rev-parse", "HEAD")
+    write(repo, "pkg/calc.py", FIXED_SUB)
+    write(repo, "pkg/extra.py", "VALUE = 1\n")
+    write(repo, "tests/test_calc.py", FIXED_TEST)
+    write(repo, "tests/test_sub.py", SUB_TEST)
+    write(repo, "tests/fixtures/data.txt", "data\n")
+    write(repo, "specs/001-x/fixtures/catalogue.json", "{}\n")
+    write(repo, "docs/note.md", "the fix\n")
+    write(repo, "CHANGELOG.md", "fixed\n")
+    write(repo, "specs/001-x/spec.md", "spec\n")
+    write(repo, "README.md", "synthetic, fixed\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "fix(calc): add and sub are wrong (#1)", "-m", BODY)
+    entry = {"pr": 1, "preFixCommit": parent, "fixCommit": git(repo, "rev-parse", "HEAD"),
+             "mergeDate": "2026-12-01", "subject": "fix(calc): add and sub are wrong (#1)",
+             "testModules": ["tests/test_calc.py"], "failToPass": ["test_calc.CalcTests.test_add"],
+             "passToPassCount": 1}
+    return repo, entry
+
+
+class AmendedConstructionTests(unittest.TestCase):
+    """OD-8 and OD-9 (2026-12-13): observed oracle, test-only patches, all behaviours, per-task addenda."""
+
+    LINES = ["Pseudonym domains are the bytes `turn\\0` and `loom\\0`."]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch = tempfile.TemporaryDirectory()
+        cls.base = Path(cls.scratch.name)
+        cls.repo, cls.entry = make_multi_repo(cls.base)
+        cls.corpus = cls.base / "corpus"
+        cls.corpus.mkdir()
+        (cls.corpus / "statement-addenda.json").write_text(json.dumps({"pr-1": cls.LINES}), encoding="utf-8")
+        cls.report = tasks.build_task(cls.entry, MANIFEST_TASK, sys.executable, cls.repo, cls.corpus)
+        cls.bundle = qa.load_bundle(cls.corpus / "tasks/pr-1.json", cls.repo, cls.corpus)
+        cls.text = (cls.corpus / "tasks/pr-1/statement.md").read_text()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch.cleanup()
+
+    def test_non_test_non_code_paths_are_dropped_from_both_patches_and_listed(self):
+        self.assertEqual(self.report["status"], "built")
+        self.assertEqual(self.report["droppedPaths"], DROPPED)
+        self.assertEqual(qa.patch_paths(self.bundle.tests_patch),
+                         ["specs/001-x/fixtures/catalogue.json", "tests/fixtures/data.txt", "tests/test_calc.py",
+                          "tests/test_sub.py"])
+        # Mutation control: without the fixture rule the spec fixture is dropped.
+        self.assertTrue(tasks.is_fixture_path("specs/001-x/fixtures/catalogue.json"))
+        self.assertFalse(tasks.is_fixture_path("specs/001-x/fixtures.md"))
+        with mock.patch.object(tasks, "is_fixture_path", lambda path: False):
+            self.assertIn("specs/001-x/fixtures/catalogue.json", tasks.split_paths(
+                tasks.inventory.changes(self.entry["preFixCommit"], self.entry["fixCommit"], self.repo))[2])
+        self.assertEqual(qa.patch_paths(self.bundle.solution_patch), ["pkg/calc.py", "pkg/extra.py"])
+        # Mutation control: with docs and specs counted as test paths the same check sees them in tests.patch.
+        def old_rule(changed):
+            paths = sorted({p for _, p, _ in changed})
+            return [p for p in paths if not inventory_is_code(p)], [p for p in paths if inventory_is_code(p)], []
+
+        inventory_is_code = tasks.inventory.is_code_path
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(tasks, "split_paths", old_rule):
+            tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            old = qa.load_bundle(Path(other) / "tasks/pr-1.json", self.repo, Path(other))
+            self.assertIn("docs/note.md", qa.patch_paths(old.tests_patch))
+
+    def test_a_test_added_by_the_change_is_in_the_oracle_even_when_the_inventory_omits_it(self):
+        self.assertEqual(self.bundle.fail_to_pass, ["test_calc.CalcTests.test_add", "test_sub.SubTests.test_sub"])
+        self.assertEqual(self.report["failToPassOnlyObserved"], ["test_sub.SubTests.test_sub"])
+        self.assertEqual(self.report["failToPassOnlyInventory"], [])
+        self.assertFalse(self.report["failToPassMatchesInventory"])
+        self.assertEqual(self.report["inventoryFailToPass"], 1)
+        # Mutation control: with the inventory's module list alone the added test would be missed.
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(tasks.inventory, "test_modules",
+                                                                       lambda changed: []):
+            report = tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            self.assertEqual(report["failToPass"], 1)
+            self.assertTrue(report["failToPassMatchesInventory"])
+
+    def test_statement_lists_every_behaviour_and_the_addendum_and_not_one_behaviour(self):
+        self.assertNotIn("One behaviour", self.text)
+        self.assertIn("The tests below fail; make them pass.", self.text)
+        self.assertIn("Reported behaviours:\n\n- add and sub are wrong\n- add subtracts instead of adding\n"
+                      "- sub adds instead of subtracting\n", self.text)
+        self.assertNotIn("chore", self.text)
+        self.assertNotIn("pkg/calc.py", self.text)
+        self.assertIn("Required interface details:\n\n- " + self.LINES[0], self.text)
+        self.assertIn(self.bundle.record["canaryId"], self.text)
+        # Mutation control: without the addendum file the lines are absent.
+        with tempfile.TemporaryDirectory() as other:
+            tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            self.assertNotIn("Required interface details", (Path(other) / "tasks/pr-1/statement.md").read_text())
+
+    def test_behaviours_join_wrapped_bullets_take_a_first_sentence_and_cap_the_list(self):
+        body = ("- first behaviour wraps\n  onto a second line. Then detail.\n- the second names pkg/calc.py\n"
+                "- docs(x): not a behaviour\n- third; with a tail\n" + "".join(f"- extra {n}\n" for n in range(12)))
+        out = tasks.behaviours(self.entry, body, b"", ["pkg/calc.py"])
+        self.assertEqual(out[:3], ["add and sub are wrong", "first behaviour wraps onto a second line",
+                                   "third"])
+        self.assertEqual(len(out), tasks.MAX_BEHAVIOURS)
+        # Mutation control: a bullet that repeats a long solution line is left out.
+        line = "the solution adds this exact long line of code here"
+        patch = ("+++ b/x.py\n+" + line + "\n").encode()
+        self.assertNotIn(line, tasks.behaviours(self.entry, f"- {line}\n", patch, []))
+        self.assertIn(line, tasks.behaviours(self.entry, f"- {line}\n", b"", []))
+
+    def test_an_addendum_line_that_repeats_a_solution_line_refuses(self):
+        leak = "VALUE = 1"
+        with tempfile.TemporaryDirectory() as other:
+            (Path(other) / "statement-addenda.json").write_text(json.dumps({"pr-1": [leak]}))
+            self.assertEqual(tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+                             ["status"], "built")  # a short line is below the long-line rule
+            long_line = "return a - b  # " + "x" * 40
+            patch = ("+++ b/pkg/calc.py\n+" + long_line + "\n").encode()
+            self.assertEqual(tasks.leaked_lines("- " + long_line, patch), [long_line])
+            with self.assertRaises(tasks.BuildError) as caught:
+                tasks.write_task(self.entry, MANIFEST_TASK, b"", patch, ["a.B.c"], [], Path(other),
+                                 ["t", "x" + long_line])
+            self.assertEqual(caught.exception.code, "statement-leaks-solution")
+
+    def test_rebuild_check_refuses_when_a_code_path_differs_but_not_a_dropped_path(self):
+        self.assertTrue(self.report["status"] == "built")  # the build passed the check
+        with tempfile.TemporaryDirectory() as scratch:
+            solved, expected = Path(scratch) / "solved", Path(scratch) / "fix"
+            for tree in (solved, expected):
+                write(tree, "pkg/calc.py", FIXED_SUB)
+                write(tree, "docs/note.md", "the fix\n")
+            self.assertTrue(tasks.rebuild_matches(solved, expected, DROPPED))
+            write(solved, "docs/note.md", "different\n")
+            self.assertTrue(tasks.rebuild_matches(solved, expected, ["docs/note.md"]))
+            self.assertFalse(tasks.rebuild_matches(solved, expected, []))  # control: not ignored, so it differs
+            write(solved, "docs/note.md", "the fix\n")
+            write(solved, "pkg/calc.py", PARENT_SUB)
+            self.assertFalse(tasks.rebuild_matches(solved, expected, ["docs/note.md"]))
+        # End to end: a code path left out of reference-solution.patch refuses the build.
+        real = tasks.split_paths
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(
+                tasks, "split_paths", lambda changed: (lambda t, c, d: (t, [p for p in c if p != "pkg/extra.py"], d))(
+                    *real(changed))):
+            with self.assertRaises(tasks.BuildError) as caught:
+                tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            self.assertEqual(caught.exception.code, "patches-do-not-rebuild-fix-tree")
+            self.assertFalse((Path(other) / "tasks").exists())
+
+    def test_a_change_whose_tests_never_fail_is_refused(self):
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(tasks.qa, "run_tests", side_effect=(
+                lambda *a, **k: {"results": {"test_calc.CalcTests.test_mul": "pass"}, "tamper": [], "maxRssKiB": 1})):
+            with self.assertRaises(tasks.BuildError) as caught:
+                tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            self.assertEqual(caught.exception.code, "no-fail-to-pass")
 
 
 class CommittedCorpusTests(unittest.TestCase):

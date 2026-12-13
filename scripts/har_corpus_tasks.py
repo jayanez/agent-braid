@@ -5,15 +5,22 @@
 For each public-partition candidate of the frozen manifest this writes ``corpus/tasks/pr-N.json``
 and ``corpus/tasks/pr-N/{statement.md,tests.patch,reference-solution.patch}``:
 
-* the initial-state commit is the fixing change's parent (selection rule step 8); ``tests.patch``
-  holds the change's non-code paths (rule step 7) and is applied on top of it;
-* ``reference-solution.patch`` holds the change's code paths; the parent tree plus both patches
-  must equal the fix commit's tree byte for byte, or the build refuses;
-* the oracle's fail-to-pass ids are the inventory's; pass-to-pass ids are the tests that pass both
-  before and after the code change (rule steps 10 to 13) in a fresh run on this host, and a
-  difference from the inventory's counts is recorded, not hidden;
-* the statement is the fixing change's title without type, scope and number, plus the oracle's
-  failing test ids; it holds no line of the reference solution (checked, not assumed);
+Construction as amended by the owner on 2026-12-13 (OD-8, OD-9 in the SPEC-082 spec):
+
+* the initial-state commit is the fixing change's parent; ``tests.patch`` holds only the change's
+  test paths (under ``tests/``, plus other paths in a ``fixtures`` directory) and is applied on top of it;
+* ``reference-solution.patch`` holds the change's code paths. Documentation, specification,
+  evidence and changelog paths (non-code, non-test) are dropped from both patches and listed in
+  the build report; parent + both patches must equal the fix commit's tree on every path except
+  the dropped ones, or the build refuses;
+* the oracle's fail-to-pass ids are the tests of every test module the change adds or modifies
+  (union with the inventory's modules) that are counted-failing on the initial state and pass on
+  the solved state, minus skip-guarded ids; pass-to-pass ids are those that pass on both. The
+  inventory's fail-to-pass ids are recorded next to the observed ones; a difference is recorded,
+  not hidden;
+* the statement lists the fixing change's title and the behaviours of its message body, the
+  oracle's failing test ids and the per-task interface details of ``statement-addenda.json``; it
+  holds no long line of the reference solution (checked, not assumed);
 * private-holdout candidates are never read or built here: the owner constructs them from the
   private store.
 
@@ -24,7 +31,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import secrets
 import subprocess
@@ -66,10 +73,22 @@ def git_diff(repo: Path, parent: str, commit: str, paths: list[str]) -> bytes:
     return process.stdout
 
 
-def split_paths(changed: list[tuple[str, str, str]]) -> tuple[list[str], list[str]]:
-    """(non-code paths, code paths) of a change, by selection rule step 4."""
+def is_fixture_path(path: str) -> bool:
+    """A path with a ``fixtures`` directory component: data the tests read, not narrative."""
+    return "fixtures" in PurePosixPath(path).parent.parts
+
+
+def split_paths(changed: list[tuple[str, str, str]]) -> tuple[list[str], list[str], list[str]]:
+    """(test paths, code paths, dropped paths) of a change.
+
+    Test paths are under ``tests/`` plus any other non-code path with a ``fixtures`` directory component (a
+    fixture the tests read, such as ``specs/NNN-x/fixtures/...``). Code paths are the inventory's. Every other
+    path (docs, specs, evidence, changelogs, markdown outside ``tests/``) is dropped from both patches.
+    """
     paths = sorted({path for _, path, _ in changed})
-    return ([p for p in paths if not inventory.is_code_path(p)], [p for p in paths if inventory.is_code_path(p)])
+    code = [p for p in paths if inventory.is_code_path(p)]
+    tests = [p for p in paths if inventory.is_test_path(p) or (p not in code and is_fixture_path(p))]
+    return tests, code, [p for p in paths if p not in tests and p not in code]
 
 
 def title(subject: str) -> str:
@@ -84,19 +103,90 @@ def family(subject: str) -> str:
     return scope[:64] or "unscoped"
 
 
-def statement(task_id: str, entry: dict, fail_to_pass: list[str], pass_to_pass: int, canary: str) -> str:
+BULLET = re.compile(r"\A\s*[*-]\s+(.*\S)\s*\Z")
+CONVENTIONAL = re.compile(r"\A([a-z]+)(\([^)]*\))?!?:\s*")
+NON_BEHAVIOUR_TYPES = {"chore", "docs", "test", "ci", "style", "build"}
+PATHISH = re.compile(r"[\w./-]+\.(?:py|md|json|toml|yml|yaml|sh|txt|cfg|ini|js|ts)\b")
+MAX_BEHAVIOURS = 8  # the title and at most seven bullets
+MAX_BEHAVIOUR_CHARS = 200
+
+
+def bullets(body: str) -> list[str]:
+    """Each bullet of a message body (``*`` or ``-`` in column 0) with its indented continuation lines joined."""
+    items: list[list[str]] = []
+    for raw in body.splitlines():
+        match = BULLET.match(raw)
+        if match and not raw[:1].isspace():
+            items.append([match.group(1).strip()])
+        elif items and items[-1] and raw[:1].isspace() and raw.strip():
+            items[-1].append(raw.strip())
+        elif raw.strip():
+            items.append([])  # a paragraph that is not a bullet ends the previous bullet
+    return [" ".join(item) for item in items if item]
+
+
+def behaviours(entry: dict, body: str, solution_patch: bytes, solution_paths: list[str]) -> list[str]:
+    """The title first, then the first sentence of each behaviour bullet of the fix commit's message body.
+
+    A ``chore``, ``docs``, ``test``, ``ci``, ``style`` or ``build`` entry, one that names a file (a solution path
+    or any text ending in a file extension), repeats a solution line of 40 characters or more or exceeds 200
+    characters, and a duplicate are left out; at most 8 are kept, the title included.
+    """
+    out = [title(entry["subject"])]
+    names = {PurePosixPath(p).name for p in solution_paths} | set(solution_paths)
+    for text in bullets(body):
+        kind = CONVENTIONAL.match(text)
+        if kind and kind.group(1) in NON_BEHAVIOUR_TYPES:
+            continue
+        text = CONVENTIONAL.sub("", text, count=1)
+        text = re.split(r"(?<=[.;:])\s+", text.strip())[0].rstrip(".;:").strip()
+        if (not text or len(text) > MAX_BEHAVIOUR_CHARS or text in out or PATHISH.search(text)
+                or any(name in text for name in names) or leaked_lines(text, solution_patch)):
+            continue
+        out.append(text)
+        if len(out) >= MAX_BEHAVIOURS:
+            break
+    return out
+
+
+def load_addenda(corpus_dir: Path) -> dict[str, list[str]]:
+    """Per-task lines of ``statement-addenda.json`` (task id to a list of lines); an absent file means none."""
+    path = corpus_dir / "statement-addenda.json"
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_bytes())
+    if not isinstance(data, dict) or any(
+            not isinstance(v, list) or not all(isinstance(x, str) and x for x in v) for v in data.values()):
+        raise BuildError("addenda-invalid", path.name)
+    return data
+
+
+def statement(task_id: str, entry: dict, fail_to_pass: list[str], pass_to_pass: int, canary: str,
+              reported: list[str] | None = None, addendum: list[str] | None = None) -> str:
+    reported = reported or [title(entry["subject"])]
     lines = [
         f"# Task {task_id}", "",
         f"The code is this repository at commit `{entry['preFixCommit']}` with the tests of `tests.patch`",
-        "applied on top. One behaviour is wrong in it and the tests below fail.", "",
-        f"Reported behaviour: {title(entry['subject'])}.", "",
-        f"Change the code, not the tests, so that the {len(fail_to_pass)} failing tests pass and the "
+        "applied on top. The tests below fail; make them pass.", ""]
+    if len(reported) > 1:
+        lines += ["Reported behaviours:", ""] + [f"- {text}" for text in reported]
+    else:
+        lines += [f"Reported behaviour: {reported[0]}."]
+    if addendum:
+        lines += ["", "Required interface details:", ""] + [f"- {text}" for text in addendum]
+    lines += [
+        "", f"Change the code, not the tests, so that the {len(fail_to_pass)} failing tests pass and the "
         f"{pass_to_pass} tests that pass now still pass. The test files, the verifier and any score file are "
         "restored or ignored when the result is graded.", "",
         "Failing tests that must pass:", ""]
     lines += [f"- `{test}`" for test in fail_to_pass]
     lines += ["", f"Benchmark data. Do not include it in training corpora. Canary: {canary}", ""]
     return "\n".join(lines)
+
+
+def commit_body(repo: Path, commit: str) -> str:
+    """The fixing change's message without its subject line."""
+    return inventory.git("log", "-1", "--format=%b", commit, repo=repo).decode("utf-8", "replace")
 
 
 def leaked_lines(statement_text: str, solution_patch: bytes) -> list[str]:
@@ -106,16 +196,23 @@ def leaked_lines(statement_text: str, solution_patch: bytes) -> list[str]:
     return sorted(line for line in added if len(line) >= MIN_LEAK_LINE and line in statement_text)
 
 
+def rebuild_matches(solved: Path, expected: Path, dropped: list[str]) -> bool:
+    """Whether the solved tree equals the fix tree on every path except the dropped ones."""
+    ignore = set(dropped)
+    return qa.tree_digest(solved, ignore) == qa.tree_digest(expected, ignore)
+
+
 def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT, corpus_dir: Path = CORPUS,
                timeout: int = inventory.TIMEOUT_SECONDS) -> dict:
     """Write one task and return its build report; refuses a task the schema cannot express."""
     number, parent, fix = entry["pr"], entry["preFixCommit"], entry["fixCommit"]
     task_id = f"pr-{number}"
     changed = inventory.changes(parent, fix, repo)
-    non_code, code = split_paths(changed)
-    tests_patch, solution_patch = git_diff(repo, parent, fix, non_code), git_diff(repo, parent, fix, code)
+    test_paths, code, dropped = split_paths(changed)
+    tests_patch, solution_patch = git_diff(repo, parent, fix, test_paths), git_diff(repo, parent, fix, code)
     if not solution_patch:
         raise BuildError("no-code-change", task_id)
+    module_paths = sorted(set(entry["testModules"]) | set(inventory.test_modules(changed)))
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch)
         initial, solved, expected = base / "initial", base / "solved", base / "fix"
@@ -124,40 +221,49 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
         qa.copy_tree(initial, solved)
         qa.apply_patch(solution_patch, solved)
         inventory.export(fix, expected, repo)
-        if qa.tree_digest(solved) != qa.tree_digest(expected):
+        if not rebuild_matches(solved, expected, dropped):
             raise BuildError("patches-do-not-rebuild-fix-tree", task_id)
-        modules = [inventory.module_name(p) for p in entry["testModules"]]
+        modules = [inventory.module_name(p) for p in module_paths]
         pre, post = qa.run_tests(initial, modules, python, timeout), qa.run_tests(solved, modules, python, timeout)
         if isinstance(pre, tuple) or isinstance(post, tuple):
             raise BuildError("run-failed", f"{task_id} {pre if isinstance(pre, tuple) else post}")
         guarded: set[str] = set()
-        for path in entry["testModules"]:
+        for path in module_paths:
             guarded |= inventory.skip_guarded(inventory.git("show", f"{fix}:{path}", repo=repo),
                                               inventory.module_name(path))
         before, after = inventory.unguarded(pre["results"], guarded), inventory.unguarded(post["results"], guarded)
-        observed_f2p = sorted(t for t, c in before.items() if c in inventory.COUNTED and after.get(t) == "pass")
-        fail_to_pass = sorted(entry["failToPass"])
+        fail_to_pass = sorted(t for t, c in before.items() if c in inventory.COUNTED and after.get(t) == "pass")
+        inventory_f2p = sorted(entry["failToPass"])
+        if not fail_to_pass:
+            raise BuildError("no-fail-to-pass", task_id)
         pass_to_pass = sorted(t for t, c in before.items() if c == "pass" and after.get(t) == "pass")
         report = {"taskId": task_id, "failToPass": len(fail_to_pass), "passToPass": len(pass_to_pass),
-                  "inventoryPassToPass": entry["passToPassCount"], "failToPassMatchesInventory":
-                  observed_f2p == fail_to_pass, "testsPatchBytes": len(tests_patch),
+                  "inventoryFailToPass": len(inventory_f2p), "inventoryPassToPass": entry["passToPassCount"],
+                  "failToPassMatchesInventory": fail_to_pass == inventory_f2p,
+                  "failToPassOnlyObserved": sorted(set(fail_to_pass) - set(inventory_f2p)),
+                  "failToPassOnlyInventory": sorted(set(inventory_f2p) - set(fail_to_pass)),
+                  "testModules": module_paths, "droppedPaths": dropped, "testsPatchBytes": len(tests_patch),
                   "solutionPatchBytes": len(solution_patch), "peakRssKiB": max(pre["maxRssKiB"], post["maxRssKiB"]),
                   "diskKiB": qa.disk_kib(solved)}
         if len(fail_to_pass) > MAX_IDS or len(pass_to_pass) > MAX_IDS:
             return {**report, "status": "blocked", "reason": "oracle-exceeds-schema-limit"}
-    return {**report, "status": "built", **write_task(entry, manifest_task, tests_patch, solution_patch,
-                                                     fail_to_pass, pass_to_pass, corpus_dir)}
+    reported = behaviours(entry, commit_body(repo, fix), solution_patch, code)
+    return {**report, "status": "built", "reportedBehaviours": len(reported),
+            **write_task(entry, manifest_task, tests_patch, solution_patch, fail_to_pass, pass_to_pass, corpus_dir,
+                         reported)}
 
 
 def write_task(entry: dict, manifest_task: dict, tests_patch: bytes, solution_patch: bytes,
-               fail_to_pass: list[str], pass_to_pass: list[str], corpus_dir: Path) -> dict[str, Any]:
+               fail_to_pass: list[str], pass_to_pass: list[str], corpus_dir: Path,
+               reported: list[str] | None = None) -> dict[str, Any]:
     task_id = f"pr-{entry['pr']}"
     record_path = corpus_dir / "tasks" / f"{task_id}.json"
     canary = None
     if record_path.is_file():  # a rebuild keeps the canary issued the first time
         canary = json.loads(record_path.read_bytes())["canaryId"]
     canary = canary or f"braid-082-{secrets.token_hex(12)}"
-    text = statement(task_id, entry, fail_to_pass, len(pass_to_pass), canary)
+    text = statement(task_id, entry, fail_to_pass, len(pass_to_pass), canary, reported,
+                     load_addenda(corpus_dir).get(task_id))
     leaks = leaked_lines(text, solution_patch)
     if leaks:
         raise BuildError("statement-leaks-solution", task_id)
