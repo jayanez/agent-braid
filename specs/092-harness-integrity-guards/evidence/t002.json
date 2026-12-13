@@ -1,0 +1,57 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_search.py",
+      "sha256": "5709d5bda3afa1f0972f089ddc340ee8469372fd156887e0f33ffb27c673918a"
+    },
+    {
+      "path": "tests/test_harness_search.py",
+      "sha256": "9fdf933a2f73f70adeed3389e4ade153d8e29546da50d094dc3f07792ce8bf71"
+    }
+  ],
+  "baseCommit": "46146935",
+  "commands": [
+    {
+      "command": "python3 -m unittest tests.test_harness_search tests.test_harness_refinement",
+      "exit": 0,
+      "tests": 85,
+      "note": "before the change: 85 tests (55 search + 30 refinement) passed unchanged, so no existing test pinned RESULT_FORMAT v0.1 or exact result bytes; no existing test needed an update for the v0.2 bump"
+    },
+    {
+      "command": "python3 -m unittest tests.test_harness_search",
+      "exit": 0,
+      "tests": 65,
+      "note": "10 new tests: 4 in ProposerFailureTests, 6 in RetryFeedbackTests"
+    }
+  ],
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "mutationControls": [
+    {
+      "control": "U1 decision rule disabled (`if counters[\"proposerFailed\"] and ...` replaced by `if False and ...`)",
+      "covers": "procedure_002 / SC-002 (a)",
+      "result": "FAILED (failures=1): the all-proposers-failed search reads keep-base again"
+    },
+    {
+      "control": "in-surface filter removed from `_in_surface_hashes` (`spec.validate_path(path)` replaced by `pass`)",
+      "covers": "procedure_003 / SC-003 off-surface path and hash must not reach SearchContext",
+      "result": "FAILED (failures=1): the off-surface path and its hash leak into retry_feedback"
+    },
+    {
+      "control": "proposer-failed feedback made to carry a hash row",
+      "covers": "procedure_003 / SC-003 no hash after the exception",
+      "result": "FAILED (failures=1)"
+    }
+  ],
+  "limits": [
+    "Mutation controls edit one rule at a time and were reverted; they are not a mutation-testing tool run.",
+    "Offline synthetic proposers and probers only; no claim that retry feedback improves search quality.",
+    "A slot whose first attempt fails and whose retry is rejected counts as `rejected`, not `proposerFailed` (last outcome decides, per contract).",
+    "`quick` and the full suite were not run (brief); targeted modules and the Spec Kit validator only."
+  ],
+  "outcome": "OK",
+  "requirements": ["REQ-002", "REQ-003"],
+  "scenarios": ["SC-002", "SC-003"],
+  "task": "T002"
+}

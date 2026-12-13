@@ -19,7 +19,10 @@
 # includes the unchanged base from harness2/core/selection.py, and the rollout/session
 # ledger identity from harness2/core/ledger.py (Ledger.assert_identity: counts must
 # match the reservation and no label repeats) at
-# 1cfe254e8d25b15f37048c3730134686abe60335. Changes: injected proposer/prober callbacks
+# 1cfe254e8d25b15f37048c3730134686abe60335; later upstream fixes were reviewed through
+# 6868817518876de8fd170c6a8354daca273b6191 on 2026-12-13 (dispositions in SPEC-048
+# research-evidence/source-identity.json, reviewedThrough; SPEC-092 U1 and U2 adopt
+# the proposer-failure and retry-feedback fixes). Changes: injected proposer/prober callbacks
 # instead of model sessions and thread pools (width is simulated serially), a frozen
 # hash-bound plan, reservations computed before any stage, separate proposal and
 # transport retry counters, an identity-bound cache of scored outcomes, a lineage DAG,
@@ -58,11 +61,12 @@ import re
 from .harness_manifest import HarnessManifest
 from .harness_refinement import (
     SCOPES, ProbeRequest, SelectionPolicy, _candidate_hash,
-    _compose, _copy, _decide, _outcome, _validate_proposal, parse_policy, run_round)
+    _compose, _copy, _decide, _outcome, _surface, _validate_proposal, parse_policy, run_round)
+from .harness_surface import SurfaceError
 from .system_one import InvalidDecision, canonical, digest, freeze, parse_json, thaw
 
 PLAN_FORMAT = "braid-harness-search-plan/v0.1"
-RESULT_FORMAT = "braid-harness-search-result/v0.1"
+RESULT_FORMAT = "braid-harness-search-result/v0.2"
 COMPARISON_FORMAT = "braid-harness-search-comparison/v0.1"
 UPSTREAM_REVISION = "1cfe254e8d25b15f37048c3730134686abe60335"
 CONTRACT_DEPTH = 1                # contract section 6 ceilings at v0.1
@@ -255,6 +259,15 @@ def probe_base(manifest: HarnessManifest, *, prober_id: str, probe: Callable[[Pr
 
 
 @dataclass(frozen=True)
+class RetryFeedback:
+    """Bounded retry feedback (SPEC-092 U2): the previous attempt's fixed reason code and the
+    per-path SHA-256 of its in-surface paths. Never proposal text, off-surface paths or hashes."""
+
+    reason: str
+    in_surface: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
 class SearchContext:
     """What a proposer may see: position and incumbent, never policy, plan or scores of others."""
 
@@ -265,6 +278,7 @@ class SearchContext:
     incumbent_sha256: str
     incumbent_score: int
     incumbent_changes: Mapping[str, bytes]
+    retry_feedback: RetryFeedback | None = None
 
 
 # --- stage ledger ---------------------------------------------------------------------------
@@ -331,6 +345,25 @@ def _scope_for(slot: int) -> str:
     return SCOPES[(slot - 1) % len(SCOPES)]
 
 
+def _in_surface_hashes(proposed: Any, manifest: HarnessManifest) -> tuple[tuple[str, str], ...]:
+    """Sorted (path, sha256) for the proposal's paths inside the editable surface; empty for
+    a non-mapping proposal. Off-surface paths and every other field are dropped here."""
+    wire = _copy(proposed)
+    changes = _copy(wire.get("changes")) if wire is not None else None
+    if changes is None or len(changes) > manifest.data["limits"]["maxFiles"]:
+        return ()
+    spec, rows = _surface(manifest), []
+    for path, content in changes.items():
+        if type(path) is not str or type(content) is not bytes:
+            continue
+        try:
+            spec.validate_path(path)
+        except SurfaceError:
+            continue
+        rows.append((path, sha256(content).hexdigest()))
+    return tuple(sorted(rows))
+
+
 def _obtain(state: _Search, propose: Callable[[SearchContext], Any], rnd: int, slot: int,
             incumbent: dict) -> tuple[str, dict | None, str | None]:
     """Ask for one proposal with separate invalid/transport retries.
@@ -341,12 +374,14 @@ def _obtain(state: _Search, propose: Callable[[SearchContext], Any], rnd: int, s
     plan, scope = state.plan, _scope_for(slot)
     invalid = transport = 0
     last = "rejected"
+    feedback: RetryFeedback | None = None
     while invalid <= plan.proposal_retries and transport <= plan.transport_retries:
         if state.cancelled():
             return "cancelled", None, None
         attempt = invalid + transport + 1
         ctx = SearchContext(scope, rnd, slot, attempt, incumbent["candidateSha256"],
-                            incumbent["score"], MappingProxyType(dict(incumbent["changes"])))
+                            incumbent["score"], MappingProxyType(dict(incumbent["changes"])),
+                            feedback)
         try:
             proposed = propose(ctx)
         except Exception:  # untrusted proposer: surface a fixed reason only
@@ -354,6 +389,7 @@ def _obtain(state: _Search, propose: Callable[[SearchContext], Any], rnd: int, s
                         status="failed", reason="proposer-failed")
             transport += 1
             last = "failed"
+            feedback = RetryFeedback("proposer-failed")
             continue
         if proposed is None:
             state.stage("propose", round=rnd, slot=slot, scope=scope, attempt=attempt,
@@ -373,6 +409,7 @@ def _obtain(state: _Search, propose: Callable[[SearchContext], Any], rnd: int, s
                         status="rejected", reason=reason)
             invalid += 1
             last = "rejected"
+            feedback = RetryFeedback(reason, _in_surface_hashes(proposed, state.manifest))
             continue
         state.seen.add(candidate)
         state.stage("propose", round=rnd, slot=slot, scope=scope, attempt=attempt, status="valid")
@@ -464,6 +501,7 @@ def _expand_round(state: _Search, propose: Callable, probe: Callable, rnd: int,
             continue
         if merged is None:
             counters["unfilled"] += 1
+            counters["proposerFailed"] += outcome == "failed"
             continue
         if state.cancelled():
             return nodes, True
@@ -554,7 +592,7 @@ def run_search(manifest: HarnessManifest, policy: SelectionPolicy, plan: SearchP
                     reason=base["reason"] if last else "probe-failed")
 
     rounds: list[dict] = []
-    counters = {"abstained": 0, "unfilled": 0}
+    counters = {"abstained": 0, "unfilled": 0, "proposerFailed": 0}
     if base["status"] == "refused":
         decision, reasons, chosen, stop = "refused", ["base-refused"], None, "base-refused"
     elif base["status"] != "scored":
@@ -601,6 +639,10 @@ def run_search(manifest: HarnessManifest, policy: SelectionPolicy, plan: SearchP
             len(SCOPES) if every_slot_abstained else 0)
         if reasons == ["no-valid-candidate"] and any(n["status"] == "scored" for n in state.nodes):
             reasons = ["no-candidate-beats-base"]
+        if counters["proposerFailed"] and decision != "cancelled" and not any(
+                n["status"] == "scored" for n in state.nodes):
+            # a failed proposer is not evidence for keep-base (SPEC-092 U1)
+            decision, reasons, chosen = "inconclusive", ["no-scored-candidate"], None
         if cancelled_now:  # partial work is evidence, never a selection
             decision, reasons, chosen = "cancelled", [stop], None
     if not rounds:  # the base was unusable: every reserved round is accounted as not run
@@ -615,6 +657,7 @@ def run_search(manifest: HarnessManifest, policy: SelectionPolicy, plan: SearchP
         "stopReason": stop, "rounds": rounds, "nodes": state.nodes, "stages": state.stages,
         "reservation": reservation, "ledger": ledger,
         "counts": {"abstained": counters["abstained"], "unfilled": counters["unfilled"],
+                   "proposerFailed": counters["proposerFailed"],
                    "sharedBase": shared, "cacheEntries": len(cache) if cache is not None else 0},
         "shape": _shape(plan), "losses": sorted(state.losses), "admission": ADMISSION,
         "concurrency": "serial-simulated", "delegation": "none", "provenance": _PROVENANCE,
