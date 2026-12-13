@@ -136,7 +136,9 @@ def ablate(bundle: qa.Bundle, python: str, timeout: int = qa.TIMEOUT_SECONDS, ca
             try:
                 qa.git_leak_check(workspace, history, bundle.initial_commit, fix)
                 try:
-                    qa.apply_patch(reduced_patch(sections, drop), workspace)
+                    reduced = reduced_patch(sections, drop)
+                    if reduced:  # an empty reduction is the initial tree itself (the no-op)
+                        qa.apply_patch(reduced, workspace)
                 except qa.QaError:
                     row.update(status="inapplicable", failing=[])
                 else:
@@ -155,6 +157,7 @@ def ablate(bundle: qa.Bundle, python: str, timeout: int = qa.TIMEOUT_SECONDS, ca
             "sampled": evaluated < len(everything), "counts": counts,
             "ungradedFraction": round(counts["ungraded"] / evaluated, 4) if evaluated else None,
             "ungradedHunks": [{k: r[k] for k in ("file", "old", "new")} for r in rows if r["status"] == "ungraded"],
+            "runErrors": [{k: r[k] for k in ("file", "old", "new", "reason")} for r in rows if r["status"] == "run-error"],
             "seconds": round(time.time() - started, 1), "oracleTests": len(required)}
 
 
@@ -205,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
                            "ungradedFractionMedian": median, "ungradedFractionMax": max(fractions),
                            "tasksSampled": [r["taskId"] for r in records if r["sampled"]]},
                 "tasks": sorted(records, key=lambda r: (r["ungradedFraction"] or 0, r["taskId"])),
-                "runtimeSeconds": round(time.time() - started, 1),
+                "runtimeSeconds": {"taskSecondsTotal": round(sum(r["seconds"] for r in records), 1),
+                                   "note": "sum of per-task seconds; at most 2 tasks ran at once, so wall time is about half"},
                 "limits": "Descriptive only: no task is rejected and no status changes. Hunk-level ablation is a lower bound on gaps. A graded hunk may be graded by one test only. Hunk headers list file and line ranges, no code."}
         args.output.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     return 0

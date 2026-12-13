@@ -127,6 +127,31 @@ class AblationTests(unittest.TestCase):
                          + result["counts"]["graded-by-import"], 3)
         self.assertEqual(self.result["counts"]["inapplicable"], 0)  # control: the real run has none
 
+    def test_removing_the_only_hunk_runs_the_initial_tree_and_is_graded_not_inapplicable(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            repo = Path(scratch) / "repo"
+            repo.mkdir()
+            git(repo, "init", "-q")
+            write(repo, "pkg/__init__.py", "")
+            write(repo, "pkg/calc.py", PARENT)
+            write(repo, "tests/test_calc.py", TEST)
+            git(repo, "add", "-A")
+            git(repo, "commit", "-q", "-m", "initial")
+            parent = git(repo, "rev-parse", "HEAD")
+            write(repo, "pkg/calc.py", PARENT.replace("a - b", "a + b"))
+            write(repo, "tests/test_calc.py", TEST + "\n")
+            git(repo, "add", "-A")
+            git(repo, "commit", "-q", "-m", "fix(calc): add is wrong (#1)")
+            entry = {"pr": 1, "preFixCommit": parent, "fixCommit": git(repo, "rev-parse", "HEAD"),
+                     "mergeDate": "2026-12-01", "subject": "fix(calc): add is wrong (#1)",
+                     "testModules": ["tests/test_calc.py"], "failToPass": ["test_calc.CalcTests.test_add"],
+                     "passToPassCount": 1}
+            corpus_dir = Path(scratch) / "corpus"
+            tasks.build_task(entry, MANIFEST_TASK, sys.executable, repo, corpus_dir)
+            bundle = qa.load_bundle(corpus_dir / "tasks/pr-1.json", repo, corpus_dir)
+            result = ablation.ablate(bundle, sys.executable)
+            self.assertEqual((result["hunks"], result["counts"]["graded"], result["counts"]["inapplicable"]), (1, 1, 0))
+
     def test_sampling_is_a_deterministic_stride_and_recorded(self):
         indexes = [(0, n) for n in range(450)]
         picked = ablation.sample(indexes)
