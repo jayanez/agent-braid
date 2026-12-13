@@ -149,6 +149,40 @@ Every `harness` command accepts `--telemetry local` (default off) to count the
 call in the local telemetry store by subcommand name, outcome and coarse
 duration only; see [local telemetry](TELEMETRY.md).
 
+## Span derivation and export (SPEC-086, experimental)
+
+`agent-braid trace` is a top-level command, outside the `harness` group, so the
+`harness` help and the closed SPEC-047 operation list are unchanged and a `trace`
+call records no telemetry cell. It turns existing laboratory records into
+OpenTelemetry GenAI spans on request; it adds nothing to a harness run.
+
+- `trace derive` is the only span writer and the explicit local mode. It reads
+  journals (`--journal`), observations (`--observation`), evaluation report and
+  registration pairs (`--evaluation REPORT REGISTRATION`) and SPEC-082 trial records
+  (`--trial`) read-only, and writes one file to a private span store beside the
+  telemetry store. No harness command, `--telemetry local` flag, `OTEL_*` variable or
+  skill writes spans. A write fault never changes a record or a harness result; the
+  derivation result counts the spans lost.
+- One `invoke_agent` span per attempt or trial, one `invoke_workflow` parent per
+  evaluation report, and `gen_ai.agent.version` set to the candidate hash only for an
+  attempt bound by a SPEC-049 registration. An unbound attempt gets a flagged
+  conformance gap and no substitute value. Tool events without recorded times are
+  counted on the agent span; no `execute_tool` span is emitted in v0.1.
+- A task failure is not a span error; only an infrastructure error sets status ERROR.
+  A missing outcome is `unobserved`. Spans carry no score, verdict, content or path.
+- `trace status` counts local files; `trace purge` deletes them. Retention is 30 UTC
+  days.
+- `trace export --endpoint URL` sends pending files over OTLP/HTTP JSON to a literal
+  `127.0.0.1` or `[::1]` endpoint only, never during a harness run, with no
+  redirect following. An unacknowledged send stays pending and a retry reuses the same
+  span ids. **Exported spans cannot be recalled**: purge removes local files only.
+- `agent-braid telemetry audit-logs` reports the span mode, files per day, drops and
+  export state, read-only.
+
+Every result keeps `executionAuthorization: false`; no span grants, promotes or
+decides. Adoption of the track is pending an owner decision (SPEC-086 T015). See
+[local telemetry](TELEMETRY.md#harness-spans-spec-086-experimental-unreleased).
+
 ## Limits and what is not provided
 
 - Nothing native: no host, model, provider, route or paid call.

@@ -115,22 +115,48 @@ Every result keeps `executionAuthorization: false`.
 
 ## Phase P3 — measurement and decision
 
-- [ ] T012 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-011 / SC-012): Run the H1 fixture check on committed SPEC-048/049 records.
+- [x] T012 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-011 / SC-012): Run the H1 fixture check on committed SPEC-048/049 records.
   Report identity retention (over bound records, with the unbound count beside it),
   outcome-class retention, redaction and conformance-gap rates. A miss is a negative result, not tuned away. Dependencies: T010. Target
   files: none. Verification: procedure_004 and procedure_005 on the fixture set; the
   H1 report is an input of procedure_012, which completes only with T015. Planned evidence:
-  `evidence/t012-h1-fixtures.json`; obtained: none.
-- [ ] T013 (REQ-006 / SC-007 REQ-014 / SC-015): Record a loopback OTLP receipt with a standard-library listener (attribute names only, never values).
+  `evidence/t012-h1-fixtures.json`; obtained: that record (2026-12-13, base `5d20247d`,
+  `scripts/har_otel_h1.py`). Negative or inconclusive result, not tuned away: H1 is not
+  measurable on committed SPEC-048/049 records. The 64 committed JSON files under the
+  two evidence trees hold 0 converter-input records (no journal, observation, registration
+  or per-attempt report), so there are 0 bound attempts, 0 unbound attempts and 0 spans:
+  identity retention over bound records is undefined, outcome-class retention exists only
+  at report-row level (15 of 15 rows of the SPEC-049 T005 cohort report have a closed
+  class, by table lookup, not conversion), and redaction and conformance-gap rates are
+  undefined. The procedure_004 precondition "at least one bound attempt" fails on that
+  set. Separately labelled "synthetic test fixtures, not committed SPEC-048/049 records":
+  identity retention 4/4 over bound attempts (unbound 10, all flagged without a substitute
+  value), outcome-class retention 4/4 bound and 8/8 trial attempts (infra-error
+  separation 6/6), 0 of 5 seeded canaries in the output, gap rate 15/15 spans (every span has at least
+  one gap; `host` on all 14 agent spans), repeat conversion byte-identical; no `execute_tool` span exists because the
+  v0.1 converter emits none. The SPEC-080 fixture and SPEC-072 records (outside SPEC-048/049)
+  were not run: the journal attempt matches no report row and its registration is not
+  committed. Tests: `tests/test_har_otel_h1.py` (7).
+- [x] T013 (REQ-006 / SC-007 REQ-014 / SC-015): Record a loopback OTLP receipt with a standard-library listener (attribute names only, never values).
   The listener includes a variant that stores the body and withholds the
   acknowledgement, recording duplicate-id counts, never span values.
   Dependencies: T008. Target files: none. Verification: procedure_007,
   procedure_015. Planned
-  evidence: `evidence/t013-loopback-receipt.json`; obtained: none.
-- [ ] T014 (REQ-005 / SC-006 REQ-010 / SC-011): Document emission, store, purge, export and audit; state that exported spans cannot be recalled.
+  evidence: `evidence/t013-loopback-receipt.json`; obtained: that record (2026-12-13, base
+  `5d20247d`, `scripts/har_otel_loopback.py`, tests `tests/test_har_otel_loopback.py`, 7).
+  Standard-library listeners on `127.0.0.1` through the existing `harness_otel_export.export`
+  path, attribute names and counts only. Derive sent 0 requests; an acknowledging listener
+  received the 15-span file once and a second pass sent nothing; the withholding listener
+  stored 2 bodies, never acknowledged, the file stayed pending, and it counted 30 span ids
+  received, 15 distinct, 15 duplicates; the retry to an acknowledging listener carried the
+  same 15 ids and cleared pending; a 503 and a 307 left the file pending (the 307 was not
+  followed); `localhost` refused with no request.
+- [x] T014 (REQ-005 / SC-006 REQ-010 / SC-011): Document emission, store, purge, export and audit; state that exported spans cannot be recalled.
   Dependencies: T012. Target files: `docs/tooling/TELEMETRY.md`,
   `docs/tooling/HARNESSING.md`. Verification: procedure_006. Planned evidence:
-  `evidence/t014-docs.md`; obtained: none.
+  `evidence/t014-docs.md`; obtained: that record (2026-12-13): a SPEC-086 section in
+  `docs/tooling/TELEMETRY.md` and in `docs/tooling/HARNESSING.md`, stating that exported
+  spans cannot be recalled and that adoption (T015) is pending.
 - [ ] T015 (REQ-011 / SC-012): Record the adoption decision: ADR outcome, T012 result, owner decision and release (OD-8), or "not adopted".
   Update AT-2026-004 only after the decision, with the ADR disposition and the bounded
   decision recorded in the entry; the same update amends its capability delta from
