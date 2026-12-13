@@ -1,0 +1,84 @@
+# SPEC-092 capability report
+
+Date: 2026-12-13. Scope: the offline libraries and lints of SPEC-092 (U1, U2, U4, G1 to
+G8). Everything below is **implemented** as library code with tests. Nothing is
+**qualified** (none) and nothing is **activated** (none): no guard is wired to a host,
+no plugin hook or host setting changed, C6 admission stays `blocked`, and every record
+carries `executionAuthorization: false`. Evidence files are in `evidence/`.
+
+## Status per requirement
+
+| REQ | What | Implemented | Qualified | Activated | Tests | Mutation controls |
+|---|---|---|---|---|---|---|
+| REQ-001 | Owner review, OD-1 to OD-5 | yes (`evidence/t001-owner-review.md`) | none | none | n/a | n/a |
+| REQ-002 | U1 all-failed search is `inconclusive` / `no-scored-candidate` with `proposerFailed` | yes | none | none | `tests.test_harness_search` 65 (10 new in T002) | 3 of 3 killed (t002) |
+| REQ-003 | U2 `SearchContext.retry_feedback`, result format v0.2 | yes | none | none | same module | (counted in the 3 above) |
+| REQ-004 | U3 provenance refresh `1cfe254..6868817` | yes (`reviewedThrough`, 11 dispositions) | none | none | search and refinement 95 | 1 of 1 (one-off check, t003) |
+| REQ-005 | U4 per-attempt environment and registry in the Codex adapter | yes | none (`NATIVE_DISPATCH_QUALIFIED` false) | none | `tests.test_harness_host_codex` 71 (7 new) | 4 of 4 killed (t004) |
+| REQ-006 | G1 integrity guard | yes | none | none | `tests.test_harness_guards` 52 | 61 of 61 killed (t005) |
+| REQ-007 | G2 hidden-Unicode detection | yes | none | none | same module | counted in t005 |
+| REQ-008 | G3 fact-forcing gate and registered offline trial | yes | none | none | same module; trial 72 of 72 | 25 of 25 killed (t006) |
+| REQ-009 | G4 stop-turn check with loop guard | yes | none | none | same module | 20 of 20 killed (t008) |
+| REQ-010 | G5 deterministic skill admission | yes | none | none | `tests.test_harness_skill_admission` 27; pinned corpus 24 cases (12 admitted, 12 abstained) | 11 of 12 killed, 1 equivalent (t009) |
+| REQ-011 | G6 context-threshold checkpoints (quarantined) | yes | none | none | same module | counted in t009 |
+| REQ-012 | G7 agent-config lint and hook fingerprint into `toolSetSha256` | yes | none | none | `tests.test_harness_config_lint` 25 | 17 of 17 killed (t010) |
+| REQ-013 | G8 skill gate lint | yes | none | none | `tests.test_skill_gate_lint` 11 | 6 of 6 killed (t011) |
+| REQ-014 | No activation | yes | none | none | portfolio boundary checks (below) | in-process controls (below) |
+| REQ-015 | Offline and licensed | yes | none | none | portfolio import and licence checks | n/a |
+| REQ-016 | No secret retention | yes | none | none | secret checks in guards, lint, portfolio | covered in t005 and t010 |
+| REQ-017 | Portfolio validation | yes (this task, `evidence/t012.json`) | none | none | `tests.test_harness_spec092_portfolio` 15 | each removed guard detected (below) |
+
+## Portfolio validation (T012)
+
+- One offline chain runs U1, U2, U4, G1 to G4 through a real C6 hook set
+  (`harness_hooks.run_events` with `to_hook_result`), G5 and G6 (including a quarantined
+  experience entry that `ExperienceStore.query` does not serve), G7 with
+  `fold_tool_set` reaching `check_drift` as `stale-tool`, and G8. It is deterministic.
+- In-process controls remove G1, G2, G3, G4, G5, G6, G7 (lint and fold), G8, U2 and U4 one
+  at a time (11 controls, G7 twice: lint and fold); each makes the chain observations
+  differ from the expected ones (11 of 11 detected). The U1 rule is covered by the T002 control only.
+- Boundary: the 4 `UNHASHED` files equal their pinned hashes; the 5 other protected
+  files and the plugin hook files equal their bytes at `5d20247d` (checked at test time
+  only when git and that commit are available, otherwise skipped with a reason);
+  `derive_admission("C6", ...)` is `blocked`; every record has `executionAuthorization`
+  false.
+- Imports: the new and changed modules import only the standard library
+  (`sys.stdlib_module_names`) and the package itself; the new modules import no network,
+  process or model module. `docs/development/THIRD_PARTY.md` names ECC and the-forgerdr
+  with their commits and the harness2 range.
+- Secret check: a synthetic token (and its SHA-256) is placed in a proposer error, a
+  proposal, a Bash command, a fact, a stop turn, a skill request and a lint input; it
+  appears in no serialized output.
+
+## Remaining gaps and limits
+
+1. G1 does not detect `bash -c`, `python -c` or `dd` writes, other write forms outside
+   the contract (heredoc, `install`, `git apply`), shell variables or absolute Bash write
+   targets. `git commit -n` is not treated as no-verify (the contract lists only
+   `--no-verify`). Quoted operator characters in a command word over-deny.
+2. G3 trial labels were written by the implementer after the code, so the 72 of 72
+   result is a decision-accuracy check against the contract tables, not independent
+   accuracy and not evidence that the gate improves outcomes. Fact truth is not
+   verified, only presence, type and length.
+3. G4 judges form, not truth; the question test is the literal last non-blank line ending
+   in `?`; state is bounded at 4,096 turn ids and allows beyond it.
+4. G5 uses a log-free rational IDF and constants pinned on a synthetic corpus; the pinned
+   run is a regression pin only, admission accuracy is not measured, and lexical BM25
+   abstains on paraphrase.
+5. G6 entries are inert for query: their applicability is a placeholder, so
+   `ExperienceStore.query` excludes them and a human decision is still needed to activate.
+6. G7 is a pattern lint with expected false positives and negatives; a clean result is
+   not a security guarantee. The allow-list star rule is line oriented.
+7. G8 per-item negation can hide a mixed item (a negation word anywhere in a list item
+   exempts every action line in it), and only the listed action words are detected.
+8. U2 in-surface hashes use the manifest-wide surface, not a per-scope surface.
+9. U4 is lexical: a link created after `check_attempt_dir` is not seen, and no native
+   Codex run was made.
+10. Hook payloads are flat (str, int, bool values), so a hook handler must unflatten
+    structured G3 facts itself; the portfolio chain does this in its handler.
+11. Nothing is native, qualified or activated. The C6 hook is a double run through
+    `harness_hooks`; no host runs a guard. OD-4 stays laboratory-only: SPEC-092 does not
+    change what a laboratory result may be used for.
+12. Mutation controls in the task evidence edit one rule at a time and were reverted;
+    they are not a mutation-testing tool run. `quick` and the full suite were not run by
+    this task.

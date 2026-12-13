@@ -208,3 +208,15 @@ Limits:
 - Racing installs on one root are not handled.
 - Human workflow usability, native hosts and any activation have not been
   observed.
+
+## Integrity guards and context gates (SPEC-092)
+
+`agent_braid.harness_guards`, `agent_braid.harness_skill_admission` and
+`agent_braid.harness_config_lint` are offline Python libraries, not commands. They
+add no CLI, plugin, MCP or host setting, and no guard is wired to a host: a C6 hook
+entry that calls one runs only as a double through `harness_hooks`, and C6 admission
+stays `blocked`. Every record carries `executionAuthorization: false`, and findings
+never hold matched text. They are heuristic and advisory; known gaps (for example
+Bash write forms outside the contract and a G3 trial labelled by its author) are
+listed in the
+[capability report](../../specs/092-harness-integrity-guards/capability-report.md).

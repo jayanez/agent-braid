@@ -94,14 +94,16 @@ or uses the network. Every result keeps `executionAuthorization: false`.
 
 ## Phase P4 — validation and report
 
-- [ ] T012 (REQ-014 / SC-014 REQ-015 / SC-015 REQ-017 / SC-017): Portfolio validation:
+- [x] T012 (REQ-014 / SC-014 REQ-015 / SC-015 REQ-017 / SC-017): Portfolio validation:
   integration test, mutation controls, boundary checks (the 9 SPEC-065 and MDRV-04
   files, plugin hooks, C6 admission `blocked`), import and license checks, THIRD_PARTY.md entries,
   capability report with gaps, HARNESSING.md section. Dependencies: T002–T011. Target
   files: `tests/test_harness_spec092_portfolio.py`, `capability-report.md`,
   `docs/development/THIRD_PARTY.md`, `docs/tooling/HARNESSING.md`. Verification:
   procedure_014, procedure_015, procedure_017, then `quick`. Planned evidence:
-  `evidence/t012.json`; obtained: none.
+  `evidence/t012.json`; obtained: that record (2026-12-13).
+  Obtained 2026-12-13: 15 portfolio tests; one offline chain over U1, U2, U4, G1 to G8 (G1, G3, G4 through a C6 hook set), boundary,
+  import and secret checks pass; 11 of 11 in-process controls detected; `capability-report.md` lists the gaps. 484 tests in 12 targeted modules OK.
 
 ## Unblocking map
 
