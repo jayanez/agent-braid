@@ -275,7 +275,9 @@ or no-release record is written. Passing checks are not approval.
 ## Open questions
 
 - OD-7 Release: which alpha carries the code, if approved. Owner: the founder, who
-  decided on 2026-11-24 to decide when the code is finished (T012).
+  decided on 2026-11-24 to decide when the code is finished (T012). Answered
+  2026-12-13: the next alpha (amended 2026-12-13, owner, see
+  evidence/owner-decisions-20261213.md).
 - The T002 owner questions OQ-1 to OQ-7 and confirmation OC-1 were answered on
   2026-11-30 ([the 2026-11-30 owner record](evidence/owner-decisions-20261130.md)). Follow-up outside this spec: SPEC-083 REQ-006 is to
   write the registered n plus 10 instead of "15 trials" and name the summary field

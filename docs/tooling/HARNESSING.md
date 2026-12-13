@@ -89,8 +89,8 @@ decision.
 
 #### Pointer view: `--pointers JOURNAL [--corpus-manifest MANIFEST]`
 
-SPEC-085 (read-only; in review, not released: the T012 release decision is
-pending, so no plugin release carries it yet). With `--pointers`, the command
+SPEC-085 (read-only; decided on 2026-12-13 to ship in the next alpha, not yet
+released: no plugin release carries it yet). With `--pointers`, the command
 also reads a `braid-harness-pointers/v0.1` journal of the same scope (same file
 rules and 1 MiB bound) and adds a `pointers` object:
 

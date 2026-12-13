@@ -98,7 +98,10 @@ records the owner decisions. `executionAuthorization` is false throughout.
   Planned evidence: `evidence/t011-rehearsal.json`; obtained: `evidence/t011-rehearsal.json` (2026-12-13): move,
   rollback, forged record and concurrent write observed. Synthetic
   fixtures only; no real label is moved.
-- [ ] T012 (REQ-001 / SC-001 REQ-008 / SC-008): Record the release decision under OD-7, or a no-release outcome; update `docs/tooling/HARNESSING.md` only if released.
+- [x] T012 (REQ-001 / SC-001 REQ-008 / SC-008): Record the release decision under OD-7, or a no-release outcome; update `docs/tooling/HARNESSING.md` only if released.
   Dependencies: T002 T011; T010 when the release includes the skill view; owner acceptance of the candidate. Target files:
   `docs/tooling/HARNESSING.md`. Verification: procedure_012. Planned evidence:
-  `evidence/t012-release.json`; obtained: none.
+  `evidence/t012-release.json`; obtained: `evidence/t012-release.json` (2026-12-13): OD-7
+  decided "ship in the next alpha" by the owner
+  ([record](evidence/owner-decisions-20261213.md)); a decision, not a release.
+  HARNESSING.md says the view is to ship in the next alpha, not yet released.
