@@ -329,6 +329,20 @@ expressible.
   fix commit and every commit that is not an ancestor of the initial commit are
   unreachable and absent as objects; a leak check fails closed in every seeded tree and
   its result is recorded in the build report and the QA records.
+- **OD-13 Ungraded-hunk measurement (2026-12-13).** Answer "Measure on the whole
+  corpus, descriptive (Recommended)", after a review of `pr-1348` removed parts of its
+  reference solution one at a time and found that for 9 of 27 parts every oracle test
+  still passed. For each `qa-incomplete` public task, a part is one hunk of
+  `reference-solution.patch` (git's default diff hunks). Per task the hunk's status is
+  recorded: `graded` if removing it alone makes at least one oracle test fail,
+  `ungraded` otherwise, and `inapplicable` (the reduced patch does not apply) or
+  `graded-by-import` (a test module fails to import) kept apart from both. The
+  per-task ungraded fraction is the ungraded hunks divided by all hunks. It is
+  descriptive only: it never changes `qaStatus` and rejects no task, and it is
+  reported in the T009 evidence (`evidence/t009-ablation.json`) and the T016 freeze
+  packet. Hunk-level ablation is a lower bound on gaps: a hunk can mix graded and
+  ungraded code, and a graded hunk may be graded by one test only. Trees follow
+  OD-12b; work is capped at 200 hunks per task (deterministic stride sample above it).
 - **OD-12a `pr-1026` accepted with a recorded gap (2026-12-13).** Answer "Accept, note
   the gap (Recommended)". Before the fix `test_view_serve` fails at import
   (`collection-setup`), so its 93 tests are not graded; the task is accepted and

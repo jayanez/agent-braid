@@ -7,7 +7,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P0 — review
 
-- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-12 (OD-8 to OD-12 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-13 (OD-8 to OD-13 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
   Dependencies: none. Target files: `evidence/t001-owner-review.md`.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
   obtained: that record (2026-11-23). OD-1, OD-2, OD-3, OD-5, OD-6 and OD-7 took the
@@ -183,4 +183,5 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   recorded against its separate 20-task target (REQ-013). Dependencies: T009–T015.
   Target files:
   `evidence/t016-freeze.json`. Verification: procedure_013. Planned evidence:
-  `evidence/t016-freeze.json`; obtained: none.
+  `evidence/t016-freeze.json`; obtained: none. The freeze packet must cite
+  `evidence/t009-ablation.json` (OD-13, the descriptive ungraded-hunk fraction per task).

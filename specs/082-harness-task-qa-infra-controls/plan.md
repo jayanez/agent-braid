@@ -83,6 +83,11 @@ are superseded where they differ):
   `scripts/har_corpus_tasks.py`; the frozen inventory is unchanged.
 - OD-11 (2026-12-13): a dropped path whose SHA-256 at the fix commit appears literally
   in the solution patch is kept in `tests.patch` as a fixture.
+- OD-13 (2026-12-13): `scripts/har_task_qa.py ablation` removes each hunk of
+  `reference-solution.patch` alone from an OD-12b seeded tree and runs every oracle test
+  once; per task it records graded, ungraded, inapplicable and graded-by-import hunks
+  and the ungraded fraction (descriptive, never a status change, a lower bound on
+  gaps). Evidence: `evidence/t009-ablation.json`; the T016 freeze packet cites it.
 - OD-12b (2026-12-13) supersedes OD-12's one-commit seed: the tree's repository holds
   the real history up to the initial commit plus one deterministic seed commit with
   `tests.patch`, from a scratch task-only history (fetched by SHA, no alternates to the

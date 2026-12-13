@@ -73,3 +73,14 @@ verbatim. This record authorizes no run (`executionAuthorization` false).
 | 13. `pr-1026` | The blind review of the OD-10/OD-11 corpus accepted 26 tasks and left this one to the owner: its `test_view_serve` module fails at import before the fix, so it is `collection-setup` and its 93 tests are not graded; `view_serve` has no direct regression guard. | "Accept, note the gap (Recommended)" | OD-12a in `spec.md`: accepted, gap recorded here and in the T012 note; the review file is not changed. |
 | 14. QA host | `pr-1348`: 6 new tests and 5 regression tests read the code through git, but the QA and build trees are exports with no `.git` directory, so they fail on both sides and drop out of the oracle. | "Yes, git in the trees (Recommended)" | OD-12 in `spec.md`: every build and grading tree is seeded as a local git repository with one deterministic commit. |
 | 12. `pr-1428` | The observed oracle has 1 fail-to-pass test; the other 8 inventory ids read a file that OD-8 dropped, and the reference solution pins that file's content. | "Keep the file as a fixture (Recommended)" | OD-11 in `spec.md`: a dropped path whose SHA-256 at the fix commit appears in the solution patch stays in `tests.patch`. |
+
+## Ruling on the ungraded-hunk measurement (2026-12-13)
+
+A review of `pr-1348` removed parts of its reference solution one at a time; for 9 of 27
+parts every oracle test still passed (for example, the script never calls the new helper
+`merge_evidence`). The owner decided how to treat this. Label verbatim. This record
+authorizes no run (`executionAuthorization` false).
+
+| Item | Question and evidence | Answer (verbatim label) | What it means |
+|---|---|---|---|
+| 16. Ungraded fraction | Whether to reject tasks whose reference solution has parts no oracle test grades, or to measure it. Evidence: 9 of 27 parts of `pr-1348` are ungraded. | "Measure on the whole corpus, descriptive (Recommended)" | OD-13 in `spec.md`: measure the ungraded-hunk fraction for every `qa-incomplete` task; descriptive only, no task is rejected because of it. |
