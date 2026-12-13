@@ -307,6 +307,20 @@ expressible.
   file as a fixture (Recommended)" (for `pr-1428`). A path that OD-8 would drop is kept
   in `tests.patch` as a fixture when the reference solution pins its content: the
   file's SHA-256 at the fix commit appears literally in the solution patch.
+- **OD-12 Trees are seeded as local git repositories (2026-12-13).** Answer "Yes, git
+  in the trees (Recommended)" (for `pr-1348`, whose tests read the code through git
+  while the exported trees have no `.git` directory). Every build tree and every
+  grading tree is seeded as a local git repository with one deterministic commit of its
+  state, made after `tests.patch` is applied and before the solution: a fixed author,
+  committer, date and message, `-c` configuration only (no global or system
+  configuration, no remote, no network). The initial and solved trees are seeded the
+  same way, so a test that reads git sees the task's own files, and the solution shows
+  as uncommitted changes, as an agent's tree does. `.git` is excluded from tree
+  digests and from protected-path restoration.
+- **OD-12a `pr-1026` accepted with a recorded gap (2026-12-13).** Answer "Accept, note
+  the gap (Recommended)". Before the fix `test_view_serve` fails at import
+  (`collection-setup`), so its 93 tests are not graded; the task is accepted and
+  `view_serve` has no direct regression guard in this task.
 
 ## Open questions
 

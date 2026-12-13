@@ -89,7 +89,9 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   passes on the solved state counts as fail-to-pass, and a dropped path whose SHA-256
   appears in the solution patch stays in `tests.patch` as a fixture; the tasks whose
   oracle, patches or statement changed were rebuilt and their T009, T010 and T013
-  evidence regenerated (see the T009 and T010 notes).
+  evidence regenerated (see the T009 and T010 notes). Amended 2026-12-13 (OD-12):
+  build and grading trees are seeded as local git repositories (one deterministic
+  commit after `tests.patch`), the tasks whose oracle changed were rebuilt and rerun.
 
 ## Phase P3 — task QA
 
@@ -139,7 +141,10 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   owner adjudication are pending. The blind Claude half that later ran
   (`evidence/t012-claude-half.json`) read the first construction and is superseded by
   the OD-8 rebuild (moved to `corpus/reviews/claude/superseded-20261213/`); a new blind
-  review of the rebuilt tasks is pending.
+  review of the rebuilt tasks is pending. Owner ruling 2026-12-13 (OD-12a, "Accept,
+  note the gap (Recommended)"): `pr-1026` is accepted and `view_serve` has no direct
+  regression guard in it (its test module fails at import before the fix); the review
+  file is left byte-identical.
 - [ ] T013 (REQ-012 / SC-012): Write the contamination record: canary id, public source date and relation to each
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store

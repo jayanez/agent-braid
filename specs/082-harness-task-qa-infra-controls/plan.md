@@ -83,6 +83,12 @@ are superseded where they differ):
   `scripts/har_corpus_tasks.py`; the frozen inventory is unchanged.
 - OD-11 (2026-12-13): a dropped path whose SHA-256 at the fix commit appears literally
   in the solution patch is kept in `tests.patch` as a fixture.
+- OD-12 (2026-12-13): every build and grading tree is seeded as a local git repository
+  with one deterministic commit after `tests.patch` and before the solution (fixed
+  identity, date and message, `-c` config only, no remote or network), so tests that
+  read git see the task's files; `.git` is excluded from digests and restores. OD-12a
+  records that `pr-1026` is accepted although `view_serve` has no direct regression
+  guard (its module fails at import before the fix).
 
 ## Constitutional check
 
