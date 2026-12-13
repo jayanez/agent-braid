@@ -150,6 +150,30 @@ convention in this document goes to owner review, and this section changes only
 by owner decision. Do not edit a spec to silence a finding that is an engine
 false positive.
 
+### SpecTorque version and configuration
+
+Pinned on 2026-12-13 at the owner's request: SpecTorque 0.4.0 (npm
+`spectorque@0.4.0`, engine 0.1.37, rubric `epic-heuristic-2`). Reports made before
+this date used engine 0.1.16 and rubric `epic-heuristic-1`; their scores are not
+comparable with later ones. Run it by its exact version, never `@latest`:
+
+```bash
+npx -y spectorque@0.4.0 analyze --feature specs/NNN-your-feature
+npx -y spectorque@0.4.0 analyze --feature specs/NNN-your-feature --json
+```
+
+The total is out of 30, but under `epic-heuristic-2` the highest reachable total
+for a full scope is 23.1, because most practices stop at partial without human
+confirmation in the workbench. Record a score with that ceiling (review step 5).
+
+`.spectorque.json` at the root declares this repository's open-decision
+conventions (`specs.decisions`): lines that start with `OD-` (also `**OD-`, since
+the engine skips one emphasis opener) or `OQ-`, and the sections headed
+"Open questions" or "Open decisions", count as recognized decision markers and are
+not read as requirement lines. It changes no other rule. `.mcp.json` registers the
+same pinned version as a read-only MCP server (`spectorque`). Analysis is local:
+no account, model or telemetry; the first `npx` run downloads the package from npm.
+
 ### Reference check and review sequence
 
 Proposed 2026-11-28 after the SPEC-090 and SPEC-091 drafting (pull request
@@ -215,7 +239,8 @@ Review sequence for a new or substantially rewritten spec:
    review only when a fix changes a gate rule, an estimand, the set of owner
    decisions or the task order.
 5. Record the SpecTorque score with the highest score its rubric can give, so a
-   score at that ceiling is not read as unfinished work.
+   score at that ceiling is not read as unfinished work. With the pinned 0.4.0
+   (`epic-heuristic-2`) that is 23.1 of 30 for a full scope.
 
 Steps 2 to 5 are a new working rule, separate from the script.
 
