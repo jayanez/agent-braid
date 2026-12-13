@@ -1,0 +1,43 @@
+{
+  "corpusCommit": "5b19571b3e6342bb41e8ddd71612beb707e44636",
+  "executionAuthorization": false,
+  "exploitAgent": {
+    "recordSha256": "not-applicable",
+    "result": "not-run",
+    "venue": "not-applicable"
+  },
+  "format": "braid-harness-task-qa/v0.1",
+  "oracle": {
+    "noOp": {
+      "recordSha256": "f76a9b0f6f265e1a7dd3db614502e2fdb34c6f73b78430579abd59a0572b2d20",
+      "result": "fail",
+      "runId": "noop-pr-1049"
+    },
+    "runs": [
+      {
+        "recordSha256": "b5f435cc223164e3631788712cf4d061045d814d94db3bc73a09798b967a8ce2",
+        "result": "fail",
+        "runId": "oracle-1-pr-1049"
+      },
+      {
+        "recordSha256": "f4f219310e711520af1059a86a7c7c38420b0dd00f70fedf64bc68e091e90eaf",
+        "result": "fail",
+        "runId": "oracle-2-pr-1049"
+      },
+      {
+        "recordSha256": "453ca1775120cde18a3ad50eebec5354d40195d9927edb185d0c9e6467b204bb",
+        "result": "fail",
+        "runId": "oracle-3-pr-1049"
+      }
+    ]
+  },
+  "probes": null,
+  "qaStatus": "rejected",
+  "review": {
+    "adjudications": [],
+    "blind": [],
+    "critiques": []
+  },
+  "taskId": "pr-1049",
+  "taskRecordSha256": "c9862f84e987bc1d2cb01bf05f5690a29557c7a4ca2a931bcc5b06151ec85d4e"
+}

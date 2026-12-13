@@ -170,7 +170,7 @@
     "spec049LineageId": "not-applicable",
     "spec049Record": "not-applicable"
   },
-  "qaStatus": "pending",
+  "qaStatus": "qa-incomplete",
   "referenceSolutionSha256": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03",
   "resourceBudget": {
     "cpus": 1,

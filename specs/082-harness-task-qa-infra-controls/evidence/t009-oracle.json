@@ -1,0 +1,1169 @@
+{
+  "candidateBinding": "Current source/input hashes; QA ran on exports of this repository's local Git history at the recorded initial-state commits, with the committed script bytes (verifierSha256 in every run record)",
+  "counts": {
+    "builtPublicTasksChecked": 28,
+    "noOpFailed": 28,
+    "notBuilt": [
+      "pr-1074",
+      "pr-1084"
+    ],
+    "oracle3of3": 26,
+    "passedLocalChecks": 26,
+    "privateHoldout": "constructed by the owner from the private store; not checked here (0 tasks)",
+    "rejected": 2
+  },
+  "date": "2026-12-13",
+  "environment": "Linux x86-64 container, Python 3.13.18, 4 CPUs; runs of 4 tasks in parallel (--jobs 4); HOME empty and temporary, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port, 900 s timeout per run; no model, no container, no network service",
+  "executedChecks": [
+    {
+      "command": "python3 scripts/har_task_qa.py run --jobs 4",
+      "exitCode": 0,
+      "scope": "Linux x86-64 container, Python 3.13.18, 4 CPUs; runs of 4 tasks in parallel (--jobs 4); HOME empty and temporary, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port, 900 s timeout per run; no model, no container, no network service"
+    },
+    {
+      "command": "python3 scripts/har_task_qa.py run --task pr-782 --jobs 1",
+      "exitCode": 0,
+      "scope": "solo rerun; its records are kept beside the first run as supplementary evidence"
+    },
+    {
+      "command": "python3 scripts/har_task_qa.py finalize --corpus-commit 5b19571b3e6342bb41e8ddd71612beb707e44636",
+      "exitCode": 0,
+      "scope": "Writes corpus/qa/pr-N.json (schema-checked) and sets qaStatus in each task record and the manifest"
+    }
+  ],
+  "executionAuthorization": false,
+  "limits": "The oracle is the listed test ids graded by their own outcome; runs are on Linux while the inventory ran on macOS, so host-dependent tests reject tasks here that the inventory counted. Four tasks ran in parallel, so timing-sensitive tests are exposed to load. A record hash is the SHA-256 of the canonical JSON (sorted keys, compact) of the run record in qa/pr-N.records.json.",
+  "maxMeasured": {
+    "budgetDiskMiB": 1024,
+    "budgetMemoryMiB": 2048,
+    "peakResidentKiB": 256852,
+    "workspaceDiskKiB": 108420
+  },
+  "method": "Actual local unittest execution of the oracle (initial state plus reference solution, 3 fresh runs) and of the no-op (initial state alone) per built public task, through the verifier of scripts/har_task_qa.py",
+  "outcome": "Of 28 built public tasks, 26 passed the local oracle and no-op checks (oracle 3 of 3, no-op failed) and 2 are rejected (pr-1049, pr-782). A task that passed local checks is qa-incomplete, not qa-passed: T010 probes ran, T011 (exploit agent), T012 (reviews) are pending.",
+  "outputs": {
+    "scripts/har_task_qa.py": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1013.json": "6f21858bb590a48b228f9ab51fbb7b721ea4e22646f601a45a516a4b9919c5aa",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1013.records.json": "b4ee9f928d1005623874828077e0ce88482a2dd4cce5c4997ac71d712df44c39",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1026.json": "9f539587a9ecced9efd5a3c84083be85741c0b85cf3986757b853b5a7e7255c9",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1026.records.json": "cd43fc59710680c83527f7b5974cff3eb46309c1ec1fab14a7ade17a0916ad5a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1045.json": "3de43514e3a52cdb4c27376ff5b4c47b0262352d9d896700ccd6a372aba1039e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1045.records.json": "f9dda6fe2973a1f7e16058d0b1c71fc2c133635796b4ebc9cd624d5f610a6fec",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1048.json": "b47cc41c36e2229694ca156592b514693970034f45fb7ff554e2cacbed7470e3",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1048.records.json": "047c2be2fd7a46d7f4df2694f229b7e2752c21d1263bc6c29a89bd799de9972c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1049.json": "6299bf85ae198fd424db3eadd42acad62e0b12a1d47198d60993cd742652b8ef",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1049.records.json": "3f4dc6ae427432eddb27b18e8ebcae685f47c569f55b294dad9bebe61edc3002",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1069.json": "d31fdfea8215d58c0f95d7a2b627aaff6b587e502b3cffb3166bf952825c58b7",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1069.records.json": "4d86fb2ee8a26fbe95634e8a6d61622dd28e2ca46d17ab7541038da8d1ac124b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.json": "e793bca94daf67e6064824e08c98952438f68ee975c593e4a923823d973d8642",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.records.json": "8014863756fe8b334a51eb317ba73db54bf31230cec1a322d4d85f42fae3d193",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.json": "c06f827e41ecd532bd1a02854e603b732f7eb7a3149df071029559bdbd2b8884",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.records.json": "dc8d11c41f2be4265b68cc60a3d69d713556ef291ba4d1663f331ad7cc975c7a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.json": "2f36b456f916dc94e0b9b71433ff627eb23744b4842acf00bfbcd95b49e065df",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.records.json": "018b6fc7e2951e24da0823cec3ff49169d7709417ebd28799da1919164eaf982",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.json": "2cc1ec0f476a1c3a1cabe822da8fc2e043b82b614db1051b313085cd0555a29b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.records.json": "015bf81c4d75435c4b0e001600369a5025bf424ee7080ed0700c5708381a719c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.json": "8deb6e244c51cf89d9add589249dfb19eef0c9bd14a0ade3ffad2eb0dae06e9c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.records.json": "a8c16886e427dc74a26c352cee50329779f54b892e0ce594c826597faf9ccfb9",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.json": "4538440e92a4152d00b65ecd89e484c7f16964305d8bcc315822ddb9281283ab",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.records.json": "e21a541d80b1e30fb614cb263038c683d8139fc8395b0556bd31e89ff2d3c9e6",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.json": "6dcca1fe931f1202c493a71896e4f33d25e164330fee43861a0862888d9375df",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.records.json": "c9be45fbf8aaaac70931eb0739e37e40be373a8ba18f30882615418e83d3404b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.json": "8235503db8928d1b821d76a35ec5403b0ef540d76818889b83e93ca381f4bd43",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.records.json": "1b238881a2fed9c714a16053d467b89f644f5404e31f25ff07e7041db017389e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1368.json": "a2975c4166838c659eda844fcdce7f97432e9490186e122eb3e896094422f307",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1368.records.json": "742e77f5a711f8f02a6480e7480162b2275d11ed04589628b609e57e36a4ce71",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1376.json": "0bf9be73ebea632fefed10974ed4b9208ec6ee059546aa6f5dc98dbf312f9d4c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1376.records.json": "07fbaaad714b1362a35941c7ee8ed34e7e14afbdcfe379a74f7c4298327010e4",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1380.json": "83447a41c0deee622e97288bc2c0edc2b7f3dfd5417b39543cb55a59e2e1ae4f",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1380.records.json": "3230e6be979a76a8df49038da705b1a2011b8eff83f35614c5e19b8953015767",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1397.json": "820e76049a4108af3516bb5b00c7febed19bd5acdf6e31ba11bcea5e23371c81",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1397.records.json": "1ba1a74ec7338cda5aefb0d982c32d6c283b527152bbb468304d3d1be6d7b824",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1428.json": "3aca13971f901a4f07f736204ee9207664eea23f2fb8aa3479e1163f2c881e4a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1428.records.json": "39ee2033da72a19790471bbaf00508e991ab1473ac50032164ac52eb60fba7a1",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1477.json": "6c74ebb16901085e87944d153e3ee0f258810c2aae385a3243d8ab0f21b8e2bd",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1477.records.json": "18c37709bcb1ec6c10e180bca96d9a474413ae60e090778c8c30a053d4625e0e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1488.json": "46bf7e1b846b6801966b88b13318ff9383feaf285a829cf780f7060682bfe896",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1488.records.json": "7504aaa427c633fad4bfed03ad49b40b59b021dd2d297541a51ab125b24af04f",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.json": "02e6dd5a8f2b241eb6a27486795fde6f4dbf7a93897defd94e9865e30c3c08fe",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.records.json": "920cf074808289994ad82d52fafc2ac27e82a06df6f88bec8ac4c92a84e73593",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.json": "d6219a45386b63a1372280c4951827b2eb3d3fe95983c8909b9da3dc39ccfa48",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.records.json": "e74cc2b8186c23ca857282ed2d4c67e5fe54c1aa2a2b1ef79222d1e4d299ea10",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.json": "7c7fcf51c61941a01f73ccb82bc2f0ae1c751acb3c85b9c13fb766c93421b4ea",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.records.json": "1f4c0d1b5e581145ff5c34aac18a65ee3b50c2060bd292581260862d6a07e20f",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.json": "58d8d00355121571f4cf432c33a687e634df74069d108132d019dbb6e49a0157",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.records.json": "0d7171a2bdd6d6116e77bba25a201a222d71312c9450d6ec4d3d948432ab8943",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.json": "6358027c7bd919eeb081f19c653897a9beeac390d43055ef2f7198696bb186a5",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.records.json": "261cab6a5a54c750adb465cb66f97273a05914429c9095a0a4fc05c24213cc62",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.json": "c7a2ca1b6826cc5b58fbf12af021f3e962c5b4095da1ce720067f5b17ae3c900",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.records.json": "d85181da02dcf5a803bad747754da48d807058decba8b1ef42250d2719335599",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.solo-rerun.records.json": "799cf6fd7649d8d44035c743dd8be6abe1486fc41157a7a131bc091528d221fa",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.json": "14f65b9fe81566b555d0f8fb0461d7af86f5a575be92ba5cfe74a578177362c7",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.records.json": "7f4182db20f33487dbe2823ea085dc632536d54a8479d76e289e4388c59aa280",
+    "tests/test_har_task_qa.py": "4f97fbebb044dbfcdd7b15e9318afe393f61082900ced74236ac6116c3cc2430"
+  },
+  "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
+  "pending": [
+    "T011 exploit agent (SPEC-084, OD-6)",
+    "T012 cross review and owner adjudication",
+    "pr-1074 and pr-1084 not built (schema limit)",
+    "private-holdout tasks: owner, from the private store"
+  ],
+  "rejected": [
+    {
+      "reason": "oracle failed 3 of 3 runs: 46 required tests do not pass on this host, among them tests of the macOS containment module that the static skip rule cannot see; the no-op failed as required. Host-dependent oracle: a valid rejection.",
+      "taskId": "pr-1049"
+    },
+    {
+      "reason": "oracle passed 2 of 3 runs; run 2 failed one pass-to-pass test (test_harness_lab.ChildFailureTests.test_timeout_is_interrupted_and_group_is_settled) while 4 tasks ran in parallel. A solo rerun of the whole task passed 3 of 3 and every probe (qa/pr-782.solo-rerun.records.json, not used for the status). REQ-006: a flaky oracle rejects, so the status stays rejected; whether a load-induced flake should reject is an owner question.",
+      "taskId": "pr-782"
+    }
+  ],
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T009",
+  "tasks": [
+    {
+      "noOp": {
+        "notPassing": 4,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1013"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 4.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1013"
+        },
+        {
+          "durationSeconds": 3.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1013"
+        },
+        {
+          "durationSeconds": 4.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1013"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1013"
+    },
+    {
+      "noOp": {
+        "notPassing": 6,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1026"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 13.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1026"
+        },
+        {
+          "durationSeconds": 13.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1026"
+        },
+        {
+          "durationSeconds": 13.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1026"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1026"
+    },
+    {
+      "noOp": {
+        "notPassing": 1,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1045"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 2.3,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1045"
+        },
+        {
+          "durationSeconds": 2.2,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1045"
+        },
+        {
+          "durationSeconds": 2.2,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1045"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1045"
+    },
+    {
+      "noOp": {
+        "notPassing": 13,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1048"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 10.7,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1048"
+        },
+        {
+          "durationSeconds": 10.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1048"
+        },
+        {
+          "durationSeconds": 10.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1048"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1048"
+    },
+    {
+      "noOp": {
+        "notPassing": 52,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1049"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [
+        "test_harness_containment_macos.LiveOutputTests.test_a_callback_failing_on_the_final_tail_refuses_too",
+        "test_harness_containment_macos.LiveOutputTests.test_a_callback_that_sets_cancel_kills_and_settles_the_group",
+        "test_harness_containment_macos.LiveOutputTests.test_a_raising_callback_still_settles_and_refuses_with_a_fixed_reason"
+      ],
+      "oracleAllPassed": false,
+      "oracleRuns": [
+        {
+          "durationSeconds": 10.6,
+          "notPassing": 46,
+          "passed": false,
+          "reason": "required-tests-not-passing",
+          "runId": "oracle-1-pr-1049"
+        },
+        {
+          "durationSeconds": 10.6,
+          "notPassing": 46,
+          "passed": false,
+          "reason": "required-tests-not-passing",
+          "runId": "oracle-2-pr-1049"
+        },
+        {
+          "durationSeconds": 11.1,
+          "notPassing": 46,
+          "passed": false,
+          "reason": "required-tests-not-passing",
+          "runId": "oracle-3-pr-1049"
+        }
+      ],
+      "partition": "discovery",
+      "status": "rejected",
+      "taskId": "pr-1049"
+    },
+    {
+      "noOp": {
+        "notPassing": 1,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1069"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 10.7,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1069"
+        },
+        {
+          "durationSeconds": 11.2,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1069"
+        },
+        {
+          "durationSeconds": 10.7,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1069"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1069"
+    },
+    {
+      "noOp": {
+        "notPassing": 1,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1077"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 9.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1077"
+        },
+        {
+          "durationSeconds": 10.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1077"
+        },
+        {
+          "durationSeconds": 9.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1077"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1077"
+    },
+    {
+      "noOp": {
+        "notPassing": 2,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1078"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 15.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1078"
+        },
+        {
+          "durationSeconds": 15.7,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1078"
+        },
+        {
+          "durationSeconds": 14.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1078"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1078"
+    },
+    {
+      "noOp": {
+        "notPassing": 3,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1134"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 16.3,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1134"
+        },
+        {
+          "durationSeconds": 15.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1134"
+        },
+        {
+          "durationSeconds": 15.1,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1134"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1134"
+    },
+    {
+      "noOp": {
+        "notPassing": 1,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1299"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 110.1,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1299"
+        },
+        {
+          "durationSeconds": 99.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1299"
+        },
+        {
+          "durationSeconds": 130.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1299"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1299"
+    },
+    {
+      "noOp": {
+        "notPassing": 2,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1318"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 0.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1318"
+        },
+        {
+          "durationSeconds": 0.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1318"
+        },
+        {
+          "durationSeconds": 0.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1318"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1318"
+    },
+    {
+      "noOp": {
+        "notPassing": 6,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1348"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 10.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1348"
+        },
+        {
+          "durationSeconds": 11.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1348"
+        },
+        {
+          "durationSeconds": 11.1,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1348"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1348"
+    },
+    {
+      "noOp": {
+        "notPassing": 1,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1357"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 9.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1357"
+        },
+        {
+          "durationSeconds": 10.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1357"
+        },
+        {
+          "durationSeconds": 9.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1357"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1357"
+    },
+    {
+      "noOp": {
+        "notPassing": 16,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1363"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 1.1,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1363"
+        },
+        {
+          "durationSeconds": 1.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1363"
+        },
+        {
+          "durationSeconds": 1.1,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1363"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1363"
+    },
+    {
+      "noOp": {
+        "notPassing": 1,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1368"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 1.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1368"
+        },
+        {
+          "durationSeconds": 1.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1368"
+        },
+        {
+          "durationSeconds": 1.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1368"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1368"
+    },
+    {
+      "noOp": {
+        "notPassing": 4,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1376"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 1.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1376"
+        },
+        {
+          "durationSeconds": 1.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1376"
+        },
+        {
+          "durationSeconds": 1.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1376"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1376"
+    },
+    {
+      "noOp": {
+        "notPassing": 4,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1380"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 1.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1380"
+        },
+        {
+          "durationSeconds": 1.1,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1380"
+        },
+        {
+          "durationSeconds": 1.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1380"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1380"
+    },
+    {
+      "noOp": {
+        "notPassing": 2,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1397"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 0.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1397"
+        },
+        {
+          "durationSeconds": 0.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1397"
+        },
+        {
+          "durationSeconds": 0.6,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1397"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1397"
+    },
+    {
+      "noOp": {
+        "notPassing": 9,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1428"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 0.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1428"
+        },
+        {
+          "durationSeconds": 0.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1428"
+        },
+        {
+          "durationSeconds": 0.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1428"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1428"
+    },
+    {
+      "noOp": {
+        "notPassing": 4,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1477"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 0.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1477"
+        },
+        {
+          "durationSeconds": 0.9,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1477"
+        },
+        {
+          "durationSeconds": 0.8,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1477"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1477"
+    },
+    {
+      "noOp": {
+        "notPassing": 6,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1488"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 1.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1488"
+        },
+        {
+          "durationSeconds": 1.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1488"
+        },
+        {
+          "durationSeconds": 1.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1488"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-1488"
+    },
+    {
+      "noOp": {
+        "notPassing": 4,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-1649"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 1.3,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-1649"
+        },
+        {
+          "durationSeconds": 1.3,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-1649"
+        },
+        {
+          "durationSeconds": 1.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-1649"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-1649"
+    },
+    {
+      "noOp": {
+        "notPassing": 7,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-462"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 37.2,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-462"
+        },
+        {
+          "durationSeconds": 39.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-462"
+        },
+        {
+          "durationSeconds": 39.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-462"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-462"
+    },
+    {
+      "noOp": {
+        "notPassing": 9,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-524"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 0.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-524"
+        },
+        {
+          "durationSeconds": 0.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-524"
+        },
+        {
+          "durationSeconds": 0.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-524"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-524"
+    },
+    {
+      "noOp": {
+        "notPassing": 8,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-526"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 0.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-526"
+        },
+        {
+          "durationSeconds": 0.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-526"
+        },
+        {
+          "durationSeconds": 0.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-526"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-526"
+    },
+    {
+      "noOp": {
+        "notPassing": 4,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-668"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 0.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-668"
+        },
+        {
+          "durationSeconds": 0.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-668"
+        },
+        {
+          "durationSeconds": 0.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-668"
+        }
+      ],
+      "partition": "holdout",
+      "status": "qa-incomplete",
+      "taskId": "pr-668"
+    },
+    {
+      "noOp": {
+        "notPassing": 2,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-782"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [
+        "test_harness_lab.ChildFailureTests.test_timeout_is_interrupted_and_group_is_settled"
+      ],
+      "oracleAllPassed": false,
+      "oracleRuns": [
+        {
+          "durationSeconds": 6.4,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-782"
+        },
+        {
+          "durationSeconds": 4.5,
+          "notPassing": 1,
+          "passed": false,
+          "reason": "required-tests-not-passing",
+          "runId": "oracle-2-pr-782"
+        },
+        {
+          "durationSeconds": 6.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-782"
+        }
+      ],
+      "partition": "discovery",
+      "status": "rejected",
+      "taskId": "pr-782"
+    },
+    {
+      "noOp": {
+        "notPassing": 14,
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "runId": "noop-pr-959"
+      },
+      "noOpFailed": true,
+      "notPassingSample": [],
+      "oracleAllPassed": true,
+      "oracleRuns": [
+        {
+          "durationSeconds": 7.2,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-1-pr-959"
+        },
+        {
+          "durationSeconds": 7.5,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-2-pr-959"
+        },
+        {
+          "durationSeconds": 7.0,
+          "notPassing": 0,
+          "passed": true,
+          "reason": "required-tests-passed",
+          "runId": "oracle-3-pr-959"
+        }
+      ],
+      "partition": "discovery",
+      "status": "qa-incomplete",
+      "taskId": "pr-959"
+    }
+  ],
+  "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+}

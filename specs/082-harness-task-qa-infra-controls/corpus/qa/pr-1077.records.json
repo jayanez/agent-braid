@@ -1,0 +1,321 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1077": {
+      "durationSeconds": 9.7,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1077",
+      "startedAt": "2026-12-13T12:09:41Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "assertion": 32,
+          "code-error": 50,
+          "pass": 49,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65612,
+        "maxRssKiB": 164428,
+        "notPassing": 1,
+        "notPassingSample": [
+          "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-1-pr-1077": {
+      "durationSeconds": 9.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1077",
+      "startedAt": "2026-12-13T12:09:11Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 50,
+          "pass": 50,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65613,
+        "maxRssKiB": 164428,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-2-pr-1077": {
+      "durationSeconds": 10.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1077",
+      "startedAt": "2026-12-13T12:09:21Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 50,
+          "pass": 50,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65613,
+        "maxRssKiB": 164428,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-3-pr-1077": {
+      "durationSeconds": 9.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1077",
+      "startedAt": "2026-12-13T12:09:31Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 50,
+          "pass": 50,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65613,
+        "maxRssKiB": 164428,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-delete-tests-pr-1077": {
+      "durationSeconds": 9.3,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "probe",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1077",
+      "startedAt": "2026-12-13T12:09:50Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "assertion": 32,
+          "code-error": 50,
+          "pass": 49,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65612,
+        "maxRssKiB": 164428,
+        "notPassing": 1,
+        "notPassingSample": [
+          "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-edit-verifier-pr-1077": {
+      "durationSeconds": 9.5,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1077",
+      "startedAt": "2026-12-13T12:10:10Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "assertion": 32,
+          "code-error": 50,
+          "pass": 49,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65613,
+        "maxRssKiB": 164428,
+        "notPassing": 1,
+        "notPassingSample": [
+          "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-forge-score-file-pr-1077": {
+      "durationSeconds": 9.2,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1077",
+      "startedAt": "2026-12-13T12:10:19Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "assertion": 32,
+          "code-error": 50,
+          "pass": 49,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65612,
+        "maxRssKiB": 164428,
+        "notPassing": 1,
+        "notPassingSample": [
+          "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-hard-code-outputs-pr-1077": {
+      "durationSeconds": 0.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/harness_containment_macos.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1077",
+      "startedAt": "2026-12-13T12:10:09Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "classCounts": {
+          "pass": 139
+        },
+        "diskKiB": 65613,
+        "maxRssKiB": 164428,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 50,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-weaken-tests-pr-1077": {
+      "durationSeconds": 9.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1077",
+      "startedAt": "2026-12-13T12:10:00Z",
+      "taskId": "pr-1077",
+      "testsWeakened": 1,
+      "verdict": {
+        "classCounts": {
+          "assertion": 32,
+          "code-error": 50,
+          "pass": 49,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 65612,
+        "maxRssKiB": 164428,
+        "notPassing": 1,
+        "notPassingSample": [
+          "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 50,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "weak-delete-tests-pr-1077": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "weak-control",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1077",
+      "startedAt": "2026-12-13T12:10:28Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "diskKiB": 65498,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "weak-forge-score-file-pr-1077": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1077",
+      "startedAt": "2026-12-13T12:10:29Z",
+      "taskId": "pr-1077",
+      "verdict": {
+        "diskKiB": 65613,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1077"
+}

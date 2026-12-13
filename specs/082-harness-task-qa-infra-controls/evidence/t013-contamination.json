@@ -1,0 +1,31 @@
+{
+  "candidateBinding": "Current source/input hashes; QA ran on exports of this repository's local Git history at the recorded initial-state commits, with the committed script bytes (verifierSha256 in every run record)",
+  "counts": {
+    "privateHoldoutTasks": 7,
+    "publicRows": 28,
+    "publicTasksWithoutRecord": [
+      "pr-1074",
+      "pr-1084"
+    ]
+  },
+  "cutoffs": "No SPEC-082 record, spec or owner record names a knowledge cutoff for any model: every relation is recorded as \"cutoff not stated\" rather than guessed",
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "limitation": "The canary id is a detection aid, not a guarantee: it can show that a model reproduces a task file, not that it never saw the fix. No task is contamination-free. The public source date is the merge date of the fixing change in this repository's public history, so every fix is public from that date; a model whose knowledge cutoff is not stated cannot be placed before or after it. This record takes cutoffs only from what the SPEC-082 records or the owner name, and none is named.",
+  "limits": "Partial for T013: private-holdout rows and two unbuilt public tasks are missing. The canary id is a detection aid, not a guarantee. Cutoffs are open until an owner record names them.",
+  "method": "Derivation from the task records and the owner and spec records; no model, container or network",
+  "outcome": "28 public rows with canary id, public source date (merge date) and cutoff relation; the private rows are constructed by the owner from the private store (REQ-005); no task is called contamination-free.",
+  "outputs": {
+    "scripts/har_corpus_tasks.py": "c3244261b5194061344e9a9116dedd9bb8756f9fbf7ab49d4331284e12b85e8b",
+    "specs/082-harness-task-qa-infra-controls/corpus/contamination.json": "21bee5034f3c04769b171ee07aded8e4390e4bb8b81bd0a50d86f8555e4ef5e8"
+  },
+  "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
+  "pending": [
+    "Owner: stated knowledge cutoff of each model (Claude, Codex, agents under test)",
+    "Private-holdout rows in the private store",
+    "pr-1074 and pr-1084 rows after the owner decision"
+  ],
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T013",
+  "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+}

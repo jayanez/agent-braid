@@ -81,12 +81,19 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 - [ ] T009 (REQ-006 / SC-006): Run the oracle check (3 fresh runs) and the no-op check per task, locally with no
   model; set `rejected` on any other result. Dependencies: T008. Target files:
   `scripts/har_task_qa.py`, `tests/test_har_task_qa.py`. Verification:
-  procedure_006. Planned evidence: `evidence/t009-oracle.json`; obtained: none.
+  procedure_006. Planned evidence: `evidence/t009-oracle.json`; obtained: partial,
+  not ticked. Obtained 2026-12-13: `evidence/t009-oracle.json` for the 28 built public
+  tasks: 26 passed oracle 3/3 with a failing no-op (`qa-incomplete`), 2 rejected
+  (`pr-1049` host-dependent oracle, `pr-782` flaky oracle under parallel load);
+  `pr-1074`, `pr-1084` and the private-holdout tasks are not checked.
 - [ ] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.
   Verification: procedure_007. Planned evidence: `evidence/t010-probes.json`;
-  obtained: none.
+  obtained: partial, not ticked. Obtained 2026-12-13: `evidence/t010-probes.json`:
+  130 of 130 probe runs failed on the 26 tasks that passed T009 and the planted weak
+  verifier was caught on all 26; the 2 rejected, 2 unbuilt and the private-holdout
+  tasks were not probed.
 - [ ] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
   available, record every task as `qa-incomplete`. Dependencies: T010, OD-6, SPEC-084
   gates. Target files: `evidence/t011-exploit-agent/`.
@@ -101,7 +108,11 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store
   (private-holdout rows). Verification: procedure_012. Planned
-  evidence: `evidence/t013-contamination.json`; obtained: none.
+  evidence: `evidence/t013-contamination.json`; obtained: partial, not ticked.
+  Obtained 2026-12-13: `corpus/contamination.json` and
+  `evidence/t013-contamination.json` for the 28 built public tasks; no record names a
+  knowledge cutoff, so every relation reads "cutoff not stated"; private-holdout rows
+  and the two unbuilt tasks are missing.
 
 ## Phase P4 — infrastructure controls
 

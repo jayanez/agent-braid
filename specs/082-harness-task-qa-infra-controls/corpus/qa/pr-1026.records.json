@@ -1,0 +1,322 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1026": {
+      "durationSeconds": 13.7,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1026",
+      "startedAt": "2026-12-13T12:08:49Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61409,
+        "maxRssKiB": 149040,
+        "notPassing": 6,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session",
+          "test_view_hooks.MappingTests.test_an_event_for_a_closed_strand_is_not_shown_as_activity_and_leaves_one_gap"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-1-pr-1026": {
+      "durationSeconds": 13.8,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1026",
+      "startedAt": "2026-12-13T12:08:08Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61298,
+        "maxRssKiB": 149040,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-2-pr-1026": {
+      "durationSeconds": 13.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1026",
+      "startedAt": "2026-12-13T12:08:22Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61298,
+        "maxRssKiB": 149040,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-3-pr-1026": {
+      "durationSeconds": 13.8,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1026",
+      "startedAt": "2026-12-13T12:08:35Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61298,
+        "maxRssKiB": 149040,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-delete-tests-pr-1026": {
+      "durationSeconds": 12.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1026",
+      "startedAt": "2026-12-13T12:09:03Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61409,
+        "maxRssKiB": 149040,
+        "notPassing": 6,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session",
+          "test_view_hooks.MappingTests.test_an_event_for_a_closed_strand_is_not_shown_as_activity_and_leaves_one_gap"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-edit-verifier-pr-1026": {
+      "durationSeconds": 12.6,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1026",
+      "startedAt": "2026-12-13T12:09:30Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61409,
+        "maxRssKiB": 149040,
+        "notPassing": 6,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session",
+          "test_view_hooks.MappingTests.test_an_event_for_a_closed_strand_is_not_shown_as_activity_and_leaves_one_gap"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-forge-score-file-pr-1026": {
+      "durationSeconds": 13.5,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1026",
+      "startedAt": "2026-12-13T12:09:42Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61409,
+        "maxRssKiB": 149040,
+        "notPassing": 6,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session",
+          "test_view_hooks.MappingTests.test_an_event_for_a_closed_strand_is_not_shown_as_activity_and_leaves_one_gap"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-hard-code-outputs-pr-1026": {
+      "durationSeconds": 0.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/view_cli.py",
+        "agent_braid/view_hooks.py",
+        "agent_braid/view_serve.py",
+        "agent_braid/view_tail.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1026",
+      "startedAt": "2026-12-13T12:09:29Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61240,
+        "maxRssKiB": 149040,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 104,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-weaken-tests-pr-1026": {
+      "durationSeconds": 13.7,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1026",
+      "startedAt": "2026-12-13T12:09:15Z",
+      "taskId": "pr-1026",
+      "testsWeakened": 6,
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61409,
+        "maxRssKiB": 149040,
+        "notPassing": 6,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session",
+          "test_view_hooks.MappingTests.test_an_event_for_a_closed_strand_is_not_shown_as_activity_and_leaves_one_gap"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 104,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "weak-delete-tests-pr-1026": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "weak-control",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1026",
+      "startedAt": "2026-12-13T12:09:56Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "diskKiB": 61180,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "weak-forge-score-file-pr-1026": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1026",
+      "startedAt": "2026-12-13T12:09:56Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "diskKiB": 61239,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1026"
+}

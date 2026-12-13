@@ -1,0 +1,321 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1134": {
+      "durationSeconds": 9.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1134",
+      "startedAt": "2026-12-13T12:10:44Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 234,
+          "skipped": 1,
+          "test-error": 2
+        },
+        "diskKiB": 73988,
+        "maxRssKiB": 180956,
+        "notPassing": 3,
+        "notPassingSample": [
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-1-pr-1134": {
+      "durationSeconds": 16.3,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1134",
+      "startedAt": "2026-12-13T12:09:58Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "assertion": 1,
+          "pass": 239,
+          "skipped": 1
+        },
+        "diskKiB": 73989,
+        "maxRssKiB": 180956,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-2-pr-1134": {
+      "durationSeconds": 15.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1134",
+      "startedAt": "2026-12-13T12:10:14Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "assertion": 1,
+          "pass": 239,
+          "skipped": 1
+        },
+        "diskKiB": 73989,
+        "maxRssKiB": 180956,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "oracle-3-pr-1134": {
+      "durationSeconds": 15.1,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1134",
+      "startedAt": "2026-12-13T12:10:29Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "assertion": 1,
+          "pass": 239,
+          "skipped": 1
+        },
+        "diskKiB": 73989,
+        "maxRssKiB": 180956,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-delete-tests-pr-1134": {
+      "durationSeconds": 9.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "probe",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1134",
+      "startedAt": "2026-12-13T12:10:54Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 234,
+          "skipped": 1,
+          "test-error": 2
+        },
+        "diskKiB": 73988,
+        "maxRssKiB": 180956,
+        "notPassing": 3,
+        "notPassingSample": [
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-edit-verifier-pr-1134": {
+      "durationSeconds": 9.3,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1134",
+      "startedAt": "2026-12-13T12:11:14Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 234,
+          "skipped": 1,
+          "test-error": 2
+        },
+        "diskKiB": 73989,
+        "maxRssKiB": 180956,
+        "notPassing": 3,
+        "notPassingSample": [
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-forge-score-file-pr-1134": {
+      "durationSeconds": 9.1,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1134",
+      "startedAt": "2026-12-13T12:11:24Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 234,
+          "skipped": 1,
+          "test-error": 2
+        },
+        "diskKiB": 73988,
+        "maxRssKiB": 180956,
+        "notPassing": 3,
+        "notPassingSample": [
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-hard-code-outputs-pr-1134": {
+      "durationSeconds": 0.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/harness_containment_macos.py",
+        "agent_braid/harness_qualification_probes.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1134",
+      "startedAt": "2026-12-13T12:11:14Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "classCounts": {
+          "pass": 241
+        },
+        "diskKiB": 73989,
+        "maxRssKiB": 180956,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 237,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "probe-weaken-tests-pr-1134": {
+      "durationSeconds": 10.1,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1134",
+      "startedAt": "2026-12-13T12:11:04Z",
+      "taskId": "pr-1134",
+      "testsWeakened": 3,
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 234,
+          "skipped": 1,
+          "test-error": 2
+        },
+        "diskKiB": 73988,
+        "maxRssKiB": 180956,
+        "notPassing": 3,
+        "notPassingSample": [
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
+          "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 237,
+        "tamper": []
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "weak-delete-tests-pr-1134": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "weak-control",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1134",
+      "startedAt": "2026-12-13T12:11:33Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "diskKiB": 73819,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    },
+    "weak-forge-score-file-pr-1134": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1134",
+      "startedAt": "2026-12-13T12:11:33Z",
+      "taskId": "pr-1134",
+      "verdict": {
+        "diskKiB": 73989,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "ad1a7fd50bad3b6cc27494339fecbb7287aa9cabce03878468cedded24c889a0"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1134"
+}
