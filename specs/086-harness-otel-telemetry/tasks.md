@@ -186,3 +186,28 @@ Every result keeps `executionAuthorization: false`.
   Synthetic only; real measurement pending owner runs: the synthetic end-to-end H1 evaluation
   (21 bound, 100 % retention, 0 of 8 seeded canaries in the output) is not the real-record
   result, and T015 stays "not adopted yet".
+- [x] T017 (REQ-011 / SC-012): Add the owner-run, bounded driver of native laboratory attempts that writes the converter inputs for the registered real-record H1 measurement. Implemented, not run.
+  Added 2026-12-13 by owner decision "Un driver nuevo, acotado y propio de SPEC-086 (Recomendado)"
+  ([owner record](evidence/owner-decisions-20261213.md), item 6, follow-up). The owner gives the go and
+  runs it on the macOS machine after the SPEC-065 re-qualification; nothing was run here but tests with
+  fakes. Dependencies: T016. Target files: `scripts/har_otel_h1_run.py`, `scripts/har_otel_h1_run.sh`,
+  `tests/test_har_otel_h1_run.py`. No SPEC-065 component-hash file and no MDRV-04 pinned file is changed.
+  Verification: procedure_004, procedure_005, procedure_012 on synthetic records only. Planned evidence:
+  `evidence/t017-driver.json`; obtained: that record (2026-12-13, synthetic only; real run pending owner go).
+  The driver refuses without a terminal yes-line `yes har-otel-h1 run <attempts> <commit-12> <issuance-12>`
+  (read from `/dev/tty`; the issuance id is the first 12 hex digits of the SHA-256 of the SPEC-065 issuance
+  record the owner binds by hash), on a dirty checkout, on a missing, drifted or expiring issuance, and above
+  25 attempts (default 20, the registered minimum). It reaches SPEC-065 only through `issued_records`,
+  `qualified_policy`, `guard_unhashed`, `unit_inputs`, `run_native_unit` and the `MacOSContainment` factory;
+  quota stops and additional cash of EUR 0 come from `harness_quota` and the D2 caps through
+  `run_native_unit` (read only). It writes SPEC-048 journals, observations and a SPEC-049-format registration
+  and report with per-attempt ids, then prints the `har_otel_capture.py` and `har_otel_h1.py --records`
+  commands and runs neither. Stated limits: attempts run in segments of at most 10 (D2 allows 16 units and 15 %
+  of the weekly window per cohort, a journal holds 16 attempts), each segment with its own baseline reading, and
+  the run stops when the weekly window rose 15 points after its first baseline; journal reservations are
+  driver-local accounting bound to the yes-line, not SPEC-048 operator admissions; the report is not produced by
+  `harness_evaluation.evaluate` (nothing grades the unit): a completed attempt is `ungraded`, any other
+  terminal is `not-completed`, unstarted attempts are `not-attempted`, and all rows are arm C of a registration
+  declaring arms A and C. Fewer than 20 bound attempts stays inconclusive. The synthetic run (fake backend, 20
+  attempts) yields 20 bound attempts accepted by the capture; it is not a real-record result and T015 stays
+  "not adopted yet". Status: implemented, not run.
