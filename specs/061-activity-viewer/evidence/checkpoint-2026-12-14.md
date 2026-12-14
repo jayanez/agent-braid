@@ -12,7 +12,7 @@ VIS.2 y VIS.3 y limita VIS.4 a comprobar ThinkRail/Pi.”
 
 ## Census and owner observations
 
-The historical T038 census exceeded OD-8 with 11 non-synthetic units and five
+The historical T038 census exceeded the owner threshold in the implementation plan with 11 non-synthetic units and five
 artifact kinds. Three existing real-work analysis receipts were used on Dec 14;
 their Loom replays reconstruct the reports and contain no measured agent
 execution durations. The owner confirmed the same pair and reason in each view.

@@ -31,7 +31,8 @@ integrity on develop.
   original revision.
 - The native OpenCode terminal comparison with a deterministic loopback provider
   passed on 2.1.4 and on the 2.5.1 binary included with Desktop. The 2.1.4
-  comparison reran successfully on `3eeae158` on Dec 14. Switchboard answered A;
+  comparison reran successfully on `3eeae158` and the integrated code candidate
+  `425a359a` on Dec 14. Switchboard answered A;
   A continued and B remained pending. The native terminal answered B and it
   continued. This was scripted through the real terminal interfaces.
 - Claude Desktop 19.9903.1 passed the Loom browser-panel synthetic event/reference
