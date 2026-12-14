@@ -51,19 +51,26 @@ export function layoutPlan(plan, availableWidth = 0) {
   const lastColumn = columns.size ? Math.max(...columns.keys()) : 0;
   const hasOuterCurves = plan.pairs.some(({ lanes }) =>
     lanes.length === 2 && lanes.every((index) => (plan.columns.get(index) || 0) === lastColumn));
-  const spaces = lastColumn + Number(hasOuterCurves);
   const fixedWidth = PAD * 2 + (lastColumn + 1) * NODE_W;
-  const gap = spaces ? Math.max(COL_GAP, Math.floor((availableWidth - fixedWidth) / spaces)) : 0;
+  const outerRows = columns.get(lastColumn)?.length || 0;
+  // Give the outer curves their own compact gutter. A dense single-column graph can still use
+  // the canvas to fan out its curves, since there are no connectors between columns to make room for.
+  const outerLimit = lastColumn === 0 && outerRows > 2 ? availableWidth :
+    Math.min(144, COL_GAP + Math.max(0, outerRows - 2) * 12);
+  const outerGap = hasOuterCurves ?
+    Math.max(COL_GAP, Math.min(outerLimit, Math.floor(availableWidth - fixedWidth - lastColumn * COL_GAP))) : 0;
+  const gap = lastColumn ? Math.max(COL_GAP, Math.floor((availableWidth - fixedWidth - outerGap) / lastColumn)) : 0;
   const at = new Map();
   let rows = 1;
   for (const [column, lanes] of columns) {
     lanes.forEach((lane, row) => at.set(lane.laneIndex, {
       x: PAD + column * (NODE_W + gap), y: PAD + row * (NODE_H + ROW_GAP), column,
       columnSpan: Math.max(1, lanes.length - 1) * (NODE_H + ROW_GAP),
+      curveSpace: column === lastColumn ? outerGap : gap,
     }));
     rows = Math.max(rows, lanes.length);
   }
-  return { at, gap, width: fixedWidth + spaces * gap, height: PAD * 2 + rows * (NODE_H + ROW_GAP) - ROW_GAP };
+  return { at, width: fixedWidth + lastColumn * gap + outerGap, height: PAD * 2 + rows * (NODE_H + ROW_GAP) - ROW_GAP };
 }
 
 export function createPlanMap(container, hooks) {
@@ -80,7 +87,7 @@ export function createPlanMap(container, hooks) {
     current = plan ? { plan, selected } : null;
     drawnWidth = container.clientWidth || 0;
     if (!plan) { container.replaceChildren(); return; }
-    const { at, gap, width, height } = layoutPlan(plan, drawnWidth);
+    const { at, width, height } = layoutPlan(plan, drawnWidth);
     const focused = container.contains?.(document.activeElement) ? document.activeElement.getAttribute("data-seq") : null;
     const root = el("svg", { viewBox: "0 0 " + width + " " + height, width, height, role: "group", "aria-label": t("plan.aria"), focusable: "false" });
     const edges = el("g", { "aria-hidden": "true" });
@@ -102,7 +109,7 @@ export function createPlanMap(container, hooks) {
         // same column: a loop on the right side of the nodes
         const x = left.x + NODE_W;
         const span = Math.abs(right.y - left.y) / left.columnSpan;
-        const bulge = 28 + (gap - 28) * span;
+        const bulge = 28 + (left.curveSpace - 28) * span;
         d = "M" + x + " " + (left.y + NODE_H / 2) + " C" + (x + bulge) + " " + (left.y + NODE_H / 2) + " " + (x + bulge) + " " + (right.y + NODE_H / 2) + " " + x + " " + (right.y + NODE_H / 2);
         mid = { x: x + bulge * 0.75, y: (left.y + right.y) / 2 + NODE_H / 2 };
       } else {
