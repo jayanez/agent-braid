@@ -15,14 +15,19 @@ from unittest.mock import patch
 from agent_braid import harness_cli as cli
 from agent_braid import harness_journal as journal
 from agent_braid import harness_promotion as promotion
+from agent_braid import harness_pointers as pointers
 from agent_braid import harness_records as records
+from agent_braid import harness_regression
+from agent_braid import tooling_telemetry as telemetry
 from agent_braid.cli import main
-from agent_braid.system_one import canonical
+from agent_braid.system_one import canonical, digest
 from tests.test_harness_journal import NOW, reservation_for
 from tests.test_harness_lab import manifest_for
 from tests.test_harness_manifest import make_manifest
 from tests.test_harness_promotion import IDENTITY, SCOPE, decide, evaluated
 from tests.test_harness_records import decision_wire
+from tests import test_harness_regression as regression
+from tests import test_harness_pointers as tp
 from tests import test_harness_surface
 
 REFUSAL_KEYS = {"status", "reason", "executionAuthorization"}
@@ -393,6 +398,195 @@ class RegistryStatusTests(Workspace):
         self.refused("registry-status", self.root, reason="input-unreadable")
 
 
+def shaped(records_spec, scope=SCOPE) -> pointers.PointerJournal:
+    """A journal replayed from hand-built records (replay checks shape and chain only), so a
+    view case needs no SPEC-083 verdict; ``(label, to, gate)`` per record, ticks ascending."""
+    built, held, previous = [], {}, None
+    for seq, (label, to, gate) in enumerate(records_spec):
+        record = {"seq": seq, "previousSha256": previous, "kind": "move", "label": label,
+                  "fromSha256": held.get(label), "toSha256": to, "registrationSha256": tp.h("reg"),
+                  "actor": tp.OWNER, "reason": f"move {seq}", "evidence": [], "gate": gate,
+                  "at": 10 + seq, "executionAuthorization": False}
+        built.append(record)
+        held[label], previous = to, digest(record)
+    return pointers.PointerJournal(scope, built)
+
+
+def gate_for(*, baseline, corpus, adopted=False, hard=0) -> dict:
+    gate = {"verdictSha256": tp.h("verdict"), "summarySha256": tp.h("summary"),
+            "baselineSha256": baseline, "corpusSha256": corpus, "hardRegressions": hard}
+    return gate | ({"decisionSha256": tp.h("decision"), "requiredStrata": ["synthetic"]} if adopted else {})
+
+
+CORPUS = b"corpus-v1"
+CORPUS_SHA = sha256(CORPUS).hexdigest()
+
+
+class PointerViewTests(Workspace):
+    """SPEC-085 T008 (REQ-008 / SC-008): the read-only pointer view of ``registry-status``."""
+
+    def setUp(self):
+        super().setUp()
+        self.registry = active_registry()
+        self.target = self.registry.decisions[self.registry.active]["profile"]["candidateSha256"]
+        self.reg_path = self.put("registry.json", self.registry.to_bytes())
+        self.corpus = self.root / "manifest.json"
+        self.corpus.write_bytes(CORPUS)
+
+    def view(self, journal, *extra, registry=None):
+        path = self.put("pointers.json", journal.to_bytes())
+        code, out = run("registry-status", registry or self.reg_path, "--pointers", path, *extra)
+        self.assertEqual((code, out["status"]), (0, "ok"), out)
+        return out["pointers"]
+
+    def real_journal(self, *, adopt=True):
+        """A journal built through the real gates, as the owner script would."""
+        reg = tp.sealed(corpusManifestSha256=CORPUS_SHA, candidateSha256=self.target)
+        regn = tp.edited(tp.BASE, tp.Registration, arms={
+            **tp.BASE.to_dict()["arms"],
+            "C": {**tp.BASE.to_dict()["arms"]["C"], "candidateSha256": self.target}})
+        common = dict(registration=regn, actor=tp.OWNER, verdict=tp.verdict(reg), corpus_manifest=self.corpus)
+        j = pointers.PointerJournal.empty(SCOPE).move("candidate", self.target, reason="c", at=10, **common)
+        if adopt:
+            j = j.move("adopted", self.target, reason="a", at=11, registry=self.registry,
+                       decision_sha256=self.registry.active, required_strata=["synthetic"], **common)
+        return j
+
+    def test_fresh_pointers_aligned_and_nothing_written(self):
+        journal = self.real_journal()
+        path = self.put("pointers.json", journal.to_bytes())
+        before = self.tree()
+        code, out = run("registry-status", self.reg_path, "--pointers", path,
+                        "--corpus-manifest", self.corpus)
+        self.assertEqual((code, out["status"]), (0, "ok"), out)
+        self.assertIs(out["executionAuthorization"], False)
+        view = out["pointers"]
+        self.assertIs(view["executionAuthorization"], False)
+        self.assertEqual((view["scope"], view["history"], view["tip"], view["sha256"]),
+                         (SCOPE, 2, journal.tip, journal.sha256))
+        self.assertEqual(sorted(view["labels"]), ["adopted", "candidate", "experimental"])
+        self.assertEqual({k: v["sha256"] for k, v in view["labels"].items()},
+                         {"experimental": None, "candidate": self.target, "adopted": self.target})
+        adopted = view["labels"]["adopted"]
+        self.assertEqual((adopted["lastRecord"]["seq"], adopted["lastRecord"]["kind"]), (1, "move"))
+        self.assertEqual(adopted["lastRecord"]["recordSha256"], digest(journal.records[1]))
+        self.assertEqual({k: adopted["evidence"][k] for k in ("status", "baseline", "corpus")},
+                         {"status": "fresh", "baseline": "fresh", "corpus": "fresh"})
+        self.assertEqual(view["labels"]["experimental"]["evidence"], {"status": "none"})
+        # The candidate record's baseline was the empty adopted pointer: adopted moved since.
+        self.assertEqual(view["labels"]["candidate"]["evidence"]["baseline"], "stale")
+        self.assertEqual(view["divergence"], {"status": "aligned", "case": "equal", "adopted": self.target,
+                                              "activeProfileCandidateSha256": self.target})
+        self.assertIn("grants nothing", " ".join(view["limits"]))
+        self.assertEqual(self.tree(), before)
+
+    def test_candidate_before_adopt_is_fresh_and_corpus_staleness_is_reported(self):
+        journal = self.real_journal(adopt=False)
+        self.assertEqual(self.view(journal, "--corpus-manifest", self.corpus)["labels"]["candidate"]["evidence"]
+                         ["status"], "fresh")
+        self.corpus.write_bytes(b"corpus-v2")  # the corpus was refreshed after the verdict
+        evidence = self.view(journal, "--corpus-manifest", self.corpus)["labels"]["candidate"]["evidence"]
+        self.assertEqual((evidence["status"], evidence["baseline"], evidence["corpus"]),
+                         ("stale", "fresh", "stale"))
+        # Without a manifest the corpus is unknown, never fresh.
+        unread = self.view(journal)
+        self.assertEqual(unread["corpusManifest"], "unread")
+        self.assertEqual(unread["labels"]["candidate"]["evidence"]["status"], "unknown")
+        self.assertEqual(unread["labels"]["candidate"]["evidence"]["corpus"], "unknown")
+
+    def test_stale_baseline_and_inconsistent_gate(self):
+        old, new = tp.h("old-adopted"), tp.h("new-adopted")
+        corpus = CORPUS_SHA
+        stale = shaped([("adopted", old, gate_for(baseline=tp.h("arm-a"), corpus=corpus, adopted=True)),
+                        ("candidate", tp.h("c"), gate_for(baseline=old, corpus=corpus)),
+                        ("adopted", new, gate_for(baseline=old, corpus=corpus, adopted=True))])
+        labels = self.view(stale, "--corpus-manifest", self.corpus)["labels"]
+        self.assertEqual(labels["candidate"]["evidence"]["baseline"], "stale")  # adopted moved after it
+        self.assertEqual(labels["adopted"]["evidence"]["status"], "fresh")
+        wrong = shaped([("adopted", old, gate_for(baseline=tp.h("arm-a"), corpus=corpus, adopted=True)),
+                        ("adopted", new, gate_for(baseline=tp.h("not-old"), corpus=corpus, adopted=True))])
+        evidence = self.view(wrong, "--corpus-manifest", self.corpus)["labels"]["adopted"]["evidence"]
+        self.assertEqual((evidence["status"], evidence["baseline"]), ("stale", "stale"))
+
+    def test_rollback_and_experimental_need_no_fresh_evidence(self):
+        j = shaped([("experimental", tp.h("a"), None), ("experimental", tp.h("b"), None)])
+        view = self.view(j)
+        self.assertEqual(view["labels"]["experimental"]["evidence"], {"status": "not-required"})
+        self.assertEqual(view["labels"]["candidate"], {"sha256": None, "lastRecord": None,
+                                                       "evidence": {"status": "none"}})
+
+    def test_divergence_rule_every_case(self):  # OC-1: only equal values, both empty included, align
+        empty_registry = self.put("empty.json", promotion.ProfileRegistry.empty(SCOPE).to_bytes())
+        adopted = lambda h: shaped([("adopted", h, gate_for(baseline=tp.h("a"), corpus=CORPUS_SHA, adopted=True))])
+        cases = [
+            ("equal", adopted(self.target), self.reg_path, "aligned"),
+            ("both-empty", pointers.PointerJournal.empty(SCOPE), empty_registry, "aligned"),
+            ("different", adopted(tp.h("other")), self.reg_path, "divergent"),
+            ("adopted-only", adopted(self.target), empty_registry, "divergent"),
+            ("profile-only", pointers.PointerJournal.empty(SCOPE), self.reg_path, "divergent"),
+        ]
+        for case, journal, registry, status in cases:
+            with self.subTest(case=case):
+                divergence = self.view(journal, registry=registry)["divergence"]
+                self.assertEqual((divergence["case"], divergence["status"]), (case, status))
+        # A candidate or experimental pointer alone never counts as adopted.
+        candidate_only = shaped([("candidate", self.target, gate_for(baseline=tp.h("a"), corpus=CORPUS_SHA))])
+        self.assertEqual(self.view(candidate_only)["divergence"]["case"], "profile-only")
+
+    def test_telemetry_off_writes_nothing_and_local_writes_only_the_store(self):
+        journal = self.real_journal()
+        path = self.put("pointers.json", journal.to_bytes())
+        store = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve() / "metrics"
+        self.enterContext(patch.object(telemetry, "default_directory", return_value=store))
+        before = self.tree()
+        args = ("registry-status", self.reg_path, "--pointers", path, "--corpus-manifest", self.corpus)
+        self.assertEqual(run(*args)[0], 0)
+        self.assertEqual(self.tree(), before)
+        self.assertFalse(store.exists())
+        code, out = run("--telemetry", "local", *args)
+        self.assertEqual((code, out["status"]), (0, "ok"))
+        self.assertEqual(self.tree(), before)  # the view itself still writes nothing
+        self.assertTrue(store.is_dir())
+        stored = b"".join(p.read_bytes() for p in store.rglob("*") if p.is_file())
+        for secret in (str(self.root), self.target, journal.sha256):  # numeric telemetry only
+            self.assertNotIn(secret.encode(), stored)
+
+    def test_refusals_forged_foreign_and_oversized_journals(self):
+        good = self.real_journal().to_bytes()
+        pointer_args = lambda name: ("registry-status", self.reg_path, "--pointers", self.root / name)
+        self.put("edited.json", good.replace(b'"reason":"c"', b'"reason":"x"'))
+        self.refused(*pointer_args("edited.json"), reason="broken-chain")
+        self.put("authority.json", good.replace(b'"executionAuthorization":false',
+                                                b'"executionAuthorization":true'))
+        self.refused(*pointer_args("authority.json"), reason="invalid-record")
+        self.put("padded.json", good + b" ")
+        self.refused(*pointer_args("padded.json"), reason="non-canonical")
+        self.put("garbage.json", b"{")
+        self.refused(*pointer_args("garbage.json"), reason="invalid-json")
+        self.put("foreign.json", pointers.PointerJournal.empty("task-002").to_bytes())
+        self.refused(*pointer_args("foreign.json"), reason="scope-mismatch")
+        self.put("big.json", b" " * (records.MAX_RECORD_BYTES + 1))
+        self.refused(*pointer_args("big.json"), reason="input-too-large")
+        (self.root / "link.json").symlink_to(self.put("real.json", good))
+        self.refused(*pointer_args("link.json"), reason="input-unreadable")
+        self.refused(*pointer_args("absent.json"), reason="input-unreadable")
+        self.put("ok.json", good)
+        self.refused("registry-status", self.reg_path, "--pointers", self.root / "ok.json",
+                     "--corpus-manifest", self.root / "absent-manifest", reason="corpus-unavailable")
+        self.refused("registry-status", self.reg_path, "--corpus-manifest", self.corpus,
+                     reason="pointers-required")
+
+    def test_forged_tail_edit_is_not_served_after_a_dropped_record(self):
+        # A journal whose first record is edited keeps a valid shape per record but breaks the chain.
+        j = self.real_journal()
+        records_ = json.loads(j.to_bytes())["records"]
+        records_[0]["toSha256"] = tp.h("forged")
+        forged = canonical({"format": pointers.POINTER_FORMAT, "scope": SCOPE, "records": records_})
+        self.put("forged.json", forged)
+        self.refused("registry-status", self.reg_path, "--pointers", self.root / "forged.json",
+                     reason="broken-chain")
+
+
 class EvaluationSummaryTests(Workspace):
     def test_summary_reports_strata_and_bindings_without_effects(self):
         _, report = evaluated()
@@ -448,6 +642,119 @@ class EvaluationSummaryTests(Workspace):
         missing = {k: v for k, v in data.items() if k != "costReportSha256"}
         self.refused("evaluation-summary", self.put("missing.json", canonical(missing)),
                      reason="invalid-evaluation")
+
+
+def regression_report(name="f01-tie-floor") -> dict:
+    """A real report produced by the SPEC-083 module over one hand-computed fixture."""
+    return regression.run(harness_regression, name)[0]
+
+
+class RegressionReportSummaryTests(Workspace):
+    """SPEC-083 T007 (REQ-002 / SC-002, REQ-012 / SC-012): a read-only view of a regression report."""
+
+    def view(self, report, *extra):
+        return run("evaluation-summary", self.put("report.json", canonical(report)), *extra)
+
+    def test_noninferior_report_shows_class_verdict_and_bounded_claim(self):
+        report = regression_report()
+        path = self.put("report.json", canonical(report))
+        before = self.tree()
+        code, out = run("evaluation-summary", path)
+        self.assertEqual((code, out["status"]), (0, "ok"), out)
+        self.assertEqual((out["class"], out["verdict"], out["promotionEligible"]), ("regression", "noninferior", True))
+        self.assertEqual(out["claimText"], report["claimText"])
+        self.assertTrue(out["claimText"].startswith("No worse than the baseline by more than δ = 0.10 on corpus "))
+        self.assertEqual(out["summarySha256"], report["summarySha256"])
+        self.assertEqual(out["registrationSha256"], report["registrationSha256"])
+        self.assertEqual(out["authenticity"], "unverified")
+        self.assertIs(out["executionAuthorization"], False)
+        self.assertTrue(any("superiority" in limit for limit in out["limits"]))
+        self.assertEqual(self.tree(), before)
+
+    def test_other_verdicts_carry_no_claim_text_and_are_not_eligible(self):
+        for name, result in (("f03-inferior", "inferior"), ("f04-inconclusive", "inconclusive"),
+                             ("f05-invalid-one-arm-task", "invalid"), ("f06-blocked", "blocked"),
+                             ("f14-19-informative", "descriptive-only")):
+            with self.subTest(name):
+                code, out = self.view(regression_report(name))
+                self.assertEqual((code, out["verdict"], out["promotionEligible"], out["claimText"]),
+                                 (0, result, False, None), out)
+
+    def test_capability_report_has_no_verdict(self):
+        keys = ["task-1"]
+        builder = regression.Builder()
+        trials = builder.trials(keys[0], {"pass": 3, "fail": 2}, "job-c")
+        report = harness_regression.capability_report([{"taskRef": {"taskId": keys[0]}}], trials, [1, 2])
+        code, out = self.view(report)
+        self.assertEqual((code, out["class"], out["verdict"], out["promotionEligible"], out["claimText"]),
+                         (0, "capability", None, False, None), out)
+        self.assertEqual(out["tasks"], 1)
+        self.refused("evaluation-summary", self.put("cap.json", canonical({**report, "result": "noninferior"})),
+                     reason="invalid-evaluation")
+
+    def test_trusted_hash_is_compared(self):
+        raw = canonical(regression_report())
+        path = self.put("report.json", raw)
+        code, out = run("evaluation-summary", path, "--sha256", sha256(raw).hexdigest())
+        self.assertEqual((code, out["authenticity"]), (0, "hash-matched"))
+        self.refused("evaluation-summary", path, "--sha256", "0" * 64, reason="record-drift")
+        self.refused("evaluation-summary", path, "--sha256", "abc", reason="invalid-hash")
+
+    def test_tampered_report_after_hashing_refuses_as_drift(self):
+        raw = canonical(regression_report())
+        trusted = sha256(raw).hexdigest()
+        tampered = self.put("tampered.json", canonical({**regression_report(), "result": "inferior",
+                                                        "promotionEligible": False, "claimText": None}))
+        self.refused("evaluation-summary", tampered, "--sha256", trusted, reason="record-drift")
+
+    def test_non_canonical_and_invalid_json_refuse(self):
+        raw = canonical(regression_report())
+        self.refused("evaluation-summary", self.put("a.json", raw + b"\n"), reason="non-canonical")
+        self.refused("evaluation-summary", self.put("b.json", json.dumps(regression_report(), indent=1).encode()),
+                     reason="non-canonical")
+        self.refused("evaluation-summary", self.put("c.json", b"{"), reason="invalid-json")
+
+    def test_claim_text_is_bounded(self):
+        report = regression_report()
+        for name, change in (
+                ("superiority", {"claimText": "The candidate is better than the baseline."}),
+                ("appended", {"claimText": report["claimText"] + " It is also superior."}),
+                ("wrong-delta", {"claimText": report["claimText"].replace("0.10", "0.20")}),
+                ("short-hash", {"claimText": report["claimText"].replace(report["claimText"][-65:-1], "abc")}),
+                ("missing", {"claimText": None}),
+                ("not-text", {"claimText": ["x"]})):
+            with self.subTest(name):
+                self.refused("evaluation-summary", self.put(f"{name}.json", canonical({**report, **change})),
+                             reason="invalid-evaluation")
+        inferior = regression_report("f03-inferior")
+        self.refused("evaluation-summary",
+                     self.put("claim-on-inferior.json", canonical({**inferior, "claimText": report["claimText"]})),
+                     reason="invalid-evaluation")
+
+    def test_malformed_regression_reports_refuse(self):
+        report = regression_report()
+        for name, change in (("authority", {"executionAuthorization": True}),
+                             ("class", {"class": "utility"}),
+                             ("result", {"result": "superior"}),
+                             ("eligible", {"promotionEligible": False}),
+                             ("causes", {"causes": "none"}),
+                             ("registration", {"registrationSha256": "x"}),
+                             ("summary-hash", {"summarySha256": "0" * 64})):
+            with self.subTest(name):
+                self.refused("evaluation-summary", self.put(f"{name}.json", canonical({**report, **change})),
+                             reason="invalid-evaluation")
+
+    def test_unknown_format_still_refuses(self):
+        self.refused("evaluation-summary", self.put("u.json", canonical({**regression_report(), "format": "other/v0"})),
+                     reason="invalid-evaluation")
+
+    def test_mutation_control_claim_guard(self):
+        """With the claim-text bound removed the superiority text is accepted, so the bound is what refuses it."""
+        forged = self.put("forged.json", canonical({**regression_report(), "claimText": "The candidate is superior."}))
+        self.refused("evaluation-summary", forged, reason="invalid-evaluation")
+        with patch.object(cli, "_REGRESSION_CLAIM", re.compile(r"(?s).*")):
+            code, out = run("evaluation-summary", forged)
+        self.assertEqual((code, out["claimText"]), (0, "The candidate is superior."))
 
 
 class EvidenceInventoryTests(Workspace):

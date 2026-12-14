@@ -1,0 +1,432 @@
+{
+  "articles": [
+    0,
+    5,
+    13,
+    14,
+    15,
+    19,
+    20,
+    23,
+    24
+  ],
+  "assumptions": "Inputs of the guards are the shapes the contract defines; harness_hooks models event names and bounds payloads, not host event shapes, and host behaviour is not observed. harness_search, harness_host_codex, harness_experience and harness_promotion keep their public functions except the additions the contract names. Upstream sources stay readable at the recorded commits.",
+  "authority_snapshot": {
+    "commit": null,
+    "hashes": {
+      "ARCHITECTURE.md": "8ac3f6c55d13a7e384a55179e2ddb3970abf7b50b1acbf2ebd8ca78c05529402",
+      "CONSTITUTION.md": "ff7196976a1736a639947c2ab26e8da157fef23c89ba9881312f2a36459964eb",
+      "GOVERNANCE.md": "c8eda331d97c42e54be4730ef906dfaad9ae2814e36704302f97afceff037d82",
+      "LICENSE": "de98edde0132e64db2b0c9cfbf2be1e503437a57fc212936195be4c46c1817be",
+      "MATHEMATICAL_FOUNDATIONS.md": "8c56b59b20ca5f9bc7464b458f980e51e05c0820645cf86181cf08883acd5ca4",
+      "RESEARCH.md": "a3e9668e2c1b80024a6ce9024b7558d31f0d3d2d1e22fa89f460a70beefdd56d",
+      "TERMINOLOGY.md": "4b52b621900a413f58fa920254c2d36df849bda906e9989f0e49b0a43aaf503c",
+      "TRADEMARKS.md": "be084562378235f7c72b4a16e9d0f37b01e7e2b035291eceb4f6478048a517b8",
+      "docs/adr/0000-template.md": "c80de0ce5391e597f58c7be78ddc8bc460c32a6abdd29c0d647909fb534efc84",
+      "docs/adr/0001-formalization-before-implementation.md": "4277851acfb78c1c42fa89e69745c311d54f4c4253cb04a9b5af1d38c1425b6e",
+      "docs/adr/0002-yang-baxter-is-a-hypothesis.md": "cadbc7d514b43a58cdeaf5ef01ef4e8a8cb7ba10f02ffdddbbf1e20a90bbbcbb",
+      "docs/adr/0003-copyleft-and-trademark-protection.md": "a1dadefebeed2bbcf28f6cb268f79210515dd21040b54833c088e1dc03f69019",
+      "docs/adr/0004-scientific-constitutional-clarifications.md": "882478fd2966602af9f8cd646fd8d883a4a6cc5309ddb253e166a4426c94401f",
+      "docs/adr/0005-evidence-contracts-and-bounded-laboratory.md": "ca8ff188e3b8bbf149065efe2058f9ee859b83744f067072e9c2c1e0c1f6303a",
+      "docs/adr/0006-shared-spec-kit-guardrails.md": "e493af9dd31d1d6296211a795571279b4205543cf5bec8f8d7033178161b7573",
+      "docs/adr/0007-read-only-python-analyzer.md": "df9df5ec22135439dbbac63007db33762cd19dd3d4fef14ed18bb3d4ccbb2c4d",
+      "docs/adr/0008-read-only-git-worktree-adapter.md": "016e6f728b0e69fbd56d4f15f48817210bedf4574dc47efd87d33f72057f6665",
+      "docs/adr/0009-transparent-validation-status.md": "6d44bea11643f90c6312bc6895ef59ffb9d91b0476c52b72613b3fc638e41a6a",
+      "docs/adr/0010-clean-publication-provenance.md": "bc8fffe963c4a7b2a878efc907ced423cb6642ed51442d9abaab94a8e838d2c2",
+      "docs/adr/0011-risk-based-validation-gates.md": "44a3362d4b6f2ff329512654ed444cb6f2d093c5871a5912709d99ebd37cc2f4",
+      "docs/adr/0012-vendored-python-skills-license-boundary.md": "206057a2ebdab5e1b50d7ea5294aa260d4ddd4d99ce5d2a6029d8dafb74291fa",
+      "docs/adr/0013-isolated-git-replay-and-advisory-planning.md": "244f8c7e22f5c3ae5a473ab06de5e34ff52ac425e54956fb70d8d658624db543",
+      "docs/adr/0014-parallel-integration-contract.md": "627d34c516e48a4a761fc9d4bb230b8a2ec3e193e9248e06eecf13b6268ef254",
+      "docs/adr/0015-real-repository-validation-profile.md": "664a028024fdf2097c1cfcc8d60a99b8540b05e6593fe9cadac52507d588e58a",
+      "docs/adr/0016-post-root-public-provenance.md": "dab388d3e01bec24817f2d0907d077971125c1f3e26665c79e6bb4ce06b49518",
+      "docs/adr/0017-bounded-structured-exchange.md": "2c5bd456938837313fedfa0e7cc677d483b5835b5e0b4f5c71cf47b8a0b9465e",
+      "docs/adr/0018-private-source-sidecar-and-disposable-labs.md": "3a394e5aa5088575470cac17f2f359a3665d7767cc39ac1696ac1905c1d29c8a",
+      "docs/adr/0019-bounded-local-git-runtime.md": "64a253d60f0ee0ca962794562941ee0441e55af6f0c39f3b71e20c45acaf71d4",
+      "docs/adr/0020-bounded-m4-alpha-runtime.md": "9dcf0b3ed71b7eb68b7a32247ca7fb1fc7c8885d3125bc67de6ccf5c93531020",
+      "docs/adr/0021-codex-claude-tooling-integration.md": "010fc99e3d17533ccd2e7bb41b7fe21a4762889e8fd3ffd7d42e462953196ac4",
+      "docs/adr/0022-attribution-correction-history-equivalence.md": "13d35571a01897d9f3f8a05ed8cd6e7080bdfa2043b1fe789b3ca55ceb878bf3",
+      "docs/adr/0023-second-history-correction-equivalence.md": "b87be90cad0a96806144ae08611f5ef9c6c926b75dc0d34b0e8fa455f0eda380",
+      "docs/adr/0024-local-technical-telemetry.md": "e3c2d827bbd839179e56d3f81fe3ad1b7234b4a61ed24c98bb59a8aa2f23b508",
+      "docs/adr/0024-native-ai-plugins.md": "26ef7a9aa1d2a25a49737414ee8044b0e8dea21d3bb8fe7257a668fb60d56478",
+      "docs/adr/0025-local-technical-telemetry.md": "e49d05c57153344ee3366bdd96826a2dd3cd73a0111da97ef9ee985c34ec716d",
+      "docs/adr/0026-pure-owned-work-validation.md": "117eaf4c3cd2dd56999f3580747bc575deccc474285f0653914caad3b1dc6172",
+      "docs/adr/0027-braid-harness-offline-foundations.md": "90da1579982c6a86384c0de0ea125da6b13d4707a918134e039cece1509ab6b9",
+      "docs/adr/0028-closed-effectful-workload-simulation.md": "d3ab6b5c93c2c21311721659bfad5ee863bb260b2394a0a2176a2ec6ee18ced7",
+      "docs/adr/0029-claude-dynamic-workflows.md": "16b5fa3f4a4dd029f6041a3dc07ed5dcf16cc8e57d96577ba72dedec295801cd",
+      "docs/adr/0030-native-plugin-surface-naming.md": "9137ba4952ec46bfd2d123cec54346fabc2835f238737bc235601ffd4ffc0ffe",
+      "docs/adr/0031-portable-prompt-names.md": "00ab10fa03e4d0f6b5ddca15cbe08b189ff7a8b90bbbc423ec7b37a967973da3",
+      "docs/adr/0032-activity-viewer-companion.md": "bca08826416f4cbc06fa61ebcb5f5578a476326b6697077dc46e49bc0805d5cd",
+      "docs/adr/0033-vendored-threejs-mit-boundary.md": "fabde19d7cd5209eb1de4c892ec01d57341d7e3474f68f414fbc0ea486a7d9cd",
+      "docs/adr/0034-system-one-shadow-advisory-boundary.md": "2ef1124558ecd992f2a3bd740edf7452911121eb7b04d7bbceca65ce4485b012",
+      "docs/adr/0035-native-claude-laboratory-containment.md": "18acdade757d498756571bb0b10ec216e5461b8aa4f8259e6c8c134f425a113d",
+      "docs/adr/0036-assurance-profiles.md": "22e43a44bec9d95fcac2ecd7e203817e1d0a7d56e5ab791b57d2f7f8025df06c",
+      "docs/adr/0037-opencode-native-plugin.md": "0c12c3be4f988ce3ac2ab67582313cf1a7412d922a33b0c2b61ae9816bd035ca",
+      "docs/adr/0038-analyze-work-request-contract.md": "887cd3025a07eba3525abe33c41e98e27c300d87e09dc9a411374e4e3d98dc65",
+      "docs/adr/0039-braid-lightning-boundary.md": "56286e36d06a61a956db6f5400bc1045daa8a5d7abca65d3389d1c62842db098",
+      "docs/adr/0040-braid-lightning-mit-vendoring.md": "fdb5496011db77d0bcd17d49a7784daf317844b8a92efe4cb939fd52d6dcb96a",
+      "docs/adr/0041-braid-lightning-content-traces.md": "188cc3f85b6051f1af9d1a423acc78b75bab8b46cc8c0846eee060643be2166a",
+      "docs/adr/0042-braid-lightning-local-weight-training.md": "88bc2fb14a3f952e79eb59e23659ca0271b42c4bbbd43fc4130aafa5b9fa07a3",
+      "docs/adr/0043-harness-mcp-readonly-surface.md": "b2daa8a3d4e2c877bc55bc7deef63a6d0ce8456506231e29e8b617b71465b1a0",
+      "docs/adr/0044-harness-portability-tiers-skill-surface.md": "dedf0c753bfd1cc1f4ba33ec6833c3ffe77f3466e53085e96d44e03aa53adbcb",
+      "docs/adr/0045-hybrid-harness-evaluation-substrate.md": "d399cbfede60b8aada51ccd94d000aa80a439749a4f2bcff4b3d56b108bddf1c",
+      "docs/adr/0046-lightning-evaluation-design.md": "41b112ff949521b258869ec31b742e405619c97489649ab9f5eca29a205a4c03",
+      "docs/adr/0047-harness-otel-genai-output-and-export.md": "af77390b3c0034b31e8cf573a0e4c6f82109212c5997f71349e46841fcbac792",
+      "docs/adr/README.md": "af606781ac69036effcd8da679f106c782f31786fb05465f820c7f11376a9b65",
+      "docs/architecture/AGENT_INTERACTION_METADATA.md": "0118d7f16c390fc4c1ff027b503a4eaba8a747edf3f6d7b088559f8870e27780",
+      "docs/architecture/ASSURANCE_LEVELS.md": "3e86d0060ef566ba8d1e1690606fc06e8fee172f187a1b9779b13d27f0f915d9",
+      "docs/architecture/CONFLUENCE_CERTIFICATE.md": "fd12a8f1a1477835848581b0f4ccd52f76d3f22dd96a3abaccb9074733464a8e",
+      "docs/architecture/DRAFT_0_2.md": "ae2bc09d941537eec6ea05edb69e4402d5c17dae0585b4add0825d6a01fdc29f",
+      "docs/architecture/GIT_REPLAY.md": "991de0aba02d2f89cb5fd01af4d9842c0a15b1ee52fb692671e34a81a6b09ab2",
+      "docs/architecture/PARALLEL_INTEGRATION.md": "14a55efe552cb0b5a90e8112260af681b303b9ce2e0fd0b49c7024ab4b15843b",
+      "docs/theory/CLAIM_DISCIPLINE.md": "0fcd89ae045e017f62cbe0b7a83a9a9c107770856bba12a340e77f06576db053",
+      "docs/theory/OPERATIONAL_SEMANTICS.md": "7e83813d138dde064f85aafee1ba20302d55ede768d35d26340abd522ecce1f7",
+      "docs/theory/SCIENTIFIC_INTEGRATION.md": "3bdb0e13edf1e7666902c426df864cb51219d33e762f6bd87e8d2702bb1642eb",
+      "docs/theory/STRUCTURED_EXCHANGE.md": "522fa1e4f2be6a0873c00ba2f503f475fa04833292a6684620ec01ef725bb710",
+      "schemas/0.1.0-alpha/analysis-input.schema.json": "f5d291aa08fc5ad1cd31154da67cea3c6bfe7ef03a9fcf3c68abc4cb0a7ef3a5",
+      "schemas/0.1.0-alpha/analysis-report.schema.json": "dd02152d8ee1d006ce243e6f190dc6cf19d304c992e88fcc6969409854618db3",
+      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "403b2e61ff7a7700c0db05df4ac3b11504e2c69e2bab9161b4a9ceb156b1316c",
+      "schemas/0.1.0-alpha/git-analysis-request.schema.json": "9d371421c61d261739ebe99944ba2dd1a973bf2a35a592fdf4c4a77b0f57498b",
+      "schemas/0.1.0-alpha/git-integration-prototype-report.schema.json": "417e5ae3f27083dfa0592589bf229fa9db8bd66cd20a29d472d9c0a83509b22e",
+      "schemas/0.1.0-alpha/git-integration-prototype-request.schema.json": "3dcde3972f3ab99939bec923416e5be57f9a6c0a2fc73a281830a20f6998222b",
+      "schemas/0.1.0-alpha/git-plan.schema.json": "3519d38b395974c3261fbb9243dd2fcbf1d0f08086c2164d64d7ebfb9a726972",
+      "schemas/0.1.0-alpha/git-replay-evidence.schema.json": "46560e30af74daf22d816130590d7bc596a9ae4fe1060ff4709e76f19487d137",
+      "schemas/0.1.0-alpha/git-runtime-manifest.schema.json": "a302dec5d42d61d72128798a8e08f7a7ad5b1b6024d18f3e89e6ef6abe3f868c",
+      "schemas/0.1.0-alpha/git-runtime-report.schema.json": "b2b1833e43c3b8429f9cc20a2a632a27214f8d2acd59a3e9ce5f0243579af73b",
+      "schemas/0.1.0-alpha/git-runtime-request.schema.json": "a83873e072ea357b29331e74e42b5a075769d939bcfba69f458712876b187f5d",
+      "schemas/0.1.0-alpha/git-runtime-state.schema.json": "6ce9a56e6493e10938eaf60dfc6501d52cd59af240e9f0bb5a0a8c036677d75a",
+      "schemas/0.1.0-alpha/runtime-operator-grant.schema.json": "0a49f4800ed40873022eaa14d37e12eacb5790f71197ac1013766f4742162b8d",
+      "schemas/0.1.0-alpha/runtime-policy.schema.json": "dc88b1e7de631c797002ad29276a4eeccf8f2a1bbbb3a48c41dd4f82ea6f8c17",
+      "schemas/0.1.0-alpha/runtime-preparation-evidence.schema.json": "1989267da48fa7ad3432b67d0767e2f702381773edb02aff7bd8a9ad37a3229f",
+      "schemas/0.1.0-alpha/runtime-schedule.schema.json": "0bd21c877e5f594e7710085d4232b5b095683e1239277a7b322f0890d4b28f64",
+      "schemas/0.1.0-alpha/units-request.schema.json": "5bc0bb0b7d38defb66329f344a61adce55cb80e1201af528142605db5d5b19a0",
+      "schemas/0.2.0-draft/agent-interaction-metadata.schema.json": "3883e39d5a7cb4ddc91082176c9a9b144d9bc8d152d254e4e8314fd7468cf99a",
+      "schemas/0.2.0-draft/confluence-certificate.schema.json": "8e375fdc57fbd3b9f15544f2079c8f92633ec1def660f3eabed77feb784f34f0",
+      "schemas/0.3.0-experimental/harness-corpus-manifest.schema.json": "282629d33f792989e73f104e1099e9b139bc7a87e0cbefe529a333a3df967abc",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json": "70d1743730919d6e10b1c2d43b19b399071c8946b01602c7cbc6426f186b7b6c",
+      "schemas/0.3.0-experimental/harness-task.schema.json": "c9379598aa7444aa5c961197809796876e53f6001779448f4bd9dd0424b8e182",
+      "schemas/0.3.0-experimental/harness-trial-record.schema.json": "40378ddd677025931767b3041bf2563fc9221e8f55e241da4808cc07e8fc9e43",
+      "schemas/0.3.0-experimental/lightning-config.schema.json": "a16c4dd0848d2e829eac2af66cccddb61e395a728ab25afdc295efaf78569275",
+      "schemas/0.3.0-experimental/lightning-dataset-manifest.schema.json": "fdebd008af9b4f10828bfeaa8aea4dd23390db19234dc4152ea2d909b47a0b59",
+      "schemas/0.3.0-experimental/structured-exchange-evidence.schema.json": "1cb4e536d89b519b3a5ffc70421a6ec561b06e1826b22c69b9e9cc01cca4c767",
+      "schemas/0.3.0-experimental/structured-exchange-request.schema.json": "5b2065b94fa50570ecfe5392551d87f1f1fd31cff8dc4b840045e1c13e3aaabb",
+      "schemas/agent-interaction-metadata.schema.json": "44b60956817cbcd92e0802dfe99ca537b20768f53472f04afd1dcc502f53cd5c",
+      "schemas/confluence-certificate.schema.json": "ea68bf94f6767d615881167d8f7dd28359e6c399edd66935ba17b88b2b1cf785",
+      "schemas/governance/public-export-manifest.schema.json": "11eb7f2594939ae9fd0c9e6cfe4423a80aba686d6cdfdd8b73b0fb84b0840aa8",
+      "schemas/governance/release-validation-record.schema.json": "d9943f0c9f5520ea52e3b12bfba88240d03f8011b433fc5e35cb49549ab6e819"
+    },
+    "mode": "current"
+  },
+  "compatibility": "Additive modules (harness_integrity, harness_skill_admission, harness_config_lint) and fields. Behaviour changes: an all-failed harness_search search becomes inconclusive (no-scored-candidate) instead of keep-base, and SearchContext gains retry_feedback; the search result format moves to v0.2. ENV_ALLOWED of harness_host_codex admits NPM_CONFIG_PREFIX and PYTHONUSERBASE. Earlier records are not re-derived. Rollback removes the new modules and reverts the search and Codex changes.",
+  "domain": "Offline policy functions over modeled hook events and texts, lints over caller-given configuration files, and harness search and context logic, all on synthetic or committed inputs.",
+  "evidence_snapshot": {
+    "commit": null,
+    "mode": "current"
+  },
+  "execution_contract": "None. executionAuthorization is false on every result; guard components stay blocked for native use; no hook is wired, no host setting changes, no network.",
+  "human_review": "pending",
+  "hypotheses": "H1 (G3 only): on the labelled synthetic event corpus the fact-forcing gate denies every unsupported first mutation and allows every supported one. A negative result is valid. No hypothesis about agent outcome improvement is made.",
+  "observation_contract": "Decisions and findings are computed from the given event or text bytes only. Findings report rule id, location and a match hash, never the matched text. Lints are heuristic and advisory; absence of a finding is not absence of risk.",
+  "references": [
+    "CONSTITUTION.md",
+    "GOVERNANCE.md",
+    "research/harness2-source-audit.md",
+    "specs/048-harness-variant-laboratory/upstream-adaptation.md",
+    "specs/048-harness-variant-laboratory/capability-coverage.md",
+    "specs/050-braid-harness-adaptation/capability-report.md",
+    "specs/065-native-claude-containment/spec.md",
+    "specs/080-harness-skill-every-host/spec.md",
+    "specs/083-capability-regression-evals/spec.md",
+    "docs/adr/0027-braid-harness-offline-foundations.md",
+    "docs/adr/0035-native-claude-laboratory-containment.md",
+    "docs/adr/0036-assurance-profiles.md",
+    "docs/adr/0044-harness-portability-tiers-skill-surface.md",
+    "docs/adr/0045-hybrid-harness-evaluation-substrate.md",
+    "docs/tooling/HARNESSING.md",
+    "docs/development/THIRD_PARTY.md",
+    "agent_braid/harness_search.py",
+    "agent_braid/harness_host_codex.py",
+    "agent_braid/harness_hooks.py",
+    "agent_braid/harness_components.py",
+    "agent_braid/harness_context.py",
+    "agent_braid/harness_experience.py",
+    "agent_braid/harness_lifecycle.py",
+    "specs/092-harness-integrity-guards/research.md"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "scenarios": [
+        {
+          "given": "this spec, plan and tasks",
+          "id": "SC-001",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t001-owner-review.md",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_001",
+          "then": "the open decisions OD-1 to OD-5 are decided or deferred in a dated record and the spec is approved, amended or rejected.",
+          "when": "the owner reviews them"
+        }
+      ],
+      "text": "Owner review. The owner MUST review the spec, plan and tasks before any code is written for T002 to T012."
+    },
+    {
+      "id": "REQ-002",
+      "scenarios": [
+        {
+          "given": "three depth-1, width-3 searches whose proposers (a) raise in every slot, (b) raise in 1 slot and return in-surface proposals scored below the margin in 2 slots, and (c) return `{}` (rejected) in every slot",
+          "id": "SC-002",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t002.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_002",
+          "then": "(a) is `inconclusive` / `[\"no-scored-candidate\"]` with `proposerFailed` 3, (b) is `keep-base` / `[\"no-candidate-beats-base\"]` with `proposerFailed` 1, and (c) is `keep-base` / `[\"no-valid-candidate\"]` with `proposerFailed` 0.",
+          "when": "each search decides"
+        }
+      ],
+      "text": "Proposer failure is not keep-base (U1). When a `harness_search` search ends with 0 scored nodes in any round and at least 1 slot whose last `_obtain` outcome was `failed` (proposer exception at the transport limit), its decision MUST be `inconclusive` with reasons `[\"no-scored-candidate\"]`, the reason `harness_refinement.run_round` already gives for the same condition, and MUST NOT be `keep-base`. The result `counts` MUST carry `proposerFailed`, the number of slots whose last outcome was `failed`; those slots stay counted in `unfilled` too (`proposerFailed` ≤ `unfilled`). `harness_refinement.run_round` is unchanged."
+    },
+    {
+      "id": "REQ-003",
+      "scenarios": [
+        {
+          "given": "a rejected proposal with 1 in-surface path, 1 off-surface path and free text, and a proposer exception",
+          "id": "SC-003",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t002.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_003",
+          "then": "`retry_feedback` holds the reason code and exactly the in-surface path hash (or no hash after the exception), no off-surface path or text appears in the context, and results carry the v0.2 format.",
+          "when": "the next attempt's context is built"
+        }
+      ],
+      "text": "Bounded retry feedback (U2). On a retry after a rejected or failed attempt, `SearchContext.retry_feedback` MUST hold the previous attempt's reason code (the fixed code `_validate_proposal`, `_candidate_hash` or the duplicate check already records, or `proposer-failed`) and the per-path SHA-256 of the previous proposal's paths inside the slot's editable surface; it is `None` on a first attempt. Proposal text, off-surface paths and their hashes MUST NOT reach `SearchContext`. `RESULT_FORMAT` MUST move to `braid-harness-search-result/v0.2`."
+    },
+    {
+      "id": "REQ-004",
+      "scenarios": [
+        {
+          "given": "the refreshed provenance",
+          "id": "SC-004",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t003.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_004",
+          "then": "each of the 11 fixes in the research table has one disposition and the checks pass.",
+          "when": "the Spec Kit validator and the refinement tests (`UPSTREAM_REVISION` pin) run"
+        }
+      ],
+      "text": "Provenance refresh (U3). `source-identity.json` of SPEC-048 MUST gain a `reviewedThrough` record for `6868817` (the adapted-from commit `1cfe254` stays) with one disposition per upstream fix listed in research.md, from `adopted`, `already-covered`, `not-applicable` and `deferred`. The headers of `harness_search.py` and `harness_refinement.py` MUST cite the reviewed range; `harness_manifest.py` MUST NOT be edited (REQ-014)."
+    },
+    {
+      "id": "REQ-005",
+      "scenarios": [
+        {
+          "given": "two attempt directories, one nested in the other, one shared value and one symlinked directory",
+          "id": "SC-005",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t004.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_005",
+          "then": "the first two get distinct values inside their own directory, and the nested, shared and symlinked cases refuse with their codes.",
+          "when": "environments are built and registered"
+        }
+      ],
+      "text": "Per-attempt isolation environment (U4). A new function `harness_host_codex.attempt_env(attempt_dir, codex_home)` MUST return the 4 pairs `HOME`, `TMPDIR`, `NPM_CONFIG_PREFIX` and `PYTHONUSERBASE`, each a distinct lexical subpath of the absolute `attempt_dir`, plus `CODEX_HOME` set to the caller's `codex_home` so the existing login stays reachable; `ENV_ALLOWED` MUST admit the two new names. A caller-held `AttemptEnvRegistry` MUST refuse (`attempt-env-shared`) a second attempt whose four values equal or contain another registered attempt's. The check is lexical; the caller resolves `attempt_dir` and MUST refuse a symlink in it (`attempt-dir-symlink`)."
+    },
+    {
+      "id": "REQ-006",
+      "scenarios": [
+        {
+          "given": "a labelled synthetic event set covering every protected pattern, every deny-list form, a `..` escape and ordinary edits and commands",
+          "id": "SC-006",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t005.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_006",
+          "then": "each labelled event gets its expected decision and reason, and removing any one rule makes a test fail.",
+          "when": "the guard runs"
+        }
+      ],
+      "text": "Integrity guard policy (G1). `harness_integrity.integrity_guard(event)` MUST return `deny` for a modeled `PreToolUse` event that writes a protected path from the contract's list, by an edit tool or by a Bash write target the contract names (redirect, `tee`, `sed -i`), or that runs a command on the contract's deny list (including `--force-with-lease` and `+refspec` pushes), with 1 fixed reason code and 1 actionable alternative per denial; paths are normalized (separators, `.`, `..`) and a path escaping the workspace is denied as `path-escape`. Every other modeled event MUST get `allow`. Bash write targets not in the contract's forms are not detected (limit)."
+    },
+    {
+      "id": "REQ-007",
+      "scenarios": [
+        {
+          "given": "texts with each class, Hebrew and Persian text with marks and joiners, an emoji ZWJ sequence and an empty text",
+          "id": "SC-007",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t005.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_007",
+          "then": "each hidden code point is reported at its index, the RTL and emoji texts are clean with advisory findings only, and the scrubbed text equals the input minus the reported code points.",
+          "when": "checked"
+        }
+      ],
+      "text": "Hidden-Unicode detection (G2). `harness_integrity.hidden_unicode(text)` MUST report, for a text of at most 1 MiB in UTF-8, every code point of the contract's `zero-width`, `bidi-control` (U+202A–U+202E, U+2066–U+2069) and `tag` classes with its class and code-point index, and the contract's `advisory` code points (joiners and directional marks used by RTL scripts and emoji) as `advisory` findings that do not make the text unclean. With `return_text=True` it returns the scrubbed text: the input without the reported non-advisory code points. It MUST NOT write a file."
+    },
+    {
+      "id": "REQ-008",
+      "scenarios": [
+        {
+          "given": "a synthetic session with targets of each class, a repeated target and 4,097 targets",
+          "id": "SC-008",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t006.json; evidence/t007-registration.json; evidence/t007-trial.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_008",
+          "then": "the first unsupported mutation per target is denied, a supported one is allowed, the 4,097th target and later mutations are denied with `target-budget-exceeded`, and the trial record reports accuracy with counts and limits.",
+          "when": "the gate runs"
+        }
+      ],
+      "text": "Fact-forcing pre-mutation gate (G3). `harness_integrity.FactGate` MUST deny (`facts-required`) the first mutation of each normalized target in a session until the event carries the required facts of the target's class from the contract, and MUST allow it afterwards. After 4,096 distinct targets every later mutation MUST be denied with `target-budget-exceeded` until a new `FactGate` is created. A trial registered by hash before it runs MUST measure decision accuracy on a labelled synthetic event corpus."
+    },
+    {
+      "id": "REQ-009",
+      "scenarios": [
+        {
+          "given": "final turns with a trailing question outside code, a question inside a code fence, a missing required report, a missing required evidence reference, a complete turn, a second call for a denied `turn_id` and `stop_hook_active` true",
+          "id": "SC-009",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t008.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_009",
+          "then": "the first, third and fourth are denied with their reasons and the others are allowed.",
+          "when": "checked"
+        }
+      ],
+      "text": "Stop-turn output-form check (G4). `harness_integrity.stop_check(turn, state)` MUST return `deny` with `chat-question`, `missing-report` or `missing-evidence` for a final turn that ends on a question outside a code fence, or lacks a report or evidence reference the turn input requires; it MUST deny at most 1 time per `turn_id` (the caller-held `state` records it) and MUST return `allow` when `stop_hook_active` is true."
+    },
+    {
+      "id": "REQ-010",
+      "scenarios": [
+        {
+          "given": "the pinned corpus",
+          "id": "SC-010",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t009.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_010",
+          "then": "the recorded admitted and abstained counts are reproduced byte-identically, a near-tie abstains with `near-tie`, and a single matching skill is judged against a runner-up of 0.",
+          "when": "admission runs"
+        }
+      ],
+      "text": "Deterministic skill admission (G5). A new module `harness_skill_admission` MUST admit at most 1 skill per request, and only when its exact `fractions.Fraction` BM25 score clears the fixed floor, the minimum term match and the fixed margin over the runner-up (0 when there is one skill); otherwise it MUST abstain with a fixed reason. The constants are pinned with a synthetic corpus whose SHA-256 is recorded; SC-010 is a regression pin, not a validation of accuracy."
+    },
+    {
+      "id": "REQ-011",
+      "scenarios": [
+        {
+          "given": "usage sequences crossing, oscillating around and staying below the thresholds",
+          "id": "SC-011",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t009.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_011",
+          "then": "each threshold fires once, never below it, and the stored entry's state is `quarantined`.",
+          "when": "evaluated"
+        }
+      ],
+      "text": "Context-threshold checkpoints (G6). `harness_skill_admission` MUST also provide `context_checkpoint`, which emits at most 1 checkpoint record (`braid-harness-checkpoint/v0.1`) when observed context usage first reaches 90 % and at most 1 when it first reaches 96 % in a session, and converts a checkpoint into an `ExperienceStore` proposal of kind `inconclusive` that `ExperienceStore.add` stores as `quarantined`; it MUST NOT produce an active entry."
+    },
+    {
+      "id": "REQ-012",
+      "scenarios": [
+        {
+          "given": "synthetic trees with each finding class, a clean tree, a symlinked file, 257 files and a 1 MiB + 1 byte file",
+          "id": "SC-012",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t010.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_012",
+          "then": "each finding is reported by rule and line, the clean tree has none, the bound cases refuse, and a changed hook command changes the fingerprint and the folded `toolSetSha256`.",
+          "when": "linted"
+        }
+      ],
+      "text": "Agent-config security lint and hook drift (G7). A new module `harness_config_lint` MUST report broad permission allowlists, bypass-permission settings, injection phrases and secret-like tokens in at most 256 caller-given files of at most 1 MiB each (checked with `lstat` before reading at most 1 MiB + 1 bytes), MUST refuse a symlink in any component (`symlink`) and a call over 256 files (`too-many-files`), and MUST use only patterns without nested quantifiers. Its `hook_fingerprint` over sorted (event, matcher, SHA-256 of command) triples MUST be folded by the caller into the `toolSetSha256` identity, so that `harness_lifecycle.check_drift` reports a changed hook as `stale-tool` with no change to `harness_promotion.IDENTITY`."
+    },
+    {
+      "id": "REQ-013",
+      "scenarios": [
+        {
+          "given": "the shipped skills, a planted skill with an ungated publish line and a planted skill with \"never upload\"",
+          "id": "SC-013",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t011.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_013",
+          "then": "the shipped skills and the negated line pass and the ungated line fails.",
+          "when": "the lint runs"
+        }
+      ],
+      "text": "Skill gate lint (G8). A test MUST fail for any line of `integrations/agent-braid/plugin/**/SKILL.md` or `integrations/agent-braid/skills/*/SKILL.md` that instructs a write outside the machine (push, pull request, comment, issue, publish, upload) without naming a gate that asks the user first; a line that forbids or negates the action (never, do not, no, not) is not an instruction. The shipped skills MUST pass with no exception list."
+    },
+    {
+      "id": "REQ-014",
+      "scenarios": [
+        {
+          "given": "the full change",
+          "id": "SC-014",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t012.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_014",
+          "then": "the 9 file hashes equal their values at the base commit and in `UNHASHED`, the plugin hook files are unchanged, C6 admission is `blocked`, and no record claims authorization.",
+          "when": "the boundary test runs"
+        }
+      ],
+      "text": "No activation. Every record and result MUST carry `executionAuthorization: false`. Each guard registered as a C6 hook entry goes through the contract's adapter to the `{decision, note}` result `harness_hooks` accepts, and `derive_admission` MUST keep C6 `blocked`. The change MUST NOT modify a plugin hook, a host setting, the SPEC-065 component-hash inputs (`harness_containment_macos.py`, `harness_lab.py`, `harness_host_claude.py`, `harness_transport_claude.py`, `harness_quota.py`) or the MDRV-04 pinned files of `harness_hosts_native.UNHASHED` (`harness_manifest.py`, `harness_context.py`, `harness_observation.py`, `system_one.py`)."
+    },
+    {
+      "id": "REQ-015",
+      "scenarios": [
+        {
+          "given": "the change",
+          "id": "SC-015",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t012.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_015",
+          "then": "only the standard library is imported and THIRD_PARTY.md names each MIT source with its commit.",
+          "when": "the import and license checks run"
+        }
+      ],
+      "text": "Offline and licensed. The code MUST import only the Python standard library and MUST NOT open a network connection or call a model. Ported logic MUST keep its MIT notice, and a CC BY-SA source MUST NOT be used."
+    },
+    {
+      "id": "REQ-016",
+      "scenarios": [
+        {
+          "given": "inputs containing synthetic secret-like tokens",
+          "id": "SC-016",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t005.json; evidence/t010.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_016",
+          "then": "neither the token bytes nor their SHA-256 appear in any output.",
+          "when": "findings are serialized"
+        }
+      ],
+      "text": "No secret retention. Findings MUST record rule, path and line (G7) or class and index (G2); a `secret-like` finding MUST record only its length, and other findings MAY add a SHA-256 of the match. No finding MUST contain matched text. The G2 scrubbed text, returned only on request, is the caller's own input and is outside this rule."
+    },
+    {
+      "id": "REQ-017",
+      "scenarios": [
+        {
+          "given": "the merged candidate",
+          "id": "SC-017",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned: evidence/t012.json",
+          "test_file": "specs/092-harness-integrity-guards/validation-plan.md",
+          "test_name": "procedure_017",
+          "then": "each removed guard is detected and the report lists gaps explicitly.",
+          "when": "the integration test and mutation controls run"
+        }
+      ],
+      "text": "Portfolio validation. Each of the 8 guards and lints MUST have a mutation control, an integration test MUST run U1–G8 together offline, and a capability report MUST state what is implemented, what is not qualified or activated, and the remaining gaps."
+    }
+  ],
+  "scientific_limits": "Engineering, not a research protocol. Guards are checked against modeled events and synthetic corpora; no host was run and nothing shows that any guard improves agent outcomes or prevents a real attack. Upstream audits are design input from shallow clones, not reproductions.",
+  "scope": "Draft SPEC-092: four harness2 deltas (U1-U4) and eight guard, context and lint mechanisms adopted from ECC and the-forgerdr (G1-G8) as offline standard-library code; nothing activated, qualified or wired natively.",
+  "stage": "draft"
+}

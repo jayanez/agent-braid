@@ -1,0 +1,30 @@
+{
+  "authenticationAttempted": false,
+  "basis": "option (c) of evidence/owner-decisions-20261202c.md: OD-6 amended 2026-12-13 with the outcome blocked (owner, evidence/owner-decisions-20261213.md)",
+  "containerRun": false,
+  "credentialUsed": false,
+  "decidedOn": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-harbor-gate/v0.1",
+  "gates": {
+    "T003": "passed (evidence/t003-runtime-pinning.json)",
+    "T004": "not run: blocked by provider terms (evidence/t004-outcome.json, reason terms-blocked)",
+    "T005": "passed (evidence/t005-cost.json)",
+    "T006": "passed (evidence/t006-network.json)"
+  },
+  "isFailure": false,
+  "notRun": [
+    "P2",
+    "P3",
+    "P4",
+    "P5"
+  ],
+  "outcome": "blocked",
+  "procedure": "procedure_007",
+  "reopens": "when the provider terms or the credential route change, through a new terms check and a new owner decision; T004 stays unticked until then",
+  "requirement": "REQ-002 / SC-002 REQ-003 / SC-003 REQ-004 / SC-004 REQ-006 / SC-006",
+  "reversible": true,
+  "status": "blocked",
+  "substrateInfeasible": false,
+  "task": "T007"
+}

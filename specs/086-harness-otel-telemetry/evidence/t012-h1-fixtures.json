@@ -1,0 +1,192 @@
+{
+  "artifacts": [
+    {
+      "path": "scripts/har_otel_h1.py",
+      "sha256": "8877455db6fa84b17dbb7937340cf2fcd1a01be7c00e92b68ef08ebfd2d7bc5e"
+    },
+    {
+      "path": "tests/test_har_otel_h1.py",
+      "sha256": "91b169ec5d5c37067900ef8a434683ee64e65360dabe042253c7b58b3670f39d"
+    },
+    {
+      "path": "agent_braid/harness_otel.py",
+      "sha256": "ab48875a5939394e3f80412c2e859cde825b950db8e519482ba5c687ea87e9d9"
+    }
+  ],
+  "baseCommit": "5d20247d3c2800e91e5e7170949f1f28d59ecb2b",
+  "command": "python3 scripts/har_otel_h1.py",
+  "committedSpec048And049": {
+    "boundAttempts": 0,
+    "cohortReport": {
+      "attemptIdOnRows": false,
+      "basis": "table lookup of each row outcome against the closed class list of the mapping contract (section 5); no span is produced because rows carry no attemptId, no journal record exists to bind and the registration with candidate hashes is not committed",
+      "outcomeCounts": {
+        "correct": 10,
+        "incorrect": 4,
+        "not-completed": 1
+      },
+      "path": "specs/049-harness-evaluation-learning/evidence/evaluation/deterministic-cohort-20261112.json",
+      "present": true,
+      "rowKeys": [
+        "arm",
+        "outcome",
+        "terminal",
+        "unitId"
+      ],
+      "rowOutcomeClassRetention": {
+        "denominator": 15,
+        "numerator": 15,
+        "rate": 1.0
+      },
+      "rows": 15,
+      "sha256": "2e1ad97b36d8bd397edb4d09d5dafd7156aef431b9ea310bd4567f0c418ce7cc"
+    },
+    "conformanceGapRate": {
+      "spansWithGap": {
+        "denominator": 0,
+        "numerator": 0,
+        "rate": null
+      },
+      "status": "not measurable: no spans"
+    },
+    "identityRetention": {
+      "overBoundRecords": {
+        "denominator": 0,
+        "numerator": 0,
+        "rate": null
+      },
+      "status": "not measurable on committed records",
+      "unboundCount": 0
+    },
+    "outcomeClassRetention": {
+      "reportRowLevel": {
+        "denominator": 15,
+        "numerator": 15,
+        "rate": 1.0
+      },
+      "spanLevel": {
+        "denominator": 0,
+        "numerator": 0,
+        "rate": null
+      }
+    },
+    "procedure004Precondition": {
+      "atLeastOneBoundAttempt": false,
+      "result": "fails on the committed SPEC-048/049 set (no journal, observation, registration or per-attempt report record is committed under the scope)"
+    },
+    "redaction": {
+      "contentFieldsInSpans": null,
+      "status": "not measurable: no span output bytes"
+    },
+    "scope": [
+      "specs/048-harness-variant-laboratory",
+      "specs/049-harness-evaluation-learning"
+    ],
+    "spans": 0,
+    "survey": {
+      "byFormat": {
+        "other-or-no-format": 64
+      },
+      "committedFiles": 112,
+      "converterInputRecords": 0,
+      "jsonFiles": 64,
+      "unparsedJsonlOrJson": 0
+    },
+    "unboundAttempts": 0,
+    "verdict": "not measurable on committed records (negative or inconclusive, not tuned away)"
+  },
+  "environment": {
+    "date": "2026-12-13",
+    "platform": "linux",
+    "python": "3.13.18"
+  },
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Headline block reads only git HEAD blobs of specs/048-* and specs/049-*; working-tree edits are not read.",
+    "Report-row outcome-class retention is a table lookup of the committed cohort rows against the closed class list, not a conversion; the rows carry no attemptId and the registration with candidate hashes is not committed.",
+    "The synthetic block is not committed SPEC-048/049 records; its rates are plumbing checks of the converter and say nothing about real records.",
+    "The synthetic canaries sit in fields the converter never reads, so droppedAttributes is 0; the allowlist drop path is exercised by tests/test_harness_otel.py (procedure_005), not here.",
+    "The v0.1 converter emits no execute_tool span (no timed tool events exist), so the procedure_004 timed-child requirement could not be met with any fixture.",
+    "The 'unbound' count includes the 8 synthetic trial attempts, which are always unbound in v0.1.",
+    "Supplementary block (SPEC-080 fixture, SPEC-072 records) is outside SPEC-048/049 and was not run to rates: the SPEC-080 journal attempt matches no report row and its registration is not committed; the SPEC-072 report has no rows."
+  ],
+  "outcome": "H1 NOT MEASURABLE on committed SPEC-048/049 records (0 converter-input records, 0 bound attempts; procedure_004 precondition fails). Synthetic fixtures pass all four rates, labelled separately. Negative/inconclusive under REQ-011 clause zero; not tuned away.",
+  "supplementarySpec080AndSpec072": {
+    "boundAttempts": 0,
+    "label": "outside SPEC-048/049; supplementary only",
+    "spec072": {
+      "registrationRecords": 1,
+      "reportHasRows": false,
+      "reportRegistrationMatchesCommittedRegistration": true
+    },
+    "spec080": {
+      "attemptId": "attempt-1",
+      "attemptIdMatchesAReportRow": false,
+      "journalStartRecords": 1,
+      "registrationOfReportCommitted": false,
+      "reportRows": 57
+    },
+    "status": "not run: no committed attempt binds to a report row with a committed registration (the SPEC-080 journal attempt id matches no row and its registration is not committed; the SPEC-072 report has no rows), so the four rates are undefined here"
+  },
+  "syntheticTestFixtures": {
+    "boundAttempts": 4,
+    "byteIdenticalRepeat": true,
+    "conformanceGapRate": {
+      "gapCounts": {
+        "agent.id": 10,
+        "agent.version": 11,
+        "end_time": 1,
+        "host": 14,
+        "start_time": 0
+      },
+      "spansWithGap": {
+        "denominator": 15,
+        "numerator": 15,
+        "rate": 1.0
+      }
+    },
+    "executionAuthorization": false,
+    "identityRetention": {
+      "overBoundRecords": {
+        "denominator": 4,
+        "numerator": 4,
+        "rate": 1.0
+      },
+      "unboundCount": 10,
+      "unboundFlaggedWithoutSubstitute": 10,
+      "unboundWithValueOrUnflagged": 0
+    },
+    "label": "synthetic test fixtures, not committed SPEC-048/049 records",
+    "outcomeClassRetention": {
+      "boundJournalAttempts": {
+        "denominator": 4,
+        "numerator": 4,
+        "rate": 1.0
+      },
+      "infraErrorSeparation": {
+        "denominator": 6,
+        "numerator": 6,
+        "rate": 1.0
+      },
+      "trialAttempts": {
+        "denominator": 8,
+        "numerator": 8,
+        "rate": 1.0
+      }
+    },
+    "redaction": {
+      "canariesFoundInOutput": 0,
+      "canariesSeeded": 5,
+      "droppedAttributes": 0,
+      "scoreOrVerdictKeys": 0
+    },
+    "spans": {
+      "execute_tool": 0,
+      "invoke_agent": 14,
+      "invoke_workflow": 1
+    },
+    "unboundAttempts": 10
+  },
+  "task": "T012"
+}

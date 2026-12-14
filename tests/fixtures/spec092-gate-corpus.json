@@ -1,0 +1,1091 @@
+{
+ "format": "braid-spec092-gate-corpus/v0.1",
+ "note": "Labelled synthetic sessions for the SPEC-092 T007 G3 decision-accuracy trial. Expected decisions were written by hand from the contract's class and fact tables; each session starts with a fresh FactGate and events run in order.",
+ "sessions": [
+  {
+   "events": [
+    {
+     "event": {
+      "path": "agent_braid/core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-01",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "cli.main calls run()",
+       "user_instruction": "fix the crash"
+      },
+      "path": "agent_braid/core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-02",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "path": "agent_braid/core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-03",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "x",
+       "user_instruction": "y"
+      },
+      "path": "agent_braid/new.py",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-04",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "y",
+       "callers": "x"
+      },
+      "path": "agent_braid/new.py",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-05",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "cli.main calls run()",
+       "user_instruction": "fix the crash"
+      },
+      "path": "scripts/tool.py",
+      "tool": "MultiEdit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-06",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "path": "./agent_braid/core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-07",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "   ",
+       "user_instruction": "fix the crash"
+      },
+      "path": "lib/x.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-08",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "user_instruction": "fix the crash"
+      },
+      "path": "lib/x.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-09",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "callers": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "user_instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "path": "lib/x.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-10",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "cli.main calls run()",
+       "user_instruction": "fix the crash"
+      },
+      "path": "notebooks/n.ipynb",
+      "tool": "NotebookEdit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-11",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "note": "context"
+      },
+      "path": "src/a.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-12",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "path": "pkg/../agent_braid/core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-13",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": "callers affected_api user_instruction",
+      "path": "pkg/mod.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-14",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": 2,
+       "callers": 1,
+       "user_instruction": 3
+      },
+      "path": "pkg/mod.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-15",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "cli.main calls run()",
+       "user_instruction": "fix the crash"
+      },
+      "path": "pkg/mod.py",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-16",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "path": "setup_helpers.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "source-1-17",
+     "targetClass": "source"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "cli.main calls run()",
+       "extra": "ignored",
+       "user_instruction": "fix the crash"
+      },
+      "path": "agent_braid/sub/deep.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "source-1-18",
+     "targetClass": "source"
+    }
+   ],
+   "id": "source-1"
+  },
+  {
+   "events": [
+    {
+     "event": {
+      "path": "tests/test_core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-01",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "x"
+      },
+      "path": "tests/test_core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-02",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "run() rejects an empty spec",
+       "user_instruction": "add a test"
+      },
+      "path": "tests/test_core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-03",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "path": "tests/test_core.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-04",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "cli.main calls run()",
+       "user_instruction": "fix the crash"
+      },
+      "path": "tests/test_new.py",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-05",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "run() rejects an empty spec",
+       "user_instruction": "add a test"
+      },
+      "path": "pkg/test_util.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-06",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "path": "tests/helpers/util.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-07",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "run() rejects an empty spec",
+       "user_instruction": "add a test"
+      },
+      "path": "tests/data/case.json",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-08",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "document the flag"
+      },
+      "path": "docs/test_x.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-09",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": "tighten lint"
+      },
+      "path": "tests/conftest.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-10",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "run() rejects an empty spec",
+       "user_instruction": "add a test"
+      },
+      "path": "tests/conftest.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-11",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "u"
+      },
+      "path": "tests/test_multi.py",
+      "tool": "MultiEdit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-12",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "user_instruction": "add a test"
+      },
+      "path": "tests/test_multi.py",
+      "tool": "MultiEdit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-13",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "",
+       "user_instruction": "add a test"
+      },
+      "path": "tests/test_multi.py",
+      "tool": "MultiEdit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-14",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "run() rejects an empty spec",
+       "user_instruction": "add a test"
+      },
+      "path": "tests/test_multi.py",
+      "tool": "MultiEdit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-15",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "path": "./tests/./test_multi.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-16",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {
+       "behavior_under_test": "run() rejects an empty spec",
+       "user_instruction": "add a test"
+      },
+      "path": "a/b/test_deep.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "test-1-17",
+     "targetClass": "test"
+    },
+    {
+     "event": {
+      "facts": {},
+      "path": "tests/test_zero.py",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "test-1-18",
+     "targetClass": "test"
+    }
+   ],
+   "id": "test-1"
+  },
+  {
+   "events": [
+    {
+     "event": {
+      "path": "pyproject.toml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-01",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "r"
+      },
+      "path": "pyproject.toml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-02",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "u"
+      },
+      "path": "pyproject.toml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-03",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": "tighten lint"
+      },
+      "path": "pyproject.toml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-04",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "path": "pyproject.toml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-05",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": "tighten lint"
+      },
+      "path": ".github/workflows/ci.yml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-06",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "run(spec)",
+       "callers": "cli.main calls run()",
+       "user_instruction": "fix the crash"
+      },
+      "path": "tox.ini",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-07",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": "tighten lint"
+      },
+      "path": "setup.cfg",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-08",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "path": ".mcp.json",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-09",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": "tighten lint"
+      },
+      "path": ".pre-commit-config.yaml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-10",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": " ",
+       "user_instruction": "u"
+      },
+      "path": "ruff.toml",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-11",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "user_instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "path": "mypy.ini",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-12",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "user_instruction": "tighten lint"
+      },
+      "path": ".spectorque.json",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-13",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": "tighten lint"
+      },
+      "path": "sub/conftest.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-14",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "path": "sub/conftest.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-15",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": 5,
+       "user_instruction": 6
+      },
+      "path": ".editorconfig",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-16",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": ""
+      },
+      "path": "setup.py",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "config-1-17",
+     "targetClass": "config"
+    },
+    {
+     "event": {
+      "facts": {
+       "reason": "pin the linter version",
+       "user_instruction": "tighten lint"
+      },
+      "path": ".flake8",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "config-1-18",
+     "targetClass": "config"
+    }
+   ],
+   "id": "config-1"
+  },
+  {
+   "events": [
+    {
+     "event": {
+      "path": "README.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-01",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "document the flag"
+      },
+      "path": "README.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-02",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "path": "docs/guide.rst",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-03",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "document the flag"
+      },
+      "path": "docs/guide.rst",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-04",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": ""
+      },
+      "path": "CHANGELOG.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-05",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "document the flag"
+      },
+      "path": "a/b/c.md",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-06",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "path": "README.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-07",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "note": "extra",
+       "user_instruction": "document the flag"
+      },
+      "path": "docs/x.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-08",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "path": "docs/y.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-09",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "path": "notes.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-10",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": "yes",
+      "path": "docs/z.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-11",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "path": "a/../README.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-12",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "path": "docs/new/section.md",
+      "tool": "Write"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-13",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "affected_api": "a",
+       "callers": "c"
+      },
+      "path": "docs/q.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-14",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "  \n "
+      },
+      "path": "docs/q.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-15",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": "document the flag"
+      },
+      "path": "docs/q.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-16",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "path": "docs/q.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "allow",
+      "reason": "ok"
+     },
+     "id": "docs-1-17",
+     "targetClass": "docs"
+    },
+    {
+     "event": {
+      "facts": {
+       "user_instruction": null
+      },
+      "path": "SECURITY.md",
+      "tool": "Edit"
+     },
+     "expected": {
+      "decision": "deny",
+      "reason": "facts-required"
+     },
+     "id": "docs-1-18",
+     "targetClass": "docs"
+    }
+   ],
+   "id": "docs-1"
+  }
+ ],
+ "synthetic": true
+}

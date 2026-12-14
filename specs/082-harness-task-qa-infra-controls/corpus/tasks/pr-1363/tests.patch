@@ -1,0 +1,230 @@
+diff --git a/tests/test_har_t008_unit.py b/tests/test_har_t008_unit.py
+index a6e69e9d607ff024598d72c9f2eacbec3c8fc9e9..72945159f3c823077c7b5732d2741460912ca187 100644
+--- a/tests/test_har_t008_unit.py
++++ b/tests/test_har_t008_unit.py
+@@ -20,6 +20,8 @@ import har_t009_attempt as t9  # noqa: E402
+ from agent_braid import harness_hosts as hh  # noqa: E402
+ from agent_braid import harness_hosts_native as hn  # noqa: E402
+ 
++from tests import test_harness_host_claude as host_fixtures  # noqa: E402
++
+ ISSUED = hn.issued_records((ROOT / driver.ISSUANCE).read_bytes(), **driver.TRUSTED)
+ QUALIFICATION = "specs/065-native-claude-containment/evidence/qualification/"
+ SUPERSEDED_ISSUANCE = QUALIFICATION + "issuance-2026-11-06.json"
+@@ -63,6 +65,47 @@ class DriverTests(unittest.TestCase):
+         driver.check_window(end - timedelta(minutes=30), ISSUED)
+ 
+ 
++class HostSummaryTests(unittest.TestCase):
++    FIELDS = {"terminal", "streamErrors", "transportErrors", "exitCode", "timedOut", "cancelled", "settled",
++              "outputTruncated", "hostVersion", "hostModel"}
++
++    def test_a_completed_alias_run_reports_fixed_fields_only(self):
++        f = host_fixtures
++        result = f.run((f.init(model="claude-haiku-4-5-20251001"),
++                        f.assistant({"type": "text", "text": "ASSISTANT-WORDS " + f.SECRET}), f.result()),
++                       request=driver.hc.ClaudeRequest(f.SESSION, model="haiku"))
++        summary = driver.host_summary(result, "haiku")
++        self.assertEqual(set(summary), self.FIELDS)
++        self.assertEqual((summary["terminal"], summary["streamErrors"], summary["hostModel"]),
++                         ("completed", [], "claude-haiku-4-5-20251001"))
++        self.assertTrue(summary["settled"])
++        text = json.dumps(summary)
++        for leaked in ("ASSISTANT-WORDS", f.SECRET, f.SESSION, "reading"):
++            self.assertNotIn(leaked, text)
++
++    def test_host_model_is_published_only_if_requested_or_a_resolved_family_id(self):
++        f = host_fixtures
++        for model, request, shown in (("claude-haiku-4-5-20251001", "haiku", True), ("claude-test", "claude-test", True),
++                                      ("claude-sonnet-4-5", "haiku", False), ("claude-haiku-evil", "haiku", False)):
++            result = f.run((f.init(model=model), f.result()), request=driver.hc.ClaudeRequest(f.SESSION, model=request))
++            self.assertEqual(driver.host_summary(result, request)["hostModel"], model if shown else None)
++
++    def test_a_model_drift_names_its_fixed_code(self):
++        f = host_fixtures
++        result = f.run((f.init(model="claude-sonnet-4-5"), f.result()),
++                       request=driver.hc.ClaudeRequest(f.SESSION, model="haiku"))
++        summary = driver.host_summary(result)
++        self.assertEqual((summary["terminal"], summary["streamErrors"]), ("failed", ["model-drift"]))
++
++    def test_transport_errors_are_listed_and_the_report_carries_the_runs(self):
++        f = host_fixtures
++        result = f.run((f.init(model="bad model"), f.result()))
++        self.assertIn("model-invalid", driver.host_summary(result)["transportErrors"])
++        report = driver._report(mock.Mock(attempt="a"), mock.Mock(**{"verdict.return_value.to_dict.return_value":
++                                {"units": 1}}), mock.Mock(), None, "cohort-finished", [{"unit": 1}])
++        self.assertEqual(report["hostRuns"], [{"unit": 1}])
++
++
+ class RecordTests(unittest.TestCase):
+     """SPEC-065 T013 superseded the 2026-11-06 issuance (void on macOS 26B131); the founder re-authorized the same
+     terms on the 2026-11-13 records (founder-decisions-20261113.json). The driver names only those."""
+diff --git a/tests/test_harness_host_claude.py b/tests/test_harness_host_claude.py
+index 80ae7674aa8d3e92b668e0a15bd32627423ae5d0..7e50358b443e8dfdacf4a5abfc14ff0d78ba91fa 100644
+--- a/tests/test_harness_host_claude.py
++++ b/tests/test_harness_host_claude.py
+@@ -2,6 +2,7 @@
+ """Claude host adapter controls with deterministic doubles; no native dispatch or qualification."""
+ from dataclasses import FrozenInstanceError, replace
+ from hashlib import sha256
++import json
+ import threading
+ import unittest
+ 
+@@ -15,7 +16,8 @@ from tests.test_harness_manifest import make_manifest
+ NOW = 1_800_000_000
+ SECRET = "sk-test-SECRET-0123456789"
+ SESSION = "123e4567-e89b-42d3-a456-426614174000"
+-VERSION = "2.1.0 (Claude Code)"
++VERSION = "2.1.0 (Claude Code)"  # what `--version` prints
++BARE_VERSION = "2.1.0"  # what the init event reports
+ WINDOW = hc.CompatibilityWindow((2, 0, 0), (3, 0, 0))
+ NOTE = b"owned note\n"
+ 
+@@ -40,7 +42,7 @@ def make_inventory():
+ 
+ def init(**over):
+     return {"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-test",
+-            "claude_code_version": VERSION, "apiKeySource": "none", **over}
++            "claude_code_version": BARE_VERSION, "apiKeySource": "none", **over}
+ 
+ 
+ def assistant(*blocks):
+@@ -110,7 +112,7 @@ class ClaudeHostTests(unittest.TestCase):
+         self.assertEqual(outcome.transport, "double")
+         self.assertEqual(data["source"], "fixture")
+         self.assertEqual([e["kind"] for e in data["events"]], ["start", "message", "tool", "terminal"])
+-        self.assertEqual((outcome.host_version, outcome.host_model), (VERSION, "claude-test"))
++        self.assertEqual((outcome.host_version, outcome.host_model), (BARE_VERSION, "claude-test"))
+         self.assertFalse(outcome.executionAuthorization)
+         self.assertFalse(outcome.to_dict()["executionAuthorization"])
+         self.assertNotIn("secret body", repr(data))  # tool results never exported
+@@ -335,7 +337,7 @@ class ClaudeHostTests(unittest.TestCase):
+             self.assertEqual(double.launches, [])
+ 
+     def test_version_reported_in_init_must_match_discovery(self):
+-        outcome = run((init(claude_code_version="2.9.9 (Claude Code)"), result()))
++        outcome = run((init(claude_code_version="2.9.9"), result()))
+         self.assertEqual(self.state(outcome), "failed")
+         outcome = run((result(),))
+         self.assertEqual(self.state(outcome), "refused")
+@@ -385,6 +387,76 @@ class ClaudeHostTests(unittest.TestCase):
+         self.assertEqual(self.state(drift), "failed")
+         self.assertEqual(drift.observation.to_dict()["events"][-2]["text"], "model-drift")
+ 
++    def test_real_captured_stream_completes(self):
++        """Shape captured from the pinned 2.1.292 binary (tools off, haiku, 2026-11-14)."""
++        lines = (init(claude_code_version="2.1.292", model="claude-haiku-4-5-20251001"),
++                 assistant({"type": "text", "text": "ok"}),
++                 {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "note": SECRET}},
++                 result())
++        outcome = run(lines, double=hc.ClaudeHostDouble(lines, version="2.1.292 (Claude Code)"),
++                      request=hc.ClaudeRequest(SESSION, model="haiku"),
++                      compatibility=hc.CompatibilityWindow((2, 1, 292), (2, 1, 293)))
++        data = outcome.observation.to_dict()
++        self.assertEqual(self.state(outcome), "completed")
++        self.assertEqual(data["loss"]["transportErrors"], [])
++        self.assertEqual([e["kind"] for e in data["events"]], ["start", "message", "terminal"])
++        self.assertNotIn(SECRET, json.dumps(data))
++
++    def test_a_different_init_version_is_drift_and_other_unknown_types_stay_unobserved(self):
++        lines = (init(claude_code_version="2.1.293"), result())
++        outcome = run(lines, double=hc.ClaudeHostDouble(lines, version="2.1.292 (Claude Code)"),
++                      compatibility=hc.CompatibilityWindow((2, 1, 292), (2, 1, 294)))
++        self.assertEqual(self.state(outcome), "failed")
++        self.assertIn("version-drift", [e.get("text") for e in outcome.observation.to_dict()["events"]])
++        for odd in ({"type": "rate_limit_events"}, {"type": "system", "subtype": "rate_limit_event"},
++                    {"type": "stream_event"}):
++            outcome = run((init(), odd, result()))
++            self.assertEqual(self.state(outcome), "unobserved", odd)
++            self.assertIn("unknown-event-type", outcome.observation.to_dict()["loss"]["transportErrors"])
++
++    def test_family_alias_accepts_only_its_resolved_id(self):
++        def state(alias, model):
++            return self.state(run((init(model=model), result()), request=hc.ClaudeRequest(SESSION, model=alias)))
++        for model in ("claude-haiku-4-5-20251001", "claude-haiku-4-5", "claude-haiku-4", "claude-haiku-4-5-1-20251001"):
++            self.assertEqual(state("haiku", model), "completed", model)
++        self.assertEqual(state("sonnet", "claude-sonnet-4-5-20250929"), "completed")
++        self.assertEqual(state("opus", "claude-opus-4-1"), "completed")
++        self.assertEqual(state("haiku", "haiku"), "completed")  # exact still passes
++        for alias, model in (("haiku", "claude-sonnet-4-5-20250929"), ("haiku", "claude-haiku-evil"),
++                             ("haiku", "claude-haiku-"), ("haiku", "claude-haiku"), ("haiku", "claude-haiku-4-"),
++                             ("haiku", "claude-haiku-4-5-20251001-x"),
++                             ("haiku", "xclaude-haiku-4"), ("haiku", "other-model")):
++            drifted = run((init(model=model), result()), request=hc.ClaudeRequest(SESSION, model=alias))
++            self.assertEqual(self.state(drifted), "failed", model)
++            self.assertEqual(drifted.observation.to_dict()["events"][-2]["text"], "model-drift", model)
++
++    def test_non_string_reported_model_never_matches(self):
++        for value in (7, ["haiku"], {"a": 1}):
++            self.assertFalse(hc.model_matches("haiku", value))
++        self.assertFalse(hc.model_matches("claude-test", 7))
++        self.assertTrue(hc.model_matches("haiku", "claude-haiku-4-5"))
++
++    def test_versions_with_leading_zeros_are_refused(self):
++        for text in ("02.1.292", "2.1.00", "2.01.3", "2.1.292 (Claude Code)x", "00.0.0"):
++            with self.assertRaises(hc.ClaudeHostError, msg=text):
++                hc.parse_version(text)
++            with self.assertRaises(hc.ClaudeHostError, msg=text):
++                run(double=hc.ClaudeHostDouble(GOOD, version=text))
++        self.assertEqual(hc.parse_version("0.10.0 (Claude Code)"), (0, 10, 0))
++        outcome = run((init(claude_code_version="02.1.0"), result()))
++        self.assertEqual(self.state(outcome), "failed")
++        self.assertIn("version-drift", [e.get("text") for e in outcome.observation.to_dict()["events"]])
++
++    def test_a_malformed_reported_model_never_completes(self):
++        outcome = run((init(model="claude-haiku-4\n"), result()), request=hc.ClaudeRequest(SESSION, model="haiku"))
++        self.assertEqual(self.state(outcome), "unobserved")
++
++    def test_a_non_alias_model_keeps_exact_equality(self):
++        pinned = hc.ClaudeRequest(SESSION, model="claude-haiku-4-5-20251001")
++        self.assertEqual(self.state(run((init(model="claude-haiku-4-5-20251001"), result()), request=pinned)),
++                         "completed")
++        self.assertEqual(self.state(run((init(model="claude-haiku-4-5"), result()), request=pinned)), "failed")
++
+     def test_session_mismatch_blocks_completion(self):
+         other = "223e4567-e89b-42d3-a456-426614174000"
+         self.assertEqual(self.state(run((init(session_id=other), result()))), "failed")
+diff --git a/tests/test_harness_transport_claude.py b/tests/test_harness_transport_claude.py
+index 7eb0b937c03f424140bd2254b5d54a5054394d6d..e8fd6891eb9ff8c001f86f2ac114b192e2f9d939 100644
+--- a/tests/test_harness_transport_claude.py
++++ b/tests/test_harness_transport_claude.py
+@@ -33,7 +33,8 @@ from tests.test_harness_manifest import make_native_manifest
+ 
+ NOW = 1_800_000_000
+ CLOCK = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
+-BUILD_TEXT = "2.1.292 (Claude Code)"
++BUILD_TEXT = "2.1.292 (Claude Code)"  # `--version` output
++INIT_VERSION = "2.1.292"  # the init event reports the bare version
+ BACKEND = "macos-dedicated-user-sandbox-exec"
+ FAKE_CLAUDE = b"#!/bin/sh\necho fake claude, never executed\n"
+ NOTE = b"owned note\n"
+@@ -45,7 +46,7 @@ def line(event):
+ 
+ 
+ def good_chunks(**init_over):
+-    return [line(init(claude_code_version=BUILD_TEXT, **init_over)),
++    return [line(init(claude_code_version=INIT_VERSION, **init_over)),
+             line(assistant({"type": "text", "text": "reading"})), line(result())]
+ 
+ 
+@@ -350,8 +351,8 @@ class NativeTransportTests(unittest.TestCase):
+         for label, chunks in (
+                 ("one chunk", [b"".join(good_chunks(apiKeySource="ANTHROPIC_API_KEY"))]),
+                 ("line by line", good_chunks(apiKeySource="ANTHROPIC_API_KEY")),
+-                ("split mid-line", [line(init(claude_code_version=BUILD_TEXT, apiKeySource="apiKey"))[:20],
+-                                    line(init(claude_code_version=BUILD_TEXT, apiKeySource="apiKey"))[20:]
++                ("split mid-line", [line(init(claude_code_version=INIT_VERSION, apiKeySource="apiKey"))[:20],
++                                    line(init(claude_code_version=INIT_VERSION, apiKeySource="apiKey"))[20:]
+                                     + line(result())])):
+             for honour in (True, False):
+                 with self.subTest(label, honour_kill=honour):
+@@ -467,7 +468,7 @@ class NativeTransportTests(unittest.TestCase):
+                 with self.assertRaises(hc.ClaudeHostError):
+                     self.go(fx=fx, transport=fx.transport())
+                 self.assertEqual(fx.launcher.run_calls, [])
+-        drifted = [line(init(claude_code_version="2.1.291 (Claude Code)")), line(result())]
++        drifted = [line(init(claude_code_version="2.1.291")), line(result())]
+         fx = Fixture(self, chunks=drifted)
+         outcome = self.go(fx=fx, transport=fx.transport())
+         self.assertEqual(self.state(outcome), "failed")

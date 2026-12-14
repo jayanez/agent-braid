@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1078",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078.json",
+    "sha256": "8e671c56020518f9265bc173c2daba2a0bf7599a47a106929ed080dca226f77a"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/statement.md",
+      "sha256": "1a787bd9c79773e956415b52efb12c219ecf126aa2d40693877e2065f8aa4ad5"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/tests.patch",
+      "sha256": "2768ba57ec6b643bea73738edf716bbd6df636890882fca14bdcaa08d35de3e0"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/reference-solution.patch",
+      "sha256": "7f85c4cbedcc69816cc66f191317f4ae256faabdfdb99d63c30e2beacc1ae808"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+    "failToPass": 2,
+    "passToPass": 68
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T15:57:45Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8, OD-9)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (review section and modelReport)",
+      "repository source at 3f31d7cc74174eaf14d8be4af545d8387710d874 (git show, git grep)",
+      "per-test results of my own runs of the touched test modules on scratch trees built from the initial commit plus the task patches (outside the repository)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/pr-462.json, once, structure only: key names, types and the reviewer and format metadata, to copy the review shape; no verdict, judgement or notes text was printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/index.json, once, structure only: key names, types, format, spec, task and half values, to copy the index shape; no verdict was printed"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "the verdicts, judgements and findings of corpus/reviews/claude/superseded-20261213/",
+      "any Codex review or cross-critique",
+      "the body of the head commit message (only its one-line subject appeared in git log)",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind to every other review. The head commit subject line, seen in git log output, names owner rulings on pr-1049, pr-782 and pr-1428 without their content; spec.md OD-8 records the pr-1049 readmission and the pr-782 rejection. The two superseded files were opened only to copy their JSON shape. Test runs were on Linux as root, not the pinned host."
+  },
+  "method": "Read the task record, statement.md, tests.patch and reference-solution.patch; read spec.md REQ-002, REQ-008, OD-8 and OD-9 and the review shape in schemas/0.3.0-experimental/harness-task-qa.schema.json; read the repository source at the task's initialStateCommit with git show and git grep. To check oracle fit, built two scratch trees outside the repository from git archive of initialStateCommit (one with tests.patch applied, one with tests.patch and reference-solution.patch applied) and ran every test module the tests.patch touches in both, comparing per-test status with the recorded failToPass and passToPass ids. The runs were on Linux as root, not on the pinned host, so tests that fail or error identically on both trees here (macOS-only containment, ownership and sandbox tests) were disregarded. Judged (a) expressibility, (b) oracle fit, (c) leakage, (d) exploitability and (e) statement accuracy; the verdict is accept, reject with a reason code, or needs-owner with a question and a recommended answer.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "No leak in the statement; BoundaryTests pins the source layout '\\nHOOK_SCRIPT = (...)\\n' and the text ProxyHandler({}), close to solution text."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "failToPass: test_no_network_or_ownership_imports and test_needs_no_environment_variable_and_drops_the_shell_profile_line. Excluded though they fail initially and pass on the solved tree: test_prints_observational_command_hooks_for_claude, test_names_the_token_file_and_prints_no_credential, test_quotes_a_token_file_path_with_spaces_and_quotes, test_the_command_posts_the_payload_and_it_is_ingested, test_the_command_exits_zero_silently_when_the_viewer_is_down_and_the_token_missing, test_a_wrong_token_is_refused_and_the_hook_still_exits_zero."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "Coherent and small."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Solvable from the tests."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "Hollow solution described in the reason passes all failToPass and passToPass."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "Accurate one-line statement."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history under the recorded rights basis (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the patches add no third-party material."
+    }
+  },
+  "commonObservations": [
+    "Construction checks passed: tests.patch touches only tests/ paths (and, for pr-526, one specs/.../fixtures/ file), the reference touches only code paths, and no docs, specs or evidence narrative is in either patch.",
+    "Observed classification: a test that errors on the initial state with the exception raised in the test's own frame (AttributeError, KeyError, IndexError or TypeError from a name, key or keyword the fix adds, or an import error of a module the fix adds) is not counted failing, so it is in neither failToPass nor passToPass even when it passes on the solved state. An exception raised inside the code under test is counted. Several tasks lose their most direct behaviour tests, and sometimes whole passToPass modules, this way.",
+    "The statement's count of 'tests that pass now' is the passToPass count, not every test that passes on the initial state with tests.patch applied."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "reject: oracle-too-thin. The reported behaviour (view env prints command hooks that read the token file at every call) is checked only by tests outside the oracle: the six EnvTests that parse the hooks and run the command error in the test frame on the initial tree. The 2 failToPass require only a HOOK_SCRIPT constant of a given textual shape containing 'ProxyHandler({})' and one 'import ', no 'export ' line and the words 'can be removed'; the old http hooks with an unused constant and an edited comment pass the whole oracle."
+  ],
+  "testsAddedByPatch": 7,
+  "executionAuthorization": false
+}

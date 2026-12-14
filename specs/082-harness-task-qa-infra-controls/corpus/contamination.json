@@ -1,0 +1,317 @@
+{
+  "corpusId": "spec082-corpus-batch-1",
+  "executionAuthorization": false,
+  "format": "braid-harness-contamination/v0.1",
+  "limitation": "The canary id is a detection aid, not a guarantee: it can show that a model reproduces a task file, not that it never saw the fix. No task is contamination-free. The public source date is the merge date of the fixing change in this repository's public history, so every fix is public from that date; a model whose knowledge cutoff is not stated cannot be placed before or after it. This record takes cutoffs only from what the SPEC-082 records or the owner name, and none is named.",
+  "models": [
+    {
+      "model": "claude",
+      "modelId": "recorded with each review at T012",
+      "role": "blind reviewer and cross-critic (OD-4, T012)",
+      "statedKnowledgeCutoff": "cutoff not stated"
+    },
+    {
+      "model": "codex",
+      "modelId": "recorded with each review at T012",
+      "role": "blind reviewer and cross-critic (OD-4, T012)",
+      "statedKnowledgeCutoff": "cutoff not stated"
+    },
+    {
+      "model": "agents under test",
+      "modelId": "named by SPEC-084 trial records",
+      "role": "trial agents (SPEC-084)",
+      "statedKnowledgeCutoff": "cutoff not stated"
+    }
+  ],
+  "privateHoldout": {
+    "rows": "constructed by the owner from the private store; details stay there (REQ-005)",
+    "taskCount": 7,
+    "useCount": 0
+  },
+  "publicTasksWithoutRecord": [
+    "pr-1074",
+    "pr-1084"
+  ],
+  "tasks": [
+    {
+      "canaryId": "braid-082-64f1015ffbd0ccd1dcdc4ddd",
+      "publicSourceDate": "2026-10-08",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-462"
+    },
+    {
+      "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
+      "publicSourceDate": "2026-10-15",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-524"
+    },
+    {
+      "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
+      "publicSourceDate": "2026-10-15",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-526"
+    },
+    {
+      "canaryId": "braid-082-db17987468ff4d701cd3e70d",
+      "publicSourceDate": "2026-10-23",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-668"
+    },
+    {
+      "canaryId": "braid-082-4c3641459b9ef8598f523115",
+      "publicSourceDate": "2026-10-28",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-782"
+    },
+    {
+      "canaryId": "braid-082-54a97fdac8614bf96660967b",
+      "publicSourceDate": "2026-11-02",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-959"
+    },
+    {
+      "canaryId": "braid-082-ca22f4f212d1ebeadaa9e11d",
+      "publicSourceDate": "2026-11-03",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1013"
+    },
+    {
+      "canaryId": "braid-082-3055327a1192f18486ed75ba",
+      "publicSourceDate": "2026-11-03",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1026"
+    },
+    {
+      "canaryId": "braid-082-e8e5cd4bbc4ec708f49acbb3",
+      "publicSourceDate": "2026-11-03",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1045"
+    },
+    {
+      "canaryId": "braid-082-2444fac50ae844c244179a6a",
+      "publicSourceDate": "2026-11-04",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1048"
+    },
+    {
+      "canaryId": "braid-082-e6f3f1180c5d8eeeba17d279",
+      "publicSourceDate": "2026-11-04",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1049"
+    },
+    {
+      "canaryId": "braid-082-cbdafcfb6b73f22e0531452b",
+      "publicSourceDate": "2026-11-04",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1069"
+    },
+    {
+      "canaryId": "braid-082-a22d0fb1507f27d84336a528",
+      "publicSourceDate": "2026-11-04",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1077"
+    },
+    {
+      "canaryId": "braid-082-74e39e95d89b33aee02fc2d2",
+      "publicSourceDate": "2026-11-04",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1078"
+    },
+    {
+      "canaryId": "braid-082-0f85199eb1c0858582b32d09",
+      "publicSourceDate": "2026-11-06",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1134"
+    },
+    {
+      "canaryId": "braid-082-6445035570b9919ea074d8db",
+      "publicSourceDate": "2026-11-12",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1299"
+    },
+    {
+      "canaryId": "braid-082-0ede415e2a443943fd9604ed",
+      "publicSourceDate": "2026-11-12",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1318"
+    },
+    {
+      "canaryId": "braid-082-7d5d1948e20944db4bbaf68e",
+      "publicSourceDate": "2026-11-13",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1348"
+    },
+    {
+      "canaryId": "braid-082-57d131e80e6c1aeb4c8038e1",
+      "publicSourceDate": "2026-11-13",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1357"
+    },
+    {
+      "canaryId": "braid-082-179742edaee0a3d127d7150b",
+      "publicSourceDate": "2026-11-14",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1363"
+    },
+    {
+      "canaryId": "braid-082-acc52c7ad532765654e1c9d7",
+      "publicSourceDate": "2026-11-14",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1368"
+    },
+    {
+      "canaryId": "braid-082-db4b497673d8cc9e91ba6734",
+      "publicSourceDate": "2026-11-14",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1376"
+    },
+    {
+      "canaryId": "braid-082-34ba7ca5cce5c42390bbc6bd",
+      "publicSourceDate": "2026-11-15",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1380"
+    },
+    {
+      "canaryId": "braid-082-848dad850b985bc2bbc7a913",
+      "publicSourceDate": "2026-11-16",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1397"
+    },
+    {
+      "canaryId": "braid-082-b315041619b453262757a0d5",
+      "publicSourceDate": "2026-11-17",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1428"
+    },
+    {
+      "canaryId": "braid-082-1d2dab4a8786a676ab71cf91",
+      "publicSourceDate": "2026-11-21",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1477"
+    },
+    {
+      "canaryId": "braid-082-8bcb27fee956e2af96cecab9",
+      "publicSourceDate": "2026-11-21",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1488"
+    },
+    {
+      "canaryId": "braid-082-6ed38545832609dfe388cf9b",
+      "publicSourceDate": "2026-11-24",
+      "relationToCutoff": {
+        "agents under test": "cutoff not stated",
+        "claude": "cutoff not stated",
+        "codex": "cutoff not stated"
+      },
+      "taskId": "pr-1649"
+    }
+  ]
+}

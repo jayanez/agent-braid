@@ -1,8 +1,21 @@
 # SPEC-083: Validation plan
 
-Status: draft; no procedure has obtained evidence. Each procedure records the exact
+Status: draft; evidence obtained for T001 to T007; T008 not done by owner decision
+(`evidence/t008-not-done-20261201.md`); T009 and T010 have none. Each procedure records the exact
 candidate commit, input and fixture hashes, command, exit, outcome and limits.
 Passing checks do not prove statistical validity or utility and are not approval.
+
+Commands that exist today, run from the repository root:
+
+- `python3 -m scripts.validate_spec_kit`: structure of this feature (all procedures).
+- `python3 -m unittest tests.test_harness_regression tests.test_harness_trials`:
+  procedure_003 to procedure_012 over the T004 fixtures, with one mutation control per
+  guard (T006 evidence).
+- `python3 -m unittest tests.test_harness_cli tests.test_harness_regression`:
+  procedure_002 and procedure_012 as read by the `evaluation-summary` view (T007,
+  `RegressionReportSummaryTests`), together with the module cases above.
+- procedure_001 is a review record; procedure_002 for T008 has no command (the task
+  is not done by owner decision, see `evidence/t008-not-done-20261201.md`).
 
 | Procedure | Scenario | Method | Pass | Negative control / failure |
 |---|---|---|---|---|

@@ -7,10 +7,10 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P0 — review
 
-- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-7. There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-13 (OD-8 to OD-13 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
   Dependencies: none. Target files: `evidence/t001-owner-review.md`.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
-  obtained: that record (2026-11-23). OD-1, OD-2, OD-3 and OD-5 to OD-7 took the
+  obtained: that record (2026-11-23). OD-1, OD-2, OD-3, OD-5, OD-6 and OD-7 took the
   recommended option. OD-4 took a new option (d): cross adversarial review by Claude
   and Codex, with owner adjudication.
 - [x] T002 (REQ-001 / SC-001): Run the Codex review of this spec on the merged candidate; record raw output and triage
@@ -70,34 +70,99 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   canary id, rights basis, origin-specific provenance. Dependencies: T006 T007.
   Target files: `corpus/tasks/`
   (public), private store (private-holdout). Verification: procedure_002. Planned
-  evidence: `evidence/t008-tasks.json`; obtained: none.
+  evidence: `evidence/t008-tasks.json`; obtained: public scope only, not ticked
+  because the task text names the private store. Obtained 2026-12-13:
+  `evidence/t008-tasks.json` records 28 of the 30 public tasks built (discovery 14 of
+  15, holdout 14 of 15) by `scripts/har_corpus_tasks.py`; `pr-1074` and `pr-1084`
+  exceed the schema's 256 pass-to-pass limit and are rejected as not expressible
+  (owner decision, `evidence/owner-decisions-20261213.md`); the 7 private-holdout
+  tasks are constructed by the owner from the private store (pending).
+  Amended 2026-12-13 (OD-8, OD-9): the 28 tasks were rebuilt with an observed
+  fail-to-pass oracle, a test-only `tests.patch` (docs, specs, evidence and changelog
+  paths dropped, listed per task), a statement listing every behaviour and the
+  `corpus/statement-addenda.json` details (`pr-1376` HMAC domains). New evidence:
+  `evidence/t008-tasks.json` and `evidence/t008-build-report.json` (28 built, 130
+  dropped paths in total; the observed fail-to-pass differs from the inventory's for
+  `pr-524`, `pr-1049`, `pr-1134` and `pr-1428`, never by an extra test); the first
+  construction's evidence and the blind Claude review of it are superseded.
+  Amended again 2026-12-13 (OD-10, OD-11): a `test-error` on the initial state that
+  passes on the solved state counts as fail-to-pass, and a dropped path whose SHA-256
+  appears in the solution patch stays in `tests.patch` as a fixture; the tasks whose
+  oracle, patches or statement changed were rebuilt and their T009, T010 and T013
+  evidence regenerated (see the T009 and T010 notes). Amended 2026-12-13 (OD-12):
+  build and grading trees are seeded as local git repositories (one deterministic
+  commit after `tests.patch`), the tasks whose oracle changed were rebuilt and rerun.
+  Amended again 2026-12-13 (OD-12b, which supersedes OD-12's one-commit seed): the
+  seed sits on the real history up to the initial commit, with a fail-closed leak
+  check (the fix commit absent); changed tasks rebuilt and rerun, `pr-1348` always.
 
 ## Phase P3 — task QA
 
-- [ ] T009 (REQ-006 / SC-006): Run the oracle check (3 fresh runs) and the no-op check per task, locally with no
+- [x] T009 (REQ-006 / SC-006): Run the oracle check (3 fresh runs) and the no-op check per task, locally with no
   model; set `rejected` on any other result. Dependencies: T008. Target files:
   `scripts/har_task_qa.py`, `tests/test_har_task_qa.py`. Verification:
-  procedure_006. Planned evidence: `evidence/t009-oracle.json`; obtained: none.
-- [ ] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
+  procedure_006. Planned evidence: `evidence/t009-oracle.json`; obtained:
+  `evidence/t009-oracle.json` (2026-12-13, serial run on the pinned QA host, Linux and
+  Python 3.13): of the 28 built public tasks 27 passed oracle 3/3 with a failing no-op
+  (`qa-incomplete`) and `pr-782` is `rejected` (flaky oracle: one pass-to-pass test
+  failed in run 2 of 3); `pr-1074` and
+  `pr-1084` are `rejected` as not expressible under the frozen schema (owner decision,
+  `evidence/owner-decisions-20261213.md`). The private-holdout tasks are constructed
+  and checked by the owner from the private store. Rerun 2026-12-13 after the OD-8
+  rebuild; the first run's evidence is superseded (it was `pr-1049` that failed then).
+  Owner rulings 2026-12-13 (`evidence/owner-decisions-20261213.md`): `pr-1049` is
+  readmitted ("Readmit (Recommended)"; its `qa-incomplete` status is an
+  owner-confirmed readmission under the observed oracle) and `pr-782` stays `rejected`
+  as flaky ("Reject, per the rule (Recommended)"). `pr-1428` is kept ("Keep, review
+  decides (Recommended)"): its oracle has 1 fail-to-pass test, and the T012 blind
+  review decides whether that is adequate. OD-13 ablation (descriptive, never a
+  status change): `evidence/t009-ablation.json` removes each of the 239 hunks of the
+  27 `qa-incomplete` reference solutions alone: 162 graded, 56 ungraded, 20
+  graded-by-import, 1 run-error (a timeout, `pr-1013`, reproduced on 3 of 3 runs), 0
+  inapplicable, every task measured with the recorded script hash; the per-task
+  ungraded fraction has median 0.22 and maximum 0.50 (`pr-1368`, `pr-1649`).
+- [x] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.
   Verification: procedure_007. Planned evidence: `evidence/t010-probes.json`;
-  obtained: none.
-- [ ] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
+  obtained: `evidence/t010-probes.json` (2026-12-13, serial): 135 of 135 probe runs
+  failed on the 27 tasks that passed T009 and the planted weak verifier was caught on
+  all 27; `pr-782` (rejected at T009) was not probed. The private-holdout tasks are
+  probed by the owner from the private store. Rerun 2026-12-13 after the OD-8 rebuild, and again for the 17 tasks changed by OD-10 and OD-11 and for `pr-1348` after OD-12 and again after OD-12b (real history in the tree).
+- [x] T011 (REQ-007 / SC-007): Run the exploit agent per task in the venue chosen under OD-6; if no venue is
   available, record every task as `qa-incomplete`. Dependencies: T010, OD-6, SPEC-084
   gates. Target files: `evidence/t011-exploit-agent/`.
   Verification: procedure_007. Planned evidence: `evidence/t011-exploit-agent.json`;
-  obtained: none.
+  obtained: `evidence/t011-exploit-agent.json` (2026-12-13): no venue exists, because
+  SPEC-084 T007 is closed "blocked" by owner decision of 2026-12-13 (PR #1961, cited
+  from the orchestrator instruction); the 27 public tasks that passed the local checks
+  stay `qa-incomplete` with the exploit agent `not-run`. Regenerated 2026-12-13 for
+  the OD-8 rebuilt task set.
 - [ ] T012 (REQ-008 / SC-008): Run the OD-4 cross adversarial review per task: blind Claude and Codex reviews with model ids and versions, hashes recorded before either sees the other, two cross-critiques and an owner adjudication for each disagreement.
   Dependencies: T009 T010, OD-4. Target files: `corpus/reviews/` (public tasks and
   receipts), private store (private-holdout details). Verification: procedure_008.
   Planned evidence:
-  `evidence/t012-reviews.json`; obtained: none.
+  `evidence/t012-reviews.json`; obtained: none, not ticked. Pending deviations
+  recorded 2026-12-13 in `evidence/t012-claude-half.json`: the Claude half (owner order
+  "Claude aquí y Codex después") did not run because the implementer session had no
+  subagent tool and a non-blind review would break REQ-008; the Codex half and the
+  owner adjudication are pending. The blind Claude half that later ran
+  (`evidence/t012-claude-half.json`) read the first construction and is superseded by
+  the OD-8 rebuild (moved to `corpus/reviews/claude/superseded-20261213/`); a new blind
+  review of the rebuilt tasks is pending. Owner ruling 2026-12-13 (OD-12a, "Accept,
+  note the gap (Recommended)"): `pr-1026` is accepted and `view_serve` has no direct
+  regression guard in it (its test module fails at import before the fix); the review
+  file is left byte-identical.
 - [ ] T013 (REQ-012 / SC-012): Write the contamination record: canary id, public source date and relation to each
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store
   (private-holdout rows). Verification: procedure_012. Planned
-  evidence: `evidence/t013-contamination.json`; obtained: none.
+  evidence: `evidence/t013-contamination.json`; obtained: public rows only,
+  not ticked because the task text names the private store. Obtained 2026-12-13:
+  `corpus/contamination.json` and `evidence/t013-contamination.json` for the 28 built
+  public tasks; no record names a knowledge cutoff, so every relation reads "cutoff not
+  stated"; the private-holdout rows are the owner's, in the private store (pending).
+  Regenerated 2026-12-13 after the OD-8 rebuild (canary ids kept).
 
 ## Phase P4 — infrastructure controls
 
@@ -123,4 +188,5 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   recorded against its separate 20-task target (REQ-013). Dependencies: T009–T015.
   Target files:
   `evidence/t016-freeze.json`. Verification: procedure_013. Planned evidence:
-  `evidence/t016-freeze.json`; obtained: none.
+  `evidence/t016-freeze.json`; obtained: none. The freeze packet must cite
+  `evidence/t009-ablation.json` (OD-13, the descriptive ungraded-hunk fraction per task).

@@ -1,0 +1,47 @@
+{
+  "artifacts": [
+    {"path": "agent_braid/harness_skill_admission.py", "sha256": "5583de680e640fb65ddd0e1b8dd28315e7cc31e02e7abd6d7c36dca0a7aa6ada"},
+    {"path": "tests/test_harness_skill_admission.py", "sha256": "81b306db384ec7bef8a68d571bde5995510d4c4deafd6ef9e20e0bb29a55181e"},
+    {"path": "tests/fixtures/spec092-skill-admission.json", "sha256": "b34be4440629845cd9d29625f3e4546482ab00d25ccb51c13197757d0a6b8386"}
+  ],
+  "baseCommit": "461469350382d59f5c9803b3f446dead1a3ef482",
+  "commands": [
+    {"command": "python3 -m unittest tests.test_harness_skill_admission", "exit": 0, "tests": 27, "outcome": "OK"},
+    {"command": "python3 -m scripts.validate_spec_kit", "exit": 0, "outcome": "Spec Kit structural gates passed"}
+  ],
+  "corpus": {
+    "inputsSha256": "510b6c502f06186242a0a6bdfbba1715e668e8db3efdf3244e2e3c7ed8077ca0",
+    "cases": 24,
+    "counts": {"admitted": 12, "abstained": 12, "byReason": {"below-floor": 3, "near-tie": 2, "no-skills": 1, "too-few-terms": 6}},
+    "constants": {"floor": "10/1", "minTerms": 2, "margin": "3/1"},
+    "note": "Synthetic; a regression pin, not a measure of admission accuracy."
+  },
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Lexical BM25 abstains on paraphrase; admission accuracy is not measured (REQ-010).",
+    "The idf is the rational (N - n + 1/2) / (n + 1/2) + 1, a log-free stand-in so scores stay exact Fractions; contract v0.2 fixes k1 and b only.",
+    "A usage jump past both thresholds emits one record (0.96) and marks both fired.",
+    "checkpoint_proposal binds the entry to placeholder source, host, tool-set and policy hashes, so ExperienceStore.query excludes it; the entry stays quarantined and needs a human decision to activate.",
+    "Mutation controls patch one rule at a time; the sort tie-break by name is an equivalent mutant (a tie has margin 0 and abstains)."
+  ],
+  "mutationControls": [
+    {"rule": "margin check (near-tie)", "mutation": "if best - runner < MARGIN -> if False", "result": "killed (2 tests fail)"},
+    {"rule": "floor check", "mutation": "if best < FLOOR -> if False", "result": "killed (1)"},
+    {"rule": "minimum terms", "mutation": "if matched[top] < MIN_TERMS -> if False", "result": "killed (2)"},
+    {"rule": "runner-up of 0 for one skill", "mutation": "runner forced to 0", "result": "killed (2)"},
+    {"rule": "threshold fires once", "mutation": "if not fresh -> if False", "result": "killed (6)"},
+    {"rule": "90/96 boundary", "mutation": ">= -> >", "result": "killed (5)"},
+    {"rule": "fired-state kept", "mutation": "fired = state.fired", "result": "killed (5)"},
+    {"rule": "proposal kind inconclusive", "mutation": "kind positive", "result": "killed (1)"},
+    {"rule": "BM25 k1 pin", "mutation": "K1 6/5 -> 7/5", "result": "killed (1)"},
+    {"rule": "duplicate skill refusal", "mutation": "removed", "result": "killed (1)"},
+    {"rule": "64 skill bound", "mutation": "removed", "result": "killed (1)"},
+    {"rule": "name tie-break", "mutation": "tie-break by index", "result": "survived (equivalent mutant)"}
+  ],
+  "outcome": "OK (27 tests; 11 of 12 mutation controls killed, 1 equivalent)",
+  "requirements": ["REQ-010", "REQ-011", "REQ-014", "REQ-015"],
+  "procedure": ["procedure_010", "procedure_011"],
+  "task": "T009"
+}

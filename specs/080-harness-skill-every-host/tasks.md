@@ -98,6 +98,7 @@ configuration or publishes before T015.
   Dependencies: T002, T004, T005, T006, T008, T010, T011. Target files:
   `evidence/t012-release.json`. Verification: procedure_010. Planned evidence:
   `evidence/t012-release.json`; obtained: none.
+  Owner decision 2026-12-13 (`evidence/owner-decisions-20261213.md`, "Esperar al run medido"): T012 waits for the measured T010 run; it is not recorded before that run exists.
 - [ ] T013 (REQ-010 / SC-010): Update docs for the T012 outcome: `HARNESSING.md` availability table, the `harness_cli.py` module docstring (OD-7) and release notes.
   Dependencies: T012. Target files: `docs/tooling/HARNESSING.md`,
   `agent_braid/harness_cli.py`, release notes. Verification: procedure_010. Planned

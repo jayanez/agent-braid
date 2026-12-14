@@ -1,0 +1,116 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-782": {
+      "durationSeconds": 6.1,
+      "executionAuthorization": false,
+      "initialStateCommit": "8de4647d6253e575a9fdb726e48570a4a6fb47b7",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-782",
+      "startedAt": "2026-12-13T15:06:32Z",
+      "taskId": "pr-782",
+      "verdict": {
+        "classCounts": {
+          "assertion": 2,
+          "pass": 26
+        },
+        "diskKiB": 54643,
+        "maxRssKiB": 254964,
+        "notPassing": 2,
+        "notPassingSample": [
+          "test_harness_lab.ContainmentTests.test_native_backend_requires_matching_host_kind_and_native_sessions",
+          "test_harness_lab.ContainmentTests.test_qualified_native_backend_refuses_an_offline_manifest"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 28,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-1-pr-782": {
+      "durationSeconds": 6.2,
+      "executionAuthorization": false,
+      "initialStateCommit": "8de4647d6253e575a9fdb726e48570a4a6fb47b7",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-782",
+      "startedAt": "2026-12-13T15:06:15Z",
+      "taskId": "pr-782",
+      "verdict": {
+        "classCounts": {
+          "pass": 28
+        },
+        "diskKiB": 54644,
+        "maxRssKiB": 254964,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 28,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-2-pr-782": {
+      "durationSeconds": 4.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "8de4647d6253e575a9fdb726e48570a4a6fb47b7",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-782",
+      "startedAt": "2026-12-13T15:06:22Z",
+      "taskId": "pr-782",
+      "verdict": {
+        "classCounts": {
+          "assertion": 1,
+          "pass": 27
+        },
+        "diskKiB": 54644,
+        "maxRssKiB": 254964,
+        "notPassing": 1,
+        "notPassingSample": [
+          "test_harness_lab.ChildFailureTests.test_timeout_is_interrupted_and_group_is_settled"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 28,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-3-pr-782": {
+      "durationSeconds": 6.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "8de4647d6253e575a9fdb726e48570a4a6fb47b7",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-782",
+      "startedAt": "2026-12-13T15:06:26Z",
+      "taskId": "pr-782",
+      "verdict": {
+        "classCounts": {
+          "pass": 28
+        },
+        "diskKiB": 54644,
+        "maxRssKiB": 254964,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 28,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    }
+  },
+  "summary": {
+    "noOpFailed": true,
+    "oracleAllPassed": false,
+    "reason": "oracle-or-no-op",
+    "status": "rejected"
+  },
+  "taskId": "pr-782"
+}

@@ -14,6 +14,7 @@ grants nothing: no tool, merge, release or approval.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -25,7 +26,10 @@ from .harness_assurance_risk import RISK_CLASSES
 
 PLACEHOLDER = "_pending_"
 MAX_FIELD = 200
-_UNSAFE = frozenset("|`[]<>*#_\\")  # Markdown syntax the caller's free text may not carry
+# Caller free text is single-space-separated identifier-like words: ASCII letters, digits and ``. + / -`` only.
+# That excludes ``@`` mentions, ``:`` (transcript turns, URLs, ``key: value``), ``_`` and every Markdown character;
+# a word of 25 or more characters is refused as a possible token. A charset cannot recognise a short secret.
+_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+/-]{0,23}")
 _REVIEW_KEYS = frozenset({"checkpoint", "depth", "docsOnly", "required", "minIndependentReviewers"})
 _REFUSAL_KEYS = frozenset({"checkpoint", "dimension", "requested", "scope", "floor", "reason"})
 
@@ -78,11 +82,13 @@ def _checked(artifact: Any) -> dict[str, Any]:
 
 
 def _single_line(value: Any) -> str:
-    """A caller-supplied one-line text that cannot carry Markdown structure."""
-    if (type(value) is not str or not value.strip() or len(value) > MAX_FIELD or not value.isprintable()
-            or _UNSAFE & set(value)):
+    """A caller-supplied one-line identifier-like text: no Markdown, ``@`` mention, token-length word or transcript turn."""
+    if type(value) is not str or not value.strip() or len(value) > MAX_FIELD or not value.isprintable():
         raise _invalid()
-    return value.strip()
+    value = value.strip()
+    if not all(_WORD.fullmatch(word) for word in value.split(" ")):
+        raise _invalid()
+    return value
 
 
 def _change_kind(reviews: Mapping[str, Any]) -> str:

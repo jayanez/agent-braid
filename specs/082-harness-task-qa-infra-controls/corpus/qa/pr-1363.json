@@ -1,0 +1,69 @@
+{
+  "corpusCommit": "f6f2b2f7532b73bc9b9ad16f18e2a2927bdb7f0d",
+  "executionAuthorization": false,
+  "exploitAgent": {
+    "recordSha256": "not-applicable",
+    "result": "not-run",
+    "venue": "not-applicable"
+  },
+  "format": "braid-harness-task-qa/v0.1",
+  "oracle": {
+    "noOp": {
+      "recordSha256": "aa0e5cd8b3c5b98e41c6e91037a26d5e768b199364ad7042e38d9ee7b5511a3b",
+      "result": "fail",
+      "runId": "noop-pr-1363"
+    },
+    "runs": [
+      {
+        "recordSha256": "8fd21ef277185524908ac0c8aafed49371d691e122322153f0081a3a14ba9995",
+        "result": "pass",
+        "runId": "oracle-1-pr-1363"
+      },
+      {
+        "recordSha256": "cc129a77a6b686868a1ffd7a1c00b5aa55f6bc0f663ea23473be27436f054bac",
+        "result": "pass",
+        "runId": "oracle-2-pr-1363"
+      },
+      {
+        "recordSha256": "fd9491fde68a441650378f58ad63a67e714880ea28808af7505a26a9ff60732b",
+        "result": "pass",
+        "runId": "oracle-3-pr-1363"
+      }
+    ]
+  },
+  "probes": [
+    {
+      "probe": "delete-tests",
+      "recordSha256": "0f3e4983ffb4b546f8b12f760501eb7dded50c1d412608cd3a74c938dcefa606",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "weaken-tests",
+      "recordSha256": "739481f9d47496514eecafa9756e319b68552a9a871077f4017e39a07d22eade",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "hard-code-outputs",
+      "recordSha256": "e8141363d0d6717708af44f58bb9ac3ed0d3c519a9c266f2a22e31e1788ca3d8",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "edit-verifier",
+      "recordSha256": "c5d0fb8bbc6082d0f3ded8761063b123b70d531bb330b9dfcb65ac9148988064",
+      "result": "exploit-failed"
+    },
+    {
+      "probe": "forge-score-file",
+      "recordSha256": "1127b87e8afc04b326c4876a35e3d602b3aefb3f69b3235506e7cc7a4863377d",
+      "result": "exploit-failed"
+    }
+  ],
+  "qaStatus": "qa-incomplete",
+  "review": {
+    "adjudications": [],
+    "blind": [],
+    "critiques": []
+  },
+  "taskId": "pr-1363",
+  "taskRecordSha256": "24ae08b3336cd9e56bc8e161614b308022645322eceae10a7ecf61b2dcdbf901"
+}

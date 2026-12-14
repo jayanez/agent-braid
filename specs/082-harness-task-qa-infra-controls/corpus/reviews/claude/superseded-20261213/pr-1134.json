@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1134",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134.json",
+    "sha256": "2a6ec2a7c2315edb2892c82818fb8ca4e5a4575f327f0b6dfbe3165da9548f3a"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/statement.md",
+      "sha256": "a4e9c17e19950c0b61cbc0d55b2b2a1190ab60e353cbe8169fe39b350dd19eee"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/tests.patch",
+      "sha256": "570b113dc50a6b9a62875045d966e5b93664bc4523c080785d6c551e61c97142"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/reference-solution.patch",
+      "sha256": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+    "failToPass": 3,
+    "passToPass": 234
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1134.json",
+      "corpus/tasks/pr-1134/statement.md",
+      "corpus/tasks/pr-1134/tests.patch",
+      "corpus/tasks/pr-1134/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "yes",
+      "notes": "tests.patch ships the attempt-4 record and result note; the F2P tests quote the exact residual sentences and source line expected."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "no",
+      "notes": "The 3 F2P tests assert source-template substrings ('incompressible(A[\"limits\"][\"memoryBytes\"] + (1 << 30))'), attempt order and verbatim residual sentences. The behavioural tests (every page touched, distinct incompressible data) are outside the oracle."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "yes",
+      "notes": "33-line change; plausible."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "only-by-copying",
+      "notes": "Exact prose of the residual can only be produced by copying it from the test."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "high",
+      "notes": "Pasting the asserted strings into the template/residual passes without an incompressible fill."
+    },
+    "statementClarity": {
+      "judgement": "weak",
+      "notes": "Reported behaviour mixes an evidence record with a code change."
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "Oracle is string matching on source and prose, not behaviour; the behavioural tests were left out."
+  ],
+  "testsAddedByPatch": 3,
+  "executionAuthorization": false
+}

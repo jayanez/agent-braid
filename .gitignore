@@ -45,3 +45,6 @@ fixtures/private/
 .agents/*
 !.agents/skills/
 .codex/
+
+# Pointer journal locks (SPEC-085 T009): the save keeps a .lock file beside the journal
+harness-pointers/*.lock
