@@ -119,14 +119,19 @@ class QualifiedPolicyTests(unittest.TestCase):
         with self.assertRaises((hn.NativeWiringError, mac.LabError)):
             self.build(run_root="/Users/braidlab/other/run")  # profile bytes move, so profileSha256 drifts
 
-    def test_the_issued_environment_builds_the_policy_from_the_lab_paths(self):
+    def test_the_2026_11_17_environment_no_longer_matches_the_t012_catalog(self):
+        # SPEC-065 T012-01/02 (re-qualification fixes, 2026-12-13) moved the probe catalog: the issuance of
+        # 2026-11-17 (t009-20261117c) no longer covers the code, and the policy built from its environment
+        # fails closed until the next founder issuance repins ENVIRONMENT (runbook A, step A11)
         env = json.loads(ENVIRONMENT.read_bytes())
         self.assertEqual(env["environmentSha256"],
                          "600ba86d00b7ff9a77170f720f78803aa959fc94e42357aab274f246316dc556")
-        self.assertEqual(env["probeCatalogSha256"], hn.probe_catalog_sha256())
-        policy = self.build(env)
-        self.assertEqual((policy.claude_sha256, policy.sandbox_exec_sha256),
-                         (env["claudeSha256"], env["sandboxExecSha256"]))
+        self.assertEqual(env["probeCatalogSha256"],
+                         "c8952ac3e4fdf086c568f959a508780c4187349a2ba2f8af69b63fbf30e6aef5")
+        self.assertNotEqual(env["probeCatalogSha256"], hn.probe_catalog_sha256())
+        with self.assertRaises(hn.NativeWiringError) as caught:
+            self.build(env)
+        self.assertEqual(caught.exception.reason, "environment-drift")
 
     def test_the_superseded_environment_document_no_longer_matches_the_moved_catalog(self):
         # SPEC-065 T013 (founder amendment of NC-2, 2026-11-13) moved the probe catalog: the qualification of
