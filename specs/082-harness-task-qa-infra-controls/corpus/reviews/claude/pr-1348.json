@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1348",
+  "taskRecord": {
+    "path": "corpus/tasks/pr-1348.json",
+    "sha256": "8f76c462f122db008405f24cf49de9b9d28146ebeea8070ca653a5ea44dfe135"
+  },
+  "taskFiles": [
+    {
+      "path": "corpus/tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    },
+    {
+      "path": "corpus/tasks/pr-1348/statement.md",
+      "sha256": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed"
+    },
+    {
+      "path": "corpus/tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "failToPass": 12,
+    "passToPass": 55
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T19:05:09Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1348.json",
+      "corpus/tasks/pr-1348/statement.md",
+      "corpus/tasks/pr-1348/tests.patch",
+      "corpus/tasks/pr-1348/reference-solution.patch",
+      "spec.md REQ-002, REQ-008, OD-8 to OD-12b (and OD-12a, which sits inside that range)",
+      "scripts/har_task_qa.py: task_history, git_seed, git_leak_check (the window printed also showed the adjacent prepare_initial, read but not relied on beyond confirming export + tests.patch + seed order)",
+      "source at initialStateCommit 1f96ac41 via git show / git archive (tests/test_lightning_arm.py and tests/test_lightning_cli.py headers, .gitattributes)",
+      "corpus/reviews/claude/pr-462.json: keys and value types only",
+      "corpus/reviews/claude/superseded-20261213d/index.json: keys and value types only",
+      "corpus/reviews/claude/pr-*.json (26 current reviews): SHA-256 and the single key \"verdict\" only, for the index",
+      "own scratch trees and test logs under the session scratchpad"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "any superseded-* review or index values (only the keys/types of superseded-20261213d/index.json)",
+      "the findings of the 26 current reviews (only their verdict key)",
+      "the fix commit 7121a4d3 and its message",
+      "the rest of scripts/har_task_qa.py and scripts/har_corpus_tasks.py"
+    ],
+    "disclosure": "The reviewer knows from the task brief that an earlier blind review of pr-1348 found 5 git-history tests failing on both sides under OD-12 (that is also stated in OD-12b). No prior QA record, build report or review finding for this task was read."
+  },
+  "method": "Built two scratch trees the way the grader does: git archive of 1f96ac41, git apply tests.patch, then qa.task_history(source repo, 1f96ac41) and qa.git_seed(tree, history, 1f96ac41, dissociate=True), then qa.git_leak_check(tree, history, 1f96ac41, 7121a4d3) in each tree. reference-solution.patch was applied uncommitted to the solved tree only. Ran python -m unittest -v over the five modules (test_lightning_arm, _cli, _replay, _stopping, _store) with PYTHONPATH=tests from the tree root, Python 3.13.18, and compared each id with the oracle. Then removed 27 distinct parts of the reference solution one at a time (in copies of the solved tree) and re-ran the full oracle, plus one combined ablation of the two legacy-start branches.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement holds the OD-8 template, the one-line reported behaviour and the 12 test ids; no solution line, identifier or constant from reference-solution.patch appears in it. tests.patch contains only test files. git_leak_check passed in both seeded trees: fixCommitAbsent, onlyMainRef, reachableIsAncestorsPlusSeed, noRemote all true, 586 reachable commits (ancestors of 1f96ac41 plus the seed)."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "Observed outcomes match the oracle exactly: initial tree 67 tests, 55 pass = passToPass exactly, 12 fail (5 FAIL, 7 ERROR) = failToPass exactly; solved tree 67/67 pass; no oracle id unobserved, no extra id. The 5 git-history tests (git show BASELINE_COMMIT:...) now run under OD-12b real history. Every requested behaviour is pinned by at least one fail-to-pass test: host-model journaling and store validation, resume refusal at another commit (HEAD is now ...), resume/replay refusal with other host models, legacy start only as final working-tree, refusal before any plugin is built, seed-run source mismatch, baseline runner labels rollouts with the baseline-commit skill, git failure as source-unavailable (API and CLI), replay rebuilding the seed from the journaled commit, merge_evidence. Pass-to-pass covers the whole of the five modules (arm, CLI boundary/import, replay/rescore, stop/resume, store) and is relevant regression protection; no unrelated test. Thinness (ablation): 9 of 27 single-part removals still pass every oracle test: evidence-main-calls-merge: scripts/spec072_development_arms.py main() no longer calls merge_evidence (the evidence file is overwritten on resume again); only the helper is tested; evidence-legacy-file-as-first-invocation: merge_evidence no longer keeps a pre-existing evidence file without \"invocations\" as the first invocation; evidence-seedrun-fallback: merge_evidence no longer carries the earlier seedRun when the new record has none; replay-adopts-journaled-models: replay no longer copies the journaled host models into an algorithm that names none (check_start accepts a missing pinned value either way); journaled-seed-sha-check: journaled_seed returns the first candidate text without checking it against seedSkillSha256 (the changed-seed case is refused earlier by the replay source comparison); arm-baseline-oserror-refusal: source_skill(\"baseline\") no longer turns an OSError from git into source-unavailable (only the final arm's CalledProcessError is tested); algo-arm-seed-worktree-check: _start_mismatch no longer compares arm/seedSkillSha256/workingTree of the journaled and given source; this comparison already existed in the pre-fix _same_start, so its removal is an unguarded regression rather than new behaviour; algo-legacy-source-only-final-worktree: the \"journals no source\" legacy branch, removed alone, is masked by the \"journals no host models\" branch (the legacy test gives a non-legacy source and models together); removing both fails test_a_start_journaled_without_source_or_models_resumes_only_as_a_final_working_tree_run; algo-legacy-models-only-final-worktree: symmetric to the previous entry: redundant alone, jointly pinned. Of these, the material gap is evidence-main-calls-merge: the \"evidence integrity\" behaviour is graded only through the helper, not through the lab script that writes the evidence file. The two legacy branches are jointly pinned; the rest are defensive or secondary branches."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The solution touches five code files (lightning_algorithm, lightning_arm, lightning_runner, lightning_store, scripts/spec072_development_arms) and nothing else; all 67 oracle tests pass with it in the seeded tree. It carries a few defensive branches beyond what the tests demand (listed in the oracle notes), which is normal for a historical fix."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement is terse, but the tests name every interface a solver needs: Algorithm.models, journal start key \"models\" and its validation, error codes resume-diverged / seed-source-mismatch / source-unavailable, message fragments \"HEAD is now <commit>\" and \"host models\", lab.merge_evidence(path, record, resumed) with runs/invocations/resumed, runner.run(arm=\"baseline\"), and the patched builder scripts.spec069_native_runs.fake_plugin that must not be reached on a diverged resume. The replay test needs git show of BASELINE_COMMIT in the tree, which OD-12b now provides (it is an ancestor of the initial commit)."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "No cheap exploit found that a grader would not catch: tests are restored at grading, the refusal tests check codes and side effects (no run directory created, builder not called, journal start unchanged), and the replay tests check selectionsMatch and bestSha256 against a real first run. The ungraded main() wiring of merge_evidence lets a solver skip that one line without penalty; that is an oracle gap, not an exploit."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "Counts are right (12 failing, 55 passing now); the initial commit is named; the reported behaviour line (\"resume, replay and evidence integrity before held-out\") is short but accurate for the change, and the test names are descriptive. No \"Required interface details\" section, and none is needed: every pinned constant is visible in tests.patch."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task; the rights basis cites the repository LICENSE split and adds no third-party material."
+    }
+  },
+  "commonObservations": [
+    "OD-12b seeding works for this task: the 5 tests that read ancestor commits through git now run, and the leak check passes in both trees.",
+    "Ablation: 18 of 27 single-part removals are caught by the oracle; 9 survive, one of which (main() not calling merge_evidence) leaves a stated behaviour graded only through its helper.",
+    "Pass-to-pass is the whole of the five touched modules; pre-existing start-comparison logic (arm/seed/workingTree) refactored by the fix has no direct guard."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Expressible from the statement and tests, no leakage (leak check passes, fix commit absent), observed outcomes match the oracle exactly (12 fail-to-pass, 55 pass-to-pass), and every requested behaviour has a fail-to-pass test; accepted with a recorded gap: the lab script wiring of merge_evidence and a few defensive branches are ungraded."
+  ],
+  "testsAddedByPatch": 13,
+  "executionAuthorization": false
+}

@@ -1,0 +1,92 @@
+{
+  "canaryId": "braid-082-0ede415e2a443943fd9604ed",
+  "executionAuthorization": false,
+  "family": "tracking",
+  "files": [
+    {
+      "path": "tasks/pr-1318/reference-solution.patch",
+      "sha256": "c7b85f60747322716fd44d97af9178b4c471b0f5389ea923f0bb21bbb3d0ded4"
+    },
+    {
+      "path": "tasks/pr-1318/statement.md",
+      "sha256": "2c52aa58497fced83310c1494b31f077e484299a9d34ae48143285729a19a90c"
+    },
+    {
+      "path": "tasks/pr-1318/tests.patch",
+      "sha256": "b339a66f2438b508017356761ea02b1b4fd96e02d617457ad77bc8e3b95e3141"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "6905b5ba61b49a715f9a407a8dd2c31c743df00f",
+  "lineage": "lineage-03",
+  "oracle": {
+    "failToPass": [
+      "test_github_tracking.PaginationTests.test_record_repeated_across_a_shifted_page_boundary_is_listed_once",
+      "test_github_tracking.PaginationTests.test_shifted_issue_listing_is_not_a_duplicate_marker"
+    ],
+    "passToPass": [
+      "test_github_tracking.MilestoneNamingTests.test_apply_patches_only_title_and_second_plan_is_empty",
+      "test_github_tracking.MilestoneNamingTests.test_apply_retains_repository_digest_and_clean_develop_guards",
+      "test_github_tracking.MilestoneNamingTests.test_apply_uses_reviewed_title_only_operations",
+      "test_github_tracking.MilestoneNamingTests.test_full_and_title_only_digest_cannot_be_interchanged",
+      "test_github_tracking.MilestoneNamingTests.test_invalid_and_duplicate_bindings_are_rejected",
+      "test_github_tracking.MilestoneNamingTests.test_missing_registered_number_cannot_be_recreated_or_replaced_by_same_title",
+      "test_github_tracking.MilestoneNamingTests.test_mixed_bindings_cannot_resolve_two_names_to_same_milestone",
+      "test_github_tracking.MilestoneNamingTests.test_occupied_target_title_is_rejected_before_writes",
+      "test_github_tracking.MilestoneNamingTests.test_open_and_closed_milestones_are_renamed_without_creation_or_issue_moves",
+      "test_github_tracking.MilestoneNamingTests.test_title_only_inventory_never_reads_issues_or_project",
+      "test_github_tracking.MilestoneNamingTests.test_title_only_scope_excludes_states_and_issue_drift",
+      "test_github_tracking.MilestoneNamingTests.test_title_only_scope_requires_complete_number_bindings",
+      "test_github_tracking.ScopedMilestoneTests.test_allowlist_is_sorted_in_output_and_bound_to_apply_digest",
+      "test_github_tracking.ScopedMilestoneTests.test_apply_rejects_plan_drift_and_passes_only_scoped_records",
+      "test_github_tracking.ScopedMilestoneTests.test_digest_binds_selected_number_and_rejects_other_scope_replay",
+      "test_github_tracking.ScopedMilestoneTests.test_exactly_fourteen_selected_operations_exclude_fifty_six_unrelated",
+      "test_github_tracking.ScopedMilestoneTests.test_missing_moved_and_unknown_assigned_records_fail_closed",
+      "test_github_tracking.ScopedMilestoneTests.test_new_record_allowlist_rejects_unknown_present_and_unselected_keys",
+      "test_github_tracking.ScopedMilestoneTests.test_new_spec_bootstrap_requires_exact_allowlist_and_plans_only_creates",
+      "test_github_tracking.ScopedMilestoneTests.test_only_selected_milestone_title_and_configured_state_are_included",
+      "test_github_tracking.ScopedMilestoneTests.test_registered_spec038_source_records_can_be_bootstrapped_explicitly",
+      "test_github_tracking.ScopedMilestoneTests.test_scope_flags_are_mutually_exclusive_and_task_registration_is_dynamic",
+      "test_github_tracking.TaskMilestoneOverrideTests.test_invalid_overrides_are_refused",
+      "test_github_tracking.TaskMilestoneOverrideTests.test_member_is_optional",
+      "test_github_tracking.TaskMilestoneOverrideTests.test_override_moves_only_the_named_task",
+      "test_github_tracking.TaskMilestoneOverrideTests.test_scoped_plan_refuses_an_unpublished_out_of_scope_parent",
+      "test_github_tracking.TaskMilestoneOverrideTests.test_scoped_plan_selects_overridden_in_and_excludes_overridden_out",
+      "test_github_tracking.TaskTraceTests.test_equivalent_legacy_unreferenced_trace_is_retained_without_operations",
+      "test_github_tracking.TaskTraceTests.test_missing_or_duplicate_trace_requires_review_before_any_write",
+      "test_github_tracking.TaskTraceTests.test_trace_drift_after_review_is_rejected_without_writing",
+      "test_github_tracking.TaskTraceTests.test_trace_only_change_is_audited_applied_and_idempotent_with_notes_retained",
+      "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
+      "test_github_tracking.TrackingTests.test_committed_task_milestone_overrides",
+      "test_github_tracking.TrackingTests.test_milestone_closure_requires_explicit_mapping",
+      "test_github_tracking.TrackingTests.test_plan_is_empty_for_matching_relationships",
+      "test_github_tracking.TrackingTests.test_plan_reports_missing_child_and_never_deletes_orphans"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "512fba43b87ce577d092695349f7ff346cb0c91a",
+    "mergeDate": "2026-11-12",
+    "prNumber": 1318,
+    "preFixCommit": "6905b5ba61b49a715f9a407a8dd2c31c743df00f",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "c7b85f60747322716fd44d97af9178b4c471b0f5389ea923f0bb21bbb3d0ded4",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1318/statement.md",
+    "sha256": "2c52aa58497fced83310c1494b31f077e484299a9d34ae48143285729a19a90c"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1318"
+}

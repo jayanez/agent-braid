@@ -1,0 +1,73 @@
+{
+  "canaryId": "braid-082-acc52c7ad532765654e1c9d7",
+  "executionAuthorization": false,
+  "family": "074",
+  "files": [
+    {
+      "path": "tasks/pr-1368/reference-solution.patch",
+      "sha256": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f"
+    },
+    {
+      "path": "tasks/pr-1368/statement.md",
+      "sha256": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1"
+    },
+    {
+      "path": "tasks/pr-1368/tests.patch",
+      "sha256": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "87395f9d00be8e664f1ccf5234569e134e19f09d",
+  "lineage": "lineage-13",
+  "oracle": {
+    "failToPass": [
+      "test_lightning_adapter.AdapterTests.test_loom_messages_and_triplets",
+      "test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms"
+    ],
+    "passToPass": [
+      "test_lightning_adapter.AdapterTests.test_a_duplicate_content_record_keeps_the_first",
+      "test_lightning_adapter.AdapterTests.test_first_sibling_gives_the_first_reward_to_the_first_request",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_attempt_id_is_pseudonymised",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_is_redacted_gated_and_validated",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_keeps_source_order",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_turns",
+      "test_lightning_adapter.AdapterTests.test_invalid_sources_are_refused",
+      "test_lightning_adapter.AdapterTests.test_loom_text_is_redacted",
+      "test_lightning_adapter.AdapterTests.test_outputs_are_deterministic",
+      "test_lightning_adapter.AdapterTests.test_rollout_messages_follow_the_turns",
+      "test_lightning_adapter.AdapterTests.test_rollout_triplets_are_redacted_with_rewards_and_losses",
+      "test_lightning_adapter.AdapterTests.test_system_one_episodes_are_read_only",
+      "test_lightning_adapter.AdapterTests.test_system_one_invalid_and_torn_lines_are_skipped_like_the_report",
+      "test_lightning_adapter.AdapterTests.test_system_one_refusals",
+      "test_lightning_adapter.AdapterTests.test_unlisted_source_reads_as_no_content",
+      "test_lightning_adapter.AdapterTests.test_unredacted_output_is_detected",
+      "test_lightning_adapter.AdapterTests.test_without_consent_outputs_are_content_free"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "76581c81bdcc830b34eda546c3724aab37baa464",
+    "mergeDate": "2026-11-14",
+    "prNumber": 1368,
+    "preFixCommit": "87395f9d00be8e664f1ccf5234569e134e19f09d",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1368/statement.md",
+    "sha256": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1368"
+}

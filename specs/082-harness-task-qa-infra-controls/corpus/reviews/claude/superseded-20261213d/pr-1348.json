@@ -1,0 +1,113 @@
+{
+  "format": "braid-harness-task-review/v0.1",
+  "spec": "SPEC-082",
+  "task": "T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1348",
+  "taskRecord": {
+    "path": "corpus/tasks/pr-1348.json",
+    "sha256": "ee71a161bb5731688065b00f9a7d6e028d7b6dca7ffaa7a80a1535ecc992b09c"
+  },
+  "taskFiles": [
+    {
+      "path": "corpus/tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    },
+    {
+      "path": "corpus/tasks/pr-1348/statement.md",
+      "sha256": "d65934fd0b0e7af3595b63000123858dbb31fecf85f063059901302d8deb8059"
+    },
+    {
+      "path": "corpus/tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "failToPass": 9,
+    "passToPass": 53
+  },
+  "reviewer": {
+    "name": "Claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind T012 reviewer)"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T18:38:00Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1348.json",
+      "corpus/tasks/pr-1348/statement.md",
+      "corpus/tasks/pr-1348/tests.patch",
+      "corpus/tasks/pr-1348/reference-solution.patch",
+      "spec.md REQ-002, REQ-008, OD-8 to OD-12 (and OD-12a, adjacent to OD-12)",
+      "scripts/har_task_qa.py git_seed and the constants and helpers it calls (SEED_IDENTITY, SEED_MESSAGE, _env_git, apply_patch)",
+      "source at initialStateCommit 1f96ac41 via git archive/git show (BASELINE_COMMIT in scripts/spec069_native_runs.py)",
+      "corpus/reviews/claude/pr-462.json keys and types only",
+      "corpus/reviews/claude/superseded-20261213c/index.json keys and types only",
+      "corpus/reviews/claude/pr-*.json (26 current reviews): SHA-256 and the single key verdict only",
+      "tasks.md T012 entry; git commit messages of 84ceb13b and afb01969"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "corpus/reviews/claude/superseded-*/ reviews (index read for keys and types only)",
+      "findings of the 26 current Claude reviews (only verdict and hash)",
+      "any Codex review (none exists)",
+      "scripts/har_task_qa.py beyond git_seed and its direct helpers; scripts/har_corpus_tasks.py"
+    ],
+    "disclosure": "Scratch trees outside the repository: git archive of 1f96ac41 plus tests.patch, seeded like git_seed (one commit, fixed identity and dates 2026-01-01T00:00:00+0000, message \"task initial state\", -c configuration only, GIT_CONFIG_GLOBAL=/dev/null, no template or hooks; seed commit ba7fac82950d1c3e451ccc921d5d6341b2091fb0); the solved tree is a copy plus the reference solution left uncommitted. The metadata string values of the existing review files (format, reviewKind, rubric judgement vocabulary) were not read: a request to read them was refused, so they are chosen here and may need aligning."
+  },
+  "method": "Ran the five touched modules (test_lightning_arm, _cli, _replay, _stopping, _store) with python -m unittest -v from the tree root (PYTHONPATH=root:tests) on both seeded trees: 67 tests each side. Observed fail-to-pass (counted-failing initial, ok solved) and pass-to-pass (ok both) equal the oracle lists exactly: 9 and 53, zero mismatches. The 5 tests in neither list fail on both sides. Thinness probe: the solved tree with the runner baseline label (lightning_runner.py), the seed-source check in seed_vectors and the journaled_seed rebuild in replay removed still passes all 62 oracle tests (a second run of the solved side, same outcomes).",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement is the PR title (\"resume, replay and evidence integrity before held-out\") plus the 9 test ids and counts; no solution line, file name or code is given."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The 9 fail-to-pass tests pin host-model journaling and validation, resume and replay refusal on another commit or host models (resume-diverged with \"HEAD is now <sha>\" and \"host models\" in the message), the legacy-start rule, git failure as source-unavailable in the API and the CLI, and merge_evidence. The 53 pass-to-pass tests cover the rest of the five modules (store, stop rules, resume, replay, CLI boundary). No unrelated tests. Gap: 3 of the 13 tests the patch adds (seed-source-mismatch refusal, baseline runner labels rollouts with the baseline skill, replay of a baseline-source run) need BASELINE_COMMIT 8f63c606 in git history and fail on both sides, so the corresponding solution parts are unpinned (confirmed by the thinness probe)."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "Five code files, all exercised by the behaviours named in the PR; makes all 9 fail-to-pass tests pass and keeps the 53 pass-to-pass tests passing. It also carries three behaviours the oracle cannot grade (see oracle notes)."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The tests fix every interface: Algorithm.models, start entry key models (dict of non-empty str to non-empty str), error codes resume-diverged and source-unavailable and their message fragments, merge_evidence(path, record, resumed) in scripts/spec072_development_arms.py, run_arm's resume check before fake_plugin is built. The seeded repository gives git rev-parse HEAD, which the final source needs."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "Each refusal test pairs a refused and an accepted resume or replay, so blanket refusal breaks the pass-to-pass resume tests; the store test checks four malformed shapes and one valid one. Tests are restored at grading. Not exploitable beyond the unpinned parts noted above."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "Counts and ids are accurate (9 failing, 53 passing). The behaviour line is only the PR title. The statement does not say that the tree is a one-commit repository without history, so 5 visible tests in the same modules (3 added by the patch) fail before and after any correct fix; an agent may spend effort on them, harmless to grading."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history (AGPL-3.0-only code and tests); no third-party material."
+    }
+  },
+  "commonObservations": [
+    "OD-12 did not recover every git-dependent test: 5 tests in the touched modules (3 added, 1 modified, 1 unchanged) need BASELINE_COMMIT 8f63c606 in history and fail on both sides; the other git readers (source final: git rev-parse HEAD) now pass and are graded.",
+    "Observed oracle equals the recorded oracle exactly: 9 fail-to-pass, 53 pass-to-pass, zero mismatches.",
+    "Task record and file hashes match the files.",
+    "Excluded, in neither list: test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill (added); initial code-error (RunnerError config-shape), solved code-error (RunnerError config-shape); needs a specific SHA in history: source_skill('baseline') runs git show 8f63c606:<skill> (BASELINE_COMMIT); the one-commit seeded repository does not contain that commit.",
+    "Excluded, in neither list: test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused (added); initial assertion, solved assertion ('config-shape' != 'seed-source-mismatch'); needs a specific SHA in history: the baseline source read (git show 8f63c606) refuses with config-shape before the seed-source check is reached.",
+    "Excluded, in neither list: test_lightning_arm.SourceTests.test_exploratory_arm_starts_from_the_baseline_source_and_journals_it (modified); initial code-error (RunnerError config-shape), solved code-error (RunnerError config-shape); needs a specific SHA in history (BASELINE_COMMIT 8f63c606 via git show).",
+    "Excluded, in neither list: test_lightning_replay.ReplayTests.test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit (added); initial code-error (RunnerError config-shape), solved code-error (RunnerError config-shape); needs a specific SHA in history (BASELINE_COMMIT 8f63c606 via git show).",
+    "Excluded, in neither list: test_lightning_arm.SourceTests.test_source_skill_pins_the_t010_guidance_or_the_working_tree (unchanged (reads git)); initial code-error (RunnerError config-shape), solved code-error (RunnerError config-shape); needs a specific SHA in history (BASELINE_COMMIT 8f63c606 via git show)."
+  ],
+  "verdict": "needs-owner",
+  "reasons": [
+    "Question: OD-12 seeds one commit, so 3 of the 13 tests the PR adds (seed-source-mismatch, baseline runner labelling, replay of a baseline-source run) plus 2 others need BASELINE_COMMIT 8f63c606 in history and are ungraded; the solution parts they cover are unpinned. Accept pr-1348 with this gap recorded, as OD-12a did for pr-1026, or amend the seeding so 8f63c606:<skill> is reachable? Recommendation: accept and note the gap (the 9 graded behaviours are the core of the PR and the oracle is exact), and optionally say in the statement that history is absent."
+  ],
+  "testsAddedByPatch": 13,
+  "executionAuthorization": false
+}
