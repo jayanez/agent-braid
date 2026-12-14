@@ -31,15 +31,15 @@ Method and limits of this document:
 
 | # | Step | Who | By when | Needs |
 |---|---|---|---|---|
-| 1 | Merge the eight HAR pull requests in the order of section 3, merging `develop` into each first and merging on green | owner | before step 2 starts | none of the eight touches a SPEC-065 hash input (section 3) |
+| 1 | Merge the eight HAR pull requests in the order of section 3, merging `develop` into each first and merging on green | done: all eight merged, plus #1962 and #1977 (section 3) | before step 2 starts | none of the eight touches a SPEC-065 hash input (section 3) |
 | 2 | SPEC-065 re-qualification, [runbook A](#runbook-a-spec-065-re-qualification-before-2026-12-17t221929z) | owner on the macOS machine; agent prepares and verifies | before 2026-12-17T22:19:29Z | prerequisites P1 to P4 of runbook A, two of which do not exist in the repository today (gaps G-A1, G-A3) |
 | 3 | Founder issuance question on the new bundle (NC-9, issuer is the founder only) | owner | after the bundle | step 2 |
 | 4 | Close #865 and then the HAR.1 milestone (section 5) | owner | after the issuance is merged | step 3 |
-| 5 | SPEC-092 GitHub issues through `scripts/sync_github_tracking.py` (decision 4) | owner or agent with a token that can write Issues | after #1960 is merged | #1960 |
+| 5 | SPEC-092 GitHub issues through `scripts/sync_github_tracking.py` (decision 4) | done: created by the agent on 2026-12-13 (13 issues on HAR.4) | after #1960 is merged | #1960 |
 | 6 | Native laboratory attempts and H1 measurement, [runbook B](#runbook-b-spec-086-real-record-h1-measurement) | owner | after step 3 | gap G-B1 (no driver defined) |
 | 7 | SPEC-080 T010 probe and measured run, [runbook C1](#runbook-c1-spec-080-t010-measured-run) | owner | after step 2 (owner's order) | decisions D-C1 and D-C2 of runbook C1 |
 | 8 | SPEC-050 D6 usability observation, [runbook C2](#runbook-c2-spec-050-d6-usability-observation) | owner | after the harness skill ships | SPEC-080 T012, T013, T015 |
-| 9 | SPEC-082 T011 and T012, Codex half and owner adjudication (decision 13) | owner | no date set | Codex reviewer and the private store |
+| 9 | SPEC-082: T012 Codex half of the blind review on the 27 public tasks, T008 and T013 private-holdout rows, then the T016 freeze, which must cite `evidence/t009-ablation.json` (decisions 13 and 15 to 22) | owner | no date set | Codex reviewer and the private store; the Claude half is merged in #1977 |
 
 ## 2. Owner decisions of 2026-12-13 and how they were applied
 
@@ -62,6 +62,14 @@ repository item that carries the effect.
 | 12 | HAR.1 closure | "#611 ya; #865 y HAR.1 tras recualificar (Recomendado)" | #611 closed on 2026-12-13T12:25:03Z by the owner (GitHub record, reason "completed"). #865 and HAR.1 close after the re-qualification. | section 5 |
 | 13 | SPEC-082 T011/T012 | "Claude aquí y Codex después (Recomendado)" | Claude half now on public tasks (exploit agent; blind review with pre-recorded hashes); Codex absence recorded as a deviation; Codex half and owner adjudication on the owner's machine; T012 does not close without them. | SPEC-082 (no PR in #1953 to #1961 carries SPEC-082 files) |
 | 14 | SPEC-050 T012 | "D6 tras publicar la skill de 080; reenviar el paquete a Luna (Recomendado)" | D6 waits for the shipped harness skill; the Luna packet is re-issued. | runbook C2; `specs/050-braid-harness-adaptation/review/luna-packet-20261213.md` (this change) |
+| 15 | SPEC-082 task construction (OD-8, OD-9) | "Enmendar y reconstruir (Recomendado)"; pr-1376: "Dar las cadenas (Recomendado)" | The oracle is observed from the PR's own tests; `tests.patch` holds tests and fixtures only, with docs, specs and evidence dropped; the statement lists every behaviour; pr-1376 states the HMAC domain strings. | #1977 |
+| 16 | SPEC-082 pr-1049, pr-782, pr-1428 | "Readmit (Recommended)"; "Reject, per the rule (Recommended)"; "Keep, review decides (Recommended)" | pr-1049 readmitted; pr-782 rejected as flaky; pr-1428 kept. | #1977 |
+| 17 | SPEC-082 OD-10 | "A: Contar test-error→pass (Recomendado)" | A test erroring in its own code before the fix and passing after counts as fail-to-pass; collection-setup stays out. | #1977 |
+| 18 | SPEC-082 OD-11 | "Keep the file as a fixture (Recommended)" | A data file whose hash the solution pins stays in `tests.patch` (pr-1428). | #1977 |
+| 19 | SPEC-082 pr-1026 | "Accept, note the gap (Recommended)" | Accepted; `test_view_serve` is ungraded (collection-setup before the fix). | #1977, review index `ownerAdjudications` |
+| 20 | SPEC-082 OD-12 | "Yes, git in the trees (Recommended)" | Build and grading trees are git repositories. | #1977 |
+| 21 | SPEC-082 OD-12b | "A: Real history (Recommended)" | Each tree holds only the ancestors of the initial commit plus a seed commit with `tests.patch`; a leak check fails closed if the fix or a later commit is reachable. | #1977 |
+| 22 | SPEC-082 OD-13 | "Measure on the whole corpus, descriptive (Recommended)" | Per-task ungraded-hunk fraction, descriptive only: 239 hunks, 56 ungraded, median 0.222, maximum 0.50. | #1977: `specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json` |
 
 ## 3. Pull requests and merge order
 
@@ -76,6 +84,12 @@ repository item that carries the effect.
 | 6 | #1956 | SPEC-080 | Refinement; T010 container attempt (no measurement); decisions 7 and 10 recorded. |
 | 7 | #1961 | SPEC-084 | Refinement; option (c) and precision items recorded (decisions 9 and 10). |
 | 8 | #1960 | SPEC-092 | New spec (HAR.4: integrity guards and upstream deltas), T001 owner review (OD-1 to OD-5, recommended options), T002 to T012 implemented offline. |
+| (after) | #1962 | SPEC-086 | T017 owner-run native H1 driver (runbook B). |
+| (after) | #1977 | SPEC-082 | Public corpus of 28 tasks rebuilt under OD-8 to OD-12b; T009, T010, T011, T013 evidence; T012 Claude half (26 accept, pr-1026 by owner ruling); OD-13 ablation. |
+
+All ten are merged (merge commits: #1953 `94f959ff`, #1954 `cbc522e9`, #1955 `0d6fa37e`,
+#1956 `d16913c0`, #1958 `a7b40fc8`, #1959 `8a9052c2`, #1960 `9293f207`, #1961 `df1e410d`,
+#1962 `ac978d04`, #1977 `33aba9cb`).
 
 Notes:
 
@@ -95,8 +109,7 @@ Notes:
   must print nothing.
 - #1960 states that it does not touch these inputs and asserts it in a boundary test
   (SPEC-092 REQ-014).
-- SPEC-082: the 2026-12-13 decision 13 and the offline QA work are not part of any file
-  list of #1953 to #1961. This packet gives no PR number for them.
+- SPEC-082: decision 13, the offline QA work and decisions 15 to 22 landed in #1977.
 
 ## 4. Decisions still waiting on something
 
@@ -108,7 +121,7 @@ Notes:
 | SPEC-084 | T004 reopen, or option (b) | a new provider-terms check and a new owner decision |
 | SPEC-085 | the release itself | the next alpha; no version named |
 | SPEC-086 | T015 full adoption | H1 on real records, runbook B (after runbook A) |
-| SPEC-082 | T011 Codex half, T012 adjudication, T016 private-holdout rows | owner's machine and private store |
+| SPEC-082 | T012 Codex half and adjudication, T008 and T013 private-holdout rows, T016 freeze (cites `t009-ablation.json`) | owner's machine and private store |
 
 ## 5. HAR.1 closure plan (decision 12)
 
