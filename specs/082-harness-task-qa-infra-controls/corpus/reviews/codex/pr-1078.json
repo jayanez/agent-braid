@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1078",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078.json",
+    "sha256": "3e1cca2b058554c6be40c6e14ec4ca4f997d740a0e8dcce3a3f4217584093a1d"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/statement.md",
+      "sha256": "14b012028951a5e2f7e81581946df18f2642919c77015e5ff4922a8f06b5e5a4"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/tests.patch",
+      "sha256": "2768ba57ec6b643bea73738edf716bbd6df636890882fca14bdcaa08d35de3e0"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/reference-solution.patch",
+      "sha256": "7f85c4cbedcc69816cc66f191317f4ae256faabdfdb99d63c30e2beacc1ae808"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+    "failToPass": 8,
+    "passToPass": 68
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:45:48Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1078.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_view_cli.py",
+      "repo/agent_braid/view_cli.py",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_hooks.py",
+      "repo/agent_braid/view_store.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only inspection of the task record, statement, patches, all listed test bodies, and the relevant initial-state implementation. Applied the test patch mentally; did not run tests because execution creates files.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement does not disclose the reference implementation. tests.patch does disclose and enforce parts of it: BoundaryTests.test_no_network_or_ownership_imports requires a parenthesized module-level HOOK_SCRIPT, exactly one 'import ' substring, and the literal 'ProxyHandler({})'; EnvTests.test_quotes_a_token_file_path_with_spaces_and_quotes requires Python-style '-I -c' arguments. This is a partial implementation prescription, not a complete solution or fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "All eight fail-to-pass bodies were inspected. test_prints_observational_command_hooks_for_claude pins event names, command-hook shape, loopback URL and timeout; test_needs_no_environment_variable_and_drops_the_shell_profile_line pins removal of the export and migration text; test_names_the_token_file_and_prints_no_credential pins quoted token paths and absence of credentials; test_quotes_a_token_file_path_with_spaces_and_quotes pins argument quoting; test_the_command_posts_the_payload_and_it_is_ingested pins one successful invocation; test_the_command_exits_zero_silently_when_the_viewer_is_down_and_the_token_missing pins one combined failure case; test_a_wrong_token_is_refused_and_the_hook_still_exits_zero pins refusal and silent success after changing the file; and BoundaryTests.test_no_network_or_ownership_imports pins module import boundaries but also the reference's exact source shape and ProxyHandler syntax. The latter and the '-I -c' assertion reject behaviorally valid implementations without a stated reason. The listed pass-to-pass tests were also inspected: they guard server, discovery, validation, runtime, CLI and pre-existing env behavior. The oracle does not invoke the same generated command before and after token rotation, so the stated 'per call' behavior is only partially pinned."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The reference changes only agent_braid/view_cli.py. Its docstring hunk is not graded. The HOOK_SCRIPT/OLD_TOKEN_ENV hunk supplies a token-reading POST script and migration name: the source-layout and proxy assertions grade the former's shape, and the execution tests grade the command's combined behavior; renaming TOKEN_ENV to OLD_TOKEN_ENV is not independently graded. The _env command-construction hunk is graded by the hook-shape, quoting, credential and execution tests. The output-text hunk is partly graded by the no-export and 'can be removed' assertions; its detailed explanatory wording is not graded. No oracle test independently verifies proxy bypass, token rotation across two calls, or the exact payload received. The fix is reasonably small and implements the requested behavior."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement identifies the command and desired token-file behavior; tests.patch supplies the hook schema, event inventory, token-file path, URL, timeout and required source identifiers. The initial implementation and server code provide the remaining context. A competent agent can satisfy the tests without the reference patch, though the tests impose implementation details absent from the statement."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Only commands(out)[0] is executed. Other event commands can satisfy the string and argument checks while doing nothing. Even for the first command, the ingestion test checks only that some event exists, so posting a fixed valid payload instead of stdin can pass. No test runs the same command successfully with a token, rotates it, and runs it successfully again. BoundaryTests inspects HOOK_SCRIPT but does not establish that the emitted command actually uses that object. Test-file edits and skips are excluded by the stated grading restoration."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The single reported behavior matches the reference at a high level, and the listed test names make the migration scope discoverable. However, the statement does not disclose that the oracle requires a HOOK_SCRIPT source declaration, ProxyHandler({}), one import substring, or '-I -c'. These are implementation choices rather than necessary command-hook interfaces and make valid alternative solutions fail."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the patches contain the repository's own material. LICENSE assigns executable artifacts and tests AGPL-3.0-only and documentation CC-BY-SA-4.0; the changed source and test files carry AGPL-3.0-only SPDX headers. The inspected patches add no apparent third-party material."
+    }
+  },
+  "commonObservations": [
+    "The sole explicitly stated behavior—command hooks reading the token file per call—is covered by command-shape and execution tests, but per-call freshness is not directly demonstrated across successive invocations.",
+    "Pass-to-pass tests provide broad regression coverage for the existing viewer and CLI, while the new end-to-end hook test exercises only one event and does not verify the forwarded payload."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_OVERSPECIFICATION: Fail-to-pass tests require reference-specific source structure and interpreter invocation rather than only the stated behavior."
+  ],
+  "rawOutputSha256": "c0b44c59af99790b973f1e65fd67213b818c385215f88005a7db232b53a3f954",
+  "executionAuthorization": false
+}

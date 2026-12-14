@@ -1,0 +1,105 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1299",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299.json",
+    "sha256": "a7742268c1debbf12aaa63fc2ff9c3a459ebccbadfa28850d8a73e3eb845964e"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299/statement.md",
+      "sha256": "b0e03d927d72c056eae893bdfffe9965a02dead0ccf6b59b405a86502098378c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299/tests.patch",
+      "sha256": "d29eb4217bd894a985e1e942d1d6f89f11235eba1e244e94a8ace9e7e4d66a94"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299/reference-solution.patch",
+      "sha256": "2aac9f7c2ee97a4de52a7ff585fd971d6bd699f77ba0b77cbca6654e394d0756"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "7e764596175ebfeea3f77466694f7331309507f8",
+    "failToPass": 1,
+    "passToPass": 35
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:45:40Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1299.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_spec066_git_history_replay.py",
+      "repo/research/s15b_git_history_replay.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, addendum, both patches, all listed test bodies, and the affected enumeration and replay code. Compared the sole reference-solution hunk with the oracle.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement identifies the desired command count without giving the Git option or a code-level solution. The added test comment describes the command-budget failure and its cause, but does not disclose the reference implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The sole fail-to-pass test, HardeningTests.test_many_local_branches_do_not_exhaust_the_enumeration_budget, creates 100 merged branches all pointing to main~1 and asserts one recorded branch-tip pair. It pins successful replay for that fixture, but never counts Git commands. The stated requirement to enumerate unmerged branches in one Git command is therefore untested. The 35 pass-to-pass tests guard existing labeling, gating, safety, deduplication, error handling, storage, and script behavior, but do not close this gap. The fail-to-pass test is related to the task, though its oracle is too thin."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The single hunk in research/s15b_git_history_replay.py adds --no-merged=<tip> to for-each-ref and removes the per-ref merge-base check. This preserves sorted ref enumeration and duplicate-tip handling while selecting unmerged local branches in one command. The new test fails without the hunk because the original loop exhausts its 64-command budget. No separate reference hunks are ungraded, although the exact one-command property of this hunk is not graded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement identifies T106 and the one-command goal; _enumerate in research/s15b_git_history_replay.py exposes the per-branch ancestry checks and budget, and the added test gives a reproducible scenario. No hidden constant or reference patch is needed to devise a fix."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "Increasing the 64-command enumeration budget lets the original per-branch implementation process the 100-branch fixture while retaining one ancestry command per branch. Alternatively, checking ancestry once per distinct object ID would pass this fixture because all 100 added branches share one tip, yet still use multiple commands for branches at distinct tips. Restoring tests at grading does not prevent either source-code workaround."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "The stated behavior, enumerating unmerged branches in one Git command, matches the reference change. T106 identifies the existing feature without prescribing a specific Git option or function."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and the repository's own material. The changed source and test files carry AGPL-3.0-only SPDX headers, consistent with the software terms and file-level precedence in repo/LICENSE. The supplied patches contain no identified third-party additions."
+    }
+  },
+  "commonObservations": [
+    "The statement lists one behavior: enumerating unmerged branches in one Git command. The fail-to-pass test covers the motivating budget failure, but does not pin the command-count requirement.",
+    "A command-count assertion around branch enumeration, with merged and unmerged branches at multiple distinct tips, would distinguish the requested behavior from budget increases and per-tip ancestry checks."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_DOES_NOT_ENFORCE_ONE_COMMAND"
+  ],
+  "rawOutputSha256": "52bdb0cd18030df83a13f25e2672586fa63ee5f2d83fec5850229cc576735b3a",
+  "executionAuthorization": false
+}

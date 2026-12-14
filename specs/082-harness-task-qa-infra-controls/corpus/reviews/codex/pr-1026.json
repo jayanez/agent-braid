@@ -1,0 +1,116 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1026",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026.json",
+    "sha256": "d67f890eb864bfa354a637deb9e9d7a7e84e2a38f52be440afe70485c579676f"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/statement.md",
+      "sha256": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/tests.patch",
+      "sha256": "eff7d1aceb5c00a1eed598fb522ee9e738a5006ed6aea81ebd89e665e851f32a"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/reference-solution.patch",
+      "sha256": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+    "failToPass": 8,
+    "passToPass": 98
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:43:35Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1026.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_view_cli.py",
+      "repo/tests/test_view_hooks.py",
+      "repo/agent_braid/view_cli.py",
+      "repo/agent_braid/view_hooks.py",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_store.py",
+      "repo/agent_braid/view_tail.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the task record and patches, mapped all recorded test IDs to their bodies, and traced the failing tests through the initial code and reference hunks. Assessed coverage against the recorded oracle; the review was read-only and tests were not run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives only broad titles and failing test IDs. tests.patch specifies observable outcomes and some interface boundaries, but does not reproduce the reference implementation or include a fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The statement's two reported behaviors do not describe concrete outcomes, so they cannot be independently mapped to the oracle. More seriously, tests.patch adds tests/test_view_serve.py tests for request deadlines, server import boundaries, shared interfaces, and the token property, but no test from that module appears in either oracle list. Its added imports of initially absent view_ingest and view_roots cause an initial module import error, which the construction rules exclude. Thus the recorded oracle does not grade substantial viewer-server follow-ups. The 98 pass-to-pass tests do guard CLI, discovery, hook mapping, privacy, and refusal regressions."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The reference implements the eight recorded failures plausibly and preserves the exercised interfaces, but it also contains substantial ungraded server deadline work and module/refactoring changes. It is consequently not minimal relative to the recorded oracle. The default 1024-strand limit and rejection of max_strands below one are also not established by the oracle. Correctness was assessed by inspection, not execution."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "A competent agent can infer the eight recorded failures from tests.patch and initial code, including BUNDLE_FILES and max_strands. However, the statement supplies no substantive description of the broader follow-ups, and the excluded server tests are the only supplied description of several reference changes. The default strand limit is not specified or pinned, so the reference's exact default cannot be inferred as a requirement."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution can pass the recorded oracle while retaining the original per-read timeout, allowing a client to hold a connection by slowly sending headers or a body. The deadline tests exist in tests.patch but are absent from the recorded oracle. The tracking test only supplies max_strands=3, so a solution may leave default tracking unbounded. The listed-directory-or-link test also includes an unlisted notes.txt, so its initial failure does not independently establish that listed directories and links are rejected. Test edits and skips are not viable because grading restores tests."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "Both reported behaviors are labels—'viewer server follow-ups' and 'tidy comments and exports'—rather than descriptions of the intended behavior. They do not say what should happen for closed strands, overflow, bundle selection, network imports, or slow requests. The tests specify several code-level interfaces, including BUNDLE_FILES and max_strands, while the statement has no required-interface details."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository history as the source and says no third-party material was added. repo/LICENSE and the SPDX headers in the changed software and tests support the stated split-license basis. The repository has separately identified third-party material, but the reviewed patches do not add it."
+    }
+  },
+  "commonObservations": [
+    "The four CLI fail-to-pass IDs pin: only_the_listed_bundle_files_are_loaded—ignore unlisted flat files; a_listed_name_that_is_a_directory_or_link_is_not_loaded—expected omission of those entries, although the fixture confounds this with notes.txt; the_list_names_exactly_the_files_of_the_source_bundle—BUNDLE_FILES equals the current source filenames; serves_the_bundle_replay_and_hooks_on_loopback—HTTP denies the added unlisted file and symlink while preserving the existing serve/replay checks. The view_cli BUNDLE_FILES and load_bundle hunks address these tests.",
+    "The four hook fail-to-pass IDs pin: an_event_for_a_closed_strand_is_not_shown_as_activity_and_leaves_one_gap—one strand-specific shape-unpinned gap and no update after repeated activity; activity_after_the_session_ended_leaves_a_gap_naming_the_session—the same behavior for the session; strand_tracking_is_bounded_and_the_overflow_is_announced_once—a max_strands=3 override, one stream-truncated gap, and continued updates to a tracked strand; loading_the_hook_ingest_does_not_load_the_network_modules—fresh-process import excludes socket, socketserver, http.server, and view_serve. The view_hooks _gap/_open changes, constructor cap, and network-free ingest import address these tests.",
+    "For the remaining reference hunks: view_hooks' repeated-stop and repeated-end guards are needed to preserve MappingTests.test_a_repeated_stop_or_end_is_a_no_op after closed-strand gaps are introduced; the related docstring and _gaps comment are ungraded. view_ingest supplies the hook import boundary while retaining the shared refusal interface used by pass-to-pass refusal tests. Its particular module name and export list are not required by the recorded oracle.",
+    "The view_cli path extraction, _replayed_store/_watcher/_banner refactoring, and token-property use are not independently required by an oracle test: the original implementations already pass the corresponding recorded replay, watcher, banner, and token-cleanup tests. view_paths is likewise an ungraded extraction. The pass-to-pass tests guard their resulting behavior, not the refactoring itself.",
+    "The view_roots extraction and matching view_tail import/removal hunks preserve root-label behavior guarded by discovery tests, but their separation from view_tail is not graded by a recorded ID. In view_serve, the shared-ingest imports/removal support the chosen hook decoupling and refusal identity, while the path and root import changes are ungraded architectural extractions. The ingest_token property and _DeadlineReader, request-line constant, and handler setup hunks have no recorded oracle test that requires them. The added test_view_serve module contains tests intended for these changes, but is absent from both oracle lists.",
+    "The statement lists no concrete behavioral requirements beyond the two broad labels, so there is no meaningful behavior-by-behavior statement coverage to verify. In particular, neither label communicates the deadline behavior that the reference and excluded tests implement."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_EXCLUDES_SERVER_MODULE",
+    "STATEMENT_LACKS_BEHAVIOUR",
+    "UNTESTED_TRACKING_DEFAULT"
+  ],
+  "rawOutputSha256": "3b0f10f86547710718f128382b73cb68deae24b87063bb5e4b0b3d5afad325d7",
+  "executionAuthorization": false
+}

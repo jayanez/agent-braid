@@ -1,0 +1,116 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1348",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348.json",
+    "sha256": "8f76c462f122db008405f24cf49de9b9d28146ebeea8070ca653a5ea44dfe135"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/statement.md",
+      "sha256": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "failToPass": 12,
+    "passToPass": 55
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:46:47Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1348.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_lightning_arm.py",
+      "repo/tests/test_lightning_cli.py",
+      "repo/tests/test_lightning_replay.py",
+      "repo/tests/test_lightning_stopping.py",
+      "repo/tests/test_lightning_store.py",
+      "repo/agent_braid/lightning_algorithm.py",
+      "repo/agent_braid/lightning_arm.py",
+      "repo/agent_braid/lightning_runner.py",
+      "repo/agent_braid/lightning_store.py",
+      "repo/agent_braid/lightning_cli.py",
+      "repo/scripts/spec072_development_arms.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only static review of the task record, both patches, all five affected test modules, and the relevant initial implementation. Applied the patches mentally; tests were not run because the supplied checkout has no history and the review forbids writes.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives a broad title and failing test names. tests.patch contains executable tests and brief explanatory comments, but no reference implementation or separate fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The tests cover substantial resume and replay behavior, but the evidence integrity check calls merge_evidence directly: test_evidence_merges_runs_by_name_and_lists_every_invocation never exercises the script's output path. Removing the reference's call to merge_evidence from scripts/spec072_development_arms.py main leaves the oracle satisfied while actual invocations continue overwriting evidence. Legacy evidence conversion and preservation of a prior seedRun are also untested. The title is the statement's only behavioral description, so it does not enumerate enough requirements for a complete statement-to-test mapping. The 55 pass-to-pass tests guard existing arm execution, CLI and boundaries, replay, stopping, and store behavior; none repairs this integration gap."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The reference is reasonably focused and implements the tested paths. In lightning_algorithm._start_mismatch, however, a journaled models map is accepted when the resumed Algorithm supplies models=None; direct algorithm users can therefore resume without verifying the pin. run_arm normally supplies a map, and replay deliberately restores a missing map, but the broader resume integrity contract is not established for that case. Hunk coverage: algorithm _start_mismatch is graded by the resume commit, models, legacy, and existing seed/config tests; the models attribute, start serialization, and check_start call are graded by the models tests; replay reconstruction and model adoption are graded by the baseline replay and replay models tests. arm source_skill error handling is graded for final-source CalledProcessError by the source and CLI refusal tests, but its baseline OSError branch is not; journaled_seed is graded by baseline replay and the added later-HEAD pass-to-pass test. seed_vectors and run_arm preflight are graded by seed-source and before-build tests; model assignment is graded by arm resume. runner baseline skill labeling is graded by the baseline rollout test. Both store hunks are graded by the journal models test. The merge_evidence helper is graded by its direct unit test, but the separate main call hunk has no oracle test. Individual legacy-evidence and missing-seedRun branches are ungraded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The patched tests expose the required error codes, journal shape, merge interface, and examples, while initial code supplies the existing defaults and baseline commit. A competent agent can infer the tested contract without the reference patch. The grading environment's real Git history, specified in rules.md, is necessary for the baseline-source tests."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution can implement merge_evidence solely for the direct unit test and leave main unchanged, passing the evidence test while real evidence files still lose earlier runs. This is a practical missing integration assertion, not a test-file-edit loophole; grading restores tests."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "“resume, replay and evidence integrity before held-out” does not describe the individual requested behaviors or distinguish resume's strict commit check from replay's acceptance of a later HEAD. Test names and bodies supply those details, including exact interfaces and error codes. The title is consistent with the reference but is too broad to independently specify its scope."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The task record identifies repository-history provenance and asserts that no third-party material was added. The patches touch repository code and tests; repo/LICENSE identifies the repository's software licensing and notes separately licensed third-party material. The record's ownership assertion cannot be independently established from this history-free snapshot."
+    }
+  },
+  "commonObservations": [
+    "Fail-to-pass coverage, by test suffix: evidence_merges_runs_by_name_and_lists_every_invocation pins merging and invocation history in the helper; a_git_failure_reading_the_source_is_a_refusal pins source-unavailable; baseline_runner_labels_rollouts_with_the_baseline_commit_skill pins baseline rollout hashes; resume_at_another_commit_or_model_is_refused_before_anything_is_built pins pre-build refusal and the default model journal; seed_run_of_another_source_is_refused pins rejection before run creation.",
+    "The CLI git-failure test pins a formatted refusal without a traceback. replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit pins journal-based seed reconstruction; replay_with_other_host_models_is_refused pins rejection of an explicit model change and adoption when omitted.",
+    "The three stopping ResumeTests pin legacy source/model compatibility, refusal of a changed working-tree commit, and refusal of changed host models with matching models allowed. The store test pins model-map round trip and rejection of several malformed maps.",
+    "The added pass-to-pass replay test separately guards accepting a later HEAD with matching seed bytes and refusing a changed seed hash. Existing pass-to-pass tests also protect normal execution and regression boundaries."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_MISSING_EVIDENCE_INTEGRATION"
+  ],
+  "rawOutputSha256": "1705feb7f6aba57e5214ece539f76c9ccf933fbc624fd3676119bf434012c006",
+  "executionAuthorization": false
+}

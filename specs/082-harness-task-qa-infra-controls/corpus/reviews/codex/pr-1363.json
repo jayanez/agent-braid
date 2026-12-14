@@ -1,0 +1,113 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1363",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363.json",
+    "sha256": "24ae08b3336cd9e56bc8e161614b308022645322eceae10a7ecf61b2dcdbf901"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/statement.md",
+      "sha256": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/tests.patch",
+      "sha256": "cfc8ac78fcee500e2a83fade28ddee3eadbe42782cec60a50db2077297170176"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/reference-solution.patch",
+      "sha256": "8671e2acb6857ae9163cd54166e059a85659670dae0efeee309fb26a3b2fda41"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+    "failToPass": 21,
+    "passToPass": 78
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:47:19Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1363.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t008_unit.py",
+      "repo/tests/test_harness_host_claude.py",
+      "repo/tests/test_harness_transport_claude.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_transport_claude.py",
+      "repo/scripts/har_t008_unit.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, addendum, both patches, all three oracle test modules, the exercised host, transport and driver code, and the repository license. Applied the test changes mentally and traced the listed tests and reference hunks; no files were changed and no tests were run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement does not disclose the implementation. tests/test_harness_host_claude.py in tests.patch includes a captured-stream provenance narrative and comments explaining the bare init version versus --version output. The tests also expose specific accepted model-ID shapes and summary fields. They do not reproduce the reference implementation, but the captured-stream docstring is fix-evidence narrative in a test patch."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The stated behavior—accept a resolved Haiku ID for the haiku alias—is pinned by ClaudeHostTests.test_family_alias_accepts_only_its_resolved_id and test_real_captured_stream_completes, and by HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only. The same oracle requires unstated work: leading-zero version rejection in test_versions_with_leading_zeros_are_refused; Sonnet and Opus alias matching and model_matches in test_family_alias_accepts_only_its_resolved_id and test_non_string_reported_model_never_matches; fixed report fields and error codes in the four HostSummaryTests; and ignoring rate_limit_event in test_real_captured_stream_completes. The changed init fixtures additionally make bare-versus-suffixed version equivalence a prerequisite for many previously passing tests. Pass-to-pass tests guard version drift, route, permissions, containment, limits, and other existing behavior, but no oracle test runs a successful T008 cohort and checks its actual report."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The host changes implement the tested alias matching, version comparison, rate-limit event handling and strict version syntax. In the first harness_host_claude.py hunk, _VERSION is graded by test_versions_with_leading_zeros_are_refused; MODEL_ALIASES, _RESOLVED and model_matches are graded by test_family_alias_accepts_only_its_resolved_id and test_non_string_reported_model_never_matches; TERMINAL_ERROR_CODES is used by the summary tests. The _same_version hunk and its _terminal call are graded by the changed bare-version fixtures, including test_complete_stream_normalizes_to_a_hash_bound_completed_observation. The rate_limit_event hunk is graded by test_real_captured_stream_completes, and the model-matching _terminal change by test_family_alias_accepts_only_its_resolved_id. In har_t008_unit.py, host_summary is graded by the four HostSummaryTests and _report's hostRuns field by test_transport_errors_are_listed_and_the_report_carries_the_runs. The MODEL constant, replacing the literal request with MODEL, collecting summaries in run_cohort, and passing them on normal and aborted cohort returns have no oracle test that would fail if those wiring changes were omitted: the report test supplies a list directly. The reference is broader than the one stated behavior, and its actual cohort-report integration is ungraded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "A competent agent can derive the tested interfaces and constants from tests.patch and the initial source, including the resolved ID examples, summary schema and error codes. However, the statement only describes Haiku alias acceptance; the agent must infer several additional requirements from tests, including a new report API and version syntax. No hidden constant from the reference is necessary for the tested cases."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution can implement host_summary and _report's optional hostRuns argument solely for their direct unit tests while leaving run_cohort unchanged; all listed tests can pass without an actual cohort ever collecting or publishing a host run. The alias tests exercise several examples and reject malformed IDs, but a finite allowlist of those examples can pass without implementing the general resolved-family-ID rule. Test-file edits and skips are not durable because grading restores or ignores them."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The only listed behavior, accepting a resolved Haiku ID for the haiku alias in T008 units, matches part of the reference and is tested at the host and summary level. It does not disclose the additional required version equivalence and validation, rate-limit telemetry, Sonnet/Opus aliases, or fixed-field reporting. The required host_summary and model_matches interfaces and exact fields can be inferred from tests, but are absent from the statement and addendum."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the material is the repository's own. The changed source and test files carry AGPL-3.0-only SPDX headers, and repo/LICENSE describes software and tests as AGPL-3.0-only. No third-party material is evident in the patches."
+    }
+  },
+  "commonObservations": [
+    "Fail-to-pass trace—HostSummaryTests: test_a_completed_alias_run_reports_fixed_fields_only pins completed alias summaries, their fixed field set and redaction; test_host_model_is_published_only_if_requested_or_a_resolved_family_id pins model publication filtering; test_a_model_drift_names_its_fixed_code pins the model-drift code; test_transport_errors_are_listed_and_the_report_carries_the_runs pins transport errors and a directly supplied hostRuns list. These exercise host_summary and _report in scripts/har_t008_unit.py.",
+    "Fail-to-pass trace—ClaudeHostTests: test_family_alias_accepts_only_its_resolved_id pins exact and resolved family matching plus rejection of wrong and malformed IDs; test_a_non_alias_model_keeps_exact_equality pins exact matching for a non-alias; test_non_string_reported_model_never_matches pins the helper's type handling; test_real_captured_stream_completes pins a resolved Haiku ID, bare init version and ignored rate-limit event; test_versions_with_leading_zeros_are_refused pins strict version syntax. These exercise _read_stream, _terminal, parse_version and the new matching and version helpers in agent_braid/harness_host_claude.py.",
+    "Fail-to-pass trace—remaining ClaudeHostTests: test_complete_stream_normalizes_to_a_hash_bound_completed_observation, test_qualified_native_path_is_labelled_host_and_still_checks_the_stream, test_native_wall_bound_is_wider_but_shared_and_double_bounds_are_unchanged, test_unverified_or_paid_route_is_refused_not_completed, test_init_model_is_validated_redacted_and_pinned, and test_event_flood_and_oversize_fields_are_counted_not_trusted depend on completion with the newly bare init version. Their other assertions cover normalization, native labeling, bounds, route refusal, model validation and overflow handling.",
+    "Fail-to-pass trace—NativeTransportTests: test_complete_run_through_the_launcher_is_native_host_evidence_without_authority, test_path_shadowing_cannot_replace_the_pinned_executable, test_second_attempt_after_success_is_refused_too, test_session_wall_bound_is_native_only_and_reaches_the_launcher, test_subscription_key_sources_proceed, and test_the_real_macos_launch_signature_is_accepted_and_a_streamed_bad_init_stops_the_group require successful streams with bare init versions while retaining their respective launcher, executable-pin, single-attempt, wall-bound, route and live-init assertions. They exercise agent_braid/harness_transport_claude.py together with the host normalizer; the reference does not change the transport file.",
+    "All 78 pass-to-pass IDs were checked against their test bodies in the three oracle modules. They cover driver windows, caps, records, ledgers and dry-run refusals; host request validation, qualification, redaction, drift, cancellation, malformed streams and transport failure; and native qualification, executable pins, quota, route and launch controls. Several tests whose fixtures changed remain pass-to-pass because they assert refusal or drift rather than successful completion."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_UNSTATED_BEHAVIOUR",
+    "UNTESTED_COHORT_REPORT_WIRING"
+  ],
+  "rawOutputSha256": "249c167d2625e81dbe0f65c322417ce9e335826ba68c0cc431ecf85d4051eff2",
+  "executionAuthorization": false
+}

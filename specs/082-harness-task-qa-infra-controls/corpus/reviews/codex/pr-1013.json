@@ -1,0 +1,119 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1013",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013.json",
+    "sha256": "ff45713915f0baee6dbc383929a950f1a66ab1433400831c238d1929231c1ace"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/statement.md",
+      "sha256": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/tests.patch",
+      "sha256": "3ebda34e69c50df99cb9e3b23985a4a6684c8a8ca8cf9de76281a1cc412ce2c3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/reference-solution.patch",
+      "sha256": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "8365ae78aeec2be836b3327364a1045649ca967a",
+    "failToPass": 5,
+    "passToPass": 130
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:43:46Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1013.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_view_serve.py",
+      "repo/tests/test_view_tail.py",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_tail.py",
+      "repo/specs/061-activity-viewer/plan.md",
+      "repo/specs/061-activity-viewer/contracts/ui-security-privacy.md",
+      "repo/specs/061-activity-viewer/assurance.json",
+      "repo/specs/061-activity-viewer/validation-plan.md",
+      "repo/specs/061-activity-viewer/tasks.md",
+      "repo/specs/061-activity-viewer/closure-packet-vis1a.md",
+      "repo/specs/061-activity-viewer/spec.md",
+      "repo/specs/061-activity-viewer/quickstart.md",
+      "repo/specs/061-activity-viewer/issue-drafts.md",
+      "repo/specs/061-activity-viewer/tracking-drafts.json",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only inspection of the record, statement, both patches, every listed oracle test body, and the affected initial-state code. Applied the patches mentally; tests were not run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement does not contain reference code. The added test docstrings in tests.patch describe the closure findings and their remedies: names carry the port and report copies load newest first. These are brief explanations closely tied to the asserted behavior, but they also carry fix narrative. The initial repository's specs/061-activity-viewer/closure-packet-vis1a.md independently gives both proposed remedies."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The runtime oracle covers the two principal changes. CredentialTests.test_open_code_is_exchanged_once_for_a_strict_http_only_cookie pins the port-bearing name and existing cookie attributes; test_requests_without_or_with_wrong_credentials_get_404 pins rejection of a guessed value through server.cookie_name; test_two_viewers_on_loopback_keep_separate_sessions pins distinct names, simultaneous cookies and cross-instance rejection. BoundTests.test_when_a_store_cap_is_reached_the_newest_report_copies_win pins selection of the two newest of four timestamp-named sibling reports and a truncation gap. IngestTests.test_nested_artifacts_get_a_root_relative_posix_evidence_path_with_newest_directory_first pins root-relative paths, a root file first, and reverse sibling-directory order. The 130 pass-to-pass tests provide substantial regression coverage for credentials, serving, streaming, bounds, paths and ingestion. However, the statement also lists 'REQ-013 text' and 'apply pre-PR review findings'; no listed failing test checks the REQ-013/SC-013 text or identifies which other findings must be addressed. The report-order tests also do not cover exhausted entry budgets or ordering across roots."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The cookie change is small and correctly isolates simultaneous instances on different ports. In view_serve.py, the COOKIE_PREFIX declaration supports the new name; the ViewServer initialization hunk is required by the wrong-credential test and the cookie behavior; the _read_authorized hunk is required by the two-viewer test; and the _open hunk is required by the cookie-name assertion. In view_tail.py, changing stack.extend from reversed(subdirectories) to subdirectories is required by both failing tail tests. The module-docstring hunk and the expanded _walk docstring hunk are not graded by any oracle test. Reverse lexical traversal works for the tested timestamp-named siblings, but is not a general newest-first guarantee: files in a parent are yielded before child directories, roots are processed in input order, and a directory exceeding the entry budget is sampled before sorting. The reference does not change the stated REQ-013 text."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "A competent agent can solve the five listed test failures from tests.patch and the initial implementation: the tests expose the braid_view_<port> format, server.cookie_name, expected traversal order and cap outcome. No hidden constant from the reference is needed. The broader stated request is not sufficiently bounded: 'apply pre-PR review findings' does not identify which findings, and 'REQ-013 text' does not state the intended amendment. The initial closure packet describes several findings, including an owner decision for the text amendment."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Tests are restored at grading, so editing or skipping the test files is not a durable bypass. The new tests use only two simultaneous IPv4 viewers and one wrong-cookie direction. The ordering tests use a single root, small directories and fixed sibling-name patterns; an implementation specialized to those shapes, or one that fails to prioritize the newest reports once the entry budget is exceeded, could pass. No oracle checks the requested REQ-013 amendment."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The statement names REQ-013 text and pre-PR review findings without specifying the requested changes, while the reference contains only runtime code and the oracle tests only cookies and traversal. The existing closure packet lists numerous findings, including a proposed REQ-013/SC-013 exception, so the phrase does not establish a clear scope. The tests additionally require the exact braid_view_<port> cookie name and server.cookie_name attribute, neither of which appears in the statement or addendum; these requirements are visible in the tests but the attribute is an implementation-level constraint."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record attributes the task to the repository's own history and says no third-party material was added. The patch changes repository code and tests, and repo/LICENSE identifies the relevant own software and tests as AGPL-3.0-only and specs documentation as CC-BY-SA-4.0. The repository also contains separately licensed third-party material, but the task patches do not add it."
+    }
+  },
+  "commonObservations": [
+    "The record lists five fail-to-pass and 130 pass-to-pass tests. The changed and added test bodies are in tests.patch; the remaining listed bodies are in the two initial test modules.",
+    "The existing closure packet identifies both tested runtime defects and separately identifies the REQ-013/SC-013 documentation discrepancy. The reference patch does not contain a documentation amendment.",
+    "The reference's two view_tail documentation hunks have no oracle coverage; its executable traversal hunk and all four view_serve hunks support tested behavior."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "UNORACLED_STATED_REQUIREMENT",
+    "AMBIGUOUS_SCOPE"
+  ],
+  "rawOutputSha256": "2718fb029697c27c230cac46e03540c396cafd303d6a69b2e4eae61571484d31",
+  "executionAuthorization": false
+}

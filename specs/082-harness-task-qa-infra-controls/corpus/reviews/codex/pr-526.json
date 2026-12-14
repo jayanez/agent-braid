@@ -1,0 +1,112 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-526",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526.json",
+    "sha256": "e33516f1188c7025fd2af676ca82fe4fbf350f93941de1254c4cbdbed0f4134f"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/statement.md",
+      "sha256": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/tests.patch",
+      "sha256": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/reference-solution.patch",
+      "sha256": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "6c18fc2172b2b9dd808470e1297c54af54c161d4",
+    "failToPass": 8,
+    "passToPass": 5
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:50:05Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-526.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/agent_braid/forecast_advice.py",
+      "repo/agent_braid/forecast_cache.py",
+      "repo/agent_braid/forecast_resources.py",
+      "repo/agent_braid/forecast_outputs.py",
+      "repo/agent_braid/forecast_data.py",
+      "repo/tests/test_forecast_resources.py",
+      "repo/tests/forecast_helpers.py",
+      "repo/tests/test_forecast_worker.py"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only review of the task record, statement, both patches, listed oracle tests, and the initial implementation. Tests and patches were inspected without applying them.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives a broad change title and failing test IDs, but does not disclose reference code or a fix narrative. tests.patch contains fixtures and executable tests, including the expected cached-artifact-drift error, rather than a reference implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "All 13 listed oracle IDs are in tests/test_forecast_cache.py in tests.patch. The eight fail-to-pass tests pin: cached_model_identity rejects a validly redigested packet with a different model digest; misbound_cache_packet rejects a redigested packet bound to another input; already_cancelled_or_expired_hit avoids cache reads and clears the previous receipt; cancel_or_deadline_during_a_miss avoids backend invocation after interruption in get; cancel_or_deadline_during_cache_commit discards the newly inserted entry and preserves an existing entry in a non-full cache; cancellation_after_backend avoids put and permits a later retry; cancellation_during_cache_read_never_delivers_the_hit returns cancellation and clears the receipt; cancellation_during_cache_read_precedes_consuming_its_payload gives cancellation priority over an invalid payload. The five pass-to-pass tests guard causal cache-key changes and numerical equivalence, artifact/backend separation, current hit costs, terminal results not being cached, and copied storage/session isolation. However, the separately added tests/test_forecast_resource_catalogue.py imports ResourceCatalogue, which is absent initially, so its whole-module import error excludes all its tests under rules.md. No listed fail-to-pass test exercises resource catalogue registration, metadata binding, admission, or resolution. The cache key test changes a digest derived from a fixture but does not validate resource-profile binding. Thus the stated resource-profile behavior has no effective oracle."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "In forecast_advice.py, the import and cached-packet validation are graded by misbound_cache_packet and cached_model_identity; resetting last_cache_receipt is graded by the already-cancelled/read-interruption tests; post-get cancellation/deadline checks are graded by the read and miss tests; the post-backend cancellation check is graded by cancellation_after_backend; and post-put cancellation/deadline cleanup is graded by cancel_or_deadline_during_cache_commit. forecast_cache.py's discard method supports that cleanup and is graded in substance, although an equivalent implementation need not expose that method. The additional checks after constructing a cache-hit envelope are not independently exercised by any listed oracle test. The entire forecast_resources.py hunk, including v2 validation, metadata and receipt binding, ResourceCatalogue, and permissioned admission, is ungraded by the listed oracle: the resource test module is excluded by its initial import error. The reference's interrupted put also evicts an unrelated LRU entry if the cache is full before discarding the new key; the only cleanup test leaves the cache below capacity, so it does not establish preservation of other entries in that case."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "fail",
+      "notes": "The cache repair can be inferred from the eight named tests and existing envelope/validation code. The only statement about the other major change is 'bind resource profiles'; it does not specify the catalogue interface, trusted configuration, v2 metadata, receipt binding, or admission rules implemented by forecast_resources.py. The added resource test module provides examples, but it is excluded from the oracle by its initial import error and its requirements are not described in the statement. A solution to the listed tests can omit the resource change entirely."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A code change limited to ForecastSession and cache cleanup can pass every listed oracle test while leaving forecast_resources.py unchanged and providing no ResourceCatalogue. Restoring test files does not address this omission. The interruption tests also cover selected hook points only: for example, no listed test interrupts cache-hit envelope construction, and commit cleanup is tested with a non-full cache."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The title names resource-profile binding and cache cancellation, but gives no operational description of the resource behavior or its interface. The reference implements a substantial pinned catalogue and permissioned-admission protocol that cannot be determined from that phrase. The failing test IDs make the cache-specific expectations substantially clearer, though they do not describe the complete resource work."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record states that software, tests, and fixtures are the repository's own AGPL-3.0-only material, with documentation CC-BY-SA-4.0, and that no third-party material was added. The added test files carry AGPL SPDX notices; the fixture describes synthetic data. No contrary evidence was found in the reviewed material."
+    }
+  },
+  "commonObservations": [
+    "The resource catalogue tests are present in tests.patch but are not among either oracle ID list because their module cannot import ResourceCatalogue in the initial state.",
+    "The cache tests are relevant and cover several meaningful cancellation, deadline, identity, and regression cases, but do not cover every interruption point or full-cache rollback.",
+    "The review was static; no files were changed and no tests were executed."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "RESOURCE_BEHAVIOR_NOT_ORACLED",
+    "RESOURCE_REQUIREMENTS_UNSPECIFIED"
+  ],
+  "rawOutputSha256": "d181bfd9a3e646c75fd4883938f317a82807bdccb79790231ad3f01b8277081c",
+  "executionAuthorization": false
+}

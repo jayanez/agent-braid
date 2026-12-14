@@ -1,0 +1,110 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1477",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477.json",
+    "sha256": "5141d1bc07ff30121f7b5282b21f9c111f2e7ac4f7b099560842148e0f04acce"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477/statement.md",
+      "sha256": "fdb65ac69030cf09dc87a0ba50c69a2f22544b2b16a7ee2af5aa9817bb7684c2"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477/tests.patch",
+      "sha256": "300ca18e66d16ff235beabefa0ac7bdbcbd9e73ef9a9b4fe18406fbda5ae4602"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477/reference-solution.patch",
+      "sha256": "8f6ea8e5f15d4b90743f02bde859be2cd03c859d65d805098f3a6b3fa5a2bfcf"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+    "failToPass": 42,
+    "passToPass": 49
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:48:58Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1477.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_harness_assurance_receipts.py",
+      "repo/tests/test_harness_assurance_risk.py",
+      "repo/agent_braid/harness_assurance.py",
+      "repo/agent_braid/harness_assurance_receipts.py",
+      "repo/agent_braid/harness_assurance_risk.py"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, addendum, both patches, both complete oracle test modules, and the exercised assurance, receipt, and risk code. Applied the test changes mentally and compared each reference hunk with the listed oracle cases.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement does not reveal the implementation. tests.patch contains fix-oriented narrative: ProfileBindingTests says compilation re-evaluates profile rules, the C67-008 comment identifies the RecursionError handler as the mechanism for a fixed refusal, and C67ReviewFindingTests cites a review evidence file. These expose more than test inputs and expected outcomes, although they do not reproduce the reference patch."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The sole intelligible reported behavior is binding receipts and compilation to inputs. The resealed-release, resealed-R0, other-inputs, stale-classification and line-threshold tests exercise that behavior. However, lone_surrogate_in_the_owner_statement_is_an_invalid_record and human_only_floors_hold_without_the_artifact_check impose distinct, unstated requirements. hidden_size_and_shared_file_reasons_are_refused also requires canonical R3 reasons, which the statement does not explain. Most of the other 42 fail-to-pass cases are pre-existing receipt tests that fail because the patched verify helper passes new keyword arguments; they principally guard existing receipt behavior, rather than independently test input binding. The 49 pass-to-pass cases cover authorization, classifier, risk application and determinism regressions. The binding oracle is meaningful but samples only a few profile rules and artifact mutations."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The reference recompiles artifacts against supplied inputs, checks profile-derived classification reasons, preserves human-only floors and rejects non-UTF-8 owner statements. These are reasonable implementations of the tested cases, but the statement does not specify all of them. Hunk coverage: harness_assurance.py's compile_artifact binding call is exercised by both ProfileBindingTests. In harness_assurance_receipts.py, the imports and verify_receipt signature/call/error translation are exercised by the changed receipt helper, forged artifacts, other-inputs and malformed-artifact tests; _utf8 plus its authorization check is exercised by lone_surrogate; the independent HUMAN_ONLY guard is exercised by human_only_floors with verify_artifact mocked. In harness_assurance_risk.py, the reason constants, _derived_reasons and check_profile_binding support the two ProfileBindingTests; the classify_risk refactor preserves behavior guarded by existing classifier tests; the canonical SIZE_REASON and SHARED_REASON checks are exercised by hidden_size_and_shared_file_reasons_are_refused. No oracle test grades the documentation-only changes in the three module docstrings, nor the particular refactoring into MappingProxyType, _reason and _reason_key as separate implementation choices. The new required verify_receipt parameters change its public interface; the patched tests specify that change but the statement does not."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "A competent agent can infer the tested interfaces, examples, exact refusal reasons and new keyword arguments from tests.patch and the existing test modules; no reference-only constant is necessary. However, the statement supplies almost no semantic scope for C67-002/003/004/007/008/009, so the agent must reconstruct several requirements from test cases and cannot confidently infer their intended general boundaries."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Tests are restored at grading, so editing or skipping test files is not a durable route. Nevertheless, profile binding is tested with one README operator rule and threshold; artifact binding is tested with a small set of mutations and another profile. A solution specialized to these examples, or one that merely compares selected fields rather than verifying the complete artifact against all inputs, could pass while missing other input mismatches. Human-only floor coverage deliberately mocks verify_artifact and is stronger for that independent guard."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "statement.md repeats 'bind receipts and compilation to their inputs' and lists six opaque finding IDs without defining them. It does not describe the required profile-rule consistency, fixed default-reason strength, human-only defense, malformed artifact handling or surrogate handling, nor the newly required verify_receipt arguments. Consequently the listed behavior does not communicate the full behavior implemented by the reference and required by the oracle. The IDs do not meaningfully specify a behavior an independent reader can assess."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the software, tests and fixtures are the repository's own AGPL-3.0-only material, with documentation CC-BY-SA-4.0 and no third-party additions. The reviewed test and source files carry AGPL SPDX headers; nothing in the patches contradicts the recorded basis."
+    }
+  },
+  "commonObservations": [
+    "The five C67 receipt cases pin refusal of weaker resealed release and R0 artifacts, refusal of a genuine artifact from other inputs, independent human-only mode and approval floors, and invalid-record fallback for a lone surrogate.",
+    "The three risk fail-to-pass cases pin canonical default size and shared-file reasons, rejection of classifications produced under another profile, and operator-rule line-threshold binding while admitting an impact-dependent sensitive reason.",
+    "ReceiptBuildTests pin effective values, sources, digest, non-review depth and risk escalation; VerifyReceiptTests pin receipt shape, digest, checkpoint, commits, profile, depth, mode, approvals and artifact refusals. RequiredReviewTests pin review ladders, completeness, findings and independent reviewers; StandingReceiptTests pin authorization citation and fallback; T011ReviewFindingTests pin claimed-depth reviews, artifact consistency, bounded refusal, standing approvals and recorded failing commands. Most become fail-to-pass because the patched helper supplies the new interface arguments.",
+    "The pass-to-pass StandingAuthorizationTests guard authorization validity and fallback; the risk module's DefaultRuleTests, OperatorRuleTests, ApplyTests, ClassificationConsistencyTests, InputTests and DeterminismTests guard existing classification and application behavior. ReceiptBuildTests also retain determinism and invalid-artifact checks."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "STATEMENT_UNDERSPECIFIED",
+    "ORACLE_EXCEEDS_STATEMENT"
+  ],
+  "rawOutputSha256": "2f0f7653288da8741d58d4566854c525517aacf753e110f9c45bc1cc3809716b",
+  "executionAuthorization": false
+}

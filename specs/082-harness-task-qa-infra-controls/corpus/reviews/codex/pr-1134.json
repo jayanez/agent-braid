@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1134",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134.json",
+    "sha256": "4f4f8db06287c9c414d823e3d4daebcfa60f29384c915fd716dd70ba88871a7d"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/statement.md",
+      "sha256": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/tests.patch",
+      "sha256": "7bec38c921f49da7db9eab56360fb10364a609476a18522da1deb6a738ba83bc"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/reference-solution.patch",
+      "sha256": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+    "failToPass": 4,
+    "passToPass": 234
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:46:05Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1134.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_harness_qualification_probes.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the task construction rules, record, statement, both patches, the qualification test module, relevant initial-state probe and runner code, and license. Compared the 4 fail-to-pass and 234 pass-to-pass IDs with the test module and mentally applied the patch. No tests were run or files modified.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "tests.patch carries fix-evidence narrative: the new incompressibility test describes attempt 4's observed footprint and the founder decision, and its partial-tile comment discloses the reference's 64 MiB tiling strategy. The modified catalog test also requires the exact reference call expression. The statement itself is terse."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The four listed failures pin: CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper checks last position and the LIMIT_ATTRIBUTION keys; CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog checks a literal call, two-second sleep, and ordering; QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data checks 96 MiB of individually incompressible, distinct pages; QualRound3Tests.test_the_memory_attempt_touches_every_page checks peak RSS exceeds 200 MiB during a nominal 1 GiB allocation, not literally that every page is touched. Existing pass-to-pass tests provide broad regression coverage. However, the statement's accepted residual is not pinned by any listed fail-to-pass test. tests.patch adds CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance, but it is in neither oracle list and still fails after the reference patch because the required founder-decisions-20261106.json file is absent. Thus the task record omits a real initial failure that the reference does not resolve."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The probe implementation is a plausible focused fix: random page contents with unique offsets address compression and page sharing; retaining the mapping for two seconds and placing memory last fit the stated goal. It does not make the entire patched test module pass: the added residual test requires specs/065-native-claude-containment/evidence/founder-decisions-20261106.json, absent from the initial tree and both patches. Hunk coverage: the LIMIT_ATTRIBUTION hunk is required by test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper; the incompressible/memory implementation hunk is checked by the three memory content, RSS and literal-call tests; the attempt ordering/removal hunk is checked by the last-attempt test. The PROC-03 residual text hunk and the harness_containment_macos.py comment hunk are not graded by any listed oracle test. The omitted residual test checks the former but cannot pass without the missing file."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "fail",
+      "notes": "The listed memory tests expose enough detail to implement their checks, but the complete patched suite demands a founder-decision evidence file that is not present and whose contents are not supplied. The reference does not supply it either. The statement gives no substantive description of the accepted residual or attempt-4 record, and the empty addendum supplies no further details."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The grader restores tests, limiting test edits and skips. However, the content test exercises incompressible(size) separately at 96 MiB, while the production memory() test only checks a literal source substring and peak RSS above 200 MiB. An implementation could satisfy these checks while allocating or retaining much less than the requested production size, or by putting the required call in dead code. There is no live watchdog integration test for this behavior in the listed oracle."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The reported behavior is only a title-like fragment: 'T009 attempt 4 record, PROC-03 incompressible memory probe and accepted residual.' It does not explain the desired attempt ordering, data properties, hold period, residual, or record. The test names and bodies supply much of the missing interface, but the literal incompressible(...) source assertion over-specifies an internal implementation. The assertion that only four tests fail omits the added residual test."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and the repository's own software and tests as AGPL-3.0-only and documentation as CC-BY-SA-4.0. repo/LICENSE and the test module's SPDX header are consistent with that basis. No third-party addition is apparent in the supplied patches."
+    }
+  },
+  "commonObservations": [
+    "The missing founder decision file is required by an added test that is excluded from both oracle lists; this conclusion follows from the file-existence assertion and the contents of both patches.",
+    "The review is static. The read-only environment and task constraints precluded applying patches or running the suite."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "REFERENCE_DOES_NOT_PASS_PATCHED_SUITE",
+    "ORACLE_OMITS_RESIDUAL_TEST",
+    "TEST_PATCH_CONTAINS_FIX_EVIDENCE",
+    "STATEMENT_UNDERSPECIFIED"
+  ],
+  "rawOutputSha256": "d0153d64fb41a79895c93df96b374e46c8742054b8d5402a1b9469413299c5d2",
+  "executionAuthorization": false
+}
