@@ -78,6 +78,13 @@ globalThis.fetch = async (url, options = {}) => {
   }) } };
 };
 
+let resizePlan;
+globalThis.ResizeObserver = class {
+  constructor(callback) { this.callback = callback; }
+  observe(target) { if (target === find("plan-box")) resizePlan = this.callback; }
+  disconnect() {}
+};
+if (config.planWidth) find("plan-box").clientWidth = config.planWidth;
 await import("./loom.js");
 await sleep(60);
 
@@ -101,6 +108,7 @@ const observe = () => ({
               selectedRows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option" && node.attrs["aria-selected"] === "true").length,
               note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent) },
   plan: { classes: classes("plan-box"), title: text("plan-title"),
+          width: Number(find("plan-box").children[0]?.attrs.width),
           nodes: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pm-node")).map((node) => node.attrs["aria-label"]),
           endpoints: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pair-endpoint")).map((node) => node.textContent),
           selectedConnectors: find("plan-box").descendants().filter((node) => node.tag === "path" && (node.attrs.class || "").split(" ").includes("selected")).length },
@@ -112,7 +120,10 @@ const observe = () => ({
 const results = [observe()];
 for (const step of steps) {
   if (step.click) find(step.click).listeners.click[0]();
-  else if (step.chip) find("legend-line").children.find((node) => node.dataset.kind === step.chip).listeners.click[0]();
+  else if (step.resizePlan) {
+    find("plan-box").clientWidth = step.resizePlan;
+    resizePlan();
+  } else if (step.chip) find("legend-line").children.find((node) => node.dataset.kind === step.chip).listeners.click[0]();
   else if (step.view) find("view-" + step.view).listeners.change[0]();
   else if (step.collision) find("collisions").descendants()
     .find((node) => node.tag === "button" && node.textContent.includes(step.collision)).listeners.click[0]();
@@ -495,6 +506,16 @@ class UntimedTimelineTests(PageBehaviourCase):
         self.assertIn(f'Event {crossing["seq"]} · crossing.classified', selected["evidence"])
         self.assertEqual(cleared["plan"]["endpoints"], [])
         self.assertEqual(cleared["plan"]["selectedConnectors"], 0)
+
+    def test_the_plan_uses_available_width_and_keeps_a_readable_minimum(self):
+        narrow, wide, narrow_again = self.drive(
+            [{"resizePlan": 1000}, {"resizePlan": 320}], hash="", planWidth=320, model=self.untimed,
+        )
+        self.assertGreater(narrow["plan"]["width"], 320)
+        self.assertGreaterEqual(wide["plan"]["width"], 998)
+        self.assertLessEqual(wide["plan"]["width"], 1000)
+        self.assertEqual(narrow["plan"]["width"], narrow_again["plan"]["width"])
+        self.assertEqual(narrow["plan"]["nodes"], wide["plan"]["nodes"])
 
     def test_a_plan_with_a_generated_id_is_named_by_its_operations_not_the_id(self):
         # Owner feedback 2026-11-05: the plan selector showed report UUIDs instead of names.
