@@ -5,3 +5,4 @@
 - 2026-12-02 SPEC-091 T018 run=gate-b-lever-screening-1 protocol=b6f7dd9917f6726e6fc746e8d5939a94867d62e5c29a31e13977bbcf7a9e1ac5
 - 2026-12-09 SPEC-091 T018 run=gate-b-lever-screening-2 protocol=b6f7dd9917f6726e6fc746e8d5939a94867d62e5c29a31e13977bbcf7a9e1ac5
 - 2026-12-09 SPEC-091 T018 run=gate-b-lever-screening-3 protocol=b6f7dd9917f6726e6fc746e8d5939a94867d62e5c29a31e13977bbcf7a9e1ac5
+- 2026-12-09 SPEC-091 T012 run=gate-b-factorial-2x2-1 protocol=a8efea802eff6f6aa57fedd64bc4832525ebf3ac43524f1f311496acf8841168

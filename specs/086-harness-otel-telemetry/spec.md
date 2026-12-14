@@ -241,14 +241,24 @@ Operational and quality constraints, each with its source:
 - **Tool name:** a value from an allowlist, otherwise `other` (REQ-003).
 - **Conformance gap:** a required attribute missing from the record; flagged, never
   guessed (REQ-003).
-- **Outcome classes:** correct, incorrect, ungraded and infrastructure error, plus
-  `unobserved` for a missing outcome; a task failure is not a span error and an
+- **Outcome classes:** correct, incorrect, ungraded, `not-completed`, `not-attempted`
+  and infrastructure error, plus `unobserved` for a missing outcome (amended 2026-12-13,
+  owner, see `evidence/owner-decisions-20261213.md`); a task failure is not a span error and an
   infrastructure error sets status ERROR with a closed `error.type` (REQ-008). The
   closed values are fixed in the mapping contract (T005).
 - **Span store:** the private local store of span files, separate from the SPEC-047
   store (REQ-005; OD-1).
 - **Export state:** a batch is pending after a failed export until a retry delivers
-  it (REQ-006).
+  that batch (REQ-006).
+- **Allowed values** (fixed in the [mapping contract](contracts/otel-genai-mapping.md),
+  sections 3, 4 and 5; this list restates them and the contract governs):
+  `gen_ai.operation.name` is `invoke_workflow`, `invoke_agent` or `execute_tool`;
+  `agent_braid.outcome` is `correct`, `incorrect`, `ungraded`, `not-completed`,
+  `not-attempted`, `infra-error` or `unobserved`; `agent_braid.end_basis` is
+  `observed`, `reconciled` or `open`; `agent_braid.terminal` is `completed`, `failed`,
+  `interrupted`, `refused` or `unobserved`; a conformance gap is `agent.id`,
+  `agent.version`, `host`, `end_time` or `start_time`; `gen_ai.tool.name` is `other` in
+  v0.1.
 - Shared terms follow the root [TERMINOLOGY.md](../../TERMINOLOGY.md).
 
 ## Owner decisions (open)
@@ -317,7 +327,7 @@ Risks and assumptions: each entry below names the REQ or task it affects.
 
 H1: a metadata-only mapping keeps candidate identity, outcome class and
 infrastructure-error separation for every fixture record with zero content fields.
-This is a hypothesis; T012 may refute it. Clause zero: a negative or inconclusive
+H1 is a hypothesis; T012 may refute it. Clause zero: a negative or inconclusive
 result is valid and closes the spec under REQ-011.
 
 ## Exit criteria
@@ -326,6 +336,13 @@ Verification is complete when the obtained evidence listed in
 [the validation plan](validation-plan.md) exists for procedures 001 to 016, which map
 to SC-001 to SC-016 and to the tasks in [tasks.md](tasks.md) that name them, and the
 T015 adoption or "not adopted" record is written. Passing checks are not approval.
+
+The automated checks that exist are `python3 -m unittest tests.test_harness_otel
+tests.test_harness_otel_export tests.test_harness_otel_store tests.test_har_otel_h1
+tests.test_har_otel_loopback` and `python3 scripts/validate_spec_kit.py`.
+The tests cover invalid input, injected write failure and boundary cases (the body-size cap, T008, T010, T011).
+They are structural and behavioral checks of the code, not review, and none of them
+replaces the evidence the validation plan lists.
 
 ## Open questions
 

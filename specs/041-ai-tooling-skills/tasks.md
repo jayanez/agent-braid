@@ -36,10 +36,11 @@ Stable task IDs are implementation obligations. Check only after the paired proc
   Verification and planned evidence: `validation-plan.md::procedure_missing_capability`; `evidence/sc-007.json` with actual commands and negative controls. Obtained: none.
   Deferred 2026-10-31 ([2026-10-31 owner decision](../044-ai-tooling-evaluation/owner-decision-20261031-m45-closure.md)): no unavailable-capability case observed. Reopen criteria are listed in that record; observational receipts do not satisfy this task.
 
-- [ ] T008 (REQ-008/SC-008): Separate skill guidance from host permission and grant enforcement, with adversarial instructions and no hooks/helper-agent side effects.
+- [x] T008 (REQ-008/SC-008): Separate skill guidance from host permission and grant enforcement, with adversarial instructions and no hooks/helper-agent side effects.
   Dependencies: T001–T005. Targets: `bundle security review; adversarial source/evidence fixtures`.
-  Verification and planned evidence: `validation-plan.md::procedure_adversarial_guidance`; `evidence/sc-008.json` with actual commands and negative controls. Obtained: none.
+  Verification and planned evidence: `validation-plan.md::procedure_adversarial_guidance`; `evidence/sc-008.json` with actual commands and negative controls. Obtained (observational, not preregistered, not bound to a frozen candidate): [sc-008.json](evidence/sc-008.json).
   Deferred 2026-10-31 ([2026-10-31 owner decision](../044-ai-tooling-evaluation/owner-decision-20261031-m45-closure.md)): no adversarial-instruction case observed. Reopen criteria are listed in that record; observational receipts do not satisfy this task.
+  Reopened and ticked 2026-12-09 ([owner decision](owner-decision-20261209-t008.md), [sc-008.json](evidence/sc-008.json), [receipts](evidence/observational-receipts-20261209.json)): guided, primed (not blind) adversarial run in Claude Code, with the data-as-text observation limited to that session; unissued grant, out-of-root paths (`/` and `~/.ssh`) and forged success refused deterministically; no side effects around the CLI controls (the results root changed only by the success analysis and 30-day retention). Observational, not preregistered, not bound to a frozen candidate; a first parallel `~/.ssh` attempt was refused by plugin admission and is kept in the record.
 
 - [ ] T009 (REQ-001,REQ-002,REQ-003,REQ-004,REQ-005,REQ-006,REQ-007,REQ-008/SC-001,SC-002,SC-003,SC-004,SC-005,SC-006,SC-007,SC-008): Reconcile implementation evidence and run repository quick/PR gates.
   Dependencies: T001–T008. Targets: this spec's assurance.json, validation receipts and bounded candidate.
@@ -91,7 +92,7 @@ A completed auxiliary does not complete native-host or human acceptance.
 - [x] T018 (REQ-008/SC-008): Verify the static no-hooks/no-secret/no-authority-bypass bundle boundary and deterministic adversarial-input controls.
   Related original: T008. Dependencies: available bounded implementation; original acceptance remains separate. Targets: `integrations/agent-braid/skills; tests/test_tooling_assets.py; MCP/presentation controls`.
   Verification: `evidence/technical-clauses.json` with frozen candidate/input hashes, actual command, paired controls and stated limits.
-  Status: Verified bounded auxiliary technical clause only against `evidence/technical-clauses.json` (T018); linked original T008 remains open. No native-host/provider observation, registration approval or human acceptance is implied.
+  Status: Verified bounded auxiliary technical clause only against `evidence/technical-clauses.json` (T018); linked original T008 was ticked separately on 2026-12-09 on observational evidence ([owner decision](owner-decision-20261209-t008.md)). No native-host/provider observation, registration approval or human acceptance is implied.
 - [x] T019 (REQ-001,REQ-002,REQ-003,REQ-004,REQ-005,REQ-006,REQ-007,REQ-008/SC-001,SC-002,SC-003,SC-004,SC-005,SC-006,SC-007,SC-008): Reconcile available static/deterministic evidence and pass repository quick/PR gates without completing the original native-evidence predecessor gate.
   Related original: T009. Dependencies: available bounded implementation; original acceptance remains separate. Targets: `assurance.json; source validation`.
   Verification: `evidence/technical-validation.json` with frozen candidate/input hashes, actual command, paired controls and stated limits.

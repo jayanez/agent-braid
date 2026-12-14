@@ -1,0 +1,40 @@
+{
+  "artifacts": [
+    {
+      "path": "integrations/agent-braid/plugin/harness/SKILL.md",
+      "sha256": "59a85efe7c1eda3ffa1fd10260c68d07ab2cb7564a8406b0b2d11b2444d457d2"
+    },
+    {
+      "path": "tests/test_harness_skill.py",
+      "sha256": "d85fe3ae16c5f75fe658951d25cc5fb5ba85ce7f572c2b4af8eee321e7142bd7"
+    }
+  ],
+  "baseCommit": "5d20247d3c2800e91e5e7170949f1f28d59ecb2b",
+  "command": "python3 -m unittest tests.test_harness_skill tests.test_harness_skills tests.test_spec080_heldout_runs tests.test_spec080_t010_run tests.test_native_plugin_build tests.test_plugin_skill_naming tests.test_plugin_package",
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "exit": 0,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "SPEC-080 records the previous skill SHA-256 61281cca4acd2c6d7cecfd97f179d55e0ba0ca51b061429e11773928c0103222 in its T003, T005 and T010 dry-run evidence. No test or validator asserts that hash: the SPEC-080 tests hash the skill live (leakage check against the frozen held-out set, packaged copy equal to the canonical file). The skill is now 59a85efe... ; SPEC-080 T010 (the held-out run) is not ticked, so that run will measure the amended text, and the SPEC-080 evidence that names the old hash describes the earlier text.",
+    "The added section is text on the existing registry-status command: it adds no eighth or ninth command template, so the allowed commands stay the eight read commands and the skill still declines every write.",
+    "The skill text is checked structurally; whether a model follows it is SPEC-080's held-out run, not this task.",
+    "Independent human review of the skill wording is pending."
+  ],
+  "mutationControls": [
+    "a planted instruction to commit, push, save or append a rollback inside the pointer section is detected",
+    "a planted launcher command inside the pointer section is detected",
+    "removing the section, or replacing 'moves nothing', is detected"
+  ],
+  "outcome": "27 tests passed in tests.test_harness_skill (3 new: PointerViewSkillTests); 190 tests passed with 1 skipped across the seven SPEC-080 skill, packaging and held-out test modules listed in command",
+  "procedures": {
+    "procedure_008": "skill text shows the pointer view as flags of registry-status (--pointers, --corpus-manifest), states that a label grants nothing and the view moves nothing, names no move script and no write verb; the documented flags run against the real CLI on a temporary journal and leave the directory unchanged; the command set is unchanged (eight read commands)",
+    "procedure_008_write_paths": "the T007 caller scan of agent_braid, scripts, integrations and research finds the pointer module referenced only by agent_braid/harness_cli.py (view), scripts/har_pointer_check.py and scripts/har_pointer_move.py; the plugin launch and MCP handlers do not reference it (REQ-013)"
+  },
+  "requirements": [
+    "REQ-008",
+    "REQ-013"
+  ],
+  "spec": "SPEC-085",
+  "task": "T010"
+}

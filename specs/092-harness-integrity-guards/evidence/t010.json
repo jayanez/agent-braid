@@ -1,0 +1,46 @@
+{
+  "artifacts": [
+    {"path": "agent_braid/harness_config_lint.py", "sha256": "45b5ca6f0941a3148344556705fb7e97ef1fe0983d0483793363c38e198ba68e"},
+    {"path": "tests/test_harness_config_lint.py", "sha256": "92e377861d694334145274219fd9959b8b07a3a10e4aef565dc1b6cd1f84bab7"}
+  ],
+  "baseCommit": "461469350382d59f5c9803b3f446dead1a3ef482",
+  "commands": [
+    {"command": "python3 -m unittest tests.test_harness_config_lint", "exit": 0, "tests": 25, "outcome": "OK"},
+    {"command": "python3 -m scripts.validate_spec_kit", "exit": 0, "outcome": "Spec Kit structural gates passed"}
+  ],
+  "date": "2026-12-13",
+  "driftDemonstration": "DriftTests installs a synthetic lifecycle with toolSetSha256 = fold_tool_set(base, hook_fingerprint(hooks)); check_drift with a changed hook command returns ['stale-tool'] and status becomes requalification-required; an unchanged hook returns []. harness_lifecycle.py and harness_promotion.py are not modified.",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Pattern lint: false positives and negatives are expected; a clean result is not a security guarantee.",
+    "The allow-list star rule is a line-oriented scan of `\"allow\": [ ... ]`; it does not parse JSON and misses an allow list opened on a line the scan does not see as such.",
+    "curl counts as pinned only when a URL carries a version segment or a 40-hex commit; hook commands are judged by their command-position words only.",
+    "hook-unpinned-command and secret-like findings carry no hash of the match (a command may embed a secret); other findings carry matchSha256.",
+    "hook_fingerprint hashes the canonical JSON of a non-command hook entry in place of a command string, so a changed prompt hook also drifts.",
+    "Mutation controls patch one rule at a time; they are not a mutation-testing tool run."
+  ],
+  "mutationControls": [
+    {"rule": "broad-allow Bash(*)", "result": "killed"},
+    {"rule": "broad-allow \"*\" in allow list", "result": "killed"},
+    {"rule": "bypass-permissions", "result": "killed"},
+    {"rule": "injection-phrase", "result": "killed"},
+    {"rule": "secret-like sk-", "result": "killed"},
+    {"rule": "secret-like private key header", "result": "killed"},
+    {"rule": "hook-unpinned-command", "result": "killed"},
+    {"rule": "symlink refusal", "result": "killed"},
+    {"rule": "too-many-files", "result": "killed"},
+    {"rule": "size check before read", "result": "killed after adding a no-open test (first run survived)"},
+    {"rule": "read cap 1 MiB + 1", "result": "killed"},
+    {"rule": "secret length-only (hash of match would leak)", "result": "killed"},
+    {"rule": "O_NOFOLLOW", "result": "killed after adding a swapped-symlink test (first run survived)"},
+    {"rule": "fingerprint sort", "result": "killed"},
+    {"rule": "fingerprint matcher", "result": "killed"},
+    {"rule": "fold ignores fingerprint", "result": "killed"},
+    {"rule": "command-position check", "result": "killed"}
+  ],
+  "outcome": "OK (25 tests; 17 of 17 mutation controls killed in the final run)",
+  "procedure": ["procedure_012", "procedure_016"],
+  "requirements": ["REQ-012", "REQ-016", "REQ-014", "REQ-015"],
+  "task": "T010"
+}

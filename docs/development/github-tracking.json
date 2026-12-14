@@ -52,6 +52,7 @@
     "M2 — Confluence lab and scheduler",
     "M3 — Braid semantics",
     "M4 — Agent Braid runtime",
+    "M4.5 — AI tooling integrations for Codex and Claude Code",
     "ADP.1 — Recorded-trace adapters",
     "FC.2 — Local forecasting capabilities",
     "S1.0 — Decision contracts",
@@ -423,6 +424,10 @@
     },
     "091-invocation-gate": {
       "milestone": "BL.6 — Lightning evaluation gates",
+      "state": "open"
+    },
+    "092-harness-integrity-guards": {
+      "milestone": "HAR.4 — Harness evaluation platform",
       "state": "open"
     },
     "093-switchboard-pilot": {

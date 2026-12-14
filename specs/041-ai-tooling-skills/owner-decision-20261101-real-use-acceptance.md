@@ -34,3 +34,9 @@ and T010, and SPEC-043 T008 to T010, stay in `Deferred` unchanged.
   Codex coverage, comparison, utility claim, clean-room reproduction, candidate freeze
   (T009/T010) or founder acceptance of SPEC-041 as a whole.
 - The parent SPEC-041 (#417) stays open.
+
+## Update 2026-12-09
+
+T008 (#425), kept in `Deferred` above, was reopened and ticked on 2026-12-09 on a guided
+adversarial run. See the [2026-12-09 owner decision](owner-decision-20261209-t008.md).
+The text above is unchanged.

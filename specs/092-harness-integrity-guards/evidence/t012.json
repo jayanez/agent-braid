@@ -1,0 +1,62 @@
+{
+  "artifacts": [
+    {"path": "tests/test_harness_spec092_portfolio.py", "sha256": "cae2c473f2612159e50f9844fa56353c9415154fa4d1944203cd952b8c2e71f9"},
+    {"path": "specs/092-harness-integrity-guards/capability-report.md", "sha256": "a3751dd557075c7df9ac7aad6e36d08ee906044ca7bdbe74248ab4c15ac70168"},
+    {"path": "docs/development/THIRD_PARTY.md", "sha256": "4bc8fb8618486c1744fcb6446e8e5864236441f9cfbf96859c8c8e8d7ae7652c"},
+    {"path": "docs/tooling/HARNESSING.md", "sha256": "9d1afcf17052f621a76413a94ccc3768b786d5b67381cc53a5409035d35fe033"}
+  ],
+  "baseCommit": "44f9906fb806092321070672f113acfbeaee265f",
+  "commands": [
+    {"command": "python3 -m unittest tests.test_harness_spec092_portfolio", "exit": 0, "tests": 15, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_search", "exit": 0, "tests": 65, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_refinement", "exit": 0, "tests": 30, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_host_codex", "exit": 0, "tests": 71, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_guards", "exit": 0, "tests": 52, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_skill_admission", "exit": 0, "tests": 27, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_config_lint", "exit": 0, "tests": 25, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_skill_gate_lint", "exit": 0, "tests": 11, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_hooks", "exit": 0, "tests": 67, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_components", "exit": 0, "tests": 32, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_experience", "exit": 0, "tests": 54, "outcome": "OK"},
+    {"command": "python3 -m unittest tests.test_harness_lifecycle", "exit": 0, "tests": 35, "outcome": "OK"},
+    {"command": "python3 -m scripts.validate_spec_kit", "exit": 0, "outcome": "Spec Kit structural gates passed"}
+  ],
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "The 5 SPEC-065 files and the plugin hook files are compared with their bytes at 5d20247d at test time only when git and that commit are available; otherwise those sub-checks skip with a reason. The 4 UNHASHED files are compared with the pinned hashes in harness_hosts_native.UNHASHED.",
+    "In-process controls patch one guard at a time and are not a mutation-testing tool run; the U1 rule is covered by the T002 control only.",
+    "The chain uses synthetic doubles and a synthetic secret-like token; it shows composition, not detection quality or any outcome benefit.",
+    "Hook payloads are flat, so the chain's G3 handler unflattens facts.<key> entries itself.",
+    "quick and the full suite were not run (brief); the targeted modules and the Spec Kit validator only.",
+    "Remaining gaps of every guard are listed in capability-report.md. Nothing is native, qualified or activated."
+  ],
+  "mutationControls": {
+    "portfolio": [
+      {"removed": "G1 integrity_guard (always allow)", "result": "chain observations differ (hooks, g1g3g4)"},
+      {"removed": "G2 hidden_unicode (always clean)", "result": "chain observations differ (g2)"},
+      {"removed": "G3 FactGate.decide (always allow)", "result": "chain observations differ"},
+      {"removed": "G4 stop_check (always allow)", "result": "chain observations differ (hooks, g1g3g4)"},
+      {"removed": "G5 admit_skill (always abstain)", "result": "chain observations differ (g5)"},
+      {"removed": "G6 context_checkpoint (never fires)", "result": "chain observations differ (g6)"},
+      {"removed": "G7 lint_paths (no findings)", "result": "chain observations differ (g7, g7len)"},
+      {"removed": "G7 fold_tool_set (hook not folded)", "result": "chain observations differ (g7drift)"},
+      {"removed": "G8 lint_text (no failures)", "result": "chain observations differ (g8)"},
+      {"removed": "U2 in-surface hashes (empty)", "result": "chain observations differ (u2)"},
+      {"removed": "U4 AttemptEnvRegistry.register (no-op)", "result": "chain observations differ (u4)"}
+    ],
+    "portfolioTotal": "11 of 11 detected",
+    "checkControls": "authorization and secret check helpers each shown to fail on a violating input (test_the_authorization_and_secret_checks_can_fail)",
+    "perTask": {
+      "t002": "3 of 3 killed", "t003": "1 of 1", "t004": "4 of 4 killed", "t005": "61 of 61 killed",
+      "t006": "25 of 25 killed", "t008": "20 of 20 killed", "t009": "11 of 12 killed, 1 equivalent",
+      "t010": "17 of 17 killed", "t011": "6 of 6 killed", "t007": "none (trial, not a rule)"
+    }
+  },
+  "outcome": "OK (15 portfolio tests; 484 tests across the 12 targeted modules; 11 of 11 portfolio controls detected)",
+  "procedure": ["procedure_014", "procedure_015", "procedure_017"],
+  "requirements": ["REQ-014", "REQ-015", "REQ-017"],
+  "task": "T012",
+  "thirdParty": "THIRD_PARTY.md entry added for ECC 4adeee67 (MIT), the-forgerdr 252bc964 (MIT) and harness2 1cfe254..6868817 (Apache-2.0); the SPEC-050 harness_search.py Apache-2.0 entry was already present"
+}

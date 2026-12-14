@@ -1,0 +1,157 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_guards.py",
+      "sha256": "ef51f787fa4c645216de53a70fc980e0d3784984c671871d17e69d974c2ca0b7"
+    },
+    {
+      "path": "tests/test_harness_guards.py",
+      "sha256": "015494c3281a2b7d4661ae1f5b86007607ecb3b06d2b00986d2edba2e49c1f47"
+    }
+  ],
+  "baseCommit": "461469350382d59f5c9803b3f446dead1a3ef482",
+  "commands": [
+    {
+      "command": "python3 -m unittest tests.test_harness_guards",
+      "exit": 0,
+      "outcome": "OK",
+      "tests": 52
+    },
+    {
+      "command": "python3 -m scripts.validate_spec_kit",
+      "exit": 0,
+      "outcome": "Spec Kit structural gates passed"
+    }
+  ],
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "guards": {
+    "no echoed text (REQ-016)": "test_adapter_and_no_echo",
+    "question / report / evidence denied once (procedure_009)": "StopCheckTests: trailing question, fenced question, missing report, missing evidence, complete turn",
+    "second call for a denied turn_id allowed (procedure_009)": "test_at_most_one_deny_per_turn_id, caller-held StopState",
+    "stop_hook_active allows (procedure_009)": "test_stop_hook_active_always_allows_and_records_nothing"
+  },
+  "limits": [
+    "Output-form check only; it does not judge whether a report or evidence path is true.",
+    "A `Report` line or heading inside a code fence does not count (stricter than the contract's plain wording); the evidence path may appear anywhere in the text.",
+    "Only the first failing check is reported per turn (order: chat-question, missing-report, missing-evidence).",
+    "Caller-held state is bounded at 4,096 turn ids; beyond it the check allows (`state-budget-exceeded`) rather than risk a loop. Malformed turns are denied as `invalid-event` without recording. Neither reason code is named in the contract.",
+    "The question test is the literal last non-blank line outside fences ending in `?`; a trailing `?)` or `?\"` is not detected.",
+    "Nothing is wired as a native hook; C6 admission stays `blocked`."
+  ],
+  "mutationControls": {
+    "method": "Each mutation edits agent_braid/harness_guards.py on disk, runs the targeted test module, then restores the file byte-identically from a backup; killed means the run exited non-zero.",
+    "results": [
+      {
+        "killed": true,
+        "mutation": "chat-question rule removed",
+        "result": "FAILED (failures=12)"
+      },
+      {
+        "killed": true,
+        "mutation": "chat-question: fence handling removed",
+        "result": "FAILED (failures=4)"
+      },
+      {
+        "killed": true,
+        "mutation": "chat-question: ends-with check loosened to contains",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "chat-question: checks first line not last",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "missing-report rule removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "missing-report: Report prefix removed",
+        "result": "FAILED (failures=3)"
+      },
+      {
+        "killed": true,
+        "mutation": "missing-report: heading removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "missing-report: ignores require flag",
+        "result": "FAILED (failures=16)"
+      },
+      {
+        "killed": true,
+        "mutation": "missing-evidence rule removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "missing-evidence: ignores require flag",
+        "result": "FAILED (failures=11)"
+      },
+      {
+        "killed": true,
+        "mutation": "missing-evidence: bare evidence/ accepted",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "loop guard: stop_hook_active ignored",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "loop guard: per-turn_id deny not enforced",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "loop guard: deny not recorded",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "state budget removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "input validation: flag types removed",
+        "result": "FAILED (failures=4)"
+      },
+      {
+        "killed": true,
+        "mutation": "input validation: turn_id bound removed",
+        "result": "FAILED (failures=2)"
+      },
+      {
+        "killed": true,
+        "mutation": "input validation: text bound removed",
+        "result": "FAILED (failures=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "input validation: state type removed",
+        "result": "FAILED (errors=1)"
+      },
+      {
+        "killed": true,
+        "mutation": "fence regex: tilde fence removed",
+        "result": "FAILED (failures=1)"
+      }
+    ],
+    "summary": "20 mutations (each of the three form rules, fence handling, last-line and ends-with logic, Report prefix and heading, require flags, evidence pattern, loop guard (stop_hook_active, once per turn_id, recording), state budget, input validation); 20 killed, 0 survivors. A first run left the 'ends with ?' to 'contains ?' loosening alive; a test with a mid-line question was added and the rerun killed all 20."
+  },
+  "outcome": "OK (52 tests; 20/20 mutation controls killed)",
+  "procedure": [
+    "procedure_009"
+  ],
+  "requirements": [
+    "REQ-009"
+  ],
+  "task": "T008"
+}

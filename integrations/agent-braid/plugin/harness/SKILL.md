@@ -29,6 +29,10 @@ Run only these eight, each as one command with the paths the user named:
 
 Add `--telemetry local` only when the user asks for local telemetry in this request. Otherwise leave the flag out; never change telemetry consent.
 
+## Pointer view (read-only)
+
+To see the promotion pointers of a registry's scope, add `--pointers <pointer-journal>` to the `registry-status` command above, and `--corpus-manifest <corpus-manifest>` only when the user names that manifest file. The view lists the three labels (`experimental`, `candidate`, `adopted`) with each one's hash, last record and history length, marks each pointer's evidence fresh or stale, and reports whether `adopted` diverges from the registry's active profile. A label grants nothing, and the view moves nothing. Report a divergence as information; never offer to resolve it. This skill cannot change a pointer: a move is the owner's decision and is made outside it.
+
 ## Decline everything else
 
 If the user asks to prepare, import, launch, run, recover, grant, reserve, admit, promote, adopt, activate or edit a registry, say that the harness surface here is read-only and has no such capability, and run no command for it. Offer the matching read-only view instead, for example `capabilities` or `registry-status`. Do not run setup or plugin installation from this skill either.

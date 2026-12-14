@@ -20,6 +20,32 @@
   quantile and bootstrap are the only floating-point steps, rounded outward and
   recorded with their method.
 
+## Technical context
+
+- Language and runtime: Python 3.12 or later (`pyproject.toml` `requires-python`).
+- Dependencies: none beyond the standard library (`fractions`, `decimal`, `hashlib`,
+  `json`, `math`; `pyproject.toml` declares `dependencies = []`) and the repository
+  modules `agent_braid.harness_trials` (SPEC-082 trial records) and
+  `agent_braid.harness_task_corpus`. The bootstrap generator PCG64 is implemented in
+  the module, not imported from a numerical library.
+- Storage: none. The module reads sealed records and trial records and returns report
+  records; the use ledger is append-only and kept with the private split
+  (SPEC-082 REQ-005).
+- Testing: `unittest` (`python3 -m unittest tests.test_harness_regression
+  tests.test_harness_trials`), with mutation controls in `tests/harness_guard_mutants.py`.
+- Platform: offline and deterministic; no clock, host, model or network access.
+- Execution authority: `executionAuthorization` is `false` in every record.
+
+## Data model
+
+The records are defined in the
+[contract](contracts/regression-protocol.md) §1: `braid-harness-regression-registration/v0.1`
+(sealed by SHA-256, REQ-003), `braid-harness-regression-ledger-entry/v0.1` (one line of
+the append-only use ledger, REQ-004), `braid-harness-regression-report/v0.1` and
+`braid-harness-regression-acknowledgement/v0.1` (REQ-006). Trial inputs are SPEC-082
+`braid-harness-trial-record/v0.1` records. Evolution: a changed record needs a new
+record (REQ-003); the `/v0.1` suffix is the version.
+
 ## Constitutional check
 
 | Article | Obligation | How the plan meets it |

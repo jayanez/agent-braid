@@ -155,16 +155,16 @@ class TrackingTests(unittest.TestCase):
             self.assertEqual(DEFERRED, by_key[key]["milestone"])
             # closed as not planned by the 2026-11-26 Deferred triage (Q1)
             self.assertEqual(("closed", "not_planned"), (by_key[key]["state"], by_key[key]["state_reason"]))
-        # SPEC-041 T008 was rescued into its refined spec (triage Q5; owner 2026-11-26): open in reopened M4.5
+        # SPEC-041 T008 was rescued into its refined spec (triage Q5; owner 2026-11-26) and ticked
+        # 2026-12-09 (owner-decision-20261209-t008.md): closed, still in the M4.5 milestone
         self.assertEqual(M4_5, overrides[RESCUED_T008])
-        self.assertEqual("open", by_key[RESCUED_T008]["state"])
-        self.assertNotIn(M4_5, config["closed_milestones"])
+        self.assertEqual("closed", by_key[RESCUED_T008]["state"])
+        self.assertIn(M4_5, config["closed_milestones"])  # closed again 2026-12-10 after #425
         pinned = set(overrides) - moved - {RESCUED_T008}
         self.assertEqual(98, len(pinned))
         for key in pinned:
             self.assertEqual("closed", by_key[key]["state"])
-            if overrides[key] != M4_5:  # M4.5 is reopened for the rescued T008
-                self.assertIn(overrides[key], config["closed_milestones"])
+            self.assertIn(overrides[key], config["closed_milestones"])
         self.assertTrue(all(name in config["milestones"] for name in overrides.values()))
 
     def test_committed_spec_inventory_is_complete(self):

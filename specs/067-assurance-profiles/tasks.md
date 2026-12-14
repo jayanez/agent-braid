@@ -145,7 +145,7 @@ shared object store fails the portable-root check).
   Obtained (re-freeze, 2026-11-21): authority and evidence snapshots frozen `historical` at develop `2b48a5d6` (the #1488 merge) with `validate_spec_kit.py freeze` on a clean detached checkout; `human_review` stays pending. All 10 `obtained_evidence` entries rebound to `evidence/t011.json` at `2b48a5d6` (sha256 `18067d96...`, was `86533edd...`). Per the owner decision there is no third Codex pass: the orchestrator re-checked the touched lines against C67-012 to C67-019 in #1488 (six new tests fail on the unfixed code). Remaining: human review.
   Obtained (owner approval, 2026-11-22): guided human review; "Aprobar con límites (Recomendado)" with all limits accepted and T012/T013 kept open. Review record `reviews/owner-review-2b48a5d6.json` bound to the frozen authority commit `2b48a5d6`; `human_review` approved, stage validated. No execution authorization.
 
-- [ ] T012 (REQ-006 / SC-006): Codex finding C67-005: restrict the track-brief
+- [x] T012 (REQ-006 / SC-006): Codex finding C67-005: restrict the track-brief
   free-text fields (ownership, isolation, model, effort) in
   `harness_assurance_render.py` to an identifier-like charset and refuse `@`,
   with synthetic sensitive-text tests, and narrow the `observation_contract`
@@ -154,14 +154,16 @@ shared object store fails the portable-root check).
   `tests/test_harness_assurance_render.py`, `assurance.json`. Verification:
   procedure_006. Negative controls: `@` mention, secret-like token, transcript
   fragment in each field. Evidence: triage `evidence/review/codex-t011-20261116.json`.
+  Obtained 2026-12-13 (`evidence/t012.json`): the four fields are single-space-separated ASCII words (`[A-Za-z0-9][A-Za-z0-9.+/-]{0,23}`), so `@`, `:`, `_`, Markdown characters and any word of 25 or more characters are refused with the existing `invalid-artifact`; mention, token-like and transcript-like negative controls in each field plus positive controls; the guard removed fails 61 subtests. A charset cannot recognise a short secret (stated in the limits). The `observation_contract` wording in `assurance.json` is not edited: deferred to the next re-freeze.
 
-- [ ] T013 (REQ-008 / SC-008): Codex finding C67-006: refuse in `_append` or
+- [x] T013 (REQ-008 / SC-008): Codex finding C67-006: refuse in `_append` or
   `save_journal` (fixed reason `journal-full`) a profile journal whose canonical
   bytes would exceed `MAX_BYTES`, keeping the previous file, so a valid journal
   never becomes unreadable. Dependencies: T003. Files:
   `agent_braid/harness_assurance.py`, `tests/test_harness_assurance.py`.
   Verification: procedure_008. Negative controls: the journal one event below
   and at the byte cap. Evidence: triage `evidence/review/codex-t011-20261116.json`.
+  Obtained 2026-12-13 (`evidence/t013.json`): `_append` and `save_journal` refuse a journal whose canonical bytes exceed `MAX_BYTES` with `journal-full`, `save_journal` before any write so the stored file is byte-identical; a journal of exactly `MAX_BYTES` stays readable and is accepted, one byte more is refused (boundary tested by lowering `MAX_BYTES` to the measured sizes); removing both guards fails the new test.
 
 ## Unblocking map
 

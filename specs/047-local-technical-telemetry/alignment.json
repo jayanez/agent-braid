@@ -4,8 +4,8 @@
   "sourceCounts": {
     "specs": 10,
     "tasks": 135,
-    "tasksChecked": 122,
-    "tasksUnchecked": 13,
+    "tasksChecked": 123,
+    "tasksUnchecked": 12,
     "parentsClosed": 6,
     "parentsOpen": 4,
     "totalRecords": 145
@@ -27,7 +27,7 @@
       "id": "SPEC-041",
       "role": "Skills",
       "path": "specs/041-ai-tooling-skills",
-      "scope": "Five skills unchanged; no telemetry activation/collection; T002 ticked 2026-10-31 and T003, T004, T005, T007 ticked 2026-11-01 on observational real-use receipts; T001, T006, T008 partly observed and Deferred."
+      "scope": "Five skills unchanged; no telemetry activation/collection; T002 ticked 2026-10-31 and T003, T004, T005, T007 ticked 2026-11-01 on observational real-use receipts; T008 reopened and ticked 2026-12-09 on a guided adversarial run; T001, T006 partly observed and Deferred."
     },
     {
       "id": "SPEC-042",

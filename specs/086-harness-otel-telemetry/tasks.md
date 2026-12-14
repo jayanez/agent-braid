@@ -59,9 +59,9 @@ Every result keeps `executionAuthorization: false`.
 
 - [x] T006 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-008 / SC-009 REQ-013 / SC-014): Implement the pure converter and the allowlist serializer.
   No file, network or clock access inside the converter; ids derived from record
-  hashes. Dependencies: T003, T005 and a recorded owner authorization of code (spec,
-  Status). Owner code authorization for T006 only: 2026-12-01,
-  `evidence/owner-code-authorization-20261201.md`. Target files: `agent_braid/harness_otel.py`.
+  hashes. Owner code authorization for T006 only: 2026-12-01,
+  `evidence/owner-code-authorization-20261201.md`. Dependencies: T003, T005 and a
+  recorded owner authorization of code (spec, Status). Target files: `agent_braid/harness_otel.py`.
   Verification: procedure_004, procedure_014. Planned evidence: `evidence/t006.json`;
   obtained: merged in #1878 (2026-12-01): `agent_braid/harness_otel.py` and `tests/test_harness_otel.py`; no `evidence/t006.json` file was committed.
 - [x] T007 (REQ-005 / SC-006): Implement the private span store, consent mode, retention and purge, and the `trace` commands.
@@ -115,26 +115,99 @@ Every result keeps `executionAuthorization: false`.
 
 ## Phase P3 — measurement and decision
 
-- [ ] T012 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-011 / SC-012): Run the H1 fixture check on committed SPEC-048/049 records.
+- [x] T012 (REQ-003 / SC-004 REQ-004 / SC-005 REQ-011 / SC-012): Run the H1 fixture check on committed SPEC-048/049 records.
   Report identity retention (over bound records, with the unbound count beside it),
   outcome-class retention, redaction and conformance-gap rates. A miss is a negative result, not tuned away. Dependencies: T010. Target
   files: none. Verification: procedure_004 and procedure_005 on the fixture set; the
   H1 report is an input of procedure_012, which completes only with T015. Planned evidence:
-  `evidence/t012-h1-fixtures.json`; obtained: none.
-- [ ] T013 (REQ-006 / SC-007 REQ-014 / SC-015): Record a loopback OTLP receipt with a standard-library listener (attribute names only, never values).
+  `evidence/t012-h1-fixtures.json`; obtained: that record (2026-12-13, base `5d20247d`,
+  `scripts/har_otel_h1.py`). Negative or inconclusive result, not tuned away: H1 is not
+  measurable on committed SPEC-048/049 records. The 64 committed JSON files under the
+  two evidence trees hold 0 converter-input records (no journal, observation, registration
+  or per-attempt report), so there are 0 bound attempts, 0 unbound attempts and 0 spans:
+  identity retention over bound records is undefined, outcome-class retention exists only
+  at report-row level (15 of 15 rows of the SPEC-049 T005 cohort report have a closed
+  class, by table lookup, not conversion), and redaction and conformance-gap rates are
+  undefined. The procedure_004 precondition "at least one bound attempt" fails on that
+  set. Separately labelled "synthetic test fixtures, not committed SPEC-048/049 records":
+  identity retention 4/4 over bound attempts (unbound 10, all flagged without a substitute
+  value), outcome-class retention 4/4 bound and 8/8 trial attempts (infra-error
+  separation 6/6), 0 of 5 seeded canaries in the output, gap rate 15/15 spans (every span has at least
+  one gap; `host` on all 14 agent spans), repeat conversion byte-identical; no `execute_tool` span exists because the
+  v0.1 converter emits none. The SPEC-080 fixture and SPEC-072 records (outside SPEC-048/049)
+  were not run: the journal attempt matches no report row and its registration is not
+  committed. Tests: `tests/test_har_otel_h1.py` (7).
+- [x] T013 (REQ-006 / SC-007 REQ-014 / SC-015): Record a loopback OTLP receipt with a standard-library listener (attribute names only, never values).
   The listener includes a variant that stores the body and withholds the
   acknowledgement, recording duplicate-id counts, never span values.
   Dependencies: T008. Target files: none. Verification: procedure_007,
   procedure_015. Planned
-  evidence: `evidence/t013-loopback-receipt.json`; obtained: none.
-- [ ] T014 (REQ-005 / SC-006 REQ-010 / SC-011): Document emission, store, purge, export and audit; state that exported spans cannot be recalled.
+  evidence: `evidence/t013-loopback-receipt.json`; obtained: that record (2026-12-13, base
+  `5d20247d`, `scripts/har_otel_loopback.py`, tests `tests/test_har_otel_loopback.py`, 7).
+  Standard-library listeners on `127.0.0.1` through the existing `harness_otel_export.export`
+  path, attribute names and counts only. Derive sent 0 requests; an acknowledging listener
+  received the 15-span file once and a second pass sent nothing; the withholding listener
+  stored 2 bodies, never acknowledged, the file stayed pending, and it counted 30 span ids
+  received, 15 distinct, 15 duplicates; the retry to an acknowledging listener carried the
+  same 15 ids and cleared pending; a 503 and a 307 left the file pending (the 307 was not
+  followed); `localhost` refused with no request.
+- [x] T014 (REQ-005 / SC-006 REQ-010 / SC-011): Document emission, store, purge, export and audit; state that exported spans cannot be recalled.
   Dependencies: T012. Target files: `docs/tooling/TELEMETRY.md`,
   `docs/tooling/HARNESSING.md`. Verification: procedure_006. Planned evidence:
-  `evidence/t014-docs.md`; obtained: none.
-- [ ] T015 (REQ-011 / SC-012): Record the adoption decision: ADR outcome, T012 result, owner decision and release (OD-8), or "not adopted".
+  `evidence/t014-docs.md`; obtained: that record (2026-12-13): a SPEC-086 section in
+  `docs/tooling/TELEMETRY.md` and in `docs/tooling/HARNESSING.md`, stating that exported
+  spans cannot be recalled and that adoption (T015) is pending.
+- [x] T015 (REQ-011 / SC-012): Record the adoption decision: ADR outcome, T012 result, owner decision and release (OD-8), or "not adopted".
   Update AT-2026-004 only after the decision, with the ADR disposition and the bounded
   decision recorded in the entry; the same update amends its capability delta from
   ingest to the egress path, keeping OD-7 (owner answer OQ-4, 2026-11-30). Dependencies: T003, T011 (and the owner's overhead
   decision that follows it), T012, T013. Target
   files: `research/adoption/2026-09-initial-triage.json`. Verification:
-  procedure_012. Planned evidence: `evidence/t015-adoption.json`; obtained: none.
+  procedure_012. Planned evidence: `evidence/t015-adoption.json`; obtained: that record
+  (2026-12-13): "not adopted yet; deferred pending the registered real-record H1
+  measurement" (OD-8, [owner record](evidence/owner-decisions-20261213.md)); the H1
+  criterion on real records is registered by hash in
+  `evidence/h1-real-registration-20261213.json`. AT-2026-004 carries a dated note only;
+  its decision stays `watch` and its capability delta is not amended, since nothing is adopted.
+- [x] T016 (REQ-011 / SC-012): Prepare the owner-run capture and metadata-only redaction script for the registered real-record H1 measurement.
+  Added 2026-12-13 by owner decision item 6 ("Corridas del laboratorio nativo tras recualificar
+  SPEC-065"; [owner record](evidence/owner-decisions-20261213.md)): the agent prepares the capture
+  and redaction script; the owner runs native laboratory attempts after the SPEC-065
+  re-qualification on the macOS machine. Dependencies: T015. Target files:
+  `scripts/har_otel_capture.py`, `scripts/har_otel_h1.py`, `tests/test_har_otel_capture.py`.
+  Verification: procedure_004, procedure_005, procedure_012 on synthetic records only. Planned
+  evidence: `evidence/t016-capture.json`; obtained: that record (2026-12-13). The script reads a
+  laboratory root offline, keeps only identities, hashes, times, outcome classes and counts
+  (allowlist), drops every other field and counts the drops per field name, keeps each source
+  SHA-256 as `sourceSha256` plus its own `recordSha256`, refuses symlinks, non-regular files,
+  files over 1 MiB and an output directory inside the input root, and prints counts only.
+  `scripts/har_otel_h1.py` gained `--records DIR` as a dated amendment; the registration file and
+  its criterion hash are untouched and the amended script hash is recorded in the evidence.
+  Synthetic only; real measurement pending owner runs: the synthetic end-to-end H1 evaluation
+  (21 bound, 100 % retention, 0 of 8 seeded canaries in the output) is not the real-record
+  result, and T015 stays "not adopted yet".
+- [x] T017 (REQ-011 / SC-012): Add the owner-run, bounded driver of native laboratory attempts that writes the converter inputs for the registered real-record H1 measurement. Implemented, not run.
+  Added 2026-12-13 by owner decision "Un driver nuevo, acotado y propio de SPEC-086 (Recomendado)"
+  ([owner record](evidence/owner-decisions-20261213.md), item 6, follow-up). The owner gives the go and
+  runs it on the macOS machine after the SPEC-065 re-qualification; nothing was run here but tests with
+  fakes. Dependencies: T016. Target files: `scripts/har_otel_h1_run.py`, `scripts/har_otel_h1_run.sh`,
+  `tests/test_har_otel_h1_run.py`. No SPEC-065 component-hash file and no MDRV-04 pinned file is changed.
+  Verification: procedure_004, procedure_005, procedure_012 on synthetic records only. Planned evidence:
+  `evidence/t017-driver.json`; obtained: that record (2026-12-13, synthetic only; real run pending owner go).
+  The driver refuses without a terminal yes-line `yes har-otel-h1 run <attempts> <commit-12> <issuance-12>`
+  (read from `/dev/tty`; the issuance id is the first 12 hex digits of the SHA-256 of the SPEC-065 issuance
+  record the owner binds by hash), on a dirty checkout, on a missing, drifted or expiring issuance, and above
+  25 attempts (default 20, the registered minimum). It reaches SPEC-065 only through `issued_records`,
+  `qualified_policy`, `guard_unhashed`, `unit_inputs`, `run_native_unit` and the `MacOSContainment` factory;
+  quota stops and additional cash of EUR 0 come from `harness_quota` and the D2 caps through
+  `run_native_unit` (read only). It writes SPEC-048 journals, observations and a SPEC-049-format registration
+  and report with per-attempt ids, then prints the `har_otel_capture.py` and `har_otel_h1.py --records`
+  commands and runs neither. Stated limits: attempts run in segments of at most 10 (D2 allows 16 units and 15 %
+  of the weekly window per cohort, a journal holds 16 attempts), each segment with its own baseline reading, and
+  the run stops when the weekly window rose 15 points after its first baseline; journal reservations are
+  driver-local accounting bound to the yes-line, not SPEC-048 operator admissions; the report is not produced by
+  `harness_evaluation.evaluate` (nothing grades the unit): a completed attempt is `ungraded`, any other
+  terminal is `not-completed`, unstarted attempts are `not-attempted`, and all rows are arm C of a registration
+  declaring arms A and C. Fewer than 20 bound attempts stays inconclusive. The synthetic run (fake backend, 20
+  attempts) yields 20 bound attempts accepted by the capture; it is not a real-record result and T015 stays
+  "not adopted yet". Status: implemented, not run.

@@ -1,0 +1,43 @@
+{
+  "artifacts": [
+    {
+      "path": "specs/086-harness-otel-telemetry/evidence/h1-real-registration-20261213.json",
+      "sha256": "28a10c3238155982af0928a36ae8cbe8e3313eaeb48fdc30130ce81cc565b8a5"
+    },
+    {
+      "path": "scripts/har_otel_h1.py",
+      "sha256": "8877455db6fa84b17dbb7937340cf2fcd1a01be7c00e92b68ef08ebfd2d7bc5e"
+    }
+  ],
+  "baseCommit": "f00f1256",
+  "command": "none: a decision record; no code was run for this task",
+  "date": "2026-12-13",
+  "decision": "not adopted yet; deferred pending the registered real-record H1 measurement",
+  "executionAuthorization": false,
+  "exit": null,
+  "format": "braid-har-task-evidence/v0.1",
+  "inputs": {
+    "adr": "docs/adr/0047-harness-otel-genai-output-and-export.md stays Proposed",
+    "t012": "evidence/t012-h1-fixtures.json: H1 not measurable on committed SPEC-048/049 records (0 converter-input records, 0 bound attempts); synthetic fixtures are labelled and not committed records",
+    "t011OwnerDecision": "evidence/owner-decisions-20261201-req009.md",
+    "ownerDecision": "evidence/owner-decisions-20261213.md: \"Posponer con medición preregistrada (Recomendado)\" (OD-8)",
+    "registration": "evidence/h1-real-registration-20261213.json"
+  },
+  "limits": [
+    "Not adopted yet is neither adoption nor rejection: no real record exists and H1 on real records is untested.",
+    "The code stays opt-in; no default, release or promotion follows from this record. The decision in the adoption track AT-2026-004 stays watch.",
+    "ADR 0047 stays Proposed; the owner decides it when the registered measurement is run.",
+    "The registration binds the criterion block and the script by hash at registration time; it proves the criterion was fixed before any real record, not who fixed it.",
+    "The capture and redaction script is separate work and is not written here."
+  ],
+  "next": "full adoption if H1 holds on at least 20 real bound attempts with 100 % identity and outcome-class retention and 0 content fields; otherwise not adopted (decision rule in the registration)",
+  "outcome": "T015 recorded as not adopted yet, deferred pending the registered real-record H1 measurement",
+  "procedures": {
+    "procedure_012": "the adoption record cites the ADR status, the T012 result, the owner decision and the registration, and records the outcome 'not adopted'"
+  },
+  "requirements": [
+    "REQ-011"
+  ],
+  "spec": "SPEC-086",
+  "task": "T015"
+}
