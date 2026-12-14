@@ -101,7 +101,9 @@ const observe = () => ({
               selectedRows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option" && node.attrs["aria-selected"] === "true").length,
               note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent) },
   plan: { classes: classes("plan-box"), title: text("plan-title"),
-          nodes: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pm-node")).map((node) => node.attrs["aria-label"]) },
+          nodes: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pm-node")).map((node) => node.attrs["aria-label"]),
+          endpoints: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pair-endpoint")).map((node) => node.textContent),
+          selectedConnectors: find("plan-box").descendants().filter((node) => node.tag === "path" && (node.attrs.class || "").split(" ").includes("selected")).length },
   now: text("summary"), kpis: find("kpis").children.length,
   scene: { section: find("scene-section").hidden, box: find("scene-box").hidden, note: text("scene-note"),
            legend: find("legend-scene-block").hidden, calls: [...(globalThis.sceneCalls || [])], selected: [...(globalThis.sceneSelected || [])],
@@ -112,6 +114,8 @@ for (const step of steps) {
   if (step.click) find(step.click).listeners.click[0]();
   else if (step.chip) find("legend-line").children.find((node) => node.dataset.kind === step.chip).listeners.click[0]();
   else if (step.view) find("view-" + step.view).listeners.change[0]();
+  else if (step.collision) find("collisions").descendants()
+    .find((node) => node.tag === "button" && node.textContent.includes(step.collision)).listeners.click[0]();
   else if (step.row !== undefined) find("timeline-box").descendants().filter((node) => node.attrs.role === "option")[step.row].listeners.click[0]();
   else if (step.range !== undefined) {
     find("pb-range").value = String(step.range);
@@ -477,6 +481,20 @@ class UntimedTimelineTests(PageBehaviourCase):
         self.assertEqual(plan.get("pm-edge"), len(crossings))
         self.assertEqual(plan.get("pm-ring", 0), sum(e["classification"] == "conflicting" for e in crossings))
         self.assertNotIn("ms", " ".join(first["plan"]["nodes"]))  # a plan states no duration
+
+    def test_selecting_a_collision_opens_its_plan_and_highlights_both_endpoints(self):
+        older = self.plan_elements("r0/analysis.json")
+        crossing = next(e for e in older if e["element"] == "crossing")
+        operation = next(e for e in older if e["element"] == "strand")
+        first, selected, cleared = self.drive(
+            [{"collision": "edit-readme-intro"}, {"select": operation["seq"]}], hash="", model=self.untimed,
+        )
+        self.assertNotEqual(first["plan"]["title"], selected["plan"]["title"])
+        self.assertCountEqual(selected["plan"]["endpoints"], ["edit-readme", "edit-readme-intro"])
+        self.assertEqual(selected["plan"]["selectedConnectors"], 1)
+        self.assertIn(f'Event {crossing["seq"]} · crossing.classified', selected["evidence"])
+        self.assertEqual(cleared["plan"]["endpoints"], [])
+        self.assertEqual(cleared["plan"]["selectedConnectors"], 0)
 
     def test_a_plan_with_a_generated_id_is_named_by_its_operations_not_the_id(self):
         # Owner feedback 2026-11-05: the plan selector showed report UUIDs instead of names.

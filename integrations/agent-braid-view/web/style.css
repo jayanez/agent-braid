@@ -405,7 +405,7 @@ pre { margin: var(--s-1) 0 0; padding: var(--s-2); max-height: 260px; overflow: 
 .pm-node rect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1; }
 .pm-node text { fill: var(--text); font-size: 12px; }
 .pm-node.hot rect { stroke: var(--predict); stroke-width: 1.5; }
-.pm-node.selected rect { fill: var(--sel); stroke: var(--accent); stroke-width: 2; }
+.pm-node.selected rect, .pm-node.pair-endpoint rect { fill: var(--sel); stroke: var(--accent); stroke-width: 2; }
 .pm-node:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
 .pm-edge { fill: none; stroke-width: 1.5; }
 .pm-edge.conflicting { stroke: var(--predict); stroke-width: 2.5; }
@@ -413,6 +413,7 @@ pre { margin: var(--s-1) 0 0; padding: var(--s-2); max-height: 260px; overflow: 
 .pm-edge.independent-candidate { stroke: var(--indep); opacity: 0.3; }
 .pm-edge.unknown { stroke: var(--faint); stroke-dasharray: 2 3; }
 .pm-ring { fill: var(--panel); stroke: var(--predict); stroke-width: 2; stroke-dasharray: 3 2.5; cursor: pointer; }
+.pm-edge.selected { stroke: var(--accent); stroke-width: 3; opacity: 1; }
 .pm-ring.selected { stroke: var(--accent); }
 .plan-key { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; margin: 0; padding: 8px 18px 14px; color: var(--muted); font-size: var(--t-meta); }
 .plan-key i { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }

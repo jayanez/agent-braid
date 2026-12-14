@@ -70,8 +70,11 @@ export function createPlanMap(container, hooks) {
     const edges = el("g", { "aria-hidden": "true" });
     const rings = el("g");
     const hot = new Set();
-    // independent pairs first, so the classes that need attention are drawn on top
-    const order = (pair) => ["independent-candidate", "unknown", "ordered", "conflicting"].indexOf(pair.classification);
+    const selectedPair = plan.pairs.find((pair) => pair.seq === selected);
+    const endpoints = new Set(selectedPair?.lanes);
+    // Keep the selected connector above the other classifications.
+    const order = (pair) => pair === selectedPair ? PAIR_STYLES.length :
+      ["independent-candidate", "unknown", "ordered", "conflicting"].indexOf(pair.classification);
     for (const pair of [...plan.pairs].sort((a, b) => order(a) - order(b))) {
       const [a, b] = pair.lanes.map((index) => at.get(index));
       if (!a || !b) continue;
@@ -93,7 +96,7 @@ export function createPlanMap(container, hooks) {
         d = "M" + ax + " " + ay + " C" + (ax + COL_GAP / 2) + " " + ay + " " + (bx - COL_GAP / 2) + " " + by + " " + bx + " " + by;
         mid = { x: (ax + bx) / 2, y: (ay + by) / 2 };
       }
-      edges.append(el("path", { class: "pm-edge " + style, d }));
+      edges.append(el("path", { class: "pm-edge " + style + (pair === selectedPair ? " selected" : ""), d }));
       if (pair.kind === "predicted") {
         for (const index of pair.lanes) hot.add(index);
         const ring = el("circle", { class: "pm-ring" + (selected === pair.seq ? " selected" : ""), cx: mid.x, cy: mid.y, r: 7, role: "button", tabindex: "0",
@@ -110,7 +113,9 @@ export function createPlanMap(container, hooks) {
       const seq = plan.opSeqs && plan.opSeqs.has(lane.laneIndex) ? plan.opSeqs.get(lane.laneIndex) : lane.openSeq;
       const isSelected = selected === seq;
       const name = hooks.nameOf(lane);
-      const node = el("g", { class: "pm-node" + (hot.has(lane.laneIndex) ? " hot" : "") + (isSelected ? " selected" : ""), role: "button", tabindex: "0",
+      const classes = ["pm-node", hot.has(lane.laneIndex) && "hot", isSelected && "selected",
+        endpoints.has(lane.laneIndex) && "pair-endpoint"];
+      const node = el("g", { class: classes.filter(Boolean).join(" "), role: "button", tabindex: "0",
         "aria-label": hooks.opText(lane), "aria-pressed": isSelected ? "true" : "false", "data-seq": seq },
       el("rect", { x: p.x, y: p.y, width: NODE_W, height: NODE_H, rx: 8 }),
       el("text", { x: p.x + 12, y: p.y + 19 }, clip(name, 21)));

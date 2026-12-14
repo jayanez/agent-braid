@@ -1744,7 +1744,10 @@ function renderCollisions() {
   fill("collisions", showAll("collisions", items).map(({ plan, pair }) => {
     const names = pair.lanes.map((index) => { const lane = info.byIndex.get(index); return lane ? lane.displayLabel : "?"; }).join(" ↔ ");
     const what = pair.resources.length ? t("col.shares", { what: pair.resources.join(", ") }) : t("col.unknownShare");
-    return h("li", null, h("button", { type: "button", "aria-pressed": state.selected === pair.seq ? "true" : "false", on: { click: () => selectAndShow(pair.seq) } },
+    return h("li", null, h("button", { type: "button", "aria-pressed": state.selected === pair.seq ? "true" : "false", on: { click: () => {
+      planChoice = plan.key;
+      selectAndShow(pair.seq);
+    } } },
       h("span", { class: "tag" }, t("col.predicted") + (plans().length > 1 ? " · " + planName(plan) : "")), h("span", { class: "who" }, names), h("span", { class: "what" }, what)));
   }));
 }
