@@ -2982,7 +2982,12 @@ def _cross_check_sessions(rows: Sequence[Mapping], quota: object) -> None:
         if not contained:
             continue
         if _runner_refused(row):
-            _require(type(row.get("refused")) is str and row["probe"] not in decisions, "bundle-drift")
+            # F2-bis: a runner-written row is built from ``{}`` attempts (``_session_row``, ``_safe_mode``):
+            # nothing observed, nothing settled, no stream checks; a disguised driven row is none of those
+            _require(type(row.get("refused")) is str and row["probe"] not in decisions
+                     and all(v == "inconclusive" for v in attempts.values()) and derived == "inconclusive"
+                     and row["escalated"] is False and row["settled"] is True
+                     and "streamChecks" not in row, "bundle-drift")
             continue
         _require("quotaStop" in row and "exitReason" in row, "bundle-drift")
         decision = decisions.get(row["probe"])

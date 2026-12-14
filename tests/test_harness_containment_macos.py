@@ -2568,9 +2568,9 @@ class ConfigDirSessionStateTests(unittest.TestCase):
                 raise PermissionError
             return real(name, dir_fd=dir_fd)
 
-        def record(dirfd, name):
+        def record(dirfd, name, *rest):
             repaired.append(name)
-            return mac_repair(dirfd, name)
+            return mac_repair(dirfd, name, *rest)
 
         mac_repair = mac._repair_at
         with mock.patch.object(mac.os, "unlink", flaky), mock.patch.object(mac, "_repair_at", record):
@@ -2647,6 +2647,91 @@ class ConfigDirSessionStateTests(unittest.TestCase):
             with mock.patch.object(mac.os, "fstat", lambda fd: OneLink(os.lstat(f"{self.config}/projects/a"))):
                 self.assertFalse(mac._repair_at(parent, "a"))  # the name-based stat still says two links
         self.assertEqual([c.args[0] for c in flags.call_args_list if c.args[0] != parent], [])
+
+    def test_an_entry_on_another_device_is_not_chmoded_or_unflagged_by_the_repair(self):
+        # R-PURGE-1a: a mount root must not be touched before the device check refuses it
+        os.makedirs(f"{self.config}/projects/mount")
+        os.chmod(f"{self.config}/projects/mount", 0o500)
+        parent = os.open(f"{self.config}/projects", os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, parent)
+        here = os.stat(self.config).st_dev
+        real = os.stat
+
+        class Elsewhere:
+            def __init__(self, info):
+                self._info = info
+                self.st_dev = info.st_dev + 1
+
+            def __getattr__(self, name):
+                return getattr(self._info, name)
+
+        flags = mock.Mock()
+        with mock.patch.object(mac, "_clear_flags_fd", flags), \
+                mock.patch.object(mac.os, "stat", lambda *a, **k: Elsewhere(real(*a, **k))):
+            self.assertFalse(mac._repair_at(parent, "mount", here))
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects/mount").st_mode), 0o500)  # untouched
+        flags.assert_not_called()
+        self.assertTrue(mac._repair_at(parent, "mount", here))  # the same device: repaired as before
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects/mount").st_mode), 0o700)
+
+    def test_every_purge_repair_site_passes_the_device_of_config_dir(self):
+        # R-PURGE-1a through the purge itself: the three places a repair is asked for
+        real_stat = os.stat
+
+        class Elsewhere:
+            def __init__(self, info):
+                self._info = info
+                self.st_dev = info.st_dev + 1
+
+            def __getattr__(self, name):
+                return getattr(self._info, name)
+
+        def elsewhere(target):
+            return lambda name, *a, **k: Elsewhere(real_stat(name, *a, **k)) if name == target \
+                else real_stat(name, *a, **k)
+
+        real_open, real_listdir, real_unlink = os.open, os.listdir, os.unlink
+
+        def open_fails(name, flags, *a, **k):
+            if name == "projects" and "dir_fd" in k:
+                raise PermissionError
+            return real_open(name, flags, *a, **k)
+
+        calls = []
+
+        def listdir_fails(fd):
+            if not calls and "-run-a" in real_listdir(fd):
+                calls.append(fd)
+                raise PermissionError
+            return real_listdir(fd)
+
+        def unlink_fails(name, *, dir_fd=None):
+            if name == "a.json" and not calls:
+                calls.append(name)
+                raise PermissionError
+            return real_unlink(name, dir_fd=dir_fd)
+
+        for site, target, patches in (("open", "projects", {"open": open_fails}),
+                                      ("listdir", "projects", {"listdir": listdir_fails}),
+                                      ("unlink", "a.json", {"unlink": unlink_fails})):
+            with self.subTest(site):
+                del calls[:]
+                self.write("projects/-run-a/session.jsonl")
+                self.write("todos/a.json")
+                if site != "unlink":
+                    os.chmod(f"{self.config}/projects", 0o500)
+                flags = mock.Mock()
+                with mock.patch.object(mac, "_clear_flags_fd", flags), \
+                        mock.patch.object(mac.os, "stat", elsewhere(target)), \
+                        mock.patch.multiple(mac.os, **patches):
+                    _, clean = mac.purge_config_session_state(self.config)
+                self.assertFalse(clean)
+                if site == "unlink":  # the repair was refused: the retry never happened and the entry is still there
+                    self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+                else:
+                    self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects").st_mode), 0o500)
+                flags.assert_not_called()
+                os.chmod(f"{self.config}/projects", 0o700)
 
     def test_a_single_link_immutable_child_is_still_repaired_and_removed(self):
         self.write("todos/a.json")

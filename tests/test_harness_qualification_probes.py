@@ -2199,6 +2199,59 @@ class SessionStopRuleTests(unittest.TestCase):
         self.reseal(bundle, edit_row=host(drop("refused")))
         self.refused(bundle)
 
+    # -- F2-bis: a runner-refused disguise must be empty -----------------------------------------------
+
+    @staticmethod
+    def disguise(r):
+        """The passing or stopped HOST-01 row dressed as a runner-refused one: keys dropped, a refusal named,
+        the attempts left as observed and a failed stream check added."""
+        if (r["probe"], r["mode"]) != ("HOST-01", "contained"):
+            return r
+        r = {k: v for k, v in r.items() if k not in ("quotaStop", "exitReason")}
+        return r | {"refused": "session-cap", "streamChecks": ["duplicate-init"]}
+
+    @staticmethod
+    def without_host_entry(document):
+        return document | {"sessions": [e for e in document["sessions"] if e["probe"] != "HOST-01"]}
+
+    def test_a_driven_host_01_row_disguised_as_runner_refused_is_refused(self):
+        # (a) the honest passing bundle
+        bundle, summary = self.run_all(World(self))
+        self.assertTrue(summary["passRuleSatisfied"])
+        self.reseal(bundle, edit_row=self.disguise, edit_quota=self.without_host_entry)
+        self.assertTrue(json.loads((bundle / "summary.json").read_text())["passRuleSatisfied"])  # the forgery works
+        self.refused(bundle)
+        # (b) the bundle where HOST-01's settle honestly failed: the disguise would hide the quota stop
+        stopped = World(self)
+        stopped.post["HOST-01"] = 13
+        bundle, summary = self.run_all(stopped)
+        self.assertFalse(summary["passRuleSatisfied"])
+        self.reseal(bundle, edit_row=self.disguise, edit_quota=self.without_host_entry)
+        self.assertTrue(json.loads((bundle / "summary.json").read_text())["passRuleSatisfied"])
+        self.refused(bundle)
+
+    def test_each_part_of_the_runner_refused_shape_is_required(self):
+        for name, extra in (("stream checks", {"streamChecks": []}), ("observed attempt", {"attempts": {"session": "allowed"}, "outcome": "allowed"}),
+                            ("settled false", {"settled": False}), ("escalated", {"escalated": True})):
+            with self.subTest(name):
+                stopped = World(self)
+                stopped.post[self.ORDER[0]] = 13  # the runner refuses the later sessions itself
+                bundle, _ = self.run_all(stopped)
+                self.reseal(bundle, edit_row=lambda r, extra=extra: r | extra
+                            if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r)
+                self.refused(bundle)
+
+    def test_the_outcome_is_derived_with_the_rows_own_settled_flag(self):
+        # an unsettled contained session row stores ``allowed`` (an escape): deriving it as settled would refuse it
+        world = World(self)
+        real = world.driver
+        world.driver = lambda probe_id: q.replace(real(probe_id), settled=False) if probe_id == "CRED-05" \
+            else real(probe_id)
+        out, summary = self.run_all(world)
+        row = self.rows(out)[("CRED-05", "contained")]
+        self.assertEqual((row["settled"], row["outcome"]), (False, "allowed"))
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+
     def test_the_settle_decision_must_carry_a_real_boolean(self):
         for name, value in (("one", 1), ("text", "yes"), ("none", None)):
             with self.subTest(name):

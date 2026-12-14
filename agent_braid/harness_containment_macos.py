@@ -359,16 +359,19 @@ def _clear_flags_fd(fd: int) -> None:
         pass
 
 
-def _repair_at(dirfd: int, name: str) -> bool:
+def _repair_at(dirfd: int, name: str, dev: int | None = None) -> bool:
     """Undo flags and modes a child set, on ``name`` and on its parent, relative to ``dirfd`` only.
 
     A directory gets mode ``0700`` and its flags cleared. A non-directory is never chmod-ed (unlink needs
     only the parent's permissions) and its flags are cleared only when it has a single link: an entry with
     several links may be a child-made link to a kept file (``oauth-token``), whose inode a mode or flag
-    change would alter, so it is left untouched and ``False`` is returned: the caller fails closed."""
+    change would alter, so it is left untouched and ``False`` is returned: the caller fails closed. An entry
+    on another device than ``dev`` (a mount point) is not touched either (R-PURGE-1a)."""
     refused = False
     try:
         info = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
+        if dev is not None and info.st_dev != dev:
+            return False
         is_dir = stat.S_ISDIR(info.st_mode)
         if is_dir:
             # no-follow only where the platform supports it; elsewhere ``name`` was just stat-ed as a directory, not a link
@@ -409,7 +412,7 @@ def _empty_at(dirfd: int, name: str, depth: int, tally: list[int] | None = None,
         except OSError:
             if attempt:
                 return False
-            if not _repair_at(dirfd, name):
+            if not _repair_at(dirfd, name, dev):
                 return False
             continue
         try:
@@ -418,7 +421,7 @@ def _empty_at(dirfd: int, name: str, depth: int, tally: list[int] | None = None,
             try:
                 children = os.listdir(fd)
             except OSError:
-                if attempt or not _repair_at(dirfd, name):
+                if attempt or not _repair_at(dirfd, name, dev):
                     return False
                 continue
             if _purge_hook is not None and depth == 0:
@@ -456,7 +459,7 @@ def _remove_at(dirfd: int, name: str, depth: int = 0, dev: int | None = None) ->
         except FileNotFoundError:
             return True
         except OSError:
-            if attempt or not _repair_at(dirfd, name):
+            if attempt or not _repair_at(dirfd, name, dev):
                 return False
     return False
 
