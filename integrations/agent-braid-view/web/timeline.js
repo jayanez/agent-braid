@@ -252,6 +252,8 @@ export function createTimeline(container, hooks) {
     // lanes: one thread per agent; children branch off their parent's thread and rejoin it when they stop
     const listbox = el("g", { role: "listbox", "aria-label": t("tl.lanes"), "aria-orientation": "vertical" });
     const threads = el("g", { "clip-path": "url(#tl-clip)", "aria-hidden": "true" });
+    // Links span rows, so draw them above their selection and hover backgrounds.
+    const laneLinks = el("g", { class: "tl-lane-links", "clip-path": "url(#tl-clip)", "aria-hidden": "true" });
     const tabStop = rows.some((lane) => lane.laneIndex === focusedLane) ? focusedLane : rows[0].laneIndex;
     const selectedLane = selected === null ? null : rows.find((lane) => lane.openSeq === selected || lane.seqs.includes(selected));
     const longest = hooks.longestSeq ? hooks.longestSeq() : null;
@@ -302,7 +304,7 @@ export function createTimeline(container, hooks) {
             if (target && rowY.has(target.laneIndex)) {
               const ty = center(target);
               const tx = piece.from - Math.min(48, Math.max(18, (piece.from - startX) / 2));
-              threads.append(el("path", { class: "tether", d: "M" + piece.from + " " + cy + " C" + (piece.from - 14) + " " + cy + " " + (tx + 10) + " " + ty + " " + tx + " " + ty }));
+              laneLinks.append(el("path", { class: "tether", d: "M" + piece.from + " " + cy + " C" + (piece.from - 14) + " " + cy + " " + (tx + 10) + " " + ty + " " + tx + " " + ty }));
             }
           } else {
             plot.append(tip(path, info.tip));
@@ -313,10 +315,10 @@ export function createTimeline(container, hooks) {
         if (parent && rowY.has(parent.laneIndex) && visibleLane(parent)) {
           const py = center(parent);
           const bx = Math.max(sx(parent.openX), startX - 26);
-          threads.append(el("path", { class: "branch" + (status === "finished" ? " finished" : ""), d: "M" + bx + " " + py + " C" + (startX - 6) + " " + py + " " + (startX - 12) + " " + cy + " " + startX + " " + cy }));
+          laneLinks.append(el("path", { class: "branch" + (status === "finished" ? " finished" : ""), d: "M" + bx + " " + py + " C" + (startX - 6) + " " + py + " " + (startX - 12) + " " + cy + " " + startX + " " + cy }));
           if (status === "finished") {
             const ex = endX;
-            threads.append(el("path", { class: "branch finished", d: "M" + ex + " " + cy + " C" + (ex + 12) + " " + cy + " " + (ex + 6) + " " + py + " " + (ex + 26) + " " + py }));
+            laneLinks.append(el("path", { class: "branch finished", d: "M" + ex + " " + cy + " C" + (ex + 12) + " " + cy + " " + (ex + 6) + " " + py + " " + (ex + 26) + " " + py }));
           }
         }
         // T062: tool calls are beads; a duration only when the host stated it, else the interval, labelled as such
@@ -363,7 +365,7 @@ export function createTimeline(container, hooks) {
       drawn.push(row);
     }
     listbox.append(...drawn);
-    root.append(threads, listbox);
+    root.append(threads, listbox, laneLinks);
 
     // crossings that state a time: a connector between the two agents' rows (plans live in the plan map)
     const connectors = el("g", { class: "tl-connectors", "clip-path": "url(#tl-clip)" });

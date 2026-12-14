@@ -306,6 +306,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .thread.waiting { stroke: var(--wait); stroke-width: 2.5; stroke-dasharray: 1 5; }
 .thread.waiting.basis-declared { stroke-dasharray: 5 4; }
 .thread-glow { fill: none; stroke: var(--run-glow); stroke-width: 9; stroke-linecap: round; opacity: 0.55; pointer-events: none; }
+.tl-lane-links { pointer-events: none; }
 .branch { fill: none; stroke: var(--run); stroke-width: 1.5; opacity: 0.65; }
 .branch.finished { stroke: var(--done); }
 .tether { fill: none; stroke: var(--wait); stroke-width: 1.2; stroke-dasharray: 3 3; }

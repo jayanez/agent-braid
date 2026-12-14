@@ -106,7 +106,10 @@ const observe = () => ({
   timeline: { hidden: find("timeline-section").hidden, classes: classes("timeline-box"),
               rows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option").map((node) => node.attrs["aria-label"]),
               selectedRows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option" && node.attrs["aria-selected"] === "true").length,
-              note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent) },
+              note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent),
+              layers: (find("timeline-box").descendants().find((node) => node.tag === "svg")?.children || [])
+                .map((node) => ({ role: node.attrs?.role, classes: node.attrs?.class,
+                  branches: node.descendants?.().filter((child) => (child.attrs.class || "").split(" ").includes("branch")).length })) },
   plan: { classes: classes("plan-box"), title: text("plan-title"),
           width: Number(find("plan-box").children[0]?.attrs.width),
           nodes: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pm-node")).map((node) => node.attrs["aria-label"]),
@@ -248,6 +251,17 @@ class TimelineTests(PageBehaviourCase):
 
     def first(self, **config):
         return self.drive(hash="", **config)[0]
+
+    def test_delegation_links_remain_above_the_selected_timeline_row(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        model = json.loads(json.dumps(build_model(parse_stream(replay.read_bytes()))))
+        result = self.drive([{"range": 4}, {"select": 3}], hash="", model=model)[-1]
+        timeline = result["timeline"]
+        self.assertEqual(timeline["selectedRows"], 1)
+        listbox = next(i for i, layer in enumerate(timeline["layers"]) if layer.get("role") == "listbox")
+        links = next(i for i, layer in enumerate(timeline["layers"]) if layer.get("classes") == "tl-lane-links")
+        self.assertGreater(links, listbox)
+        self.assertGreater(timeline["layers"][links]["branches"], 0)
 
     def test_the_timeline_is_the_default_and_the_scene_is_not_loaded_until_asked_for(self):
         first = self.first()
