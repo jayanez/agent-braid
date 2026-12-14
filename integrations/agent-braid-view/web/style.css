@@ -271,6 +271,25 @@ button:disabled { opacity: 0.45; cursor: default; }
   .dash.detail-collapsed .detail .chev, .dash.side-collapsed .side .chev { transform: rotate(45deg); }
   .dash.detail-collapsed #detail-close { display: none; }
   .dash.detail-collapsed .detail { position: static; }
+
+  /* Without a plan, stack the inspectors beside the main view rather than leaving a sparse second row. */
+  .dash.no-plans {
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 26%, 360px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "activity details" "activity diagnostics";
+  }
+  .dash.no-plans.detail-collapsed.side-collapsed { grid-template-columns: minmax(0, 1fr) 40px; }
+  .dash.no-plans .hero { grid-area: activity; }
+  .dash.no-plans .detail { grid-area: details; align-self: start; height: auto; min-height: 0; max-height: 48vh; }
+  .dash.no-plans .side { grid-area: diagnostics; align-self: start; }
+  .dash.no-plans .tabs { grid-area: 3 / 1 / 4 / -1; }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .ph {
+    padding: 14px 18px 10px;
+    justify-content: flex-start;
+  }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .collapse { writing-mode: horizontal-tb; }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .chev { transform: rotate(-45deg); }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .collapse[aria-expanded="true"] .chev { transform: rotate(45deg); }
 }
 .tabs { grid-column: 1 / -1; padding: 6px 18px 16px; }
 .dash.no-plans .plan { display: none; }
