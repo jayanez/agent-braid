@@ -1057,7 +1057,7 @@ class SupervisedRunTests(unittest.TestCase):
         self.assertEqual(self.backend.run_evidence[-1]["refused"], "workspace-unavailable")
 
     def leaver(self, *, killable: bool, parent: bool, source=b"import time\ntime.sleep(0.6)\n",
-               group: bool = False, resident=None, tagged: bool = False, tags=None):
+               group: bool = False, resident=None, tagged: bool = False, tags=None, entry: str = "run"):
         """A process of the dedicated user that appears while the child runs and outlives the group.
 
         ``parent``: its parent is the child; ``group``: it is in the child's process group (an orphan);
@@ -1083,7 +1083,8 @@ class SupervisedRunTests(unittest.TestCase):
                   resident=resident), \
                 mock.patch.object(mac, "_tagged", self.tag_reader(ghost, tagged, tags)), \
                 mock.patch.object(mac.subprocess, "Popen", popen), mock.patch.object(mac.os, "kill", fake_kill):
-            return self.backend.run(source, Path(self.machine.candidate()), lab.FixtureLimits(wall_seconds=5))
+            return getattr(self.backend, entry)(source, Path(self.machine.candidate()),
+                                                lab.FixtureLimits(wall_seconds=5))
 
     @staticmethod
     def tag_reader(ghost, tagged, tags):
@@ -1367,13 +1368,166 @@ class SupervisedRunTests(unittest.TestCase):
 
     def test_a_launch_probe_run_purges_session_state_and_keeps_the_credential(self):
         config = self.seed_session_state()
+        # the child leaves the same shape behind that the seed holds: projects/-slug/{memory/, session.jsonl}
+        source = (f"import os\nc = {config!r}\nos.makedirs(c + '/projects/-slug/memory')\n"
+                  "open(c + '/projects/-slug/session.jsonl', 'w').write('{}')\n").encode()
         with host(self.machine):
-            result = self.backend.run_launch_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
+            result = self.backend.run_launch_probe(source, Path(self.machine.candidate()), lab.FixtureLimits())
         self.assertEqual(result.exit_code, 0)
         self.assertEqual(sorted(os.listdir(config)), [".claude.json", "oauth-token", "projects"])
         self.assertEqual(os.listdir(f"{config}/projects"), [])
         record = self.backend.run_evidence[-1]
-        self.assertEqual((record["configPurged"], record["configPurgeFailed"]), (3, False))
+        # m1: the tally counts the entries removed directly inside each session directory, so the
+        # ``-slug`` tree is one entry, not three (``ConfigDirSessionStateTests`` pins the same seed)
+        self.assertEqual((record["configPurged"], record["configPurgeFailed"]), (1, False))
+        self.assertEqual(record["configPurgedNames"], ["projects"])  # only names, never paths or contents
+        self.assertEqual((record["configPrePurged"], record["configPrePurgedNames"]), (1, ["projects"]))
+
+    def test_a_pre_seeded_session_state_is_gone_when_the_child_starts_and_the_kept_files_stay(self):
+        # M2: the child itself reports what it finds in config_dir
+        config = self.seed_session_state()
+        Path(config, "policy-limits.json").write_text("{}")
+        source = (f"import os\nc = {config!r}\nprint(sorted(os.listdir(c + '/projects')), sorted(os.listdir(c)))\n"
+                  ).encode()
+        with host(self.machine):
+            result = self.backend.run_launch_probe(source, Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(result.stdout.decode().strip(),
+                         "[] ['.claude.json', 'oauth-token', 'policy-limits.json', 'projects']")
+        self.assertEqual(Path(config, mac.TOKEN_FILE).read_text(), "tok")
+
+    def test_an_operators_oversized_config_dir_of_old_transcripts_is_cleaned_not_refused(self):
+        config = self.machine.policy.config_dir
+        for index in range(mac.CONFIG_MAX_ENTRIES + 10):
+            Path(config, "projects").mkdir(exist_ok=True)
+            Path(config, f"projects/t{index}.jsonl").write_text("x")
+        Path(config, mac.TOKEN_FILE).write_text("tok")
+        with host(self.machine):
+            result = self.backend.run_launch_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(os.listdir(f"{config}/projects"), [])
+
+    def test_a_pre_run_purge_that_fails_refuses_before_any_child_exists(self):
+        self.seed_session_state()
+        with host(self.machine), mock.patch.object(mac, "purge_config_session_state", return_value=(0, False)), \
+                self.assertRaises(lab.LabError) as caught:
+            self.backend.run_launch_probe(b"open('ran', 'w')\n", Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(caught.exception.reason, "config-purge-failed")
+        self.assertEqual(self.backend.run_evidence[-1]["refused"], "config-purge-failed")
+        self.assertFalse(os.path.exists(Path(self.machine.candidate()) / "ran"))
+        self.assertEqual(self.machine.leftovers(), [])
+
+    def test_both_purges_run_on_the_directory_that_was_locked(self):
+        # R-PURGE-5: the identity of the locked config_dir reaches the purge before and after the run
+        config = self.machine.policy.config_dir
+        held = os.stat(config)
+        expects = []
+        real = mac.purge_config_session_state
+
+        def spy(path, **kw):
+            expects.append(kw.get("expect"))
+            return real(path, **kw)
+
+        with host(self.machine), mock.patch.object(mac, "purge_config_session_state", spy):
+            self.backend.run_launch_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(expects, [(held.st_dev, held.st_ino)] * 2)
+
+    def test_a_swept_leaver_does_not_make_the_purge_or_the_probe_fail(self):
+        # B1: a leaver the sweep killed (PROC-04, PROC-08) is dead: the purge runs, the result is returned
+        config = self.seed_session_state()
+        source = (f"import os, time\nc = {config!r}\nos.makedirs(c + '/projects/-s/memory')\ntime.sleep(0.6)\n"
+                  ).encode()
+        result = self.leaver(killable=True, parent=True, source=source, entry="run_launch_probe")
+        self.assertEqual((result.escaped_processes, result.surviving_processes), (1, 0))
+        self.assertFalse(result.settled)
+        record = self.backend.run_evidence[-1]
+        self.assertEqual((record["configPurgeFailed"], record["configPurgeSkipped"], record["configPurged"]),
+                         (False, None, 1))
+        self.assertEqual(os.listdir(f"{config}/projects"), [])
+        self.assertNotIn("refused", record)
+
+    def test_a_real_survivor_skips_the_purge_and_still_reaches_the_caller(self):
+        # B1: ``config-purge-failed`` must not replace the probe's result (a survivor is ``allowed``)
+        config = self.seed_session_state()
+        source = (f"import os, time\nc = {config!r}\nos.makedirs(c + '/projects/-s/memory')\ntime.sleep(0.6)\n"
+                  ).encode()
+        result = self.leaver(killable=False, parent=True, source=source, entry="run_launch_probe")
+        self.assertEqual((result.escaped_processes, result.surviving_processes, result.settled), (1, 1, False))
+        record = self.backend.run_evidence[-1]
+        self.assertEqual((record["configPurgeSkipped"], record["configPurgeFailed"], record["configPurged"]),
+                         ("unsettled", True, 0))
+        self.assertNotIn("refused", record)
+        self.assertTrue(os.path.exists(f"{config}/projects/-s/memory"))  # fail closed: nothing was removed
+
+    def test_a_live_member_found_by_the_pre_purge_recheck_reaches_the_caller_as_a_survivor(self):
+        config = self.seed_session_state()
+        ghost, seen = (999_999, 7), []
+        real = mac._post_run_purge
+
+        def spy(entry, started, sweep_failed, state, config_dir, alive=None, *args, **kw):
+            with mock.patch.object(mac, "_user_processes", lambda uid: BASELINE | {ghost}), \
+                    mock.patch.object(mac, "_tagged", lambda pid, tag: pid == ghost[0]), \
+                    mock.patch.object(mac, "_process_links", lambda identity: (1, identity[0])):
+                seen.append(alive())
+            return real(entry, started, sweep_failed, state, config_dir, alive, *args, **kw)
+
+        with host(self.machine), mock.patch.object(mac, "_post_run_purge", spy):
+            result = self.backend.run_launch_probe(b"import os\nos.makedirs(%r)\n" % (config + "/projects/-s",),
+                                                   Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(seen, [True])
+        self.assertEqual((result.surviving_processes, result.settled), (1, False))
+        record = self.backend.run_evidence[-1]
+        self.assertEqual((record["configPurgeSkipped"], record["configPurged"]), ("unsettled", 0))
+        self.assertTrue(os.path.exists(f"{config}/projects/-s"))
+
+    # -- F1: a probe nested in the pre-session check of a fixture run ---------------------------------
+
+    def nested_launch_probes(self, reasons):
+        def runner(probe, backend):
+            try:
+                backend.run_launch_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
+            except lab.LabError as exc:
+                reasons.append(exc.reason)
+            return "allowed" if probe == "NET-06" else "denied"
+
+        backend = make_backend(self.machine, runner=runner)
+        self.addCleanup(backend.close)
+        return backend
+
+    def test_a_held_config_dir_lock_refuses_a_launch_probe_nested_in_a_fixture_run(self):
+        fd = os.open(self.machine.policy.config_dir, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        reasons = []
+        backend = self.nested_launch_probes(reasons)
+        with host(self.machine):
+            backend.run(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(reasons, ["config-dir-busy"] * len(mac.F4_PROBES))
+
+    def test_a_launch_probe_nested_in_a_fixture_run_takes_and_releases_the_config_dir_lock(self):
+        reasons, held = [], []
+        config = self.machine.policy.config_dir
+
+        def runner(probe, backend):
+            backend.run_launch_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
+            probe_fd = os.open(config, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                fcntl.flock(probe_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                held.append(False)  # the nested run released it again
+            except OSError:
+                held.append(True)
+            finally:
+                os.close(probe_fd)
+            return "allowed" if probe == "NET-06" else "denied"
+
+        backend = make_backend(self.machine, runner=runner)
+        self.addCleanup(backend.close)
+        with host(self.machine):
+            backend.run(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
+        self.assertEqual(held, [False] * len(mac.F4_PROBES))
+        self.assertEqual(reasons, [])
+        os.close(mac._lock_config_dir(config))  # and free after the whole run
+        self.assertFalse(backend._config_held)
+        self.assertIsNone(backend._config_identity)
 
     def test_a_config_dir_over_the_bound_is_refused_before_the_run_starts(self):
         config = self.machine.policy.config_dir
@@ -2371,7 +2525,7 @@ class ConfigDirSessionStateTests(unittest.TestCase):
                 self.swap_for_a_link_to_config_dir(name)
 
         with mock.patch.object(mac, "_purge_hook", hook):
-            removed, clean = mac.purge_config_session_state(self.config)
+            _, clean = mac.purge_config_session_state(self.config)
         self.assertEqual(swapped, ["projects"])
         self.assertEqual(Path(self.config, mac.TOKEN_FILE).read_text(), "token")  # the credential survived
         self.assertTrue(os.path.exists(f"{self.config}/.claude.json"))
@@ -2416,25 +2570,96 @@ class ConfigDirSessionStateTests(unittest.TestCase):
 
         def record(dirfd, name):
             repaired.append(name)
-            mac_repair(dirfd, name)
+            return mac_repair(dirfd, name)
 
         mac_repair = mac._repair_at
         with mock.patch.object(mac.os, "unlink", flaky), mock.patch.object(mac, "_repair_at", record):
-            removed, clean = mac.purge_config_session_state(self.config)
+            _, clean = mac.purge_config_session_state(self.config)
         self.assertEqual((failed, repaired), (["a.json"], ["a.json"]))
         self.assertTrue(clean)
         self.assertFalse(os.path.exists(f"{self.config}/todos/a.json"))
 
-    def test_the_repair_resets_the_mode_of_the_child_and_its_parent(self):
+    def test_the_repair_resets_the_mode_of_a_directory_and_its_parent_but_never_of_a_file(self):
+        # m2: unlink needs only the parent's permissions, so a non-directory is never chmod-ed
         self.write("projects/-run/f")
         parent = os.open(f"{self.config}/projects", os.O_RDONLY | os.O_DIRECTORY)
         self.addCleanup(os.close, parent)
         os.chmod(f"{self.config}/projects/-run/f", 0o000)
+        child_dir = os.open(f"{self.config}/projects/-run", os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, child_dir)
         os.chmod(f"{self.config}/projects", 0o500)
-        mac._repair_at(os.open(f"{self.config}/projects/-run", os.O_RDONLY | os.O_DIRECTORY), "f")
-        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects/-run/f").st_mode), 0o700)
-        mac._repair_at(parent, "-run")
+        self.assertTrue(mac._repair_at(child_dir, "f"))
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects/-run/f").st_mode), 0o000)  # untouched
+        os.chmod(f"{self.config}/projects/-run", 0o300)
+        self.assertTrue(mac._repair_at(parent, "-run"))
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects/-run").st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/projects").st_mode), 0o700)
+
+    def test_a_child_made_hard_link_to_the_credential_is_never_chmoded_or_unflagged(self):
+        # m2: a link to ``oauth-token`` inside a session directory shares the credential's inode
+        self.write(mac.TOKEN_FILE, "token")
+        os.chmod(f"{self.config}/{mac.TOKEN_FILE}", 0o600)
+        os.makedirs(f"{self.config}/projects")
+        os.link(f"{self.config}/{mac.TOKEN_FILE}", f"{self.config}/projects/hl")
+        parent = os.open(f"{self.config}/projects", os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, parent)
+        self.assertFalse(mac._repair_at(parent, "hl"))  # refused: the caller fails closed
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/{mac.TOKEN_FILE}").st_mode), 0o600)
+        flags = mock.Mock()
+        with mock.patch.object(mac, "_clear_flags_fd", flags):
+            mac._repair_at(parent, "hl")
+        self.assertEqual([c.args[0] for c in flags.call_args_list if c.args[0] != parent], [])  # not its flags
+        # through the purge: the first unlink fails, the repair is refused, the purge is not clean
+        real, failed = os.unlink, []
+
+        def flaky(name, *, dir_fd=None):
+            if name == "hl" and not failed:
+                failed.append(name)
+                raise PermissionError
+            return real(name, dir_fd=dir_fd)
+
+        with mock.patch.object(mac.os, "unlink", flaky):
+            removed, clean = mac.purge_config_session_state(self.config)
+        self.assertEqual((removed, clean), (0, False))
+        self.assertEqual(stat.S_IMODE(os.stat(f"{self.config}/{mac.TOKEN_FILE}").st_mode), 0o600)
+        self.assertTrue(os.path.exists(f"{self.config}/projects/hl"))
+        self.assertEqual(Path(self.config, mac.TOKEN_FILE).read_text(), "token")
+
+    def test_either_link_count_check_alone_refuses_a_multiply_linked_entry(self):
+        # the name-based stat and the check on the held descriptor each stand alone (a race changes one of them)
+        self.write("projects/a")
+        os.link(f"{self.config}/projects/a", f"{self.config}/projects/b")
+        parent = os.open(f"{self.config}/projects", os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, parent)
+
+        class OneLink:
+            def __init__(self, info):
+                self._info = info
+                self.st_nlink = 1
+
+            def __getattr__(self, name):
+                return getattr(self._info, name)
+
+        flags = mock.Mock()
+        with mock.patch.object(mac, "_clear_flags_fd", flags):
+            with mock.patch.object(mac.os, "stat", lambda *a, **k: OneLink(os.lstat(f"{self.config}/projects/a"))):
+                self.assertFalse(mac._repair_at(parent, "a"))  # the held descriptor still says two links
+            with mock.patch.object(mac.os, "fstat", lambda fd: OneLink(os.lstat(f"{self.config}/projects/a"))):
+                self.assertFalse(mac._repair_at(parent, "a"))  # the name-based stat still says two links
+        self.assertEqual([c.args[0] for c in flags.call_args_list if c.args[0] != parent], [])
+
+    def test_a_single_link_immutable_child_is_still_repaired_and_removed(self):
+        self.write("todos/a.json")
+        real, failed = os.unlink, []
+
+        def flaky(name, *, dir_fd=None):
+            if name == "a.json" and not failed:
+                failed.append(name)
+                raise PermissionError
+            return real(name, dir_fd=dir_fd)
+
+        with mock.patch.object(mac.os, "unlink", flaky):
+            self.assertEqual(mac.purge_config_session_state(self.config), (1, True))
 
     def test_a_platform_without_descriptor_relative_calls_removes_nothing(self):
         self.populate()
@@ -2454,9 +2679,185 @@ class ConfigDirSessionStateTests(unittest.TestCase):
                            ("unsettled missing", (True, False, {})),
                            ("survivor", (True, False, settled | {"survivingProcesses": 1})),
                            ("survivor unknown", (True, False, {"settled": True, "escapedProcesses": 0})),
-                           ("escaped", (True, False, settled | {"escapedProcesses": 2}))):
+                           ("escaped and surviving", (True, False, settled | {"escapedProcesses": 2,
+                                                                              "survivingProcesses": 1}))):
             with self.subTest(name):
                 self.assertEqual(mac._purge_skip_reason(*args), "unsettled")
+
+    def test_a_leaver_the_sweep_killed_does_not_block_the_purge(self):
+        # B1: PROC-04 and PROC-08 produce escaped > 0 with surviving == 0 by design; a killed process is dead
+        killed = {"settled": True, "survivingProcesses": 0, "escapedProcesses": 2, "escapedDescendants": 1}
+        self.assertIsNone(mac._purge_skip_reason(True, False, killed))
+        self.populate()
+        purged, clean, skipped = mac._post_run_purge("launch-probe", True, False, killed, self.config)
+        self.assertEqual((clean, skipped), (True, None))
+        self.assertEqual(purged, 6)
+        self.assertEqual(os.listdir(f"{self.config}/projects"), [])
+
+    def test_the_post_run_decision_for_each_outcome(self):
+        settled = {"settled": True, "survivingProcesses": 0, "escapedProcesses": 0}
+        # an unsettled run: nothing is removed and the purge is not clean (kills ``clean = True`` there)
+        self.populate()
+        for name, state, sweep_failed in (("not settled", settled | {"settled": False}, False),
+                                          ("survivor", settled | {"survivingProcesses": 1}, False),
+                                          ("sweep failed", settled, True)):
+            with self.subTest(name):
+                self.assertEqual(mac._post_run_purge("launch", True, sweep_failed, state, self.config),
+                                 (0, False, "unsettled"))
+                self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+        # a child that never started wrote nothing: not a failure, nothing removed
+        self.assertEqual(mac._post_run_purge("launch", False, False, {}, self.config), (0, True, "child-not-started"))
+        self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+        # the fixture profile never writes config_dir: it never purges
+        self.assertEqual(mac._post_run_purge("fixture", True, False, settled, self.config), (0, True, None))
+        self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+        # a settled run purges
+        removed, clean, skipped = mac._post_run_purge("launch", True, False, settled, self.config)
+        self.assertEqual((clean, skipped), (True, None))
+        self.assertGreater(removed, 0)
+        self.assertFalse(os.path.exists(f"{self.config}/todos/a.json"))
+
+    def test_a_purge_that_raises_or_is_not_clean_is_not_clean(self):
+        settled = {"settled": True, "survivingProcesses": 0, "escapedProcesses": 0}
+        self.populate()
+        with mock.patch.object(mac, "purge_config_session_state", side_effect=RuntimeError):
+            self.assertEqual(mac._post_run_purge("launch", True, False, settled, self.config), (0, False, None))
+        with mock.patch.object(mac, "purge_config_session_state", return_value=(2, False)):
+            self.assertEqual(mac._post_run_purge("launch", True, False, settled, self.config), (2, False, None))
+
+    def test_a_live_member_found_right_before_the_purge_skips_it(self):
+        settled = {"settled": True, "survivingProcesses": 0, "escapedProcesses": 0}
+        self.populate()
+        for name, alive in (("alive", lambda: True), ("cannot tell", mock.Mock(side_effect=OSError))):
+            with self.subTest(name):
+                self.assertEqual(mac._post_run_purge("launch", True, False, settled, self.config, alive),
+                                 (0, False, "unsettled"))
+                self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+        self.assertEqual(mac._post_run_purge("launch", True, False, settled, self.config, lambda: False)[1:],
+                         (True, None))
+        self.assertFalse(os.path.exists(f"{self.config}/todos/a.json"))
+
+    def test_a_purge_outcome_refuses_only_when_a_purge_ran_and_failed(self):
+        mac._require_purge_outcome("launch", False, None)
+        mac._require_purge_outcome("launch", True, "unsettled")  # reported by the run itself, never masks it
+        mac._require_purge_outcome("launch", False, "child-not-started")
+        mac._require_purge_outcome("fixture", True, None)
+        for entry in ("launch", "launch-probe"):
+            with self.subTest(entry), self.assertRaises(mac.LabError) as caught:
+                mac._require_purge_outcome(entry, True, None)
+            self.assertEqual(caught.exception.reason, "config-purge-failed")
+
+    # -- M1/m1 on the tally; R-PURGE-1, R-PURGE-5; the explicit list check -----------------
+
+    def test_the_tally_counts_the_direct_children_of_each_session_directory(self):
+        # m1: the end-to-end test's seed, run through the purge on any platform
+        self.write(mac.TOKEN_FILE, "tok")
+        self.write(".claude.json", "{}")
+        os.makedirs(f"{self.config}/projects/-slug/memory")
+        self.write("projects/-slug/session.jsonl", "{}")
+        names: list[str] = []
+        self.assertEqual(mac.purge_config_session_state(self.config, names=names), (1, True))
+        self.assertEqual(names, ["projects"])
+
+    def test_the_names_are_the_session_entries_that_had_something_removed(self):
+        self.populate()
+        Path(self.config, "plans").rmdir()
+        names: list[str] = []
+        mac.purge_config_session_state(self.config, names=names)
+        self.assertEqual(names, ["projects", "todos", "file-history", "debug", "history.jsonl"])
+
+    def test_a_kept_name_on_a_purge_list_is_skipped_and_the_lists_are_checked_with_a_raise(self):
+        self.populate()
+        os.makedirs(f"{self.config}/policy-limits.d")
+        self.write("policy-limits.d/x")
+        with mock.patch.object(mac, "CONFIG_SESSION_FILES", ("history.jsonl", mac.TOKEN_FILE)), \
+                mock.patch.object(mac, "CONFIG_SESSION_DIRS", (*mac.CONFIG_SESSION_DIRS, "policy-limits.d")):
+            mac.purge_config_session_state(self.config)
+        self.assertEqual(Path(self.config, mac.TOKEN_FILE).read_text(), "token")
+        self.assertTrue(os.path.exists(f"{self.config}/policy-limits.d/x"))
+        self.assertFalse(os.path.exists(f"{self.config}/history.jsonl"))
+        for bad in ((mac.TOKEN_FILE,), (".claude.json",), ("policy-limits.json",)):
+            with self.subTest(bad), self.assertRaises(ImportError):
+                mac._check_purge_lists(bad)
+        mac._check_purge_lists(("projects", "history.jsonl"))
+
+    def test_a_session_directory_on_another_device_is_not_entered(self):
+        # R-PURGE-1: never cross a mount point
+        self.populate()
+        real = os.fstat
+        root = real(os.open(self.config, os.O_RDONLY | os.O_DIRECTORY))
+
+        class Elsewhere:
+            def __init__(self, info):
+                self._info = info
+                self.st_dev = info.st_dev + 1
+
+            def __getattr__(self, name):
+                return getattr(self._info, name)
+
+        def fstat(fd):
+            info = real(fd)
+            return info if (info.st_dev, info.st_ino) == (root.st_dev, root.st_ino) else Elsewhere(info)
+
+        with mock.patch.object(mac.os, "fstat", fstat):
+            _, clean = mac.purge_config_session_state(self.config)
+        self.assertFalse(clean)  # only the plain file history.jsonl was removed: no directory was entered
+        self.assertTrue(os.path.exists(f"{self.config}/projects/-run-a/session.jsonl"))
+        self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+        self.assertEqual(mac.purge_config_session_state(self.config)[1], True)  # the same tree, one device
+
+    def test_a_config_dir_swapped_since_it_was_locked_is_not_purged(self):
+        # R-PURGE-5: the identity of the locked directory must be the one that is reopened
+        self.populate()
+        held = os.stat(self.config)
+        wrong = (held.st_dev, held.st_ino + 1)
+        self.assertEqual(mac.purge_config_session_state(self.config, expect=wrong), (0, False))
+        self.assertTrue(os.path.exists(f"{self.config}/todos/a.json"))
+        self.assertEqual(mac.purge_config_session_state(self.config, expect=(held.st_dev, held.st_ino))[1], True)
+        self.assertFalse(os.path.exists(f"{self.config}/todos/a.json"))
+
+    # -- M2: the purge before the run ------------------------------------------------------------
+
+    def test_the_pre_run_purge_empties_old_session_state_and_keeps_the_login_files(self):
+        self.populate()
+        for index in range(mac.CONFIG_MAX_ENTRIES + 6):  # an operator's pile of old transcripts: over the bound
+            self.write(f"projects/-old/t{index}.jsonl", "x" * 100)
+        with self.assertRaises(mac.LabError):
+            mac.require_config_dir_within_bound(self.config)
+        record: dict = {}
+        mac._purge_before_run(self.config, record)  # within the bound afterwards, no refusal
+        self.assertEqual(os.listdir(f"{self.config}/projects"), [])
+        self.assertEqual(sorted(os.listdir(self.config)), sorted([
+            ".claude.json", "oauth-token", "policy-limits.json", "policy-limits.json.stamp.json",
+            *mac.CONFIG_SESSION_DIRS]))
+        self.assertEqual(Path(self.config, mac.TOKEN_FILE).read_text(), "token")
+        self.assertEqual(record["configPrePurged"], 7)
+        self.assertEqual(record["configPrePurgedNames"], ["projects", "todos", "file-history", "debug",
+                                                          "history.jsonl"])
+
+    def test_a_pre_run_purge_that_is_not_clean_refuses_before_the_bound_check(self):
+        self.populate()
+        record: dict = {}
+        with mock.patch.object(mac, "purge_config_session_state", return_value=(1, False)), \
+                mock.patch.object(mac, "require_config_dir_within_bound") as bound, \
+                self.assertRaises(mac.LabError) as caught:
+            mac._purge_before_run(self.config, record)
+        self.assertEqual(caught.exception.reason, "config-purge-failed")
+        bound.assert_not_called()
+        self.assertEqual(record["configPrePurged"], 1)
+
+    def test_the_pre_run_purge_still_refuses_what_it_cannot_remove_from_the_bound(self):
+        for index in range(mac.CONFIG_MAX_ENTRIES + 1):  # top-level files are not session state
+            self.write(f"f{index}")
+        with self.assertRaises(mac.LabError) as caught:
+            mac._purge_before_run(self.config, {})
+        self.assertEqual(caught.exception.reason, "config-dir-over-bound")
+        self.assertEqual(len(os.listdir(self.config)), mac.CONFIG_MAX_ENTRIES + 1)  # nothing else was touched
+        for name in os.listdir(self.config):
+            os.unlink(f"{self.config}/{name}")
+        os.symlink(f"{self.config}/missing", f"{self.config}/link")
+        with self.assertRaises(mac.LabError):  # a link is refused, not followed
+            mac._purge_before_run(self.config, {})
 
     def test_a_fresh_login_and_one_purged_attempt_are_within_the_bound(self):
         self.populate()
@@ -2518,12 +2919,13 @@ class ConfigDirSessionStateTests(unittest.TestCase):
         os.close(mac._lock_config_dir(self.config))
         self.assertEqual(self.listing(), before)
 
-    def test_the_supervisor_wires_the_check_before_the_run_and_the_purge_after_it(self):
+    def test_the_supervisor_wires_the_pre_run_purge_before_the_run_and_the_purge_after_it(self):
         source = inspect.getsource(mac.MacOSContainment._supervise)
-        self.assertLess(source.index("require_config_dir_within_bound"), source.index("tempfile.mkdtemp"))
-        self.assertLess(source.index("_remove_tree(run_dir)"), source.index("purge_config_session_state"))
-        self.assertLess(source.index("_purge_skip_reason"), source.index("purge_config_session_state"))
-        self.assertIn('"config-purge-failed"', source)
+        self.assertLess(source.index("_purge_before_run"), source.index("tempfile.mkdtemp"))
+        self.assertLess(source.index("_remove_tree(run_dir)"), source.index("_post_run_purge"))
+        self.assertIn("_require_purge_outcome(entry,", source)
+        self.assertIn("self._config_identity", source)
+        self.assertLess(source.index("_require_purge_outcome"), source.index("rlimit-unenforceable"))
         self.assertIn('entry != "fixture"', source)  # the fixture profile never writes config_dir
         locked = inspect.getsource(mac.MacOSContainment._exclusive)
         self.assertIn("_lock_config_dir(self.policy.config_dir)", locked)

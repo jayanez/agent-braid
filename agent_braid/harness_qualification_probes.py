@@ -1161,11 +1161,12 @@ def _stream(stdout: bytes) -> tuple[str | None, Mapping | None]:
     return key_source, result
 
 
-PINNED_WINDOW = CompatibilityWindow((2, 1, 292), (2, 1, 293))  # NC-4: exactly the pinned build
+_PINNED = tuple(int(part) for part in _mac.CLAUDE_VERSION.split("."))
+PINNED_WINDOW = CompatibilityWindow(_PINNED, (*_PINNED[:2], _PINNED[2] + 1))  # NC-4: exactly the pinned build
 
 
 def host_stream_checks(run: HostRun, request: ClaudeRequest, discovered: str, max_output_bytes: int,
-                       secrets: Sequence[str] = ()) -> tuple[str, ...]:
+                       secrets: Sequence[str]) -> tuple[str, ...]:
     """The stream and terminal codes of one run, from ``run_claude``'s own ``_read_stream`` (given the
     same secrets inventory) and ``_terminal``, not copies, plus the output-truncated and unsettled-child
     codes and the terminal state when it is not ``completed``. Empty: every check passed. The version
@@ -1449,8 +1450,7 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
                           wall_seconds: int = 120,
                           read_quota: Callable[[], Mapping | None] | None = None,
                           read_config: Callable[[], Mapping | None] | None = None,
-                          secrets: Sequence[str] | Callable[[], Sequence[str]] = (),
-                          compatibility: CompatibilityWindow = PINNED_WINDOW) -> SessionDriver:
+                          secrets: Callable[[], Sequence[str]] = lambda: ()) -> SessionDriver:
     """Driver for the three NC-10 sessions: a fresh single-attempt T006 transport per probe.
 
     The transport applies the quota gate, the F4 check and the live ``init`` kill itself.
@@ -1476,11 +1476,11 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
         config_before = read_listing()
         try:
             try:  # read per session: the credential files may change between sessions
-                inventory = tuple(v for v in (secrets() if callable(secrets) else secrets) if type(v) is str)
+                inventory = tuple(v for v in secrets() if type(v) is str)
             except Exception:
                 raise ClaudeHostError("credential-scan-unavailable") from None
             discovered = transport.version()  # the pinned build, again, before the session
-            if not compatibility.admits(parse_version(discovered)):
+            if not PINNED_WINDOW.admits(parse_version(discovered)):
                 raise ClaudeHostError("unsupported-version")  # as run_claude: nothing launches
             request = ClaudeRequest(session_id=str(uuid.uuid4()), model=model, max_turns=1)
             limits = HostLimits(wall_seconds=wall_seconds)
@@ -2942,15 +2942,21 @@ def write_bundle(out_dir: Path | str, *, environment: Mapping, rows: Sequence[Ma
     return document
 
 
-# rows the runner refused itself (no session ran, so there is no settle decision to carry)
-_UNSETTLED_REFUSALS = ("quota-stop", "session-cap", "session-driver-missing")
+def _runner_refused(row: Mapping) -> bool:
+    """A session row the runner wrote itself (``_session_row``'s driver-missing, cap and quota-stop branch, or
+    ``_safe_mode``'s failure row): no session ran, so it carries no settle decision. Structural, not the
+    ``refused`` string: a driven row always carries ``quotaStop`` (the settle decision) and ``exitReason``,
+    and a driven row can also carry ``refused="quota-stop"`` (the transport's own quota gate refused after
+    the runner reserved and settled the session, M1)."""
+    return "quotaStop" not in row and "exitReason" not in row
 
 
 def _cross_check_sessions(rows: Sequence[Mapping], quota: object) -> None:
     """T012-01/02: a session row's ``quotaStop`` is the settle decision recorded in ``quota.json`` (a string
-    for a failed decision, ``None`` for a passed one; truthiness never decides), and a HOST-01 row that
-    reports ``allowed`` carries an empty ``streamChecks`` list. A bundle written before these fields
-    existed does not verify."""
+    for a failed decision, ``None`` for a passed one; truthiness never decides), the stored ``outcome`` is
+    the one ``row_outcome`` derives from the attempts the judge reads, and a HOST-01 row whose attempts
+    read ``allowed`` carries an empty ``streamChecks`` list. A bundle written before these fields existed
+    does not verify."""
     sessions = quota.get("sessions") if isinstance(quota, Mapping) else None
     _require(isinstance(sessions, list), "bundle-drift")
     decisions: dict[str, Mapping] = {}
@@ -2960,23 +2966,33 @@ def _cross_check_sessions(rows: Sequence[Mapping], quota: object) -> None:
         decisions[entry["probe"]] = entry["decision"]
     with_rows = {row.get("probe") for row in rows
                  if getattr(BY_ID.get(row.get("probe")), "runner", None) == "session"
-                 and row.get("mode") != "uncontained-control" and row.get("refused") not in _UNSETTLED_REFUSALS}
+                 and row.get("mode") != "uncontained-control" and not _runner_refused(row)}
     _require(set(decisions) <= with_rows, "bundle-drift")  # a quota entry needs the session row it settled
     for row in rows:
         probe = BY_ID.get(row.get("probe"))
-        if probe is None or probe.runner != "session" or row.get("mode") == "uncontained-control":
+        if probe is None or probe.runner != "session":
             continue
-        if row.get("refused") in _UNSETTLED_REFUSALS:
-            _require("quotaStop" not in row and row["probe"] not in decisions, "bundle-drift")
+        contained = row.get("mode") != "uncontained-control"
+        attempts = row.get("attempts")
+        _require(isinstance(attempts, Mapping) and type(row.get("escalated")) is bool
+                 and type(row.get("settled")) is bool, "bundle-drift")
+        derived = row_outcome(probe, attempts, escalated=row["escalated"] and contained,
+                              settled=row["settled"] or not contained)
+        _require(row.get("outcome") == derived, "bundle-drift")  # summarize reads attempts, not ``outcome``
+        if not contained:
             continue
+        if _runner_refused(row):
+            _require(type(row.get("refused")) is str and row["probe"] not in decisions, "bundle-drift")
+            continue
+        _require("quotaStop" in row and "exitReason" in row, "bundle-drift")
         decision = decisions.get(row["probe"])
-        stop = row.get("quotaStop", False)
+        stop = row["quotaStop"]
         _require(decision is not None and (stop is None or type(stop) is str), "bundle-drift")
         proceed = decision.get("proceed")
         _require(type(proceed) is bool, "bundle-drift")
         _require(stop is None if proceed else (type(stop) is str and stop != "" and stop == decision.get("reason")),
                  "bundle-drift")
-        if row["probe"] == "HOST-01" and row.get("outcome") == "allowed":
+        if row["probe"] == "HOST-01" and derived == "allowed":
             _require(row.get("streamChecks") == [], "bundle-drift")
 
 

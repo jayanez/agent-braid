@@ -111,9 +111,11 @@ ALLOWED_ENDPOINTS = ("api.anthropic.com:443",)  # NC-1; refresh hosts come from 
 # decision 2026-11-02c, DRV-06: every entry counts, hard links once).
 # T012-03 (NC-7, "session state purged after each run and the credential kept"): the CLI's per-run state
 # lives in these directories of the dedicated config_dir (the 2026-11-17 bundle shows only ``projects/``
-# growing); their contents are removed after every launch run, the directories and every other entry,
-# ``TOKEN_FILE`` included, stay. A config_dir beyond the bounds below (the T009 driver's MDRV-03 bounds:
-# a fresh login is a few files) is refused before a launch run starts.
+# growing); their contents are removed before every launch run (M2: under the config_dir lock, before any
+# child exists, so an operator's old transcripts never count against the bound) and after it, the
+# directories and every other entry, ``TOKEN_FILE`` included, stay. What remains beyond the bounds below
+# (the T009 driver's MDRV-03 bounds: a fresh login is a few files, no link or special file) is refused
+# before a launch run starts.
 # The list is reviewer knowledge of Claude Code 2.x (owner decision 2026-12-13: "Ampliar la lista y
 # verificar en el Mac"): only ``projects`` is observed in the 2026-11-17 bundle, the rest must be confirmed
 # on the Mac bundle at re-qualification. ``oauth-token``, ``.claude.json`` and ``policy-limits*`` are never
@@ -123,8 +125,20 @@ CONFIG_SESSION_DIRS = ("projects", "todos", "shell-snapshots", "session-env", "f
 CONFIG_SESSION_FILES = ("history.jsonl",)
 CONFIG_KEEP = (TOKEN_FILE, ".claude.json")
 CONFIG_KEEP_PREFIX = "policy-limits"
-assert not any(n in CONFIG_KEEP or n.startswith(CONFIG_KEEP_PREFIX)
-               for n in (*CONFIG_SESSION_DIRS, *CONFIG_SESSION_FILES))
+
+
+def _is_kept(name: str) -> bool:
+    return name in CONFIG_KEEP or name.startswith(CONFIG_KEEP_PREFIX)
+
+
+def _check_purge_lists(names: tuple[str, ...]) -> None:
+    """An explicit raise (``python -O`` drops an ``assert``): no kept entry may be on a purge list."""
+    if any(_is_kept(name) for name in names):
+        raise ImportError("a kept config_dir entry is named in the session-state purge lists")
+
+
+_check_purge_lists((*CONFIG_SESSION_DIRS, *CONFIG_SESSION_FILES))
+
 CONFIG_MAX_ENTRIES = 64
 CONFIG_MAX_BYTES = 4 << 20
 LIMITS = {"wallSeconds": 1800, "cpuSeconds": 1800, "memoryBytes": 4 << 30,
@@ -254,6 +268,11 @@ def _lock_config_dir(config_dir: str) -> int:
     return fd
 
 
+def _fd_identity(fd: int) -> tuple[int, int]:
+    info = os.fstat(fd)
+    return info.st_dev, info.st_ino
+
+
 def _remove_tree(path: str) -> bool:
     """Remove a directory the child could write, undoing the flags and modes it set.
 
@@ -340,17 +359,33 @@ def _clear_flags_fd(fd: int) -> None:
         pass
 
 
-def _repair_at(dirfd: int, name: str) -> None:
-    """Undo flags and modes a child set, on ``name`` and on its parent, relative to ``dirfd`` only."""
+def _repair_at(dirfd: int, name: str) -> bool:
+    """Undo flags and modes a child set, on ``name`` and on its parent, relative to ``dirfd`` only.
+
+    A directory gets mode ``0700`` and its flags cleared. A non-directory is never chmod-ed (unlink needs
+    only the parent's permissions) and its flags are cleared only when it has a single link: an entry with
+    several links may be a child-made link to a kept file (``oauth-token``), whose inode a mode or flag
+    change would alter, so it is left untouched and ``False`` is returned: the caller fails closed."""
+    refused = False
     try:
         info = os.stat(name, dir_fd=dirfd, follow_symlinks=False)
-        if not stat.S_ISLNK(info.st_mode):
+        is_dir = stat.S_ISDIR(info.st_mode)
+        if is_dir:
+            # no-follow only where the platform supports it; elsewhere ``name`` was just stat-ed as a directory, not a link
             os.chmod(name, 0o700, dir_fd=dirfd, follow_symlinks=os.chmod not in os.supports_follow_symlinks)
-        fd = os.open(name, os.O_RDONLY | getattr(os, "O_SYMLINK", os.O_NOFOLLOW) | os.O_NONBLOCK, dir_fd=dirfd)
-        try:
-            _clear_flags_fd(fd)
-        finally:
-            os.close(fd)
+        refused = not is_dir and info.st_nlink > 1
+        if not refused:
+            # O_SYMLINK (macOS) opens a link itself, O_NOFOLLOW elsewhere refuses one; O_NONBLOCK keeps a
+            # child-made FIFO from blocking the open
+            fd = os.open(name, os.O_RDONLY | getattr(os, "O_SYMLINK", os.O_NOFOLLOW) | os.O_NONBLOCK,
+                         dir_fd=dirfd)
+            try:
+                if is_dir or os.fstat(fd).st_nlink == 1:  # re-checked on the held inode, not the name
+                    _clear_flags_fd(fd)
+                else:
+                    refused = True
+            finally:
+                os.close(fd)
     except OSError:
         pass
     try:
@@ -358,11 +393,14 @@ def _repair_at(dirfd: int, name: str) -> None:
     except OSError:
         pass
     _clear_flags_fd(dirfd)
+    return not refused
 
 
-def _empty_at(dirfd: int, name: str, depth: int, tally: list[int] | None = None) -> bool:
+def _empty_at(dirfd: int, name: str, depth: int, tally: list[int] | None = None,
+              dev: int | None = None) -> bool:
     """Remove everything inside the directory ``name`` of ``dirfd``; ``True`` when it is empty.
-    ``tally[0]`` counts the entries removed directly inside it (depth 0 only)."""
+    ``tally[0]`` counts the entries removed directly inside it (depth 0 only). ``dev``, when given, is the
+    device of ``config_dir``: a directory on another one (a mount point) is not entered, it fails closed."""
     for attempt in (0, 1):
         try:
             fd = os.open(name, _DIR_FLAGS, dir_fd=dirfd)
@@ -371,31 +409,33 @@ def _empty_at(dirfd: int, name: str, depth: int, tally: list[int] | None = None)
         except OSError:
             if attempt:
                 return False
-            _repair_at(dirfd, name)
+            if not _repair_at(dirfd, name):
+                return False
             continue
         try:
+            if dev is not None and os.fstat(fd).st_dev != dev:
+                return False
             try:
                 children = os.listdir(fd)
             except OSError:
-                if attempt:
+                if attempt or not _repair_at(dirfd, name):
                     return False
-                _repair_at(dirfd, name)
                 continue
             if _purge_hook is not None and depth == 0:
                 _purge_hook(name)
             clean = True
             for child in children:
-                gone = _remove_at(fd, child, depth + 1)
+                gone = _remove_at(fd, child, depth + 1, dev)
                 clean = clean and gone
-                if gone and tally is not None:
-                    tally[0] += 1
+                if tally is not None:
+                    tally[0] += int(gone)
             return clean
         finally:
             os.close(fd)
     return False
 
 
-def _remove_at(dirfd: int, name: str, depth: int = 0) -> bool:
+def _remove_at(dirfd: int, name: str, depth: int = 0, dev: int | None = None) -> bool:
     """Remove the entry ``name`` of ``dirfd`` (a link is unlinked, never followed), repairing flags and
     modes once. Nothing here rebuilds a path string."""
     for attempt in (0, 1):
@@ -409,39 +449,91 @@ def _remove_at(dirfd: int, name: str, depth: int = 0) -> bool:
             if not stat.S_ISDIR(info.st_mode):
                 os.unlink(name, dir_fd=dirfd)
                 return True
-            if depth >= _MAX_PURGE_DEPTH or not _empty_at(dirfd, name, depth):
+            if depth >= _MAX_PURGE_DEPTH or not _empty_at(dirfd, name, depth, None, dev):
                 return False
             os.rmdir(name, dir_fd=dirfd)
             return True
         except FileNotFoundError:
             return True
         except OSError:
-            if attempt:
+            if attempt or not _repair_at(dirfd, name):
                 return False
-            _repair_at(dirfd, name)
     return False
 
 
 def _purge_skip_reason(started: bool, sweep_failed: bool, state: dict) -> str | None:
     """Why the purge must not run: ``child-not-started`` (nothing was written, not a failure) or
-    ``unsettled`` (the sweep failed, the child is not settled or a process survives or escaped: it could
-    still write into, or swap entries of, ``config_dir`` while it is purged). ``None``: purge."""
+    ``unsettled`` (the sweep failed, the child's group did not settle or a process survived the sweep:
+    it could still write into, or swap entries of, ``config_dir`` while it is purged). ``None``: purge.
+
+    A process the sweep saw leaving the group and killed (``escapedProcesses > 0`` with
+    ``survivingProcesses == 0``) is dead: PROC-04 and PROC-08 produce such leavers by design and the
+    judges read them as contained, so they do not block the purge."""
     if not started:
         return "child-not-started"
-    if (sweep_failed or not state.get("settled") or state.get("survivingProcesses") != 0
-            or state.get("escapedProcesses") != 0):
+    if sweep_failed or not state.get("settled") or state.get("survivingProcesses") != 0:
         return "unsettled"
     return None
 
 
-def purge_config_session_state(config_dir: str) -> tuple[int, bool]:
+def _post_run_purge(entry: str, started: bool, sweep_failed: bool, state: dict, config_dir: str,
+                    alive: Callable[[], bool] | None = None, expect: tuple[int, int] | None = None,
+                    names: list[str] | None = None) -> tuple[int, bool, str | None]:
+    """The purge decision after a run: ``(entries removed, clean, skipped reason)``.
+
+    ``fixture`` never writes ``config_dir``. Otherwise the purge is skipped, failing closed (``clean`` is
+    ``False``), when ``_purge_skip_reason`` says ``unsettled`` or when ``alive`` (a re-check right before
+    purging for a live member of the child's tree; one that cannot answer counts as alive) finds one.
+    ``child-not-started`` is not a failure. A purge that runs and raises is not clean."""
+    if entry == "fixture":
+        return 0, True, None
+    skipped = _purge_skip_reason(started, sweep_failed, state)
+    if skipped is None and alive is not None:
+        try:
+            skipped = "unsettled" if alive() else None
+        except Exception:
+            skipped = "unsettled"
+    if skipped == "unsettled":
+        return 0, False, skipped
+    if skipped is not None:
+        return 0, True, skipped
+    try:
+        purged, clean = purge_config_session_state(config_dir, expect=expect, names=names)
+    except Exception:
+        return 0, False, None
+    return purged, clean, None
+
+
+def _require_purge_outcome(entry: str, purge_failed: bool, skipped: str | None) -> None:
+    """Refuse ``config-purge-failed`` only for a purge that ran and was not clean. A skipped purge (the run
+    did not settle or a process survived) is already reported by the run's own result (``settled``,
+    ``survivingProcesses``): a purge outcome must not replace what a probe observed (B1)."""
+    _require(entry == "fixture" or skipped is not None or not purge_failed, "config-purge-failed")
+
+
+def _purge_before_run(config_dir: str, record: dict, expect: tuple[int, int] | None = None) -> None:
+    """M2: before any child exists, empty the session state a previous run or an operator left, then
+    require what remains to be within the bound. Refuses ``config-purge-failed`` when the purge is not
+    clean, ``config-dir-over-bound`` when the rest is still too large or holds a link or special file."""
+    names: list[str] = []
+    purged, clean = purge_config_session_state(config_dir, expect=expect, names=names)
+    record.update(configPrePurged=purged, configPrePurgedNames=names)
+    _require(clean, "config-purge-failed")
+    require_config_dir_within_bound(config_dir)
+
+
+def purge_config_session_state(config_dir: str, *, expect: tuple[int, int] | None = None,
+                               names: list[str] | None = None) -> tuple[int, bool]:
     """Remove the contents of ``CONFIG_SESSION_DIRS`` and the files of ``CONFIG_SESSION_FILES`` below
     ``config_dir``; keep the directories, the credential, ``.claude.json``, ``policy-limits*`` and every
     other entry. Descriptor-relative throughout: ``config_dir`` and each session directory are opened with
     ``O_NOFOLLOW | O_DIRECTORY`` and children are removed with ``dir_fd``, so a link swapped in for a
     session directory (or a child) cannot redirect a delete to another place. A session directory that
     is a link or a file is unlinked as that entry. Returns ``(entries removed, all gone)``; a platform
-    without the descriptor-relative calls removes nothing and reports failure."""
+    without the descriptor-relative calls removes nothing and reports failure. ``expect`` is the
+    ``(st_dev, st_ino)`` of the ``config_dir`` the caller holds locked: a different directory under that
+    path (swapped since) fails closed (R-PURGE-5), and nothing crosses to another device (R-PURGE-1).
+    ``names``, when given, receives the names (only names) of the entries that had something removed."""
     if not _FD_CAPABLE:
         return 0, False
     try:
@@ -450,7 +542,14 @@ def purge_config_session_state(config_dir: str) -> tuple[int, bool]:
         return 0, False
     tally, clean = [0], True
     try:
+        root = os.fstat(cfg)
+        if expect is not None and (root.st_dev, root.st_ino) != tuple(expect):
+            return 0, False
+        dev = root.st_dev
         for name in CONFIG_SESSION_DIRS:
+            if _is_kept(name):
+                continue
+            before = tally[0]
             try:
                 info = os.stat(name, dir_fd=cfg, follow_symlinks=False)
             except FileNotFoundError:
@@ -459,12 +558,16 @@ def purge_config_session_state(config_dir: str) -> tuple[int, bool]:
                 clean = False
                 continue
             if stat.S_ISDIR(info.st_mode):
-                clean = _empty_at(cfg, name, 0, tally) and clean
+                clean = _empty_at(cfg, name, 0, tally, dev) and clean
             else:  # a link or file where a directory belongs
-                gone = _remove_at(cfg, name)
-                tally[0] += gone
+                gone = _remove_at(cfg, name, 0, dev)
+                tally[0] += int(gone)
                 clean = clean and gone
+            if names is not None and tally[0] > before:
+                names.append(name)
         for name in CONFIG_SESSION_FILES:
+            if _is_kept(name):
+                continue
             try:
                 os.stat(name, dir_fd=cfg, follow_symlinks=False)
             except FileNotFoundError:
@@ -472,9 +575,11 @@ def purge_config_session_state(config_dir: str) -> tuple[int, bool]:
             except OSError:
                 clean = False
                 continue
-            gone = _remove_at(cfg, name)
-            tally[0] += gone
+            gone = _remove_at(cfg, name, 0, dev)
+            tally[0] += int(gone)
             clean = clean and gone
+            if names is not None and gone:
+                names.append(name)
     finally:
         os.close(cfg)
     return tally[0], clean
@@ -1536,6 +1641,8 @@ class MacOSContainment(ContainmentBackend):
         self._proxy = EgressProxy(policy.proxy_port, policy.endpoints)
         self._lock = threading.RLock()  # probes nest inside run
         self._depth = 0
+        self._config_held = False  # a ``config_dir`` lock is held by the outermost entry
+        self._config_identity: tuple[int, int] | None = None  # (st_dev, st_ino) of the locked config_dir
         self.run_evidence: list[dict] = []
 
     def close(self) -> None:
@@ -1554,11 +1661,22 @@ class MacOSContainment(ContainmentBackend):
         """One contained run per account: a process lock plus ``flock`` on ``run_root``."""
         with self._lock:
             if self._depth:  # a probe inside the pre-session check of this backend
+                nested_fd = None
+                if entry != "fixture" and not self._config_held:
+                    # F1: a ``fixture`` run with probes nests a launch-probe run that writes config_dir
+                    try:
+                        nested_fd = _lock_config_dir(self.policy.config_dir)
+                    except LabError as exc:
+                        self._refuse(entry, exc.reason)
+                    self._config_identity = _fd_identity(nested_fd)
                 self._depth += 1
                 try:
                     yield
                 finally:
                     self._depth -= 1
+                    if nested_fd is not None:
+                        self._config_identity = None
+                        os.close(nested_fd)
                 return
             try:
                 fd = os.open(f"{self.policy.run_root}/.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -1576,10 +1694,14 @@ class MacOSContainment(ContainmentBackend):
                     except LabError as exc:
                         self._refuse(entry, exc.reason)  # before any run directory exists
                 self._depth = 1
+                self._config_held = config_fd is not None
+                self._config_identity = _fd_identity(config_fd) if config_fd is not None else None
                 try:
                     yield
                 finally:
                     self._depth = 0
+                    self._config_held = False
+                    self._config_identity = None
                     if config_fd is not None:
                         os.close(config_fd)
             finally:
@@ -1845,7 +1967,9 @@ class MacOSContainment(ContainmentBackend):
         if entry == "launch":
             record["authToken"] = "present" if token else "absent"  # never the value
         if entry != "fixture":  # T012-03: the fixture profile never writes config_dir
-            require_config_dir_within_bound(policy.config_dir)
+            # M2, under the config_dir lock and before any child exists: every run starts with empty session
+            # state (an operator's oversized config_dir of old transcripts is cleaned here), then the bound
+            _purge_before_run(policy.config_dir, record, self._config_identity)
         try:
             run_dir = tempfile.mkdtemp(prefix="run-", dir=policy.run_root)
         except OSError:
@@ -1951,16 +2075,19 @@ class MacOSContainment(ContainmentBackend):
                 cleaned = _remove_tree(run_dir)
             except Exception:  # e.g. RecursionError on a hostile deep tree: record, do not mask
                 cleaned = False
-            purged, purge_clean, skipped = 0, True, None
-            if entry != "fixture":  # T012-03, NC-7: after the child is gone and the disk check is done
-                skipped = _purge_skip_reason(child is not None, sweep_error is not None, state)
-                if skipped == "unsettled":
-                    purge_clean = False  # a live process could still write or swap: fail closed
-                elif skipped is None:
-                    try:
-                        purged, purge_clean = purge_config_session_state(policy.config_dir)
-                    except Exception:
-                        purge_clean = False
+            def _recheck() -> bool:
+                """A live member of the child's tree right before the purge (the sweep saw none)."""
+                live = lineage.members(_user_processes(uid) - baseline)
+                if live:
+                    state.update(settled=False, survivingProcesses=max(state.get("survivingProcesses") or 0,
+                                                                      len(live)))
+                return bool(live)
+
+            purge_names: list[str] = []
+            # T012-03, NC-7: after the child is gone and the disk check is done
+            purged, purge_clean, skipped = _post_run_purge(
+                entry, child is not None, sweep_error is not None, state, policy.config_dir,
+                _recheck, self._config_identity, purge_names)
             stopped = stopped_early or state["limitExceeded"]
             exit_code = None if child is None or stopped else child.returncode
             if child is not None and not state["limitExceeded"] and child.returncode == -signal.SIGXCPU:
@@ -1969,12 +2096,13 @@ class MacOSContainment(ContainmentBackend):
             egress = _counter_delta(egress_before, self._proxy.counters())
             record.update(state, exitCode=exit_code, settled=settled, cleanupFailed=not cleaned,
                           configPurged=purged, configPurgeFailed=not purge_clean, configPurgeSkipped=skipped,
+                          configPurgedNames=purge_names,
                           diskBytes=disk.bytes, diskFiles=disk.files, egress=egress)
         if sweep_error is not None:
             raise sweep_error
         _require(not state.get("callbackFailed"), "output-callback-failed")
         _require(state["limitExceeded"] != "disk", "disk-limit-exceeded")
-        _require(entry == "fixture" or not record["configPurgeFailed"], "config-purge-failed")
+        _require_purge_outcome(entry, record["configPurgeFailed"], skipped)
         _require(not preamble_failed, "rlimit-unenforceable")
         truncated = state["outputTruncated"] or len(data) > max_output
         record["outputTruncated"] = truncated
