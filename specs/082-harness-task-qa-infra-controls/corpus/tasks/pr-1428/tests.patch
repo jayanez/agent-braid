@@ -1,0 +1,92 @@
+diff --git a/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json b/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json
+index 79aa6ceed30e2d4f65abf0bbdd71cee4f608697c..b4d2d4413b4157161aad2f1610b535af987cbe06 100644
+--- a/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json
++++ b/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json
+@@ -71,6 +71,16 @@
+       "question": "T008 has used all 4 units of its cap (MAX_UNITS = 4 in scripts/har_t008_unit.py). None of the 4 completed: one hit window-reset, one ended with no breach but completed=false, and the last (20261114c) was rejected as paid-route by the event bug fixed in #1397. Running another unit needs a higher cap. How many more units do you authorize? Weekly is at 31 % (stop above 80 %), Haiku, subscription only, EUR 0, at most 30 min per unit. The change goes into the issuance PR, which already edits that file. Undo: you lower the cap again with a record.",
+       "answer": "+1 unit, cap 5 (Recommended)",
+       "terms": "The T008-6 terms otherwise unchanged; cap 5 serial units for the whole cohort (one unit left). Implementation pending: scripts/har_t008_unit.py still has MAX_UNITS = 4 in the pull request that adds this record, so the driver refuses a fifth unit until a reviewed change sets the cap. executionAuthorization stays false."
++    },
++    {
++      "id": "T008-10",
++      "answeredAt": "2026-11-18",
++      "supersedes": "T008-9",
++      "topic": "Reconciling two founder answers on the T008 cap",
++      "channels": "T008-9 '+1 unit, cap 5 (Recommended)' was answered in this orchestrator session; the HAR plan session relayed a founder answer '2 unidades (Recomendado)' to a question there (each unit at most 30 min, EUR 0, subscription only, within the D2 caps, not counted toward the 16 T014 units, one unit for the verdict and one spare for a host failure, the second not used if the first completes). The two disagreed, so the founder was asked again here.",
++      "question": "There are two different T008 answers from you. You told me \"+1 unit, cap 5 (Recommended)\" (recorded in #1426; PR #1428 sets the cap to 5). The HAR plan session says you answered \"2 unidades (Recomendado)\" there: one unit for the verdict and one spare for a host failure, the second not used if the first completes, outside the 16 T014 units. Which one holds? Cap 6 means changing PR #1428 (6 instead of 5) and a new founder record that supersedes T008-9. Undo: lower the cap again with a record.",
++      "answer": "2 units, cap 6 (Recommended)",
++      "terms": "The T008-6 terms otherwise unchanged; cap 6 serial units for the whole cohort (two units left; the second only if the first does not complete because of a host failure). Not counted toward the 16 T014 units. Implemented by scripts/har_t008_unit.py MAX_UNITS = 6 in the pull request that adds this answer. executionAuthorization stays false."
+     }
+   ],
+   "hostObservation": {
+diff --git a/tests/test_har_t008_unit.py b/tests/test_har_t008_unit.py
+index 26599afa7ee1da3ab2b0d441bc3674045d5bf928..96a8180724a6699ec8fb4e2482cd61d62ab47ed9 100644
+--- a/tests/test_har_t008_unit.py
++++ b/tests/test_har_t008_unit.py
+@@ -45,8 +45,8 @@ class DriverTests(unittest.TestCase):
+                                          datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc)))
+ 
+     def test_the_cohort_is_capped_below_the_d2_maximum(self):
+-        self.assertEqual(driver.MAX_UNITS, 4)
+-        self.assertEqual(driver.parser().get_default("units"), 4)
++        self.assertEqual(driver.MAX_UNITS, 6)
++        self.assertEqual(driver.parser().get_default("units"), 6)
+ 
+     def test_reset_instants_parse_or_are_refused(self):
+         day = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+@@ -239,7 +239,7 @@ class DryRunTests(_LabDirCase):
+     def test_the_issued_environment_is_ready(self):
+         code, report = self.dry_run()
+         self.assertEqual((code, report["verdict"], report["wiring"]), (0, "ready", "ok"))
+-        self.assertEqual((report["issuedExpiresAt"], report["unitsRemaining"]), (ISSUED.expires_at, 4))
++        self.assertEqual((report["issuedExpiresAt"], report["unitsRemaining"]), (ISSUED.expires_at, 6))
+         self.assertIs(report["executionAuthorization"], False)
+ 
+     def test_another_environment_or_none_refuses(self):
+@@ -259,9 +259,9 @@ class DryRunTests(_LabDirCase):
+         self.assertEqual((code, report["wiring"]), (2, "decision-record:record-drift"))
+ 
+     def test_spent_units_are_carried_over_and_exhaust_the_cohort(self):
+-        driver.write_ledger(self.parent / "t008-20261113a", 3, create=True)
++        driver.write_ledger(self.parent / "t008-20261113a", 5, create=True)
+         self.assertEqual(self.dry_run()[1]["unitsRemaining"], 1)
+-        driver.write_ledger(self.parent / "t008-20261113a", 4)
++        driver.write_ledger(self.parent / "t008-20261113a", 6)
+         code, report = self.dry_run()
+         self.assertEqual((code, report["wiring"]), (2, "cohort-units-exhausted"))
+ 
+@@ -283,7 +283,7 @@ class DryRunTests(_LabDirCase):
+         self.assertEqual(self.run_cohort(FOUNDER_DECISIONS=SUPERSEDED_DECISIONS), ["decision-record:record-drift"])
+ 
+     def test_an_exhausted_cohort_refuses_before_any_prompt(self):
+-        driver.write_ledger(self.parent / "t008-20261113a", 4, create=True)
++        driver.write_ledger(self.parent / "t008-20261113a", 6, create=True)
+         self.assertEqual(self.run_cohort(), ["cohort-units-exhausted"])
+ 
+     def test_ctrl_c_before_the_units_still_prints_one_report(self):
+@@ -305,7 +305,7 @@ class CohortLedgerTests(_LabDirCase):
+     crash after the launch point, or a completed unit, counts exactly once. ``run_native_unit`` is a double that
+     calls ``on_launch`` where the real one calls it, right before the host session."""
+ 
+-    def cohort(self, unit, *, units=4, raises=None):
++    def cohort(self, unit, *, units=6, raises=None):
+         stack, report = self.patched()
+         out_dir = Path(self.argv[self.argv.index("--out-dir") + 1])
+         run = mock.MagicMock(stopped=None)
+@@ -363,14 +363,14 @@ class CohortLedgerTests(_LabDirCase):
+         self.assertEqual((started, result["verdict"]), (2, "cohort-finished"))
+ 
+     def test_the_cap_holds_across_labels(self):
+-        driver.write_ledger(self.parent / "t008-20261113d", 3, create=True)
++        driver.write_ledger(self.parent / "t008-20261113d", 5, create=True)
+         seen = []
+ 
+         def complete(*, on_launch, **_):
+             on_launch()
+             seen.append(1)
+             return mock.Mock(result=None)
+-        self.assertEqual(self.cohort(complete)[0], 4)
++        self.assertEqual(self.cohort(complete)[0], 6)
+         self.assertEqual(seen, [1])  # only the one unit left was attempted
+ 
+ 

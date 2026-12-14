@@ -1,0 +1,37 @@
+{
+  "artifacts": [
+    {
+      "path": "docs/tooling/HARNESSING.md",
+      "sha256": "3ef95db693dd3d77b22b1a4c1105959bf3410d80318c8b2a759fbb4ac3d43762"
+    }
+  ],
+  "baseCommit": "09cd3267",
+  "command": "none: a decision record; no code was run for this task",
+  "date": "2026-12-13",
+  "decision": "ship in the next alpha",
+  "executionAuthorization": false,
+  "exit": null,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "This is a release decision, not a release: no alpha is cut, tagged or published, and no plugin release carries the pointer view yet.",
+    "The decision does not name a version, tag or date; the carrying alpha is whichever the owner cuts next.",
+    "docs/tooling/HARNESSING.md says the pointer view is to ship in the next alpha and is not yet released; when the alpha is published, that text needs a follow-up update to the released state.",
+    "The decision does not authorize a native run, activation, label move or promotion."
+  ],
+  "outcome": "OD-7 decided: ship in the next alpha. Basis: T002 Codex review triage (evidence/t002-codex-review.json), T011 synthetic rehearsal (evidence/t011-rehearsal.json), T010 skill view (evidence/t010-skill.json) and the owner record evidence/owner-decisions-20261213.md.",
+  "ownerRecord": {
+    "answer": "Publicar en el próximo alpha (Recomendado)",
+    "item": "5. SPEC-085 T012 (OD-7)",
+    "path": "specs/085-harness-promotion-pointers/evidence/owner-decisions-20261213.md",
+    "sha256": "30851d2f3a559b4a7b8185e8005b5ff274ca41a782d271a81d388437ccfae9bd"
+  },
+  "procedures": {
+    "procedure_012": "the release decision cites T002, T011, T010 and the owner record; HARNESSING.md states 'to ship in the next alpha, not yet released' and claims no released pointer surface"
+  },
+  "requirements": [
+    "REQ-001",
+    "REQ-008"
+  ],
+  "spec": "SPEC-085",
+  "task": "T012"
+}

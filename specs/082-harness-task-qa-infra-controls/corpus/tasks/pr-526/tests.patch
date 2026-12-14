@@ -1,0 +1,571 @@
+diff --git a/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json b/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d92e33400b5e24ec6c2e2dc620b5b6eab611532
+--- /dev/null
++++ b/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json
+@@ -0,0 +1,61 @@
++{
++  "version": "agent-braid-resource-catalogue-v1",
++  "sourceKind": "synthetic",
++  "profiles": [
++    {
++      "resource": {
++        "version": "agent-braid-forecast-resource-v2",
++        "sourceKind": "synthetic",
++        "profileId": "synthetic-preparation",
++        "hostId": "synthetic-local",
++        "executionContract": "authorized-serial-index-patch-v1",
++        "allowedModes": [
++          "serial",
++          "parallel"
++        ],
++        "maxWorkers": 4,
++        "observedNs": 100,
++        "expiresNs": 200,
++        "caps": {
++          "operations": 4,
++          "patchBytes": 262144,
++          "scratchBytes": 67108864
++        },
++        "profileRevision": "b1b82f95231f3ef86f5041118868c8797917d7c430de8c61f0ebb68fbf9ab450"
++      },
++      "metadata": {
++        "runtimeRevision": "1111111111111111111111111111111111111111111111111111111111111111",
++        "inventoryRevision": "2222222222222222222222222222222222222222222222222222222222222222",
++        "platform": {
++          "system": "synthetic-linux",
++          "architecture": "synthetic-cpu",
++          "logicalCpuCount": 4,
++          "memoryBytes": 4294967296
++        },
++        "isolation": {
++          "revision": "3333333333333333333333333333333333333333333333333333333333333333",
++          "receiptDigest": "4444444444444444444444444444444444444444444444444444444444444444",
++          "scope": "owned-git-index-scratch-v1",
++          "ownedScratch": true,
++          "independentGrants": true,
++          "verifierRequired": true,
++          "hardCpuLimitSupported": false,
++          "hardMemoryLimitSupported": false
++        },
++        "availabilityReceipt": {
++          "version": "agent-braid-resource-availability-v1",
++          "sourceKind": "synthetic",
++          "profileId": "synthetic-preparation",
++          "hostId": "synthetic-local",
++          "inventoryRevision": "2222222222222222222222222222222222222222222222222222222222222222",
++          "observedNs": 100,
++          "expiresNs": 200,
++          "observationsDigest": "bcf3477ac379e52ec89f51b4c56c82c3f9a0dca136f6cb566bb2972c4738e30b",
++          "clockId": "synthetic-clock-epoch",
++          "timeUnit": "monotonic-ns"
++        }
++      }
++    }
++  ],
++  "executionAuthorization": false
++}
+diff --git a/tests/forecast_resource_helpers.py b/tests/forecast_resource_helpers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..afe2d51129736749148f412d4900f26ae4bef084
+--- /dev/null
++++ b/tests/forecast_resource_helpers.py
+@@ -0,0 +1,26 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Test-only catalogue. Its numbers never attest to a real host or slot."""
++import json
++from pathlib import Path
++
++from agent_braid.forecast_data import digest
++
++
++def catalogue():
++    path = (Path(__file__).resolve().parents[1] / 'specs' /
++            '034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json')
++    return json.loads(path.read_text())
++
++
++def rebind(profile):
++    """Simulate a separately configured revision, never an admission decision."""
++    resource, metadata = profile['resource'], profile['metadata']
++    observation = {k: resource[k] for k in ('caps', 'allowedModes', 'maxWorkers')}
++    observation.update(platform=metadata['platform'], isolation=metadata['isolation'])
++    receipt = metadata['availabilityReceipt']
++    for key in ('sourceKind', 'profileId', 'hostId', 'observedNs', 'expiresNs'):
++        receipt[key] = resource[key]
++    receipt['inventoryRevision'] = metadata['inventoryRevision']
++    receipt['observationsDigest'] = digest(observation)
++    resource['profileRevision'] = digest(metadata)
++    return profile
+diff --git a/tests/test_forecast_cache.py b/tests/test_forecast_cache.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..faad4377cee8ef84895803ba18ab4c4b831a55a0
+--- /dev/null
++++ b/tests/test_forecast_cache.py
+@@ -0,0 +1,252 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++"""Direct cache conformance with synthetic windows and a numerical stub only."""
++import threading
++import unittest
++from copy import deepcopy
++from unittest.mock import patch
++
++from agent_braid.forecast_advice import ForecastSession
++from agent_braid.forecast_baselines import predict_baseline
++from agent_braid.forecast_cache import ForecastCache
++from agent_braid.forecast_data import ForecastError, digest
++from agent_braid.forecast_outputs import envelope, validate_forecast
++from tests.forecast_helpers import window
++from tests.forecast_resource_helpers import catalogue, rebind
++from tests.test_forecast_worker import manifest, TestControlVerifier
++
++
++class CacheConformanceTests(unittest.TestCase):
++    def session(self):
++        session = ForecastSession(manifest(), artifact_verifier=TestControlVerifier())
++        self.addCleanup(session.close)
++        class SyntheticWorker:
++            loaded = True
++            def __init__(self):
++                self.calls = 0
++                self.after_result = lambda: None
++            def forecast(self, w, h, **kwargs):
++                self.calls += 1
++                quantiles = predict_baseline(w, h)['quantiles']
++                result = envelope(w, h, model_digest=digest(session.adapter.manifest),
++                                  quantiles=quantiles)
++                self.after_result()
++                return result
++            def close(self):
++                self.loaded = False
++        worker = SyntheticWorker(); session.adapter.worker = worker
++        request = dict(version='agent-braid-forecast-request-v1', backend='chronos2',
++                       window=window(), horizon=1, alpha=.3)
++        request['window']['resourceReceiptDigest'] = digest(catalogue()['profiles'][0]['resource'])
++        return session, worker, request
++
++    def test_each_causal_identity_misses_and_cached_uncached_numerics_match(self):
++        def mask(r):
++            w = r['window']; w['values'][0][0] = None; w['observedMask'][0][0] = False
++            w['availableAtNs'][0][0] = None; w['missingReasons'][0][0] = 'synthetic-missing'
++        def resource_revision(r):
++            profile = catalogue()['profiles'][0]
++            profile['metadata']['inventoryRevision'] = '9' * 64; rebind(profile)
++            r['window']['resourceReceiptDigest'] = digest(profile['resource'])
++        def capability_revision(r):
++            profile = catalogue()['profiles'][0]
++            profile['metadata']['isolation']['revision'] = '8' * 64
++            profile['metadata']['runtimeRevision'] = '7' * 64
++            rebind(profile)
++            r['window']['resourceReceiptDigest'] = digest(profile['resource'])
++        changes = {
++            'cutoff': lambda r: r['window'].update(cutoffNs=400000000),
++            'mask': mask,
++            'resource-inventory': resource_revision,
++            'resource-capability-runtime-isolation': capability_revision,
++            'preprocessing': lambda r: r['window'].update(transformDigest='d' * 64),
++            'partition': lambda r: r['window'].update(partitionDigest='e' * 64),
++            'horizon': lambda r: r.update(horizon=5),
++            'values': lambda r: r['window']['values'][0].__setitem__(-1, 8),
++            'alpha': lambda r: r.update(alpha=.5),
++        }
++        for name, change in changes.items():
++            with self.subTest(identity=name):
++                session, worker, request = self.session()
++                first = session.predict(request); first_key = session.last_cache_receipt['key']
++                changed = deepcopy(request); change(changed)
++                uncached = session.predict(changed)
++                self.assertEqual(2, worker.calls)
++                self.assertFalse(session.last_cache_receipt['cacheHit'])
++                self.assertNotEqual(first_key, session.last_cache_receipt['key'])
++                cached = session.predict(changed)
++                self.assertEqual(2, worker.calls)
++                self.assertTrue(session.last_cache_receipt['cacheHit'])
++                self.assertEqual(uncached['packetDigest'], session.last_cache_receipt['originalForecastDigest'])
++                validate_forecast(cached, changed['window'], changed['horizon'])
++                for field in ('quantiles', 'median', 'modelDigest', 'inputDigest', 'futureTimesNs'):
++                    self.assertEqual(uncached[field], cached[field])
++                self.assertFalse(cached['executionAuthorization'])
++                self.assertEqual('forecast', first['status'])
++
++    def test_changed_artifact_or_backend_cannot_reuse_another_prediction(self):
++        session, worker, request = self.session()
++        original = session.predict(request); key = session.last_cache_receipt['key']
++        session.adapter.manifest['imageId'] = 'sha256:' + 'f' * 64
++        changed = session.predict(request)
++        self.assertEqual(2, worker.calls)
++        self.assertFalse(session.last_cache_receipt['cacheHit'])
++        self.assertNotEqual(key, session.last_cache_receipt['key'])
++        self.assertNotEqual(original['modelDigest'], changed['modelDigest'])
++        session.predict(request); self.assertTrue(session.last_cache_receipt['cacheHit'])
++        request['backend'] = 'persistence'
++        session.predict(request); self.assertFalse(session.last_cache_receipt['cacheHit'])
++        self.assertEqual(2, worker.calls)
++
++    def test_hit_emits_current_cost_rather_than_original_inference_cost(self):
++        session, worker, request = self.session()
++        first = session.predict(request)
++        with patch('agent_braid.forecast_advice.time.monotonic_ns', side_effect=[100, 500]), \
++             patch('agent_braid.forecast_advice.time.monotonic', return_value=0), \
++             patch('agent_braid.forecast_outputs.monotonic_ns', return_value=350):
++            cached = session.predict(request)
++        self.assertEqual(1, worker.calls)
++        self.assertEqual(250, cached['costs']['wallNs'])
++        self.assertEqual(400, session.last_cache_receipt['wallNs'])
++        self.assertEqual(first['packetDigest'], session.last_cache_receipt['originalForecastDigest'])
++        self.assertEqual(cached['packetDigest'], session.last_cache_receipt['currentForecastDigest'])
++        self.assertIsNone(cached['costs']['modelCpuNs'])
++        self.assertEqual('not-observed', cached['costs']['modelCpuReason'])
++
++    def test_cancellation_during_cache_read_never_delivers_the_hit(self):
++        session, worker, request = self.session(); session.predict(request); session.predict(request)
++        self.assertTrue(session.last_cache_receipt['cacheHit'])
++        cancellation = threading.Event(); get = session.cache.get
++        def cancel_read(key):
++            value = get(key); cancellation.set(); return value
++        with patch.object(session.cache, 'get', side_effect=cancel_read):
++            result = session.predict(request, cancellation=cancellation)
++        self.assertEqual('cancelled', result['status'])
++        self.assertIsNone(result['quantiles'])
++        self.assertIsNone(session.last_cache_receipt)
++        self.assertEqual(1, worker.calls)
++
++    def test_cancellation_during_cache_read_precedes_consuming_its_payload(self):
++        session, worker, request = self.session(); session.predict(request)
++        cancellation = threading.Event()
++        def cancelled_payload(key):
++            cancellation.set()
++            return {'status': 'must-not-consume-cancelled-payload'}
++        with patch.object(session.cache, 'get', side_effect=cancelled_payload):
++            result = session.predict(request, cancellation=cancellation)
++        self.assertEqual('cancelled', result['status'])
++        self.assertIsNone(session.last_cache_receipt)
++        self.assertEqual(1, worker.calls)
++
++    def test_cancellation_after_backend_does_not_commit_an_incomplete_result(self):
++        session, worker, request = self.session(); cancellation = threading.Event()
++        worker.after_result = cancellation.set
++        with patch.object(session.cache, 'put', wraps=session.cache.put) as put:
++            result = session.predict(request, cancellation=cancellation)
++        put.assert_not_called()
++        self.assertEqual('cancelled', result['status'])
++        self.assertFalse(session.cache.records)
++        self.assertIsNone(session.last_cache_receipt)
++        cancellation.clear(); worker.after_result = lambda: None
++        self.assertEqual('forecast', session.predict(request, cancellation=cancellation)['status'])
++        self.assertEqual(2, worker.calls)
++
++    def test_cancel_or_deadline_during_a_miss_never_invokes_the_backend(self):
++        for status in ('cancelled', 'timed-out'):
++            with self.subTest(status=status):
++                session, worker, request = self.session(); cancellation = threading.Event()
++                clock = [100.0]
++                def interrupted_lookup(key):
++                    if status == 'cancelled': cancellation.set()
++                    else: clock[0] = 102.0
++                    return None
++                with patch.object(session.cache, 'get', side_effect=interrupted_lookup), \
++                     patch('agent_braid.forecast_advice.time.monotonic_ns', return_value=100000000000), \
++                     patch('agent_braid.forecast_advice.time.monotonic', side_effect=lambda: clock[0]):
++                    result = session.predict(request, cancellation=cancellation)
++                self.assertEqual(status, result['status'])
++                self.assertEqual(0, worker.calls)
++                self.assertFalse(session.cache.records)
++                self.assertIsNone(session.last_cache_receipt)
++
++    def test_already_cancelled_or_expired_hit_never_even_reads_cache(self):
++        for status in ('cancelled', 'timed-out'):
++            with self.subTest(status=status):
++                session, worker, request = self.session(); session.predict(request)
++                cancellation = threading.Event()
++                if status == 'cancelled': cancellation.set()
++                with patch.object(session.cache, 'get') as get, \
++                     patch('agent_braid.forecast_advice.time.monotonic_ns', return_value=100000000000), \
++                     patch('agent_braid.forecast_advice.time.monotonic', return_value=100.0):
++                    result = session.predict(request, cancellation=cancellation,
++                                             deadline=99.0 if status == 'timed-out' else None)
++                self.assertEqual(status, result['status']); get.assert_not_called()
++                self.assertEqual(1, worker.calls)
++                self.assertIsNone(session.last_cache_receipt)
++
++    def test_terminal_backend_results_never_populate_the_cache(self):
++        for status in ('unavailable', 'refused', 'timed-out', 'cancelled'):
++            with self.subTest(status=status):
++                session, worker, request = self.session()
++                terminal = envelope(request['window'], 1, model_digest=digest(session.adapter.manifest),
++                                    status=status, reasons=('synthetic-control',))
++                with patch.object(worker, 'forecast', return_value=terminal) as call:
++                    self.assertEqual(status, session.predict(request)['status'])
++                    self.assertEqual(status, session.predict(request)['status'])
++                self.assertEqual(2, call.call_count)
++                self.assertFalse(session.cache.records)
++                self.assertFalse(session.last_cache_receipt['cacheHit'])
++
++    def test_cache_storage_and_sessions_do_not_share_mutable_results(self):
++        cache = ForecastCache(capacity=2); source = {'values': [1]}
++        cache.put('first', source); source['values'][0] = 9
++        read = cache.get('first'); read['values'][0] = 8
++        self.assertEqual([1], cache.get('first')['values'])
++        cache.put('second', source); cache.get('first'); cache.put('third', source)
++        self.assertIsNone(cache.get('second'))
++        first, worker1, request = self.session(); second, worker2, _ = self.session()
++        output = first.predict(request); output['quantiles'][0][0][1] = 999
++        self.assertNotEqual(999, first.predict(request)['median'][0][0])
++        self.assertEqual('forecast', second.predict(request)['status'])
++        self.assertEqual((1, 1), (worker1.calls, worker2.calls))
++
++    def test_cancel_or_deadline_during_cache_commit_removes_only_its_entry(self):
++        for terminal in ('cancelled', 'timed-out'):
++            with self.subTest(terminal=terminal):
++                session, worker, request = self.session(); cancellation = threading.Event()
++                original = session.predict(request); original_key = session.last_cache_receipt['key']
++                changed = deepcopy(request); changed['horizon'] = 5
++                put = session.cache.put; clock = [100.0]
++                def interrupted_put(key, result):
++                    put(key, result)
++                    if terminal == 'cancelled': cancellation.set()
++                    else: clock[0] = 102.0
++                with patch.object(session.cache, 'put', side_effect=interrupted_put), \
++                     patch('agent_braid.forecast_advice.time.monotonic_ns', return_value=100000000000), \
++                     patch('agent_braid.forecast_advice.time.monotonic', side_effect=lambda: clock[0]):
++                    result = session.predict(changed, cancellation=cancellation)
++                self.assertEqual(terminal, result['status'])
++                self.assertIsNone(session.last_cache_receipt)
++                self.assertEqual([original_key], list(session.cache.records))
++                self.assertEqual(original, session.cache.get(original_key))
++                self.assertEqual(2, worker.calls)
++
++    def test_a_misbound_cache_packet_refuses_instead_of_relabelling_its_values(self):
++        session, worker, request = self.session(); output = session.predict(request)
++        key = session.last_cache_receipt['key']
++        output['inputDigest'] = 'e' * 64
++        output['packetDigest'] = digest({k: v for k, v in output.items() if k != 'packetDigest'})
++        session.cache.put(key, output)
++        with self.assertRaisesRegex(ForecastError, 'forecast-input-drift'):
++            session.predict(request)
++        self.assertIsNone(session.last_cache_receipt)
++        self.assertEqual(1, worker.calls)
++
++    def test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact(self):
++        session, worker, request = self.session(); output = session.predict(request)
++        key = session.last_cache_receipt['key']; output['modelDigest'] = 'a' * 64
++        output['packetDigest'] = digest({k: v for k, v in output.items() if k != 'packetDigest'})
++        session.cache.put(key, output)
++        with self.assertRaisesRegex(ForecastError, 'cached-artifact-drift'):
++            session.predict(request)
++        self.assertEqual(1, worker.calls)
++        self.assertIsNone(session.last_cache_receipt)
+diff --git a/tests/test_forecast_resource_catalogue.py b/tests/test_forecast_resource_catalogue.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1109af2d53f7043e46cc6f92bcaf4e3dc27c4e79
+--- /dev/null
++++ b/tests/test_forecast_resource_catalogue.py
+@@ -0,0 +1,208 @@
++# SPDX-License-Identifier: AGPL-3.0-only
++import unittest
++from copy import deepcopy
++
++from agent_braid.forecast_data import ForecastError, digest
++from agent_braid.forecast_resources import ResourceCatalogue, validate_resource
++from tests.forecast_resource_helpers import catalogue, rebind
++
++
++class ResourceCatalogueTests(unittest.TestCase):
++    def registry(self, raw=None, **overrides):
++        raw = catalogue() if raw is None else raw
++        config = dict(expected_digest=digest(raw), host_id='synthetic-local', clock_id='synthetic-clock-epoch',
++                      runtime_revision='1' * 64, inventory_revision='2' * 64,
++                      isolation_revision='3' * 64)
++        config.update(overrides)
++        return ResourceCatalogue(raw, **config)
++
++    def resolve(self, registry, **overrides):
++        request = dict(now_ns=150, mode='parallel', workers=2, operations=2,
++                       patch_bytes=1024, scratch_bytes=4096)
++        request.update(overrides)
++        return registry.resolve('synthetic-preparation', **request)
++
++    def test_registered_synthetic_profile_is_bound_copied_and_never_authority(self):
++        raw = catalogue(); registry = self.registry(raw)
++        receipt = self.resolve(registry)
++        self.assertEqual('synthetic', receipt['sourceKind'])
++        self.assertEqual(digest(raw), receipt['catalogueDigest'])
++        self.assertEqual(digest(raw['profiles'][0]), receipt['profileDigest'])
++        self.assertEqual(digest(raw['profiles'][0]['resource']), receipt['resourceDigest'])
++        self.assertFalse(receipt['executionAuthorization'])
++        self.assertFalse(receipt['metadata']['isolation']['hardMemoryLimitSupported'])
++        raw['profiles'][0]['resource']['caps']['operations'] = 2
++        receipt['resource']['caps']['operations'] = 2
++        self.assertEqual(4, self.resolve(registry)['resource']['caps']['operations'])
++
++    def test_unknown_stale_future_modes_and_each_budget_refuse(self):
++        registry = self.registry()
++        with self.assertRaisesRegex(ForecastError, 'unknown-resource'):
++            registry.resolve('unknown', now_ns=150, mode='serial', workers=1,
++                             operations=2, patch_bytes=1, scratch_bytes=1)
++        for change in (dict(now_ns=99), dict(now_ns=200), dict(mode='remote'),
++                       dict(workers=5), dict(workers=True), dict(workers=3, operations=2),
++                       dict(operations=5), dict(patch_bytes=262145),
++                       dict(scratch_bytes=67108865), dict(mode='serial', workers=2)):
++            with self.subTest(change=change), self.assertRaises(ForecastError):
++                self.resolve(registry, **change)
++        self.assertEqual('serial', self.resolve(registry, mode='serial', workers=1)['mode'])
++
++    def test_configured_pin_host_and_all_revisions_cannot_be_self_asserted(self):
++        raw = catalogue()
++        changed = deepcopy(raw); changed['profiles'][0]['resource']['caps']['patchBytes'] = 100
++        rebind(changed['profiles'][0])
++        with self.assertRaisesRegex(ForecastError, 'catalogue-not-allowlisted'):
++            self.registry(changed, expected_digest=digest(raw))
++        for config in (dict(host_id='another-local'), dict(clock_id='another-clock-epoch'), dict(runtime_revision='5' * 64),
++                       dict(isolation_revision='6' * 64), dict(inventory_revision='7' * 64)):
++            with self.subTest(config=config), self.assertRaises(ForecastError):
++                self.resolve(self.registry(**config))
++
++    def test_missing_isolation_receipt_and_forged_metadata_are_rejected(self):
++        for mutate in (lambda m: m['isolation'].pop('receiptDigest'),
++                       lambda m: m['isolation'].pop('hardCpuLimitSupported'),
++                       lambda m: m['isolation'].update(ownedScratch=False),
++                       lambda m: m['isolation'].update(independentGrants=False),
++                       lambda m: m['platform'].update(memoryBytes=True)):
++            raw = catalogue(); mutate(raw['profiles'][0]['metadata'])
++            rebind(raw['profiles'][0])
++            with self.subTest(raw=raw), self.assertRaises(ForecastError):
++                self.resolve(self.registry(raw))
++        raw = catalogue(); raw['profiles'][0]['metadata']['runtimeRevision'] = '5' * 64
++        with self.assertRaisesRegex(ForecastError, 'resource-metadata-drift'):
++            self.registry(raw)
++
++    def test_availability_receipt_cannot_change_identity_clock_or_observations(self):
++        for key, value in [('hostId', 'other-local'), ('profileId', 'other-profile'),
++                           ('sourceKind', 'permissioned'), ('expiresNs', 201),
++                           ('observedNs', True), ('clockId', True), ('timeUnit', 'seconds'),
++                           ('inventoryRevision', '8' * 64),
++                           ('observationsDigest', '9' * 64)]:
++            raw = catalogue(); profile = raw['profiles'][0]
++            profile['metadata']['availabilityReceipt'][key] = value
++            profile['resource']['profileRevision'] = digest(profile['metadata'])
++            with self.subTest(field=key), self.assertRaises(ForecastError):
++                self.registry(raw)
++
++    def test_new_reviewed_inventory_is_a_new_resource_receipt_and_old_context_refuses(self):
++        raw = catalogue(); old = self.resolve(self.registry(raw))
++        raw['profiles'][0]['metadata']['inventoryRevision'] = '5' * 64
++        rebind(raw['profiles'][0])
++        with self.assertRaisesRegex(ForecastError, 'resource-inventory-drift'):
++            self.resolve(self.registry(raw))
++        new = self.resolve(self.registry(raw, inventory_revision='5' * 64))
++        self.assertNotEqual(old['resourceDigest'], new['resourceDigest'])
++        self.assertNotEqual(old['profileDigest'], new['profileDigest'])
++
++    def test_unsupported_configured_enforcement_refuses_without_invented_caps(self):
++        registry = self.registry(required_controls=('hardMemoryLimitSupported',))
++        with self.assertRaisesRegex(ForecastError, 'resource-enforcement-unavailable'):
++            self.resolve(registry)
++
++    def test_empty_actual_catalogue_does_not_admit_any_host(self):
++        raw = catalogue(); raw.update(sourceKind='permissioned', profiles=[])
++        registry = self.registry(raw, authority_verifier=lambda p: True)
++        with self.assertRaisesRegex(ForecastError, 'unknown-resource'):
++            self.resolve(registry)
++
++    def test_catalogue_shape_and_contract_do_not_widen_the_existing_runtime(self):
++        changes = [lambda c: c.update(version='latest'),
++                   lambda c: c.update(executionAuthorization=True),
++                   lambda c: c.update(sourceKind='remote'),
++                   lambda c: c['profiles'].append(deepcopy(c['profiles'][0])),
++                   lambda c: c['profiles'][0]['resource'].update(executionContract='remote-dispatch-v1'),
++                   lambda c: c['profiles'][0]['metadata']['isolation'].update(scope='distributed'),
++                   lambda c: c['profiles'][0]['resource'].update(allowedModes=[{}])]
++        for mutate in changes:
++            raw = catalogue(); mutate(raw)
++            for profile in raw['profiles']: rebind(profile)
++            with self.subTest(raw=raw), self.assertRaises(ForecastError):
++                self.registry(raw)
++
++    def test_permissioned_requires_external_review_on_every_use_and_passes_a_copy(self):
++        # Injected test verifier proves the protocol, not real-resource admission.
++        raw = catalogue(); raw['sourceKind'] = 'permissioned'
++        raw['profiles'][0]['resource']['sourceKind'] = 'permissioned'
++        raw['profiles'][0]['resource']['allowedModes'] = ['serial']
++        raw['profiles'][0]['resource']['maxWorkers'] = 1
++        rebind(raw['profiles'][0]); calls = []; allowed = [True]
++        def verifier(profile):
++            calls.append(deepcopy(profile)); profile['resource']['caps']['operations'] = 99
++            return allowed[0]
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            self.resolve(self.registry(raw), mode='serial', workers=1)
++        registry = self.registry(raw, authority_verifier=verifier)
++        self.assertEqual(4, self.resolve(registry, mode='serial', workers=1)['resource']['caps']['operations'])
++        self.assertEqual(4, self.resolve(registry, mode='serial', workers=1)['resource']['caps']['operations'])
++        allowed[0] = False
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            self.resolve(registry, mode='serial', workers=1)
++        self.assertEqual(3, len(calls))
++        self.assertTrue(all(p == raw['profiles'][0] for p in calls))
++
++    def test_legacy_permissioned_record_cannot_bypass_missing_metadata(self):
++        from tests.test_forecast_resources import resource
++        raw = resource(); raw['sourceKind'] = 'permissioned'
++        with self.assertRaisesRegex(ForecastError, 'resource-profile-metadata-required'):
++            validate_resource(raw, expected_digest=digest(raw), now_ns=150,
++                              authority_verifier=lambda p: True)
++
++    def test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile(self):
++        raw = catalogue()['profiles'][0]['resource']; raw['sourceKind'] = 'permissioned'
++        raw['profileRevision'] = '9' * 64
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            validate_resource(raw, expected_digest=digest(raw), now_ns=150,
++                              authority_verifier=lambda p: True)
++        class FakeCatalogue(ResourceCatalogue):
++            def __init__(self): pass
++            def _admit(self, resource): pass
++        with self.assertRaisesRegex(ForecastError, 'resource-not-admitted'):
++            validate_resource(raw, expected_digest=digest(raw), now_ns=150,
++                              authority_verifier=FakeCatalogue())
++
++    def test_permissioned_parallel_cannot_remove_minimum_enforcement(self):
++        raw = catalogue(); raw['sourceKind'] = 'permissioned'
++        raw['profiles'][0]['resource']['sourceKind'] = 'permissioned'; rebind(raw['profiles'][0])
++        calls = []
++        registry = self.registry(raw, required_controls=(), authority_verifier=lambda p: calls.append(p) or True)
++        for mode, workers in [('parallel', 2), ('serial', 1)]:
++            with self.subTest(mode=mode), self.assertRaisesRegex(ForecastError, 'resource-enforcement-unavailable'):
++                self.resolve(registry, mode=mode, workers=workers)
++        self.assertFalse(calls)
++
++    def test_permissioned_public_validation_uses_exact_catalogue_and_sanitizes_errors(self):
++        raw = catalogue(); raw['sourceKind'] = 'permissioned'
++        r = raw['profiles'][0]['resource']; r.update(sourceKind='permissioned', allowedModes=['serial'], maxWorkers=1)
++        rebind(raw['profiles'][0]); calls = []
++        registry = self.registry(raw, authority_verifier=lambda p: calls.append(p) or True)
++        validated = validate_resource(r, expected_digest=digest(r), now_ns=150, authority_verifier=registry)
++        self.assertEqual(r, validated); self.assertEqual([raw['profiles'][0]], calls)
++        changed = deepcopy(r); changed['caps']['operations'] = 3
++        with self.assertRaisesRegex(ForecastError, 'resource-not-allowlisted'):
++            validate_resource(changed, expected_digest=digest(changed), now_ns=150, authority_verifier=registry)
++        self.assertEqual(1, len(calls))
++        def failed(profile): raise RuntimeError('private-control-error')
++        registry = self.registry(raw, authority_verifier=failed)
++        with self.assertRaisesRegex(ForecastError, '^resource-not-admitted$'):
++            validate_resource(r, expected_digest=digest(r), now_ns=150, authority_verifier=registry)
++
++    def test_synthetic_profile_flows_to_forecast_advice_and_cannot_dispatch(self):
++        from agent_braid.forecast_advice import ForecastSession
++        from agent_braid.forecast_policy import advise, verify_consumption
++        from tests.test_forecast_policy import request
++        receipt = self.resolve(self.registry()); policy = request()
++        policy['resource'] = receipt['resource']; policy['resourceDigest'] = receipt['resourceDigest']
++        policy['window']['resourceReceiptDigest'] = receipt['resourceDigest']
++        with_session = dict(version='agent-braid-forecast-request-v1', backend='persistence',
++                            window=policy['window'], horizon=1, alpha=.3)
++        session = ForecastSession(); self.addCleanup(session.close)
++        policy['forecast'] = session.predict(with_session)
++        cached = session.predict(with_session)
++        self.assertTrue(session.last_cache_receipt['cacheHit'])
++        self.assertEqual(receipt['resourceDigest'], cached['resourceReceiptDigest'])
++        advice = advise(policy)
++        self.assertEqual('serial', advice['selectedAction'])
++        self.assertFalse(advice['executionAuthorization'])
++        with self.assertRaisesRegex(ForecastError, 'synthetic-advice-cannot-dispatch'):
++            verify_consumption(advice, policy, plan_digest='d' * 64, now_ns=150)

@@ -4,6 +4,27 @@
   "agent_braid_base": "69e7d374e5aaf13376486664e7368711d9826e6f",
   "copied_source_content": false,
   "scope": "Source identifiers and hashes only; no upstream source, documentation text or artwork reproduced.",
+  "reviewedThrough": {
+    "commit": "6868817518876de8fd170c6a8354daca273b6191",
+    "date": "2026-11-01",
+    "reviewedOn": "2026-12-13",
+    "range": "1cfe254e8d25b15f37048c3730134686abe60335..6868817518876de8fd170c6a8354daca273b6191",
+    "authority": "SPEC-092 T003 (REQ-004); the adapted-from commit and UPSTREAM_REVISION are unchanged",
+    "scope": "Read-only review of upstream commit facts; no upstream code was run or imported and no upstream text is reproduced.",
+    "dispositions": [
+      {"fix": "Task-input identity in reuse", "paths": ["harness2/core/runmark.py", "harness2/core/schedule.py"], "disposition": "already-covered"},
+      {"fix": "Secret scrubbing of child env", "paths": ["harness2/config.py"], "disposition": "already-covered"},
+      {"fix": "Proposer execution failure is a failed run", "paths": ["harness2/core/recursion.py"], "disposition": "adopted"},
+      {"fix": "Retry keeps the rejected attempt's in-surface edits", "paths": ["harness2/core/recursion.py"], "disposition": "adopted"},
+      {"fix": "Session errors rejected before caching", "paths": ["harness2/core/proposer.py"], "disposition": "deferred"},
+      {"fix": "Re-judge tied to selection time", "paths": ["harness2/core/judge.py", "harness2/cli/judge.py"], "disposition": "already-covered"},
+      {"fix": "Stale and failed selections cleared", "paths": ["harness2/core/schedule.py"], "disposition": "already-covered"},
+      {"fix": "Per-rollout sandbox", "paths": ["harness2/benchmarks/jb_opencode_runner.py"], "disposition": "adopted"},
+      {"fix": "Non-zero exit noted in trajectory", "paths": ["harness2/benchmarks/jb_opencode_runner.py"], "disposition": "already-covered"},
+      {"fix": "Judge parser hardening", "paths": ["third_party/patches/harvey-labs-judge-vertex-anthropic.diff", "third_party/patches/job-bench-eval-judge.diff"], "disposition": "not-applicable"},
+      {"fix": "Pinned fixture provenance", "paths": ["tests/fixtures/harvey-labs/PROVENANCE.json", "tests/fixtures/job-bench-eval/PROVENANCE.json"], "disposition": "adopted"}
+    ]
+  },
   "files": {
     "README.md": "17639ac4194bb5c042cbf645430a772ae9be81baee95ab41eaea73cafa138f23",
     "pyproject.toml": "c78fd0d09d2f92bf796871c168b548dd4d33e21566dbb582e343266e24a0bada",

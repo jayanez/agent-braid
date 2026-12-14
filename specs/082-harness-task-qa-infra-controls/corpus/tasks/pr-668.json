@@ -1,0 +1,66 @@
+{
+  "canaryId": "braid-082-db17987468ff4d701cd3e70d",
+  "executionAuthorization": false,
+  "family": "plugin",
+  "files": [
+    {
+      "path": "tasks/pr-668/reference-solution.patch",
+      "sha256": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95"
+    },
+    {
+      "path": "tasks/pr-668/statement.md",
+      "sha256": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8"
+    },
+    {
+      "path": "tasks/pr-668/tests.patch",
+      "sha256": "b95a480e53f33545479e886b0f7ccf3347b370ed8478c92b09b5bcc34616bd86"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
+  "lineage": "lineage-05",
+  "oracle": {
+    "failToPass": [
+      "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files",
+      "test_plugin_package.PluginPackageTests.test_host_in_use_markers_are_tolerated",
+      "test_plugin_package.PluginPackageTests.test_marker_directory_must_be_a_real_root_directory",
+      "test_plugin_package.PluginPackageTests.test_marker_removed_by_host_during_the_walk_is_skipped",
+      "test_plugin_package.PluginPackageTests.test_unsupported_host_marker_entries_are_refused"
+    ],
+    "passToPass": [
+      "test_plugin_package.PluginPackageTests.test_build_rejects_output_through_a_symlink_into_checkout",
+      "test_plugin_package.PluginPackageTests.test_distribution_git_checkout_preserves_runtime_crlf_bytes",
+      "test_plugin_package.PluginPackageTests.test_extract_rejects_hash_and_traversal_but_omits_unused_cyclic_terminfo",
+      "test_plugin_package.PluginPackageTests.test_fifo_inventory_is_refused_before_open",
+      "test_plugin_package.PluginPackageTests.test_inventory_rejects_content_drift_and_tracks_directory_symlinks",
+      "test_plugin_package.PluginPackageTests.test_missing_or_malformed_version_is_a_bounded_refusal",
+      "test_plugin_package.PluginPackageTests.test_runtime_aliases_survive_native_managers_that_omit_symlinks"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "6b6becdfc8e8c622febf2a3343dc10456fd77f71",
+    "mergeDate": "2026-10-23",
+    "prNumber": 668,
+    "preFixCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-668/statement.md",
+    "sha256": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8"
+  },
+  "stratum": "repair",
+  "taskId": "pr-668"
+}

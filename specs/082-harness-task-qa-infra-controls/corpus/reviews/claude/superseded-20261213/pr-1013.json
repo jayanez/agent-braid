@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1013",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013.json",
+    "sha256": "d53bfad20033f11cbd1a7f683d7ae14017969ea3b2c1aeed0f2168dfd46d918e"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/statement.md",
+      "sha256": "6aaf65bee403e895f9fd04ff93327c96390dcae41ec0d4965e4bbf6626a52d1b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/tests.patch",
+      "sha256": "8f52aaf3ea76ffa14e1cc02a255b3e8efdf1188515f9d222d7947d83d615e21e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/reference-solution.patch",
+      "sha256": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "8365ae78aeec2be836b3327364a1045649ca967a",
+    "failToPass": 4,
+    "passToPass": 130
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1013.json",
+      "corpus/tasks/pr-1013/statement.md",
+      "corpus/tasks/pr-1013/tests.patch",
+      "corpus/tasks/pr-1013/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "indirect",
+      "notes": "tests.patch also edits docs/spec/tasks.md (T045/T046 text: newest-first walk, cookie named braid_view_<port>); the pre-existing closure packet in the initial state already named both fixes. This restates what the failing tests pin, not the code."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "yes",
+      "notes": "4 F2P tests check the per-port cookie (prefix, two viewers isolated) and newest-name-first directory walk with a store cap; matches the reported behaviour."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "yes",
+      "notes": "14-line change in view_serve.py and view_tail.py; minimal and consistent with the tests."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "yes",
+      "notes": "Tests name the cookie format and the expected order; initial-state code holds both touch points."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "low",
+      "notes": "Cookie and ordering checks need real behaviour; no hard-coded shortcut seen."
+    },
+    "statementClarity": {
+      "judgement": "weak",
+      "notes": "Statement says 'one behaviour is wrong' while two independent behaviours are fixed; 'REQ-013 text' in the reported line is documentation only."
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Oracle tests the stated behaviour; small, plausible reference; minor template wording issue."
+  ],
+  "testsAddedByPatch": 3,
+  "executionAuthorization": false
+}

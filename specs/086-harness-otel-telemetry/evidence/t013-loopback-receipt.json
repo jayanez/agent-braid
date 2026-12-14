@@ -1,0 +1,301 @@
+{
+  "artifacts": [
+    {
+      "path": "scripts/har_otel_loopback.py",
+      "sha256": "ef2f46bf82fa80fcbdbd0ccc3a1751d9c70464bf2280315b2c2d6ae82549bbe8"
+    },
+    {
+      "path": "agent_braid/harness_otel_export.py",
+      "sha256": "20d4e68d133c5ec076492c0d9bbda68285811eaec7e138c3d0eeb3b7dd59b954"
+    },
+    {
+      "path": "tests/test_har_otel_loopback.py",
+      "sha256": "2bab5870d8e09772fc66ee84be02b6bcba251472ffd03222d7b889bcf84797d3"
+    }
+  ],
+  "baseCommit": "5d20247d",
+  "command": "python3 scripts/har_otel_loopback.py --base-commit 5d20247d",
+  "environment": {
+    "date": "2026-12-13",
+    "platform": "linux",
+    "python": "3.13.18"
+  },
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Standard-library listeners bound to 127.0.0.1 in this process; nothing leaves the machine.",
+    "Listeners keep attribute names and counts; span ids are held only to count duplicates; no span value, name, time or body is kept or printed.",
+    "The span file is derived from synthetic test fixtures, not from committed SPEC-048/049 records.",
+    "A 2xx is the success marker; an OTLP partial-success body is not parsed in v0.1."
+  ],
+  "outcome": "OK (tests/test_har_otel_loopback.py: 7 tests; receipt recorded with the existing export path; acknowledged export sent once, withheld acknowledgement kept the batch pending)",
+  "procedures": {
+    "procedure_007": "derive sends nothing; an acknowledging listener receives the file once and a second pass sends nothing; a listener that stores the body and withholds the acknowledgement leaves the file pending after each attempt and counts duplicate span ids; a retry to an acknowledging listener carries the same span ids and clears pending; 503 leaves it pending",
+    "procedure_015": "a 307 listener receives one POST, the redirect is not followed and the file stays pending; a host name (localhost) refuses with no request reaching the listener"
+  },
+  "steps": {
+    "ackExport": {
+      "firstPass": {
+        "outcome": "ok",
+        "pending": 0,
+        "sent": 1
+      },
+      "pending": 0,
+      "receiver": {
+        "bodiesStored": 0,
+        "contentTypes": [
+          "application/json"
+        ],
+        "distinctSpanIds": 15,
+        "duplicateSpanIds": 0,
+        "mode": "ack",
+        "requests": 1,
+        "resourceAttributeNames": [
+          "agent_braid.otel.mapping_version",
+          "agent_braid.otel.pin",
+          "service.name",
+          "service.version"
+        ],
+        "spanAttributeNames": [
+          "agent_braid.conformance_gaps",
+          "agent_braid.end_basis",
+          "agent_braid.execution_authorization",
+          "agent_braid.host",
+          "agent_braid.manifest_sha256",
+          "agent_braid.not_attempted_count",
+          "agent_braid.observation.loss_count",
+          "agent_braid.outcome",
+          "agent_braid.source_sha256",
+          "agent_braid.terminal",
+          "agent_braid.tool.untimed_count",
+          "error.type",
+          "gen_ai.agent.id",
+          "gen_ai.agent.name",
+          "gen_ai.agent.version",
+          "gen_ai.operation.name"
+        ],
+        "spanIdsReceived": 15,
+        "statuses": [
+          200
+        ]
+      },
+      "secondPass": {
+        "outcome": "ok",
+        "pending": 0,
+        "sent": 0
+      }
+    },
+    "deriveOnlySendsNothing": {
+      "pending": 1,
+      "requests": 0
+    },
+    "fileBytes": 18320,
+    "hostNameRefused": {
+      "pass": {
+        "outcome": "refused",
+        "reason": "endpoint-not-loopback"
+      },
+      "pending": 1,
+      "receiverRequests": 0
+    },
+    "redirectListener": {
+      "pass": {
+        "outcome": "stopped",
+        "pending": 1,
+        "reason": "redirect-refused",
+        "sent": 0
+      },
+      "pending": 1,
+      "receiver": {
+        "bodiesStored": 0,
+        "contentTypes": [
+          "application/json"
+        ],
+        "distinctSpanIds": 15,
+        "duplicateSpanIds": 0,
+        "mode": "redirect",
+        "requests": 1,
+        "resourceAttributeNames": [
+          "agent_braid.otel.mapping_version",
+          "agent_braid.otel.pin",
+          "service.name",
+          "service.version"
+        ],
+        "spanAttributeNames": [
+          "agent_braid.conformance_gaps",
+          "agent_braid.end_basis",
+          "agent_braid.execution_authorization",
+          "agent_braid.host",
+          "agent_braid.manifest_sha256",
+          "agent_braid.not_attempted_count",
+          "agent_braid.observation.loss_count",
+          "agent_braid.outcome",
+          "agent_braid.source_sha256",
+          "agent_braid.terminal",
+          "agent_braid.tool.untimed_count",
+          "error.type",
+          "gen_ai.agent.id",
+          "gen_ai.agent.name",
+          "gen_ai.agent.version",
+          "gen_ai.operation.name"
+        ],
+        "spanIdsReceived": 15,
+        "statuses": [
+          307
+        ]
+      }
+    },
+    "refuseListener": {
+      "pass": {
+        "outcome": "stopped",
+        "pending": 1,
+        "reason": "endpoint-refused",
+        "sent": 0
+      },
+      "pending": 1,
+      "receiver": {
+        "bodiesStored": 0,
+        "contentTypes": [
+          "application/json"
+        ],
+        "distinctSpanIds": 15,
+        "duplicateSpanIds": 0,
+        "mode": "refuse",
+        "requests": 1,
+        "resourceAttributeNames": [
+          "agent_braid.otel.mapping_version",
+          "agent_braid.otel.pin",
+          "service.name",
+          "service.version"
+        ],
+        "spanAttributeNames": [
+          "agent_braid.conformance_gaps",
+          "agent_braid.end_basis",
+          "agent_braid.execution_authorization",
+          "agent_braid.host",
+          "agent_braid.manifest_sha256",
+          "agent_braid.not_attempted_count",
+          "agent_braid.observation.loss_count",
+          "agent_braid.outcome",
+          "agent_braid.source_sha256",
+          "agent_braid.terminal",
+          "agent_braid.tool.untimed_count",
+          "error.type",
+          "gen_ai.agent.id",
+          "gen_ai.agent.name",
+          "gen_ai.agent.version",
+          "gen_ai.operation.name"
+        ],
+        "spanIdsReceived": 15,
+        "statuses": [
+          503
+        ]
+      }
+    },
+    "retryAfterWithheld": {
+      "pass": {
+        "outcome": "ok",
+        "pending": 0,
+        "sent": 1
+      },
+      "pending": 0,
+      "receiver": {
+        "bodiesStored": 0,
+        "contentTypes": [
+          "application/json"
+        ],
+        "distinctSpanIds": 15,
+        "duplicateSpanIds": 0,
+        "mode": "ack",
+        "requests": 1,
+        "resourceAttributeNames": [
+          "agent_braid.otel.mapping_version",
+          "agent_braid.otel.pin",
+          "service.name",
+          "service.version"
+        ],
+        "spanAttributeNames": [
+          "agent_braid.conformance_gaps",
+          "agent_braid.end_basis",
+          "agent_braid.execution_authorization",
+          "agent_braid.host",
+          "agent_braid.manifest_sha256",
+          "agent_braid.not_attempted_count",
+          "agent_braid.observation.loss_count",
+          "agent_braid.outcome",
+          "agent_braid.source_sha256",
+          "agent_braid.terminal",
+          "agent_braid.tool.untimed_count",
+          "error.type",
+          "gen_ai.agent.id",
+          "gen_ai.agent.name",
+          "gen_ai.agent.version",
+          "gen_ai.operation.name"
+        ],
+        "spanIdsReceived": 15,
+        "statuses": [
+          200
+        ]
+      },
+      "sameSpanIdsAsWithheld": true
+    },
+    "spansInFile": 15,
+    "withheldAcknowledgement": {
+      "attempts": [
+        {
+          "outcome": "stopped",
+          "pending": 1,
+          "reason": "endpoint-unreachable",
+          "sent": 0
+        },
+        {
+          "outcome": "stopped",
+          "pending": 1,
+          "reason": "endpoint-unreachable",
+          "sent": 0
+        }
+      ],
+      "pending": 1,
+      "receiver": {
+        "bodiesStored": 2,
+        "contentTypes": [
+          "application/json"
+        ],
+        "distinctSpanIds": 15,
+        "duplicateSpanIds": 15,
+        "mode": "withhold",
+        "requests": 2,
+        "resourceAttributeNames": [
+          "agent_braid.otel.mapping_version",
+          "agent_braid.otel.pin",
+          "service.name",
+          "service.version"
+        ],
+        "spanAttributeNames": [
+          "agent_braid.conformance_gaps",
+          "agent_braid.end_basis",
+          "agent_braid.execution_authorization",
+          "agent_braid.host",
+          "agent_braid.manifest_sha256",
+          "agent_braid.not_attempted_count",
+          "agent_braid.observation.loss_count",
+          "agent_braid.outcome",
+          "agent_braid.source_sha256",
+          "agent_braid.terminal",
+          "agent_braid.tool.untimed_count",
+          "error.type",
+          "gen_ai.agent.id",
+          "gen_ai.agent.name",
+          "gen_ai.agent.version",
+          "gen_ai.operation.name"
+        ],
+        "spanIdsReceived": 30,
+        "statuses": [
+          null,
+          null
+        ]
+      }
+    }
+  },
+  "task": "T013"
+}

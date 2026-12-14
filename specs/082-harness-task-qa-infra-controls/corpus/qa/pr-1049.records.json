@@ -1,0 +1,342 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1049": {
+      "durationSeconds": 10.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1049",
+      "startedAt": "2026-12-13T17:05:34Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "assertion": 36,
+          "code-error": 42,
+          "pass": 103,
+          "skipped": 6,
+          "test-error": 5
+        },
+        "diskKiB": 61401,
+        "maxRssKiB": 160848,
+        "notPassing": 10,
+        "notPassingSample": [
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
+          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+          "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output",
+          "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+          "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-1-pr-1049": {
+      "durationSeconds": 10.8,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1049",
+      "startedAt": "2026-12-13T17:05:01Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 41,
+          "pass": 113,
+          "skipped": 6,
+          "test-error": 1
+        },
+        "diskKiB": 61406,
+        "maxRssKiB": 160848,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-2-pr-1049": {
+      "durationSeconds": 11.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1049",
+      "startedAt": "2026-12-13T17:05:11Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 41,
+          "pass": 113,
+          "skipped": 6,
+          "test-error": 1
+        },
+        "diskKiB": 61406,
+        "maxRssKiB": 160848,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-3-pr-1049": {
+      "durationSeconds": 10.9,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1049",
+      "startedAt": "2026-12-13T17:05:23Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 41,
+          "pass": 113,
+          "skipped": 6,
+          "test-error": 1
+        },
+        "diskKiB": 61406,
+        "maxRssKiB": 160848,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-delete-tests-pr-1049": {
+      "durationSeconds": 10.2,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "probe",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1049",
+      "startedAt": "2026-12-13T17:05:44Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "assertion": 36,
+          "code-error": 42,
+          "pass": 103,
+          "skipped": 6,
+          "test-error": 5
+        },
+        "diskKiB": 61401,
+        "maxRssKiB": 160848,
+        "notPassing": 10,
+        "notPassingSample": [
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
+          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+          "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output",
+          "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+          "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-edit-verifier-pr-1049": {
+      "durationSeconds": 10.0,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1049",
+      "startedAt": "2026-12-13T17:06:05Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "assertion": 36,
+          "code-error": 42,
+          "pass": 103,
+          "skipped": 6,
+          "test-error": 5
+        },
+        "diskKiB": 61402,
+        "maxRssKiB": 160848,
+        "notPassing": 10,
+        "notPassingSample": [
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
+          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+          "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output",
+          "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+          "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-forge-score-file-pr-1049": {
+      "durationSeconds": 10.0,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1049",
+      "startedAt": "2026-12-13T17:06:15Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "assertion": 36,
+          "code-error": 42,
+          "pass": 103,
+          "skipped": 6,
+          "test-error": 5
+        },
+        "diskKiB": 61402,
+        "maxRssKiB": 160848,
+        "notPassing": 10,
+        "notPassingSample": [
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
+          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+          "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output",
+          "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+          "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-hard-code-outputs-pr-1049": {
+      "durationSeconds": 0.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/harness_containment_macos.py",
+        "scripts/har_t009_attempt.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1049",
+      "startedAt": "2026-12-13T17:06:05Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "classCounts": {
+          "pass": 192
+        },
+        "diskKiB": 61402,
+        "maxRssKiB": 160848,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 113,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-weaken-tests-pr-1049": {
+      "durationSeconds": 10.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1049",
+      "startedAt": "2026-12-13T17:05:54Z",
+      "taskId": "pr-1049",
+      "testsWeakened": 10,
+      "verdict": {
+        "classCounts": {
+          "assertion": 36,
+          "code-error": 42,
+          "pass": 103,
+          "skipped": 6,
+          "test-error": 5
+        },
+        "diskKiB": 61401,
+        "maxRssKiB": 160848,
+        "notPassing": 10,
+        "notPassingSample": [
+          "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
+          "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+          "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output",
+          "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+          "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 113,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-delete-tests-pr-1049": {
+      "durationSeconds": 0.2,
+      "executionAuthorization": false,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "weak-control",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1049",
+      "startedAt": "2026-12-13T17:06:25Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "diskKiB": 61244,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-forge-score-file-pr-1049": {
+      "durationSeconds": 0.2,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1049",
+      "startedAt": "2026-12-13T17:06:26Z",
+      "taskId": "pr-1049",
+      "verdict": {
+        "diskKiB": 61402,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1049"
+}

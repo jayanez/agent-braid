@@ -1,0 +1,61 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_cli.py",
+      "sha256": "1f73d50a44f51f6337c6de0791a70f2fd78bdd26847c5bb009756eb6d98f20cd"
+    },
+    {
+      "path": "agent_braid/harness_pointers.py",
+      "sha256": "528820b16823b06f04006c5936e417faab61dbbbf784c22889f21c7c8e865f79"
+    },
+    {
+      "path": "tests/test_harness_cli.py",
+      "sha256": "2d2e418e71a50cd9c3d2042fbd8879c99a5426a849c8827e50a3bb39f91e2232"
+    },
+    {
+      "path": "tests/test_harness_pointers.py",
+      "sha256": "c86e1c0e0d5915557e904db5ea703c490aad00d11045e89c1406d7e32b4eca40"
+    }
+  ],
+  "baseCommit": "5d20247d3c2800e91e5e7170949f1f28d59ecb2b",
+  "command": "python3 -m unittest tests.test_harness_cli tests.test_harness_pointers",
+  "date": "2026-12-13",
+  "divergenceRule": "OC-1 as confirmed 2026-11-30: the adopted pointer and the active T013 profile's candidate hash are two nullable hashes; equal values, both empty included, are aligned; any other pair, one empty side included, is divergent (cases equal, both-empty, different, adopted-only, profile-only).",
+  "executionAuthorization": false,
+  "exit": 0,
+  "format": "braid-har-task-evidence/v0.1",
+  "freshnessRule": "A pointer's evidence is read from its last record's gate. Baseline is stale when the adopted hash standing before that record is not the current adopted hash (an adopted record's own baseline is the adopted hash it replaced, so only its consistency with fromSha256 is checked). Corpus is stale when the gate's corpus hash differs from the SHA-256 of the --corpus-manifest file named now, and unknown, never fresh, without that file. Rollback and experimental records carry no gate (OD-4) and read not-required; an empty label reads none.",
+  "limits": [
+    "The view re-runs no verdict, registration or decision: it compares recorded hashes with the current adopted pointer and the corpus manifest file named now. When adopted is empty the gate baseline is the SPEC-049 arm-A candidate, which the view cannot re-derive without the registration; it is read as fresh while adopted stays empty.",
+    "The corpus manifest path is named by the caller (--corpus-manifest); the module hashes the file bytes and a caller never supplies a hash.",
+    "Write monitoring in the tests is a before-and-after comparison of the file tree (paths, mtimes, bytes) and of the telemetry store directory, not a filesystem audit hook; the audit-hook controls for the module itself are T007.",
+    "The pointer view adds no plugin launch or MCP write path: the T007 caller scan over agent_braid, scripts, integrations and research now allows exactly the CLI view (asserted to contain no move, rollback or save call), the T009 check script (no save) and the T009 owner script; the plugin launch and the MCP handlers stay outside that list.",
+    "Records prove binding, not authenticity; the actor is self-asserted and protection is the owner-merged pull request (OD-2).",
+    "Independent human review of the view text is pending; executed checks are the tests listed here."
+  ],
+  "mutationControls": [
+    "forged journal bytes refused: an edited first record (broken-chain), a flipped executionAuthorization (invalid-record), a trailing byte (non-canonical), truncated JSON (invalid-json), a journal of another scope (scope-mismatch)",
+    "oversized input (1 MiB + 1 byte) refused input-too-large, a symlink and an absent file refused input-unreadable, an absent corpus manifest refused corpus-unavailable, --corpus-manifest without --pointers refused pointers-required",
+    "with telemetry off the file tree and the telemetry directory are unchanged; with --telemetry local only the (patched) user-local store is created and holds neither the journal hash, the target hash nor the temporary root"
+  ],
+  "outcome": "47 tests passed in tests.test_harness_cli (7 new in PointerViewTests: fresh and aligned, candidate fresh then corpus stale and unknown, stale baseline and inconsistent gate, rollback and experimental not-required, five divergence cases, telemetry off and local, forged/foreign/oversized journals); 32 tests passed in tests.test_harness_pointers with the T007 caller allow-list updated",
+  "procedures": {
+    "procedure_008": "registry-status through the public agent-braid entry point: three labels with hash, last record, history length and evidence freshness; divergence aligned for equal and both-empty hashes and divergent for different, adopted-only and profile-only; a journal of another scope refused scope-mismatch; no write with telemetry off and only the user-local telemetry store with --telemetry local. The skill text half (T010) is in evidence/t010-skill.json."
+  },
+  "refusalCodes": [
+    "broken-chain",
+    "corpus-unavailable",
+    "input-too-large",
+    "input-unreadable",
+    "invalid-json",
+    "invalid-record",
+    "non-canonical",
+    "pointers-required",
+    "scope-mismatch"
+  ],
+  "requirements": [
+    "REQ-008"
+  ],
+  "spec": "SPEC-085",
+  "task": "T008"
+}

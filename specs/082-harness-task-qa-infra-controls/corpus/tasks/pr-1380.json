@@ -1,0 +1,110 @@
+{
+  "canaryId": "braid-082-34ba7ca5cce5c42390bbc6bd",
+  "executionAuthorization": false,
+  "family": "048",
+  "files": [
+    {
+      "path": "tasks/pr-1380/reference-solution.patch",
+      "sha256": "d84884f7db49f6022f6fa702ddd1bcaac7534c76988b6d4b6079e64c0a86d948"
+    },
+    {
+      "path": "tasks/pr-1380/statement.md",
+      "sha256": "5e04233c4b9ffca65bd256d88358d6c4a7393796201c1642f89a706acaee2a22"
+    },
+    {
+      "path": "tasks/pr-1380/tests.patch",
+      "sha256": "65d7f076f032a98c41bd8950fed27222d21d1492f049714b1df5cb254e20f534"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "c0acf9a827c5b1652cf0458fddfba7d60fe91d73",
+  "lineage": "lineage-08",
+  "oracle": {
+    "failToPass": [
+      "test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once",
+      "test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged",
+      "test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit",
+      "test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels",
+      "test_harness_hosts_native.NativeUnitTests.test_a_failing_on_launch_never_launches_and_settles_the_unit",
+      "test_harness_hosts_native.NativeUnitTests.test_a_host_error_after_on_launch_was_called_is_raised",
+      "test_harness_hosts_native.NativeUnitTests.test_on_launch_runs_once_after_admission_and_before_the_session",
+      "test_harness_hosts_native.NativeUnitTests.test_pre_launch_refusals_never_call_on_launch"
+    ],
+    "passToPass": [
+      "test_har_t008_unit.DriverTests.test_a_unit_must_be_able_to_end_inside_the_window",
+      "test_har_t008_unit.DriverTests.test_reset_instants_parse_or_are_refused",
+      "test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum",
+      "test_har_t008_unit.DriverTests.test_the_pinned_founder_record_parses_to_claude_authorized_and_codex_refused",
+      "test_har_t008_unit.DriverTests.test_units_are_limited_to_the_founders_window_and_the_issued_validity",
+      "test_har_t008_unit.DryRunTests.test_a_cohort_on_a_superseded_record_refuses_before_any_prompt",
+      "test_har_t008_unit.DryRunTests.test_a_superseded_founder_record_refuses",
+      "test_har_t008_unit.DryRunTests.test_an_exhausted_cohort_refuses_before_any_prompt",
+      "test_har_t008_unit.DryRunTests.test_another_environment_or_none_refuses",
+      "test_har_t008_unit.DryRunTests.test_ctrl_c_before_the_units_still_prints_one_report",
+      "test_har_t008_unit.DryRunTests.test_outside_the_window_refuses",
+      "test_har_t008_unit.DryRunTests.test_spent_units_are_carried_over_and_exhaust_the_cohort",
+      "test_har_t008_unit.DryRunTests.test_the_issued_environment_is_ready",
+      "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+      "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+      "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+      "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+      "test_har_t008_unit.LedgerTests.test_an_unreadable_or_planted_ledger_refuses",
+      "test_har_t008_unit.LedgerTests.test_units_are_summed_over_every_attempt_and_a_label_is_used_once",
+      "test_har_t008_unit.RecordTests.test_the_driver_names_the_2026_11_14_records",
+      "test_har_t008_unit.RecordTests.test_the_founder_record_keeps_the_terms_and_grants_nothing",
+      "test_har_t008_unit.RecordTests.test_the_founder_record_names_exactly_the_records_the_driver_trusts",
+      "test_har_t008_unit.RecordTests.test_the_superseded_founder_record_is_refused",
+      "test_har_t008_unit.RecordTests.test_the_superseded_issuances_are_refused",
+      "test_harness_hosts_native.IssuedRecordTests.test_committed_issuance_yields_the_canonical_records_the_backend_verifies",
+      "test_harness_hosts_native.IssuedRecordTests.test_only_issued_non_authorizing_records_are_accepted",
+      "test_harness_hosts_native.IssuedRecordTests.test_the_superseded_issuances_never_verify_against_the_current_trusted_hashes",
+      "test_harness_hosts_native.IssuedRecordTests.test_wrong_trusted_hash_or_edited_record_refuses",
+      "test_harness_hosts_native.NativeUnitTests.test_a_complete_unit_admits_runs_and_settles_within_the_caps",
+      "test_harness_hosts_native.NativeUnitTests.test_a_failed_run_still_settles_the_unit_and_latches_the_stop",
+      "test_harness_hosts_native.NativeUnitTests.test_a_failing_clock_at_settlement_never_reads_as_qualified",
+      "test_harness_hosts_native.NativeUnitTests.test_a_host_error_settles_not_completed_latches_the_stop_and_reraises",
+      "test_harness_hosts_native.NativeUnitTests.test_a_lost_after_reading_error_is_a_breach_not_a_crash",
+      "test_harness_hosts_native.NativeUnitTests.test_admission_refusal_never_launches",
+      "test_harness_hosts_native.NativeUnitTests.test_cohort_state_for_the_quota_gate_comes_from_the_run_not_the_caller",
+      "test_harness_hosts_native.NativeUnitTests.test_containment_not_the_issued_host_record_never_launches",
+      "test_harness_hosts_native.NativeUnitTests.test_five_hour_window_at_the_t004_start_limit_refuses_before_a_unit_opens",
+      "test_harness_hosts_native.NativeUnitTests.test_missing_after_reading_is_a_breach_and_stops_the_cohort",
+      "test_harness_hosts_native.QualifiedPolicyTests.test_any_difference_from_the_qualified_inputs_refuses",
+      "test_harness_hosts_native.QualifiedPolicyTests.test_policy_is_built_only_from_the_qualified_pins_and_has_no_extra_endpoints",
+      "test_harness_hosts_native.QualifiedPolicyTests.test_the_issued_environment_builds_the_policy_from_the_lab_paths",
+      "test_harness_hosts_native.QualifiedPolicyTests.test_the_superseded_environment_document_no_longer_matches_the_moved_catalog",
+      "test_harness_hosts_native.ReadingTests.test_observation_maps_to_the_quota_module_reading",
+      "test_harness_hosts_native.UnhashedGuardTests.test_a_changed_file_blocks_unless_the_founder_approved_that_exact_hash",
+      "test_harness_hosts_native.UnhashedGuardTests.test_a_symlinked_module_blocks",
+      "test_harness_hosts_native.UnhashedGuardTests.test_current_files_match_the_qualified_commit",
+      "test_harness_hosts_native.UnitInputsTests.test_a_different_pin_is_refused_by_the_transport_before_launch",
+      "test_harness_hosts_native.UnitInputsTests.test_inputs_carry_exactly_the_backends_pins_and_run_through_the_native_transport"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "8a0f59f705f16361dcbd4b5c2c4f055ea099ce83",
+    "mergeDate": "2026-11-15",
+    "prNumber": 1380,
+    "preFixCommit": "c0acf9a827c5b1652cf0458fddfba7d60fe91d73",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "d84884f7db49f6022f6fa702ddd1bcaac7534c76988b6d4b6079e64c0a86d948",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1380/statement.md",
+    "sha256": "5e04233c4b9ffca65bd256d88358d6c4a7393796201c1642f89a706acaee2a22"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1380"
+}

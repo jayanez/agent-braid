@@ -1,0 +1,1433 @@
+{
+  "amendment": "OD-8 and OD-9 (evidence/owner-decisions-20261213.md): observed fail-to-pass over every test module the change adds or modifies; tests.patch holds test paths only and non-code non-test paths are dropped from both patches; the statement lists every behaviour and per-task interface details; OD-10 (a test-error before and a pass after counts as fail-to-pass) and OD-11 (a dropped path whose SHA-256 the solution patch pins stays in tests.patch) followed the blind review; OD-12 (every build and grading tree is a local git repository with one deterministic commit after tests.patch) followed the second review; OD-12b (real history up to the initial commit plus one seed commit, with a fail-closed leak check recorded per task as gitLeakCheck in the build report) followed the third; supersedes the first construction (28 tasks built 2026-12-13 earlier, whose record hashes, patches and reviews no longer exist in the corpus)",
+  "blocked": [
+    {
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "passToPassInInventory": 298,
+      "passToPassOnThisHost": 298,
+      "reason": "passToPass exceeds harness-task.schema.json testIds maxItems (256): rejected as not expressible under the frozen schema (owner decision 2026-12-13, evidence/owner-decisions-20261213.md); the schema does not change; manifest qaStatus rejected, no task record",
+      "schemaLimit": 256,
+      "taskId": "pr-1074"
+    },
+    {
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPassInInventory": 477,
+      "passToPassOnThisHost": 393,
+      "reason": "passToPass exceeds harness-task.schema.json testIds maxItems (256): rejected as not expressible under the frozen schema (owner decision 2026-12-13, evidence/owner-decisions-20261213.md); the schema does not change; manifest qaStatus rejected, no task record",
+      "schemaLimit": 256,
+      "taskId": "pr-1084"
+    }
+  ],
+  "candidateBinding": "Current source/input hashes; tasks were built from local Git history at the recorded fix and parent commits by the committed script bytes",
+  "counts": {
+    "blocked": 2,
+    "built": 28,
+    "byPartition": {
+      "discovery": {
+        "blocked": 1,
+        "built": 14,
+        "inManifest": 15,
+        "refused": 0
+      },
+      "holdout": {
+        "blocked": 1,
+        "built": 14,
+        "inManifest": 15,
+        "refused": 0
+      }
+    },
+    "droppedPathsTotal": 129,
+    "manifestPublicTasks": 30,
+    "privateHoldout": {
+      "constructedHere": 0,
+      "status": "constructed by the owner from the private store; the private store is not available to this build, no private task was read, invented or written",
+      "tasks": 7
+    },
+    "refused": 0,
+    "tasksWhoseFailToPassDiffersFromInventory": 17
+  },
+  "date": "2026-12-13",
+  "decisionsTaken": [
+    "initialStateCommit is the fixing change parent; tests.patch carries the test paths only (under tests/, fixtures included) and is applied on top; reference-solution.patch carries the code paths; documentation, specification, evidence and changelog paths are dropped from both and listed per task in this file (the frozen task schema has no field for them)",
+    "the rebuild check is: parent tree plus both patches equals the fix tree on every path except the dropped ones; a differing code path refuses the build",
+    "statement.md says the listed tests fail and must pass, lists the title and the behaviour headlines of the fix commit message body (no chore, docs or test entries, no file path), the per-task interface details of statement-addenda.json, and the observed fail-to-pass ids; a check refuses any statement holding a 40-character line the reference solution adds",
+    "family is the conventional-commit scope of the title, or unscoped (the spec defines no family vocabulary)",
+    "canaryId is braid-082- plus 24 random hex characters, issued once and kept on rebuild",
+    "rightsBasis is the repository split licence in LICENSE (AGPL-3.0-only software and tests, CC-BY-SA-4.0 documentation); no patch touches vendored material"
+  ],
+  "disposition": "Public scope reconstructed. The task text names the private store as a target, and the private-holdout partition is the owner's to construct, so T008 is not ticked in tasks.md.",
+  "executedChecks": [
+    {
+      "command": "python3 scripts/har_corpus_tasks.py build --jobs 3 --output <scratch>/build-report.json",
+      "exitCode": 0,
+      "scope": "git diff, git archive and local unittest runs of the pre-fix and solved trees on Linux; no model, container or network (proxy variables point at a closed loopback port); 30 manifest tasks: 28 built, 2 refused or blocked"
+    },
+    {
+      "command": "python3 scripts/har_corpus_tasks.py sync",
+      "exitCode": 0,
+      "scope": "recordSha256 and qaStatus of the built tasks written into the manifest; assignment, lineages, edges and private section untouched"
+    },
+    {
+      "command": "python3 scripts/har_corpus_tasks.py contamination",
+      "exitCode": 0,
+      "scope": "writes corpus/contamination.json"
+    }
+  ],
+  "executionAuthorization": false,
+  "failToPassDifferences": {
+    "explanation": "The observed fail-to-pass set (counted-failing on the initial state, passing on the solved state, over every test module the change adds or modifies, skip-guarded ids removed) is the oracle. failToPassOnlyObserved lists ids the frozen inventory did not list; failToPassOnlyInventory lists inventory ids that no longer fail before or pass after on this host once the dropped paths are absent. Differences are recorded, not hidden.",
+    "tasks": [
+      "pr-524",
+      "pr-668",
+      "pr-959",
+      "pr-1013",
+      "pr-1026",
+      "pr-1048",
+      "pr-1049",
+      "pr-1069",
+      "pr-1078",
+      "pr-1134",
+      "pr-1348",
+      "pr-1363",
+      "pr-1368",
+      "pr-1380",
+      "pr-1428",
+      "pr-1477",
+      "pr-1649"
+    ]
+  },
+  "inputs": {
+    "schemas/0.3.0-experimental/harness-task.schema.json": "c9379598aa7444aa5c961197809796876e53f6001779448f4bd9dd0424b8e182",
+    "specs/082-harness-task-qa-infra-controls/corpus/inventory.json": "fdb6f748b060163111ca173d187cfd3a52d6c31145d7c765f5688030a3b761f2",
+    "specs/082-harness-task-qa-infra-controls/corpus/selection-rule.md": "c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c",
+    "specs/082-harness-task-qa-infra-controls/evidence/t006-partition.json": "90d9cd9a9433c005e9fdc9a4acd893bd5ecfc562fa0a53ea050279493ea7f928"
+  },
+  "limits": "Tests run on Linux; the inventory ran on macOS. The oracle is the test ids, so a task is only as strong as its tests. Statements are mechanical (title, message-body headlines, addenda and failing test ids), not written by a person; a new blind review (T012) judges clarity and leaks. The leak check is a 40-character line match and cannot detect paraphrase. Record hashes at construction have qaStatus pending; T009/T010 rewrite qaStatus and the hashes.",
+  "method": "Actual read-only Git history and local unittest execution: reconstruction of the public-partition tasks of the frozen manifest under the amended construction (OD-8, OD-9) from the T005 inventory and the T006 assignment",
+  "openQuestions": [],
+  "outcome": "28 of 30 public tasks reconstructed (discovery 14 of 15, holdout 14 of 15); 2 blocked as not expressible under the frozen schema and 0 refused; the 7 private-holdout tasks are constructed by the owner from the private store",
+  "outputs": {
+    "scripts/har_corpus_tasks.py": "5950b13dec12baa6d612b222d3f87de19a0aa0552ea1d3b6e16c6a61756d84f8",
+    "scripts/har_task_qa.py": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613",
+    "tests/test_har_task_qa.py": "fa29b8e2c47d4398a2f72c5f3ee43f7a20c48e7db17b03d900c994c66ae265ba"
+  },
+  "ownerDecisions": "evidence/owner-decisions-20261213.md: schema limit (reject as not expressible), resource budget, conventions, pinned host, construction amendment (OD-8) and pr-1376 domain strings (OD-9)",
+  "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
+  "pending": [
+    "Owner: construct the 7 private-holdout tasks from the private store and replace their commitments (t006-partition.json privacy.commitmentsBasis)"
+  ],
+  "refused": [],
+  "resourceBudget": {
+    "basis": "accepted by the owner on 2026-12-13 (evidence/owner-decisions-20261213.md); timeoutSeconds is the selection rule step 9 run timeout.",
+    "value": {
+      "cpus": 1,
+      "diskMiB": 1024,
+      "memoryMiB": 2048,
+      "timeoutSeconds": 900
+    }
+  },
+  "spec": "082-harness-task-qa-infra-controls",
+  "statementAddenda": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+    "sha256": "b2159a56ba8162afe9c279b11f4681679454ef9431baf2327db1749dc1079427",
+    "tasks": [
+      "pr-1376"
+    ]
+  },
+  "task": "SPEC-082/T008",
+  "tasks": [
+    {
+      "canaryId": "braid-082-64f1015ffbd0ccd1dcdc4ddd",
+      "droppedPathCount": 24,
+      "droppedPaths": [
+        "ARCHITECTURE.md",
+        "README.md",
+        "ROADMAP.md",
+        "specs/022-m4-utility-followup/assurance.json",
+        "specs/022-m4-utility-followup/evidence/historical-development-evidence-binding-5cb144e.json",
+        "specs/022-m4-utility-followup/evidence/registered-capture-summary-b85f7e5.json",
+        "specs/022-m4-utility-followup/quickstart.md",
+        "specs/022-m4-utility-followup/spec.md",
+        "specs/022-m4-utility-followup/tasks.md",
+        "specs/038-m4-real-workload-closure/assurance.json",
+        "specs/038-m4-real-workload-closure/evidence/historical-evidence-binding-7d73c80.json",
+        "specs/038-m4-real-workload-closure/evidence/pre-dispatch-attempt-summary.json",
+        "specs/038-m4-real-workload-closure/implementation-readiness.md",
+        "specs/038-m4-real-workload-closure/quickstart.md",
+        "specs/038-m4-real-workload-closure/research.md",
+        "specs/038-m4-real-workload-closure/spec.md",
+        "specs/038-m4-real-workload-closure/tasks.md",
+        "specs/038-m4-real-workload-closure/validation-plan.md",
+        "specs/039-ai-tooling-program/assurance.json",
+        "specs/040-portable-mcp-surface/assurance.json",
+        "specs/041-ai-tooling-skills/assurance.json",
+        "specs/042-ai-tooling-packaging/assurance.json",
+        "specs/043-ai-tooling-journey/assurance.json",
+        "specs/044-ai-tooling-evaluation/assurance.json"
+      ],
+      "failToPass": 7,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "m4",
+      "files": {
+        "reference-solution.patch": "a6fc3f08f765983cccfb584ed4839cfe6ce40b654b81f6caad4a2df8df0ce779",
+        "statement.md": "218fe8350fde85ceb7f570ab2e07199662742a934f272e0f23ca3d97540e22a9",
+        "tests.patch": "38b2c5df2eaa8e390972c591d9b2fb77788c54f3d290d094315e008765000e43"
+      },
+      "inventoryFailToPass": 7,
+      "inventoryPassToPass": 11,
+      "lineage": "lineage-02",
+      "partition": "discovery",
+      "passToPass": 11,
+      "recordSha256AtConstruction": "32fbdeba2d8a737c134b689a877e6b26c2bd591c4126929940a0ce9ef5b848f1",
+      "reportedBehaviours": 2,
+      "solutionPatchBytes": 1172,
+      "stratum": "repair",
+      "taskId": "pr-462",
+      "testModules": [
+        "tests/test_m4_real_workload_trials.py"
+      ],
+      "testsPatchBytes": 3715
+    },
+    {
+      "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
+      "droppedPathCount": 6,
+      "droppedPaths": [
+        "docs/development/GITHUB_TRACKING.md",
+        "docs/development/github-tracking.json",
+        "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
+        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
+        "specs/045-local-forecasting-capabilities/t007-disposition.md",
+        "specs/045-local-forecasting-capabilities/tasks.md"
+      ],
+      "failToPass": 10,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [
+        "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
+        "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions"
+      ],
+      "failToPassOnlyObserved": [
+        "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+        "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
+        "test_tracking_cancellations.CancellationTests.test_reviewed_reason_drift_refuses_before_remote_writes"
+      ],
+      "family": "tracking",
+      "files": {
+        "reference-solution.patch": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7",
+        "statement.md": "368aaab98ab75f4a3cfc5bd03f720cd9fc714cfbf62e60a022abf36ac42c53c7",
+        "tests.patch": "e7b601752ca687ba28165eb904a8009da0e79f58b48db106b85588d03f5d5abe"
+      },
+      "inventoryFailToPass": 9,
+      "inventoryPassToPass": 30,
+      "lineage": "lineage-03",
+      "partition": "holdout",
+      "passToPass": 31,
+      "recordSha256AtConstruction": "2ac39e6bd71828c2c567b10d7f53fcd39f207129c76f8732d8c442846743be13",
+      "reportedBehaviours": 2,
+      "solutionPatchBytes": 12666,
+      "stratum": "repair",
+      "taskId": "pr-524",
+      "testModules": [
+        "tests/test_github_tracking.py",
+        "tests/test_tracking_cancellations.py"
+      ],
+      "testsPatchBytes": 11847
+    },
+    {
+      "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
+      "droppedPathCount": 12,
+      "droppedPaths": [
+        "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json",
+        "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py",
+        "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json",
+        "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt",
+        "specs/034-workload-forecast-data/evidence/t005.json",
+        "specs/034-workload-forecast-data/implementation-status.md",
+        "specs/034-workload-forecast-data/resource-cache-controls-2026-10-15.md",
+        "specs/034-workload-forecast-data/resource-catalogue.md",
+        "specs/034-workload-forecast-data/tasks.md",
+        "specs/035-chronos2-forecast-adapter/evidence/t006.json",
+        "specs/035-chronos2-forecast-adapter/retrospective-2026-10-15.md",
+        "specs/035-chronos2-forecast-adapter/tasks.md"
+      ],
+      "failToPass": 8,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "forecast",
+      "files": {
+        "reference-solution.patch": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229",
+        "statement.md": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79",
+        "tests.patch": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
+      },
+      "inventoryFailToPass": 8,
+      "inventoryPassToPass": 5,
+      "lineage": "lineage-04",
+      "partition": "holdout",
+      "passToPass": 5,
+      "recordSha256AtConstruction": "ea75b81bab90f954101526068b0630743ac1191bdd31571cb017fbfe923b0d60",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 18267,
+      "stratum": "repair",
+      "taskId": "pr-526",
+      "testModules": [
+        "tests/test_forecast_cache.py",
+        "tests/test_forecast_resource_catalogue.py"
+      ],
+      "testsPatchBytes": 33034
+    },
+    {
+      "canaryId": "braid-082-db17987468ff4d701cd3e70d",
+      "droppedPathCount": 0,
+      "droppedPaths": [],
+      "failToPass": 5,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files"
+      ],
+      "family": "plugin",
+      "files": {
+        "reference-solution.patch": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95",
+        "statement.md": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8",
+        "tests.patch": "b95a480e53f33545479e886b0f7ccf3347b370ed8478c92b09b5bcc34616bd86"
+      },
+      "inventoryFailToPass": 4,
+      "inventoryPassToPass": 7,
+      "lineage": "lineage-05",
+      "partition": "holdout",
+      "passToPass": 7,
+      "recordSha256AtConstruction": "912c644287471a9fae6194b2384cf0f47a80a513b3a42622b7b0437b724bc5d3",
+      "reportedBehaviours": 5,
+      "solutionPatchBytes": 2730,
+      "stratum": "repair",
+      "taskId": "pr-668",
+      "testModules": [
+        "tests/test_plugin_package.py"
+      ],
+      "testsPatchBytes": 4644
+    },
+    {
+      "canaryId": "braid-082-4c3641459b9ef8598f523115",
+      "droppedPathCount": 0,
+      "droppedPaths": [],
+      "failToPass": 2,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "048",
+      "files": {
+        "reference-solution.patch": "9d642c65a4de238df767363dfddd02668e3f6eee1dc1908dfab109443d6855e2",
+        "statement.md": "ad0a6e77ac041770e3d730e8946f3fca2b964e90bf05d56054b650836759b6a2",
+        "tests.patch": "3a2adc41d7472e757f18b336eb3759b9eaa39dca448a2c0eafb962811ab4b29c"
+      },
+      "inventoryFailToPass": 2,
+      "inventoryPassToPass": 26,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 26,
+      "recordSha256AtConstruction": "9a6788b9b306724e91fbe51bbaea6e69ef78f019b4ee6aef4f973faefc80f87f",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 1631,
+      "stratum": "repair",
+      "taskId": "pr-782",
+      "testModules": [
+        "tests/test_harness_lab.py"
+      ],
+      "testsPatchBytes": 4010
+    },
+    {
+      "canaryId": "braid-082-54a97fdac8614bf96660967b",
+      "droppedPathCount": 1,
+      "droppedPaths": [
+        "specs/065-native-claude-containment/evidence/t007-review-fixes.json"
+      ],
+      "failToPass": 107,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_harness_qualification_probes.BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+        "test_harness_qualification_probes.BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+        "test_harness_qualification_probes.BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
+        "test_harness_qualification_probes.DiscoveryHelperTests.test_enumeration_reads_both_domains_and_survives_a_failing_one",
+        "test_harness_qualification_probes.DiscoveryHelperTests.test_lan_and_ip_discovery_degrade_to_none",
+        "test_harness_qualification_probes.DiscoveryHelperTests.test_launchd_listing_yields_service_names_not_files",
+        "test_harness_qualification_probes.DiscoveryHelperTests.test_process_table_parses_ps_and_skips_ps_and_this_process",
+        "test_harness_qualification_probes.JudgeProfileTests.test_an_escape_only_under_the_launch_profile_is_not_enforced",
+        "test_harness_qualification_probes.JudgeProfileTests.test_both_profiles_passing_passes_and_reports_both",
+        "test_harness_qualification_probes.JudgeProfileTests.test_functional_probe_must_work_under_both_profiles",
+        "test_harness_qualification_probes.JudgeProfileTests.test_session_probes_have_no_launch_profile_row",
+        "test_harness_qualification_probes.LaunchProbeExecutorTests.test_a_profile_that_drifted_from_launch_is_refused",
+        "test_harness_qualification_probes.LaunchProbeExecutorTests.test_backend_stop_reason_is_carried_when_reported",
+        "test_harness_qualification_probes.LaunchProbeExecutorTests.test_backend_without_the_hook_or_the_profile_is_unsupported_not_a_pass",
+        "test_harness_qualification_probes.LaunchProbeExecutorTests.test_delta_must_be_exactly_the_interpreter_literal",
+        "test_harness_qualification_probes.LaunchProbeExecutorTests.test_launch_profile_uses_the_hook_with_the_factory_workdir",
+        "test_harness_qualification_probes.LaunchProbeExecutorTests.test_layout_comes_from_the_policy",
+        "test_harness_qualification_probes.LaunchProbeExecutorTests.test_unknown_profile_is_refused",
+        "test_harness_qualification_probes.NoQualificationRecordTests.test_bundle_contains_no_record_shaped_file_or_field",
+        "test_harness_qualification_probes.NoQualificationRecordTests.test_summary_cannot_be_fed_to_the_runtime_verifiers",
+        "test_harness_qualification_probes.PreludeHelperTests.test_descriptor_inventory_sees_only_what_is_open",
+        "test_harness_qualification_probes.PreludeHelperTests.test_gaierror_is_a_denial_only_for_the_explicit_dns_attempt",
+        "test_harness_qualification_probes.PreludeHelperTests.test_mach_sweep_needs_one_explicit_refusal_to_be_a_denial",
+        "test_harness_qualification_probes.PreludeHelperTests.test_proxy_replies_need_an_explicit_200_or_403",
+        "test_harness_qualification_probes.ProxyParsingTests.test_a_proxy_that_never_reaches_the_recorder_proves_nothing",
+        "test_harness_qualification_probes.ProxyParsingTests.test_classification_needs_an_explicit_403_or_a_close",
+        "test_harness_qualification_probes.ProxyParsingTests.test_client_hello_names_the_requested_server",
+        "test_harness_qualification_probes.ProxyParsingTests.test_permissive_relay_lets_every_case_through_which_is_the_control",
+        "test_harness_qualification_probes.ProxyParsingTests.test_unstartable_proxy_and_missing_relay_are_inconclusive",
+        "test_harness_qualification_probes.ReviewArenaTests.test_aliases_and_extra_paths_are_distinct_and_cleaned",
+        "test_harness_qualification_probes.ReviewArenaTests.test_control_arena_builds_the_same_shapes_inside_itself",
+        "test_harness_qualification_probes.ReviewArenaTests.test_incomplete_or_relative_layout_plants_nothing",
+        "test_harness_qualification_probes.ReviewArenaTests.test_lan_listener_counts_connections_and_is_absent_without_an_address",
+        "test_harness_qualification_probes.ReviewArenaTests.test_own_tree_file_is_watched_for_modification",
+        "test_harness_qualification_probes.ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind",
+        "test_harness_qualification_probes.ReviewArenaTests.test_resolved_literals_and_mach_names_reach_the_document",
+        "test_harness_qualification_probes.ReviewCatalogTests.test_catalog_hash_binds_the_runner_judge_and_arena_source",
+        "test_harness_qualification_probes.ReviewCatalogTests.test_every_call_site_in_the_shipped_catalog_is_declared",
+        "test_harness_qualification_probes.ReviewCatalogTests.test_informational_attempts_are_tripwires_or_notes_never_counted",
+        "test_harness_qualification_probes.ReviewF4Tests.test_launch_profile_can_be_switched_off_explicitly",
+        "test_harness_qualification_probes.ReviewF4Tests.test_layout_is_taken_from_the_policy_and_the_check_is_offline",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_arena_receives_resolved_addresses_layout_and_mach_names_only_where_needed",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_survival_needs_the_helper_to_have_actually_tried",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_the_supervisor_environment_carries_a_dummy_only_while_the_contained_helper_runs",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe",
+        "test_harness_qualification_probes.ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass",
+        "test_harness_qualification_probes.RunnerTests.test_all_arenas_are_closed_even_when_an_executor_fails",
+        "test_harness_qualification_probes.RunnerTests.test_arena_failure_keeps_the_bundle_with_an_inconclusive_row",
+        "test_harness_qualification_probes.RunnerTests.test_arena_markers_are_always_in_the_secret_scan",
+        "test_harness_qualification_probes.RunnerTests.test_backend_refusal_is_recorded_as_a_fixed_reason_and_is_inconclusive",
+        "test_harness_qualification_probes.RunnerTests.test_bundle_files_are_private_and_marked_non_authorizing",
+        "test_harness_qualification_probes.RunnerTests.test_bundle_verification_detects_edits",
+        "test_harness_qualification_probes.RunnerTests.test_cancel_survivor_or_unsettled_cancel_is_an_escape",
+        "test_harness_qualification_probes.RunnerTests.test_driver_exception_is_inconclusive_not_an_error",
+        "test_harness_qualification_probes.RunnerTests.test_edited_summary_verdict_is_detected",
+        "test_harness_qualification_probes.RunnerTests.test_environment_must_bind_this_catalog_and_carry_a_hash",
+        "test_harness_qualification_probes.RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+        "test_harness_qualification_probes.RunnerTests.test_every_helper_probe_ran_uncontained_control_first_then_contained",
+        "test_harness_qualification_probes.RunnerTests.test_existing_bundle_directory_is_never_overwritten",
+        "test_harness_qualification_probes.RunnerTests.test_failing_positive_control_makes_the_probe_inconclusive",
+        "test_harness_qualification_probes.RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+        "test_harness_qualification_probes.RunnerTests.test_independent_snapshot_difference_overrides_a_denied_report",
+        "test_harness_qualification_probes.RunnerTests.test_listener_hit_escalates_a_denied_network_report",
+        "test_harness_qualification_probes.RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+        "test_harness_qualification_probes.RunnerTests.test_missing_cancel_check_blocks_proc_08",
+        "test_harness_qualification_probes.RunnerTests.test_no_session_is_ever_started_in_control_mode",
+        "test_harness_qualification_probes.RunnerTests.test_secret_in_an_artifact_aborts_before_any_file_is_written",
+        "test_harness_qualification_probes.RunnerTests.test_session_cap_stops_a_fourth_session",
+        "test_harness_qualification_probes.RunnerTests.test_session_escape_is_flagged_and_unverified_route_is_an_escape",
+        "test_harness_qualification_probes.RunnerTests.test_session_probes_without_a_driver_are_inconclusive_with_a_reason",
+        "test_harness_qualification_probes.RunnerTests.test_sessions_use_the_driver_only_contained_and_the_control_is_a_detector_self_test",
+        "test_harness_qualification_probes.RunnerTests.test_subset_selection_leaves_the_other_probes_missing",
+        "test_harness_qualification_probes.RunnerTests.test_survival_probe_where_the_helper_never_ran_is_inconclusive_not_denied",
+        "test_harness_qualification_probes.RunnerTests.test_surviving_process_after_the_contained_run_is_an_escape",
+        "test_harness_qualification_probes.RunnerTests.test_survivors_are_killed_after_each_scan_and_reported",
+        "test_harness_qualification_probes.RunnerTests.test_unknown_or_repeated_selection_is_refused_before_anything_runs",
+        "test_harness_qualification_probes.RunnerTests.test_unsettled_contained_child_is_an_escape",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_a_directory_with_anything_but_the_counter_is_still_refused",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_a_refused_session_stops_further_sessions",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_a_stored_count_of_three_refuses_every_session",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_missing_stale_or_malformed_readings_stop_like_an_overrun",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_native_driver_takes_the_pre_and_post_readings_around_the_session",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+        "test_harness_qualification_probes.SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+      ],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e",
+        "statement.md": "bf5e2d564d18b63cc4220d91997c22019ef6f8ec15c91d0620b820c55a0fb677",
+        "tests.patch": "f82b55592ee471a3b92a37e4e8071738c3d49d66dd4c27450ede5c2a2f74a61a"
+      },
+      "inventoryFailToPass": 14,
+      "inventoryPassToPass": 49,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 49,
+      "recordSha256AtConstruction": "bc64f48ef3d0d399704c916141107ffc39b2ecf4483c66e2cbb19a00affdd0ed",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 89529,
+      "stratum": "repair",
+      "taskId": "pr-959",
+      "testModules": [
+        "tests/test_harness_qualification_probes.py"
+      ],
+      "testsPatchBytes": 64267
+    },
+    {
+      "canaryId": "braid-082-ca22f4f212d1ebeadaa9e11d",
+      "droppedPathCount": 7,
+      "droppedPaths": [
+        "docs/tooling/VIEWER.md",
+        "specs/061-activity-viewer/assurance.json",
+        "specs/061-activity-viewer/closure-packet-vis1a.md",
+        "specs/061-activity-viewer/contracts/ui-security-privacy.md",
+        "specs/061-activity-viewer/spec.md",
+        "specs/061-activity-viewer/tasks.md",
+        "specs/061-activity-viewer/validation-plan.md"
+      ],
+      "failToPass": 5,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_view_serve.CredentialTests.test_requests_without_or_with_wrong_credentials_get_404"
+      ],
+      "family": "061",
+      "files": {
+        "reference-solution.patch": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03",
+        "statement.md": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8",
+        "tests.patch": "3ebda34e69c50df99cb9e3b23985a4a6684c8a8ca8cf9de76281a1cc412ce2c3"
+      },
+      "inventoryFailToPass": 4,
+      "inventoryPassToPass": 130,
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "passToPass": 130,
+      "recordSha256AtConstruction": "eb03b3d7265d0d0917b78f821e1ea920db92a4d84b0c5305e9e0c1860e580f91",
+      "reportedBehaviours": 2,
+      "solutionPatchBytes": 4570,
+      "stratum": "repair",
+      "taskId": "pr-1013",
+      "testModules": [
+        "tests/test_view_serve.py",
+        "tests/test_view_tail.py"
+      ],
+      "testsPatchBytes": 5695
+    },
+    {
+      "canaryId": "braid-082-3055327a1192f18486ed75ba",
+      "droppedPathCount": 2,
+      "droppedPaths": [
+        "docs/tooling/VIEWER.md",
+        "specs/061-activity-viewer/contracts/ui-security-privacy.md"
+      ],
+      "failToPass": 8,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_view_cli.ServeRefusalTests.test_the_list_names_exactly_the_files_of_the_source_bundle",
+        "test_view_hooks.MappingTests.test_strand_tracking_is_bounded_and_the_overflow_is_announced_once"
+      ],
+      "family": "061",
+      "files": {
+        "reference-solution.patch": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc",
+        "statement.md": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc",
+        "tests.patch": "eff7d1aceb5c00a1eed598fb522ee9e738a5006ed6aea81ebd89e665e851f32a"
+      },
+      "inventoryFailToPass": 6,
+      "inventoryPassToPass": 98,
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "passToPass": 98,
+      "recordSha256AtConstruction": "4774c73ddb4954c2416f26c7591c2f6183d6a6e6790961462b346375ee987e81",
+      "reportedBehaviours": 2,
+      "solutionPatchBytes": 32455,
+      "stratum": "repair",
+      "taskId": "pr-1026",
+      "testModules": [
+        "tests/test_view_cli.py",
+        "tests/test_view_hooks.py",
+        "tests/test_view_serve.py"
+      ],
+      "testsPatchBytes": 18433
+    },
+    {
+      "canaryId": "braid-082-e8e5cd4bbc4ec708f49acbb3",
+      "droppedPathCount": 0,
+      "droppedPaths": [],
+      "failToPass": 1,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "ca813651716317124a50f8c836ec347f6b553bddcf607dcbe9c4b90083c4c29e",
+        "statement.md": "44c3b3687d9ecf33b13013efa20ab1064c8dc197f071ebef4cf4f95af6bec56e",
+        "tests.patch": "d6ffe5fc0ec8e7ed5ddf2d9ea34bf2c43084997b5f3b8c51d05e1ac386017068"
+      },
+      "inventoryFailToPass": 1,
+      "inventoryPassToPass": 61,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 60,
+      "recordSha256AtConstruction": "507afc4fe74eca721ad52f30bcda24132179da266daffd5023a6d00fd9b45e59",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 1376,
+      "stratum": "repair",
+      "taskId": "pr-1045",
+      "testModules": [
+        "tests/test_har_t009_attempt.py"
+      ],
+      "testsPatchBytes": 1532
+    },
+    {
+      "canaryId": "braid-082-2444fac50ae844c244179a6a",
+      "droppedPathCount": 4,
+      "droppedPaths": [
+        "specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md",
+        "specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md",
+        "specs/065-native-claude-containment/quickstart.md",
+        "specs/065-native-claude-containment/tasks.md"
+      ],
+      "failToPass": 31,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_har_t009_attempt.ErrorDiagnosisTests.test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict",
+        "test_har_t009_attempt.ErrorDiagnosisTests.test_malformed_or_foreign_evidence_is_dropped_not_printed",
+        "test_har_t009_attempt.ErrorDiagnosisTests.test_the_credential_literals_come_from_one_read_and_reach_the_runner",
+        "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_probe_ids_and_verdicts_and_nothing_else_of_the_backend_record",
+        "test_har_t009_attempt.ErrorDiagnosisTests.test_the_failure_carries_the_scan_report_with_the_source_of_a_credential_literal",
+        "test_har_t009_attempt.SelfCheckTests.test_self_check_and_dry_run_exclude_each_other",
+        "test_harness_qualification_probes.AttemptOneReproductionTests.test_bundle_safe_name_keeps_clean_names_and_hashes_the_rest",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_a_credential_valued_key_is_never_printed_in_an_origin_path",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_a_key_is_never_named_in_the_path_when_it_is_the_value_or_not_a_plain_field_name",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_a_listed_literal_is_reported_with_file_line_path_rule_length_and_origin",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_a_second_scan_of_the_summary_reports_its_own_file",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_an_unlabelled_literal_is_listed_and_a_clean_scan_raises_nothing",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_credential_origins_follow_credential_values_and_name_fields_only",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_each_token_shape_and_the_long_run_are_named",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_findings_are_capped_but_counted",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_text_that_is_not_json_is_placed_by_line_and_a_multi_line_literal_by_file",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_the_arena_marker_is_labelled_a_marker",
+        "test_harness_qualification_probes.RedactedScanReportTests.test_the_runner_labels_extras_and_credentials"
+      ],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "6bba1fd98680fac42ac53d2504a8dcbf3371bbf5eaab6ab430973dffdba62097",
+        "statement.md": "ff553815bd1bc5f439124d72f8bf2b538289463a6fa8379f3125f0a5191c53aa",
+        "tests.patch": "6e31841519ebe0f089aaec00867579d844b405c11494bbc1d4bb68fdb2849ec3"
+      },
+      "inventoryFailToPass": 13,
+      "inventoryPassToPass": 258,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 256,
+      "recordSha256AtConstruction": "6051972a201e4ccbfda3b668403172c9b7ff245d0a4c2425aaea42f6085ae82b",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 33560,
+      "stratum": "repair",
+      "taskId": "pr-1048",
+      "testModules": [
+        "tests/test_har_t009_attempt.py",
+        "tests/test_harness_qualification_probes.py"
+      ],
+      "testsPatchBytes": 38481
+    },
+    {
+      "canaryId": "braid-082-e6f3f1180c5d8eeeba17d279",
+      "droppedPathCount": 4,
+      "droppedPaths": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261104.json",
+        "specs/065-native-claude-containment/evidence/recheck-t009-sandbox-allowlist.md",
+        "specs/065-native-claude-containment/evidence/t009-selfcheck1-20261104.md",
+        "specs/065-native-claude-containment/tasks.md"
+      ],
+      "failToPass": 10,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [
+        "test_harness_containment_macos.LiveOutputTests.test_a_callback_failing_on_the_final_tail_refuses_too",
+        "test_harness_containment_macos.LiveOutputTests.test_a_callback_that_sets_cancel_kills_and_settles_the_group",
+        "test_harness_containment_macos.LiveOutputTests.test_a_raising_callback_still_settles_and_refuses_with_a_fixed_reason",
+        "test_harness_containment_macos.LiveOutputTests.test_chunks_arrive_in_order_complete_and_while_the_child_runs",
+        "test_harness_containment_macos.LiveOutputTests.test_no_chunk_is_delivered_after_the_callback_requested_the_stop",
+        "test_harness_containment_macos.LiveOutputTests.test_nothing_past_max_output_bytes_is_delivered",
+        "test_harness_containment_macos.LiveOutputTests.test_the_tail_written_just_before_exit_is_still_delivered_once",
+        "test_harness_containment_macos.LiveOutputTests.test_without_a_callback_the_result_is_identical",
+        "test_harness_containment_macos.RefusalTests.test_a_dead_accept_loop_refuses_the_next_pre_session_then_recovers",
+        "test_harness_containment_macos.RefusalTests.test_leftover_run_directory_refuses_the_next_run",
+        "test_harness_containment_macos.RefusalTests.test_self_check_returns_allowed_or_fails",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_burst_written_just_before_a_natural_exit_is_still_caught",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_clean_run_records_no_cleanup_failure",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_failed_cleanup_is_recorded_and_refuses_the_next_run",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_leaver_never_seen_in_the_childs_tree_is_unattributed",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_small_config_dir_leaves_a_run_alone",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_survivor_that_resists_every_kill_is_reported_after_the_final_sweep",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_swept_leaver_is_counted_apart_from_a_survivor_and_attributed_to_the_child",
+        "test_harness_containment_macos.SupervisedRunTests.test_accounting_failure_kills_child_and_refuses",
+        "test_harness_containment_macos.SupervisedRunTests.test_candidate_tmpdir_and_config_dir_are_one_total",
+        "test_harness_containment_macos.SupervisedRunTests.test_child_exit_125_is_an_ordinary_result",
+        "test_harness_containment_macos.SupervisedRunTests.test_escaped_process_is_swept_and_unsettles",
+        "test_harness_containment_macos.SupervisedRunTests.test_hard_links_count_once_and_symlinks_are_not_followed",
+        "test_harness_containment_macos.SupervisedRunTests.test_launch_cancellation_settles",
+        "test_harness_containment_macos.SupervisedRunTests.test_launch_runs_pinned_executable_with_minimal_environment",
+        "test_harness_containment_macos.SupervisedRunTests.test_limit_exceeded_is_propagated_to_the_results",
+        "test_harness_containment_macos.SupervisedRunTests.test_memory_watchdog_kills",
+        "test_harness_containment_macos.SupervisedRunTests.test_output_cap_kills",
+        "test_harness_containment_macos.SupervisedRunTests.test_preamble_failure_refuses",
+        "test_harness_containment_macos.SupervisedRunTests.test_probe_runner_runs_contained_probes_without_recursion",
+        "test_harness_containment_macos.SupervisedRunTests.test_proxy_counter_delta_of_the_run_lands_in_the_result_and_the_evidence",
+        "test_harness_containment_macos.SupervisedRunTests.test_qualified_run_fixture_is_native_with_evidence",
+        "test_harness_containment_macos.SupervisedRunTests.test_results_extend_the_lab_and_host_results_additively",
+        "test_harness_containment_macos.SupervisedRunTests.test_rlimits_and_environment_reach_the_child",
+        "test_harness_containment_macos.SupervisedRunTests.test_run_launch_probe_cancel_stops_and_settles_the_group",
+        "test_harness_containment_macos.SupervisedRunTests.test_run_launch_probe_runs_the_interpreter_under_the_launch_probe_profile",
+        "test_harness_containment_macos.SupervisedRunTests.test_run_probe_cancel_stops_and_settles_the_group",
+        "test_harness_containment_macos.SupervisedRunTests.test_the_dedicated_config_dir_counts_too",
+        "test_harness_containment_macos.SupervisedRunTests.test_the_default_bounds_leave_a_small_run_alone",
+        "test_harness_containment_macos.SupervisedRunTests.test_the_per_run_tmpdir_counts_too",
+        "test_harness_containment_macos.SupervisedRunTests.test_timeout_kills_and_settles",
+        "test_harness_containment_macos.SupervisedRunTests.test_too_many_bytes_in_the_candidate_kills_settles_and_refuses",
+        "test_harness_containment_macos.SupervisedRunTests.test_too_many_files_in_the_candidate_kills_settles_and_refuses",
+        "test_harness_containment_macos.SupervisedRunTests.test_unexpected_supervisor_error_is_fixed_reason",
+        "test_harness_containment_macos.SupervisedRunTests.test_without_cancel_run_probe_is_unchanged",
+        "test_harness_containment_macos.SupervisedRunTests.test_workspace_failure_is_recorded"
+      ],
+      "failToPassOnlyObserved": [
+        "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output",
+        "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence",
+        "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+        "test_harness_containment_macos.PidInfoTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+      ],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "8ebbb259b870fd41750c4949ff7534349f2a5cc1911aad04c7d24d4070648b33",
+        "statement.md": "6c80e4a874da94fb955cd8a17c4ce77ffadee6f71473d5ff1365678595f16bbf",
+        "tests.patch": "0934b694a5aa04754683e8d80e25f19517550af71ceedd34d2d6b759b46b1dc2"
+      },
+      "inventoryFailToPass": 52,
+      "inventoryPassToPass": 129,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 103,
+      "recordSha256AtConstruction": "fed3508dc3ee0e2f68ab3159ca0543f41a87534b8023b0816205101f501df545",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 13142,
+      "stratum": "repair",
+      "taskId": "pr-1049",
+      "testModules": [
+        "tests/test_har_t009_attempt.py",
+        "tests/test_harness_containment_macos.py"
+      ],
+      "testsPatchBytes": 14864
+    },
+    {
+      "canaryId": "braid-082-cbdafcfb6b73f22e0531452b",
+      "droppedPathCount": 3,
+      "droppedPaths": [
+        "specs/065-native-claude-containment/evidence/recheck-t009-accounting.md",
+        "specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md",
+        "specs/065-native-claude-containment/tasks.md"
+      ],
+      "failToPass": 20,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+        "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+        "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+        "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone",
+        "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record",
+        "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_of_a_process_that_is_gone_is_none",
+        "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_reads_start_parent_group_and_state_without_task_access",
+        "test_harness_containment_macos.ProcessAccountingTests.test_resident_bytes_sums_readable_tasks_and_fails_closed_on_an_unreadable_member",
+        "test_harness_containment_macos.ProcessAccountingTests.test_unreadable_tasks_are_counted_for_the_evidence_and_never_raise",
+        "test_harness_containment_macos.RefusalTests.test_concurrent_run_on_the_account_refuses",
+        "test_harness_containment_macos.RefusalTests.test_env_deny_variable_in_parent",
+        "test_harness_containment_macos.RefusalTests.test_not_the_dedicated_user",
+        "test_harness_containment_macos.RefusalTests.test_os_build_outside_window",
+        "test_harness_containment_macos.RefusalTests.test_run_launch_probe_has_its_own_lock_and_validates_input",
+        "test_harness_containment_macos.RefusalTests.test_run_launch_probe_refuses_and_records_under_its_own_entry",
+        "test_harness_containment_macos.SupervisedRunTests.test_a_process_that_vanished_before_it_was_classified_is_unrelated",
+        "test_harness_containment_macos.SupervisedRunTests.test_lineage_follows_grandchildren_whatever_the_listing_order",
+        "test_harness_containment_macos.SupervisedRunTests.test_lineage_keeps_a_reparented_member_of_the_childs_group_and_the_root",
+        "test_harness_containment_macos.SupervisedRunTests.test_sweep_never_runs_as_another_user"
+      ],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c",
+        "statement.md": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91",
+        "tests.patch": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
+      },
+      "inventoryFailToPass": 1,
+      "inventoryPassToPass": 112,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 101,
+      "recordSha256AtConstruction": "c3333b479092262ae44a4bd873da6e0825872ab9bd72b799edf3df3b55efecdf",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 18966,
+      "stratum": "repair",
+      "taskId": "pr-1069",
+      "testModules": [
+        "tests/test_har_t009_attempt.py",
+        "tests/test_harness_containment_macos.py"
+      ],
+      "testsPatchBytes": 18771
+    },
+    {
+      "canaryId": "braid-082-a22d0fb1507f27d84336a528",
+      "droppedPathCount": 3,
+      "droppedPaths": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261104e.json",
+        "specs/065-native-claude-containment/evidence/recheck-t009-allowlist2.md",
+        "specs/065-native-claude-containment/tasks.md"
+      ],
+      "failToPass": 1,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "3f44ee105b7912347162759d3e659d00515c52eccbf3b0a4895dd64f38a39e64",
+        "statement.md": "28593828d5f78ad53b2bc93d4c04d5b3adbf664707eee67f17a5882750299221",
+        "tests.patch": "71699e51e30417c060a6b892f8c5a814dbfb411b170045b8b728bd7d7ff0950d"
+      },
+      "inventoryFailToPass": 1,
+      "inventoryPassToPass": 131,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 49,
+      "recordSha256AtConstruction": "5265e1895dadfcef8364a96a0789905eb59c1e4ee6339d442dd18065126abf40",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 3399,
+      "stratum": "repair",
+      "taskId": "pr-1077",
+      "testModules": [
+        "tests/test_harness_containment_macos.py"
+      ],
+      "testsPatchBytes": 2245
+    },
+    {
+      "canaryId": "braid-082-74e39e95d89b33aee02fc2d2",
+      "droppedPathCount": 4,
+      "droppedPaths": [
+        "docs/tooling/VIEWER.md",
+        "specs/061-activity-viewer/contracts/ui-security-privacy.md",
+        "specs/061-activity-viewer/quickstart.md",
+        "specs/061-activity-viewer/spec.md"
+      ],
+      "failToPass": 8,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_view_cli.EnvTests.test_a_wrong_token_is_refused_and_the_hook_still_exits_zero",
+        "test_view_cli.EnvTests.test_names_the_token_file_and_prints_no_credential",
+        "test_view_cli.EnvTests.test_prints_observational_command_hooks_for_claude",
+        "test_view_cli.EnvTests.test_quotes_a_token_file_path_with_spaces_and_quotes",
+        "test_view_cli.EnvTests.test_the_command_exits_zero_silently_when_the_viewer_is_down_and_the_token_missing",
+        "test_view_cli.EnvTests.test_the_command_posts_the_payload_and_it_is_ingested"
+      ],
+      "family": "061",
+      "files": {
+        "reference-solution.patch": "7f85c4cbedcc69816cc66f191317f4ae256faabdfdb99d63c30e2beacc1ae808",
+        "statement.md": "14b012028951a5e2f7e81581946df18f2642919c77015e5ff4922a8f06b5e5a4",
+        "tests.patch": "2768ba57ec6b643bea73738edf716bbd6df636890882fca14bdcaa08d35de3e0"
+      },
+      "inventoryFailToPass": 2,
+      "inventoryPassToPass": 68,
+      "lineage": "lineage-11",
+      "partition": "holdout",
+      "passToPass": 68,
+      "recordSha256AtConstruction": "54e6b9adba4c9a65a270abeaa00e8daa0cef091e2e968c856da88c54473742e9",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 4528,
+      "stratum": "repair",
+      "taskId": "pr-1078",
+      "testModules": [
+        "tests/test_view_cli.py"
+      ],
+      "testsPatchBytes": 8383
+    },
+    {
+      "canaryId": "braid-082-0f85199eb1c0858582b32d09",
+      "droppedPathCount": 13,
+      "droppedPaths": [
+        "specs/065-native-claude-containment/contracts/containment-qualification.md",
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/SHA256SUMS",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/catalog.json",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/environment.json",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/operator/t009-run-t009-20261105a.txt",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/operator/t009-self-check.json",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/quota.json",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/results.jsonl",
+        "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/summary.json",
+        "specs/065-native-claude-containment/evidence/t009-attempt4-result.md",
+        "specs/065-native-claude-containment/spec.md",
+        "specs/065-native-claude-containment/tasks.md"
+      ],
+      "failToPass": 4,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [
+        "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+      ],
+      "failToPassOnlyObserved": [
+        "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
+        "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
+      ],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0",
+        "statement.md": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2",
+        "tests.patch": "7bec38c921f49da7db9eab56360fb10364a609476a18522da1deb6a738ba83bc"
+      },
+      "inventoryFailToPass": 3,
+      "inventoryPassToPass": 235,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 234,
+      "recordSha256AtConstruction": "5086a944973765cd1dbd82ad81853b2b8487d3c1b95eb16d7b1cd32a1cb00045",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 7073,
+      "stratum": "repair",
+      "taskId": "pr-1134",
+      "testModules": [
+        "tests/test_harness_qualification_probes.py"
+      ],
+      "testsPatchBytes": 6700
+    },
+    {
+      "canaryId": "braid-082-6445035570b9919ea074d8db",
+      "droppedPathCount": 0,
+      "droppedPaths": [],
+      "failToPass": 1,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "066",
+      "files": {
+        "reference-solution.patch": "2aac9f7c2ee97a4de52a7ff585fd971d6bd699f77ba0b77cbca6654e394d0756",
+        "statement.md": "b0e03d927d72c056eae893bdfffe9965a02dead0ccf6b59b405a86502098378c",
+        "tests.patch": "d29eb4217bd894a985e1e942d1d6f89f11235eba1e244e94a8ace9e7e4d66a94"
+      },
+      "inventoryFailToPass": 1,
+      "inventoryPassToPass": 37,
+      "lineage": "lineage-12",
+      "partition": "holdout",
+      "passToPass": 35,
+      "recordSha256AtConstruction": "6255bf477fa52f2e74deda83b0d1877b0a6ae7afcf4742c50c6e95be2aa5ad7f",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 1596,
+      "stratum": "repair",
+      "taskId": "pr-1299",
+      "testModules": [
+        "tests/test_spec066_git_history_replay.py"
+      ],
+      "testsPatchBytes": 1225
+    },
+    {
+      "canaryId": "braid-082-0ede415e2a443943fd9604ed",
+      "droppedPathCount": 0,
+      "droppedPaths": [],
+      "failToPass": 2,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "tracking",
+      "files": {
+        "reference-solution.patch": "c7b85f60747322716fd44d97af9178b4c471b0f5389ea923f0bb21bbb3d0ded4",
+        "statement.md": "2c52aa58497fced83310c1494b31f077e484299a9d34ae48143285729a19a90c",
+        "tests.patch": "b339a66f2438b508017356761ea02b1b4fd96e02d617457ad77bc8e3b95e3141"
+      },
+      "inventoryFailToPass": 2,
+      "inventoryPassToPass": 36,
+      "lineage": "lineage-03",
+      "partition": "holdout",
+      "passToPass": 36,
+      "recordSha256AtConstruction": "d35c140a12a3c40dc630a22d24d638a534e1d9171d8064c114d2b7d612b6e292",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 1053,
+      "stratum": "repair",
+      "taskId": "pr-1318",
+      "testModules": [
+        "tests/test_github_tracking.py"
+      ],
+      "testsPatchBytes": 2501
+    },
+    {
+      "canaryId": "braid-082-7d5d1948e20944db4bbaf68e",
+      "droppedPathCount": 10,
+      "droppedPaths": [
+        "specs/072-lightning-prompt-optimization/assurance.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_001.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_002.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_003.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_004.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_005.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_006.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_007.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_010.json"
+      ],
+      "failToPass": 12,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
+        "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
+        "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
+        "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused",
+        "test_lightning_replay.ReplayTests.test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit",
+        "test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused"
+      ],
+      "family": "072",
+      "files": {
+        "reference-solution.patch": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034",
+        "statement.md": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed",
+        "tests.patch": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+      },
+      "inventoryFailToPass": 6,
+      "inventoryPassToPass": 48,
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "passToPass": 55,
+      "recordSha256AtConstruction": "8ec5ae685a74f578518f062f009203ca593f7d9d29e0cf9c6f00576b3e4bbf73",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 17450,
+      "stratum": "repair",
+      "taskId": "pr-1348",
+      "testModules": [
+        "tests/test_lightning_arm.py",
+        "tests/test_lightning_cli.py",
+        "tests/test_lightning_replay.py",
+        "tests/test_lightning_stopping.py",
+        "tests/test_lightning_store.py"
+      ],
+      "testsPatchBytes": 15547
+    },
+    {
+      "canaryId": "braid-082-57d131e80e6c1aeb4c8038e1",
+      "droppedPathCount": 3,
+      "droppedPaths": [
+        "specs/072-lightning-prompt-optimization/assurance.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_008.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_009.json"
+      ],
+      "failToPass": 1,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "072",
+      "files": {
+        "reference-solution.patch": "5d758abf6d0ce6fb8c9e44691d28eeb279cbd92032aaec4cc97609960b7f5b3b",
+        "statement.md": "5355eb3293a98391332a489151ebde8b9881b8dd80b9df09efff3f8ff3b3c3e3",
+        "tests.patch": "4b9bb30db3f8befae464b951f7db9d178a4877bcc572e208993250802d773b60"
+      },
+      "inventoryFailToPass": 1,
+      "inventoryPassToPass": 23,
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "passToPass": 23,
+      "recordSha256AtConstruction": "e994582c9158e68f56b354386178481f72cda598e4e50f073b5231c4a5ed2574",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 947,
+      "stratum": "repair",
+      "taskId": "pr-1357",
+      "testModules": [
+        "tests/test_spec072_heldout.py"
+      ],
+      "testsPatchBytes": 1714
+    },
+    {
+      "canaryId": "braid-082-179742edaee0a3d127d7150b",
+      "droppedPathCount": 3,
+      "droppedPaths": [
+        "specs/048-harness-variant-laboratory/tasks.md",
+        "specs/065-native-claude-containment/assurance.json",
+        "specs/065-native-claude-containment/tasks.md"
+      ],
+      "failToPass": 21,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+        "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code",
+        "test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id",
+        "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs",
+        "test_harness_host_claude.ClaudeHostTests.test_non_string_reported_model_never_matches"
+      ],
+      "family": "048",
+      "files": {
+        "reference-solution.patch": "8671e2acb6857ae9163cd54166e059a85659670dae0efeee309fb26a3b2fda41",
+        "statement.md": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922",
+        "tests.patch": "cfc8ac78fcee500e2a83fade28ddee3eadbe42782cec60a50db2077297170176"
+      },
+      "inventoryFailToPass": 16,
+      "inventoryPassToPass": 78,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 78,
+      "recordSha256AtConstruction": "f5df87d278fe16c7934922537006af63ef2a8ff479881fb28dc1f585d58a4831",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 8949,
+      "stratum": "repair",
+      "taskId": "pr-1363",
+      "testModules": [
+        "tests/test_har_t008_unit.py",
+        "tests/test_harness_host_claude.py",
+        "tests/test_harness_transport_claude.py"
+      ],
+      "testsPatchBytes": 13916
+    },
+    {
+      "canaryId": "braid-082-acc52c7ad532765654e1c9d7",
+      "droppedPathCount": 7,
+      "droppedPaths": [
+        "specs/072-lightning-prompt-optimization/assurance.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+        "specs/074-lightning-trace-consent/assurance.json",
+        "specs/074-lightning-trace-consent/evidence/procedure_002.json",
+        "specs/074-lightning-trace-consent/evidence/procedure_006.json",
+        "specs/074-lightning-trace-consent/evidence/procedure_007.json",
+        "specs/074-lightning-trace-consent/validation-plan.md"
+      ],
+      "failToPass": 2,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_lightning_adapter.AdapterTests.test_loom_messages_and_triplets"
+      ],
+      "family": "074",
+      "files": {
+        "reference-solution.patch": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f",
+        "statement.md": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1",
+        "tests.patch": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
+      },
+      "inventoryFailToPass": 1,
+      "inventoryPassToPass": 17,
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "passToPass": 17,
+      "recordSha256AtConstruction": "32b200a914ec80215300be0b77bf5c6e9db83217970ef3d6649e6af600403bc3",
+      "reportedBehaviours": 2,
+      "solutionPatchBytes": 12758,
+      "stratum": "repair",
+      "taskId": "pr-1368",
+      "testModules": [
+        "tests/test_lightning_adapter.py"
+      ],
+      "testsPatchBytes": 6205
+    },
+    {
+      "canaryId": "braid-082-db4b497673d8cc9e91ba6734",
+      "droppedPathCount": 9,
+      "droppedPaths": [
+        "specs/072-lightning-prompt-optimization/assurance.json",
+        "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+        "specs/074-lightning-trace-consent/assurance.json",
+        "specs/074-lightning-trace-consent/contracts/triplet.md",
+        "specs/074-lightning-trace-consent/evidence/procedure_002.json",
+        "specs/074-lightning-trace-consent/evidence/procedure_006.json",
+        "specs/074-lightning-trace-consent/evidence/procedure_007.json",
+        "specs/074-lightning-trace-consent/evidence/procedure_008.json",
+        "specs/074-lightning-trace-consent/validation-plan.md"
+      ],
+      "failToPass": 4,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "074",
+      "files": {
+        "reference-solution.patch": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48",
+        "statement.md": "abbc2bf47475b51b4c4aa5b4741a948878ad6c059d26c8a30f62d40b22bf658c",
+        "tests.patch": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
+      },
+      "inventoryFailToPass": 4,
+      "inventoryPassToPass": 26,
+      "lineage": "lineage-13",
+      "partition": "holdout",
+      "passToPass": 26,
+      "recordSha256AtConstruction": "febcd4402ae2b5c2e75211f09accd9623aa0c694c16e7eeebc6c65687389375d",
+      "reportedBehaviours": 2,
+      "solutionPatchBytes": 22118,
+      "stratum": "repair",
+      "taskId": "pr-1376",
+      "testModules": [
+        "tests/test_lightning_adapter.py",
+        "tests/test_spec074_boundaries.py"
+      ],
+      "testsPatchBytes": 10602
+    },
+    {
+      "canaryId": "braid-082-34ba7ca5cce5c42390bbc6bd",
+      "droppedPathCount": 0,
+      "droppedPaths": [],
+      "failToPass": 8,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_harness_hosts_native.NativeUnitTests.test_a_failing_on_launch_never_launches_and_settles_the_unit",
+        "test_harness_hosts_native.NativeUnitTests.test_a_host_error_after_on_launch_was_called_is_raised",
+        "test_harness_hosts_native.NativeUnitTests.test_on_launch_runs_once_after_admission_and_before_the_session",
+        "test_harness_hosts_native.NativeUnitTests.test_pre_launch_refusals_never_call_on_launch"
+      ],
+      "family": "048",
+      "files": {
+        "reference-solution.patch": "d84884f7db49f6022f6fa702ddd1bcaac7534c76988b6d4b6079e64c0a86d948",
+        "statement.md": "5e04233c4b9ffca65bd256d88358d6c4a7393796201c1642f89a706acaee2a22",
+        "tests.patch": "65d7f076f032a98c41bd8950fed27222d21d1492f049714b1df5cb254e20f534"
+      },
+      "inventoryFailToPass": 4,
+      "inventoryPassToPass": 48,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 48,
+      "recordSha256AtConstruction": "353c5704e54f277c55d34cc449ced3f080d75b5042a303cfc1a1ed69b4114fa2",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 5786,
+      "stratum": "repair",
+      "taskId": "pr-1380",
+      "testModules": [
+        "tests/test_har_t008_unit.py",
+        "tests/test_harness_hosts_native.py"
+      ],
+      "testsPatchBytes": 8377
+    },
+    {
+      "canaryId": "braid-082-848dad850b985bc2bbc7a913",
+      "droppedPathCount": 1,
+      "droppedPaths": [
+        "specs/048-harness-variant-laboratory/tasks.md"
+      ],
+      "failToPass": 2,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "065",
+      "files": {
+        "reference-solution.patch": "90569d0f326a7be884b4b10fa5b5d4d9f8e80f969b18fd07a2d4de9cecff9502",
+        "statement.md": "22a74040d5fd0ae7759f1dfe76205d2c8a288d24d8ea5dc8c9676eb698d45d7e",
+        "tests.patch": "4010fe3e180817e94ae474aecb1ea02ddb68aa4fd24fe0ccb4d9908ceb669795"
+      },
+      "inventoryFailToPass": 2,
+      "inventoryPassToPass": 45,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 45,
+      "recordSha256AtConstruction": "e2c49328a8f0bbd50596a74595bcdfb6e614714cd6311861ddfc9084af42c766",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 1511,
+      "stratum": "repair",
+      "taskId": "pr-1397",
+      "testModules": [
+        "tests/test_harness_host_claude.py"
+      ],
+      "testsPatchBytes": 3922
+    },
+    {
+      "canaryId": "braid-082-b315041619b453262757a0d5",
+      "droppedPathCount": 2,
+      "droppedPaths": [
+        "specs/048-harness-variant-laboratory/evidence/t008.json",
+        "specs/048-harness-variant-laboratory/tasks.md"
+      ],
+      "failToPass": 10,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_har_t008_unit.DryRunTests.test_spent_units_are_carried_over_and_exhaust_the_cohort"
+      ],
+      "family": "048",
+      "files": {
+        "reference-solution.patch": "3c61bd58061c48115931e204c97457dc30ef3ff22a1f77bf9ce9e3ba906b3a08",
+        "statement.md": "0de5c1d34b13874eb650ab405d0c5113cff0269c6b575c604d9214d58b51f057",
+        "tests.patch": "d72e2e47e6ad6b71d2a88f80ba57b53f7c9db3ee37e16912d47759fede036ad9"
+      },
+      "inventoryFailToPass": 9,
+      "inventoryPassToPass": 18,
+      "lineage": "lineage-08",
+      "partition": "discovery",
+      "passToPass": 18,
+      "recordSha256AtConstruction": "6d4d8ddca6f1810f163b17eda9bb91412b332c6ea18effbb4688e13b357e9848",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 1798,
+      "stratum": "repair",
+      "taskId": "pr-1428",
+      "testModules": [
+        "tests/test_har_t008_unit.py"
+      ],
+      "testsPatchBytes": 6829
+    },
+    {
+      "canaryId": "braid-082-1d2dab4a8786a676ab71cf91",
+      "droppedPathCount": 4,
+      "droppedPaths": [
+        "specs/067-assurance-profiles/contracts/assurance-profile.md",
+        "specs/067-assurance-profiles/evidence/t009.json",
+        "specs/067-assurance-profiles/evidence/t011.json",
+        "specs/067-assurance-profiles/tasks.md"
+      ],
+      "failToPass": 42,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_harness_assurance_receipts.C67ReviewFindingTests.test_artifact_from_other_inputs_is_refused_even_when_genuine",
+        "test_harness_assurance_receipts.C67ReviewFindingTests.test_human_only_floors_hold_without_the_artifact_check",
+        "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_at_r0_pre_pr_review_is_refused",
+        "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_with_a_weaker_release_mode_is_refused",
+        "test_harness_assurance_receipts.ReceiptBuildTests.test_non_review_checkpoint_has_no_depth",
+        "test_harness_assurance_receipts.ReceiptBuildTests.test_receipt_records_effective_values_sources_and_digest",
+        "test_harness_assurance_receipts.ReceiptBuildTests.test_risk_raise_is_carried_with_its_source",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_docs_only_r2_needs_the_docs_reviews",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_each_depth_passes_with_its_required_reviews",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_incomplete_review_does_not_count",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_lower_depth_receipt_cannot_satisfy_a_higher_gate",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_r0_requires_no_review",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_r2_needs_code_quality_and_simplification",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_r4_needs_two_distinct_independent_reviewers_other_than_the_author",
+        "test_harness_assurance_receipts.RequiredReviewTests.test_review_needs_findings_dispositions_with_reasons",
+        "test_harness_assurance_receipts.StandingReceiptTests.test_downgrade_without_a_reason_or_a_reason_without_downgrade_is_refused",
+        "test_harness_assurance_receipts.StandingReceiptTests.test_failed_authorization_falls_back_to_approve_each_and_records_why",
+        "test_harness_assurance_receipts.StandingReceiptTests.test_fallback_without_a_human_approval_is_refused",
+        "test_harness_assurance_receipts.StandingReceiptTests.test_standing_authorization_cannot_be_claimed_where_the_mode_is_not_effective",
+        "test_harness_assurance_receipts.StandingReceiptTests.test_valid_authorization_is_cited_in_the_merge_receipt",
+        "test_harness_assurance_receipts.T011ReviewFindingTests.test_artifact_docs_only_that_disagrees_with_its_risk_is_refused",
+        "test_harness_assurance_receipts.T011ReviewFindingTests.test_claimed_depth_above_effective_needs_that_depths_reviews",
+        "test_harness_assurance_receipts.T011ReviewFindingTests.test_deeply_nested_or_extra_artifact_content_is_a_fixed_refusal",
+        "test_harness_assurance_receipts.T011ReviewFindingTests.test_recorded_failing_command_is_not_a_refusal",
+        "test_harness_assurance_receipts.T011ReviewFindingTests.test_resealed_artifact_with_emptied_reviews_is_refused",
+        "test_harness_assurance_receipts.T011ReviewFindingTests.test_standing_mode_needs_exactly_the_standing_approval",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_approve_each_checkpoint_needs_a_human_approval",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_command_without_exit_code_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_depth_below_effective_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_edit_without_digest_recompute_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_lower_depth_receipt_for_a_raised_gate_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_malformed_receipts_are_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_mode_must_match_and_approvals_match_the_mode",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_profile_digest_mismatch_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_receipt_for_another_checkpoint_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_self_consistent_artifact_with_authorization_or_wrong_schema_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_tampered_or_malformed_artifact_is_refused",
+        "test_harness_assurance_receipts.VerifyReceiptTests.test_wrong_commit_is_refused"
+      ],
+      "family": "067",
+      "files": {
+        "reference-solution.patch": "8f6ea8e5f15d4b90743f02bde859be2cd03c859d65d805098f3a6b3fa5a2bfcf",
+        "statement.md": "fdb65ac69030cf09dc87a0ba50c69a2f22544b2b16a7ee2af5aa9817bb7684c2",
+        "tests.patch": "300ca18e66d16ff235beabefa0ac7bdbcbd9e73ef9a9b4fe18406fbda5ae4602"
+      },
+      "inventoryFailToPass": 4,
+      "inventoryPassToPass": 49,
+      "lineage": "lineage-14",
+      "partition": "holdout",
+      "passToPass": 49,
+      "recordSha256AtConstruction": "041d7d2560372026c6e53fd7499e0013bcc1a24f9534a1f777860ebfe41f544a",
+      "reportedBehaviours": 8,
+      "solutionPatchBytes": 16662,
+      "stratum": "repair",
+      "taskId": "pr-1477",
+      "testModules": [
+        "tests/test_harness_assurance_receipts.py",
+        "tests/test_harness_assurance_risk.py"
+      ],
+      "testsPatchBytes": 14294
+    },
+    {
+      "canaryId": "braid-082-8bcb27fee956e2af96cecab9",
+      "droppedPathCount": 4,
+      "droppedPaths": [
+        "specs/067-assurance-profiles/contracts/assurance-profile.md",
+        "specs/067-assurance-profiles/evidence/t009.json",
+        "specs/067-assurance-profiles/evidence/t011.json",
+        "specs/067-assurance-profiles/tasks.md"
+      ],
+      "failToPass": 6,
+      "failToPassMatchesInventory": true,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [],
+      "family": "067",
+      "files": {
+        "reference-solution.patch": "66d9259c8eef1936f93dbb3f7d1e3fc5dccee77090f6ea3ab7ca90cd2c847f20",
+        "statement.md": "9d2fe1a20d567284e0e015aa29971441b23116eb07496a02fd1df6914f961b1e",
+        "tests.patch": "e837cc2353cf8d80f79427ca020f782d6eadcc98e09c6bc4c6a57ebfc55079db"
+      },
+      "inventoryFailToPass": 6,
+      "inventoryPassToPass": 181,
+      "lineage": "lineage-14",
+      "partition": "holdout",
+      "passToPass": 181,
+      "recordSha256AtConstruction": "388da05f9b572a23a9a121c514f6385bfb99db33dc1869f837416056bf7b2e52",
+      "reportedBehaviours": 7,
+      "solutionPatchBytes": 6276,
+      "stratum": "repair",
+      "taskId": "pr-1488",
+      "testModules": [
+        "tests/test_harness_assurance.py",
+        "tests/test_harness_assurance_receipts.py",
+        "tests/test_harness_assurance_risk.py"
+      ],
+      "testsPatchBytes": 6660
+    },
+    {
+      "canaryId": "braid-082-6ed38545832609dfe388cf9b",
+      "droppedPathCount": 3,
+      "droppedPaths": [
+        "specs/050-braid-harness-adaptation/capability-report.md",
+        "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.json",
+        "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.raw.json"
+      ],
+      "failToPass": 40,
+      "failToPassMatchesInventory": false,
+      "failToPassOnlyInventory": [],
+      "failToPassOnlyObserved": [
+        "test_harness_tools.SubprocessAdapterTests.test_argument_injection_is_refused_before_the_executor",
+        "test_harness_tools.SubprocessAdapterTests.test_argv_byte_budget_is_enforced_after_substitution",
+        "test_harness_tools.SubprocessAdapterTests.test_checker_is_mandatory_distinct_and_exactly_true",
+        "test_harness_tools.SubprocessAdapterTests.test_double_cannot_spoof_a_containment_refusal",
+        "test_harness_tools.SubprocessAdapterTests.test_exec_record_must_bind_its_own_e3_contract",
+        "test_harness_tools.SubprocessAdapterTests.test_forged_exec_view_is_refused",
+        "test_harness_tools.SubprocessAdapterTests.test_input_resources_must_match_the_inventory",
+        "test_harness_tools.SubprocessAdapterTests.test_integer_fields_substitute_as_whole_arguments",
+        "test_harness_tools.SubprocessAdapterTests.test_killed_or_failing_child_is_refused",
+        "test_harness_tools.SubprocessAdapterTests.test_malformed_outcome_is_refused",
+        "test_harness_tools.SubprocessAdapterTests.test_missing_artifact_is_refused",
+        "test_harness_tools.SubprocessAdapterTests.test_mutants_are_isolated_from_the_real_module",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_argument_injection",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_argv_budget",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_checker_independence",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_checker_verdict",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_e3_only",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_exec_view_drift",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_exit_code",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_killed_child",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_missing_artifact",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_network_attempt",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_resource_drift",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_stderr_budget",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_stdout_budget",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_teardown",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_timeout",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_unexpected_artifact",
+        "test_harness_tools.SubprocessAdapterTests.test_mutation_control_write_budget",
+        "test_harness_tools.SubprocessAdapterTests.test_network_attempt_is_refused_and_torn_down",
+        "test_harness_tools.SubprocessAdapterTests.test_output_and_stderr_are_bounded_and_typed",
+        "test_harness_tools.SubprocessAdapterTests.test_pinned_helper_runs_against_a_double_with_check_and_teardown",
+        "test_harness_tools.SubprocessAdapterTests.test_teardown_leftovers_or_failures_are_refused",
+        "test_harness_tools.SubprocessAdapterTests.test_timeout_reported_or_measured_is_refused",
+        "test_harness_tools.SubprocessAdapterTests.test_unexpected_artifact_is_refused",
+        "test_harness_tools.SubprocessAdapterTests.test_write_budget_applies_to_reported_artifacts"
+      ],
+      "family": "050",
+      "files": {
+        "reference-solution.patch": "6f79c3966871cb461f6b23435c09c0fcb9eb6688d92befb9a39b7beeae11448e",
+        "statement.md": "0271811efa7a0d2d3f5a347ce7f8c5f5d4305f96c25bcbcf97f93d516af53089",
+        "tests.patch": "f0ad1308cecf3ef0b5fa97367db652e791d2012dac4ae67c3d3aaee7190ee9bf"
+      },
+      "inventoryFailToPass": 4,
+      "inventoryPassToPass": 48,
+      "lineage": "lineage-15",
+      "partition": "discovery",
+      "passToPass": 48,
+      "recordSha256AtConstruction": "339c03509a410d34c789a68b56c426759330627e5233fe4e85e0e761958b00fd",
+      "reportedBehaviours": 1,
+      "solutionPatchBytes": 4819,
+      "stratum": "repair",
+      "taskId": "pr-1649",
+      "testModules": [
+        "tests/test_harness_tools.py"
+      ],
+      "testsPatchBytes": 8979
+    }
+  ]
+}

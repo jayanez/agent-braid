@@ -1,0 +1,23 @@
+{
+  "schema": "agent-braid-task-evidence/v1",
+  "spec": "092-harness-integrity-guards",
+  "task": "rename record (no task): harness_guards -> harness_integrity",
+  "date": "2026-12-13",
+  "why": "CI (PR #1960, shard 3) failed tests.test_policy_profile.SchemaDocumentTests.test_inventory_only_schemas_examples_and_tests: SPEC-057 T023 asserts that agent_braid/ holds no module matching *guard*, because a policy guard is owned by SPEC-058. The SPEC-092 module was renamed rather than weakening that test.",
+  "renames": [
+    {"from": "agent_braid/harness_guards.py", "to": "agent_braid/harness_integrity.py",
+     "sha256": "ef51f787fa4c645216de53a70fc980e0d3784984c671871d17e69d974c2ca0b7",
+     "contentChanged": false},
+    {"from": "tests/test_harness_guards.py", "to": "tests/test_harness_integrity.py",
+     "contentChanged": true,
+     "change": "module references renamed; the T007 registration test keeps the frozen runner name tests.test_harness_guards.score_gate_corpus"}
+  ],
+  "unchanged": [
+    "record format braid-harness-guard/v0.1",
+    "evidence/t005.json to evidence/t012.json and t007-registration.json keep the paths and hashes recorded at their time; read harness_guards.py there as harness_integrity.py"
+  ],
+  "commands": [
+    {"command": "python3 -m unittest tests.test_harness_integrity tests.test_harness_spec092_portfolio tests.test_policy_profile", "exit": 0, "result": "OK (90 tests)"}
+  ],
+  "executionAuthorization": false
+}

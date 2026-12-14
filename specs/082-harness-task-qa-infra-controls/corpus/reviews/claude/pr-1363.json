@@ -1,0 +1,107 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1363",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363.json",
+    "sha256": "24ae08b3336cd9e56bc8e161614b308022645322eceae10a7ecf61b2dcdbf901"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/reference-solution.patch",
+      "sha256": "8671e2acb6857ae9163cd54166e059a85659670dae0efeee309fb26a3b2fda41"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/statement.md",
+      "sha256": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/tests.patch",
+      "sha256": "cfc8ac78fcee500e2a83fade28ddee3eadbe42782cec60a50db2077297170176"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+    "failToPass": 21,
+    "passToPass": 78
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T17:26:22Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
+      "repository source at 47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6 (git show, git archive)",
+      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
+      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
+      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
+      "any Codex review or cross-critique",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+  },
+  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Title and test ids only."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "Accepted and refused model ids are both enumerated, so the alias rule is pinned at its edges; whole host, transport and unit-driver modules are pass-to-pass."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "harness_host_claude.py and scripts/har_t008_unit.py; reproduces the oracle."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "`model_matches`, `host_summary(result, requested=None)`, the FIELDS set and the sixth `_report` argument that becomes `hostRuns` are visible in the tests (the initial `_report` takes five)."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "Negative cases (`claude-haiku-evil`, trailing `-x`, `xclaude-haiku-4`) block a loose prefix match."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "Incomplete: the statement names only the haiku alias, while the tests also require the bare init-version comparison (most of the 21 ids), leading-zero refusal, rate_limit_event tolerance and the driver summary. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+    }
+  },
+  "commonObservations": [
+    "My scratch run reproduced the oracle exactly: all 21 fail-to-pass ids fail before and pass after (16 by assertion, 5 by test-error), all 78 pass-to-pass ids pass on both sides; 0 mismatches; 0 collected ids sit outside both lists."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "accept: 21 fail-to-pass tests pin the family-alias rule (`claude-<alias>(-<digits>)+` for haiku, sonnet and opus, exact match otherwise, non-strings never match), the bare init version compared with the parsed `--version`, leading-zero refusal, tolerance of rate_limit_event and the driver's fixed-field host summary; all boundaries are enumerated in the tests."
+  ],
+  "testsAddedByPatch": 12,
+  "executionAuthorization": false
+}

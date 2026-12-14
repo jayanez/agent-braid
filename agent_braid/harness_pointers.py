@@ -184,6 +184,11 @@ def _corpus_sha256(path: Any) -> str:
     return sha256(raw).hexdigest()
 
 
+def corpus_sha256(path: Any) -> str:
+    """Public read-only entry to the corpus manifest hash (SPEC-085 T008 view, T009 check)."""
+    return _corpus_sha256(path)
+
+
 def _strata_ok(strata: Any) -> bool:
     return (type(strata) is list and 0 < len(strata) <= MAX_EVIDENCE and all(map(_id, strata))
             and strata == sorted(set(strata)))

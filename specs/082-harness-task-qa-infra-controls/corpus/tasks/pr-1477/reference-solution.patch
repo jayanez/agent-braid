@@ -1,0 +1,250 @@
+diff --git a/agent_braid/harness_assurance.py b/agent_braid/harness_assurance.py
+index 00208afeb12a0099445679d17dba6a83e0906f3d..4b62fed546e89e46e824247f8cd5f1d6323f9fb8 100644
+--- a/agent_braid/harness_assurance.py
++++ b/agent_braid/harness_assurance.py
+@@ -391,10 +391,13 @@ def compile_artifact(profile: Any, documents: Mapping[str, Any] | None, classifi
+ 
+     The artifact is the resolved and risk-raised view plus the SHA-256 of each input, the required-review table
+     for the effective ``pre-pr-review`` depth and a digest over all of it. It grants nothing:
+-    ``executionAuthorization`` is false. Equal inputs yield byte-identical canonical output.
++    ``executionAuthorization`` is false. Equal inputs yield byte-identical canonical output. A classification
++    whose reasons ``profile`` would not derive from its paths and line count (one computed under another profile)
++    is refused with ``invalid-diff-summary`` (``check_profile_binding``), so ``verify_artifact`` refuses it too.
+     """
+-    from .harness_assurance_risk import apply_risk  # deferred: the risk module imports this one
++    from .harness_assurance_risk import apply_risk, check_profile_binding  # deferred: the risk module imports this one
+     profile = validate_profile(profile)
++    check_profile_binding(profile, classification)
+     documents = {} if documents is None else documents
+     view = apply_risk(resolve(profile, documents), classification)
+     row = next(r for r in view["checkpoints"] if r["checkpoint"] == DEPTH_CHECKPOINT)
+diff --git a/agent_braid/harness_assurance_receipts.py b/agent_braid/harness_assurance_receipts.py
+index 51cc950d8ad1ede05add52e5eb637860658decb7..497b2636197f52add1e08d4bd27233e2c5eda4ac 100644
+--- a/agent_braid/harness_assurance_receipts.py
++++ b/agent_braid/harness_assurance_receipts.py
+@@ -4,9 +4,13 @@
+ A gate receipt (``braid-harness-gate-receipt/v0.1``, SPEC-067 contract) records what a gate reported: the depth and
+ mode actually applied with their sources, base and head commit, the profile digest, the risk class, the reviews
+ run (with findings applied and rejected), the commands run with exit codes, the approvals and a content digest.
+-``verify_receipt`` checks it against a compiled artifact (T005) and the head commit the caller expects: structure,
+-digest, commit binding, profile binding, depth not below the effective depth, mode consistent with the effective
+-mode, approvals matching the mode and, at ``pre-pr-review``, every review the depth requires. The digest detects
++``verify_receipt`` checks it against a compiled artifact (T005), the compilation inputs (profile, scope documents,
++risk classification) and the head commit the caller expects: structure, digest, that the artifact is exactly what
++those inputs compile to (``verify_artifact``; a re-sealed, self-consistent artifact is not trusted), commit binding,
++profile digest and risk class equal to the verified artifact's, the REQ-003 human-only checkpoints held at
++``human-only`` with a human approval independently of the artifact, depth not below the effective depth, mode
++consistent with the effective mode, approvals matching the mode and, at ``pre-pr-review``, every review the depth
++requires. The digest detects
+ inconsistent edits only (a recomputed digest is not detected); a receipt is a record of what was reported, not
+ proof that a review was sound or happened, and it belongs in an operator-owned store written by the orchestrator.
+ Each independent reviewer (R4) is one review entry of the gate receipt, distinct from the author and each other.
+@@ -32,8 +36,8 @@ from typing import Any
+ 
+ from .harness_assurance import (
+     ALLOWED_MODES, CHECKPOINTS, CODE_LADDER, COMPILED_FORMAT, COMPILED_KEYS, DEPTH_CHECKPOINT, DEPTHS, DOCS_LADDER,
+-    INDEPENDENT_REVIEW, MIN_INDEPENDENT_REVIEWERS, MODES, AssuranceError, _hash, _id, _int, digest,
+-    required_reviews,
++    HUMAN_ONLY, INDEPENDENT_REVIEW, MIN_INDEPENDENT_REVIEWERS, MODES, AssuranceError, _hash, _id, _int, digest,
++    required_reviews, verify_artifact,
+ )
+ 
+ RECEIPT_FORMAT = "braid-harness-gate-receipt/v0.1"
+@@ -92,6 +96,14 @@ def _seconds(value: Any) -> int:
+         raise ReceiptError("invalid-time") from None
+ 
+ 
++def _utf8(value: str) -> bool:
++    try:
++        value.encode("utf-8")
++    except UnicodeEncodeError:  # a lone surrogate has no canonical UTF-8 form
++        return False
++    return True
++
++
+ def _sealed(body: Mapping[str, Any]) -> dict[str, Any]:
+     return {**body, "digest": digest(body)}
+ 
+@@ -119,6 +131,7 @@ def _check_authorization(record: Any) -> None:
+           and _id(record["id"]) and record["checkpoint"] in CHECKPOINTS
+           and all(_text(record[key]) for key in ("repository", "branchPattern", "issuer"))
+           and type(record["ownerStatement"]) is str and len(record["ownerStatement"]) <= 8 * MAX_TEXT
++          and _utf8(record["ownerStatement"])
+           and record["conditions"] == list(CONDITIONS)
+           and (record["revokedAt"] is None or type(record["revokedAt"]) is str))
+     _require(ok, "invalid-authorization")
+@@ -285,12 +298,15 @@ def _check_reviews(receipt: Mapping[str, Any], artifact: Mapping[str, Any]) -> N
+ 
+ 
+ def verify_receipt(receipt: Any, artifact: Mapping[str, Any], *, checkpoint: str, base_commit: str,
+-                   head_commit: str) -> dict[str, Any]:
++                   head_commit: str, profile: Any, documents: Mapping[str, Any] | None,
++                   classification: Any) -> dict[str, Any]:
+     """Return the receipt when it passes the ``checkpoint`` gate for ``head_commit``; else raise ``ReceiptError``.
+ 
+     ``ReceiptError.reason`` is a fixed string from ``RECEIPT_REASONS``; ``ReceiptError.review`` names the first
+-    unsatisfied required review. Checks run in the order: structure, digest, artifact, checkpoint, commits,
+-    profile, depth, mode and approvals, reviews. A standing-authorization approval is checked only for form: its
++    unsatisfied required review. Checks run in the order: structure, digest, artifact (``verify_artifact`` against
++    ``profile``, ``documents`` and ``classification``: any difference from a fresh compilation is
++    ``invalid-artifact``), checkpoint, commits, profile, the human-only floors, depth, mode and approvals, reviews.
++    A standing-authorization approval is checked only for form: its
+     reference is not resolved here, so the caller confirms the cited record with ``evaluate_standing``. Command
+     exit codes are recorded process evidence, not a pass criterion, and ``pre-pr-review`` reviews are required at
+     the depth the receipt claims (derived from the artifact's risk, not from its re-sealable review section).
+@@ -298,9 +314,12 @@ def verify_receipt(receipt: Any, artifact: Mapping[str, Any], *, checkpoint: str
+     _check_shape(receipt)
+     _require(receipt["digest"] == digest(_unsealed(receipt)), "digest-mismatch")
+     try:
++        verify_artifact(artifact, profile, documents, classification)
+         _verify_against(receipt, artifact, checkpoint, base_commit, head_commit)
+     except ReceiptError:
+         raise
++    except AssuranceError:  # not what the caller's inputs compile to, or the inputs themselves are invalid
++        raise ReceiptError("invalid-artifact") from None
+     except (KeyError, TypeError, ValueError, IndexError, AttributeError, RecursionError, OverflowError):
+         raise ReceiptError("invalid-artifact") from None  # a self-consistent but malformed artifact
+     return receipt
+@@ -313,6 +332,9 @@ def _verify_against(receipt: Mapping[str, Any], artifact: Mapping[str, Any], che
+     _require(receipt["headCommit"] == head_commit and receipt["baseCommit"] == base_commit, "commit-mismatch")
+     _require(receipt["profileDigest"] == artifact["inputs"]["profile"]
+              and receipt["riskClass"] == artifact["risk"]["riskClass"], "profile-mismatch")
++    if receipt["checkpoint"] in HUMAN_ONLY:  # REQ-003: held whatever the artifact row says
++        _require(receipt["mode"] == "human-only", "mode-below-effective")
++        _require(any(approval["kind"] == "human" for approval in receipt["approvals"]), "approval-mismatch")
+     effective_depth = row.get("depth")
+     _require((receipt["depth"] is None) == (effective_depth is None) and (
+         effective_depth is None or DEPTHS.index(receipt["depth"]) >= DEPTHS.index(effective_depth)),
+diff --git a/agent_braid/harness_assurance_risk.py b/agent_braid/harness_assurance_risk.py
+index 00cc5e334377fef4bfc61f9e909ff1632f55f1fb..e75b1f7d6e4157c6f565613eb4ad478265a77480 100644
+--- a/agent_braid/harness_assurance_risk.py
++++ b/agent_braid/harness_assurance_risk.py
+@@ -6,7 +6,10 @@
+ and the operator's ``riskRules``: a diff touching a ``sensitive`` path, a diff over 400 changed lines and a
+ diff touching a shared file each raise ``pre-pr-review`` to ``R3``; an operator rule raises depth to its
+ ``raiseTo`` and mode to at least its ``modeAtLeast`` when one of its paths matches and the diff has at least
+-``minChangedLines`` changed lines. A documentation-only change (only contributor-documentation paths, none
++``minChangedLines`` changed lines. ``check_profile_binding`` re-derives every reason that needs no repository
++impact (the size and shared-file defaults and the operator rules) from a classification's own paths and line
++count under a given profile, so a classification computed under another profile is refused (``compile_artifact``
++calls it). A documentation-only change (only contributor-documentation paths, none
+ sensitive) is reported as ``docsOnly``. ``apply_risk`` applies a classification to a resolved view and takes the
+ maximum of the configured and the raised value, so a rule below the configured depth or mode leaves the
+ configured value standing and nothing is ever lowered; ``check_raise_only`` refuses, with ``invalid-risk-rule``,
+@@ -21,6 +24,7 @@ from __future__ import annotations
+ import copy
+ import fnmatch
+ from collections.abc import Iterable, Mapping
++from types import MappingProxyType
+ from typing import Any
+ 
+ from .harness_assurance import (
+@@ -70,6 +74,34 @@ def _matches(path: str, pattern: str) -> bool:
+     return fnmatch.fnmatchcase(path, pattern)
+ 
+ 
++def _reason(rule: str, raise_to: str, mode_at_least: str | None) -> dict[str, Any]:
++    return {"rule": rule, "raiseTo": raise_to, "modeAtLeast": mode_at_least}
++
++
++SENSITIVE_REASON = MappingProxyType(_reason("sensitive-path", DEFAULT_RAISE, None))
++SIZE_REASON = MappingProxyType(_reason("size-over-400", DEFAULT_RAISE, None))
++SHARED_REASON = MappingProxyType(_reason("shared-file", DEFAULT_RAISE, None))
++
++
++def _reason_key(reason: Mapping[str, Any]) -> tuple[str, str, str]:
++    return (reason["rule"], reason["raiseTo"], reason["modeAtLeast"] or "")
++
++
++def _derived_reasons(profile: Mapping[str, Any], paths: list[str], changed_lines: int) -> list[dict[str, Any]]:
++    """Every reason that follows from the paths and line count alone: all but ``sensitive-path`` (impact)."""
++    reasons = []
++    if changed_lines > SIZE_THRESHOLD:
++        reasons.append(dict(SIZE_REASON))
++    if any(path in SHARED_FILES for path in paths):
++        reasons.append(dict(SHARED_REASON))
++    for rule in profile["riskRules"]:
++        match = rule["match"]
++        if changed_lines >= match["minChangedLines"] and any(
++                _matches(path, pattern) for path in paths for pattern in match["paths"]):
++            reasons.append(_reason(rule["id"], rule["raiseTo"], rule["modeAtLeast"]))
++    return reasons
++
++
+ def check_raise_only(profile: Any) -> None:
+     """Refuse a profile whose risk rule would lower its own ``pre-pr-review`` depth or mode."""
+     _check_raise_only(validate_profile(profile))
+@@ -92,23 +124,9 @@ def classify_risk(profile: Any, paths: Any, changed_lines: Any, impact: Any) ->
+     if (getattr(impact, "paths", None) != tuple(normalized) or type(getattr(impact, "sensitive", None)) is not bool
+             or not isinstance(getattr(impact, "domains", None), tuple)):
+         raise _refuse()
+-    reasons: list[dict[str, Any]] = []  # a list: an operator rule id equal to a default name cannot replace it
+-
+-    def add(rule: str, raise_to: str, mode_at_least: str | None) -> None:
+-        reasons.append({"rule": rule, "raiseTo": raise_to, "modeAtLeast": mode_at_least})
+-
+-    if impact.sensitive:
+-        add("sensitive-path", DEFAULT_RAISE, None)
+-    if changed_lines > SIZE_THRESHOLD:
+-        add("size-over-400", DEFAULT_RAISE, None)
+-    if any(path in SHARED_FILES for path in normalized):
+-        add("shared-file", DEFAULT_RAISE, None)
+-    for rule in profile["riskRules"]:
+-        match = rule["match"]
+-        if changed_lines >= match["minChangedLines"] and any(
+-                _matches(path, pattern) for path in normalized for pattern in match["paths"]):
+-            add(rule["id"], rule["raiseTo"], rule["modeAtLeast"])
+-    ordered = sorted(reasons, key=lambda r: (r["rule"], r["raiseTo"], r["modeAtLeast"] or ""))
++    # a list: an operator rule id equal to a default name cannot replace it
++    reasons = ([dict(SENSITIVE_REASON)] if impact.sensitive else []) + _derived_reasons(profile, normalized, changed_lines)
++    ordered = sorted(reasons, key=_reason_key)
+     depth = max((r["raiseTo"] for r in ordered), key=DEPTHS.index, default=None)
+     mode = max((r["modeAtLeast"] for r in ordered if r["modeAtLeast"]), key=MODES.index, default=None)
+     docs_only = bool(normalized) and not impact.sensitive and set(impact.domains) == {DOCS_DOMAIN}
+@@ -125,6 +143,24 @@ def classify_risk(profile: Any, paths: Any, changed_lines: Any, impact: Any) ->
+     }
+ 
+ 
++def check_profile_binding(profile: Any, classification: Any) -> None:
++    """Refuse (``invalid-diff-summary``) a classification that ``profile`` would not produce from its own paths.
++
++    The reasons must be exactly those ``classify_risk`` derives under ``profile`` from the classification's paths
++    and changed-line count, plus at most the impact-dependent ``sensitive-path`` reason, which only the repository
++    impact can confirm (the recorded caller-supplied impact residual). A classification computed under another
++    profile, or with an operator rule dropped, added or altered, is refused.
++    """
++    profile = validate_profile(profile)
++    _check_classification(classification)
++    actual = sorted(classification["reasons"], key=_reason_key)
++    expected = _derived_reasons(profile, classification["paths"], classification["changedLines"])
++    for candidate in (expected, [*expected, dict(SENSITIVE_REASON)]):
++        if actual == sorted(candidate, key=_reason_key):
++            return
++    raise _refuse()
++
++
+ def _check_classification(value: Any) -> None:
+     _require(type(value) is dict and set(value) == _CLASSIFICATION_KEYS and value["schema"] == RISK_FORMAT
+              and value["executionAuthorization"] is False, "invalid-diff-summary")
+@@ -144,7 +180,8 @@ def _check_consistency(value: Mapping[str, Any]) -> None:
+     """The classification must agree with itself: ``docsOnly`` is the one field that lowers the required reviews.
+ 
+     Mirrors ``classify_risk``: reasons in canonical order, the raise values are the maxima over the reasons, the
+-    risk class follows from them, and the fixed Q5 rules the paths and line count trigger are present. A
++    risk class follows from them, and the fixed Q5 rules the paths and line count trigger are present with their
++    canonical ``R3`` raise (an ``R2`` reason under a default name does not satisfy one). A
+     documentation-only claim needs paths and no ``sensitive-path`` reason. A forgery that stays consistent with its
+     own paths can only be caught by recomputing the classification from the diff.
+     """
+@@ -158,8 +195,9 @@ def _check_consistency(value: Mapping[str, Any]) -> None:
+     _require(keys == sorted(keys) and value["raiseDepthTo"] == depth and value["raiseModeTo"] == mode
+              and value["riskClass"] == expected, "invalid-diff-summary")
+     _require(not docs_only or (bool(value["paths"]) and "sensitive-path" not in names), "invalid-diff-summary")
+-    _require(value["changedLines"] <= SIZE_THRESHOLD or "size-over-400" in names, "invalid-diff-summary")
+-    _require(not any(path in SHARED_FILES for path in value["paths"]) or "shared-file" in names, "invalid-diff-summary")
++    _require(value["changedLines"] <= SIZE_THRESHOLD or SIZE_REASON in reasons, "invalid-diff-summary")
++    _require(not any(path in SHARED_FILES for path in value["paths"]) or SHARED_REASON in reasons,
++             "invalid-diff-summary")
+ 
+ 
+ def apply_risk(resolved: Mapping[str, Any], classification: Any) -> dict[str, Any]:

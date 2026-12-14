@@ -1,0 +1,834 @@
+{
+  "caps": {
+    "maxHunksPerTask": 200,
+    "sampling": "deterministic index stride above the cap"
+  },
+  "counts": {
+    "byStatus": {
+      "graded": 162,
+      "graded-by-import": 20,
+      "inapplicable": 0,
+      "run-error": 1,
+      "ungraded": 56
+    },
+    "hunks": 239,
+    "tasks": 27,
+    "tasksSampled": [],
+    "ungradedFractionMax": 0.5,
+    "ungradedFractionMedian": 0.2222
+  },
+  "date": "2026-12-13",
+  "executedChecks": [
+    {
+      "command": "python3 scripts/har_task_ablation.py run --jobs 2 --scratch <scratch> --output evidence/t009-ablation.json",
+      "exitCode": 0,
+      "scope": "Linux, Python 3.13, at most 2 jobs; no model, container or network"
+    }
+  ],
+  "executionAuthorization": false,
+  "provenance": "Every task was measured with the script whose hash is scriptSha256: the 21 tasks first measured with an earlier script version were measured again with the final one (no per-task difference in hunk counts, statuses or ungraded hunks), and the 6 others (pr-1045, pr-1299, pr-1318, pr-1357, pr-462, pr-1013) were run with it after the empty-reduction fix.",
+  "timeoutReproduction": {"hunk": "agent_braid/view_serve.py 533,7 of pr-1013", "result": "timeout (900 s) on 3 of 3 runs", "runs": "two full-task runs and one run of that hunk alone with the same timeout (a one-off driver that imports the script's functions); left as run-error"},
+  "limits": "Descriptive only: no task is rejected and no status changes. Hunk-level ablation is a lower bound on gaps. A graded hunk may be graded by one test only. Hunk headers list file and line ranges, no code.",
+  "method": "Hunk-level ablation of reference-solution.patch: each hunk removed alone from an OD-12b seeded initial tree, every oracle test run once; descriptive, never changes qaStatus; a lower bound on gaps because a hunk can mix graded and ungraded code",
+  "runtimeSeconds": {
+    "note": "sum of per-task seconds; at most 2 tasks ran at once, so wall time is about half",
+    "taskSecondsTotal": 3996.4
+  },
+  "scriptSha256": "84b2790e8e914e68b54a0d85912873bf150ac9b967d83f57a216c836120230b0",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T009 (OD-13)",
+  "tasks": [
+    {
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 1,
+      "hunks": 1,
+      "oracleTests": 61,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 4.1,
+      "taskId": "pr-1045",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 1,
+      "hunks": 1,
+      "oracleTests": 36,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 133.0,
+      "taskId": "pr-1299",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 1,
+      "hunks": 1,
+      "oracleTests": 38,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 3.5,
+      "taskId": "pr-1318",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 1,
+      "hunks": 1,
+      "oracleTests": 24,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 11.7,
+      "taskId": "pr-1357",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 2,
+      "hunks": 2,
+      "oracleTests": 47,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 3.7,
+      "taskId": "pr-1397",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 2,
+      "hunks": 2,
+      "oracleTests": 28,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 3.7,
+      "taskId": "pr-1428",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 7,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 7,
+      "hunks": 7,
+      "oracleTests": 187,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 8.9,
+      "taskId": "pr-1488",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 1,
+      "hunks": 1,
+      "oracleTests": 18,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 40.0,
+      "taskId": "pr-462",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 1,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "evaluated": 3,
+      "hunks": 3,
+      "oracleTests": 12,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 2.2,
+      "taskId": "pr-668",
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    {
+      "counts": {
+        "graded": 11,
+        "graded-by-import": 2,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "evaluated": 14,
+      "hunks": 14,
+      "oracleTests": 67,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 243.0,
+      "taskId": "pr-1348",
+      "ungradedFraction": 0.0714,
+      "ungradedHunks": [
+        {
+          "file": "scripts/spec072_development_arms.py",
+          "new": "196,7",
+          "old": "175,6"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 14,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "evaluated": 16,
+      "hunks": 16,
+      "oracleTests": 287,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 166.2,
+      "taskId": "pr-1048",
+      "ungradedFraction": 0.125,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "2617,7",
+          "old": "2492,7"
+        },
+        {
+          "file": "scripts/har_t009_attempt.py",
+          "new": "27,19",
+          "old": "27,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 35,
+        "graded-by-import": 5,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 8
+      },
+      "evaluated": 48,
+      "hunks": 48,
+      "oracleTests": 156,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 290.5,
+      "taskId": "pr-959",
+      "ungradedFraction": 0.1667,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "185,7",
+          "old": "157,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "204,8",
+          "old": "176,8"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "544,7",
+          "old": "407,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "564,12",
+          "old": "427,6"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "811,14",
+          "old": "577,12"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "1396,7",
+          "old": "1000,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "1691,7",
+          "old": "1210,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "2254,8",
+          "old": "1445,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 4,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "evaluated": 5,
+      "hunks": 5,
+      "oracleTests": 13,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 2.6,
+      "taskId": "pr-526",
+      "ungradedFraction": 0.2,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/forecast_resources.py",
+          "new": "1,181",
+          "old": "1,23"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 7,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "evaluated": 9,
+      "hunks": 9,
+      "oracleTests": 41,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 3.6,
+      "taskId": "pr-524",
+      "ungradedFraction": 0.2222,
+      "ungradedHunks": [
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "330,8",
+          "old": "261,7"
+        },
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "498,8",
+          "old": "415,6"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 3,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "evaluated": 4,
+      "hunks": 4,
+      "oracleTests": 76,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 64.3,
+      "taskId": "pr-1078",
+      "ungradedFraction": 0.25,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "12,10",
+          "old": "12,9"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 3
+      },
+      "evaluated": 12,
+      "hunks": 12,
+      "oracleTests": 30,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 21.2,
+      "taskId": "pr-1376",
+      "ungradedFraction": 0.25,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/lightning_adapter.py",
+          "new": "209,11",
+          "old": "195,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "77,7",
+          "old": "77,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "93,9",
+          "old": "93,8"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 10,
+        "graded-by-import": 1,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 4
+      },
+      "evaluated": 15,
+      "hunks": 15,
+      "oracleTests": 113,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 147.7,
+      "taskId": "pr-1049",
+      "ungradedFraction": 0.2667,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "14,9",
+          "old": "14,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1200,7",
+          "old": "1155,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1249,7",
+          "old": "1204,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1295,8",
+          "old": "1250,6"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 2,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 4
+      },
+      "evaluated": 15,
+      "hunks": 15,
+      "oracleTests": 91,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 10.9,
+      "taskId": "pr-1477",
+      "ungradedFraction": 0.2667,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_assurance_receipts.py",
+          "new": "4,13",
+          "old": "4,9"
+        },
+        {
+          "file": "agent_braid/harness_assurance_risk.py",
+          "new": "6,10",
+          "old": "6,7"
+        },
+        {
+          "file": "agent_braid/harness_assurance_risk.py",
+          "new": "124,9",
+          "old": "92,23"
+        },
+        {
+          "file": "agent_braid/harness_assurance_risk.py",
+          "new": "180,8",
+          "old": "144,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 3,
+        "inapplicable": 0,
+        "run-error": 1,
+        "ungraded": 2
+      },
+      "evaluated": 7,
+      "hunks": 7,
+      "oracleTests": 135,
+      "runErrors": [
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "535,7",
+          "old": "533,7",
+          "reason": "timeout"
+        }
+      ],
+      "sampled": false,
+      "seconds": 921.7,
+      "taskId": "pr-1013",
+      "ungradedFraction": 0.2857,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "13,7",
+          "old": "13,6"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "198,12",
+          "old": "197,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 14,
+        "graded-by-import": 5,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 9
+      },
+      "evaluated": 28,
+      "hunks": 28,
+      "oracleTests": 106,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 1617.2,
+      "taskId": "pr-1026",
+      "ungradedFraction": 0.3214,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "20,8",
+          "old": "20,8"
+        },
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "232,18",
+          "old": "227,42"
+        },
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "339,7",
+          "old": "312,7"
+        },
+        {
+          "file": "agent_braid/view_hooks.py",
+          "new": "12,10",
+          "old": "12,6"
+        },
+        {
+          "file": "agent_braid/view_hooks.py",
+          "new": "104,7",
+          "old": "96,7"
+        },
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "65,11",
+          "old": "63,13"
+        },
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "540,7",
+          "old": "491,6"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "22,8",
+          "old": "22,7"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "36,6",
+          "old": "35,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 1,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "evaluated": 3,
+      "hunks": 3,
+      "oracleTests": 50,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 24.8,
+      "taskId": "pr-1077",
+      "ungradedFraction": 0.3333,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "15,7",
+          "old": "15,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 6,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 3
+      },
+      "evaluated": 9,
+      "hunks": 9,
+      "oracleTests": 99,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 10.3,
+      "taskId": "pr-1363",
+      "ungradedFraction": 0.3333,
+      "ungradedHunks": [
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "47,7",
+          "old": "47,6"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "253,7",
+          "old": "236,7"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "271,7",
+          "old": "254,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 4,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "evaluated": 6,
+      "hunks": 6,
+      "oracleTests": 56,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 7.1,
+      "taskId": "pr-1380",
+      "ungradedFraction": 0.3333,
+      "ungradedHunks": [
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "13,7",
+          "old": "13,7"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "61,7",
+          "old": "61,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 3,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "evaluated": 5,
+      "hunks": 5,
+      "oracleTests": 238,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 68.1,
+      "taskId": "pr-1134",
+      "ungradedFraction": 0.4,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "100,9",
+          "old": "100,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "849,13",
+          "old": "844,10"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 7
+      },
+      "evaluated": 16,
+      "hunks": 16,
+      "oracleTests": 121,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 172.8,
+      "taskId": "pr-1069",
+      "ungradedFraction": 0.4375,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "26,8",
+          "old": "26,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "448,12",
+          "old": "446,10"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "922,10",
+          "old": "884,8"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1044,8",
+          "old": "984,9"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1419,19",
+          "old": "1360,13"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1520,7",
+          "old": "1451,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1530,4",
+          "old": "1461,4"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "evaluated": 4,
+      "hunks": 4,
+      "oracleTests": 19,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 7.1,
+      "taskId": "pr-1368",
+      "ungradedFraction": 0.5,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/lightning_adapter.py",
+          "new": "322,7",
+          "old": "279,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "77,7",
+          "old": "77,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "evaluated": 4,
+      "hunks": 4,
+      "oracleTests": 88,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 6.5,
+      "taskId": "pr-1649",
+      "ungradedFraction": 0.5,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_tools.py",
+          "new": "21,12",
+          "old": "21,7"
+        },
+        {
+          "file": "agent_braid/harness_tools.py",
+          "new": "826,7",
+          "old": "801,7"
+        }
+      ]
+    }
+  ],
+  "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+}
