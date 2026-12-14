@@ -134,7 +134,7 @@
           "id": "SC-001",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound native check for SC-001",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T001",
           "then": "the pending list contains zero questions from session B",
           "when": "only session A is connected"
@@ -150,7 +150,7 @@
           "id": "SC-002",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound native check for SC-002",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T002",
           "then": "zero reply controls are offered for that form",
           "when": "the adapter classifies it"
@@ -166,7 +166,7 @@
           "id": "SC-003",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound native check for SC-003",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T003",
           "then": "at most one reply is in flight for that host, session and form",
           "when": "the client submits"
@@ -182,7 +182,7 @@
           "id": "SC-004",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound native check for SC-004",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T004",
           "then": "delivery remains unknown and retry stays unavailable",
           "when": "the client reconciles"
@@ -198,7 +198,7 @@
           "id": "SC-005",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound native check for SC-005",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T005",
           "then": "zero matches occur outside volatile interactive state",
           "when": "the operator inspects Agent Braid logs, exports and telemetry"
@@ -214,7 +214,7 @@
           "id": "SC-006",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound native check for SC-006",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T006",
           "then": "reply is available while branch navigation is absent",
           "when": "the operator opens the question"
@@ -230,7 +230,7 @@
           "id": "SC-007",
           "obtained_evidence": [],
           "planned_evidence": "Observe SC-007 on the review candidate.",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T007",
           "then": "the process exits and drops its question cache",
           "when": "the operator disconnects"
@@ -246,7 +246,7 @@
           "id": "SC-008",
           "obtained_evidence": [],
           "planned_evidence": "Observe SC-008 on the review candidate.",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T008",
           "then": "the other session cannot be targeted by its form identifier",
           "when": "one is explicitly attached"
@@ -262,7 +262,7 @@
           "id": "SC-009",
           "obtained_evidence": [],
           "planned_evidence": "Observe SC-009 on the review candidate.",
-          "test_file": "specs/092-switchboard-pilot/tasks.md",
+          "test_file": "specs/093-switchboard-pilot/tasks.md",
           "test_name": "T009",
           "then": "the queue is cleared and submission is unavailable",
           "when": "the next authoritative read fails"

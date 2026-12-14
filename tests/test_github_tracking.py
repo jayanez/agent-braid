@@ -811,7 +811,7 @@ class UnpublishedMilestoneTests(unittest.TestCase):
         self.assertCountEqual(["M4.6 — Claude Code dynamic workflows", "Switchboard — single-host pilot"],
                               config["unpublished_milestones"])
         listed = {item["key"] for item in desired if item["milestone"] in config["unpublished_milestones"]}
-        self.assertTrue({"SPEC-052", "SPEC-053", "SPEC-057", "SPEC-058", "SPEC-059", "SPEC-092"} <= listed)
+        self.assertTrue({"SPEC-052", "SPEC-053", "SPEC-057", "SPEC-058", "SPEC-059", "SPEC-093"} <= listed)
 
 
 if __name__ == "__main__":

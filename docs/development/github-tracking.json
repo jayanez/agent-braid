@@ -425,7 +425,7 @@
       "milestone": "BL.6 — Lightning evaluation gates",
       "state": "open"
     },
-    "092-switchboard-pilot": {
+    "093-switchboard-pilot": {
       "milestone": "Switchboard — single-host pilot",
       "state": "open"
     }

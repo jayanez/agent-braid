@@ -11,8 +11,8 @@
 - Scope is VIS.1 as defined in [spec.md](spec.md), delivered as VIS.1a
   (coordination slice: probes and census first, then contract, coordination
   adapters, server, `--watch`, replay, Claude hooks, table view, Three.js scene)
-  and VIS.1b (host streams, OTLP, recording, export, effort pack, frames), with the
-  T035 go/no-go checkpoint between them. VIS.2–VIS.4 are in [tracks.md](tracks.md).
+  and VIS.1b (explicit local replay export after T035). VIS.2–VIS.4 are in
+  [tracks.md](tracks.md).
 - Order: owner-run probes (T030–T033) and the artifact census (T038) need no ADR
   and run first; their receipts become the ingest fixtures, so parsers are not
   tested only against documentation. The first visible result is the table view
@@ -174,7 +174,11 @@ allowed only when bound to an event or removed.
 
 Implementation tasks start after OD-1; T023 and T025 also need OD-2. Probes
 T030–T033 and the census T038 need per-probe owner authorization only. VIS.1b
-tasks start only after T035 records keep.
+proceeds with T021 under the [T035 decision](evidence/checkpoint-2026-12-14.md).
+Validate the replay before opening the destination. Reuse schema validation and
+SPEC-043 destination checks. Preserve the replay envelope and allowed provenance
+while redacting paths and omitting effort. Verify refusal and replay round trip
+against procedure_008. No host configuration or new ingestion is needed.
 
 ## Delegation overview amendment
 REQ-030 through REQ-036 use the existing sanitized event model, timeline renderer and shared cursor. Opening a tool marker selects its event sequence. The overview computes each label from the revealed events and groups eligible children within the current session. No ingest route or contract migration is required. T087 compares the two [walkthroughs](../../README.md) with an operator. T088 verifies the candidate against the [validation plan](validation-plan.md).

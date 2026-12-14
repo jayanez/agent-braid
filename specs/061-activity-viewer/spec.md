@@ -14,8 +14,7 @@ requested in the planning session of 2026-10-31 and accepted in the T001 review.
 [ADR 0032](../../docs/adr/0032-activity-viewer-companion.md) (companion boundary)
 and [ADR 0033](../../docs/adr/0033-vendored-threejs-mit-boundary.md) (vendored
 third-party code, Three.js pinned at r186) were accepted on 2026-11-01. Per
-[tasks.md](tasks.md): the VIS.1a slice is done except T009, T031, T033 and T035
-(go/no-go); the VIS.1b tasks (T014, T018, T021, T022, T027, T039) are open; VIS.1c
+[tasks.md](tasks.md): the VIS.1a slice is done except T009, T031 and T033. T035 is recorded; VIS.1b is scoped to replay export (T021); VIS.1c
 has T050 to T062 and T067 done and T063 to T066 open; VIS.1d has T068 to T072 and
 T074 done and T073 and T075 open; VIS.1e has T076 done and T077 to T086 open; the
 closure tasks T036 and T037 stay open until the VIS.1b closure. Each acceptance
@@ -78,10 +77,11 @@ VIS.1 is one milestone with two deliveries (VIS.1a, VIS.1b) and three amendment 
   and evidence panel, the Three.js scene (with ADR 0033), `serve`, `validate` and
   `env --host claude`. REQ-001 to REQ-004, REQ-006, REQ-010, REQ-013 to REQ-015,
   the hook part of REQ-005 and the matching parts of REQ-011 and REQ-012.
-- **VIS.1b — effort, recording, export and frames:** host stream adapters, OTLP
-  ingest, recording, export, the effort evidence pack and text, braille, SVG and
-  RGBA frames. REQ-007 to REQ-009, the OTLP part of REQ-005, the host stream part
-  of REQ-002 and the remaining parts of REQ-011 and REQ-012.
+- **VIS.1b — local replay export (T035 scope, 2026-12-14):** T021 implements
+  REQ-008 from an existing replay. Host stream adapters, OTLP ingest, recording,
+  effort packs and frames are deferred. The original requirements and task IDs
+  remain traceable for a future owner decision. See the
+  [checkpoint record](evidence/checkpoint-2026-12-14.md).
 
 - **VIS.1c — viewer redesign (amendment of 2026-11-04):** shared state model, 2D
   timeline as default view, repaired 3D map, design system and copy, contract
@@ -479,9 +479,13 @@ file and writes to a new private destination outside repositories, refusing
 existing, symlinked, repository or public destinations as in SPEC-043, and creates
 the destination exclusively with owner-only permissions. By default it omits
 `effort.sample` events and replaces absolute-path-like values in every string
-field with a fixed marker. Output is deterministic for the same input.
+field with a fixed marker. Output is deterministic for the same input. Under
+T035 the export always omits effort, retains permitted source references and
+hashes, and depends on no recording command or live ingestion. An invalid
+replay fails before creating a destination. The exported replay remains
+readable by Loom and gains no execution authority.
 
-**SC-008:** Given a recording with effort and path-bearing events, when export runs
+**SC-008:** Given an existing replay with effort and path-bearing events, when export runs
 twice to fresh destinations and once to each refused destination, then the two
 outputs are byte-identical, contain no effort event and no absolute path in any
 field (including paths seeded in free-text fields), and each
@@ -977,8 +981,8 @@ Verification is complete when the evidence below exists. Obtained so far, all pr
 
 - Each scenario SC-001 to SC-029 has a verification line in its REQ (procedures in [validation-plan.md](validation-plan.md) for REQ-001 to REQ-015, tasks for REQ-016 to REQ-029); `assurance.json` covers REQ-001 to REQ-015 only (T037, T066).
 - Host probes: `evidence/hv-t033-<date>.json` is planned (T033) and absent; `evidence/hv-t031-<date>.json` is to be rerun (T031).
-- VIS.1b: no evidence exists; its tasks are open and wait for T035 (T014 to T039).
-- `evidence/checkpoint-<date>.md` is planned (T035) and absent.
+- VIS.1b: T021 remains open. T035 defers T014, T018, T022, T027 and T039.
+- [T035 owner checkpoint](evidence/checkpoint-2026-12-14.md) records the disposition and limits.
 - The VoiceOver pass of T073 and T066 is planned and absent (SC-021, SC-026).
 - Closure records exist for VIS.1a ([owner-review-vis1a-closure-20261103.json](owner-review-vis1a-closure-20261103.json)) and VIS.1d ([owner-review-vis1d-closure-20261105.json](owner-review-vis1d-closure-20261105.json)); the VIS.1b, VIS.1c and VIS.1e closures are not recorded (T036, T037, T066).
 
@@ -1025,4 +1029,4 @@ Only what the sources leave open; all belong to the owner. Task states are as [t
 **SC-036:** Given a viewport of 767 CSS pixels, when the operator switches views with the keyboard, then both views expose the same selection and event prefix. Covers REQ-036.
 
 
-The operator comparison and T035 disposition remain pending. The historical assurance covers its original candidate.
+The [T035 checkpoint](evidence/checkpoint-2026-12-14.md) records the operator observations and scope decision. T087 lacks a per-view observation breakdown. The historical assurance covers its original candidate.

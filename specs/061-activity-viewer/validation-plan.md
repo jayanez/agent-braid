@@ -109,11 +109,13 @@ the third (labeled `host-estimate`), and identical telemetry store bytes. Comman
 
 ## procedure_008
 
-Export a recording twice to fresh private destinations and once each to an existing
+Export an existing valid replay twice to fresh private destinations and once each to an existing
 path, a symlink, a path inside a Git repository and a group-readable parent. Seed
 absolute paths in labels, shared resources and reasons. Assert byte-identical
 outputs without effort events or absolute paths in any field, owner-only
-permissions, and untouched refused destinations with nonzero exit. Command:
+permissions, permitted source references, and untouched refused destinations
+with nonzero exit. Open a resulting replay in Loom. Give export an invalid
+replay and verify that it fails without creating a destination. Command:
 `python3 -m unittest tests.test_view_export -v`.
 
 ## procedure_009
