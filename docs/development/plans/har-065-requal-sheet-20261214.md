@@ -10,7 +10,7 @@ Not an authorization: every native step is the owner's. The agent only prepares 
 
 | Packet item | State on 2026-12-14 |
 |---|---|
-| P1 / gap G-A1 (T012-01/02/03 code) | Ready in draft PR #1981, branch `claude/har-065-requal-t012`, head `03332c81`. Four reviews (correctness, simplification, quality, security), then two fix rounds. The security re-check is **GO** ([recheck-t012-requal-20261214.md](../../../specs/065-native-claude-containment/evidence/recheck-t012-requal-20261214.md)). CI green. **Not merged**: merging voids the 2026-11-17 issuance. |
+| P1 / gap G-A1 (T012-01/02/03 code) | Ready in draft PR #1981, branch `claude/har-065-requal-t012`, head `03332c81`. Four reviews (correctness, simplification, quality, security), then two fix rounds. The security re-check is **GO** (`specs/065-native-claude-containment/evidence/recheck-t012-requal-20261214.md` on #1981). CI green. **Not merged**: merging voids the 2026-11-17 issuance. |
 | P4 / gap G-A3 (`config_dir` cleanup) | **Closed by code.** Every run now purges the session state under the lock before the child starts, keeping `oauth-token`, `.claude.json` and `policy-limits*`. The bound check runs after that purge. Delete nothing by hand. |
 | G-A5 (scope) | Owner decision 2026-12-13: T012-01/02/03 only. |
 | G-A6 (founder question) | Needed. The probe catalog hash moves (`c8952ac3…` → `2d0273b8…`), so the standing rule FD-20261114-STANDING sends issuance back to you as a guided question at step A10. |
