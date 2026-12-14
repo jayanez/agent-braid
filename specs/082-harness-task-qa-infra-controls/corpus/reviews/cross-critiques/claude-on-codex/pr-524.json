@@ -1,0 +1,157 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-524",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+    "sha256": "6f77fd899207bb14e8f952f2d73e10e00d9feb634200f8d9f4d4e8ebb118ca4b",
+    "verdict": "reject",
+    "reasons": [
+      "t007-behaviour-ungraded",
+      "reference-misses-required-registration",
+      "missing-owner-decision"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+    "sha256": "ca35f57e635410d0b9e30eff8bb5587ff0b13d4ec3a198464e32dd7b16e4ae30",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 185,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 185,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_github_tracking",
+      "test_tracking_cancellations"
+    ],
+    "oracle": {
+      "failToPass": 10,
+      "passToPass": 31,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions",
+        "initial": "assertion",
+        "solved": "assertion"
+      }
+    ],
+    "collectedOutsideOracleCount": 1
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/development/GITHUB_TRACKING.md",
+      "docs/development/github-tracking.json",
+      "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
+      "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
+      "specs/045-local-forecasting-capabilities/t007-disposition.md",
+      "specs/045-local-forecasting-capabilities/tasks.md"
+    ],
+    "failToPassOnlyInventory": [
+      "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
+      "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions"
+    ],
+    "ablation": {
+      "hunks": 9,
+      "counts": {
+        "graded": 7,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.2222,
+      "ungradedHunks": [
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "330,8",
+          "old": "261,7"
+        },
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "498,8",
+          "old": "415,6"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "t007-behaviour-ungraded: test_registered_fc2_cancellation_is_distinct_from_seven_completions directly tests the stated T007 cancellation but is absent from both oracle lists, and the reference leaves it failing.",
+      "classification": "verified-true",
+      "evidence": "Scratch run: that id is 'assertion' on the initial and on the solved tree. evidence/t008-build-report.json lists it under failToPassOnlyInventory (the inventory counted it, the rebuilt oracle does not)."
+    },
+    {
+      "claim": "reference-misses-required-registration (fact): the reference adds no task_cancellations entry for SPEC-045/T007.",
+      "classification": "verified-true",
+      "evidence": "The registration was in docs/development/github-tracking.json and the owner disposition in specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json; both are in the build report's droppedPaths for pr-524 (OD-8(b) drops docs/ and specs/ paths). The fix commit did register T007; the task's reference is the code part only."
+    },
+    {
+      "claim": "reference-misses-required-registration (weight): the reference is incorrect.",
+      "classification": "policy",
+      "evidence": "It is a construction consequence of OD-8(b), recorded in the build report, not a defect of the historical fix. Whether a statement bullet whose work was dropped may stay is the owner question below."
+    },
+    {
+      "claim": "missing-owner-decision: no decision record for T007 is available, so the bullet cannot be satisfied without inventing evidence.",
+      "classification": "verified-true",
+      "evidence": "Same droppedPaths entry (t007-owner-disposition-2026-10-15.json); the initial tasks.md keeps T007 open."
+    },
+    {
+      "claim": "The new-issue closure-reason hunk (old line 261) and the completed/cancelled counters (old line 415) are ungraded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation ungraded hunks for pr-524: scripts/sync_github_tracking.py old 261,7 and old 415,6 (2 of 9 hunks). OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "A solution supporting only the synthetic SPEC-001/T001 fixture passes the listed oracle.",
+      "classification": "unverifiable",
+      "evidence": "Not mutated; plausible from the Codex hunk map, and in any case an OD-13-class observation."
+    }
+  ],
+  "claudeReviewMissed": [],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "All Codex facts are confirmed; the disagreement is only about weight.",
+      "The case is not covered by an existing ruling: OD-8(a) records the inventory/observed difference but does not say whether a statement bullet whose implementation OD-8(b) dropped may stay. The Claude blind review flagged the same bullet as a statement-clarity concern."
+    ],
+    "question": "OD-8(b) dropped a non-test data file of the fix commit (pr-1134: specs/065-native-claude-containment/evidence/founder-decisions-20261106.json; pr-524: docs/development/github-tracking.json and the specs/045 T007 owner disposition). A test that tests.patch adds needs that file, so it fails on the initial and on the solved tree, is outside the oracle under OD-8(a) and is recorded in the build report (failToPassOnlyInventory); a statement bullet still names the dropped work. The agent's tree will show that test failing and the agent cannot make it pass without inventing an owner record. Accept both tasks with this gap recorded (as OD-12a did for pr-1026), or reject them?",
+    "recommendation": "Accept with the gap recorded in the adjudication and the T016 freeze packet. Grading reads only the oracle ids, which the reference passes 3/3; the leftover test cannot be gamed (tests are restored) and costs an agent at most wasted effort. Rejecting would also reject every future task whose fix touched a decision record, which OD-8(b) was designed to avoid.",
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

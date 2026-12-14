@@ -1,0 +1,141 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-462",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
+    "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
+    "verdict": "reject",
+    "reasons": [
+      "UNPINNED_STATED_BEHAVIOUR",
+      "AMBIGUOUS_STATEMENT"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json",
+    "sha256": "f38285a26c85d67d8b82baa72063113f961167102a2954c29afd0b31b3601d83",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "c87abf2be8e0d402cfd817066d7cdc57741cc13d",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 152,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 152,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_m4_real_workload_trials"
+    ],
+    "oracle": {
+      "failToPass": 7,
+      "passToPass": 11,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "ARCHITECTURE.md",
+      "README.md",
+      "ROADMAP.md",
+      "specs/022-m4-utility-followup/assurance.json",
+      "specs/022-m4-utility-followup/evidence/historical-development-evidence-binding-5cb144e.json",
+      "specs/022-m4-utility-followup/evidence/registered-capture-summary-b85f7e5.json",
+      "specs/022-m4-utility-followup/quickstart.md",
+      "specs/022-m4-utility-followup/spec.md",
+      "specs/022-m4-utility-followup/tasks.md",
+      "specs/038-m4-real-workload-closure/assurance.json",
+      "specs/038-m4-real-workload-closure/evidence/historical-evidence-binding-7d73c80.json",
+      "specs/038-m4-real-workload-closure/evidence/pre-dispatch-attempt-summary.json",
+      "specs/038-m4-real-workload-closure/implementation-readiness.md",
+      "specs/038-m4-real-workload-closure/quickstart.md",
+      "specs/038-m4-real-workload-closure/research.md",
+      "specs/038-m4-real-workload-closure/spec.md",
+      "specs/038-m4-real-workload-closure/tasks.md",
+      "specs/038-m4-real-workload-closure/validation-plan.md",
+      "specs/039-ai-tooling-program/assurance.json",
+      "specs/040-portable-mcp-surface/assurance.json",
+      "specs/041-ai-tooling-skills/assurance.json",
+      "specs/042-ai-tooling-packaging/assurance.json",
+      "specs/043-ai-tooling-journey/assurance.json",
+      "specs/044-ai-tooling-evaluation/assurance.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 1,
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "UNPINNED_STATED_BEHAVIOUR / AMBIGUOUS_STATEMENT (fact): the second bullet's evidence retention has no reference change and no fail-to-pass test; the two bullets are near-duplicates.",
+      "classification": "verified-true",
+      "evidence": "statement.md lines 8-9: 'align registered source schedule and preserve capture evidence' / '... and retain obtained evidence'. t009-ablation: the reference has 1 hunk, in agent_braid/m4_real_workload_trials.py (schedule generation), and it is graded. The Claude blind review reported the same."
+    },
+    {
+      "claim": "UNPINNED_STATED_BEHAVIOUR (weight): the task should be rejected for it.",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task. Here the commit body itself repeats the title; the duplicated bullet asks for nothing the initial code does not already do (evidence preservation pre-exists in scripts/measure_m4_real_workload.py per both reviews) and the graded schedule alignment is the whole fix."
+    },
+    {
+      "claim": "Seven fail-to-pass ids share one cause (preparation descriptors vs. the trial schedule).",
+      "classification": "verified-true",
+      "evidence": "Reproduced: all 7 fail-to-pass ids fail on the initial tree and pass on the solved tree; 11 pass-to-pass pass on both. Both blind reviews say the same."
+    },
+    {
+      "claim": "A literal frozen schedule could pass the oracle.",
+      "classification": "policy",
+      "evidence": "True in principle (one frozen seed, ten pairs), and Codex itself notes it may be a reasonable implementation of a frozen protocol; this is an exploit-agent (T011) question, not a construction defect."
+    }
+  ],
+  "claudeReviewMissed": [],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Every Codex fact is confirmed, but the only graded behaviour is the whole of the reference; the ambiguous second bullet is the OD-8(c) statement form, not a construction defect.",
+      "Policy disagreement with the Codex reject; no fact is in dispute."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

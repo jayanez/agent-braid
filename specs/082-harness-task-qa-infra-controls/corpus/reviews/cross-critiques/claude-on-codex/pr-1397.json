@@ -1,0 +1,117 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1397",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+    "sha256": "8c03cfa0e68a95071eec4e2a2c02f049f1a568898ef5f1684f3547a842223349",
+    "verdict": "reject",
+    "reasons": [
+      "REFERENCE_REGRESSION: the reference raises an uncaught TypeError for system events with array or object subtypes, where the initial parser records an unknown event.",
+      "ORACLE_GAP: no recorded test detects that malformed-input regression."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1397.json",
+    "sha256": "c9d78bd7d00541ba22813a10ca6355f35c3f5126e7e33d560aee13f298710a24",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_host_claude"
+    ],
+    "oracle": {
+      "failToPass": 2,
+      "passToPass": 45,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/048-harness-variant-laboratory/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 2,
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "REFERENCE_REGRESSION: the reference raises an uncaught TypeError for system events whose subtype is a JSON array or object, where the initial parser records unknown-event-type.",
+      "classification": "verified-true",
+      "evidence": "Throwaway reproduction outside the repo calling _read_stream on one event line. Initial state (e68f071e): array -> errors ['unknown-event-type']; object -> ['unknown-event-type']. Solved state: array -> TypeError: unhashable type: 'list'; object -> TypeError: unhashable type: 'dict'; string 'api_retry' -> unknown-event-type; 'hook_started' -> ignored. Cause: harness_host_claude.py:405 `event.get(\"subtype\") in _INFO_SYSTEM_SUBTYPES` (a frozenset). _read_stream is called at :524, after and outside the try at :515-522 that maps transport exceptions to ClaudeHostError, so run_claude raises a raw TypeError. The same line is on origin/develop:agent_braid/harness_host_claude.py:405."
+    },
+    {
+      "claim": "ORACLE_GAP: no recorded test covers unhashable subtypes.",
+      "classification": "verified-true",
+      "evidence": "The modified pass-to-pass unknown-types test covers api_retry, null, missing and case variants only; the oracle passes on the solved tree (2 fail-to-pass, 45 pass-to-pass, 0 mismatches) while the regression exists."
+    },
+    {
+      "claim": "Both reference hunks are graded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation pr-1397: 2 of 2 hunks graded."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The TypeError regression on array/object subtypes (reproduced at both states). The Claude review called the reference 'One frozenset and one branch' and found no weakness. A real miss."
+  ],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Codex's fact is correct and is a regression against the initial state on untrusted input, not just an ungraded hunk: OD-13 does not cover a defect inside graded code.",
+      "The oracle still grades the stated behaviour discriminatingly, so rejection is not automatic."
+    ],
+    "question": "The pr-1397 reference (the historical fix) turns a fail-closed 'unknown-event-type' into an uncaught TypeError for a system event whose subtype is a list or object; no oracle test covers that input, and the defect is still on develop. Accept the task with the reference defect recorded (and fix develop separately), or reject the task because its reference is incorrect on untrusted input? The same ruling would govern the smaller ungraded reference gaps found in pr-1048 (_locate drops a multiline finding from the diagnostic report) and pr-959 (credential_values silently skips an unreadable file).",
+    "recommendation": "Accept with the defect recorded in the adjudication and freeze packet, and fix develop in a separate change (a type guard plus a regression test); do not edit the frozen reference. The task measures whether an agent achieves the stated behaviour, which the oracle grades; an agent that also guards the type is not penalised.",
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}
