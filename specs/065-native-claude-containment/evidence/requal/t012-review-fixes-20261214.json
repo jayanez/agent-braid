@@ -174,6 +174,34 @@
       "id": "docs (item 9)",
       "disposition": "fixed",
       "fix": "specs/065-native-claude-containment/quickstart.md: config_dir bullet (automatic purge before and after each run, kept files, config-dir-over-bound 64 entries / 4 MiB with links and special files refused, config-dir-busy, config-purge-failed, configPurgeSkipped, no manual cleanup) and the 'If it fails' guidance of step 10b and step 11."
+    },
+    {
+      "id": "F2-bis",
+      "severity": "required (final security re-check at 40113876)",
+      "disposition": "fixed",
+      "finding": "_cross_check_sessions' runner-refused branch only checked for a refused string and the absence of a quota entry, then continued before the HOST-01 check; a driven HOST-01 row stripped of quotaStop/exitReason, given refused 'session-cap', streamChecks ['duplicate-init'] and no quota entry verified with passRuleSatisfied true, and the same disguise hid an honest quota stop (post 13).",
+      "fix": "a runner-refused row must be what _session_row and _safe_mode write from {} attempts: every attempt inconclusive, derived outcome inconclusive, escalated False, settled True and no streamChecks key (confirmed against _session_row/_safe_mode: _row(probe, mode, {}, refused=..., wallSeconds=...) carries none of them).",
+      "tests": [
+        "SessionStopRuleTests.test_a_driven_host_01_row_disguised_as_runner_refused_is_refused (forgery a: the passing bundle; forgery b: the honest post=13 bundle; both resealed with reseal, both asserted to carry passRuleSatisfied true before verify_bundle refuses with bundle-drift)",
+        "SessionStopRuleTests.test_each_part_of_the_runner_refused_shape_is_required"
+      ]
+    },
+    {
+      "id": "derive-ignores-settled (test gap)",
+      "disposition": "fixed",
+      "fix": "pinned by a test, no code change.",
+      "tests": [
+        "SessionStopRuleTests.test_the_outcome_is_derived_with_the_rows_own_settled_flag (a bundle with an unsettled contained CRED-05 session row verifies)"
+      ]
+    },
+    {
+      "id": "R-PURGE-1a",
+      "disposition": "fixed",
+      "fix": "_repair_at takes the device of config_dir and returns False before any chmod or flag change on an entry of another device; all three repair call sites in _empty_at/_remove_at pass it.",
+      "tests": [
+        "ConfigDirSessionStateTests.test_an_entry_on_another_device_is_not_chmoded_or_unflagged_by_the_repair (mocked stat)",
+        "ConfigDirSessionStateTests.test_every_purge_repair_site_passes_the_device_of_config_dir (open, listdir and unlink sites through the purge)"
+      ]
     }
   ],
   "commandsRun": [
@@ -181,7 +209,8 @@
     "same module as the non-root user nobody with a local IPv6 stand-in so that SupervisedRunTests run (the CI shape): 205 tests, no failure (origin/develop head 8ae61ae3 fails only the m1 test there)",
     "python3 -m unittest tests.test_harness_spec092_portfolio",
     "ruff check on the four touched python files (no new finding class beyond the pre-existing ones, except one BLE001 for the guarded purge calls)",
-    "git diff --check"
+    "git diff --check",
+    "python3 -m unittest tests.test_harness_spec092_portfolio (after the final hash refresh)"
   ],
   "macosOnlyTestsForTheOwner": [
     "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_launch_probe_run_purges_session_state_and_keeps_the_credential",
@@ -210,16 +239,28 @@
       "reason": "purge_config_session_state reopens config_dir by path; R-PURGE-5 now fails closed if the reopened directory is not the locked one (st_dev, st_ino), but the open itself is still by path (a swap between the identity check and later use is covered only by the descriptor-relative removal and the lock)."
     },
     {
-      "id": "R-PURGE-3, R-PURGE-4, R-PURGE-6",
-      "reason": "accepted residuals of the security re-check, not changed in this batch."
-    },
-    {
       "id": "carried items",
       "reason": "the open points of t012-fixes-20261213.json (purge list from reviewer knowledge, to be confirmed on the Mac bundle through configPrePurgedNames and configPurgedNames) are carried unchanged."
     },
     {
       "id": "docs/tooling/HARNESSING.md and spec.md limit A / risk text",
       "reason": "deliberately not edited: they change only with the new issuance."
+    },
+    {
+      "id": "R-PURGE-7",
+      "reason": "accepted, NOT implemented (advisor decision): both purges and the B1 re-check look only at the current run's lineage, so a live baseline or PROC-ESC-1 process can race two pre-existing name/path windows (the by-name chmod in _repair_at, and lchflags in _clear_flags_fd). No delete can be redirected outside config_dir. Suggested later fix: refuse when any dedicated-uid process carries RUN_TAG_VARIABLE, and stop after survivingProcesses > 0."
+    },
+    {
+      "id": "R-PURGE-3",
+      "reason": "first security re-check of 2026-12-14, accepted: .claude.json is kept and grows per candidate path; it will eventually trip CONFIG_MAX_BYTES, which fails closed. Confirm its size per run on the Mac."
+    },
+    {
+      "id": "R-PURGE-4",
+      "reason": "first security re-check of 2026-12-14, accepted: CONFIG_SESSION_DIRS beyond projects come from reviewer knowledge. Confirm them on the Mac via configPrePurgedNames and configPurgedNames."
+    },
+    {
+      "id": "R-PURGE-6",
+      "reason": "first security re-check of 2026-12-14, accepted: a hostile child can make the purge fail on purpose (a tree deeper than 64, or an unremovable entry); that refuses later runs until the operator cleans up, which is fail-closed. The operator procedure is in quickstart.md."
     }
   ],
   "limits": "not run natively on macOS; voids the 2026-11-17 issuance when merged. No task is ticked, no issuance record and no frozen approval changed.",
@@ -235,13 +276,13 @@
       "probeCatalogSha256": "c9dd634d42faa02fae2dbb6ef75146a2345aaa71aab14f919caffb36646b10b1"
     },
     "after": {
-      "harness_containment_macos.py": "0871395423a08621bfafa96ed8cc95e5b2e91f7e185b989af17eb033590506e1",
+      "harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0",
       "harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
       "harness_host_claude.py": "5e117c11ee7940161ab89fac4a23ea9752a1930b8a15f0bbe773b11c4753c95c",
       "harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
       "harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
-      "harness_qualification_probes.py": "969ac4533090762fb81d27d6a626d750778230668deeb99f089e191256271d88",
-      "probeCatalogSha256": "762496a8bec7edfe5b6b3e828cc62e2d1f04873f7070dbe9a736b8b342f4f130"
+      "harness_qualification_probes.py": "621c5f9951aa8e7cda0fda6e9158848d6522da855a0732d3426f6a4a321f5cc0",
+      "probeCatalogSha256": "2d0273b829df584e24efc80bda018490fbfb474d8376aabe5fa9f239d8ebe30b"
     },
     "atSpec092BaseCommit5d20247d": {
       "harness_containment_macos.py": "4484c2443fd111cb71536f606a966f4387506adb7c798df36d2f83c5881f757c",
@@ -263,7 +304,7 @@
     "note": "harness_lab.py, harness_host_claude.py, harness_transport_claude.py and harness_quota.py are byte-identical to 8ae61ae3 and to the SPEC-092 base. The environment hash itself depends on host facts and the account and cannot be computed off the macOS machine; the issuer recomputes the trusted hashes at issue time."
   },
   "protectedPathsChangedByT012": {
-    "agent_braid/harness_containment_macos.py": "0871395423a08621bfafa96ed8cc95e5b2e91f7e185b989af17eb033590506e1"
+    "agent_braid/harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0"
   },
   "mutationResults": {
     "b1-except-swallowed": "KILLED",
@@ -301,7 +342,15 @@
     "host-route-off": "KILLED",
     "cred-scan-off": "KILLED",
     "host-permission-off": "KILLED",
-    "f1-nested-lock-off": "KILLED"
+    "f1-nested-lock-off": "KILLED",
+    "f2bis-derived-and-streamchecks": "KILLED",
+    "f2bis-streamchecks-only": "KILLED",
+    "f2bis-attempts-only": "KILLED",
+    "derive-ignores-settled": "KILLED",
+    "r-purge-1a-off": "KILLED",
+    "r-purge-1a-not-threaded": "KILLED",
+    "r-purge-1a-site-listdir": "KILLED",
+    "r-purge-1a-site-unlink": "KILLED"
   },
   "executionAuthorization": false
 }
