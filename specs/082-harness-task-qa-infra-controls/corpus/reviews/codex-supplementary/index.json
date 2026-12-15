@@ -214,6 +214,11 @@
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-1.json",
       "sha256": "27fe953fd422ac27ff31e66ca0392f8cd93cfc315d79f720b7974dc8ed944e5c",
       "ownerChoice": "Reanudar con enmienda (Recomendado)"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+      "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7",
+      "ownerChoice": "Enmienda 2 hoy, lanzar mañana (Recomendado)"
     }
   ],
   "notRun": [
