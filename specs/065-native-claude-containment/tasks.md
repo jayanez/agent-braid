@@ -525,7 +525,7 @@ shared object store fails the portable-root check).
   31 %, weekly 21 %, extra usage off). `FD-20261114-STANDING` does not apply because the catalog changed, so the
   founder was asked (`evidence/founder-decisions-20261215.json`). Result `evidence/t009-20261215-result.md`; bundles
   `evidence/qualification/t009-20261215a/` and `evidence/qualification/t009-20261215b/`. Record
-  `evidence/qualification/issuance-2026-12-15.json` (sha256 `7f2286e7…926b`): trusted hashes containment
+  `evidence/qualification/issuance-2026-12-15.json` (sha256 `7f2286e7…1f37`): trusted hashes containment
   `1c5b514b…809b`, host `aa0cc469…d98e`, `expiresAt` 2027-01-14T14:51:03Z (30 days), the 2026-11-17 terms unchanged;
   it supersedes the 2026-11-17 record, which stays historical. Verification `evidence/t016.json`: both verifiers,
   `issued_records` and `verify_bundle` accept; edited records, a wrong environment hash, an untrusted hash, the
