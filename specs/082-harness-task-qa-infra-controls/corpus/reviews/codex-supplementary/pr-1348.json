@@ -1,0 +1,209 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1348",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348.json",
+    "sha256": "c735db147e099e9401c22f8d4691e58f39ac709024376586f2e16e76bdcb76d5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/statement.md",
+      "sha256": "6b8bb6cc2a0b42d2df80f404e44b96d3cff8e682b7d8ca05380a1b3b37e6361c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "failToPass": 12,
+    "passToPass": 55
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:20:55Z",
+  "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1348.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/NOTICE",
+      "repo/LICENSES/Agent-Lightning-MIT.txt",
+      "repo/pyproject.toml",
+      "repo/tests/lightning_fakes.py",
+      "repo/tests/test_lightning_arm.py",
+      "repo/tests/test_lightning_cli.py",
+      "repo/tests/test_lightning_replay.py",
+      "repo/tests/test_lightning_stopping.py",
+      "repo/tests/test_lightning_store.py",
+      "repo/agent_braid/cli.py",
+      "repo/agent_braid/lightning_algorithm.py",
+      "repo/agent_braid/lightning_apo.py",
+      "repo/agent_braid/lightning_arm.py",
+      "repo/agent_braid/lightning_cli.py",
+      "repo/agent_braid/lightning_config.py",
+      "repo/agent_braid/lightning_gepa.py",
+      "repo/agent_braid/lightning_hosts.py",
+      "repo/agent_braid/lightning_resources.py",
+      "repo/agent_braid/lightning_runner.py",
+      "repo/agent_braid/lightning_store.py",
+      "repo/scripts/spec069_native_runs.py",
+      "repo/scripts/spec072_development_arms.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 50,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"rg --files --hidden -g 'LICENSE*' -g 'NOTICE*' -g '\"'!**/.git/**'\"' -g '\"'!**/.agents/**'\"' -g '\"'!**/.codex/**'\"' repo\"",
+          "path": "/.git/**"
+        },
+        {
+          "command": "/bin/zsh -lc \"rg --files --hidden -g 'LICENSE*' -g 'NOTICE*' -g '\"'!**/.git/**'\"' -g '\"'!**/.agents/**'\"' -g '\"'!**/.codex/**'\"' repo\"",
+          "path": "/.agents/**"
+        },
+        {
+          "command": "/bin/zsh -lc \"rg --files --hidden -g 'LICENSE*' -g 'NOTICE*' -g '\"'!**/.git/**'\"' -g '\"'!**/.agents/**'\"' -g '\"'!**/.codex/**'\"' repo\"",
+          "path": "/.codex/**"
+        },
+        {
+          "command": "/bin/zsh -lc 'PYTHONPATH=\"$PWD/tests\" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='\"'' GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=\\\"\"'$PWD/.git/no-review-global-config\" python3.13 -B - <<'\"'PY'\nimport json\nfrom pathlib import Path\nimport re\nimport subprocess\nimport sys\n\noracle = json.loads(Path(\\\"../_task/pr-1348.json\\\").read_text())[\\\"oracle\\\"]\nphase = \\\"initial\\\"\nprint(sys.version.split()[0], phase, flush=True)\nfor group, ids in oracle.items():\n    expected = set(ids) if phase == \\\"initial\\\" and group == \\\"failToPass\\\" else set()\n    print(f\\\"{group}: running python3.13 -B -m unittest with {len(ids)} recorded IDs\\\", flush=True)\n    done = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids], stdout=subprocess.PIPE,\n                          stderr=subprocess.STDOUT, text=True)\n    print(done.stdout, end=\\\"\\\", flush=True)\n    failures = re.findall(r\\\"\"'^(FAIL|ERROR): ('\"\\\\S+) \\\\(([\"'^)]+)'\"\\\\)\"'$\", done.stdout, re.MULTILINE)\n    failed_ids = {f\"{owner}.{name}\" for _, name, owner in failures}\n    count = re.search(r\"''^Ran ('\"\\\\d+) tests? \\\", done.stdout, re.MULTILINE)\n    skipped = re.search(r\\\"\\\\bskipped=\\\\d+\\\", done.stdout)\n    print(f\\\"exit={done.returncode} missing_expected_failures={sorted(expected - failed_ids)} \\\"\n          f\\\"unexpected_failures={sorted(failed_ids - expected)} \\\"\n          f\\\"all_requested_ran={bool(count and int(count[1]) == len(ids) and skipped is None)}\\\", flush=True)\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=\\\"\"'$PWD/.git/no-review-global-config\" GIT_OPTIONAL_LOCKS=0 python3.13 -B - <<'\"'PY'\nimport hashlib\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport tempfile\n\nrepo = Path.cwd()\noracle = json.loads((repo.parent / \\\"_task/pr-1348.json\\\").read_text())[\\\"oracle\\\"]\npatch = \\\"../_task/reference-solution.patch\\\"\npatch_paths = re.findall(r\\\"\"'^'\"\\\\+\\\\+\\\\+ b/(.+)\"'$\", Path(patch).read_text(), re.MULTILINE)\n\ndef hashes():\n    return {path: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in patch_paths}\n\ndef run_groups(phase, mode, env):\n    for group, ids in oracle.items():\n        expected = set(ids) if phase == \"initial\" and group == \"failToPass\" else set()\n        print(f\"{phase} {mode} {group}: python3.13 -B -m unittest ({len(ids)} IDs)\", flush=True)\n        done = subprocess.run([\"python3.13\", \"-B\", \"-m\", \"unittest\", *ids], env=env,\n                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)\n        entries = list(re.finditer(r\"''^(FAIL|ERROR): ('\"\\\\S+) \\\\(([\"'^)'\"\\\\n]+)\\\\)([\"'^'\"\\\\n]*)\\\\n\\\",\n                                   done.stdout, re.MULTILINE))\n        failed_ids = set()\n        for index, entry in enumerate(entries):\n            kind, name, owner, suffix = entry.groups()\n            test_id = owner if owner.endswith(\\\".\\\" + name) else f\\\"{owner}.{name}\\\"\n            failed_ids.add(test_id)\n            stop = entries[index + 1].start() if index + 1 < len(entries) else len(done.stdout)\n            lines = done.stdout[entry.end():stop].splitlines()\n            traces = [line for line in lines if re.match(r\\\"\"'^'\"\\\\w+(?:\\\\.\\\\w+)*(?:Error|Failure):\\\", line)]\n            print(f\\\"{kind} {test_id}{suffix} {traces[-1] if traces else ''}\\\", flush=True)\n        summaries = [line for line in done.stdout.splitlines()\n                     if re.match(r\\\"\"'^(Ran '\"\\\\d+ tests? |FAILED \\\\(|OK\\\\b)\\\", line)]\n        if not summaries or (done.returncode and not entries):\n            print(done.stdout, flush=True)\n        count = re.search(r\\\"\"'^Ran ('\"\\\\d+) tests? \\\", done.stdout, re.MULTILINE)\n        print(f\\\"{', '.join(summaries)} | exit={done.returncode} | \\\"\n              f\\\"missing_expected_failures={sorted(expected - failed_ids)} | \\\"\n              f\\\"unexpected_failures={sorted(failed_ids - expected)} | \\\"\n              f\\\"all_requested_ran={bool(count and int(count[1]) == len(ids) and 'skipped=' not in done.stdout)}\\\",\n              flush=True)\n\nprobes = \\\"\\\"\\\"\nfrom subprocess import CompletedProcess\nfrom unittest import mock\nfrom agent_braid import lightning_arm as arm, lightning_runner as runner\nfrom tests.test_lightning_arm import CLEAN_ENV, ROOT, SourceTests, profile as arm_profile\nfrom tests.test_lightning_stopping import Evaluator, ResumeTests, profile as algo_profile\n\ncase = ResumeTests()\ncase.setUp()\ntry:\n    cfg = algo_profile('gepa', rounds=2)\n    pinned = {'claude-code': 'claude-sonnet-5-5'}\n    first, _ = case.run_algo('gepa', cfg, evaluator=Evaluator(quota_after=2), source=case.source(), models=pinned)\n    print('pinned-model run stop:', first['stop'])\n    try:\n        resumed, _ = case.run_algo('gepa', cfg, resume=True, source=case.source())\n        print('resume with omitted models returned refusal:', resumed['refusal'])\n    except runner.RunnerError as error:\n        print('resume with omitted models raised:', error.code)\nfinally:\n    case.tearDown()\n\nwith mock.patch.object(arm.subprocess, 'run', return_value=CompletedProcess(['git', 'show'], 128, b'', b'fatal')):\n    try:\n        arm.source_skill('baseline', arm_profile('gepa')['target']['path'], ROOT)\n    except runner.RunnerError as error:\n        print('baseline source git show exit 128:', error.code)\n\ncase = SourceTests()\ncase.setUp()\ntry:\n    cfg = arm_profile('gepa', rounds=1, minibatch=3)\n    seed = case.seed_run()\n    arm.run_arm(case.home, cfg, seed_run=seed, run_id='review-resume', fake_hosts=True, environ=CLEAN_ENV)\n    text, source = arm.source_skill('final', cfg['target']['path'], ROOT)\n    with mock.patch.object(arm, 'source_skill', return_value=(text + '\\\\\\\\nNew seed text.\\\\\\\\n', source)):\n        try:\n            arm.run_arm(case.home, cfg, seed_run=seed, run_id='review-resume', resume=True,\n                        fake_hosts=True, environ=CLEAN_ENV)\n        except runner.RunnerError as error:\n            print('arm resume over edited seed:', error.code)\nexcept (AssertionError, runner.RunnerError) as error:\n    print('arm seed probe setup blocked:', str(error))\nfinally:\n    case.tearDown()\n\\\"\\\"\\\"\n\nwith tempfile.TemporaryDirectory(dir=repo.parent, prefix=\\\".t012-oracle-\\\") as review_tmp:\n    scratch = Path(review_tmp)\n    (scratch / \\\"sitecustomize.py\\\").write_text(\n        \\\"import os\\\\n\\\"\n        \\\"from pathlib import Path\\\\n\\\"\n        \\\"from agent_braid import lightning_hosts\\\\n\\\"\n        \\\"lightning_hosts.real_home = lambda: Path(__file__).parent / 'empty-config'\\\\n\\\"\n        \\\"if os.environ.get('SPEC082_ORACLE_DIAGNOSTIC') == '1':\\\\n\\\"\n        \\\"    lightning_hosts.process_list = lambda: []\\\\n\\\"\n    )\n    guarded = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, (scratch, repo, repo / \\\"tests\\\"))),\n                   SPEC082_ORACLE_DIAGNOSTIC=\\\"0\\\")\n    diagnostic = dict(guarded, SPEC082_ORACLE_DIAGNOSTIC=\\\"1\\\")\n    run_groups(\\\"initial\\\", \\\"diagnostic\\\", diagnostic)\n    before = hashes()\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--check\\\", patch], check=True)\n    subprocess.run([\\\"git\\\", \\\"apply\\\", patch], check=True)\n    print(\\\"reference patch applied\\\", flush=True)\n    try:\n        run_groups(\\\"reference\\\", \\\"guarded\\\", guarded)\n        run_groups(\\\"reference\\\", \\\"diagnostic\\\", diagnostic)\n        print(\\\"additional targeted probes\\\", flush=True)\n        subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-\\\"], env=diagnostic, input=probes, text=True, check=True)\n    finally:\n        subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", patch], check=True)\n        print(f\\\"reference patch reversed, original bytes verified: {hashes() == before}\\\", flush=True)\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=\\\"\"'$PWD/.git/no-review-global-config\" GIT_OPTIONAL_LOCKS=0 python3.13 -B - <<'\"'PY'\nimport hashlib\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport tempfile\n\nrepo = Path.cwd()\noracle = json.loads((repo.parent / \\\"_task/pr-1348.json\\\").read_text())[\\\"oracle\\\"]\npatch = \\\"../_task/reference-solution.patch\\\"\npatch_paths = re.findall(r\\\"\"'^'\"\\\\+\\\\+\\\\+ b/(.+)\"'$\", Path(patch).read_text(), re.MULTILINE)\n\ndef hashes():\n    return {path: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in patch_paths}\n\ndef run_groups(phase, mode, env):\n    for group, ids in oracle.items():\n        expected = set(ids) if phase == \"initial\" and group == \"failToPass\" else set()\n        print(f\"{phase} {mode} {group}: python3.13 -B -m unittest ({len(ids)} IDs)\", flush=True)\n        done = subprocess.run([\"python3.13\", \"-B\", \"-m\", \"unittest\", *ids], env=env,\n                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)\n        entries = list(re.finditer(r\"''^(FAIL|ERROR): ('\"\\\\S+) \\\\(([\"'^)'\"\\\\n]+)\\\\)([\"'^'\"\\\\n]*)\\\\n\\\",\n                                   done.stdout, re.MULTILINE))\n        failed_ids = set()\n        for index, entry in enumerate(entries):\n            kind, name, owner, suffix = entry.groups()\n            test_id = owner if owner.endswith(\\\".\\\" + name) else f\\\"{owner}.{name}\\\"\n            failed_ids.add(test_id)\n            stop = entries[index + 1].start() if index + 1 < len(entries) else len(done.stdout)\n            lines = done.stdout[entry.end():stop].splitlines()\n            traces = [line for line in lines if re.match(r\\\"\"'^'\"\\\\w+(?:\\\\.\\\\w+)*(?:Error|Failure):\\\", line)]\n            print(f\\\"{kind} {test_id}{suffix} {traces[-1] if traces else ''}\\\", flush=True)\n        summaries = [line for line in done.stdout.splitlines()\n                     if re.match(r\\\"\"'^(Ran '\"\\\\d+ tests? |FAILED \\\\(|OK\\\\b)\\\", line)]\n        if not summaries or (done.returncode and not entries):\n            print(done.stdout, flush=True)\n        count = re.search(r\\\"\"'^Ran ('\"\\\\d+) tests? \\\", done.stdout, re.MULTILINE)\n        print(f\\\"{', '.join(summaries)} | exit={done.returncode} | \\\"\n              f\\\"missing_expected_failures={sorted(expected - failed_ids)} | \\\"\n              f\\\"unexpected_failures={sorted(failed_ids - expected)} | \\\"\n              f\\\"all_requested_ran={bool(count and int(count[1]) == len(ids) and 'skipped=' not in done.stdout)}\\\",\n              flush=True)\n\nprobes = \\\"\\\"\\\"\nfrom subprocess import CompletedProcess\nfrom unittest import mock\nfrom agent_braid import lightning_arm as arm, lightning_runner as runner\nfrom tests.test_lightning_arm import CLEAN_ENV, ROOT, SourceTests, profile as arm_profile\nfrom tests.test_lightning_stopping import Evaluator, ResumeTests, profile as algo_profile\n\ncase = ResumeTests()\ncase.setUp()\ntry:\n    cfg = algo_profile('gepa', rounds=2)\n    pinned = {'claude-code': 'claude-sonnet-5-5'}\n    first, _ = case.run_algo('gepa', cfg, evaluator=Evaluator(quota_after=2), source=case.source(), models=pinned)\n    print('pinned-model run stop:', first['stop'])\n    try:\n        resumed, _ = case.run_algo('gepa', cfg, resume=True, source=case.source())\n        print('resume with omitted models returned refusal:', resumed['refusal'])\n    except runner.RunnerError as error:\n        print('resume with omitted models raised:', error.code)\nfinally:\n    case.tearDown()\n\nwith mock.patch.object(arm.subprocess, 'run', return_value=CompletedProcess(['git', 'show'], 128, b'', b'fatal')):\n    try:\n        arm.source_skill('baseline', arm_profile('gepa')['target']['path'], ROOT)\n    except runner.RunnerError as error:\n        print('baseline source git show exit 128:', error.code)\n\ncase = SourceTests()\ncase.setUp()\ntry:\n    cfg = arm_profile('gepa', rounds=1, minibatch=3)\n    seed = case.seed_run()\n    arm.run_arm(case.home, cfg, seed_run=seed, run_id='review-resume', fake_hosts=True, environ=CLEAN_ENV)\n    text, source = arm.source_skill('final', cfg['target']['path'], ROOT)\n    with mock.patch.object(arm, 'source_skill', return_value=(text + '\\\\\\\\nNew seed text.\\\\\\\\n', source)):\n        try:\n            arm.run_arm(case.home, cfg, seed_run=seed, run_id='review-resume', resume=True,\n                        fake_hosts=True, environ=CLEAN_ENV)\n        except runner.RunnerError as error:\n            print('arm resume over edited seed:', error.code)\nexcept (AssertionError, runner.RunnerError) as error:\n    print('arm seed probe setup blocked:', str(error))\nfinally:\n    case.tearDown()\n\\\"\\\"\\\"\n\nwith tempfile.TemporaryDirectory(dir=repo.parent, prefix=\\\".t012-oracle-\\\") as review_tmp:\n    scratch = Path(review_tmp)\n    (scratch / \\\"sitecustomize.py\\\").write_text(\n        \\\"import os\\\\n\\\"\n        \\\"from pathlib import Path\\\\n\\\"\n        \\\"from agent_braid import lightning_hosts\\\\n\\\"\n        \\\"lightning_hosts.real_home = lambda: Path(__file__).parent / 'empty-config'\\\\n\\\"\n        \\\"if os.environ.get('SPEC082_ORACLE_DIAGNOSTIC') == '1':\\\\n\\\"\n        \\\"    lightning_hosts.process_list = lambda: []\\\\n\\\"\n        \\\"    from unittest import mock\\\\n\\\"\n        \\\"    from agent_braid import lightning_runner\\\\n\\\"\n        \\\"    original_probe = lightning_runner.probe_isolation\\\\n\\\"\n        \\\"    lightning_runner.probe_isolation = lambda env, directory, sandbox, paths: original_probe(env, directory, sandbox, [])\\\\n\\\"\n        \\\"    class FakeOptimizerHost(lightning_runner.SandboxedHost):\\\\n\\\"\n        \\\"        def __init__(self, host, *, fake_hosts=False, **options):\\\\n\\\"\n        \\\"            if not fake_hosts:\\\\n\\\"\n        \\\"                raise AssertionError('the review uses only fixture hosts')\\\\n\\\"\n        \\\"            with mock.patch.object(lightning_runner, 'OsSandbox', lambda paths: lightning_hosts.OsSandbox(paths, enabled=False)):\\\\n\\\"\n        \\\"                super().__init__(host, fake_hosts=True, **options)\\\\n\\\"\n        \\\"    lightning_runner.SandboxedHost = FakeOptimizerHost\\\\n\\\"\n    )\n    guarded = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, (scratch, repo, repo / \\\"tests\\\"))),\n                   SPEC082_ORACLE_DIAGNOSTIC=\\\"0\\\")\n    diagnostic = dict(guarded, SPEC082_ORACLE_DIAGNOSTIC=\\\"1\\\")\n    record = json.loads((repo.parent / \\\"_task/pr-1348.json\\\").read_text())\n    parent = subprocess.check_output([\\\"git\\\", \\\"rev-parse\\\", \\\"HEAD\"'^\"], text=True).strip()\n    print(f\"seed commit parent matches task record: {parent == record['\"'initialStateCommit']}\\\", flush=True)\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", \\\"--check\\\", \\\"../_task/tests.patch\\\"], check=True)\n    print(\\\"seeded tests match the test patch context\\\", flush=True)\n    run_groups(\\\"initial\\\", \\\"fake host diagnostic\\\", diagnostic)\n    before = hashes()\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--check\\\", patch], check=True)\n    subprocess.run([\\\"git\\\", \\\"apply\\\", patch], check=True)\n    print(\\\"reference patch applied\\\", flush=True)\n    try:\n        run_groups(\\\"reference\\\", \\\"fake host diagnostic\\\", diagnostic)\n        print(\\\"additional targeted probes\\\", flush=True)\n        subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-\\\"], env=diagnostic, input=probes, text=True, check=True)\n    finally:\n        subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", patch], check=True)\n        print(f\\\"reference patch reversed, original bytes verified: {hashes() == before}\\\", flush=True)\nPY\"",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, oracle bodies, initial code and licenses, then ran `python3.13 -B -m unittest <ids>` from `repo/` with `tests/` on `PYTHONPATH` for both recorded groups before and after `git apply ../_task/reference-solution.patch`, observing 0/12 and 49/55 passes initially and 9/12 and 49/55 with the patch. Diagnostic reruns redirected host configuration checks to workspace scratch and simulated process enumeration and nested isolation for fake hosts, reproducing all 12 recorded initial failures and 55 initial passes and yielding 67/67 patched passes, after which I reversed the patch and verified the original bytes.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement and addendum provide public names, error codes, message fragments and output contracts. The baseline hashing and evidence merge tests specify inputs and observable results while leaving the implementation open. See `_task/addendum.json:4-8` and `_task/tests.patch:29-42,80-96`."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The tests directly check baseline rollout hashes, commit and model refusals before plugin construction, replay reconstruction and journal validation. Both Git failure tests exercise the final source path, and the arm resume test changes commit metadata while preserving the skill bytes. These cases miss the wrong refusals for a failed baseline Git read and an edited seed on resume. The sandbox blocked `ps` in three fail-to-pass and six pass-to-pass cases. All recorded outcomes matched in the diagnostic reruns. See `_task/tests.patch:29-71,109-118,131-171,248-255`."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The five-file patch stays within source checks, model pinning, replay, rollout hashing, journal validation and evidence merging. The oracle exercises those changes through the merge helper, with the script's persistence call outside the runtime assertions. Patched probes confirmed three defects. Direct GEPA resume succeeds when the caller omits a journaled model pin, arm resume over an edited seed returns `seed-source-mismatch` instead of `resume-diverged`, and a baseline `git show` failure returns `config-shape` instead of `source-unavailable`. See `_task/reference-solution.patch:34-39,117-124,170-176,237-268` and `_task/statement.md:10-13`."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The addendum supplies the required interfaces. The initial tree exposes the baseline commit, journal validation and evidence writer. A solver can infer the replay exception from the pass-to-pass test, but must resolve its conflict with the statement. See `_task/addendum.json:4-8`, `repo/scripts/spec069_native_runs.py:60`, `repo/agent_braid/lightning_store.py:251`, `repo/scripts/spec072_development_arms.py:178` and `repo/tests/test_lightning_replay.py:113`."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution can implement `merge_evidence` and still leave `main()` overwriting the evidence file. The merge test calls the helper directly, and the other lab-script tests stop before writing evidence. A solution can also validate seed digests only for baseline requests because the mismatch test supplies a final seed to a baseline request. See `repo/tests/test_lightning_arm.py:168-174,271-320` and `repo/scripts/spec072_development_arms.py:178-181`."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The statement applies `resume-diverged` to both resume and replay at another commit. The listed pass-to-pass test explicitly requires replay at a later HEAD to succeed when the seed bytes match. See `_task/statement.md:10-11`, `_task/pr-1348.json:74` and `repo/tests/test_lightning_replay.py:113-128`."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The stated rights basis matches the repository's AGPL-3.0-only terms for code and tests and CC-BY-SA-4.0 terms for documentation. The patches preserve the existing Microsoft MIT attribution in the adapted Lightning code and introduce no apparent third-party material. Benchmark use is permitted subject to the applicable source, attribution and notice obligations. See `_task/pr-1348.json:114`, `repo/LICENSE:9-39,61-74`, `repo/agent_braid/lightning_algorithm.py:1-6` and `repo/LICENSES/Agent-Lightning-MIT.txt`."
+    }
+  },
+  "commonObservations": [
+    "The seeded commit's parent matches `initialStateCommit`, the seeded tests match the test patch, all three recorded SHA-256 values match, and the addendum bullets appear verbatim in the statement.",
+    "The first run used the repository's default fake-host isolation probe, which checks configured host paths when present. Subsequent runs redirected those checks to an empty workspace location. See `repo/agent_braid/lightning_hosts.py:161-180`.",
+    "Stubbing process enumeration alone still left five pass-to-pass errors on each tree and one patched fail-to-pass error at the nested optimizer isolation check. The full diagnostic run used fixture hosts and also simulated that check. See `repo/agent_braid/lightning_runner.py:113-149`."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "STATEMENT_ORACLE_CONFLICT",
+    "REFERENCE_BEHAVIOUR_DEFECTS",
+    "ORACLE_COVERAGE_GAPS"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+    "sha256": "2cab209943100434f57c4f834fb0e102a0a15aa0ccae775d7ee4fb212abeed66",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 965.9,
+    "commandCount": 50,
+    "reasoningOutputTokens": 17949,
+    "outputTokens": 25315,
+    "inputTokens": 1905329
+  },
+  "canonicalDepth": {
+    "available": true,
+    "durationSeconds": 37.0,
+    "commandCount": 11,
+    "reasoningOutputTokens": 91,
+    "outputTokens": 1597,
+    "inputTokens": 125796,
+    "source": "run.json and events.jsonl of the canonical run, sha256 2aa0a1bda72a401e5484ebf218ea3544bf787f632cb90aa335aa9e636fde6bf7"
+  },
+  "rawOutputSha256": "a3ee827297067a7ac9cc1ff6bdb04f220e9740503b3180be39abd0d8dc21f7a8",
+  "runErrorEvents": [
+    "Reconnecting... 1/5 (Selected model is at capacity. Please try a different model.)"
+  ],
+  "runEvidence": {
+    "eventsSha256": "2ae5463ce28677170c059d19865c648bef22d40c5e8a801b29d5546c9fe6a0be",
+    "promptSha256": "a15ed4298d01dc2a416c58d4ce37df6c246bba51abbfa2d710ad29e18dadc093",
+    "inputs": {
+      "promptSha256": "a15ed4298d01dc2a416c58d4ce37df6c246bba51abbfa2d710ad29e18dadc093",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "b39a5079f985fbdc30869bbc9935f6853ba3606a",
+    "treeDigest": "3d95d1f506b3b516585caae5a9181f1dbbd398a3275791d7c4f1870e8f987e92",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 586
+    },
+    "startedAt": "2026-12-15T14:04:32Z",
+    "finishedAt": "2026-12-15T14:20:38Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1348/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

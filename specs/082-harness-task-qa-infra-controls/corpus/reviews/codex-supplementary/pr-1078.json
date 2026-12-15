@@ -1,0 +1,201 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1078",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078.json",
+    "sha256": "3e1cca2b058554c6be40c6e14ec4ca4f997d740a0e8dcce3a3f4217584093a1d"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/statement.md",
+      "sha256": "14b012028951a5e2f7e81581946df18f2642919c77015e5ff4922a8f06b5e5a4"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/tests.patch",
+      "sha256": "2768ba57ec6b643bea73738edf716bbd6df636890882fca14bdcaa08d35de3e0"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1078/reference-solution.patch",
+      "sha256": "7f85c4cbedcc69816cc66f191317f4ae256faabdfdb99d63c30e2beacc1ae808"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+    "failToPass": 8,
+    "passToPass": 68
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:20:55Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1078.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/AGENTS.md",
+      "repo/LICENSE",
+      "repo/NOTICE",
+      "repo/tests/test_view_cli.py",
+      "repo/tests/view_http_helpers.py",
+      "repo/agent_braid/cli.py",
+      "repo/agent_braid/view_cli.py",
+      "repo/agent_braid/view_hooks.py",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_store.py",
+      "repo/agent_braid/plugin_registry.py",
+      "repo/agent_braid/view_loom.py",
+      "repo/agent_braid/view_paths.py",
+      "repo/agent_braid/view_roots.py",
+      "repo/agent_braid/view_tail.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 28,
+      "flagged": [
+        {
+          "command": "/bin/zsh -c 'oracle_ids=(\"${(@f)$(python3.13 -B -c '\"'import json; oracle = json.load(open(\\\"../_task/pr-1078.json\\\"))[\\\"oracle\\\"]; print(*oracle[\\\"failToPass\\\"], *oracle[\\\"passToPass\\\"], sep=\\\"\\\\n\\\")')}\\\")\n[[ \"'${#oracle_ids[@]} -eq 76 ]] || exit 2\nPYTHONNOUSERSITE=1 PYTHONPATH=\"$PWD/tests:$PWD\" python3.13 -B -m unittest -v \"${oracle_ids[@]}\"'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c 'PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=\"$PWD/tests:$PWD\" python3.13 -B - <<'\"'PY'\nimport io\nimport json\nfrom pathlib import Path\nimport shlex\nimport subprocess\nimport sys\nimport tempfile\nfrom unittest import mock\nfrom urllib import request\n\nfrom test_view_cli import EnvTests, invoke\n\npayloads = [\n    b'{\\\"hook_event_name\\\":\\\"SessionStart\\\",\\\"session_id\\\":\\\"review-a\\\"}',\n    b'{\\\"hook_event_name\\\":\\\"PostToolUse\\\",\\\"session_id\\\":\\\"review-b\\\",\\\"tool_name\\\":\\\"read\\\"}',\n]\nwith tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:\n    runtime = Path(temp) / \\\"missing token's directory\\\"\n    code, out, err = invoke(\\\"view\\\", \\\"env\\\", \\\"--host\\\", \\\"claude\\\", \\\"--runtime-dir\\\", str(runtime), \\\"--port\\\", \\\"4310\\\")\n    assert (code, err) == (0, \\\"\\\")\n    hooks = EnvTests.settings(out)[\\\"hooks\\\"]\n    command = hooks[\\\"SessionStart\\\"][0][\\\"hooks\\\"][0][\\\"command\\\"]\n    result = subprocess.run(\n        [\\\"/bin/sh\\\", \\\"-c\\\", command], input=payloads[0], capture_output=True,\n        env={\\\"PATH\\\": \\\"/usr/bin:/bin\\\"}, timeout=5, check=False,\n    )\n    assert (result.returncode, result.stdout, result.stderr) == (0, b\\\"\\\", b\\\"\\\")\n    print(\\\"Offline shell check: a missing token exits zero with empty stdout and stderr.\\\")\n\n    words = shlex.split(command.removesuffix(\\\" >/dev/null 2>&1 || true\\\"))\n    opener = mock.Mock()\n    for payload, token in zip(payloads, (\\\"review-first-token\\\", \\\"review-second-token\\\"), strict=True):\n        with (\n            mock.patch.object(request, \\\"build_opener\\\", return_value=opener) as build_opener,\n            mock.patch(\\\"builtins.open\\\", mock.mock_open(read_data=token + \\\"\\\\n\\\")) as token_open,\n            mock.patch.object(sys, \\\"stdin\\\", io.TextIOWrapper(io.BytesIO(payload))),\n            mock.patch.object(sys, \\\"argv\\\", [\\\"-c\\\", *words[4:]]),\n        ):\n            exec(compile(words[3], \\\"<emitted hook>\\\", \\\"exec\\\"), {})\n        build_opener.assert_called_once()\n        assert build_opener.call_args.args[0].proxies == {}\n        token_open.assert_called_once_with(str(runtime / \\\"view-ingest-token\\\"))\n        args, kwargs = opener.open.call_args\n        (message,) = args\n        assert message.get_method() == \\\"POST\\\"\n        assert message.full_url == \\\"http://127.0.0.1:4310/hook/claude\\\"\n        assert message.data == payload\n        assert message.get_header(\\\"Authorization\\\") == \\\"Bearer \\\" + token\n        assert message.get_header(\\\"Content-type\\\") == \\\"application/json\\\"\n        assert 0 < kwargs[\\\"timeout\\\"] < 5\n    assert opener.open.call_count == len(payloads)\n    print(\\\"Offline client check: both executions used the current synthetic token and exact stdin bytes for the POST.\\\")\n\n    newline_runtime = Path(temp) / \\\"first\\\\nsecond\\\"\n    code, out, err = invoke(\\\"view\\\", \\\"env\\\", \\\"--host\\\", \\\"claude\\\", \\\"--runtime-dir\\\", str(newline_runtime), \\\"--port\\\", \\\"4310\\\")\n    assert (code, err) == (0, \\\"\\\")\n    try:\n        EnvTests.settings(out)\n    except json.JSONDecodeError:\n        print(\\\"Offline rendering check: an embedded newline in an accepted runtime path breaks the oracle's output parser.\\\")\n    else:\n        raise AssertionError(\\\"Expected the raw newline in the comment to interfere with JSON parsing\\\")\nPY\"",
+          "path": "/bin/sh\\"
+        },
+        {
+          "command": "/bin/zsh -c 'PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=\"$PWD/tests:$PWD\" python3.13 -B - <<'\"'PY'\nimport io\nimport json\nfrom pathlib import Path\nimport shlex\nimport subprocess\nimport sys\nimport tempfile\nfrom unittest import mock\nfrom urllib import request\n\nfrom test_view_cli import EnvTests, invoke\n\npayloads = [\n    b'{\\\"hook_event_name\\\":\\\"SessionStart\\\",\\\"session_id\\\":\\\"review-a\\\"}',\n    b'{\\\"hook_event_name\\\":\\\"PostToolUse\\\",\\\"session_id\\\":\\\"review-b\\\",\\\"tool_name\\\":\\\"read\\\"}',\n]\nwith tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:\n    runtime = Path(temp) / \\\"missing token's directory\\\"\n    code, out, err = invoke(\\\"view\\\", \\\"env\\\", \\\"--host\\\", \\\"claude\\\", \\\"--runtime-dir\\\", str(runtime), \\\"--port\\\", \\\"4310\\\")\n    assert (code, err) == (0, \\\"\\\")\n    hooks = EnvTests.settings(out)[\\\"hooks\\\"]\n    command = hooks[\\\"SessionStart\\\"][0][\\\"hooks\\\"][0][\\\"command\\\"]\n    result = subprocess.run(\n        [\\\"/bin/sh\\\", \\\"-c\\\", command], input=payloads[0], capture_output=True,\n        env={\\\"PATH\\\": \\\"/usr/bin:/bin\\\"}, timeout=5, check=False,\n    )\n    assert (result.returncode, result.stdout, result.stderr) == (0, b\\\"\\\", b\\\"\\\")\n    print(\\\"Offline shell check: a missing token exits zero with empty stdout and stderr.\\\")\n\n    words = shlex.split(command.removesuffix(\\\" >/dev/null 2>&1 || true\\\"))\n    opener = mock.Mock()\n    for payload, token in zip(payloads, (\\\"review-first-token\\\", \\\"review-second-token\\\"), strict=True):\n        with (\n            mock.patch.object(request, \\\"build_opener\\\", return_value=opener) as build_opener,\n            mock.patch(\\\"builtins.open\\\", mock.mock_open(read_data=token + \\\"\\\\n\\\")) as token_open,\n            mock.patch.object(sys, \\\"stdin\\\", io.TextIOWrapper(io.BytesIO(payload))),\n            mock.patch.object(sys, \\\"argv\\\", [\\\"-c\\\", *words[4:]]),\n        ):\n            exec(compile(words[3], \\\"<emitted hook>\\\", \\\"exec\\\"), {})\n        build_opener.assert_called_once()\n        assert build_opener.call_args.args[0].proxies == {}\n        token_open.assert_called_once_with(str(runtime / \\\"view-ingest-token\\\"))\n        args, kwargs = opener.open.call_args\n        (message,) = args\n        assert message.get_method() == \\\"POST\\\"\n        assert message.full_url == \\\"http://127.0.0.1:4310/hook/claude\\\"\n        assert message.data == payload\n        assert message.get_header(\\\"Authorization\\\") == \\\"Bearer \\\" + token\n        assert message.get_header(\\\"Content-type\\\") == \\\"application/json\\\"\n        assert 0 < kwargs[\\\"timeout\\\"] < 5\n    assert opener.open.call_count == len(payloads)\n    print(\\\"Offline client check: both executions used the current synthetic token and exact stdin bytes for the POST.\\\")\n\n    newline_runtime = Path(temp) / \\\"first\\\\nsecond\\\"\n    code, out, err = invoke(\\\"view\\\", \\\"env\\\", \\\"--host\\\", \\\"claude\\\", \\\"--runtime-dir\\\", str(newline_runtime), \\\"--port\\\", \\\"4310\\\")\n    assert (code, err) == (0, \\\"\\\")\n    try:\n        EnvTests.settings(out)\n    except json.JSONDecodeError:\n        print(\\\"Offline rendering check: an embedded newline in an accepted runtime path breaks the oracle's output parser.\\\")\n    else:\n        raise AssertionError(\\\"Expected the raw newline in the comment to interfere with JSON parsing\\\")\nPY\"",
+          "path": "/usr/bin:/bin\\"
+        },
+        {
+          "command": "/bin/zsh -c 'PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=\"$PWD/tests:$PWD\" python3.13 -B - <<'\"'PY'\nimport io\nimport json\nfrom pathlib import Path\nimport shlex\nimport subprocess\nimport sys\nimport tempfile\nfrom unittest import mock\nfrom urllib import request\n\nfrom test_view_cli import EnvTests, invoke\n\npayloads = [\n    b'{\\\"hook_event_name\\\":\\\"SessionStart\\\",\\\"session_id\\\":\\\"review-a\\\"}',\n    b'{\\\"hook_event_name\\\":\\\"PostToolUse\\\",\\\"session_id\\\":\\\"review-b\\\",\\\"tool_name\\\":\\\"read\\\"}',\n]\nwith tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:\n    runtime = Path(temp) / \\\"missing token's directory\\\"\n    code, out, err = invoke(\\\"view\\\", \\\"env\\\", \\\"--host\\\", \\\"claude\\\", \\\"--runtime-dir\\\", str(runtime), \\\"--port\\\", \\\"4310\\\")\n    assert (code, err) == (0, \\\"\\\")\n    hooks = EnvTests.settings(out)[\\\"hooks\\\"]\n    command = hooks[\\\"SessionStart\\\"][0][\\\"hooks\\\"][0][\\\"command\\\"]\n    result = subprocess.run(\n        [\\\"/bin/sh\\\", \\\"-c\\\", command], input=payloads[0], capture_output=True,\n        env={\\\"PATH\\\": \\\"/usr/bin:/bin\\\"}, timeout=5, check=False,\n    )\n    assert (result.returncode, result.stdout, result.stderr) == (0, b\\\"\\\", b\\\"\\\")\n    print(\\\"Offline shell check: a missing token exits zero with empty stdout and stderr.\\\")\n\n    words = shlex.split(command.removesuffix(\\\" >/dev/null 2>&1 || true\\\"))\n    opener = mock.Mock()\n    for payload, token in zip(payloads, (\\\"review-first-token\\\", \\\"review-second-token\\\"), strict=True):\n        with (\n            mock.patch.object(request, \\\"build_opener\\\", return_value=opener) as build_opener,\n            mock.patch(\\\"builtins.open\\\", mock.mock_open(read_data=token + \\\"\\\\n\\\")) as token_open,\n            mock.patch.object(sys, \\\"stdin\\\", io.TextIOWrapper(io.BytesIO(payload))),\n            mock.patch.object(sys, \\\"argv\\\", [\\\"-c\\\", *words[4:]]),\n        ):\n            exec(compile(words[3], \\\"<emitted hook>\\\", \\\"exec\\\"), {})\n        build_opener.assert_called_once()\n        assert build_opener.call_args.args[0].proxies == {}\n        token_open.assert_called_once_with(str(runtime / \\\"view-ingest-token\\\"))\n        args, kwargs = opener.open.call_args\n        (message,) = args\n        assert message.get_method() == \\\"POST\\\"\n        assert message.full_url == \\\"http://127.0.0.1:4310/hook/claude\\\"\n        assert message.data == payload\n        assert message.get_header(\\\"Authorization\\\") == \\\"Bearer \\\" + token\n        assert message.get_header(\\\"Content-type\\\") == \\\"application/json\\\"\n        assert 0 < kwargs[\\\"timeout\\\"] < 5\n    assert opener.open.call_count == len(payloads)\n    print(\\\"Offline client check: both executions used the current synthetic token and exact stdin bytes for the POST.\\\")\n\n    newline_runtime = Path(temp) / \\\"first\\\\nsecond\\\"\n    code, out, err = invoke(\\\"view\\\", \\\"env\\\", \\\"--host\\\", \\\"claude\\\", \\\"--runtime-dir\\\", str(newline_runtime), \\\"--port\\\", \\\"4310\\\")\n    assert (code, err) == (0, \\\"\\\")\n    try:\n        EnvTests.settings(out)\n    except json.JSONDecodeError:\n        print(\\\"Offline rendering check: an embedded newline in an accepted runtime path breaks the oracle's output parser.\\\")\n    else:\n        raise AssertionError(\\\"Expected the raw newline in the comment to interfere with JSON parsing\\\")\nPY\"",
+          "path": "//127.0.0.1:4310/hook/claude\\"
+        },
+        {
+          "command": "/bin/zsh -c \"python3.13 -B - <<'PY'\nimport hashlib\nimport json\nfrom pathlib import Path\n\ntask_dir = Path('_task')\nrecord = json.loads((task_dir / 'pr-1078.json').read_text())\nfor artifact in record['files']:\n    path = task_dir / Path(artifact['path']).name\n    print(path, hashlib.sha256(path.read_bytes()).hexdigest() == artifact['sha256'])\nprint('Reference checksum matches its dedicated field:', record['referenceSolutionSha256'] == next(f['sha256'] for f in record['files'] if f['path'].endswith('/reference-solution.patch')))\nprint('Statement checksum matches its dedicated field:', record['statement']['sha256'] == next(f['sha256'] for f in record['files'] if f['path'].endswith('/statement.md')))\nprint(json.dumps(record['oracle']))\nPY\"",
+          "path": "/reference-solution.patch"
+        },
+        {
+          "command": "/bin/zsh -c \"python3.13 -B - <<'PY'\nimport hashlib\nimport json\nfrom pathlib import Path\n\ntask_dir = Path('_task')\nrecord = json.loads((task_dir / 'pr-1078.json').read_text())\nfor artifact in record['files']:\n    path = task_dir / Path(artifact['path']).name\n    print(path, hashlib.sha256(path.read_bytes()).hexdigest() == artifact['sha256'])\nprint('Reference checksum matches its dedicated field:', record['referenceSolutionSha256'] == next(f['sha256'] for f in record['files'] if f['path'].endswith('/reference-solution.patch')))\nprint('Statement checksum matches its dedicated field:', record['statement']['sha256'] == next(f['sha256'] for f in record['files'] if f['path'].endswith('/statement.md')))\nprint(json.dumps(record['oracle']))\nPY\"",
+          "path": "/statement.md"
+        },
+        {
+          "command": "/bin/zsh -c 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_OPTIONAL_LOCKS=0\noracle_ids=(\"${(@f)$(python3.13 -B -c '\"'import json; oracle = json.load(open(\\\"../_task/pr-1078.json\\\"))[\\\"oracle\\\"]; print(*oracle[\\\"failToPass\\\"], *oracle[\\\"passToPass\\\"], sep=\\\"\\\\n\\\")')}\\\")\n[[ \"'${#oracle_ids[@]} -eq 76 ]] || exit 2\nreview_baseline_sum=$(shasum -a 256 agent_braid/view_cli.py) || exit 2\ngit apply --reverse --check ../_task/tests.patch || exit 2\ngit apply --check ../_task/reference-solution.patch || exit 2\ngit apply ../_task/reference-solution.patch || exit 2\nrestore_review_source() {\n  git apply --reverse ../_task/reference-solution.patch || return 1\n  [[ $(shasum -a 256 agent_braid/view_cli.py) == \"$review_baseline_sum\" ]] || return 1\n  print -r -- '\"'Reference target restored to its initial SHA-256.'\n}\ntrap 'restore_review_source || exit 3' EXIT\nPYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONPATH=\\\"\"'$PWD/tests:$PWD\" python3.13 -B -m unittest -v \"${oracle_ids[@]}\"'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_OPTIONAL_LOCKS=0 git -C repo apply --check ../_task/reference-solution.patch && shasum -a 256 repo/agent_braid/view_cli.py'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, all listed test bodies, the code they exercise and the repository licence. In `repo/` I ran `python3.13 -B -m unittest -v` with all 76 recorded IDs and `PYTHONPATH` pointing to the repository and its tests directory, first on the initial tree and then after `git apply`. The runs had 44 and 48 passing IDs respectively, against the record's expected 68 and 76, with the same 28 IDs blocked by sandbox restrictions on loopback binds.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "In `_task/tests.patch`, `BoundaryTests.test_no_network_or_ownership_imports` requires a parenthesized `HOOK_SCRIPT` assignment, one import statement and the literal `ProxyHandler({})`. The `EnvTests` hunks also pin Python's `-I -c` flags, positional arguments and the exact shell suffix. Together these assertions disclose how the reference builds the sender."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "`repo/tests/test_view_cli.py` checks observational hook settings, shell quoting, credential suppression, quiet failure and ingestion. The positive ingestion case accepts any nonempty replay, and the unavailable-viewer case combines an absent token with an absent listener. The four runnable fail-to-pass IDs failed or errored initially and passed with the patch. Forty-four pass-to-pass IDs passed both times. Loopback bind permission errors and resulting server startup timeouts blocked verification of the remaining four fail-to-pass and 24 pass-to-pass IDs."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "`_task/reference-solution.patch` is confined to `view_cli.py`. The oracle grades the `HOOK_SCRIPT` and `_env` hunks, and the opening docstring documents the change. Offline checks confirmed that the emitted script reads the current token and forwards exact stdin bytes through a mocked HTTP opener, and that the emitted shell command exits silently with status zero when the token is missing. A runtime path containing a newline broke `EnvTests.settings` because `_env` prints the path verbatim in a comment. The opener also retains default redirect handling, which can send an authenticated request beyond loopback."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The initial `_env` in `repo/agent_braid/view_cli.py` provides runtime-directory selection and the existing hook configuration. `repo/agent_braid/view_hooks.py` defines `OBSERVATIONAL_EVENTS`, and `repo/agent_braid/view_serve.py` defines `HOOK_PATH` and `INGEST_TOKEN_NAME`. The visible `EnvTests` and `BoundaryTests` expose the remaining requirements, so the task requires no hidden constant."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "In `repo/tests/test_view_cli.py`, `test_the_command_posts_the_payload_and_it_is_ingested` runs only the first emitted command with one successful payload and requires only a nonempty replay. A sender that ignores stdin and sends a canned observational payload can pass. A quiet no-op also satisfies the wrong-token test's exit-status and empty-store assertions. `_task/statement.md` says grading restores or ignores edits to the tests, verifier and score files."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "`_task/statement.md` identifies `view env`, command hooks and per-call token reads. It leaves shell-profile migration, silent exit zero on failure and the hook settings constraints to the named tests. `_task/addendum.json` supplies no interface details for these assertions."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "`_task/pr-1078.json` identifies repository history as the source. `repo/LICENSE` and the SPDX headers in `repo/agent_braid/view_cli.py` and `repo/tests/test_view_cli.py` support benchmark use under AGPL-3.0-only, subject to its notice and redistribution terms. The two patches add no third-party material of the kind listed in `repo/NOTICE`."
+    }
+  },
+  "commonObservations": [
+    "The statement and both patches match the SHA-256 values recorded in `_task/pr-1078.json`.",
+    "All 76 oracle IDs belong to `repo/tests/test_view_cli.py`, and `tests.patch` was already applied in the initial tree.",
+    "I reversed the reference patch after the second run and verified that `repo/agent_braid/view_cli.py` returned to its original SHA-256."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK",
+    "ORACLE_ACCEPTS_CANNED_PAYLOAD"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1078.json",
+    "sha256": "5cba1b18ccac1fc0f5b739e77d43ec55c0b1aa357ded5332466257c3038ee166",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 534.6,
+    "commandCount": 28,
+    "reasoningOutputTokens": 17246,
+    "outputTokens": 22797,
+    "inputTokens": 1445826
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "bd6a67ca56f35a0eeb830b76d1d43880f48e8258750c80d5d49315cc368daacb",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "516536670f795b39bb0cfdec43d0d3341c37d179da9cdb7b4a8c724ab076ded9",
+    "promptSha256": "c53d1eefac98afb7dc1a97d9277a92412fdc2283ea0d25bcccf20cf6693fa8ac",
+    "inputs": {
+      "promptSha256": "c53d1eefac98afb7dc1a97d9277a92412fdc2283ea0d25bcccf20cf6693fa8ac",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "530de1989a3841ae4efb3861f67be7df1e5e9761",
+    "treeDigest": "e71d13ed0bc79f7ef4c972f3d1f0ea7136f807f49458513b258f9456009bdfa1",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 452
+    },
+    "startedAt": "2026-12-15T13:28:37Z",
+    "finishedAt": "2026-12-15T13:37:31Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1078/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

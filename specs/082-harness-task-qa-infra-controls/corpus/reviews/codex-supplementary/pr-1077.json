@@ -1,0 +1,174 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1077",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077.json",
+    "sha256": "54d7c97b8cf311ae1b1b8392e6d7201cdf67a4de1e4d7f0f1ba911d48c172aae"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077/statement.md",
+      "sha256": "28593828d5f78ad53b2bc93d4c04d5b3adbf664707eee67f17a5882750299221"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077/tests.patch",
+      "sha256": "71699e51e30417c060a6b892f8c5a814dbfb411b170045b8b728bd7d7ff0950d"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077/reference-solution.patch",
+      "sha256": "3f44ee105b7912347162759d3e659d00515c52eccbf3b0a4895dd64f38a39e64"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+    "failToPass": 1,
+    "passToPass": 49
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:20:55Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1077.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/tests/test_harness_lab.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_lab.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_quota.py",
+      "repo/agent_braid/harness_transport_claude.py",
+      "repo/agent_braid/system_one.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 31,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B - <<'PY'\nimport json\nimport os\nfrom pathlib import Path\noracle = json.loads(Path(\\\"../_task/pr-1077.json\\\").read_text())[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nprint(f\\\"python3.13 -B -m unittest <recorded IDs> ({len(oracle['failToPass'])} fail-to-pass, {len(oracle['passToPass'])} pass-to-pass)\\\", flush=True)\nos.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B - <<'PY'\nimport json\nfrom pathlib import Path\nimport unittest\nfrom unittest import mock\nimport test_harness_containment_macos as oracle_module\noracle = json.loads(Path(\\\"../_task/pr-1077.json\\\").read_text())[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nprint(\\\"Offline diagnostic with test fixture free_port returning a fixed port\\\", flush=True)\nwith mock.patch.object(oracle_module, \\\"free_port\\\", return_value=45123):\n    unittest.main(module=None, argv=[\\\"unittest\\\", *ids])\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'set -eu\ntypeset -a reviewed_paths=(agent_braid/harness_containment_macos.py tests/test_harness_containment_macos.py)\ngit apply --reverse --check ../_task/tests.patch\ninitial_blobs=$(git hash-object --no-filters \"${reviewed_paths[@]}\")\nprint -r -- \"Initial source and test blobs\" \"$initial_blobs\"\ngit apply --check ../_task/reference-solution.patch\ngit apply ../_task/reference-solution.patch\nrestore_review_source() {\n  git apply --reverse ../_task/reference-solution.patch\n  restored_blobs=$(git hash-object --no-filters \"${reviewed_paths[@]}\")\n  [[ \"$restored_blobs\" == \"$initial_blobs\" ]]\n  print -r -- \"Initial source and test blobs verified after reversing the reference patch\"\n}\ntrap restore_review_source EXIT\nprint -r -- \"Patched source and test blobs\" \"$(git hash-object --no-filters \"${reviewed_paths[@]}\")\"\n{\nPYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B - <<'\"'PY'\nimport json\nfrom pathlib import Path\nimport subprocess\noracle = json.loads(Path(\\\"../_task/pr-1077.json\\\").read_text())[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nprint(f\\\"python3.13 -B -m unittest <recorded IDs> ({len(oracle['failToPass'])} fail-to-pass, {len(oracle['passToPass'])} pass-to-pass)\\\", flush=True)\nresult = subprocess.run(\n    [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids],\n    stdout=subprocess.PIPE,\n    stderr=subprocess.STDOUT,\n    text=True,\n)\nlines = result.stdout.splitlines()\nif len(lines) > 40:\n    print(\\\"\\\\n\\\".join(lines[:20]))\n    print(\\\"\\\\n\\\".join(lines[-5:]))\nelse:\n    print(result.stdout, end=\\\"\\\")\nraise SystemExit(result.returncode)\nPY\n} || print -r -- \\\"Unmodified oracle exit status \"'$?\"\nPYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B - <<'\"'PY'\nimport json\nfrom pathlib import Path\nimport unittest\nfrom unittest import mock\nimport test_harness_containment_macos as oracle_module\noracle = json.loads(Path(\\\"../_task/pr-1077.json\\\").read_text())[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nprint(\\\"Offline diagnostic with test fixture free_port returning a fixed port\\\", flush=True)\nwith mock.patch.object(oracle_module, \\\"free_port\\\", return_value=45123):\n    unittest.main(module=None, argv=[\\\"unittest\\\", *ids])\nPY\"",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, all 50 oracle test bodies, and the relevant code, then ran `PYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B -m unittest <all 50 recorded IDs>` in `repo/` before and after `git apply ../_task/reference-solution.patch`, with both runs exiting 1 and reporting 37 errors after the sandbox denied the fixture's loopback bind. I reran the same IDs through `unittest` with only the fixture's port allocator stubbed in memory, reproducing the recorded 1 failure and 49 passes initially and 50 passes with the patch, then reversed the patch and verified the original source and test blobs.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "`_task/statement.md` gives the objective and failing test ID, and `_task/addendum.json` is empty. The `PolicyTests` hunk in `_task/tests.patch` specifies the expected SBPL output and leaves the Python rendering implementation to the solver."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "`PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider` in `repo/tests/test_harness_containment_macos.py:221` catches missing or extra sysctl selectors and requires the new data rule in both Claude profiles. `test_profile_is_deny_default_and_deterministic` preserves the write and network restrictions. The file-read checks cover required strings and selected denials, so they cannot establish that the read allowance is closed. The offline run reproduced the recorded failure at line 238 and passed all 50 IDs with the reference patch."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The `@@ -115` and `@@ -391` hunks in `_task/reference-solution.patch` supply the tested sysctl selectors and render the two data subpaths in the existing Claude-profile branch. The `@@ -15` hunk documents that change. All 50 IDs passed in the offline run. The write-root validation in `ContainmentPolicy.__post_init__` at `repo/agent_braid/harness_containment_macos.py:317` omits the new data roots, so policy construction can accept a writable root that overlaps a newly designated read-only subtree."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "`PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider` supplies every required selector and path and identifies the affected entries. `ContainmentPolicy.render` at `repo/agent_braid/harness_containment_macos.py:354` already provides the entry-specific branch and formatter needed to express them."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "The fixture assertion at `repo/tests/test_harness_containment_macos.py:248` excludes the complete data rule by string match, so it misses individual grants and permissions expressed in another rule. A solution can pass while carrying the new data permissions into `fixture`. `_task/statement.md` says grading restores or ignores test edits."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "`_task/statement.md` describes an auth-stage widening without identifying the affected profiles, the read additions, or the denial boundary. With `_task/addendum.json` empty, the reader must infer those details from the assertions in `repo/tests/test_harness_containment_macos.py:221`."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "`_task/pr-1077.json` identifies the patches as first-party repository history. Both patch targets declare AGPL-3.0-only, consistent with the permission for software and test reuse under the applicable license and notice terms in `repo/LICENSE`."
+    }
+  },
+  "commonObservations": [
+    "The statement and both patches match the SHA-256 values in `_task/pr-1077.json`. The seeded test file matches the post-patch blob in `_task/tests.patch`.",
+    "`CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence` stubs the sandbox invocation. The oracle verifies rendered policy and compile-result bookkeeping, with kernel enforcement outside its coverage."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_ALLOWS_EXTRA_READS"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1077.json",
+    "sha256": "23bc252bb788fa5c4be29afffbb0a94bbacf7f309a64d313f97a52c6b9a2c2a7",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 349.6,
+    "commandCount": 31,
+    "reasoningOutputTokens": 11660,
+    "outputTokens": 16399,
+    "inputTokens": 612613
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "d3b2ae4cdecf8de1aa975a79e353a25b8142d7fcdb1c87f755b619daea13960c",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "a2070a806c40ed7a2e931e5199560e591a623f12855e2dea35444673f7e34a27",
+    "promptSha256": "e908896d15eeb6b6155171bce8d6f41517586722c65971f44994c0d9318be661",
+    "inputs": {
+      "promptSha256": "e908896d15eeb6b6155171bce8d6f41517586722c65971f44994c0d9318be661",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "8b91561fe0b8945369e66a61f2310233c1f5b39f",
+    "treeDigest": "bb3c94c0bd4b72f0ada7390d234e737a2690eb6dc01cd28135dea0497720f3c6",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 450
+    },
+    "startedAt": "2026-12-15T13:22:44Z",
+    "finishedAt": "2026-12-15T13:28:34Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1077/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

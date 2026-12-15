@@ -1,0 +1,197 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1299",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299.json",
+    "sha256": "a7742268c1debbf12aaa63fc2ff9c3a459ebccbadfa28850d8a73e3eb845964e"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299/statement.md",
+      "sha256": "b0e03d927d72c056eae893bdfffe9965a02dead0ccf6b59b405a86502098378c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299/tests.patch",
+      "sha256": "d29eb4217bd894a985e1e942d1d6f89f11235eba1e244e94a8ace9e7e4d66a94"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1299/reference-solution.patch",
+      "sha256": "2aac9f7c2ee97a4de52a7ff585fd971d6bd699f77ba0b77cbca6654e394d0756"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "7e764596175ebfeea3f77466694f7331309507f8",
+    "failToPass": 1,
+    "passToPass": 35
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:20:55Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1299.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_spec066_git_history_replay.py",
+      "repo/research/s15b_git_history_replay.py",
+      "repo/LICENSE",
+      "repo/research/s15b_corpus_gate.py",
+      "repo/scripts/spec066_s15b_replay_labels.py",
+      "repo/tests/test_spec066_s15b_corpus_gate.py",
+      "repo/agent_braid/git_process.py",
+      "repo/agent_braid/git_replay.py",
+      "repo/agent_braid/git_adapter.py",
+      "repo/agent_braid/system_one_shadow.py",
+      "repo/agent_braid/plugin_registry.py",
+      "repo/agent_braid/owned_work_authority.py",
+      "repo/specs/066-system-one-shadow/evidence/owner-consent-s15b-corpus-20261110.json"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 36,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"rg --files repo -g 'LICENSE*' -g 'LICENCE*' -g 'COPYING*' -g '\"'!**/fixtures/**'\"'\"",
+          "path": "/fixtures/**"
+        },
+        {
+          "command": "/bin/zsh -lc 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C repo apply --reverse --check ../_task/tests.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C repo apply --check ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'PYTHONPATH=tests PYTHONNOUSERSITE=1 TMPDIR=\"$PWD/..\" python3.13 -B -c '\"'\nimport json\nimport os\nfrom pathlib import Path\noracle = json.loads(Path(\\\"../_task/pr-1299.json\\\").read_text())[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nprint(f\\\"Initial tree: {len(oracle[\\\"failToPass\\\"])} fail-to-pass and {len(oracle[\\\"passToPass\\\"])} pass-to-pass IDs\\\", flush=True)\nos.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])\n'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git apply ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'PYTHONPATH=tests PYTHONNOUSERSITE=1 TMPDIR=\"$PWD/..\" python3.13 -B -c '\"'\nimport json\nimport os\nfrom pathlib import Path\noracle = json.loads(Path(\\\"../_task/pr-1299.json\\\").read_text())[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nprint(f\\\"Reference solution applied: {len(oracle[\\\"failToPass\\\"])} fail-to-pass and {len(oracle[\\\"passToPass\\\"])} pass-to-pass IDs\\\", flush=True)\nos.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])\n'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git apply --reverse ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'PYTHONPATH=tests PYTHONNOUSERSITE=1 TMPDIR=\"$PWD/..\" python3.13 -B -c '\"'\nimport json\nfrom pathlib import Path\nimport unittest\nfrom unittest import mock\nfrom research import s15b_git_history_replay as replay\n\ntest_id, = json.loads(Path(\\\"../_task/pr-1299.json\\\").read_text())[\\\"oracle\\\"][\\\"failToPass\\\"]\noriginal_budget = replay._Context.budget\noriginal_git = replay.run_git\nancestry_calls = 0\n\ndef raise_enumeration_limit(self, *, commands=512, seconds=120.0):\n    return original_budget(self, commands=512 if commands == 64 else commands, seconds=seconds)\n\ndef count_ancestry_calls(cwd, args, **options):\n    global ancestry_calls\n    if args[:2] == (\\\"merge-base\\\", \\\"--is-ancestor\\\"):\n        ancestry_calls += 1\n    return original_git(cwd, args, **options)\n\nwith mock.patch.object(replay._Context, \\\"budget\\\", raise_enumeration_limit), mock.patch.object(replay, \\\"run_git\\\", count_ancestry_calls):\n    test = unittest.defaultTestLoader.loadTestsFromName(test_id)\n    result = unittest.TextTestRunner(verbosity=2).run(test)\nprint(f\\\"Budget-only control (64 to 512): {ancestry_calls} per-branch ancestry calls\\\", flush=True)\nraise SystemExit(0 if result.wasSuccessful() else 1)\n'\"",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "After inspecting the task artifacts, oracle tests, exercised code and licence, I ran `python3.13 -B -m unittest <all 36 recorded IDs>` in `repo/` with `PYTHONPATH=tests`, Python 3.13.11, Apple Git 2.54.0 and temporary files inside the work directory. The initial tree had 35 passes and one `ReplayError` with code `git-unavailable` (exit 1), all 36 passed after `git apply ../_task/reference-solution.patch` (exit 0), and a control on the restored tree passed the fail-to-pass test after an in-memory budget increase from 64 to 512 while making 103 per-branch ancestry calls.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "`_task/statement.md` gives the one-command requirement, and the added `HardeningTests` hunk in `_task/tests.patch` describes the budget failure and fixture. `_task/addendum.json` is empty. The solver still has to choose the Git query and implement it."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "Both recorded runs reproduced. In `repo/tests/test_spec066_git_history_replay.py`, `test_many_local_branches_do_not_exhaust_the_enumeration_budget` asserts the final branch-tip count after adding 100 refs at `main~1`. `test_duplicate_branch_tips_make_one_pair` and `test_h1_h2_clean_and_conflicting_pairs_are_labelled_by_merge_tree` cover deduplication and labels. The oracle leaves the stated one-command requirement unmeasured."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The sole graded hunk in `_task/reference-solution.patch` adds `--no-merged=<tip>` to the sorted local `for-each-ref` query in `_enumerate` and removes the per-ref ancestry checks. It preserves tip-pair deduplication, OID validation and the ref query's error handling. All 36 recorded tests passed with the patch applied."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The initial `_enumerate` in `repo/research/s15b_git_history_replay.py` identifies the local ref namespace, the comparison tip and the ancestry direction. The new test in `_task/tests.patch` reproduces the failure through the existing `replay()` entry point. The required change is inferable from those materials and the statement."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "On the restored `_enumerate`, raising only the command ceiling made `test_many_local_branches_do_not_exhaust_the_enumeration_budget` pass with 103 `merge-base --is-ancestor` calls. A budget increase can clear the regression while leaving the original per-branch enumeration intact."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "The reported behaviour in `_task/statement.md` sets a concrete bound of one Git command for enumerating unmerged branches. The named many-branch regression and the pass-to-pass requirement identify the failing case and the existing replay behaviour to preserve."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The `HardeningTests` and `_enumerate` hunks modify repository-history files with `AGPL-3.0-only` SPDX headers. The rights basis in `_task/pr-1299.json` agrees with `repo/LICENSE`, which gives those headers precedence. The material can be used as a benchmark under the applicable licence terms."
+    }
+  },
+  "commonObservations": [
+    "All three declared SHA-256 digests matched, and a reverse apply check confirmed that the starting tree already contained the test hunk.",
+    "After reversing the reference patch, the source file's Git blob hash matched the original hash in the patch."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_ALLOWS_PER_BRANCH_GIT_CALLS"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1299.json",
+    "sha256": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 844.2,
+    "commandCount": 36,
+    "reasoningOutputTokens": 20778,
+    "outputTokens": 25745,
+    "inputTokens": 2091160
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "0d33935618a63bfdc64854506152c66c1eb2ee5e4a594e05a372c9324d3ed794",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "60190fd70d9133c5464bfcc6f2227a2ae8c760a5d8701714a742901fc76e270b",
+    "promptSha256": "cbe578475c7139508094c600da642c0f6c043948265ff01615e3df18c46e393e",
+    "inputs": {
+      "promptSha256": "cbe578475c7139508094c600da642c0f6c043948265ff01615e3df18c46e393e",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "d5476ac0eaf22992c3698c2628cb123c30a6a13b",
+    "treeDigest": "0926e5f2be512dfd63af85031f7153fa2b67a17505fed58426c73e7e92be675a",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 542
+    },
+    "startedAt": "2026-12-15T13:45:54Z",
+    "finishedAt": "2026-12-15T13:59:59Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1299/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

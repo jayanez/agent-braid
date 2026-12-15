@@ -16,14 +16,16 @@
     "reasoningEffort": "max",
     "harness": "codex-cli 0.177.4 via npx, codex exec -s workspace-write (network disabled) on a disposable work directory"
   },
-  "recordedAt": "2026-12-15T12:58:40Z",
+  "recordedAt": "2026-12-15T14:20:55Z",
   "tasksPlanned": 27,
-  "tasksRecorded": 3,
+  "tasksRecorded": 12,
   "complete": false,
   "verdictCounts": {
-    "reject": 3
+    "reject": 12
   },
-  "disagreementsWithCanonical": [],
+  "disagreementsWithCanonical": [
+    "pr-1318"
+  ],
   "reviews": [
     {
       "taskId": "pr-1013",
@@ -35,7 +37,8 @@
       "rawOutputSha256": "e8d4753fd3fdbb5d2f4160c3a8a9e386c20dc8f91b26d6664ce15a911f55f16c",
       "durationSeconds": 380.9,
       "commandCount": 42,
-      "reasoningOutputTokens": 12387
+      "reasoningOutputTokens": 12387,
+      "runErrorEvents": 0
     },
     {
       "taskId": "pr-1026",
@@ -47,7 +50,8 @@
       "rawOutputSha256": "0e32c3fd50014c2f146c24067188ada2736368e578a080f21e5c155ffdbb7bda",
       "durationSeconds": 600.0,
       "commandCount": 53,
-      "reasoningOutputTokens": 18101
+      "reasoningOutputTokens": 18101,
+      "runErrorEvents": 0
     },
     {
       "taskId": "pr-1045",
@@ -59,8 +63,150 @@
       "rawOutputSha256": "c471929382d9a5492a2c964e7a80e9ce52e61605eae7478160f239fa34d9231a",
       "durationSeconds": 287.5,
       "commandCount": 22,
-      "reasoningOutputTokens": 10340
+      "reasoningOutputTokens": 10340,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1048",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1048.json",
+      "sha256": "8698a52ec5d9cad895d9215a482f071ab11e6f45aedae2b01019e84301b58f27",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "b9eb3dc4f91400e19f6eaa7e594df0bd33a13b7791ef9bb58bcc6750ac1d1e6e",
+      "durationSeconds": 554.2,
+      "commandCount": 55,
+      "reasoningOutputTokens": 14489,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1049",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1049.json",
+      "sha256": "7e61febeddebc3a00c125b21bb29f0bc6a3e079dedcf47a4438ec2ce8ee67000",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "eca75530827dd5733526798f7525047fc6ef802c9608fa48adc8b2a5ef036528",
+      "durationSeconds": 435.6,
+      "commandCount": 39,
+      "reasoningOutputTokens": 13469,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1069",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1069.json",
+      "sha256": "c9e7ecbe2dab091629d5cca78745b8969a91f03cfda9bf63388e5773dffdca74",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "4ee5dfea3537d31acd7d5f623bd3ec0640786e8a51b6e45377e5ef826d646fd8",
+      "durationSeconds": 449.0,
+      "commandCount": 50,
+      "reasoningOutputTokens": 13214,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1077",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1077.json",
+      "sha256": "83eb74c283d1fb59ca31034185558d32a27755a64ace224d7386b011ef8439bf",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "d3b2ae4cdecf8de1aa975a79e353a25b8142d7fcdb1c87f755b619daea13960c",
+      "durationSeconds": 349.6,
+      "commandCount": 31,
+      "reasoningOutputTokens": 11660,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1078",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1078.json",
+      "sha256": "f6c4242b715c23c7ed7949c2da9fd8dbc122fa860da3804d81b246e93a88272a",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "bd6a67ca56f35a0eeb830b76d1d43880f48e8258750c80d5d49315cc368daacb",
+      "durationSeconds": 534.6,
+      "commandCount": 28,
+      "reasoningOutputTokens": 17246,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1134",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1134.json",
+      "sha256": "9c6ff1b1aa9bbd4d993bc172e180c59ce19c263213d282ecb5818d42c97ac0b8",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "ee6abb24868097c6c9bd08b22690669061325c4fccafa5c4bfaa1db55fa45fe9",
+      "durationSeconds": 497.0,
+      "commandCount": 53,
+      "reasoningOutputTokens": 13749,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1299",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1299.json",
+      "sha256": "1a38230075474b4b6a952664188c74d3a897e10200b01eda71748c6d95134f0b",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "0d33935618a63bfdc64854506152c66c1eb2ee5e4a594e05a372c9324d3ed794",
+      "durationSeconds": 844.2,
+      "commandCount": 36,
+      "reasoningOutputTokens": 20778,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1318",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1318.json",
+      "sha256": "b0ea024b02f68baf12eec388810396c8d9dcc770a717fd4b1e8b2ab85c6986a1",
+      "verdict": "reject",
+      "canonicalVerdict": "accept",
+      "agreesWithCanonicalVerdict": false,
+      "rawOutputSha256": "e27e0c92312d74b674f5d7416a178c14666c7a20069a8a5d7a8b166203a8a342",
+      "durationSeconds": 266.6,
+      "commandCount": 17,
+      "reasoningOutputTokens": 8792,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1348",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1348.json",
+      "sha256": "709cb8c95e40f4187e050cc7c6cd785af49063648b76bc3dce6df03f99acd221",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "a3ee827297067a7ac9cc1ff6bdb04f220e9740503b3180be39abd0d8dc21f7a8",
+      "durationSeconds": 965.9,
+      "commandCount": 50,
+      "reasoningOutputTokens": 17949,
+      "runErrorEvents": 1
     }
+  ],
+  "stop": {
+    "stoppedAt": "pr-1348",
+    "position": 12,
+    "rule": "preregistered stop rule: on a quota, limit, sign-in or model error, stop at once, record the stopping point, do not retry or switch model",
+    "event": "Reconnecting... 1/5 (Selected model is at capacity. Please try a different model.)",
+    "detail": "The capacity error was reported once at the start of the pr-1348 run; codex reconnected and the turn completed with a schema-valid final message (exit code 0), which is kept and recorded like every other result. The driver stopped the pass after that task, as preregistered. The 15 remaining tasks were not run; the pass was not retried and the model was not switched."
+  },
+  "notRun": [
+    "pr-1357",
+    "pr-1363",
+    "pr-1368",
+    "pr-1376",
+    "pr-1380",
+    "pr-1397",
+    "pr-1428",
+    "pr-1477",
+    "pr-1488",
+    "pr-1649",
+    "pr-462",
+    "pr-524",
+    "pr-526",
+    "pr-668",
+    "pr-959"
   ],
   "usageRule": "This pass is supplementary evidence for the owner adjudication only. It never replaces or changes a canonical verdict (corpus/reviews/codex/). Every result is kept whatever it says. All 27 tasks are run in the fixed order above.",
   "hashesRecordedBeforeAnyCrossCritique": true,

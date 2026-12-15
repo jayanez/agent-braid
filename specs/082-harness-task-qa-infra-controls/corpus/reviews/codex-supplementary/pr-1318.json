@@ -1,0 +1,163 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1318",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318.json",
+    "sha256": "42fa597c29afe148289d1177eed23c9730d6afc98919c0bbbfa4e9b8a5f4ebc4"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318/statement.md",
+      "sha256": "2c52aa58497fced83310c1494b31f077e484299a9d34ae48143285729a19a90c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318/tests.patch",
+      "sha256": "b339a66f2438b508017356761ea02b1b4fd96e02d617457ad77bc8e3b95e3141"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318/reference-solution.patch",
+      "sha256": "c7b85f60747322716fd44d97af9178b4c471b0f5389ea923f0bb21bbb3d0ded4"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "6905b5ba61b49a715f9a407a8dd2c31c743df00f",
+    "failToPass": 2,
+    "passToPass": 36
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:20:55Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1318.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_github_tracking.py",
+      "repo/scripts/sync_github_tracking.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 17,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"PYTHONNOUSERSITE=1 python3.13 -B - <<'PY'\nimport json\nimport os\nfrom pathlib import Path\nimport subprocess\nimport sys\nimport tempfile\n\nrecord = json.loads(Path(\\\"../_task/pr-1318.json\\\").read_text(encoding=\\\"utf-8\\\"))\noracle = record[\\\"oracle\\\"]\nfail_to_pass = oracle[\\\"failToPass\\\"]\npass_to_pass = oracle[\\\"passToPass\\\"]\ntest_ids = [*fail_to_pass, *pass_to_pass]\ncommand = [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *test_ids]\nreference = \\\"../_task/reference-solution.patch\\\"\nsource = Path(\\\"scripts/sync_github_tracking.py\\\")\noriginal_source = source.read_bytes()\n\nprint(f\\\"Interpreter: {sys.version.split()[0]}\\\", flush=True)\nprint(f\\\"Oracle IDs: {len(fail_to_pass)} fail-to-pass and {len(pass_to_pass)} pass-to-pass\\\", flush=True)\nwith tempfile.TemporaryDirectory(prefix=\\\".pr-1318-unittest-\\\", dir=Path.cwd().parent) as scratch:\n    test_env = {**os.environ, \\\"PYTHONPATH\\\": \\\"tests\\\", \\\"TMPDIR\\\": scratch}\n    git_env = {**os.environ, \\\"GIT_CONFIG_NOSYSTEM\\\": \\\"1\\\",\n               \\\"GIT_CONFIG_GLOBAL\\\": str(Path(scratch) / \\\"gitconfig\\\"),\n               \\\"GIT_OPTIONAL_LOCKS\\\": \\\"0\\\"}\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", \\\"--check\\\", \\\"../_task/tests.patch\\\"],\n                   env=git_env, check=True)\n\n    print(\\\"Initial tree\\\", flush=True)\n    before = subprocess.run(command, env=test_env)\n    print(f\\\"Initial unittest exit status: {before.returncode}\\\", flush=True)\n\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--check\\\", reference], env=git_env, check=True)\n    subprocess.run([\\\"git\\\", \\\"apply\\\", reference], env=git_env, check=True)\n    try:\n        print(\\\"Reference-patched tree\\\", flush=True)\n        after = subprocess.run(command, env=test_env)\n        print(f\\\"Patched unittest exit status: {after.returncode}\\\", flush=True)\n    finally:\n        subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", reference], env=git_env, check=True)\n        if source.read_bytes() \"'!= original_source:\n            raise RuntimeError(\"The original source bytes were not restored\")\n        print(\"Reversed the reference patch and verified the original source bytes\", flush=True)\nPY'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONNOUSERSITE=1 PYTHONPATH=tests python3.13 -B - <<'PY'\nimport json\nfrom pathlib import Path\nimport tempfile\nimport unittest\nfrom unittest.mock import patch\n\nfrom scripts import sync_github_tracking as tracking\n\ndef drops_leading_record_from_later_pages(path):\n    records = []\n    page = 1\n    separator = \\\"&\\\" if \\\"?\\\" in path else \\\"?\\\"\n    while True:\n        batch = tracking.gh_api(f\\\"{path}{separator}per_page=100&page={page}\\\")\n        records.extend(batch if page == 1 else batch[1:])\n        if len(batch) < 100:\n            return records\n        page += 1\n\noracle = json.loads(Path(\\\"../_task/pr-1318.json\\\").read_text(encoding=\\\"utf-8\\\"))[\\\"oracle\\\"]\nids = [*oracle[\\\"failToPass\\\"], *oracle[\\\"passToPass\\\"]]\nwith tempfile.TemporaryDirectory(prefix=\\\".pr-1318-unittest-\\\", dir=Path.cwd().parent) as scratch:\n    with patch.object(tracking, \\\"pages\\\", drops_leading_record_from_later_pages), patch.object(tempfile, \\\"tempdir\\\", scratch):\n        suite = unittest.defaultTestLoader.loadTestsFromNames(ids)\n        result = unittest.TextTestRunner().run(suite)\n\nquery = \\\"repos/owner/repo/issues?state=all\\\"\nfull_page = [{\\\"id\\\": number, \\\"number\\\": number} for number in range(1, 101)]\nshort_page = [{\\\"id\\\": number, \\\"number\\\": number} for number in range(101, 103)]\nwith patch.object(tracking, \\\"gh_api\\\", side_effect=[full_page, short_page]):\n    original_ids = {row[\\\"id\\\"] for row in tracking.pages(query)}\nwith patch.object(tracking, \\\"gh_api\\\", side_effect=[full_page, short_page]):\n    variant_ids = {row[\\\"id\\\"] for row in drops_leading_record_from_later_pages(query)}\n\nprint(f\\\"Non-overlapping pages produced {len(original_ids)} records originally and {len(variant_ids)} with the variant\\\")\nprint(f\\\"Records lost by the variant: {sorted(original_ids - variant_ids)}\\\")\nif not result.wasSuccessful() or result.skipped or len(original_ids) \"'!= 102 or original_ids - variant_ids != {101}:\n    raise SystemExit(1)\nPY'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, license, oracle test bodies, and tracking code, then ran `PYTHONPATH=tests python3.13 -B -m unittest` with all 38 IDs from `_task/pr-1318.json` in `repo/` before and after `git apply ../_task/reference-solution.patch`. The initial run matched the record with 36 passes, one assertion failure, and one error (exit 1), the patched run passed all 38 (exit 0), and after reversing the patch and verifying the original source bytes I confirmed that an in-memory variant that discarded valid records also passed all 38.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "`_task/statement.md` states the expected outcome. The `PaginationTests` hunk in `_task/tests.patch` explains how a page boundary shifts and gives an input/output example. `_task/addendum.json` has no interface entries. The implementation is left to the solver."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "Both `PaginationTests` in `repo/tests/test_github_tracking.py` use `shifted_listing`. The direct test checks all 110 issue numbers in order, and the inventory test checks the record count and marker lookup. Initially the direct test found #101 twice and the inventory test raised a duplicate-marker `ValueError`. Both passed with the reference, and all 36 regressions passed in both runs. Coverage omits non-overlapping pages and distinct issues that share a marker."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The sole `pages()` hunk in `_task/reference-solution.patch` deduplicates by GitHub `id`, preserves first-seen order, and keeps the latest fetched payload for each record. It still uses the raw page length to decide when to stop. Both fail-to-pass tests exercise this hunk, and `remote_inventory()` retains its guard for distinct issues with the same marker."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The initial `pages()` in `repo/scripts/sync_github_tracking.py` appends every row, and `PaginationTests.shifted_listing` shows the same `id` on both pages. The statement, fixture, and existing code provide the behavior and record identity needed to solve the task without an additional constant."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "In `repo/tests/test_github_tracking.py`, the first row of page two is the only overlap in both pagination tests. An in-memory `pages()` implementation that unconditionally discarded the first row of every later page passed all 38 listed tests. On two non-overlapping pages it returned 101 of 102 distinct records, silently losing issue #101."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "`_task/statement.md` clearly asks for one listing per GitHub record across shifted pages, identifies the two failing tests, and requires preserving the 36 existing passes. The two `PaginationTests` show the expected behavior at both the pagination helper and inventory entry points."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The repository-history rights basis in `_task/pr-1318.json` agrees with `repo/LICENSE` and the AGPL-3.0-only headers on both patched files. The patches contain repository code and an inline synthetic fixture. Benchmark reuse is permitted under the applicable license terms, including attribution and notice requirements."
+    }
+  },
+  "commonObservations": [
+    "All three artifact SHA-256 values listed in `_task/pr-1318.json` matched. `git apply --reverse --check` confirmed the test hunks were already seeded.",
+    "`remote_inventory()` uses `pages()` for issues, milestones, and sub-issues. The overlap fixture exercises only issues, and the title-only milestone inventory regression mocks `pages()`."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_ACCEPTS_RECORD_LOSS"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1318.json",
+    "sha256": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0",
+    "verdict": "accept",
+    "agreesWithCanonicalVerdict": false
+  },
+  "depth": {
+    "durationSeconds": 266.6,
+    "commandCount": 17,
+    "reasoningOutputTokens": 8792,
+    "outputTokens": 11754,
+    "inputTokens": 296359
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "e27e0c92312d74b674f5d7416a178c14666c7a20069a8a5d7a8b166203a8a342",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "0db43edcf07f1f2e2c972a0c5da632cfc5cbe76485ad9ff1904ecbb98a70190a",
+    "promptSha256": "0b07c02cb11eb6d9c9c54a1041614b72132b7e3ffa64eb455f19fd7ad731a166",
+    "inputs": {
+      "promptSha256": "0b07c02cb11eb6d9c9c54a1041614b72132b7e3ffa64eb455f19fd7ad731a166",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "f0e5669733adc08cade5047a013a9a1be9c239b6",
+    "treeDigest": "c7fbbbf38b872f77dd5b4c62290ca7ecbe68f19d660ca4f2c7804fe332f30c25",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 557
+    },
+    "startedAt": "2026-12-15T14:00:02Z",
+    "finishedAt": "2026-12-15T14:04:28Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1318/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}
