@@ -579,6 +579,12 @@ class AttemptTests(unittest.TestCase):
         patch = mock.patch.object(har, "ROOT", Path(REPO))
         patch.start()
         self.addCleanup(patch.stop)
+        # HOME is a fictional lab path that exists, owner-only, on the owner's Mac: reading it as the
+        # operator raises PermissionError, which D3 rightly refuses. Keep these tests off the real
+        # filesystem; a test that needs an inventory patches it itself.
+        inventory = mock.patch.object(q, "credential_inventory", return_value=[])
+        inventory.start()
+        self.addCleanup(inventory.stop)
 
     def call(self, args=None, system=None, answers=("t009-test",), backend=None, **extra):
         calls = {}
@@ -1037,6 +1043,10 @@ class SelfCheckTests(unittest.TestCase):
         patch = mock.patch.object(har, "ROOT", Path(REPO))
         patch.start()
         self.addCleanup(patch.stop)
+        # As in AttemptTests: keep the fictional lab HOME off the real filesystem.
+        inventory = mock.patch.object(q, "credential_inventory", return_value=[])
+        inventory.start()
+        self.addCleanup(inventory.stop)
 
     def run_check(self, backend, *, f4=None, argv=None, system=None, expect_code=None):
         built = {}
