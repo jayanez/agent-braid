@@ -16,7 +16,7 @@
     "reasoningEffort": "max",
     "harness": "codex-cli 0.177.4 via npx, codex exec -s workspace-write (network disabled) on a disposable work directory"
   },
-  "recordedAt": "2026-12-15T14:20:55Z",
+  "recordedAt": "2026-12-15T14:43:54Z",
   "tasksPlanned": 27,
   "tasksRecorded": 12,
   "complete": false,
@@ -182,17 +182,41 @@
       "commandCount": 50,
       "reasoningOutputTokens": 17949,
       "runErrorEvents": 1
+    },
+    {
+      "taskId": "pr-1357",
+      "status": "failed-run",
+      "exitCode": 1,
+      "errors": [
+        "{'type': 'error', 'message': 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.'}",
+        "{'type': 'turn.failed', 'error': {'message': 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.'}}"
+      ]
     }
   ],
   "stop": {
-    "stoppedAt": "pr-1348",
+    "firstStopAt": "pr-1348",
     "position": 12,
     "rule": "preregistered stop rule: on a quota, limit, sign-in or model error, stop at once, record the stopping point, do not retry or switch model",
     "event": "Reconnecting... 1/5 (Selected model is at capacity. Please try a different model.)",
     "detail": "The capacity error was reported once at the start of the pr-1348 run; codex reconnected and the turn completed with a schema-valid final message (exit code 0), which is kept and recorded like every other result. The driver stopped the pass after that task, as preregistered. The 15 remaining tasks were not run; the pass was not retried and the model was not switched."
   },
+  "resume": {
+    "amendment": 1,
+    "ownerChoice": "Reanudar con enmienda (Recomendado)",
+    "resumedFrom": "pr-1357",
+    "stoppedAt": "pr-1357",
+    "position": 13,
+    "event": "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.",
+    "detail": "The first resumed run (pr-1357, 2026-12-15T14:40:56Z to 14:43:43Z, 40 commands) ended with a usage-limit error and turn.failed, exit code 1 and no output. Under the amended stop rule this stops the pass: no retry and no model switch. No review of pr-1357 exists; the 14 later tasks were not run. The limit message names a reset time of 6:37 PM local time."
+  },
+  "preregistrationAmendments": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-1.json",
+      "sha256": "27fe953fd422ac27ff31e66ca0392f8cd93cfc315d79f720b7974dc8ed944e5c",
+      "ownerChoice": "Reanudar con enmienda (Recomendado)"
+    }
+  ],
   "notRun": [
-    "pr-1357",
     "pr-1363",
     "pr-1368",
     "pr-1376",
@@ -210,12 +234,5 @@
   ],
   "usageRule": "This pass is supplementary evidence for the owner adjudication only. It never replaces or changes a canonical verdict (corpus/reviews/codex/). Every result is kept whatever it says. All 27 tasks are run in the fixed order above.",
   "hashesRecordedBeforeAnyCrossCritique": true,
-  "executionAuthorization": false,
-  "preregistrationAmendments": [
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-1.json",
-      "sha256": "27fe953fd422ac27ff31e66ca0392f8cd93cfc315d79f720b7974dc8ed944e5c",
-      "ownerChoice": "Reanudar con enmienda (Recomendado)"
-    }
-  ]
+  "executionAuthorization": false
 }
