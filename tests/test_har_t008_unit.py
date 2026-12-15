@@ -24,9 +24,9 @@ from tests import test_harness_host_claude as host_fixtures  # noqa: E402
 
 ISSUED = hn.issued_records((ROOT / driver.ISSUANCE).read_bytes(), **driver.TRUSTED)
 QUALIFICATION = "specs/065-native-claude-containment/evidence/qualification/"
-SUPERSEDED_ISSUANCE = QUALIFICATION + "issuance-2026-11-14.json"
-SUPERSEDED_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261114.json"
-OLDER_ISSUANCE = QUALIFICATION + "issuance-2026-11-13.json"
+SUPERSEDED_ISSUANCE = QUALIFICATION + "issuance-2026-11-17.json"
+SUPERSEDED_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
+OLDER_ISSUANCES = (QUALIFICATION + "issuance-2026-11-14.json", QUALIFICATION + "issuance-2026-11-13.json")
 VOID_ISSUANCE = QUALIFICATION + "issuance-2026-11-06.json"
 
 
@@ -109,27 +109,28 @@ class HostSummaryTests(unittest.TestCase):
 
 
 class RecordTests(unittest.TestCase):
-    """SPEC-065 T015 superseded the 2026-11-14 issuance (harness_host_claude.py moved in #1397), which had superseded
-    the 2026-11-13 one (#1363) and, before it, the 2026-11-06 one (void on macOS 26B131); the T008-6 terms are bound
-    to the 2026-11-17 records (founder-decisions-20261117.json). The driver names only those."""
+    """SPEC-065 T016 superseded the 2026-11-17 issuance (#1981 moved the containment and host modules and the probe
+    catalog), which had superseded the 2026-11-14 one (#1397), the 2026-11-13 one (#1363) and, before them, the
+    2026-11-06 one (void on macOS 26B131); the T008-6 terms are bound to the 2026-12-15 records
+    (founder-decisions-20261215.json). The driver names only those."""
 
-    def test_the_driver_names_the_2026_11_17_records(self):
-        self.assertEqual(driver.ISSUANCE, QUALIFICATION + "issuance-2026-11-17.json")
+    def test_the_driver_names_the_2026_12_15_records(self):
+        self.assertEqual(driver.ISSUANCE, QUALIFICATION + "issuance-2026-12-15.json")
         self.assertEqual(driver.ISSUANCE_SHA256, sha256((ROOT / driver.ISSUANCE).read_bytes()).hexdigest())
-        self.assertEqual(driver.ENVIRONMENT, QUALIFICATION + "t009-20261117c/environment.json")
+        self.assertEqual(driver.ENVIRONMENT, QUALIFICATION + "t009-20261215b/environment.json")
         self.assertEqual(driver.TRUSTED, {
-            "containment_sha256": "5a9f05c66f32f79a6337d25e48e78115ae0718ad621db7ad2cc3eaf663fc00df",
-            "host_sha256": "f2f65ae07a3459b68f8e6deefd830db4792ee4a23e47ca9970c47f1ffb887f9d"})
+            "containment_sha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+            "host_sha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e"})
         self.assertEqual(driver.FOUNDER_DECISIONS,
-                         "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json")
+                         "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json")
         self.assertEqual(sha256((ROOT / driver.FOUNDER_DECISIONS).read_bytes()).hexdigest(),
                          driver.FOUNDER_DECISIONS_SHA256)
         self.assertEqual(ISSUED.environment_sha256, json.loads((ROOT / driver.ENVIRONMENT).read_bytes())
                          ["environmentSha256"])
-        self.assertEqual(ISSUED.expires_at, 1797545969)  # 2026-12-17T22:19:29Z
+        self.assertEqual(ISSUED.expires_at, 1799938263)  # 2027-01-14T14:51:03Z
 
     def test_the_superseded_issuances_are_refused(self):
-        for record in (SUPERSEDED_ISSUANCE, OLDER_ISSUANCE, VOID_ISSUANCE):
+        for record in (SUPERSEDED_ISSUANCE, *OLDER_ISSUANCES, VOID_ISSUANCE):
             with self.subTest(record=record):
                 with self.assertRaises(hn.NativeWiringError) as cm:
                     hn.issued_records((ROOT / record).read_bytes(), **driver.TRUSTED)
@@ -149,8 +150,8 @@ class RecordTests(unittest.TestCase):
         bound = json.loads((ROOT / driver.FOUNDER_DECISIONS).read_bytes())["qualificationRecords"]
         self.assertEqual(bound, {
             "issuance": driver.ISSUANCE, "issuanceSha256": driver.ISSUANCE_SHA256,
-            "bundle": QUALIFICATION + "t009-20261117c/",
-            "bundleSha256": "b75020ef348086df7db6a70f1b7ee88598bc0962614dc2c844945fdb00fadbbe",
+            "bundle": QUALIFICATION + "t009-20261215b/",
+            "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
             "containmentSha256": driver.TRUSTED["containment_sha256"], "hostSha256": driver.TRUSTED["host_sha256"],
             "environmentSha256": ISSUED.environment_sha256, "expiresAt": ISSUED.expires_at})
 
@@ -163,7 +164,8 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(answers["T008-6"]["answer"], "Mismos términos, nuevos registros (Recommended)")
         self.assertEqual(answers["T008-7"]["answer"], "Lanzador root sin GUI (Recommended)")
         self.assertEqual(answers["T008-8"]["answer"], "Confirm, same terms (Recommended)")
-        self.assertEqual(answers["T015-ISSUE"]["answer"], "Issue, same terms (Recommended)")
+        self.assertEqual(answers["T008-10"]["answer"], "2 units, cap 6 (Recommended)")
+        self.assertEqual(answers["T016-ISSUE"]["answer"], "Sí, emito (Recomendado)")
 
 
 class LedgerTests(unittest.TestCase):

@@ -249,6 +249,27 @@
     "The Claude verdict is bound to the SPEC-065 issuance-2026-11-17 records; it lapses when they expire at 2026-12-17T22:19:29Z",
     "evidence_snapshot of 048 assurance stays historical at 530a5f39 (authority refreshed to 14187e05 in #1145, see snapshotRefresh; the narrower refresh was reported to the founder)"
   ],
+  "repinAfterClosure20261215": {
+    "executionAuthorization": false,
+    "inputs": {
+      "scripts/har_t008_unit.py": "9883c2f8d93d0d75605c55f22f108c68375b92768d5e8abf7472baf79c7c5a8d",
+      "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json": "ecf289a4075fd34c9a660e50a42f1c20430e458accd4f8a723180bcc0294280c",
+      "tests/test_har_t008_unit.py": "20cd2b5aac36a5be9a49f4736294aeb8df7458e3b8064b62e7d783c509ef8a04",
+      "tests/test_harness_hosts_native.py": "1d5ef9bc840310dd81cd3ed4494891b2ff642a459880693f8b6b27703b20823f"
+    },
+    "issuedRecords": {
+      "bundle": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
+      "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
+      "containmentTrustedSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+      "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+      "expiresAt": 1799938263,
+      "hostTrustedSha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e",
+      "issuance": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+      "issuanceSha256": "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37",
+      "mdrv04Guard": "agent_braid/harness_hosts_native.py guard_unhashed pins the four modules the environment hash omits at their 320b00c4 bytes; the four files are unchanged between 320b00c4 and 5646dc7c (checked 2026-12-15)"
+    },
+    "note": "Additive, recorded after the task closed. SPEC-065 T016 issued new records on 2026-12-15 (#1981 moved the containment and host modules and the probe catalog), and scripts/har_t008_unit.py now trusts only them, through founder-decisions-20261215.json (the T008-6 binding moved on unchanged terms, without a new T008 question). The values above (issuedRecords, inputs, claudeProfileDecision) stay as written: they are the evidence the T008-11 verdict rests on, and that verdict stays bound to the 2026-11-17 records (it lapses at 2026-12-17T22:19:29Z). Extending it to these records is a founder decision not taken here. No unit can start under the moved binding: all 6 units of the cap are used and the window closed on 2026-11-30."
+  },
   "snapshotRefresh": {
     "changed": "LICENSE and ADR 0033 hashes; ADRs 0034, 0035, 0036, 0037 added",
     "decision": "founder-decisions-20261106.json T008-3 (A)",
