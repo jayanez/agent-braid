@@ -1,0 +1,129 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-959",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-959.json",
+    "sha256": "fbe65d7bdc9951cef92ef8cffe84f414119382115892b5b93aed8f4ee5e217cf"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-959.json",
+    "sha256": "69ddf9f886912755437dce620eb4067c38b48553c38dd64bcb62380fb887187c"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; its reported behavior is only the change title, and the test patch touches one test module.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives the review IDs and failing test IDs without implementation code. _task/tests.patch changes only tests/test_harness_qualification_probes.py."
+    },
+    {
+      "claim": "Runner, judge, arena, and helper behavior is pinned by tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch contains JudgeProfileTests, PreludeHelperTests, ReviewRunnerTests, and ReviewArenaTests with concrete assertions. This establishes coverage of selected behavior, not complete coverage."
+    },
+    {
+      "claim": "The catalog itself is checked only by attempt names and call-site counts.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:330-391 also checks network probe declarations, watch fields, tripwires, a body substring, catalog hashing, and validation of a hidden attempt. The named FS/PROC operation bodies remain largely unchecked."
+    },
+    {
+      "claim": "Named macOS escape probes can have trivial bodies while satisfying the catalog shape checks; helper-protocol tests execute real code.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:343-389 checks the named attempts and call-site structure; its World executor at approximately lines 116-155 synthesizes outcomes. HelperProtocolTests.test_prelude_classifies_errors_in_a_real_child_that_never_touches_the_host exercises a child process. These checks do not establish the named macOS operations."
+    },
+    {
+      "claim": "The ungraded catalog probe behavior is a concern but is not by itself a rejection reason.",
+      "classification": "policy",
+      "evidence": "policy.md OD-13 makes ungraded-hunk measurement descriptive and says it does not reject a task. The concrete gap is supported by _task/tests.patch:343-389, but its weight requires the acceptance bar."
+    },
+    {
+      "claim": "The reference solution is minimal and correct because it changes one module and reproduces the oracle.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch changes one module and is 89,529 bytes. Oracle reproduction was not independently rerun. Passing the oracle alone does not establish correctness for all reported behavior: credential_values catches OSError and continues at patch lines 1648-1670, while RV-24 requests credential values for scanning in repo/specs/065-native-claude-containment/evidence/probe-catalog-review.md:374-385."
+    },
+    {
+      "claim": "The task is solvable from the tests in principle, with names, keys, reasons, and a stale-reading threshold constrained between 10 and 800 seconds.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch supplies many concrete interfaces and outcomes, including SESSION_COUNT_FILE and stale readings at offsets 10 and 800 seconds. Whether these materials suffice for a competent solver across the full reported scope is a judgment, not established by static inspection."
+    },
+    {
+      "claim": "The statement gives only review IDs for the behavior and the large scope is a difficulty, not a defect.",
+      "classification": "policy",
+      "evidence": "_task/statement.md names RV-04 to RV-15 and RV-24 to RV-27 and lists 107 failing tests. The initial-state probe-catalog-review.md explains the IDs but includes T005 dependencies and alternatives, including RV-04 at lines 114-128. The statement's sufficiency depends on the acceptance bar."
+    },
+    {
+      "claim": "The task uses repository-history code and tests under the repository's license, with no third-party material added by the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-959.json identifies repository-history provenance; repo/LICENSE licenses software under AGPL-3.0-only. Both patches modify repository source or tests, and no added third-party material is apparent from the patches."
+    },
+    {
+      "claim": "The scratch run reproduced all 107 fail-to-pass and 49 pass-to-pass outcomes, with 14 assertion failures, 93 test errors, two additional collected IDs, and no mismatches.",
+      "classification": "unverifiable",
+      "evidence": "This is Claude's reported scratch execution. No execution log is included in the provided review, and this cross-critique did not run or recreate the tests under the read-only restriction."
+    },
+    {
+      "claim": "Most of the 64 TypeError test errors come from updated World and FakeArena doubles.",
+      "classification": "unverifiable",
+      "evidence": "_task/tests.patch:41-108 does update those doubles, but the per-test error results and attribution are not included in the supplied report."
+    },
+    {
+      "claim": "The 107 fail-to-pass tests cover launch-profile judging, tripwires, proxy parsing, the persisted 2% session stop rule, bundle hardening, discovery, and adjacent-decoy arenas.",
+      "classification": "verified-true",
+      "evidence": "The corresponding named IDs appear in _task/pr-959.json and _task/statement.md; their assertions appear in _task/tests.patch, including SessionStopRuleTests and ReviewArenaTests. Coverage of these areas does not imply every real integration or probe body is exercised."
+    },
+    {
+      "claim": "No hidden constant was found.",
+      "classification": "unverifiable",
+      "evidence": "The review reports a broad search and judgment. The provided materials do not prove that every constant needed by a solution is discoverable without the reference patch."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "OD-13 rules out rejecting solely for ungraded reference hunks, supporting Claude's treatment of coverage gaps. Separately, the reference's credential-read error handling and the scope of the real backend hook raise correctness and scope questions not resolved explicitly by the supplied owner rulings."
+    },
+    {
+      "claim": "The test patch adds 71 tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch contains 71 added lines matching test method definitions."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a scratch execution matching all 107 fail-to-pass and 49 pass-to-pass oracle outcomes, with two additional collected IDs. The earlier Codex review was static and did not report this execution; the result remains unverified in this cross-critique.",
+    "Claude reported the breakdown of initial failures and attributed most of 64 TypeErrors to the updated test doubles. The earlier Codex review did not report that analysis; the attribution remains unverified here."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "OD-13 makes the observed ungraded probe-body coverage gap descriptive; it is not sufficient by itself to reject.",
+    "The reference credential reader silently skips OSError and malformed JSON, and the runner defaults to an empty credential callback. RV-24 requests adding credential values to the scan, while the oracle tests an injected callback failure rather than an actual unreadable file. Whether this reference behavior is acceptable is a correctness question beyond hunk coverage.",
+    "RV-04 describes a T005 backend hook as a dependency, while the reference changes only the T007 probe module and fails closed when the hook is missing. The task statement does not resolve whether that dependency is within this task's scope."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-959.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_harness_qualification_probes.py",
+    "repo/agent_braid/harness_qualification_probes.py",
+    "repo/agent_braid/harness_containment_macos.py",
+    "repo/specs/065-native-claude-containment/evidence/probe-catalog-review.md",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:05:03Z",
+  "rawOutputSha256": "dcdbf9edcf9d37a016f8b8582cd5303f74eaa53c1c1874bdce68f5bdd142b721",
+  "executionAuthorization": false,
+  "ownerQuestion": "For this task, may the reference be accepted with credential-file read errors silently skipped and the real launch-probe backend hook absent, given RV-24 and RV-04's T005 dependency?",
+  "recommendation": "Accept if the owner confirms that best-effort credential collection and a separately delivered T005 hook are within the intended task boundary; otherwise reject or revise the task and reference to state and test the required behavior."
+}

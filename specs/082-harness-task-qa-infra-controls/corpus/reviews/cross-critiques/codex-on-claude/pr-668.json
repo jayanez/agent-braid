@@ -1,0 +1,109 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-668",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-668.json",
+    "sha256": "2a4f79916f117699ca955bd067f37d5af18eeaf52038004b10e6b210c02c7a98"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-668.json",
+    "sha256": "eb2d134739764ab8227d17ef2f03e847a033927db6d6a3d10116cce6fbf2ec96"
+  },
+  "claims": [
+    {
+      "claim": "The statement includes implementation guidance from the commit body, but the bullets are interface rules rather than code.",
+      "classification": "policy",
+      "evidence": "_task/statement.md specifies a single lstat, 1–10 ASCII digits, and tolerance only in verify_package; it does not reproduce the reference implementation. Whether that guidance is excessive is a review-bar judgment. The commit-body provenance was not independently verified."
+    },
+    {
+      "claim": "Each stated rule has a test, although the 10-digit upper bound is not tested.",
+      "classification": "false",
+      "evidence": "_task/tests.patch tests several marker outcomes, but none of the five added tests counts lstat calls or enforces the 10-digit upper bound. The claim that each rule has a test is therefore too broad."
+    },
+    {
+      "claim": "The seven pass-to-pass IDs are the rest of the module.",
+      "classification": "false",
+      "evidence": "repo/tests/test_plugin_package.py:115-116 contains an additional test, test_hash_bytecode_remains_unchanged_after_source_timestamp_changes, which is not listed in either oracle list in _task/pr-668.json."
+    },
+    {
+      "claim": "The reference solution is minimal and correct: it changes one file by about 30 lines.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch changes only agent_braid/plugin_package.py and adds a small marker helper and call-site changes. Its scope is modest; correctness is supported by the covered cases but is not established for every possible race or interpretation of the statement."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state; the tests provide the 4096-byte limit, .in_use name, and error substring.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md names .in_use and verify_package; _task/tests.patch tests 4096 and 4097 bytes and asserts the 'host marker' substring. repo/agent_braid/plugin_package.py:18-35 and :38-63 provide the existing inventory and verification context."
+    },
+    {
+      "claim": "No exploitable shortcut was found.",
+      "classification": "policy",
+      "evidence": "Absence of a discovered shortcut is not proof of absence. _task/tests.patch does not distinguish an 11-digit ASCII marker from a valid marker or count metadata calls, so implementations can pass while violating those stated constraints. OD-13 makes ungraded-hunk measurement descriptive, not an automatic rejection."
+    },
+    {
+      "claim": "The statement's bullets accurately describe the reference.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch implements ASCII 1–10 digit marker names, a single lstat in the marker helper, removal handling, and verification-mode tolerance. However, 'per entry' in _task/statement.md can also be read as applying to ordinary package entries, for which the existing multiple metadata calls remain."
+    },
+    {
+      "claim": "The task has an acceptable rights basis: repository history, AGPL-3.0-only code and tests, and no added third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-668.json records that rights basis, and repo/agent_braid/plugin_package.py:1 and repo/tests/test_plugin_package.py:1 carry AGPL-3.0-only notices. The complete provenance and absence of third-party material cannot be independently established from those notices and patches alone."
+    },
+    {
+      "claim": "The scratch run reproduced all five fail-to-pass and seven pass-to-pass outcomes, with two assertion failures, three test errors, and one collected ID outside the lists.",
+      "classification": "unverifiable",
+      "evidence": "This reports Claude's own execution; its run output is not among the supplied files and was not independently reproduced. The extra ID is consistent with the conditionally skipped test at repo/tests/test_plugin_package.py:115-116 and its omission from _task/pr-668.json."
+    },
+    {
+      "claim": "The five fail-to-pass tests cover verification-mode marker tolerance, rejection of the listed invalid entries, a real root marker directory, and removal during the walk.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch: test_host_in_use_markers_are_tolerated, test_unsupported_host_marker_entries_are_refused, test_marker_directory_must_be_a_real_root_directory, test_marker_removed_by_host_during_the_walk_is_skipped, and test_build_inventory_does_not_hide_marker_shaped_files."
+    },
+    {
+      "claim": "Six tests were added by the patch.",
+      "classification": "false",
+      "evidence": "_task/tests.patch adds five test_ methods and one helper, _package_with_markers. The helper is not a test."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The five oracle tests exercise the central repair, and the reference implements the stated PID bound and marker lstat behavior. The ungraded constraints remain real gaps, but policy.md OD-13 says ungraded-hunk measurement is descriptive and does not itself reject a task; OD-12a also permits acceptance with a recorded coverage gap."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported an additional collected test ID outside both oracle lists. The initial test module contains the Python 3.12-only test_hash_bytecode_remains_unchanged_after_source_timestamp_changes, omitted from both lists.",
+    "Claude reported having run the patched initial and reference trees and observed the recorded five fail-to-pass and seven pass-to-pass outcomes; the earlier Codex review did not execute the tests. This execution report was not independently reproduced."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle covers the central marker-verification repair and the reference provides a scoped implementation.",
+    "Record the untested 10-digit upper bound and single-lstat requirement as coverage gaps. They support neither an automatic rejection under OD-13 nor the earlier Codex review's rejection by themselves.",
+    "The statement's possible ambiguity over whether single lstat applies to ordinary entries and the omitted conditional test should remain visible to the owner."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-668.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_plugin_package.py",
+    "repo/agent_braid/plugin_package.py"
+  ],
+  "recordedAt": "2026-12-14T23:03:59Z",
+  "rawOutputSha256": "660acc7423eee004bbca6c94e2aa33125bf33ad3ec559a5b0683a652e7a7d8f0",
+  "executionAuthorization": false
+}
