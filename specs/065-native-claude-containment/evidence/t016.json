@@ -33,7 +33,7 @@
     "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
     "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
     "issuanceRecord": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
-    "issuanceRecordSha256": "ef50b05c4e424fe22e691dee9fbdfea51a285b10d742e64082e89e1bdfa0926b",
+    "issuanceRecordSha256": "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37",
     "issuedAt": 1797346263,
     "expiresAt": 1799938263,
     "trustedHashes": {

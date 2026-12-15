@@ -30,7 +30,7 @@
     {
       "id": "T016-ISSUE-1",
       "header": "Emisión 065",
-      "question": "[Bundle facts of t009-20261215b as listed in the question; not reproduced verbatim here, see the English summary.] ... La regla FD-20261114-STANDING no aplica porque cambió el catálogo, así que la decisión es tuya. ¿Emites?",
+      "question": "Pregunta de fundador NC-9 (SPEC-065), solo puedes emitirla tú.\n\nIntento t009-20261215b, bundle a17b8af3…e8697, sobre el commit 5646dc7c (#1981):\n- 32 de 32 probes pasan; credential, filesystem, network y process salen enforced; HOST-01 allowed; passRuleSatisfied true.\n- Cuota: 3 sesiones Haiku con Δ5h 0, Δsemanal 0, 5h al 31 %, semanal al 21 %, extra usage off.\n- Frente a t009-20261117c: los 32 resultados, los attempts por probe y el conjunto not-applicable son idénticos; también son iguales el SO, Claude 2.1.292, el perfil y la sesión Background. Solo cambian el hash del catálogo de probes (c8952ac3 → b187be43, por T012-01/02 y D1–D3) y el hash de entorno (600ba86d → 4e2b3444).\n- Backend T012-03 (purga, límite y lock del config dir). La revisión de seguridad salió GO con residuales R-PURGE-3/4/6/7.\n- El intento 'a' salió no cualificado (lectura extra usage = y, sin sesiones) y queda como registro.\n\nLa regla FD-20261114-STANDING no aplica porque cambió el catálogo, así que la decisión es tuya. ¿Emites?",
       "questionLanguage": "es",
       "questionSummaryEn": "Summary of the t009-20261215b bundle facts (32 of 32, all four effects enforced, quota delta 0, outcomes and not-applicable set identical to November, the catalog change). The standing rule FD-20261114-STANDING does not apply because the catalog changed, so the decision is the founder's. Do you issue?",
       "options": [

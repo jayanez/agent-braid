@@ -384,7 +384,7 @@ shared object store fails the portable-root check).
   `68af26183dd715cca1b32274052c50a7ab0ff6d35863d103191c3b73c9dcedf4`.
   Updated 2026-12-15 (T016): the packet opens with the 2026-12-15 records (issuance `issuance-2026-12-15.json`, trusted
   hashes `1c5b514b…809b` and `aa0cc469…d98e`, `expiresAt` 2027-01-14T14:51:03Z); its sha256 is now
-  `4e65e9f142ce298b8d51296d286eb7e0852fe759f2d39fb8d66027c51a3b47a0`.
+  `f3aac854b44b71703393c8774ec664b8528f9d6ce127302a58ff6809838b6d96`.
 
 - [x] T012 (all REQ / SC): Stable-candidate validation and review: `pr` profile,
   code review of T003–T007, assurance obtained-evidence update, authority
@@ -525,7 +525,7 @@ shared object store fails the portable-root check).
   31 %, weekly 21 %, extra usage off). `FD-20261114-STANDING` does not apply because the catalog changed, so the
   founder was asked (`evidence/founder-decisions-20261215.json`). Result `evidence/t009-20261215-result.md`; bundles
   `evidence/qualification/t009-20261215a/` and `evidence/qualification/t009-20261215b/`. Record
-  `evidence/qualification/issuance-2026-12-15.json` (sha256 `ef50b05c…926b`): trusted hashes containment
+  `evidence/qualification/issuance-2026-12-15.json` (sha256 `7f2286e7…926b`): trusted hashes containment
   `1c5b514b…809b`, host `aa0cc469…d98e`, `expiresAt` 2027-01-14T14:51:03Z (30 days), the 2026-11-17 terms unchanged;
   it supersedes the 2026-11-17 record, which stays historical. Verification `evidence/t016.json`: both verifiers,
   `issued_records` and `verify_bundle` accept; edited records, a wrong environment hash, an untrusted hash, the

@@ -7,7 +7,7 @@
   "supersedes": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json (sha256 171c7a807f1c3f5957262469d3ce660be7718514979dbe17969c8e917d8551c7) for the records the Claude profile authorization is bound to; that record names the 2026-11-17 qualification (5a9f05c6.../f2f65ae0...), which no longer matches the code after #1981. Its answers T008-6, T008-7, T008-8 and T008-10 and the answers T008-3, T008-4 and T008-5 of founder-decisions-20261106.json stay in force. founder-decisions-20261120.json (sha256 854272506d8371fd711f7f791e82d4efbb6f0e57f0404262177116f2fa4464eb) is not superseded: its T008-11 verdict stays bound to the 2026-11-17 records",
   "qualificationRecords": {
     "issuance": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
-    "issuanceSha256": "ef50b05c4e424fe22e691dee9fbdfea51a285b10d742e64082e89e1bdfa0926b",
+    "issuanceSha256": "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37",
     "bundle": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
     "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
     "containmentSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",

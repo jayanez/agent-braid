@@ -22,7 +22,7 @@ these values:
 
 | Item | Value |
 | --- | --- |
-| Issuance record | `specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json`, file sha256 `ef50b05c4e424fe22e691dee9fbdfea51a285b10d742e64082e89e1bdfa0926b` |
+| Issuance record | `specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json`, file sha256 `7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37` |
 | Bundle | `evidence/qualification/t009-20261215b/` (attempt commit `5646dc7c`), `bundleSha256` `a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697`; result `evidence/t009-20261215-result.md` |
 | Containment trusted hash | `1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b` |
 | Host trusted hash | `aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e` |

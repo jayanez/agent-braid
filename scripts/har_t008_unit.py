@@ -55,10 +55,10 @@ WINDOW = (datetime(2026, 11, 9, 20, 30, tzinfo=timezone.utc), datetime(2026, 11,
 TRUSTED = {"containment_sha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
            "host_sha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e"}
 ISSUANCE = "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json"
-ISSUANCE_SHA256 = "ef50b05c4e424fe22e691dee9fbdfea51a285b10d742e64082e89e1bdfa0926b"
+ISSUANCE_SHA256 = "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37"
 ENVIRONMENT = "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/environment.json"
 FOUNDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json"
-FOUNDER_DECISIONS_SHA256 = "0d2991abe2ede44d4074087122f025435bfbbeb63b6322350c3238e81984d4f0"
+FOUNDER_DECISIONS_SHA256 = "ecf289a4075fd34c9a660e50a42f1c20430e458accd4f8a723180bcc0294280c"
 D2_CAPS = "specs/049-harness-evaluation-learning/evidence/registration/d2-caps-founder-decision-20261031.json"
 D2_CAPS_SHA256 = "b1851e1c1e0d075368cd8193c97ae1e322fcce8a5d94f23762f3dd4aed4d2d88"
 SESSION = "00000000-0000-4000-8000-%012d"
