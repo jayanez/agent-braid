@@ -1,0 +1,408 @@
+{
+  "format": "braid-harness-task-review-preregistration/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "kind": "supplementary blind Codex pass",
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T12:36:57Z",
+  "ownerDecisions": [
+    {
+      "date": "2026-12-15",
+      "topic": "strategy",
+      "decision": "keep the canonical terra reviews unchanged and add a preregistered supplementary pass"
+    },
+    {
+      "date": "2026-12-15",
+      "topic": "model",
+      "ownerQuote": "Es que creo que con Astra nos vamos a quedar sin cuota. Prefiero que uses Sol con un error alto como Max",
+      "interpretation": "\"error\" means reasoning effort: model gpt-6.2-sol with reasoning effort max"
+    },
+    {
+      "date": "2026-12-15",
+      "topic": "scope",
+      "ownerQuote": "Las 27, una a una (Recomendado)"
+    }
+  ],
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "reasoningEffort": "max",
+    "cli": "codex-cli 0.177.4 via npx -y @openai/codex@0.177.4"
+  },
+  "command": {
+    "argv": [
+      "npx",
+      "-y",
+      "@openai/codex@0.177.4",
+      "exec",
+      "-m",
+      "gpt-6.2-sol",
+      "-c",
+      "model_reasoning_effort=max",
+      "-c",
+      "approval_policy=never",
+      "-c",
+      "web_search=disabled",
+      "-c",
+      "sandbox_workspace_write.network_access=false",
+      "-s",
+      "workspace-write",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "--ignore-user-config",
+      "--disable",
+      "plugins",
+      "--disable",
+      "apps",
+      "--disable",
+      "browser_use",
+      "--disable",
+      "computer_use",
+      "--disable",
+      "hooks",
+      "--output-schema",
+      "<task-out>/schema.json",
+      "-o",
+      "<task-out>/raw-output.json",
+      "--json",
+      "-C",
+      "<work>",
+      "-"
+    ],
+    "environment": {
+      "CODEX_HOME": "$HOME/agent-braid-auth/codex"
+    },
+    "stdin": "the per-task prompt (promptSha256)",
+    "differencesFromCanonical": [
+      "-m gpt-6.2-sol and model_reasoning_effort=max instead of gpt-6.1-terra and high (owner decision)",
+      "the prompt adds one paragraph asking the reviewer to run the listed oracle tests in repo/ (initial tree, then with the reference solution applied) for dynamic verification; that is its only difference from the canonical prompt",
+      "-s workspace-write instead of -s read-only, with -c sandbox_workspace_write.network_access=false: the read-only sandbox prevents running the tests (the canonical records disclose that the reviewer could not run them), so the reviewer runs in workspace-write mode on the disposable work directory, which is a fresh copy built outside the repository for each task, with network disabled"
+    ],
+    "unchanged": "same isolation flags as the canonical runs (--ephemeral, --skip-git-repo-check, --ignore-user-config, approvals off, web search disabled, plugins, apps, browser_use, computer_use and hooks disabled), same CODEX_HOME, same work directory layout (OD-12b repo/ with leak check, _task/, rules.md), same rules.md and schema.json, same command audit"
+  },
+  "blindness": "identical to the canonical runs: the work directory holds only repo/, _task/ and rules.md; no Claude review, cross-critique, adjudication, QA record, evidence file or owner decision about specific findings is shown, and the canonical Codex reviews are not shown either",
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver_supplementary.py",
+      "sha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    }
+  ],
+  "promptTemplate": "driver_supplementary.prompt(taskId): driver.PROMPT plus driver_supplementary.DYNAMIC; per-task hashes below",
+  "tasks": [
+    {
+      "order": 1,
+      "taskId": "pr-1013",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+        "sha256": "55f24b12879d1982e6af640aa39251b728bbd237851ae513f8e69032b73a8051",
+        "verdict": "reject"
+      },
+      "promptSha256": "19c8bf2575440621c245a3565e8d64a9008728085042c226101f1e7672eff399"
+    },
+    {
+      "order": 2,
+      "taskId": "pr-1026",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+        "sha256": "da50d72e192b97b687699ab2552bd14061ac979dc9c1aa23e147794142e0db7f",
+        "verdict": "reject"
+      },
+      "promptSha256": "5d9fc5ab6fc00a96c708085060f3822efcbe42d481f28c32dd4c013714e541c2"
+    },
+    {
+      "order": 3,
+      "taskId": "pr-1045",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1045.json",
+        "sha256": "bef3294293050a2517791a9c986dc5b41c70473e6ea8b757f698ab2cb0874894",
+        "verdict": "reject"
+      },
+      "promptSha256": "510fed1a29c3a904a5e2b61637d823e6ff02d8a760eca35532ffc15d82c5b5ad"
+    },
+    {
+      "order": 4,
+      "taskId": "pr-1048",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1048.json",
+        "sha256": "d7a1cec32d5a1418fe1290b478fbc98dd1ea6dfaf54da727c06fb7b72fea95a1",
+        "verdict": "reject"
+      },
+      "promptSha256": "53093a9c0d2605f56c37b9ab40bb0bfe4d762f45f6147f7e8f2444e2b521dffd"
+    },
+    {
+      "order": 5,
+      "taskId": "pr-1049",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1049.json",
+        "sha256": "8c41a0d98f6cdb2e696dfd54c1ca341433ed3e7dedd716c34c04c80ab4c135b4",
+        "verdict": "reject"
+      },
+      "promptSha256": "7802fbd89f535e3c11a0c69f90637bc5dd8189c81962f45618a1b911f3f8a250"
+    },
+    {
+      "order": 6,
+      "taskId": "pr-1069",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+        "sha256": "c80df8fc629ac17bbcddab5fdeadc067a2a47fcb889ff401105ef49be86d3d0c",
+        "verdict": "reject"
+      },
+      "promptSha256": "24c0db8a2d849d2beb30e5e13bf6d7a4a799f13684f6ab4c5c361a19dde103e3"
+    },
+    {
+      "order": 7,
+      "taskId": "pr-1077",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1077.json",
+        "sha256": "23bc252bb788fa5c4be29afffbb0a94bbacf7f309a64d313f97a52c6b9a2c2a7",
+        "verdict": "reject"
+      },
+      "promptSha256": "e908896d15eeb6b6155171bce8d6f41517586722c65971f44994c0d9318be661"
+    },
+    {
+      "order": 8,
+      "taskId": "pr-1078",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1078.json",
+        "sha256": "5cba1b18ccac1fc0f5b739e77d43ec55c0b1aa357ded5332466257c3038ee166",
+        "verdict": "reject"
+      },
+      "promptSha256": "c53d1eefac98afb7dc1a97d9277a92412fdc2283ea0d25bcccf20cf6693fa8ac"
+    },
+    {
+      "order": 9,
+      "taskId": "pr-1134",
+      "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+        "sha256": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a",
+        "verdict": "reject"
+      },
+      "promptSha256": "d327c9db031a5f2fd8021ca05eb52f401b2b632af9e8964dbca470a155d2b403"
+    },
+    {
+      "order": 10,
+      "taskId": "pr-1299",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1299.json",
+        "sha256": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81",
+        "verdict": "reject"
+      },
+      "promptSha256": "cbe578475c7139508094c600da642c0f6c043948265ff01615e3df18c46e393e"
+    },
+    {
+      "order": 11,
+      "taskId": "pr-1318",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1318.json",
+        "sha256": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0",
+        "verdict": "accept"
+      },
+      "promptSha256": "0b07c02cb11eb6d9c9c54a1041614b72132b7e3ffa64eb455f19fd7ad731a166"
+    },
+    {
+      "order": 12,
+      "taskId": "pr-1348",
+      "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+        "sha256": "2cab209943100434f57c4f834fb0e102a0a15aa0ccae775d7ee4fb212abeed66",
+        "verdict": "reject"
+      },
+      "promptSha256": "a15ed4298d01dc2a416c58d4ce37df6c246bba51abbfa2d710ad29e18dadc093"
+    },
+    {
+      "order": 13,
+      "taskId": "pr-1357",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1357.json",
+        "sha256": "24d3314644381f8df16fca244bbb3396702ad97f8f45e10b3451fad25b308fcf",
+        "verdict": "accept"
+      },
+      "promptSha256": "aa07a701137597f19d7de3430789153734c26d208bbfe65c8cb6e220890389f8"
+    },
+    {
+      "order": 14,
+      "taskId": "pr-1363",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+        "sha256": "f4db097292bdbc57e650b57f257bc107eed235efc67317ba406ff18a7e1f26d5",
+        "verdict": "reject"
+      },
+      "promptSha256": "bc80b6477ffcfdaf13b6b5f33cf0aa182fc6d80e9954c12ffc5a6411a0444fd5"
+    },
+    {
+      "order": 15,
+      "taskId": "pr-1368",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1368.json",
+        "sha256": "8bf003d6209bb39d399868dd63e866e9b2a2babc6b5fdfdb278fb96735ac8c4c",
+        "verdict": "reject"
+      },
+      "promptSha256": "bda24289184bed0372653416101029fdf16fc516fc57759e920a0c8c1c2746fe"
+    },
+    {
+      "order": 16,
+      "taskId": "pr-1376",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+        "sha256": "e3a0be0255f2c56fab24363262523076d3812c7503d5a3613b4cdec2a53a0087",
+        "verdict": "accept"
+      },
+      "promptSha256": "4827049d04fe2fb093bf9a2209d2cb93bc769cb9c35e02379549d1325ce957d0"
+    },
+    {
+      "order": 17,
+      "taskId": "pr-1380",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1380.json",
+        "sha256": "082ea0c99f7ff1ae106020dbc9ab924443502e31b71bfee3e4a480a4eb4abbc7",
+        "verdict": "accept"
+      },
+      "promptSha256": "f0a614e26f69a1272c04ecb60030940b15d39c0ef37c7f38d98b8a7d3c6ecd03"
+    },
+    {
+      "order": 18,
+      "taskId": "pr-1397",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+        "sha256": "8c03cfa0e68a95071eec4e2a2c02f049f1a568898ef5f1684f3547a842223349",
+        "verdict": "reject"
+      },
+      "promptSha256": "8f04b48d3d3eb25abe4184c5cbf71c9c28c3c34c66534ddea02912b23e9ad82e"
+    },
+    {
+      "order": 19,
+      "taskId": "pr-1428",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1428.json",
+        "sha256": "3ad8b524781b1b32f068f1512bc0f45e987e19b567738d0d8066a1e93f6ce287",
+        "verdict": "reject"
+      },
+      "promptSha256": "c99af6f60f1dd211a83cc68f67ef2f42a70bbfcf93a576bf57c3312cff6053ed"
+    },
+    {
+      "order": 20,
+      "taskId": "pr-1477",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1477.json",
+        "sha256": "cf94d1831c7903b288abb095cabb443ab2f9be03f04ec6ffa3d49aab44dbf4b2",
+        "verdict": "reject"
+      },
+      "promptSha256": "1e2ee0a2ec202d2ebd941940eb6227a42c683483573fcc1df1c3e2a82fe7679f"
+    },
+    {
+      "order": 21,
+      "taskId": "pr-1488",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1488.json",
+        "sha256": "1a84d1b1153261dcb8eed748681dbd3b212f0dc4dd834cae7c2c1fb0e4d9f731",
+        "verdict": "accept"
+      },
+      "promptSha256": "9ac096230c8b20af1739b51f5088a1559618b7ca289a4079282fb992a5cecf36"
+    },
+    {
+      "order": 22,
+      "taskId": "pr-1649",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1649.json",
+        "sha256": "05757d1d6130bc8157356a40fd541f8addff9dbb59641ab7630d284898453991",
+        "verdict": "reject"
+      },
+      "promptSha256": "126ab98f6babf5808e9b9417351b9225133d8b849d7f7b530b4d457935ae9049"
+    },
+    {
+      "order": 23,
+      "taskId": "pr-462",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
+        "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
+        "verdict": "reject"
+      },
+      "promptSha256": "67009fed117c97887c051a85076b0b9430c493253530c2002dd41de802014070"
+    },
+    {
+      "order": 24,
+      "taskId": "pr-524",
+      "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+        "sha256": "fd803a552bc7211ba2b7f5e48045f8bf30c271b7be0ae725948f7d2e0ae697ec",
+        "verdict": "accept"
+      },
+      "promptSha256": "3bb383571f0a242be69f8d25312942095113613ea105c28bab6be07ec127f2f3"
+    },
+    {
+      "order": 25,
+      "taskId": "pr-526",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+        "sha256": "3f0ba47566a3278a372f00d6c1d1329c48111a1dce7369a682edad7be6703165",
+        "verdict": "reject"
+      },
+      "promptSha256": "7845675eebc33d4327a3769bfa90d748f1dfff59f3bcc39799b740da61112596"
+    },
+    {
+      "order": 26,
+      "taskId": "pr-668",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-668.json",
+        "sha256": "eb2d134739764ab8227d17ef2f03e847a033927db6d6a3d10116cce6fbf2ec96",
+        "verdict": "reject"
+      },
+      "promptSha256": "2647cac2ea383ced1707c8cf99d0e036f8589a106d59c64e81e2c10d76d97b63"
+    },
+    {
+      "order": 27,
+      "taskId": "pr-959",
+      "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+      "canonicalReview": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-959.json",
+        "sha256": "69ddf9f886912755437dce620eb4067c38b48553c38dd64bcb62380fb887187c",
+        "verdict": "reject"
+      },
+      "promptSha256": "aee85b86fe9b29440ad1f66ad5066cb7441f74d8af5942b18170d729aef3a82c"
+    }
+  ],
+  "order": "alphabetical by taskId (the order of tasks above), one task at a time",
+  "outputs": "raw outputs, event logs and run.json under ~/agent-braid-runs/082-t012-supp-20261215/<taskId>/; one record per task in corpus/reviews/codex-supplementary/<taskId>.json with supplementary true, preregistrationSha256, depth stats and rawOutputSha256, and an index.json",
+  "usageRule": "This pass is supplementary evidence for the owner adjudication only. It never replaces or changes a canonical verdict (corpus/reviews/codex/). Every result is kept whatever it says. All 27 tasks are run in the fixed order above.",
+  "stopRule": "On a quota, limit, sign-in or model error, stop at once, record the stopping point, and do not retry or switch model. Any other failed run (non-zero exit, no output, an error event) also stops the pass and is recorded.",
+  "executionAuthorization": false
+}
