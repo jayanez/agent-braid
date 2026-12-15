@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1069",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069.json",
+    "sha256": "d771efc89ba2566a1c4aff9e5442d7a0644a07297ad425025c5be0d4ef2cb84a"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/statement.md",
+      "sha256": "bcb7ddd35a48fd7da31b23dc460102c332db8db4a843125435f2b5a6cf6cb253"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/tests.patch",
+      "sha256": "85946e2c8ced5019a95fa55dbf907a1a9ef3e2113711072dd09e56c2a258a23d"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/reference-solution.patch",
+      "sha256": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "failToPass": 1,
+    "passToPass": 101
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1069.json",
+      "corpus/tasks/pr-1069/statement.md",
+      "corpus/tasks/pr-1069/tests.patch",
+      "corpus/tasks/pr-1069/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "indirect",
+      "notes": "tests.patch includes recheck-t009-accounting.md and a self-check record describing the sysctl KERN_PROC approach."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "no",
+      "notes": "The only F2P test (test_the_noise_level_of_a_run_is_printed_as_integers_only) checks how har_t009_attempt prints noise counts. The reported behaviour, process accounting robust to unreadable same-uid processes (_kinfo, lineage, watchdog scope), is covered only by 14 PR tests that are in neither F2P nor P2P."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "mismatch",
+      "notes": "124 of ~137 changed lines are the macOS accounting rewrite that no graded test exercises; the graded part is a 13-line printing filter."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "yes",
+      "notes": "The graded test is solvable alone, which is the problem: the stated fix is unnecessary to pass."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "high",
+      "notes": "Filtering non-integer noise fields in the printer passes the oracle without touching accounting."
+    },
+    "statementClarity": {
+      "judgement": "misleading",
+      "notes": "Statement describes a behaviour the oracle does not check."
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "Oracle does not test the stated behaviour; a solver can pass by editing only the report printer. Rebuild with the accounting tests in F2P, or restate the task as the printing change."
+  ],
+  "testsAddedByPatch": 15,
+  "executionAuthorization": false
+}

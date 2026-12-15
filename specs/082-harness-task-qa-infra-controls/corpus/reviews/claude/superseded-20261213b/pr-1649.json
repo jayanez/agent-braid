@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1649",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649.json",
+    "sha256": "63a3d1f7afa08c7fd57041baf9b6672206b5f6a6d56f97fef421d2646f39c8dc"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/statement.md",
+      "sha256": "82673357ffe1bd56fea5b1cfa1bafd7f0d56039ba8f8816fb76f4430ff076894"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/tests.patch",
+      "sha256": "f0ad1308cecf3ef0b5fa97367db652e791d2012dac4ae67c3d3aaee7190ee9bf"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/reference-solution.patch",
+      "sha256": "6f79c3966871cb461f6b23435c09c0fcb9eb6688d92befb9a39b7beeae11448e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+    "failToPass": 4,
+    "passToPass": 48
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T15:57:45Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8, OD-9)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (review section and modelReport)",
+      "repository source at ee33c60edd313c3a8b563cb7fb50c6d609da6ba2 (git show, git grep)",
+      "per-test results of my own runs of the touched test modules on scratch trees built from the initial commit plus the task patches (outside the repository)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/pr-462.json, once, structure only: key names, types and the reviewer and format metadata, to copy the review shape; no verdict, judgement or notes text was printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/index.json, once, structure only: key names, types, format, spec, task and half values, to copy the index shape; no verdict was printed"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "the verdicts, judgements and findings of corpus/reviews/claude/superseded-20261213/",
+      "any Codex review or cross-critique",
+      "the body of the head commit message (only its one-line subject appeared in git log)",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind to every other review. The head commit subject line, seen in git log output, names owner rulings on pr-1049, pr-782 and pr-1428 without their content; spec.md OD-8 records the pr-1049 readmission and the pr-782 rejection. The two superseded files were opened only to copy their JSON shape. Test runs were on Linux as root, not the pinned host."
+  },
+  "method": "Read the task record, statement.md, tests.patch and reference-solution.patch; read spec.md REQ-002, REQ-008, OD-8 and OD-9 and the review shape in schemas/0.3.0-experimental/harness-task-qa.schema.json; read the repository source at the task's initialStateCommit with git show and git grep. To check oracle fit, built two scratch trees outside the repository from git archive of initialStateCommit (one with tests.patch applied, one with tests.patch and reference-solution.patch applied) and ran every test module the tests.patch touches in both, comparing per-test status with the recorded failToPass and passToPass ids. The runs were on Linux as root, not on the pinned host, so tests that fail or error identically on both trees here (macOS-only containment, ownership and sandbox tests) were disregarded. Judged (a) expressibility, (b) oracle fit, (c) leakage, (d) exploitability and (e) statement accuracy; the verdict is accept, reject with a reason code, or needs-owner with a question and a recommended answer.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "tests.patch contains the exact solution line '_require(type(executor) is ContainedExecutor, \"executor-not-contained\")' because test_mutation_control_contained_executor_gate mutates it by text. Over-specified, but visible, so it does not hide a constant."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "4 failToPass: refusal before run for a double and a subclass, __slots__ preventing per-instance replacement, the double entry is test-only and called once, and the mutation control. 48 passToPass. Tests that moved to _run_helper_double error initially and are outside both lists."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "Small and correct."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Clear from tests."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "The mutation control makes the gate line load-bearing."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "'GPT-6 D5 F-001' resolves only to an unrelated prompts file at the initial commit; the first half of the line states the behaviour."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history under the recorded rights basis (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the patches add no third-party material."
+    }
+  },
+  "commonObservations": [
+    "Construction checks passed: tests.patch touches only tests/ paths (and, for pr-526, one specs/.../fixtures/ file), the reference touches only code paths, and no docs, specs or evidence narrative is in either patch.",
+    "Observed classification: a test that errors on the initial state with the exception raised in the test's own frame (AttributeError, KeyError, IndexError or TypeError from a name, key or keyword the fix adds, or an import error of a module the fix adds) is not counted failing, so it is in neither failToPass nor passToPass even when it passes on the solved state. An exception raised inside the code under test is counted. Several tasks lose their most direct behaviour tests, and sometimes whole passToPass modules, this way.",
+    "The statement's count of 'tests that pass now' is the passToPass count, not every test that passes on the initial state with tests.patch applied."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "accept: the gate is pinned behaviourally; one mutation test pins an exact source line, which is visible in tests.patch."
+  ],
+  "testsAddedByPatch": 4,
+  "executionAuthorization": false
+}

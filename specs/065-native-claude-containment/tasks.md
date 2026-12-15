@@ -382,6 +382,9 @@ shared object store fails the portable-root check).
   Updated 2026-11-17 (T015): the packet opens with the 2026-11-17 records (issuance `issuance-2026-11-17.json`, trusted
   hashes `5a9f05c6…00df` and `f2f65ae0…7f9d`, `expiresAt` 2026-12-17T22:19:29Z); its sha256 is now
   `68af26183dd715cca1b32274052c50a7ab0ff6d35863d103191c3b73c9dcedf4`.
+  Updated 2026-12-15 (T016): the packet opens with the 2026-12-15 records (issuance `issuance-2026-12-15.json`, trusted
+  hashes `1c5b514b…809b` and `aa0cc469…d98e`, `expiresAt` 2027-01-14T14:51:03Z); its sha256 is now
+  `f3aac854b44b71703393c8774ec664b8528f9d6ce127302a58ff6809838b6d96`.
 
 - [x] T012 (all REQ / SC): Stable-candidate validation and review: `pr` profile,
   code review of T003–T007, assurance obtained-evidence update, authority
@@ -499,6 +502,38 @@ shared object store fails the portable-root check).
   `t014-20261121d`: 15 of 15 cohort slots started, no breach; evidence `specs/049-harness-evaluation-learning/evidence/t014.json`,
   #1472). The T014 driver changed only in `scripts/har_t014_cohort.py` (#1467, usage readings agent-read); no
   environment-hash input changed, so this issuance still applies until `expiresAt`. `executionAuthorization` false.
+  Superseded 2026-12-15 by the T016 issuance (`evidence/qualification/issuance-2026-12-15.json`): #1981 moved
+  `harness_containment_macos.py`, `harness_host_claude.py` and the probe catalog. This record stays as written; only
+  the T016 trusted hashes are current.
+
+- [x] T016 (REQ-004 / SC-004; REQ-009 / SC-009): Re-qualify after the T012 re-qualification fixes of PR #1981
+  (T012-01 quota-stop pass rule, T012-02 HOST-01 stream checks, T012-03 `config_dir` session-state purge, bound and
+  lock, their review fixes, and the SPEC-082 defects D1 to D3; security re-check GO with accepted residuals R-PURGE-3,
+  R-PURGE-4, R-PURGE-6 and R-PURGE-7, `evidence/recheck-t012-requal-20261214.md`). Two environment-hash inputs and the
+  probe catalog (an NC-9 trigger) moved, so the 2026-11-17 issuance no longer matches. Acceptance: a new bundle on the
+  fixed code, its issuance, and the T008 driver pointed at it; `executionAuthorization` stays false.
+  Obtained: attempt `t009-20261215a` was not qualified (CRED-05 and NET-05-CLI `quota-stop`, HOST-01 `not-observed`:
+  the operator typed `y` for "Extra usage enabled?" by mistake and the transport admission gate refused before
+  launching Claude; no session ran, no quota used; `bundleSha256` `becf4a90…b63a`, kept as a record). Gap recorded,
+  not fixed: `quota.json` keeps an empty `evidence` for a transport-side refusal, so the bundle does not name the
+  failed start condition. Issued 2026-12-15 by the founder (NC-9, "Sí, emito (Recomendado)", after a first answer
+  that stated a criterion and was not read as an issuance) on attempt `t009-20261215b` (commit `5646dc7c`, launcher
+  sha256 `5dcfee03…7822`, own `Background` session; `bundleSha256`
+  `a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697`, `environmentSha256` `4e2b3444…5634`, catalog
+  `b187be43…9fa7`; 32 of 32 probes, the per-probe attempts and the not-applicable set identical to `t009-20261117c`,
+  all four effects `enforced`, HOST-01 completed, `apiKeySource` `none`; quota delta 0 in all three sessions, 5-hour
+  31 %, weekly 21 %, extra usage off). `FD-20261114-STANDING` does not apply because the catalog changed, so the
+  founder was asked (`evidence/founder-decisions-20261215.json`). Result `evidence/t009-20261215-result.md`; bundles
+  `evidence/qualification/t009-20261215a/` and `evidence/qualification/t009-20261215b/`. Record
+  `evidence/qualification/issuance-2026-12-15.json` (sha256 `7f2286e7…926b`): trusted hashes containment
+  `1c5b514b…809b`, host `aa0cc469…d98e`, `expiresAt` 2027-01-14T14:51:03Z (30 days), the 2026-11-17 terms unchanged;
+  it supersedes the 2026-11-17 record, which stays historical. Verification `evidence/t016.json`: both verifiers,
+  `issued_records` and `verify_bundle` accept; edited records, a wrong environment hash, an untrusted hash, the
+  2026-11-17, 2026-11-14, 2026-11-13 and 2026-11-06 issuances, another host and partial effects refuse. The
+  SPEC-048/T008 driver (`scripts/har_t008_unit.py`) now trusts only this record, through
+  `specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json`; the SPEC-049/T014 driver follows
+  the same pins and so refuses its 2026-11-20 owner records, which name the 2026-11-17 issuance. The SPEC-048/T008
+  verdict T008-11 stays bound to the 2026-11-17 records. `executionAuthorization` false.
 
 ## Unblocking map
 
@@ -516,7 +551,8 @@ shared object store fails the portable-root check).
 | T013 | T009, T010, founder decisions of 2026-11-13, security re-check, owner's `run` |
 | T014 | #1363 merged, new T009 attempt, founder issuance |
 | T015 | #1397 merged, new T009 attempt, founder issuance |
-| SPEC-048/T008 (Claude profile) | T011, T015 plus its own acceptance items |
+| T016 | #1981 merged, new T009 attempt, founder issuance |
+| SPEC-048/T008 (Claude profile) | T011, T016 plus its own acceptance items |
 | SPEC-049/T004 | SPEC-048/T008 decision plus its own source/route/quota approval |
 
 Scientific limit: T009/T010 describe one machine, OS build, CLI version and

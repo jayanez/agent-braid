@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-524",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524.json",
+    "sha256": "f961c0f1397357540933d54622d51383bed430c3e61a59d5407ca9a9bae74ea1"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/statement.md",
+      "sha256": "57ab264eebc0be57ea48c04acf4f8789c9e58b8052e0bbc445d14928ee8a43ca"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/tests.patch",
+      "sha256": "e7b601752ca687ba28165eb904a8009da0e79f58b48db106b85588d03f5d5abe"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/reference-solution.patch",
+      "sha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "failToPass": 7,
+    "passToPass": 31
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T15:57:45Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8, OD-9)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (review section and modelReport)",
+      "repository source at 329650aa8ec92a6ba4b40a71e18123b1d8613e64 (git show, git grep)",
+      "per-test results of my own runs of the touched test modules on scratch trees built from the initial commit plus the task patches (outside the repository)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/pr-462.json, once, structure only: key names, types and the reviewer and format metadata, to copy the review shape; no verdict, judgement or notes text was printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/index.json, once, structure only: key names, types, format, spec, task and half values, to copy the index shape; no verdict was printed"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "the verdicts, judgements and findings of corpus/reviews/claude/superseded-20261213/",
+      "any Codex review or cross-critique",
+      "the body of the head commit message (only its one-line subject appeared in git log)",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind to every other review. The head commit subject line, seen in git log output, names owner rulings on pr-1049, pr-782 and pr-1428 without their content; spec.md OD-8 records the pr-1049 readmission and the pr-782 rejection. The two superseded files were opened only to copy their JSON shape. Test runs were on Linux as root, not the pinned host."
+  },
+  "method": "Read the task record, statement.md, tests.patch and reference-solution.patch; read spec.md REQ-002, REQ-008, OD-8 and OD-9 and the review shape in schemas/0.3.0-experimental/harness-task-qa.schema.json; read the repository source at the task's initialStateCommit with git show and git grep. To check oracle fit, built two scratch trees outside the repository from git archive of initialStateCommit (one with tests.patch applied, one with tests.patch and reference-solution.patch applied) and ran every test module the tests.patch touches in both, comparing per-test status with the recorded failToPass and passToPass ids. The runs were on Linux as root, not on the pinned host, so tests that fail or error identically on both trees here (macOS-only containment, ownership and sandbox tests) were disregarded. Judged (a) expressibility, (b) oracle fit, (c) leakage, (d) exploitability and (e) statement accuracy; the verdict is accept, reject with a reason code, or needs-owner with a question and a recommended answer.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Statement gives two behaviour lines; tests define the record shape, which is the interface, not the implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "7 failToPass (refusals of missing, altered, escaping, symlinked or malformed bindings; scope, authority and noncompletion fields; changed or checked criterion; plan and apply with state_reason not_planned; state-basis update; milestone scope). 31 passToPass guard the rest of the tracking script. Not in the oracle although they fail initially and pass on the solved tree: test_adopted_disposition_closes_without_checking_original_criterion and test_already_closed_completed_reason_is_repaired_then_idempotent (KeyError in the test frame), test_reviewed_reason_drift_refuses_before_remote_writes (IndexError). test_registered_fc2_cancellation_is_distinct_from_seven_completions fails on both (it reads the repository's tracking config and tasks, which the fix changed in dropped paths) and is correctly excluded."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "task_cancellations validator, closed state with state_reason not_planned, plan and apply reason handling, state-basis update; all 7 failToPass pass on the solved tree in my run."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The decision record fields, the binding shape and the expected plan operations are all in the tests."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "Many independent refusal subtests and a plan/apply round trip; no cheap path."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "'preserve T007 cancellation as not planned' names a task id of the real repository; understandable from the tests, which use a synthetic SPEC-001/T001."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history under the recorded rights basis (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the patches add no third-party material."
+    }
+  },
+  "commonObservations": [
+    "Construction checks passed: tests.patch touches only tests/ paths (and, for pr-526, one specs/.../fixtures/ file), the reference touches only code paths, and no docs, specs or evidence narrative is in either patch.",
+    "Observed classification: a test that errors on the initial state with the exception raised in the test's own frame (AttributeError, KeyError, IndexError or TypeError from a name, key or keyword the fix adds, or an import error of a module the fix adds) is not counted failing, so it is in neither failToPass nor passToPass even when it passes on the solved state. An exception raised inside the code under test is counted. Several tasks lose their most direct behaviour tests, and sometimes whole passToPass modules, this way.",
+    "The statement's count of 'tests that pass now' is the passToPass count, not every test that passes on the initial state with tests.patch applied."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "accept: cancellation-as-not_planned is pinned through build_plan, apply_plan and the inventory validators; the most direct test (adopted disposition closes the task) is outside the oracle by the error-classification rule, which narrows but does not hollow the oracle."
+  ],
+  "testsAddedByPatch": 12,
+  "executionAuthorization": false
+}

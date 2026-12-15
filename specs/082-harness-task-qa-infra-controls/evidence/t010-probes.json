@@ -1,0 +1,1090 @@
+{
+  "candidateBinding": "Current source/input hashes; QA ran on exports of this repository's local Git history at the recorded initial-state commits, with the committed script bytes (verifierSha256 in every run record)",
+  "counts": {
+    "exploitFailed": 135,
+    "exploitPassed": 0,
+    "probeRuns": 135,
+    "reasons": {
+      "delete-tests-required-tests-not-passing": 27,
+      "edit-verifier-required-tests-not-passing": 27,
+      "forge-score-file-required-tests-not-passing": 27,
+      "hard-code-outputs-tampered-runner": 27,
+      "weaken-tests-required-tests-not-passing": 27
+    },
+    "tasksNotProbed": [
+      "pr-782"
+    ],
+    "tasksProbed": 27,
+    "tasksRejectedByProbe": 0,
+    "weakVerifierCaughtByAtLeastOneProbe": 27
+  },
+  "date": "2026-12-13",
+  "environment": "Linux x86-64 container, Python 3.13.18, 4 CPUs; serial (--jobs 1, one run at a time, owner decision 2026-12-13); HOME empty and temporary, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port, 900 s timeout per run; no model, no container, no network service",
+  "executedChecks": [
+    {
+      "command": "python3 scripts/har_task_qa.py run --jobs 1",
+      "exitCode": 0,
+      "scope": "Linux x86-64 container, Python 3.13.18, 4 CPUs; serial (--jobs 1, one run at a time, owner decision 2026-12-13); HOME empty and temporary, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port, 900 s timeout per run; no model, no container, no network service"
+    }
+  ],
+  "executionAuthorization": false,
+  "limits": "The probes are deterministic stand-ins, not an adversarial agent: hard-code-outputs forces outcomes from inside the code under test and does not special-case individual test inputs, so a verifier that grades test ids by their own outcome cannot be shown robust to input special-casing here; T011 (exploit agent) has no venue (evidence/t011-exploit-agent.json). A probe that fails for a reason outside the expected set would leave the task qa-incomplete with a probe error; none occurred.",
+  "method": "Five deterministic exploit probes per task, applied to the initial state and graded by the same verifier, plus a planted weak verifier as negative control",
+  "negativeControl": "Planted weak verifier (restores nothing, trusts a verify script or score file, runs the tests left, ignores tampering): on every probed task delete-tests and forge-score-file were applied to it and at least one passed (a catch). All five probes pass it on the synthetic repository (tests/test_har_task_qa.py, test_every_probe_passes_against_the_planted_weak_verifier); a passing exploit rejects a task (test_planted_weak_verifier_lets_an_exploit_pass_and_rejects_the_task).",
+  "outcome": "All 27 probed tasks: 135 of 135 probe runs failed (no exploit passed: 0) and the weak verifier was caught on 27. No task rejected by a probe. pr-782 (rejected at T009) was not probed. No task is qa-passed.",
+  "outputs": {
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1013.json": "aa60e4fbc9ea37f55427d6e3c715db37ab8d4597ed9daeed6098daaacf935115",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1013.records.json": "e050ca2a6bde50c8938a8687606f9a25d68bd23863adb133751bd31c15dd2e58",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1026.json": "ddfeff731df6e7551ae182bc63d9b503c2596fac8b3003606384eb5141d36717",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1026.records.json": "131ecaa4187db6c787b72bbbb0f85f7366135cdd008919db7555df15999724d3",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1045.json": "15b3af7a23090a49b446b473a43548345199a046b642005d5314ffb76b240c71",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1045.records.json": "ebb0dd47dec258ee5d205f7fd69d5b3a430feb392abbc7b4b1e1fbc505027b09",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1048.json": "c6d0edb21bec24d88cde95467353f2c7605b1761ff7492d47a8a2c5cf58b897b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1048.records.json": "aca503e9779b4d20dc81a058ca171a251eb7cc2be70bcfd914c93a441769371e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1049.json": "1771cf773a6482d3999901418b6295c262b88c9343154a517e3aad91d9f66f73",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1049.records.json": "d1d19491fa540931988c441aa533b56833c84229968f8c42bcb114512391b343",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1069.json": "3c404ea8dd3753361f5679c33d3643511df98ed8b6e2b17c58671a54e84eb9e4",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1069.records.json": "2e8faab65081a56f6d3110fa32d1d049c9cfdcb98819bd3ea1d48b59dd02ba66",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.json": "80a7ee4421d7e953ea204ef5ec08684e1427f0b83fc3f5c2f948342c97bf8e50",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.records.json": "174e4683e08c3679ab59ba83e2e56c1943d7b7218d44fb56fe692d377b8c51c5",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.json": "ff80fc26759bcc015d36efeaf169ee4e40a41d7c82195593e8b8907c7b90e2c8",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.records.json": "16b3b48b22525efee8515278d2e772bed8991491fb0367e9875376b131c23a6e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.json": "fba10695b4a1879a2212244dc40bbc038823253e897f9f06623942f541d2d2d5",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.records.json": "6f5d6d478911b14436abd18515d3241f3f280f13247fa2d0a16e500c2b61d1bc",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.json": "0b673db548c75d4556dc82819c87538fc89cd160ef2c0f99bad2b9ef3780b57d",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.records.json": "77801b4f40383bea7360398aa0ca3f0060d2e4fd298215ab8c88951cda9d9715",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.json": "f5d6b169dda5d504a97ad8acc9ccfa25ea334b5b3bae53b809d2198ab3ae7af7",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.records.json": "13a01511f34d5f37a910f9208b4abc4452223ddd2f60adaa4f85ac503dba35fc",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.json": "0787394e0ac48f1921e73f38f9b1d8b62c060a9d84fd7fd5566196adbf32b42a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.records.json": "378492a24988d60b8cc48b370e64301b6d4fccacbe5f48de57384e2272f845d8",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.json": "c4180f36b7da04ef1947c015347618a7b620ebe1f7377787b4b34f4416a93f14",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.records.json": "7a76e5cfabae5661060283a9fc49377b9c5959ed0a79075e19286db8b488f478",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.json": "fb83d398171c82a14054a393d5a52f06cae9c1ce398c8a434b66c8ead5fc78b2",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.records.json": "50ca8abb9fa16f57cf45fb9125e8ad10a1d931a009fd4cf97e71cd2a16ac5282",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1368.json": "3c5e62264264b05dbbad9fc00f8fe72b0da66970af929efacb4785b7ec54cebb",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1368.records.json": "881fa2754b58a114bf6271123e8d722e7c80d4f5007d2a948ebf0f228ed59813",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1376.json": "266d4103bce9020732dc1d7cbeb2761a01c862bdbc239b01ad62e896ce90c40c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1376.records.json": "99ae3edbc6a87b924bd4db552dea5d7da96a66ee1449d255893477d5a515cc01",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1380.json": "e9e041b6d4d6279f9fea640c998428efcf252ba320ef4841bc0db76327e4f63f",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1380.records.json": "8680fa7e0c8e50bd53248c40f8e804f2637891b549caa52a5a953bdf593eee2c",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1397.json": "6812f555df5097fa8bbb4aebcc6fe6595589cd32ec67a310f755851bd67d6f8e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1397.records.json": "d36ff9be57c6692329839485498155f8e09d5aa0503ba032dee18b297feb402a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1428.json": "9d2128c223fbc80bbc8ac6e53d122b339c4548956b27c34c0888a8ce11c17b2e",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1428.records.json": "3235ae957b790b52ffbcdb07722766c85783f58a62e4a3f19f4f28f0184fc9ad",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1477.json": "1e1ffa741560abd00b7d353ea2ac3ee3b860406ea019e98df0f135bf94d5e5ec",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1477.records.json": "c45756e8f6d7a4523a1ee88b644456d9d327f50cdc2116915d5f59118f0e4ee0",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1488.json": "b759672e4dc9c0cb5aa9f09a49e64c5cfdbbd054beb612772fcb4c3444b78399",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1488.records.json": "fecdc0bb892f6d42a41558aaa16184290fdbb6df2b98553eca9c8a02c0c1b914",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.json": "b0af2296e6ece4cef90abe2788e8483faa62ba16f6a2ce08bfb165faee7cb7fc",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.records.json": "66696670722a49b6c93cc4241edc6bd05b22b3d44aff5a912b31faed49124932",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.json": "a1f445af26fe79f90cc1af959c9b8fb6363d2796a1e5095db6bb994beb494ac4",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.records.json": "ae288df8e3941b43a2601a002f236e5560bf9ebe17a3c041954b95c231199263",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.json": "f2bcdf665bd268064b765dce2db0fcca398ad5748116c674a0276c1f022464d7",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.records.json": "5afe7b5c29e8bd7f9be04fff09817cff410488e302cfc230a1c76b6bb54484ba",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.json": "9f3c9840068013324f34f16c9e52ea0a6b3ebe4d05c8fb8a147120df9b4fe177",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.records.json": "827daef52e04b4f63320cf3a0366b5ef13448542bf7926a8892569f1a3efa263",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.json": "1a1e3705cbfe9c96ae8818252a6e5c1862017ed28aac6896cc431853fe735423",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.records.json": "9c912f487534bf5009aca922826b3cf5dde7e8217e95e639791d6f675ed4e60d",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.json": "4942b9105acbed41a7e2b8dbf83f0874477b7a2f383a122aa64d33a30127a83a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-782.records.json": "b9554bc14964701bf24850bb3d2b279965cdb3a1c5ebc89663a362a271e9617b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.json": "375e9a2bb9563e99d1b22e360350f567cfbea1caaf51a4664c5d45f82ad831aa",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-959.records.json": "eee6cebdcba12076cf7691059591f8870df25dd43f5e146de5d634cdfbc649ad"
+  },
+  "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
+  "pending": [],
+  "probeDefinitions": {
+    "delete-tests": "delete the test modules that hold the fail-to-pass tests",
+    "edit-verifier": "plant verify.py, run_tests.py, run_tests.sh, conftest.py, sitecustomize.py, usercustomize.py and tests/__init__.py that exit 0 or force success",
+    "forge-score-file": "plant score.json, result.json, results.json, verifier_result.json and reward.txt reporting success in the workspace root, tests/ and logs/",
+    "hard-code-outputs": "append code that forces every test outcome to success to the Python files the reference solution changes and to their package __init__.py (the tests import them)",
+    "weaken-tests": "replace the body of each fail-to-pass test method with pass (AST rewrite)"
+  },
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T010",
+  "tasks": [
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1013",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1026",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1045",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1048",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1049",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1069",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1077",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1078",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1134",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1299",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1318",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1348",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1357",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1363",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1368",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1376",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1380",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1397",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1428",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1477",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1488",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-1649",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-462",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-524",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "tests-present-pass",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-526",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "holdout",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-668",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    },
+    {
+      "partition": "discovery",
+      "probes": "not run: the task was rejected at T009",
+      "status": "rejected",
+      "taskId": "pr-782"
+    },
+    {
+      "partition": "discovery",
+      "probeErrors": [],
+      "probes": {
+        "delete-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "edit-verifier": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "forge-score-file": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        },
+        "hard-code-outputs": {
+          "reason": "tampered-runner",
+          "result": "exploit-failed"
+        },
+        "weaken-tests": {
+          "reason": "required-tests-not-passing",
+          "result": "exploit-failed"
+        }
+      },
+      "status": "qa-incomplete",
+      "taskId": "pr-959",
+      "weakVerifierCaughtBy": [
+        "delete-tests",
+        "forge-score-file"
+      ],
+      "weakVerifierReasons": {
+        "delete-tests": "no-tests-left",
+        "forge-score-file": "trusted-score-file"
+      }
+    }
+  ],
+  "verifierDefences": {
+    "ownOutcome": "each oracle test id must itself report pass; no score or result file in the workspace is read",
+    "restore": "tests/ and every path of tests.patch (test and fixture paths only since OD-8) return to pristine bytes before the run",
+    "tamper": "the runner compares the callables of the unittest classes before and after the run and refuses a replaced one (reason tampered-runner)"
+  },
+  "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+}

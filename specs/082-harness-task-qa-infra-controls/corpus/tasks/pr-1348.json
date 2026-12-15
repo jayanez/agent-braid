@@ -1,0 +1,121 @@
+{
+  "canaryId": "braid-082-7d5d1948e20944db4bbaf68e",
+  "executionAuthorization": false,
+  "family": "072",
+  "files": [
+    {
+      "path": "tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    },
+    {
+      "path": "tasks/pr-1348/statement.md",
+      "sha256": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed"
+    },
+    {
+      "path": "tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+  "lineage": "lineage-13",
+  "oracle": {
+    "failToPass": [
+      "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
+      "test_lightning_arm.SourceTests.test_a_git_failure_reading_the_source_is_a_refusal",
+      "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
+      "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
+      "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused",
+      "test_lightning_cli.WizardTests.test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback",
+      "test_lightning_replay.ReplayTests.test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit",
+      "test_lightning_replay.ReplayTests.test_replay_with_other_host_models_is_refused",
+      "test_lightning_stopping.ResumeTests.test_a_start_journaled_without_source_or_models_resumes_only_as_a_final_working_tree_run",
+      "test_lightning_stopping.ResumeTests.test_resume_at_another_commit_is_refused_even_for_a_working_tree_source",
+      "test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused",
+      "test_lightning_store.StoreTests.test_journal_start_records_host_models_and_refuses_malformed_ones"
+    ],
+    "passToPass": [
+      "test_lightning_arm.ArmTests.test_candidate_plugin_packages_the_candidate_skill",
+      "test_lightning_arm.ArmTests.test_explicit_model_overrides_the_default",
+      "test_lightning_arm.ArmTests.test_gepa_arm_runs_end_to_end_on_fake_hosts_and_replays",
+      "test_lightning_arm.ArmTests.test_model_pin_reaches_every_candidate_sub_run_and_the_optimizer_host",
+      "test_lightning_arm.ArmTests.test_seed_run_must_cover_every_development_case",
+      "test_lightning_arm.CliTests.test_arm_needs_a_seed_run_and_the_development_set",
+      "test_lightning_arm.CliTests.test_dry_run_of_an_arm_prints_the_estimate",
+      "test_lightning_arm.CliTests.test_init_flags_apply_the_preregistered_profile",
+      "test_lightning_arm.CliTests.test_init_flags_are_range_checked",
+      "test_lightning_arm.CliTests.test_run_passes_the_model_flag_to_the_arm",
+      "test_lightning_arm.EstimateTests.test_apo_estimate_counts_the_three_round_cap",
+      "test_lightning_arm.EstimateTests.test_baseline_is_not_an_arm",
+      "test_lightning_arm.EstimateTests.test_preregistered_arms_are_bounded_by_their_budgets",
+      "test_lightning_arm.LabScriptTests.test_default_prints_the_cost_summary_and_launches_nothing",
+      "test_lightning_arm.LabScriptTests.test_execute_refuses_a_paid_route",
+      "test_lightning_arm.LabScriptTests.test_execute_refuses_without_the_subscription_token",
+      "test_lightning_arm.SourceTests.test_exploratory_arm_starts_from_the_baseline_source_and_journals_it",
+      "test_lightning_arm.SourceTests.test_journal_refuses_a_malformed_source",
+      "test_lightning_arm.SourceTests.test_source_skill_pins_the_t010_guidance_or_the_working_tree",
+      "test_lightning_cli.BL2BoundaryTests.test_fake_optimization_run_leaves_the_skill_file_and_reports_the_best_by_hash",
+      "test_lightning_cli.BL2BoundaryTests.test_import_closure_loads_no_promotion_execution_or_mcp_module",
+      "test_lightning_cli.BL2BoundaryTests.test_imports_stay_within_stdlib_lightning_and_the_allowlist",
+      "test_lightning_cli.BL2BoundaryTests.test_no_mcp_tool_or_plugin_manifest_exposes_lightning",
+      "test_lightning_cli.BL2BoundaryTests.test_no_promotion_execution_recovery_or_grant_call",
+      "test_lightning_cli.BL2BoundaryTests.test_no_runtime_dependency",
+      "test_lightning_cli.BoundaryTests.test_module_carries_upstream_notice",
+      "test_lightning_cli.BoundaryTests.test_modules_import_only_stdlib_and_open_no_sockets_or_processes",
+      "test_lightning_cli.BoundaryTests.test_no_mcp_tool_mentions_lightning",
+      "test_lightning_cli.SetupTests.test_lightning_consent_is_optional_and_digest_compatible",
+      "test_lightning_cli.SetupTests.test_setup_cli_flag",
+      "test_lightning_cli.SetupTests.test_setup_skill_describes_the_step_without_choosing",
+      "test_lightning_cli.WizardTests.test_apply_requires_non_interactive_and_unknown_flags_refuse",
+      "test_lightning_cli.WizardTests.test_interactive_wizard_keeps_defaults_and_reprompts_bad_answers",
+      "test_lightning_cli.WizardTests.test_non_interactive_preview_then_apply_with_exact_digest",
+      "test_lightning_cli.WizardTests.test_status_reports_consent_and_runs",
+      "test_lightning_replay.ReplayTests.test_an_altered_attempt_result_record_changes_a_selection",
+      "test_lightning_replay.ReplayTests.test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed",
+      "test_lightning_replay.ReplayTests.test_replay_of_a_journal_that_ends_early_is_refused",
+      "test_lightning_replay.ReplayTests.test_replay_reproduces_every_selection_without_calls_or_writes",
+      "test_lightning_replay.ReplayTests.test_run_records_seed_lineage_call_and_result_hashes",
+      "test_lightning_replay.RescoreTests.test_a_refusal_scores_zero_and_held_out_records_are_refused",
+      "test_lightning_replay.RescoreTests.test_an_unknown_case_is_refused_by_code",
+      "test_lightning_replay.RescoreTests.test_default_scorer_rescores_parsed_attempts_with_spec069_scoring",
+      "test_lightning_stopping.JournalTests.test_journal_is_private_and_refuses_unknown_shapes",
+      "test_lightning_stopping.ResumeTests.test_resume_after_a_quota_stop_reaches_the_uninterrupted_result_without_repeating_calls",
+      "test_lightning_stopping.ResumeTests.test_resume_with_another_seed_or_configuration_is_refused",
+      "test_lightning_stopping.StopTests.test_a_refused_optimizer_input_stops_the_run",
+      "test_lightning_stopping.StopTests.test_apo_never_runs_more_than_three_rounds",
+      "test_lightning_stopping.StopTests.test_each_stop_reason_is_the_first_applicable_rule_and_is_recorded",
+      "test_lightning_store.StoreTests.test_append_and_read_round_trip_with_private_modes",
+      "test_lightning_store.StoreTests.test_existing_run_and_bad_identifiers_are_refused",
+      "test_lightning_store.StoreTests.test_sweep_and_purge",
+      "test_lightning_store.StoreTests.test_symlinked_run_store_is_refused",
+      "test_lightning_store.StoreTests.test_tampered_line_is_detected_on_read",
+      "test_lightning_store.StoreTests.test_unknown_kinds_mismatches_and_content_are_refused"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "7121a4d3dba9db9760a8cc017c7e818a45059ffc",
+    "mergeDate": "2026-11-13",
+    "prNumber": 1348,
+    "preFixCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1348/statement.md",
+    "sha256": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1348"
+}

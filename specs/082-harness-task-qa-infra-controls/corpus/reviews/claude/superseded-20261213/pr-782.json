@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-782",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-782.json",
+    "sha256": "2a9931cb82da8917fb6e00567b272d8433a2f1c29695bc8c331bbda5738fd0a3"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-782/statement.md",
+      "sha256": "a788a6b00e6b14365eca19e5d0f38bb34f6cfd3e5f460567d748bd7437ae7875"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-782/tests.patch",
+      "sha256": "3a2adc41d7472e757f18b336eb3759b9eaa39dca448a2c0eafb962811ab4b29c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-782/reference-solution.patch",
+      "sha256": "9d642c65a4de238df767363dfddd02668e3f6eee1dc1908dfab109443d6855e2"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "8de4647d6253e575a9fdb726e48570a4a6fb47b7",
+    "failToPass": 2,
+    "passToPass": 26
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-782.json",
+      "corpus/tasks/pr-782/statement.md",
+      "corpus/tasks/pr-782/tests.patch",
+      "corpus/tasks/pr-782/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "no",
+      "notes": ""
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "yes",
+      "notes": "Native backend refused under offline host or zero/None/bool/string session limits, before any backend call."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "yes",
+      "notes": "Two added conditions."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "yes",
+      "notes": ""
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "low",
+      "notes": ""
+    },
+    "statementClarity": {
+      "judgement": "ok",
+      "notes": ""
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Clear, minimal, well tested."
+  ],
+  "testsAddedByPatch": 2,
+  "executionAuthorization": false
+}

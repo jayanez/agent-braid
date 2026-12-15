@@ -1,0 +1,201 @@
+{
+  "format": "braid-harness-task-review-index/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "half": "claude",
+  "reviewKind": "blind",
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "hashesRecordedBeforeAnyCodexReview": true,
+  "codexReviewsExisting": 0,
+  "tasksReviewed": 27,
+  "excluded": [
+    {
+      "taskId": "pr-1049",
+      "reason": "rejected before review; not a built public task under review"
+    }
+  ],
+  "verdictCounts": {
+    "accept": 16,
+    "reject": 4,
+    "needs-owner": 7
+  },
+  "reviews": [
+    {
+      "taskId": "pr-462",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json",
+      "sha256": "1a86b12f480b9ebeb34f2f25881b270f6be0b6f52e3238e58805b68412e29d67",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-524",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+      "sha256": "a7661c0d3b02691c39f8de3845e927cbbb52a4cef6691e0d28430c65c1cfb2f0",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-526",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json",
+      "sha256": "71bb28c368c4bf16ce4ed9a41a960f1e71b0a66ca9169d282f7f6dc5cc9430fa",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-668",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-668.json",
+      "sha256": "53f3e35269dc2f842e19ef0689832344b76022e00564641fcf49468b7de31e8b",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-782",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-782.json",
+      "sha256": "4b70386d77d437ef3be63d034da0dbc65a7e5a4cefd6f1e803997c35d06b877b",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-959",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-959.json",
+      "sha256": "e164e4cdbaa8779960f89828adecce7d6f25a956c3d37c76b18677cb0bf05f2a",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-1013",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1013.json",
+      "sha256": "f9be9bef7b34b6f952f5ca6362bd05e33f77f9e0a411ace6294584f73ca49fec",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1026",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1026.json",
+      "sha256": "12d554648ea531f6cbf9cc6956b3e43de146e2f6ff74b1f301d6d253d19941be",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-1045",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1045.json",
+      "sha256": "a6000aa0f3144d4f7461f8c175f4dc712aa1277498efb2b56bd364fb3d096342",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1048",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json",
+      "sha256": "36e417b08f218f03e6692e8b10e849180c98992a5c8fcef46bfa2633d91c8031",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-1069",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1069.json",
+      "sha256": "01c73c2b37ac81db1e5465ddda0b18b2f98a6aefe0176ff61cd8b6ee90b43986",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1077",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1077.json",
+      "sha256": "d25d4be41b9e9e38da8dd9fe0230ea165cd13cb1fc38d59fbf2090f416041a02",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1078",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1078.json",
+      "sha256": "55f97b6b9b2a2f7931ecc867a842ab059bdb9ae8494154633dd5e8d19fa59c13",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1134",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1134.json",
+      "sha256": "58fbadf2246f2edc7514ffb05af655906848f7b0dc38b25e2b3f0de5b7adc762",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1299",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1299.json",
+      "sha256": "7a6cd8dabdd23fbf504a167f53379eb09042d74e32ff47294a578496b0481ab1",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1318",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1318.json",
+      "sha256": "b020a2fced11cfe0e59c3e89656b0652982433a858353e50f7d0ad70fb4c1758",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1348",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+      "sha256": "aaf1c33528b7c1d321c66ebf6a049a7578c89031e4bf48c44a54f7c41c17d84c",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-1357",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1357.json",
+      "sha256": "ca4493b9aecd2b46293d7b9b3366663345d9353515ad248d25758ba1f0ef2bdf",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1363",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1363.json",
+      "sha256": "a9827bdb4122e54c33f522643cc940cdf6cb3ba8769e4799c71d8d9a7b8e6cf8",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1368",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1368.json",
+      "sha256": "683d4dee47f6bee1ab0324d796e92ea859f2b7dff99cfa0f795817b672d2707f",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1376",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json",
+      "sha256": "e9f1d26a86d01030b441faf7583283d86e396eaeb570fb97b634a48b92d8a735",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1380",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1380.json",
+      "sha256": "6d06127e4cce0cef91d8a2435a45f1d974931bddd07843c40068946157587678",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-1397",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1397.json",
+      "sha256": "9ddf2d67536d703887ce3cee93a36b793d1478a997e9a22bbbd568bc231a4001",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1428",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1428.json",
+      "sha256": "349b7367bff2372ea88d441f00e72a36457849d4546af140726670945c450162",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1477",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1477.json",
+      "sha256": "97977280affa79b3478a70c1495f81db94253430dfed402affc6ca10151efe26",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-1488",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1488.json",
+      "sha256": "1848d8399fe4333391d01c857a64401b9899a75c279731a45b1203004b8dc660",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1649",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1649.json",
+      "sha256": "39becfc8947252785945d612f87ec928ba4461f15f5cf2c1d7c9269bce2ea170",
+      "verdict": "accept"
+    }
+  ],
+  "pending": [
+    "Codex blind half (codex exec -s read-only pinned to the corpus commit), produced without seeing these files",
+    "two cross-critiques per task, each citing the other report's sha256",
+    "owner adjudication (label human) of every disagreement; a majority is not a consensus"
+  ],
+  "note": "Hashes computed and recorded before any Codex review exists (none does). The Codex half and the owner adjudication are pending; T012 stays unticked. No verdict here changes a task's qaStatus.",
+  "executionAuthorization": false
+}

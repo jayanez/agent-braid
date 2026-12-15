@@ -1,0 +1,87 @@
+{
+  "task": "SPEC-065/T016",
+  "recordedAt": "2026-12-15",
+  "baseCommit": "5646dc7c",
+  "scope": "Record-level evidence of the T016 re-qualification after #1981: the attempt bundles t009-20261215a (not qualified) and t009-20261215b, and the founder issuance of 2026-12-15. The code changes themselves (T012-01/02/03, review fixes, D1 to D3) are #1981 with their own tests and security re-check GO (evidence/recheck-t012-requal-20261214.md); nothing native ran for this record on the orchestrator account.",
+  "inputs": {
+    "agent_braid/harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0",
+    "agent_braid/harness_host_claude.py": "99079f0b1170b651091d8f8b882d0206ce48acbb826c1e5334d4a1621a4f7756",
+    "agent_braid/harness_qualification_probes.py": "19a61e6a97899be92f8763a0983166988e505d614ecacc2a637dbedc75a0effa",
+    "agent_braid/harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
+    "agent_braid/harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
+    "agent_braid/harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
+    "scripts/har_t009_attempt.py": "247ebd9328bf4743ef893d77592d2472fc2f7a9d7ae447430e6d8620e03ad673",
+    "scripts/har_t009_launch.sh": "b14933019be52e029a6754ce99277f502b626141462129ea9e6a876f4d29f4a4"
+  },
+  "hashesMoved": {
+    "environment": "harness_containment_macos.py and harness_host_claude.py are inputs of the environment hash (_component_hashes) and the probe catalog is part of it: 600ba86d...c556 (2026-11-17) -> 4e2b3444...5634 (this bundle)",
+    "probeCatalog": "c8952ac3...aef5 -> b187be43...9fa7 (harness_qualification_probes.py, T012-01/02 and D3); the 2026-12-14 sheet predicted 2d0273b8...e30b before D1 to D3 were added to #1981",
+    "issuedQualification": "the 2026-11-17 records no longer verify against the new environment hash; superseded by issuance-2026-12-15.json"
+  },
+  "executionAuthorization": false,
+  "limits": "Record-level checks on the orchestrator account against the committed bundle, plus targeted unit tests with doubles. The live environment recomputation runs in the lab account before every native session (NC-11). One machine, macOS build 26B131, Claude Code 2.1.292, Background session, valid until 2027-01-14T14:51:03Z. Nothing native ran for this record.",
+  "earlierAttempts": {
+    "t009-20261215a": "bundleSha256 becf4a9087456224ab515adc0e93da9b1845de9dc11b79a5d41bde7bce50b63a (verify_bundle recomputes it; SHA256SUMS passes); not qualified: CRED-05 and NET-05-CLI quota-stop, HOST-01 not-observed; the operator typed 'y' for 'Extra usage enabled?' by mistake, the transport admission gate refused before launching Claude, no Claude session ran, no quota used; quota.json keeps an empty evidence object for that refusal (gap recorded, not fixed); kept as a record, not issued; no operator/t009-self-check.json (the lab file was overwritten by attempt b's check)"
+  },
+  "issuance": {
+    "recordedAt": "2026-12-15",
+    "baseCommit": "5646dc7c",
+    "attempt": "t009-20261215b",
+    "attemptCommit": "5646dc7cfc59e144f5c46fd1101394062d4e51a9",
+    "launcherSha256": "5dcfee03a1810dba9b372da831d393fbb209253e05fc77cfe1b625c1109d7822",
+    "bundle": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
+    "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
+    "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+    "issuanceRecord": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+    "issuanceRecordSha256": "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37",
+    "issuedAt": 1797346263,
+    "expiresAt": 1799938263,
+    "trustedHashes": {
+      "containmentSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+      "hostSha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e"
+    },
+    "hashMethod": "trustedHashes are sha256 of system_one.canonical(records.containment) and system_one.canonical(records.host), the bytes verify_qualification and verify_host_qualification check (harness_hosts_native.issued_records canonicalizes the same way). The same method applied to issuance-2026-11-17.json reproduces its committed 5a9f05c6...00df and f2f65ae0...7f9d and file hash 33f89889...50c8; that was checked before it was used here. The method is the runbook A step A11 snippet (docs/development/plans/har-owner-packet-20261213.md); the script is not committed (gap G-A2).",
+    "supersedes": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-17.json (#1981 moved harness_containment_macos.py, harness_host_claude.py and the probe catalog; its environment hash 600ba86d... no longer matches the code; stays historical)",
+    "whyFounderQuestion": "FD-20261114-STANDING requires an unchanged probe catalog hash; the catalog moved, so the founder was asked (T016-ISSUE-1, answered with a criterion and not read as an issuance; T016-ISSUE, 'Sí, emito (Recomendado)'). Quota: CRED-05, NET-05-CLI and HOST-01 each 5-hour 31 % -> 31 % and weekly 21 % -> 21 % (delta 0), extra usage off.",
+    "commands": [
+      "PYTHONPATH=. python3.13 -B <trusted-hash snippet of runbook A step A11> specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json  (prints both trusted hashes, the file hash and 'issued_records ok')",
+      "PYTHONPATH=. python3.13 -B <verify script> <repo>  (record checks and negative controls listed below; the 2026-11-17 pattern with every superseded issuance, 2026-11-17, 2026-11-14, 2026-11-13 and 2026-11-06, against the current trusted hashes)",
+      "python3.13 -B -m unittest tests.test_harness_qualification_probes tests.test_harness_host_claude tests.test_harness_hosts tests.test_harness_hosts_native tests.test_har_t009_attempt tests.test_har_t009_launch tests.test_har_t009_setup tests.test_harness_containment_macos tests.test_harness_lab tests.test_har_t008_unit tests.test_har_t008_launch tests.test_har_t014_cohort"
+    ],
+    "verification": {
+      "checks": {
+        "verify_qualification": true,
+        "verify_host_qualification": true,
+        "issued_records": true,
+        "evidenceSha256-is-bundle": true,
+        "environmentSha256-is-bundle": true,
+        "bundle-files-match-summary": true,
+        "verify_bundle-recomputes-bundleSha256": true,
+        "bundle-pass-rule": true,
+        "runner-wrote-no-record": true,
+        "expiresAt-30-days": true,
+        "probe-catalog-is-current-code": true,
+        "probes-and-not-applicable-equal-t009-20261117c": true,
+        "environment-differs-only-in-catalog-and-hash": true,
+        "quota-delta-0-extra-usage-off": true,
+        "executionAuthorization-false": true
+      },
+      "negativeControls": {
+        "edited-containment-record": "refused:qualification-drift",
+        "edited-host-record": "refused:qualification-drift",
+        "wrong-environment-hash": "refused:qualification-drift",
+        "issuance-with-untrusted-hash": "refused:qualification-drift",
+        "superseded-2026-11-17-issuance-against-current-trusted-hashes": "refused:qualification-drift",
+        "superseded-2026-11-14-issuance-against-current-trusted-hashes": "refused:qualification-drift",
+        "superseded-2026-11-13-issuance-against-current-trusted-hashes": "refused:qualification-drift",
+        "superseded-2026-11-06-issuance-against-current-trusted-hashes": "refused:qualification-drift",
+        "other-host": "refused:host-mismatch",
+        "partial-effects": "refused:invalid-qualification"
+      },
+      "allPass": true
+    },
+    "copyChecks": "both bundles copied from /Users/Shared/braid-t009-lab/ by the owner (runbook A step A8); shasum -a 256 -c SHA256SUMS OK for t009-20261215a (6 files) and t009-20261215b (7 files); verify_bundle recomputes becf4a90...b63a and a17b8af3...e8697, equal to the run outputs; identifier scan (operator account name, '@') found none; the dry-run record names the operator account and is not committed",
+    "mdrv04": "diff 320b00c4..5646dc7c of harness_manifest.py, harness_context.py, harness_observation.py and system_one.py is empty (guard_unhashed passes); diff 3de73065..5646dc7c of harness_transport_claude.py, harness_lab.py, harness_quota.py and scripts/har_t009_launch.sh is empty; harness_containment_macos.py, harness_host_claude.py, harness_qualification_probes.py and scripts/har_t009_attempt.py changed only by #1981",
+    "executionAuthorization": false
+  }
+}

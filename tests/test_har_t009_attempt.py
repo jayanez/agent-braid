@@ -415,6 +415,18 @@ class PreflightTests(unittest.TestCase):
         self.assertGreaterEqual(len(report["failed"]), 3)
 
 
+class InventoryTests(unittest.TestCase):
+    def test_an_unreadable_credential_file_refuses_the_attempt_before_anything_native(self):
+        # SPEC-082 T012 D3: the four drivers read the inventory through this one function
+        with tempfile.TemporaryDirectory() as config:
+            Path(config, ".credentials.json").write_text("{truncated")
+            with self.assertRaises(har.AttemptRefused) as raised:
+                har.read_inventory(config)
+            self.assertEqual(raised.exception.reasons, ["credential-unreadable"])
+            Path(config, ".credentials.json").unlink()
+            self.assertEqual(har.read_inventory(config), [])  # an absent file is still skipped
+
+
 class DryRunTests(unittest.TestCase):
     ARGV = ["--attempt", "t009-test", "--claude", CLAUDE, "--claude-sha256", CLAUDE_SHA,
             "--interpreter", PY, "--interpreter-sha256", INTERP_SHA, "--interpreter-root", PY_ROOT,
@@ -567,6 +579,12 @@ class AttemptTests(unittest.TestCase):
         patch = mock.patch.object(har, "ROOT", Path(REPO))
         patch.start()
         self.addCleanup(patch.stop)
+        # HOME is a fictional lab path that exists, owner-only, on the owner's Mac: reading it as the
+        # operator raises PermissionError, which D3 rightly refuses. Keep these tests off the real
+        # filesystem; a test that needs an inventory patches it itself.
+        inventory = mock.patch.object(q, "credential_inventory", return_value=[])
+        inventory.start()
+        self.addCleanup(inventory.stop)
 
     def call(self, args=None, system=None, answers=("t009-test",), backend=None, **extra):
         calls = {}
@@ -1025,6 +1043,10 @@ class SelfCheckTests(unittest.TestCase):
         patch = mock.patch.object(har, "ROOT", Path(REPO))
         patch.start()
         self.addCleanup(patch.stop)
+        # As in AttemptTests: keep the fictional lab HOME off the real filesystem.
+        inventory = mock.patch.object(q, "credential_inventory", return_value=[])
+        inventory.start()
+        self.addCleanup(inventory.stop)
 
     def run_check(self, backend, *, f4=None, argv=None, system=None, expect_code=None):
         built = {}

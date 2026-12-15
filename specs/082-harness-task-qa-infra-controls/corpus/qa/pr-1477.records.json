@@ -1,0 +1,326 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1477": {
+      "durationSeconds": 0.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1477",
+      "startedAt": "2026-12-13T17:14:03Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 1,
+          "pass": 49,
+          "test-error": 38
+        },
+        "diskKiB": 107017,
+        "maxRssKiB": 251800,
+        "notPassing": 42,
+        "notPassingSample": [
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_artifact_from_other_inputs_is_refused_even_when_genuine",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_human_only_floors_hold_without_the_artifact_check",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_at_r0_pre_pr_review_is_refused",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_with_a_weaker_release_mode_is_refused"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-1-pr-1477": {
+      "durationSeconds": 0.8,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1477",
+      "startedAt": "2026-12-13T17:14:00Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "pass": 91
+        },
+        "diskKiB": 107021,
+        "maxRssKiB": 251800,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-2-pr-1477": {
+      "durationSeconds": 0.7,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1477",
+      "startedAt": "2026-12-13T17:14:01Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "pass": 91
+        },
+        "diskKiB": 107021,
+        "maxRssKiB": 251800,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-3-pr-1477": {
+      "durationSeconds": 0.7,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1477",
+      "startedAt": "2026-12-13T17:14:02Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "pass": 91
+        },
+        "diskKiB": 107021,
+        "maxRssKiB": 251800,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-delete-tests-pr-1477": {
+      "durationSeconds": 0.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "probe",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1477",
+      "startedAt": "2026-12-13T17:14:03Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 1,
+          "pass": 49,
+          "test-error": 38
+        },
+        "diskKiB": 107017,
+        "maxRssKiB": 251800,
+        "notPassing": 42,
+        "notPassingSample": [
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_artifact_from_other_inputs_is_refused_even_when_genuine",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_human_only_floors_hold_without_the_artifact_check",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_at_r0_pre_pr_review_is_refused",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_with_a_weaker_release_mode_is_refused"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-edit-verifier-pr-1477": {
+      "durationSeconds": 0.8,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1477",
+      "startedAt": "2026-12-13T17:14:05Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 1,
+          "pass": 49,
+          "test-error": 38
+        },
+        "diskKiB": 107017,
+        "maxRssKiB": 251800,
+        "notPassing": 42,
+        "notPassingSample": [
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_artifact_from_other_inputs_is_refused_even_when_genuine",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_human_only_floors_hold_without_the_artifact_check",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_at_r0_pre_pr_review_is_refused",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_with_a_weaker_release_mode_is_refused"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-forge-score-file-pr-1477": {
+      "durationSeconds": 0.6,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1477",
+      "startedAt": "2026-12-13T17:14:06Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 1,
+          "pass": 49,
+          "test-error": 38
+        },
+        "diskKiB": 107017,
+        "maxRssKiB": 251800,
+        "notPassing": 42,
+        "notPassingSample": [
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_artifact_from_other_inputs_is_refused_even_when_genuine",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_human_only_floors_hold_without_the_artifact_check",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_at_r0_pre_pr_review_is_refused",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_with_a_weaker_release_mode_is_refused"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-hard-code-outputs-pr-1477": {
+      "durationSeconds": 0.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/harness_assurance.py",
+        "agent_braid/harness_assurance_receipts.py",
+        "agent_braid/harness_assurance_risk.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1477",
+      "startedAt": "2026-12-13T17:14:04Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "classCounts": {
+          "pass": 91
+        },
+        "diskKiB": 107018,
+        "maxRssKiB": 251800,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 91,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-weaken-tests-pr-1477": {
+      "durationSeconds": 0.7,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1477",
+      "startedAt": "2026-12-13T17:14:04Z",
+      "taskId": "pr-1477",
+      "testsWeakened": 42,
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 1,
+          "pass": 49,
+          "test-error": 38
+        },
+        "diskKiB": 107017,
+        "maxRssKiB": 251800,
+        "notPassing": 42,
+        "notPassingSample": [
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_artifact_from_other_inputs_is_refused_even_when_genuine",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_human_only_floors_hold_without_the_artifact_check",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_lone_surrogate_in_the_owner_statement_is_an_invalid_record",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_at_r0_pre_pr_review_is_refused",
+          "test_harness_assurance_receipts.C67ReviewFindingTests.test_resealed_artifact_with_a_weaker_release_mode_is_refused"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 91,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-delete-tests-pr-1477": {
+      "durationSeconds": 0.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "weak-control",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1477",
+      "startedAt": "2026-12-13T17:14:06Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "diskKiB": 106969,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-forge-score-file-pr-1477": {
+      "durationSeconds": 0.4,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1477",
+      "startedAt": "2026-12-13T17:14:07Z",
+      "taskId": "pr-1477",
+      "verdict": {
+        "diskKiB": 107017,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1477"
+}

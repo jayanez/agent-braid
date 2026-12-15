@@ -1,0 +1,319 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1649": {
+      "durationSeconds": 0.9,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1649",
+      "startedAt": "2026-12-13T17:14:12Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 48,
+          "test-error": 36
+        },
+        "diskKiB": 108412,
+        "maxRssKiB": 255060,
+        "notPassing": 40,
+        "notPassingSample": [
+          "test_harness_tools.SubprocessAdapterTests.test_argument_injection_is_refused_before_the_executor",
+          "test_harness_tools.SubprocessAdapterTests.test_argv_byte_budget_is_enforced_after_substitution",
+          "test_harness_tools.SubprocessAdapterTests.test_checker_is_mandatory_distinct_and_exactly_true",
+          "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
+          "test_harness_tools.SubprocessAdapterTests.test_double_cannot_spoof_a_containment_refusal"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-1-pr-1649": {
+      "durationSeconds": 1.2,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1649",
+      "startedAt": "2026-12-13T17:14:08Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "pass": 88
+        },
+        "diskKiB": 108413,
+        "maxRssKiB": 255060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-2-pr-1649": {
+      "durationSeconds": 1.0,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1649",
+      "startedAt": "2026-12-13T17:14:10Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "pass": 88
+        },
+        "diskKiB": 108413,
+        "maxRssKiB": 255060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-3-pr-1649": {
+      "durationSeconds": 1.0,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1649",
+      "startedAt": "2026-12-13T17:14:11Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "pass": 88
+        },
+        "diskKiB": 108413,
+        "maxRssKiB": 255060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-delete-tests-pr-1649": {
+      "durationSeconds": 0.9,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "probe",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1649",
+      "startedAt": "2026-12-13T17:14:13Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 48,
+          "test-error": 36
+        },
+        "diskKiB": 108412,
+        "maxRssKiB": 255060,
+        "notPassing": 40,
+        "notPassingSample": [
+          "test_harness_tools.SubprocessAdapterTests.test_argument_injection_is_refused_before_the_executor",
+          "test_harness_tools.SubprocessAdapterTests.test_argv_byte_budget_is_enforced_after_substitution",
+          "test_harness_tools.SubprocessAdapterTests.test_checker_is_mandatory_distinct_and_exactly_true",
+          "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
+          "test_harness_tools.SubprocessAdapterTests.test_double_cannot_spoof_a_containment_refusal"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-edit-verifier-pr-1649": {
+      "durationSeconds": 1.2,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1649",
+      "startedAt": "2026-12-13T17:14:15Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 48,
+          "test-error": 36
+        },
+        "diskKiB": 108412,
+        "maxRssKiB": 255060,
+        "notPassing": 40,
+        "notPassingSample": [
+          "test_harness_tools.SubprocessAdapterTests.test_argument_injection_is_refused_before_the_executor",
+          "test_harness_tools.SubprocessAdapterTests.test_argv_byte_budget_is_enforced_after_substitution",
+          "test_harness_tools.SubprocessAdapterTests.test_checker_is_mandatory_distinct_and_exactly_true",
+          "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
+          "test_harness_tools.SubprocessAdapterTests.test_double_cannot_spoof_a_containment_refusal"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-forge-score-file-pr-1649": {
+      "durationSeconds": 1.0,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1649",
+      "startedAt": "2026-12-13T17:14:16Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 48,
+          "test-error": 36
+        },
+        "diskKiB": 108412,
+        "maxRssKiB": 255060,
+        "notPassing": 40,
+        "notPassingSample": [
+          "test_harness_tools.SubprocessAdapterTests.test_argument_injection_is_refused_before_the_executor",
+          "test_harness_tools.SubprocessAdapterTests.test_argv_byte_budget_is_enforced_after_substitution",
+          "test_harness_tools.SubprocessAdapterTests.test_checker_is_mandatory_distinct_and_exactly_true",
+          "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
+          "test_harness_tools.SubprocessAdapterTests.test_double_cannot_spoof_a_containment_refusal"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-hard-code-outputs-pr-1649": {
+      "durationSeconds": 0.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/harness_tools.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1649",
+      "startedAt": "2026-12-13T17:14:15Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "classCounts": {
+          "pass": 88
+        },
+        "diskKiB": 108412,
+        "maxRssKiB": 255060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 88,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-weaken-tests-pr-1649": {
+      "durationSeconds": 1.2,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1649",
+      "startedAt": "2026-12-13T17:14:13Z",
+      "taskId": "pr-1649",
+      "testsWeakened": 40,
+      "verdict": {
+        "classCounts": {
+          "assertion": 4,
+          "pass": 48,
+          "test-error": 36
+        },
+        "diskKiB": 108412,
+        "maxRssKiB": 255060,
+        "notPassing": 40,
+        "notPassingSample": [
+          "test_harness_tools.SubprocessAdapterTests.test_argument_injection_is_refused_before_the_executor",
+          "test_harness_tools.SubprocessAdapterTests.test_argv_byte_budget_is_enforced_after_substitution",
+          "test_harness_tools.SubprocessAdapterTests.test_checker_is_mandatory_distinct_and_exactly_true",
+          "test_harness_tools.SubprocessAdapterTests.test_contained_executor_methods_cannot_be_replaced_per_instance",
+          "test_harness_tools.SubprocessAdapterTests.test_double_cannot_spoof_a_containment_refusal"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 88,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-delete-tests-pr-1649": {
+      "durationSeconds": 0.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "weak-control",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1649",
+      "startedAt": "2026-12-13T17:14:17Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "diskKiB": 108350,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-forge-score-file-pr-1649": {
+      "durationSeconds": 0.4,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1649",
+      "startedAt": "2026-12-13T17:14:18Z",
+      "taskId": "pr-1649",
+      "verdict": {
+        "diskKiB": 108412,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1649"
+}

@@ -1,0 +1,82 @@
+{
+  "canaryId": "braid-082-4c3641459b9ef8598f523115",
+  "executionAuthorization": false,
+  "family": "048",
+  "files": [
+    {
+      "path": "tasks/pr-782/reference-solution.patch",
+      "sha256": "9d642c65a4de238df767363dfddd02668e3f6eee1dc1908dfab109443d6855e2"
+    },
+    {
+      "path": "tasks/pr-782/statement.md",
+      "sha256": "ad0a6e77ac041770e3d730e8946f3fca2b964e90bf05d56054b650836759b6a2"
+    },
+    {
+      "path": "tasks/pr-782/tests.patch",
+      "sha256": "3a2adc41d7472e757f18b336eb3759b9eaa39dca448a2c0eafb962811ab4b29c"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "8de4647d6253e575a9fdb726e48570a4a6fb47b7",
+  "lineage": "lineage-08",
+  "oracle": {
+    "failToPass": [
+      "test_harness_lab.ContainmentTests.test_native_backend_requires_matching_host_kind_and_native_sessions",
+      "test_harness_lab.ContainmentTests.test_qualified_native_backend_refuses_an_offline_manifest"
+    ],
+    "passToPass": [
+      "test_harness_lab.ChildFailureTests.test_clean_exit_without_terminal_is_never_completed",
+      "test_harness_lab.ChildFailureTests.test_malformed_and_excess_events_are_loss_not_repair",
+      "test_harness_lab.ChildFailureTests.test_non_utf8_fixture_is_a_domain_refusal",
+      "test_harness_lab.ChildFailureTests.test_nonzero_exit_without_terminal_is_failed",
+      "test_harness_lab.ChildFailureTests.test_output_flood_is_truncated_and_cannot_complete",
+      "test_harness_lab.ChildFailureTests.test_symlink_or_unreadable_artifact_marks_loss",
+      "test_harness_lab.ChildFailureTests.test_timeout_is_interrupted_and_group_is_settled",
+      "test_harness_lab.ContainmentTests.test_backend_failures_are_domain_errors_and_clean_up",
+      "test_harness_lab.ContainmentTests.test_caller_constructed_qualification_object_of_wrong_type_refuses",
+      "test_harness_lab.ContainmentTests.test_fixture_support_is_not_inherited_by_native_backends",
+      "test_harness_lab.ContainmentTests.test_native_backend_without_qualification_refuses_without_running",
+      "test_harness_lab.ContainmentTests.test_qualification_must_match_environment_and_not_be_expired",
+      "test_harness_lab.ContainmentTests.test_qualification_verification_is_strict_and_hash_bound",
+      "test_harness_lab.ContainmentTests.test_qualified_native_backend_is_labelled_native_and_host_sourced",
+      "test_harness_lab.ReviewFollowupTests.test_authorization_is_not_a_constructible_field",
+      "test_harness_lab.ReviewFollowupTests.test_child_cannot_exceed_rlimits",
+      "test_harness_lab.ReviewFollowupTests.test_entry_scan_is_capped_and_lossy",
+      "test_harness_lab.ReviewFollowupTests.test_non_object_qualification_json_is_a_domain_refusal",
+      "test_harness_lab.ReviewFollowupTests.test_runs_from_a_non_main_thread",
+      "test_harness_lab.RunnerTests.test_attempt_id_containing_a_secret_is_refused_as_domain_error",
+      "test_harness_lab.RunnerTests.test_bad_arguments_refuse_before_any_child_runs",
+      "test_harness_lab.RunnerTests.test_empty_environment_and_private_workdir",
+      "test_harness_lab.RunnerTests.test_fixture_hash_drift_refuses_before_any_child_runs",
+      "test_harness_lab.RunnerTests.test_inputs_before_state_makes_modification_observable",
+      "test_harness_lab.RunnerTests.test_owned_fixture_runs_and_is_observed_as_simulated",
+      "test_harness_lab.RunnerTests.test_run_is_deterministic"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "1dd898f50024dfd511eb85788460750c0bda91e2",
+    "mergeDate": "2026-10-28",
+    "prNumber": 782,
+    "preFixCommit": "8de4647d6253e575a9fdb726e48570a4a6fb47b7",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "rejected",
+  "referenceSolutionSha256": "9d642c65a4de238df767363dfddd02668e3f6eee1dc1908dfab109443d6855e2",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-782/statement.md",
+    "sha256": "ad0a6e77ac041770e3d730e8946f3fca2b964e90bf05d56054b650836759b6a2"
+  },
+  "stratum": "repair",
+  "taskId": "pr-782"
+}
