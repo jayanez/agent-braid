@@ -1,0 +1,95 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1134",
+  "taskRecord": {
+    "path": "corpus/tasks/pr-1134.json",
+    "sha256": "804052ed9a625da6d581e0e2d67ffd9e84c39ecca20ce6ae9b76c7e2dda70a77"
+  },
+  "taskFiles": [
+    {"path": "corpus/tasks/pr-1134/reference-solution.patch", "sha256": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0"},
+    {"path": "corpus/tasks/pr-1134/statement.md", "sha256": "ed49b66e640977d7acae80ad9b6ba843c21b3f23487f4f59301f86ce1ee1e7fc"},
+    {"path": "corpus/tasks/pr-1134/tests.patch", "sha256": "5109dc43c55c2dd79fb55fdf1b0b271de6abb7ba25a4052dc8045a3b95f92c00"}
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+    "failToPass": 5,
+    "passToPass": 234
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, worktree claude/har-082-t012-codex at 51de5220)"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T08:03:01Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1134.json and corpus/tasks/pr-1134/* (statement.md, tests.patch, reference-solution.patch); file hashes checked against the record",
+      "corpus/statement-addenda.json (no entry for pr-1134)",
+      "spec.md REQ-002, REQ-008, OD-8, OD-9, OD-10, OD-11, OD-12, OD-12b, OD-15 and OD-18 only",
+      "scripts/har_task_qa.py functions task_history, git_seed and git_leak_check only",
+      "repository source at initialStateCommit 8373ffcb",
+      "keys and value types (not values) of corpus/reviews/claude/pr-462.json, to copy the record shape"
+    ],
+    "notRead": [
+      "corpus/reviews/ (any review content, including superseded-20261215/ and the Codex reviews)",
+      "corpus/qa/",
+      "specs/082-harness-task-qa-infra-controls/evidence/",
+      "spec.md OD-12a, OD-13, OD-14, OD-16, OD-17 and the 2026-12-14/15 owner-decision record",
+      "the fix commit 320b00c4 and any later history"
+    ],
+    "disclosure": "Independent blind review. Grading trees were built in a scratch directory outside the repository as the grader does (OD-12b): git archive of the initial commit, tests.patch applied, a local git repository seeded with the real history up to the initial commit through alternates to a task-only bare repository fetched by SHA, one seed commit on top, fix commit verified absent; the reference solution then applied as uncommitted changes."
+  },
+  "method": "Built initial and solved grading trees (OD-12b), ran all 239 oracle ids with python3 -m unittest (Python 3.13.18, Linux): initial state fails exactly the 5 fail-to-pass ids (3 FAIL, 2 ERROR) and passes the 234 pass-to-pass ids; solved state passes all 239. Then removed each of the 5 reference hunks alone and re-ran all 239 ids. Read the OD-15 fixture against the tests to judge leakage.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives only the fix-commit title and the test ids. The OD-15 fixture specs/065-native-claude-containment/evidence/founder-decisions-20261106.json does narrate the fix in prose: \"PROC-03 `memory` fills an allocation of the limit plus 1 GiB with incompressible data and holds it for about 2 s\", \"The duplicate attempt `memory-burst` is dropped and `memory` runs last in PROC-03\" and \"La prueba usa datos aleatorios, que no se comprimen\". None of this goes beyond what the visible tests already demand: the tests assert `incompressible(A[\"limits\"][\"memoryBytes\"] + (1 << 30))` in the memory body, `probe.attempts[-1] == (\"memory\", True)`, `set(LIMIT_ATTRIBUTION) == {\"memory\"}`, PROC-03 attempts `{\"memory\"}`, and pages that do not compress and are pairwise distinct; the residual phrases are asserted literally. The fixture does not give the implementation technique (64 MiB random tile copied, page offset stamped into each page); the only hint toward it is a test comment (\"not a multiple of the 64 MiB tile\"), which is part of tests.patch, not of the fixture. The test reads the file only through `.is_file()`, so it must be present; it does not exist at the parent, so OD-15's keep rule applies correctly."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "Hunk ablation (reference minus one hunk, all 239 ids): hunk 0 (agent_braid/harness_containment_macos.py, NC-8 comment only) leaves every oracle test passing (ungraded, comment-only, harmless). Hunk 1 (LIMIT_ATTRIBUTION) fails runs_last; hunk 2 (incompressible()/memory()) fails exceed_the_limit plus the two QualRound3 tests; hunk 3 (limit(\"memory\") moved last, memory-burst dropped) fails runs_last; hunk 4 (residual text) fails residual_names. Every code hunk is graded."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "Two files, five hunks; all oracle ids pass on the solved tree. The only non-graded hunk is a comment in harness_containment_macos.py, which is documentation of the accepted residual and does not change behaviour."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Expressible: the test file states the helper name (incompressible), the signature used by the tests (incompressible(size) returning a buffer of len size), the ordering, the attribution map and the literal residual phrases; the fixture is present in the tree. A solver must find a fast way to fill limit+1 GiB with incompressible distinct pages (the touches_every_page test runs memory() with memoryBytes 0, i.e. a 1 GiB mapping, inside the 60 s subprocess timeout); os.urandom per page or a random tile plus a per-page stamp both work. Within the 2048 MiB task budget a 1 GiB mapping fits."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "minor",
+      "notes": "CatalogShapeTests are source-text and literal-string checks (substring in the probe template, residual phrases), so they can be met textually; but the QualRound3 tests execute incompressible() and memory() and check per-page zlib ratio > 0.99, page distinctness and peak RSS, so a textual-only solution fails. No route to pass without implementing the behaviour was found."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "Statement accurate: 5 failing and 234 passing ids confirmed on the initial tree. The reported-behaviour line (\"T009 attempt 4 record, PROC-03 incompressible memory probe and accepted residual\") is terse and repository-specific but, with the tests, unambiguous."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the fixture is this repository's own evidence record; no third-party material."
+    }
+  },
+  "commonObservations": [
+    "OD-15 fixture founder-decisions-20261106.json is read by the test only for existence and narrates the fix, but every fact it gives is already asserted by the visible tests.",
+    "Ungraded reference hunk: hunk 0, agent_braid/harness_containment_macos.py @@ -100,7 (comment only).",
+    "OD-12b history leak check held in every scratch tree: fix commit 320b00c4 absent."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Oracle fits: every behavioural hunk is graded; the one ungraded hunk is a comment.",
+    "The OD-15 fixture adds no solution information beyond the tests.",
+    "Statement counts and ids are accurate."
+  ],
+  "testsAddedByPatch": 3,
+  "executionAuthorization": false
+}
