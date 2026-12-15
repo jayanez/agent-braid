@@ -2878,15 +2878,23 @@ def _credential_leaves(config_dir: Path | str) -> list[tuple[str, str, tuple]]:
             for index, value in enumerate(node):
                 leaves(value, name, (*parts, index))
 
+    # SPEC-082 T012 D3 (pr-959): an absent file has no literals to scan for; a present file that cannot be
+    # read or parsed (a directory in its place, truncated JSON, a denied read) must not read as empty, or the
+    # scan would pass without the literals it exists to find: refuse, before any session is spent.
     for name in (".credentials.json", ".claude.json"):
         try:
-            leaves(json.loads((Path(config_dir) / name).read_text()), name, ())
-        except (OSError, ValueError):
+            document = json.loads((Path(config_dir) / name).read_text())
+        except FileNotFoundError:
             continue
+        except (OSError, ValueError):
+            raise ProbeError("credential-unreadable") from None
+        leaves(document, name, ())
     try:  # the long-lived token (plain text, not JSON): read leniently, whatever its mode, to scan for it
         token = (Path(config_dir) / _mac.TOKEN_FILE).read_text().strip()
-    except (OSError, ValueError):
+    except FileNotFoundError:
         token = ""
+    except (OSError, ValueError):
+        raise ProbeError("credential-unreadable") from None
     if token:
         found.append((token, _mac.TOKEN_FILE, ()))
     return found

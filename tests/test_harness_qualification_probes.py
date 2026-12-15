@@ -2851,7 +2851,7 @@ class BundleHardeningTests(unittest.TestCase):
         (config / ".credentials.json").write_text(json.dumps(
             {"claudeAiOauth": {"accessToken": "tok-1234567890abcdef", "scopes": ["a", "user:inference"],
                                "n": 5}}))
-        (config / ".claude.json").write_text("not json")
+        (config / ".claude.json").write_text("{}")
         values = q.credential_values(config)
         self.assertEqual(values, ["tok-1234567890abcdef"])
         self.assertEqual(q.credential_values(world.tmp / "missing"), [])
@@ -2860,6 +2860,45 @@ class BundleHardeningTests(unittest.TestCase):
                 world.tmp / "b", environment=environment(backend="tok-1234567890abcdef"))
         self.assertEqual(raised.exception.reason, "secret-in-artifact")
         self.assertNotIn("tok-1234567890abcdef", str(raised.exception))
+
+    def test_a_present_but_unreadable_credential_file_is_refused_not_read_as_empty(self):
+        # SPEC-082 T012 D3 (pr-959): a directory in its place, truncated JSON or a non-text token used to give []
+        world = World(self)
+        for name, build in (
+                (".credentials.json directory", lambda c: (c / ".credentials.json").mkdir()),
+                (".credentials.json truncated", lambda c: (c / ".credentials.json").write_text('{"claudeAiOauth": {"a')),
+                (".claude.json not json", lambda c: (c / ".claude.json").write_text("not json")),
+                (".claude.json directory", lambda c: (c / ".claude.json").mkdir()),
+                ("token directory", lambda c: (c / q._mac.TOKEN_FILE).mkdir()),
+                ("token not text", lambda c: (c / q._mac.TOKEN_FILE).write_bytes(b"\xff\xfe\x00"))):
+            with self.subTest(name):
+                config = world.tmp / ("c-" + str(abs(hash(name))))
+                config.mkdir()
+                build(config)
+                for read in (q.credential_inventory, q.credential_values):
+                    with self.assertRaises(q.ProbeError) as raised:
+                        read(config)
+                    self.assertEqual(raised.exception.reason, "credential-unreadable")
+
+    def test_absent_credential_files_are_skipped_and_valid_ones_still_read(self):
+        world = World(self)
+        config = world.tmp / "config"
+        config.mkdir()
+        self.assertEqual(q.credential_inventory(config), [])  # nothing present
+        (config / ".claude.json").write_text(json.dumps({"id": "tok-1234567890abcdef"}))
+        self.assertEqual(q.credential_values(config), ["tok-1234567890abcdef"])  # .credentials.json absent
+
+    def test_an_unreadable_credential_file_stops_the_run_before_any_session(self):
+        world = World(self)
+        config = world.tmp / "config"
+        config.mkdir()
+        (config / ".credentials.json").write_text("{truncated")
+        with self.assertRaises(q.ProbeError) as raised:
+            world.runner(read_credentials=lambda: q.credential_values(config)).run(
+                world.tmp / "b", environment=environment())
+        self.assertEqual(raised.exception.reason, "credential-scan-unavailable")
+        self.assertEqual(world.session_calls, [])
+        self.assertFalse((world.tmp / "b" / "summary.json").exists())
 
     def test_an_unreadable_credential_scan_aborts_instead_of_skipping(self):
         world = World(self)
