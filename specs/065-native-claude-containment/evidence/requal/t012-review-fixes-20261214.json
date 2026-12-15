@@ -6,8 +6,8 @@
   "base": "origin/develop 33aba9cb",
   "reviewedHead": "8ae61ae3",
   "pullRequest": "draft #1981, NOT to be merged",
-  "ownerDecision": "2026-12-13: T012-01/02/03 only; the harness_transport_claude.py, harness_quota.py, harness_lab.py and harness_host_claude.py hashes must not move. docs/tooling/HARNESSING.md and spec.md limit A and risk text are NOT edited here: they change only with the new issuance.",
-  "status": "exclusive branch, NOT merged. Merging changes the SPEC-065 component hashes and voids the 2026-11-17 issuance; the owner merges it right before the re-qualification attempt on the macOS machine (before 2026-12-17T22:19:29Z).",
+  "ownerDecision": "2026-12-13: T012-01/02/03 only; the harness_transport_claude.py, harness_quota.py, harness_lab.py and harness_host_claude.py hashes must not move. docs/tooling/HARNESSING.md and spec.md limit A and risk text are NOT edited here: they change only with the new issuance. 2026-12-15 (label verbatim: 'Into #1981 before the attempt (Recommended)'): the scope also includes the three SPEC-082 T012 defects D1, D2 and D3 below; see t012-scope-20261215.md. harness_host_claude.py therefore changes too (the earlier restriction on its hash is lifted by this decision).",
+  "status": "exclusive branch, NOT merged. Merging changes the SPEC-065 component hashes and voids the 2026-11-17 issuance; the owner merges it right before the re-qualification attempt on the macOS machine (before 2026-12-17T22:19:29Z). Scope widened on 2026-12-15 to D1, D2 and D3.",
   "supersedes": "t012-fixes-20261213.json for harness_containment_macos.py and harness_qualification_probes.py hashes; the earlier record's item 5 of the security re-check (purge only when escapedProcesses == 0) is superseded by B1 below.",
   "hostsNativeTest": "tests.test_harness_hosts_native QualifiedPolicyTests: the 2026-11-17 environment fails closed once T012 moves the probe catalog hash. The test renamed in 8ae61ae3 stays a passing negative test (the committed environment.json no longer matches probe_catalog_sha256(), so the policy refuses); it is unchanged by this batch and passes with the new hashes.",
   "findings": [
@@ -165,7 +165,7 @@
     {
       "id": "SPEC-092 REQ-014 boundary test (CI shard 0)",
       "disposition": "fixed",
-      "fix": "tests/test_harness_spec092_portfolio.py BoundaryTests.test_the_five_hashed_files_equal_their_bytes_at_the_base_commit keeps the base-commit byte check for every protected path T012 does not change and, for each path T012 changes (only harness_containment_macos.py), accepts it only when its sha256 equals protectedPathsChangedByT012 in this record (single source of truth; SPEC-065 T012, owner decision 3 of 2026-12-13). A byte change to any protected file still fails (test_a_byte_change_to_any_protected_file_still_fails). No other test pins these five files' bytes (grep of BASE_COMMIT, PROTECTED_AT_BASE, _component_hashes, UNHASHED).",
+      "fix": "tests/test_harness_spec092_portfolio.py BoundaryTests.test_the_five_hashed_files_equal_their_bytes_at_the_base_commit keeps the base-commit byte check for every protected path T012 does not change and, for each path T012 changes (only harness_containment_macos.py), accepts it only when its sha256 equals protectedPathsChangedByT012 in this record (single source of truth; SPEC-065 T012, owner decision 3 of 2026-12-13). A byte change to any protected file still fails (test_a_byte_change_to_any_protected_file_still_fails). No other test pins these five files' bytes (grep of BASE_COMMIT, PROTECTED_AT_BASE, _component_hashes, UNHASHED). Updated on 2026-12-15 (D1): harness_host_claude.py is now also recorded, so the exemption is exactly those two paths.",
       "tests": [
         "tests.test_harness_spec092_portfolio.BoundaryTests"
       ]
@@ -202,6 +202,42 @@
         "ConfigDirSessionStateTests.test_an_entry_on_another_device_is_not_chmoded_or_unflagged_by_the_repair (mocked stat)",
         "ConfigDirSessionStateTests.test_every_purge_repair_site_passes_the_device_of_config_dir (open, listdir and unlink sites through the purge)"
       ]
+    },
+    {
+      "id": "D1",
+      "source": "SPEC-082 T012 pr-1397 cross-critique",
+      "disposition": "fixed",
+      "finding": "harness_host_claude._read_stream: event.get('subtype') in _INFO_SYSTEM_SUBTYPES (a frozenset) raised TypeError for a list or dict subtype, outside the try that maps transport errors, so run_claude raised a raw TypeError.",
+      "fix": "type(subtype) is str guard: a non-str subtype falls to unknown-event-type, fail closed, as the initial parser recorded it.",
+      "tests": [
+        "tests.test_harness_host_claude.ClaudeHostTests.test_an_unhashable_system_subtype_is_an_unknown_event_not_a_crash (list and dict subtypes, through _read_stream and run_claude)"
+      ],
+      "revertCheck": "with harness_host_claude.py restored from 03332c81 the test errors (TypeError: unhashable type)"
+    },
+    {
+      "id": "D2",
+      "source": "SPEC-082 T012 pr-1048 cross-critique",
+      "disposition": "fixed",
+      "finding": "_locate ended 'return found or [...]': with any line-local finding present, a multi-line listed literal was dropped from the diagnostic findings.",
+      "fix": "after the line findings, a listed literal that is in the text but on no single line is added as a file-level finding, in list order (shapes and long runs cannot span lines, so the line pass places them all).",
+      "tests": [
+        "tests.test_harness_qualification_probes.RedactedScanReportTests.test_a_multi_line_literal_is_reported_beside_a_line_local_finding (literal alone: 1 finding; literal plus a line-local token: 2 findings in a fixed order; a one-line literal is not reported twice; redaction holds)"
+      ],
+      "revertCheck": "with harness_qualification_probes.py restored from 03332c81 the test fails"
+    },
+    {
+      "id": "D3",
+      "source": "SPEC-082 T012 pr-959 cross-critique",
+      "disposition": "fixed",
+      "finding": "credential_inventory skipped on (OSError, ValueError): a present but unreadable credential file (a directory, truncated JSON, a non-text token) yielded [] and the secret scan passed without the literals it exists to find.",
+      "fix": "FileNotFoundError still skips; any other failure raises ProbeError('credential-unreadable'). Callers: the runner's read_credentials wrapper maps it to credential-scan-unavailable before any session; the per-session driver refusal credential-scan-unavailable is unchanged; scripts/har_t009_attempt.py read_inventory (used by har_t009_attempt, har_t008_unit, har_t014_cohort and, through inventory_of, har_otel_h1_run) turns it into AttemptRefused before anything native; run_self_check already runs inside its try. The existing test that wrote an invalid .claude.json and expected a skip encoded the defect and now writes valid JSON.",
+      "tests": [
+        "tests.test_harness_qualification_probes.BundleHardeningTests.test_a_present_but_unreadable_credential_file_is_refused_not_read_as_empty (directory, truncated JSON, invalid .claude.json, token directory, non-text token)",
+        "BundleHardeningTests.test_absent_credential_files_are_skipped_and_valid_ones_still_read",
+        "BundleHardeningTests.test_an_unreadable_credential_file_stops_the_run_before_any_session",
+        "tests.test_har_t009_attempt.InventoryTests.test_an_unreadable_credential_file_refuses_the_attempt_before_anything_native"
+      ],
+      "revertCheck": "with harness_qualification_probes.py restored from 03332c81 the three tests fail"
     }
   ],
   "commandsRun": [
@@ -261,6 +297,10 @@
     {
       "id": "R-PURGE-6",
       "reason": "first security re-check of 2026-12-14, accepted: a hostile child can make the purge fail on purpose (a tree deeper than 64, or an unremovable entry); that refuses later runs until the operator cleans up, which is fail-closed. The operator procedure is in quickstart.md."
+    },
+    {
+      "id": "script-level mocks",
+      "reason": "tests of har_t008_unit, har_t014_cohort and har_otel_h1_run replace credential_inventory or inventory_of by doubles; only har_t009_attempt.read_inventory is tested directly."
     }
   ],
   "limits": "not run natively on macOS; voids the 2026-11-17 issuance when merged. No task is ticked, no issuance record and no frozen approval changed.",
@@ -278,11 +318,11 @@
     "after": {
       "harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0",
       "harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
-      "harness_host_claude.py": "5e117c11ee7940161ab89fac4a23ea9752a1930b8a15f0bbe773b11c4753c95c",
+      "harness_host_claude.py": "99079f0b1170b651091d8f8b882d0206ce48acbb826c1e5334d4a1621a4f7756",
       "harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
       "harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
-      "harness_qualification_probes.py": "621c5f9951aa8e7cda0fda6e9158848d6522da855a0732d3426f6a4a321f5cc0",
-      "probeCatalogSha256": "2d0273b829df584e24efc80bda018490fbfb474d8376aabe5fa9f239d8ebe30b"
+      "harness_qualification_probes.py": "19a61e6a97899be92f8763a0983166988e505d614ecacc2a637dbedc75a0effa",
+      "probeCatalogSha256": "b187be435692cc081378f7a56a2810fc17f5ea24503ee963be1feadac5d59fa7"
     },
     "atSpec092BaseCommit5d20247d": {
       "harness_containment_macos.py": "4484c2443fd111cb71536f606a966f4387506adb7c798df36d2f83c5881f757c",
@@ -293,18 +333,19 @@
       "harness_qualification_probes.py": "d00320298aa25b0c122b46dbe5396b842392a2fcfa513754d698266aff91825d"
     },
     "changedVersusSpec092Base": [
-      "harness_containment_macos.py"
+      "harness_containment_macos.py",
+      "harness_host_claude.py"
     ],
     "unchangedByThisBatch": [
       "harness_lab.py",
-      "harness_host_claude.py",
       "harness_transport_claude.py",
       "harness_quota.py"
     ],
-    "note": "harness_lab.py, harness_host_claude.py, harness_transport_claude.py and harness_quota.py are byte-identical to 8ae61ae3 and to the SPEC-092 base. The environment hash itself depends on host facts and the account and cannot be computed off the macOS machine; the issuer recomputes the trusted hashes at issue time."
+    "note": "harness_lab.py, harness_transport_claude.py and harness_quota.py are byte-identical to 8ae61ae3 and to the SPEC-092 base; harness_host_claude.py changed on 2026-12-15 (D1, owner decision of that date). The environment hash itself depends on host facts and the account and cannot be computed off the macOS machine; the issuer recomputes the trusted hashes at issue time."
   },
   "protectedPathsChangedByT012": {
-    "agent_braid/harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0"
+    "agent_braid/harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0",
+    "agent_braid/harness_host_claude.py": "99079f0b1170b651091d8f8b882d0206ce48acbb826c1e5334d4a1621a4f7756"
   },
   "mutationResults": {
     "b1-except-swallowed": "KILLED",
@@ -350,7 +391,10 @@
     "r-purge-1a-off": "KILLED",
     "r-purge-1a-not-threaded": "KILLED",
     "r-purge-1a-site-listdir": "KILLED",
-    "r-purge-1a-site-unlink": "KILLED"
+    "r-purge-1a-site-unlink": "KILLED",
+    "d1-revert-check": "KILLED",
+    "d2-revert-check": "KILLED",
+    "d3-revert-check": "KILLED"
   },
   "executionAuthorization": false
 }

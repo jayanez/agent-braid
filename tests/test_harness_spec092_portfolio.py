@@ -38,7 +38,7 @@ PROTECTED_AT_BASE = (
     "agent_braid/harness_containment_macos.py", "agent_braid/harness_lab.py",
     "agent_braid/harness_host_claude.py", "agent_braid/harness_transport_claude.py",
     "agent_braid/harness_quota.py")
-# SPEC-065 T012 (owner decision 3 of 2026-12-13) re-qualifies harness_containment_macos.py on purpose. The
+# SPEC-065 T012 (owner decisions of 2026-12-13 and 2026-12-15) re-qualifies harness_containment_macos.py and harness_host_claude.py on purpose. The
 # sha256 it may have is read from the SPEC-065 re-qualification evidence record (single source of truth);
 # every other protected path must still equal its bytes at BASE_COMMIT.
 T012_EVIDENCE = ROOT / "specs/065-native-claude-containment/evidence/requal/t012-review-fixes-20261214.json"
@@ -350,8 +350,10 @@ class BoundaryTests(unittest.TestCase):
                 self.assertTrue(protected_file_ok(path, data, git("show", f"{BASE_COMMIT}:{path}"), accepted),
                                 f"{path} differs from {BASE_COMMIT} and from the SPEC-065 T012 record")
 
-    def test_only_the_containment_module_is_exempt_and_the_exemption_is_exact(self):
-        self.assertEqual(set(t012_accepted_hashes()), {"agent_braid/harness_containment_macos.py"})
+    def test_only_the_t012_modules_are_exempt_and_the_exemption_is_exact(self):
+        # SPEC-065 T012: the containment module and, since the owner decision of 2026-12-15 (D1), the host module
+        self.assertEqual(set(t012_accepted_hashes()), {"agent_braid/harness_containment_macos.py",
+                                                       "agent_braid/harness_host_claude.py"})
         for path, recorded in t012_accepted_hashes().items():
             self.assertEqual(sha256((ROOT / path).read_bytes()).hexdigest(), recorded, path)
 
