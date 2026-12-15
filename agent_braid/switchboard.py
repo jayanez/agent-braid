@@ -16,6 +16,10 @@ class HostError(Exception):
     """Report transport status without exposing host response content."""
 
 
+class DeliveryUnknown(HostError):
+    """The reply was sent but no confirmation arrived; the host may or may not have it."""
+
+
 class OpenCode:
     def __init__(self, port, password):
         self.port = port
@@ -53,19 +57,30 @@ class OpenCode:
             pending.update(self.session_pending(session))
         return pending
 
+    def title(self, session):
+        """The session's display title, or None when the host gives none; never fails the caller."""
+        try:
+            data = self.request("GET", f"/api/session/{session}")
+        except HostError:
+            return None
+        value = data.get("title") if isinstance(data, dict) else None
+        return value if isinstance(value, str) and value.strip() else None
+
     def survey(self, sessions):
-        """Pending forms of the sessions that answered, and the error of each session that did not.
+        """Pending forms and titles of the sessions that answered, and the error of each that did not.
 
         A failed session contributes no forms, so nothing of it stays answerable, while the other
         attached sessions remain listed.
         """
-        pending, failures = {}, {}
+        pending, titles, failures = {}, {}, {}
         for session in sessions:
             try:
                 pending.update(self.session_pending(session))
             except HostError as error:
                 failures[session] = error
-        return pending, failures
+                continue
+            titles[session] = self.title(session)
+        return pending, titles, failures
 
     def reply(self, target, original, answer):
         session, identifier = target
@@ -74,7 +89,10 @@ class OpenCode:
             raise HostError("Question changed or settled. Refresh before answering")
         if not valid_answers(current["fields"], answer):
             raise HostError("Answer does not match the current question")
-        self.request("POST", f"/api/session/{session}/form/{identifier}/reply", {"answer": answer})
+        try:
+            self.request("POST", f"/api/session/{session}/form/{identifier}/reply", {"answer": answer})
+        except HostError:
+            raise DeliveryUnknown("No confirmation from OpenCode; delivery unknown") from None
 
 
 def supported(form, session):
@@ -142,24 +160,53 @@ def choose(form):
     return answer
 
 
+def name(session, titles):
+    title = titles.get(session)
+    return f"{label(title)} ({label(session)})" if title else label(session)
+
+
+def reconcile(uncertain, forms, titles, failures):
+    """Notices for replies whose delivery is unknown; drop each once a session-scoped read settles it.
+
+    Still pending means the reply did not arrive and answering again is safe. Gone means the question
+    was settled, by this reply or by someone else: absence never identifies who answered.
+    """
+    notices = []
+    for target in list(uncertain):
+        session = target[0]
+        if session in failures:
+            notices.append(f"{name(session, titles)}: delivery still unknown; the session cannot be read.")
+            continue
+        uncertain.discard(target)
+        if target in forms:
+            notices.append(f"{name(session, titles)}: the earlier reply did not arrive; the question is still pending.")
+        else:
+            notices.append(f"{name(session, titles)}: the question is no longer pending. Delivery stays unknown: "
+                           "it may have been settled by your reply or by someone else.")
+    return notices
+
+
 def run(host, sessions):
     # One foreground submission at a time. Every loop refreshes pending state before any retry.
     order = {}
+    uncertain = set()
     notice = ""
     while True:
         print("\033[2J\033[HSwitchboard · Questions awaiting your reply")
         if notice:
             print(notice)
         notice = ""
-        forms, failures = host.survey(sessions)
+        forms, titles, failures = host.survey(sessions)
+        for line in reconcile(uncertain, forms, titles, failures):
+            print(line)
         for session, error in failures.items():
-            print(f"{label(session)}: {error}")
+            print(f"{name(session, titles)}: {error}")
         order = {k: None for k in order if k in forms}
         order.update(dict.fromkeys(forms))
-        targets = list(order)
+        targets = [target for target in order if target not in uncertain]
         for i, target in enumerate(targets, 1):
             question = forms[target]["fields"][0]
-            print(f"{i}. {label(target[0])} · {label(question.get('description') or question.get('title', ''))}")
+            print(f"{i}. {name(target[0], titles)} · {label(question.get('description') or question.get('title', ''))}")
         choice = input("Number to inspect, Enter to refresh, q to disconnect: ").strip()
         if choice == "q":
             return
@@ -175,6 +222,9 @@ def run(host, sessions):
                 notice = "OpenCode confirmed receipt."
         except ValueError:
             notice = "Invalid choice. No answer sent."
+        except DeliveryUnknown as error:
+            uncertain.add(target)
+            notice = f"{error}. Refreshing checks this session before any new attempt."
         except HostError as error:
             notice = f"{error}. Check pending state before another attempt."
 

@@ -4,7 +4,8 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from agent_braid.switchboard import HostError, OpenCode, choose, label, supported, valid_answers
+from agent_braid.switchboard import (DeliveryUnknown, HostError, OpenCode, choose, label, name, reconcile, supported,
+                                     valid_answers)
 
 
 def question():
@@ -66,14 +67,15 @@ class SwitchboardTests(unittest.TestCase):
         other = dict(question(), sessionID="ses_b", id="frm_b")
 
         def respond(method, path, body=None):
-            if "/ses_a/" in path:
+            if "/ses_a" in path:
                 raise HostError("OpenCode returned HTTP 404")
-            return [other]
+            return [other] if path.endswith("/form") else {"title": "Review\x1b plan"}
 
         with patch.object(self.host, "request", side_effect=respond):
-            pending, failures = self.host.survey(["ses_a", "ses_b"])
+            pending, titles, failures = self.host.survey(["ses_a", "ses_b"])
             self.assertEqual(list(pending), [("ses_b", "frm_b")])
             self.assertEqual(list(failures), ["ses_a"])
+            self.assertEqual(name("ses_b", titles), "Review plan (ses_b)")
             with self.assertRaises(HostError):  # the strict read used before a reply still fails as a whole
                 self.host.pending(["ses_a", "ses_b"])
 
@@ -85,3 +87,34 @@ class SwitchboardTests(unittest.TestCase):
                 choose(self.form)
         with patch("builtins.input", return_value="1,2"), patch("builtins.print"):
             self.assertEqual(choose(self.form), {"q0": ["A", "B"]})
+
+    def test_a_missing_title_falls_back_to_the_identifier(self):
+        for answer in (HostError("x"), {"title": ""}, {"title": None}, {}, []):
+            with patch.object(self.host, "request", side_effect=[answer] if isinstance(answer, Exception) else [answer]):
+                self.assertIsNone(self.host.title("ses_a"))
+        self.assertEqual(name("ses_a", {"ses_a": None}), "ses_a")
+
+    def test_a_lost_reply_is_delivery_unknown_only_after_sending(self):
+        with patch.object(self.host, "request", side_effect=[[self.form], HostError("lost")]):
+            with self.assertRaises(DeliveryUnknown):
+                self.host.reply(("ses_a", "frm_test"), self.form, {"q0": "A"})
+        with patch.object(self.host, "request", side_effect=HostError("down")):
+            with self.assertRaises(HostError) as caught:
+                self.host.reply(("ses_a", "frm_test"), self.form, {"q0": "A"})
+            self.assertNotIsInstance(caught.exception, DeliveryUnknown)
+
+    def test_reconcile_keeps_unknown_until_a_session_read_settles_it(self):
+        target = ("ses_a", "frm_test")
+        uncertain = {target}
+        notes = reconcile(uncertain, {}, {}, {"ses_a": HostError("down")})
+        self.assertEqual(uncertain, {target})
+        self.assertIn("delivery still unknown", notes[0])
+        notes = reconcile(uncertain, {target: self.form}, {"ses_a": "Plan"}, {})
+        self.assertEqual(uncertain, set())
+        self.assertIn("did not arrive", notes[0])
+        self.assertIn("Plan (ses_a)", notes[0])
+        uncertain = {target}
+        notes = reconcile(uncertain, {}, {}, {})
+        self.assertEqual(uncertain, set())
+        self.assertIn("no longer pending", notes[0])
+        self.assertIn("someone else", notes[0])
