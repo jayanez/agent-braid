@@ -1,0 +1,68 @@
+{
+  "format": "braid-harness-task-review-index/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "half": "codex-supplementary",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistration": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration.json",
+    "sha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf"
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "reasoningEffort": "max",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s workspace-write (network disabled) on a disposable work directory"
+  },
+  "recordedAt": "2026-12-15T12:58:40Z",
+  "tasksPlanned": 27,
+  "tasksRecorded": 3,
+  "complete": false,
+  "verdictCounts": {
+    "reject": 3
+  },
+  "disagreementsWithCanonical": [],
+  "reviews": [
+    {
+      "taskId": "pr-1013",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1013.json",
+      "sha256": "d9eb08e2cfd24582a90107c64304847eaab68a0464ce091f4e9c22dfb463fdbc",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "e8d4753fd3fdbb5d2f4160c3a8a9e386c20dc8f91b26d6664ce15a911f55f16c",
+      "durationSeconds": 380.9,
+      "commandCount": 42,
+      "reasoningOutputTokens": 12387
+    },
+    {
+      "taskId": "pr-1026",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1026.json",
+      "sha256": "0b137f0e7ad986dbd212eda0260959c836015470bbbde122eeabe123d40d4d55",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "0e32c3fd50014c2f146c24067188ada2736368e578a080f21e5c155ffdbb7bda",
+      "durationSeconds": 600.0,
+      "commandCount": 53,
+      "reasoningOutputTokens": 18101
+    },
+    {
+      "taskId": "pr-1045",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1045.json",
+      "sha256": "71d5af0de83f7dd5db8a44743105310ad0f73198c8268950db82ef64f5006ec8",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "c471929382d9a5492a2c964e7a80e9ce52e61605eae7478160f239fa34d9231a",
+      "durationSeconds": 287.5,
+      "commandCount": 22,
+      "reasoningOutputTokens": 10340
+    }
+  ],
+  "usageRule": "This pass is supplementary evidence for the owner adjudication only. It never replaces or changes a canonical verdict (corpus/reviews/codex/). Every result is kept whatever it says. All 27 tasks are run in the fixed order above.",
+  "hashesRecordedBeforeAnyCrossCritique": true,
+  "executionAuthorization": false
+}

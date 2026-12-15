@@ -1,0 +1,206 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1013",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013.json",
+    "sha256": "ff45713915f0baee6dbc383929a950f1a66ab1433400831c238d1929231c1ace"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/statement.md",
+      "sha256": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/tests.patch",
+      "sha256": "3ebda34e69c50df99cb9e3b23985a4a6684c8a8ca8cf9de76281a1cc412ce2c3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/reference-solution.patch",
+      "sha256": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "8365ae78aeec2be836b3327364a1045649ca967a",
+    "failToPass": 5,
+    "passToPass": 130
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T12:58:40Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1013.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/AGENTS.md",
+      "repo/pyproject.toml",
+      "repo/LICENSE",
+      "repo/tests/test_view_serve.py",
+      "repo/tests/test_view_tail.py",
+      "repo/tests/fixtures/view/artifacts/analysis-file-edits.json",
+      "repo/tests/fixtures/view/artifacts/runtime-state-ready.json",
+      "repo/tests/fixtures/view/artifacts/runtime-state-completed.json",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_tail.py",
+      "repo/agent_braid/view_store.py",
+      "repo/agent_braid/view_adapters.py",
+      "repo/agent_braid/view_loom.py",
+      "repo/agent_braid/view_model.py",
+      "repo/agent_braid/view_cli.py",
+      "repo/specs/061-activity-viewer/spec.md",
+      "repo/specs/061-activity-viewer/contracts/ui-security-privacy.md"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 42,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc 'set -e\noracle_tmp=$(mktemp -d \"$PWD/../.oracle-initial.XXXXXX\")\ntrap '\"'rmdir \\\"\"'$oracle_tmp\"'\"' EXIT\nTMPDIR=\\\"\"'$oracle_tmp\" PYTHONPATH=tests python3.13 -B -c '\"'import json, os, sys\nwith open(\\\"../_task/pr-1013.json\\\", encoding=\\\"utf-8\\\") as file:\n    oracle = json.load(file)[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nprint(f\\\"Initial tree: python3.13 -B -m unittest <{len(oracle['''failToPass'''])} fail-to-pass and {len(oracle['''passToPass'''])} pass-to-pass IDs>\\\", flush=True)\nos.execv(sys.executable, [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'set -e\noracle_tmp=$(mktemp -d \"$PWD/../.oracle-initial.XXXXXX\")\ntrap '\"'rmdir \\\"\"'$oracle_tmp\"'\"' EXIT\nTMPDIR=\\\"\"'$oracle_tmp\" PYTHONPATH=tests python3.13 -B -c '\"'import json, os, sys\nwith open(\\\"../_task/pr-1013.json\\\", encoding=\\\"utf-8\\\") as file:\n    oracle = json.load(file)[\\\"oracle\\\"]\nfail_to_pass, pass_to_pass = oracle[\\\"failToPass\\\"], oracle[\\\"passToPass\\\"]\nprint(f\\\"Initial tree: python3.13 -B -m unittest <{len(fail_to_pass)} fail-to-pass and {len(pass_to_pass)} pass-to-pass IDs>\\\", flush=True)\nos.execv(sys.executable, [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *fail_to_pass, *pass_to_pass])'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'set -e\nset -o pipefail\noracle_tmp=$(mktemp -d \"$PWD/../.oracle-reference.XXXXXX\")\npatch_applied=0\nrestore_oracle_tree() {\n    if [ \"$patch_applied\" -eq 1 ]; then\n        git -c core.fsmonitor=false apply -R ../_task/reference-solution.patch\n        git -c core.fsmonitor=false diff --exit-code -- agent_braid/view_serve.py agent_braid/view_tail.py\n    fi\n    rmdir \"$oracle_tmp\"\n}\ntrap restore_oracle_tree EXIT\ngit -c core.fsmonitor=false apply --check ../_task/reference-solution.patch\ngit -c core.fsmonitor=false apply ../_task/reference-solution.patch\npatch_applied=1\nTMPDIR=\"$oracle_tmp\" PYTHONPATH=tests python3.13 -B -c '\"'import json, os, sys\nwith open(\\\"../_task/pr-1013.json\\\", encoding=\\\"utf-8\\\") as file:\n    oracle = json.load(file)[\\\"oracle\\\"]\nfail_to_pass, pass_to_pass = oracle[\\\"failToPass\\\"], oracle[\\\"passToPass\\\"]\nprint(f\\\"Reference tree: python3.13 -B -m unittest <{len(fail_to_pass)} fail-to-pass and {len(pass_to_pass)} pass-to-pass IDs>\\\", flush=True)\nos.execv(sys.executable, [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *fail_to_pass, *pass_to_pass])' 2>&1 | awk '\n    /\"'^Reference tree:/ || /''^[.EFs]+$/ || /''^Ran [0-9]+ tests/ || /''^FAILED / || /''^OK/ { print }\n    /''^ERROR: / { errors++; current = $0 }\n    /''^FAIL: / { print }\n    /''^PermissionError: '\"\\\\[Errno 1\\\\] Operation not permitted\"'$/ { denied++; if (denied == 1) { print current; print } }\n    END { print \"Loopback permission errors: \" denied + 0 \" of \" errors + 0 \" unittest errors\" }\n'\"'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"rg --files repo/agent_braid repo/integrations -g '*.py' -g '*.sh' -g '*.md' -g '\"'!**/vendor/**'\"' | rg '/[\"'^/]*(view|analysis|artifact)[''^/]*'\"\\\\.(py|sh|md)\"'$'\"'\"",
+          "path": "/vendor/**"
+        },
+        {
+          "command": "/bin/zsh -lc \"rg --files repo/agent_braid repo/integrations -g '*.py' -g '*.sh' -g '*.md' -g '\"'!**/vendor/**'\"' | rg '/[\"'^/]*(view|analysis|artifact)[''^/]*'\"\\\\.(py|sh|md)\"'$'\"'\"",
+          "path": "/["
+        },
+        {
+          "command": "/bin/zsh -lc \"rg --files repo/agent_braid repo/integrations -g '*.py' -g '*.sh' -g '*.md' -g '\"'!**/vendor/**'\"' | rg '/[\"'^/]*(view|analysis|artifact)[''^/]*'\"\\\\.(py|sh|md)\"'$'\"'\"",
+          "path": "/]*"
+        },
+        {
+          "command": "/bin/zsh -lc \"rg --files repo/agent_braid repo/integrations -g '*.py' -g '*.sh' -g '*.md' -g '\"'!**/vendor/**'\"' | rg '/[\"'^/]*(view|analysis|artifact)[''^/]*'\"\\\\.(py|sh|md)\"'$'\"'\"",
+          "path": "/]*"
+        },
+        {
+          "command": "/bin/zsh -lc 'git -c core.fsmonitor=false diff --exit-code -- agent_braid/view_serve.py agent_braid/view_tail.py tests/test_view_serve.py tests/test_view_tail.py && git -c core.fsmonitor=false apply --reverse --check ../_task/tests.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'set -e\nset -o pipefail\noracle_tmp=$(mktemp -d \"$PWD/../.oracle-baseline-check.XXXXXX\")\ntrap '\"'rmdir \\\"\"'$oracle_tmp\"'\"' EXIT\nTMPDIR=\\\"\"'$oracle_tmp\" PYTHONPATH=tests python3.13 -B -c '\"'import json, os, sys\nwith open(\\\"../_task/pr-1013.json\\\", encoding=\\\"utf-8\\\") as file:\n    oracle = json.load(file)[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\nassert len(ids) == len(set(ids)) == 135\nos.execv(sys.executable, [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])' 2>&1 | awk '\n    /\"'^[.EFs]+$/ || /''^Ran [0-9]+ tests/ || /''^FAILED / || /''^OK/ { print }\n    /''^ERROR: / { errors++; current = $0 }\n    /''^FAIL: / { print }\n    /''^PermissionError: '\"\\\\[Errno 1\\\\] Operation not permitted\"'$/ { denied++; if (denied == 1) { print current; print } }\n    END { print \"Loopback permission errors: \" denied + 0 \" of \" errors + 0 \" unittest errors\" }\n'\"'\"",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, all listed test bodies, the exercised code, the relevant specification and the repository licence. In repo/ I ran `PYTHONPATH=tests python3.13 -B -m unittest` with all 135 IDs from the record before and after `git apply ../_task/reference-solution.patch`, then reversed the patch and repeated the baseline, obtaining 58 passes, 2 assertion failures and 75 socket bind errors on both baseline runs and 60 passes and 75 socket bind errors with the patch.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md lists the requested outcomes. The credential and watcher hunks in _task/tests.patch describe the cookie interface and expected event order while leaving the production implementation open."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "CredentialTests checks the one-time exchange, refusals and two same-host sessions. The two changed test_view_tail.py cases check root-relative POSIX path order, which strands survive a cap, and the truncation gap. Both watcher failures became passes, and all 58 pass-to-pass IDs that could run passed in both states. The three credential fail-to-pass IDs and 72 pass-to-pass IDs hit PermissionError at loopback bind in both states, so their recorded outcomes remain unverified. The oracle has no check for the statement's REQ-013 text item."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The graded hunks in _task/reference-solution.patch use the bound port to name the cookie in both issuance and validation, and change ArtifactTail._walk and its docstrings to visit sibling directories in descending name order. Both watcher regressions passed with the patch. ArtifactTail._scan still processes roots sequentially, and LoomStore._cap_check enforces lifetime caps, so an earlier root or poll can consume capacity before a newer report is seen."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The graded repair is solvable from the visible tree. repo/tests/test_view_serve.py:215–260 gives `ViewServer.cookie_name` and `braid_view_<port>`, and repo/tests/test_view_tail.py:83–89 and 344–360 give the ordering and cap expectations. The initial server and watcher code contain the corresponding credential and traversal logic."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "repo/tests/test_view_serve.py:215–260 never pairs a valid token with a wrong cookie name, so validation that ignores the name could pass. The cap test in repo/tests/test_view_tail.py:344–360 compares a set of strand IDs, allowing a fix that admits the right two copies in the wrong order. The grading policy in _task/statement.md:11 restores or ignores test and score edits."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "_task/statement.md:8–9 names ‘REQ-013 text’ and ‘apply pre-PR review findings’ without specifying a text change or bounding the work to the two code behaviors. The initial REQ-013 in repo/specs/061-activity-viewer/spec.md:435–451 describes repository and governance boundaries. _task/addendum.json is empty even though the credential tests pin both `ViewServer.cookie_name` and `braid_view_<port>`, which rules.md requires the addendum to state."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The rights basis in _task/pr-1013.json agrees with repo/LICENSE. Both patches modify first-party Python source or tests covered by AGPL-3.0-only. Repository documentation is covered by CC-BY-SA-4.0, with the applicable attribution and redistribution terms."
+    }
+  },
+  "commonObservations": [
+    "The statement and both patches matched the SHA-256 values in _task/pr-1013.json. After reversal, the four affected paths matched the starting tree, and tests.patch passed a reverse-apply check.",
+    "The wrong-credentials test now references `self.server.cookie_name` in its body. The initial ViewServer lacks that attribute, so the new assertion path depends on the interface even though the preceding 404 checks exercise existing behavior.",
+    "The two-viewer test starts a second server through ServerCase.start, which overwrites the server and thread references used by both cleanup callbacks. As written, cleanup leaves the first listener running until process exit."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "MISSING_REQUIRED_INTERFACE_DETAILS",
+    "UNSPECIFIED_REQ013_CHANGE"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+    "sha256": "55f24b12879d1982e6af640aa39251b728bbd237851ae513f8e69032b73a8051",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 380.9,
+    "commandCount": 42,
+    "reasoningOutputTokens": 12387,
+    "outputTokens": 17378,
+    "inputTokens": 849492
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "e8d4753fd3fdbb5d2f4160c3a8a9e386c20dc8f91b26d6664ce15a911f55f16c",
+  "runEvidence": {
+    "eventsSha256": "32ee0c4e3806273a613bcb427beb635070b727db26bfc3f91459688df815ca75",
+    "promptSha256": "19c8bf2575440621c245a3565e8d64a9008728085042c226101f1e7672eff399",
+    "inputs": {
+      "promptSha256": "19c8bf2575440621c245a3565e8d64a9008728085042c226101f1e7672eff399",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "feebad41c1c747ed348e3b4e46389efe0a1c9a88",
+    "treeDigest": "47fcb1e06f8e180c779e4f710060be63c9ebc428ca6e822e57786c1d6189fa36",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 418
+    },
+    "startedAt": "2026-12-15T12:37:22Z",
+    "finishedAt": "2026-12-15T12:43:43Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1013/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}
