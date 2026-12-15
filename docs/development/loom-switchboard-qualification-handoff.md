@@ -1,4 +1,4 @@
-# Claude Code handoff · Loom and Switchboard
+# Qualification handoff · Loom and Switchboard
 
 ## Start here
 
@@ -77,23 +77,12 @@ integrity on develop.
    current develop before review. Resolve attributable failures. Record inherited
    failures with baseline evidence and follow the repo's approval and merge rules.
 
-## Private local assets on this Mac
+## Private validation assets
 
-The private directory `~/.local/state/agent-braid/validation/713125e7/acceptance/`
-contains `QUALIFICATION.md`, `T035.md`, `T035-cases/`, `NATIVE-SWITCHBOARD.md`,
-`run-owner-switchboard.sh`, `native-comparison.py`, `desktop-fixture.py`, and
-`thinkrail-project/`. The owner launcher currently runs the original candidate;
-adapt its checkout path to the exact new PR revision before recording fresh
-candidate evidence. The deterministic comparison reads the candidate from its
-working directory. Use an isolated Python environment and OpenCode binary.
-Do not attach raw replays, logs, receipts, session IDs, launch links or passwords
-to GitHub. Publish derived receipts only. The validation summary for `3eeae158`
-is in `~/.local/state/agent-braid/validation/3eeae158/README.md`.
-
-## Suggested first message for the new session
-
-> Continue Loom/Switchboard from the pushed `feat/loom-delegation` branch. Read
-> this handoff and the owner checkpoint. Continue with the qualification order
-> above, using local synthetic inputs first. Record which evidence belongs to
-> which SHA, keep the pending states explicit, and ask me only for the owner
-> walkthrough, paid-provider scope or actual product/release decisions.
+The owner keeps the validation packet (fixtures, launchers, the T035 cases, the
+isolated ThinkRail project and the native receipts) in a private directory outside
+the repository and outside every working tree; ask the owner for its location. Point
+any launcher at the exact PR revision before recording fresh candidate evidence, and
+use an isolated Python environment and OpenCode binary. Do not attach raw replays,
+logs, receipts, session IDs, launch links, private paths or passwords to GitHub.
+Publish derived receipts only.

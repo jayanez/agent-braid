@@ -40,16 +40,32 @@ class OpenCode:
         finally:
             conn.close()
 
+    def session_pending(self, session):
+        forms = self.request("GET", f"/api/session/{session}/form")
+        if not isinstance(forms, list):
+            raise HostError("Invalid pending-form response")
+        return {(session, form["id"]): form for form in forms if supported(form, session)}
+
     def pending(self, sessions):
+        """Every supported form of every session; any failed read fails the whole call."""
         pending = {}
         for session in sessions:
-            forms = self.request("GET", f"/api/session/{session}/form")
-            if not isinstance(forms, list):
-                raise HostError("Invalid pending-form response")
-            for form in forms:
-                if supported(form, session):
-                    pending[session, form["id"]] = form
+            pending.update(self.session_pending(session))
         return pending
+
+    def survey(self, sessions):
+        """Pending forms of the sessions that answered, and the error of each session that did not.
+
+        A failed session contributes no forms, so nothing of it stays answerable, while the other
+        attached sessions remain listed.
+        """
+        pending, failures = {}, {}
+        for session in sessions:
+            try:
+                pending.update(self.session_pending(session))
+            except HostError as error:
+                failures[session] = error
+        return pending, failures
 
     def reply(self, target, original, answer):
         session, identifier = target
@@ -120,7 +136,7 @@ def choose(form):
         if not all(1 <= i <= len(field["options"]) for i in indices):
             raise ValueError
         values = [field["options"][i - 1]["value"] for i in indices]
-        if field["type"] == "string" and len(values) != 1:
+        if (field["type"] == "string" and len(values) != 1) or len(set(values)) != len(values):
             raise ValueError
         answer[field["key"]] = values if field["type"] == "multiselect" else values[0]
     return answer
@@ -135,17 +151,15 @@ def run(host, sessions):
         if notice:
             print(notice)
         notice = ""
-        try:
-            forms = host.pending(sessions)
-        except HostError as error:
-            forms = {}
-            print(error)
+        forms, failures = host.survey(sessions)
+        for session, error in failures.items():
+            print(f"{label(session)}: {error}")
         order = {k: None for k in order if k in forms}
         order.update(dict.fromkeys(forms))
         targets = list(order)
         for i, target in enumerate(targets, 1):
             question = forms[target]["fields"][0]
-            print(f"{i}. {label(target[0])} · {label(question.get('description', question.get('title', '')))}")
+            print(f"{i}. {label(target[0])} · {label(question.get('description') or question.get('title', ''))}")
         choice = input("Number to inspect, Enter to refresh, q to disconnect: ").strip()
         if choice == "q":
             return

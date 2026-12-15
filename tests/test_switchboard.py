@@ -4,7 +4,7 @@ import copy
 import unittest
 from unittest.mock import patch
 
-from agent_braid.switchboard import HostError, OpenCode, label, supported, valid_answers
+from agent_braid.switchboard import HostError, OpenCode, choose, label, supported, valid_answers
 
 
 def question():
@@ -61,3 +61,27 @@ class SwitchboardTests(unittest.TestCase):
 
     def test_terminal_control_characters_removed(self):
         self.assertEqual(label("A\x1b\n\u202eB"), "AB")
+
+    def test_a_failing_session_does_not_hide_the_others(self):
+        other = dict(question(), sessionID="ses_b", id="frm_b")
+
+        def respond(method, path, body=None):
+            if "/ses_a/" in path:
+                raise HostError("OpenCode returned HTTP 404")
+            return [other]
+
+        with patch.object(self.host, "request", side_effect=respond):
+            pending, failures = self.host.survey(["ses_a", "ses_b"])
+            self.assertEqual(list(pending), [("ses_b", "frm_b")])
+            self.assertEqual(list(failures), ["ses_a"])
+            with self.assertRaises(HostError):  # the strict read used before a reply still fails as a whole
+                self.host.pending(["ses_a", "ses_b"])
+
+    def test_repeated_options_are_an_invalid_choice_before_any_request(self):
+        self.form["fields"][0]["type"] = "multiselect"
+        self.form["fields"][0]["options"].append({"value": "B", "label": "B"})
+        with patch("builtins.input", return_value="1,1"), patch("builtins.print"):
+            with self.assertRaises(ValueError):
+                choose(self.form)
+        with patch("builtins.input", return_value="1,2"), patch("builtins.print"):
+            self.assertEqual(choose(self.form), {"q0": ["A", "B"]})
