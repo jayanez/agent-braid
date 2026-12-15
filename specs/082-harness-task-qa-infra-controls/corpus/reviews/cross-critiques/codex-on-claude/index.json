@@ -67,12 +67,6 @@
       "recommendedDisposition": "needs-owner"
     },
     {
-      "taskId": "pr-1134",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1134.json",
-      "sha256": "362538a12b36517b5e1d9e4884c0f4a4b9609d749f56ae89e0646348e066d7ea",
-      "recommendedDisposition": "accept"
-    },
-    {
       "taskId": "pr-1299",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1299.json",
       "sha256": "2272f869be2815f3cf76440bd0c7e0d7bf650e20ea8f28f802cb6b127e865009",
@@ -83,12 +77,6 @@
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1318.json",
       "sha256": "0e630e29956c8dd0d992c899939f268c7a7a8247fd3b80ff784fb17f85b05203",
       "recommendedDisposition": "accept"
-    },
-    {
-      "taskId": "pr-1348",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1348.json",
-      "sha256": "6fcb68038da486d77156fe767453c4143ef5800868e7360b3816650620d4b5a9",
-      "recommendedDisposition": "needs-owner"
     },
     {
       "taskId": "pr-1357",
@@ -157,12 +145,6 @@
       "recommendedDisposition": "accept"
     },
     {
-      "taskId": "pr-524",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-524.json",
-      "sha256": "c934b5ef37356b191a805aaecbeebd716aa8840ef03d00295655a25f43cff690",
-      "recommendedDisposition": "accept"
-    },
-    {
       "taskId": "pr-526",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-526.json",
       "sha256": "96f5f2904279ca66b569d3ca6f33c1d24e9562d819e5d61f846febcdc8094cd9",
@@ -181,5 +163,42 @@
       "recommendedDisposition": "needs-owner"
     }
   ],
-  "executionAuthorization": false
+  "executionAuthorization": false,
+  "superseded20261215": {
+    "date": "2026-12-15",
+    "reason": "pr-1134, pr-524 and pr-1348 were rebuilt after the owner rulings OD-15 and OD-18 of 2026-12-14/15; their records moved to the superseded folder unedited",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/superseded-20261215",
+    "indexBeforeSha256": "c4b099b958c245850c96f5389fb903e298ec0c06888464b0f360a7d128330190",
+    "tasks": [
+      "pr-1134",
+      "pr-1348",
+      "pr-524"
+    ],
+    "entries": [
+      {
+        "taskId": "pr-1134",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1134.json",
+        "sha256": "362538a12b36517b5e1d9e4884c0f4a4b9609d749f56ae89e0646348e066d7ea",
+        "recommendedDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/superseded-20261215/pr-1134.json"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1348.json",
+        "sha256": "6fcb68038da486d77156fe767453c4143ef5800868e7360b3816650620d4b5a9",
+        "recommendedDisposition": "needs-owner",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/superseded-20261215/pr-1348.json"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-524.json",
+        "sha256": "c934b5ef37356b191a805aaecbeebd716aa8840ef03d00295655a25f43cff690",
+        "recommendedDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/superseded-20261215/pr-524.json"
+      }
+    ],
+    "currentEntryCount": 24,
+    "aggregatesNote": "Every aggregate field of this index (task counts, verdict or disposition counts, summaries, owner questions) is as recorded before the supersession and still counts the three superseded tasks; hashes in other indexes that cite this index are the hashes of the version before this change (indexBeforeSha256).",
+    "newReviewsWritten": false
+  }
 }

@@ -94,21 +94,6 @@
       "claudeReviewMissed": 0
     },
     {
-      "taskId": "pr-524",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json",
-      "sha256": "06f1b7524dfc78d53c0c7fdf3a319b54652054c9589c00d517b087b18fcf614f",
-      "critiquedSha256": "6f77fd899207bb14e8f952f2d73e10e00d9feb634200f8d9f4d4e8ebb118ca4b",
-      "ownReviewSha256": "ca35f57e635410d0b9e30eff8bb5587ff0b13d4ec3a198464e32dd7b16e4ae30",
-      "codexVerdict": "reject",
-      "recommendedDisposition": "needs-owner",
-      "classifications": {
-        "verified-true": 4,
-        "policy": 1,
-        "unverifiable": 1
-      },
-      "claudeReviewMissed": 0
-    },
-    {
       "taskId": "pr-526",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-526.json",
       "sha256": "9e4860050aa4c87f88d9b278861d997b42927167e7de6efbc9a9114b29a5fb3e",
@@ -268,22 +253,6 @@
       "claudeReviewMissed": 1
     },
     {
-      "taskId": "pr-1134",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1134.json",
-      "sha256": "e62205f5d12948b7d8c3ca80fd58c5738bba5a9c90fff267be2b206109a1331a",
-      "critiquedSha256": "272ea86676febf092f9dff104a2a9fd03ad8ce8101608f7ff919f956f3343ac8",
-      "ownReviewSha256": "0ac9d2a9eb30b48c4143f346b09425657e2267ae3434c89446c4e36f7d2ad867",
-      "codexVerdict": "reject",
-      "recommendedDisposition": "needs-owner",
-      "classifications": {
-        "verified-true": 6,
-        "policy": 2,
-        "false": 1,
-        "unverifiable": 1
-      },
-      "claudeReviewMissed": 1
-    },
-    {
       "taskId": "pr-1299",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1299.json",
       "sha256": "468a0f09051fd6df08e2ee3cdeee69c9bf3de38c482b575d40d7334af2de3e9e",
@@ -310,20 +279,6 @@
         "verified-true": 2
       },
       "claudeReviewMissed": 0
-    },
-    {
-      "taskId": "pr-1348",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json",
-      "sha256": "50d03121f64f2316e1c4054b1e3d42a4a953a1434bd731cb92a2a6bfe3df6d9f",
-      "critiquedSha256": "48608cc4ee3aea5a25e39e9b53b26dd594dcd1d4dc3b252d3dfad177a2af90f1",
-      "ownReviewSha256": "757745ac33114ea7ee77881294dab9450a197bdf932386c0eb7c42e8f61f3a1c",
-      "codexVerdict": "reject",
-      "recommendedDisposition": "accept",
-      "classifications": {
-        "verified-true": 2,
-        "policy": 2
-      },
-      "claudeReviewMissed": 1
     },
     {
       "taskId": "pr-1357",
@@ -469,5 +424,69 @@
     }
   ],
   "note": "A disagreement is 'factual' when at least one Codex claim on the task was refuted (classification false), else 'policy' (facts agreed, weight disputed). Every disagreement still goes to the owner's adjudication (REQ-008); a recommendation here is not a decision.",
-  "executionAuthorization": false
+  "executionAuthorization": false,
+  "superseded20261215": {
+    "date": "2026-12-15",
+    "reason": "pr-1134, pr-524 and pr-1348 were rebuilt after the owner rulings OD-15 and OD-18 of 2026-12-14/15; their records moved to the superseded folder unedited",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/superseded-20261215",
+    "indexBeforeSha256": "7c1d9b00730d141c42ec79a4a0bf1c296652efabab231034908cd7e909b2d63e",
+    "tasks": [
+      "pr-1134",
+      "pr-1348",
+      "pr-524"
+    ],
+    "entries": [
+      {
+        "taskId": "pr-524",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json",
+        "sha256": "06f1b7524dfc78d53c0c7fdf3a319b54652054c9589c00d517b087b18fcf614f",
+        "critiquedSha256": "6f77fd899207bb14e8f952f2d73e10e00d9feb634200f8d9f4d4e8ebb118ca4b",
+        "ownReviewSha256": "ca35f57e635410d0b9e30eff8bb5587ff0b13d4ec3a198464e32dd7b16e4ae30",
+        "codexVerdict": "reject",
+        "recommendedDisposition": "needs-owner",
+        "classifications": {
+          "verified-true": 4,
+          "policy": 1,
+          "unverifiable": 1
+        },
+        "claudeReviewMissed": 0,
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/superseded-20261215/pr-524.json"
+      },
+      {
+        "taskId": "pr-1134",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1134.json",
+        "sha256": "e62205f5d12948b7d8c3ca80fd58c5738bba5a9c90fff267be2b206109a1331a",
+        "critiquedSha256": "272ea86676febf092f9dff104a2a9fd03ad8ce8101608f7ff919f956f3343ac8",
+        "ownReviewSha256": "0ac9d2a9eb30b48c4143f346b09425657e2267ae3434c89446c4e36f7d2ad867",
+        "codexVerdict": "reject",
+        "recommendedDisposition": "needs-owner",
+        "classifications": {
+          "verified-true": 6,
+          "policy": 2,
+          "false": 1,
+          "unverifiable": 1
+        },
+        "claudeReviewMissed": 1,
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/superseded-20261215/pr-1134.json"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json",
+        "sha256": "50d03121f64f2316e1c4054b1e3d42a4a953a1434bd731cb92a2a6bfe3df6d9f",
+        "critiquedSha256": "48608cc4ee3aea5a25e39e9b53b26dd594dcd1d4dc3b252d3dfad177a2af90f1",
+        "ownReviewSha256": "757745ac33114ea7ee77881294dab9450a197bdf932386c0eb7c42e8f61f3a1c",
+        "codexVerdict": "reject",
+        "recommendedDisposition": "accept",
+        "classifications": {
+          "verified-true": 2,
+          "policy": 2
+        },
+        "claudeReviewMissed": 1,
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/superseded-20261215/pr-1348.json"
+      }
+    ],
+    "currentEntryCount": 24,
+    "aggregatesNote": "Every aggregate field of this index (task counts, verdict or disposition counts, summaries, owner questions) is as recorded before the supersession and still counts the three superseded tasks; hashes in other indexes that cite this index are the hashes of the version before this change (indexBeforeSha256).",
+    "newReviewsWritten": false
+  }
 }

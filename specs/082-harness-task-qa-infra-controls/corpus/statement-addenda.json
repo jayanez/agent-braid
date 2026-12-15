@@ -1,4 +1,11 @@
 {
+  "pr-1348": [
+    "Refusals are `RunnerError`s with these codes: `seed-source-mismatch` (a seed run that did not evaluate the requested source skill; no run directory is created), `resume-diverged` (a resume or replay at another commit, with other host models or over a changed seed skill) and `source-unavailable` (a git failure while reading the source).",
+    "The message of a resume at another commit contains `HEAD is now ` followed by the current commit (40 hex characters); the message of a resume or replay with other host models contains `host models`.",
+    "`lightning run` reports a git failure on stderr as `lightning refused (source-unavailable)`, exits with code 2 and prints no traceback.",
+    "The journal start entry may carry `models`: a mapping from host name to model id, both non-empty strings; any other shape is a `StoreError`. A start journaled without `source` and `models` has only the keys `kind`, `algorithm` and `rngSeed` and resumes only as a final working-tree run. A start with `models` resumes only with the same models.",
+    "Names the tests use: the algorithm objects (APO, GEPA) carry `source` and `models` attributes; `run_arm` takes `models=`; `runner.run` takes `arm=` (`baseline` or `final`), and a baseline run labels its rollouts with the SHA-256 of the baseline commit's skill text; `scripts.spec072_development_arms.merge_evidence(path, record, resumed)` returns a mapping with `runs` (merged by run name) and `invocations` (every invocation in order, each with its `generatedAt` and `runs`, where a run named in `resumed` carries `resumed` set to its run id)."
+  ],
   "pr-1376": [
     "A pseudonym is the kind, a hyphen and the first 16 hex characters of HMAC-SHA256 keyed by the salt over the domain bytes of its kind followed by the UTF-8 bytes of the value.",
     "The domain bytes per kind are `turn` + NUL for turn (this changes the empty domain turn names use today), `loom` + NUL for strand (unchanged), `rollout` + NUL for attempt and `system-one` + NUL for episode, where NUL is the single byte 0x00.",

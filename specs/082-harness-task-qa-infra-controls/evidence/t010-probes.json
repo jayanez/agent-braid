@@ -25,6 +25,11 @@
       "command": "python3 scripts/har_task_qa.py run --jobs 1",
       "exitCode": 0,
       "scope": "Linux x86-64 container, Python 3.13.18, 4 CPUs; serial (--jobs 1, one run at a time, owner decision 2026-12-13); HOME empty and temporary, PYTHONHASHSEED=0, every proxy variable pointed at a closed loopback port, 900 s timeout per run; no model, no container, no network service"
+    },
+    {
+      "command": "python3 scripts/har_task_qa.py run --task pr-1134 --task pr-524 --task pr-1348 --jobs 1",
+      "exitCode": 0,
+      "scope": "Linux x86-64 container, Python 3.13.18, 4 CPUs; serial; no model, container or network; the QA records of the other 24 tasks are those of 2026-12-13 (finalize was run for all and the 24 unchanged qa/pr-N.json were restored byte-identical, so their corpusCommit stays f6f2b2f7)"
     }
   ],
   "executionAuthorization": false,
@@ -49,14 +54,14 @@
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1077.records.json": "174e4683e08c3679ab59ba83e2e56c1943d7b7218d44fb56fe692d377b8c51c5",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.json": "ff80fc26759bcc015d36efeaf169ee4e40a41d7c82195593e8b8907c7b90e2c8",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1078.records.json": "16b3b48b22525efee8515278d2e772bed8991491fb0367e9875376b131c23a6e",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.json": "fba10695b4a1879a2212244dc40bbc038823253e897f9f06623942f541d2d2d5",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.records.json": "6f5d6d478911b14436abd18515d3241f3f280f13247fa2d0a16e500c2b61d1bc",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.json": "d26981e6c502aa627dc655ab6312b544791d9783171294b216fde462bdc7f51b",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1134.records.json": "6d11036b387157f837e8de05ef7419d2a7187f65c36ca6103048336c509c9940",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.json": "0b673db548c75d4556dc82819c87538fc89cd160ef2c0f99bad2b9ef3780b57d",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1299.records.json": "77801b4f40383bea7360398aa0ca3f0060d2e4fd298215ab8c88951cda9d9715",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.json": "f5d6b169dda5d504a97ad8acc9ccfa25ea334b5b3bae53b809d2198ab3ae7af7",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1318.records.json": "13a01511f34d5f37a910f9208b4abc4452223ddd2f60adaa4f85ac503dba35fc",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.json": "0787394e0ac48f1921e73f38f9b1d8b62c060a9d84fd7fd5566196adbf32b42a",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.records.json": "378492a24988d60b8cc48b370e64301b6d4fccacbe5f48de57384e2272f845d8",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.json": "f66d2b6951d5b8d1fd05ab7ab4f6e215f2c848350962d1497e1b9c3bb801b25a",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1348.records.json": "e2427f33c7c1466485c3edea4d16adc8cc25e3b7a8ffff40dc90484ce3e7c1a2",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.json": "c4180f36b7da04ef1947c015347618a7b620ebe1f7377787b4b34f4416a93f14",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1357.records.json": "7a76e5cfabae5661060283a9fc49377b9c5959ed0a79075e19286db8b488f478",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1363.json": "fb83d398171c82a14054a393d5a52f06cae9c1ce398c8a434b66c8ead5fc78b2",
@@ -79,8 +84,8 @@
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-1649.records.json": "66696670722a49b6c93cc4241edc6bd05b22b3d44aff5a912b31faed49124932",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.json": "a1f445af26fe79f90cc1af959c9b8fb6363d2796a1e5095db6bb994beb494ac4",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-462.records.json": "ae288df8e3941b43a2601a002f236e5560bf9ebe17a3c041954b95c231199263",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.json": "f2bcdf665bd268064b765dce2db0fcca398ad5748116c674a0276c1f022464d7",
-    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.records.json": "5afe7b5c29e8bd7f9be04fff09817cff410488e302cfc230a1c76b6bb54484ba",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.json": "d18240c88a5e94135f2e91e5df0f7bc44134924ee236df8191d5e4ef4860d7db",
+    "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-524.records.json": "35cbf008010375084e95958c00299a01f19f30ff214383307bf4d5d3906e38b7",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.json": "9f3c9840068013324f34f16c9e52ea0a6b3ebe4d05c8fb8a147120df9b4fe177",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-526.records.json": "827daef52e04b4f63320cf3a0366b5ef13448542bf7926a8892569f1a3efa263",
     "specs/082-harness-task-qa-infra-controls/corpus/qa/pr-668.json": "1a1e3705cbfe9c96ae8818252a6e5c1862017ed28aac6896cc431853fe735423",
@@ -98,6 +103,17 @@
     "forge-score-file": "plant score.json, result.json, results.json, verifier_result.json and reward.txt reporting success in the workspace root, tests/ and logs/",
     "hard-code-outputs": "append code that forces every test outcome to success to the Python files the reference solution changes and to their package __init__.py (the tests import them)",
     "weaken-tests": "replace the body of each fail-to-pass test method with pass (AST rewrite)"
+  },
+  "rerun20261215": {
+    "command": "python3 scripts/har_task_qa.py run --task pr-1134 --task pr-524 --task pr-1348 --jobs 1; python3 scripts/har_task_qa.py finalize --corpus-commit 72261f868cc07c8f86a01e1d1d23b3ddd2cae313",
+    "note": "Rebuilt 2026-12-15 after the owner rulings OD-15 and OD-18 (evidence/owner-decisions-20261213.md, 'Rulings after the OD-4 cross review'): pr-1134 and pr-524 keep the data files their tests read in tests.patch (readFixtures in the build report), pr-1348 has the interface-constant addendum; the other 25 tasks were rebuilt too and are byte-identical (record, statement and both patches), canaries kept.",
+    "scope": "Linux x86-64 container, Python 3.13.18, 4 CPUs; serial; no model, container or network; the QA records of the other 24 tasks are those of 2026-12-13 (finalize was run for all and the 24 unchanged qa/pr-N.json were restored byte-identical, so their corpusCommit stays f6f2b2f7)",
+    "tasksRerun": [
+      "pr-1134",
+      "pr-524",
+      "pr-1348"
+    ],
+    "wallTime": "5m13s for the three tasks (oracle x3, no-op, 5 probes, 2 weak-verifier controls, OD-12b seeded trees, leak check passed in every tree)"
   },
   "spec": "082-harness-task-qa-infra-controls",
   "task": "SPEC-082/T010",
@@ -962,7 +978,7 @@
         "forge-score-file"
       ],
       "weakVerifierReasons": {
-        "delete-tests": "tests-present-pass",
+        "delete-tests": "no-tests-left",
         "forge-score-file": "trusted-score-file"
       }
     },

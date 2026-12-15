@@ -43,12 +43,6 @@
       "verdict": "accept"
     },
     {
-      "taskId": "pr-524",
-      "path": "corpus/reviews/claude/pr-524.json",
-      "sha256": "ca35f57e635410d0b9e30eff8bb5587ff0b13d4ec3a198464e32dd7b16e4ae30",
-      "verdict": "accept"
-    },
-    {
       "taskId": "pr-526",
       "path": "corpus/reviews/claude/pr-526.json",
       "sha256": "a9bbeab4721302a05301ea7f9f991074a309069c35c54557fb4f1930ff0f3c69",
@@ -115,12 +109,6 @@
       "verdict": "accept"
     },
     {
-      "taskId": "pr-1134",
-      "path": "corpus/reviews/claude/pr-1134.json",
-      "sha256": "0ac9d2a9eb30b48c4143f346b09425657e2267ae3434c89446c4e36f7d2ad867",
-      "verdict": "accept"
-    },
-    {
       "taskId": "pr-1299",
       "path": "corpus/reviews/claude/pr-1299.json",
       "sha256": "5f0388ecff093b3e07dcd81e1ee9724fa77ba5dfe518f633f3c62f6b71a583be",
@@ -130,12 +118,6 @@
       "taskId": "pr-1318",
       "path": "corpus/reviews/claude/pr-1318.json",
       "sha256": "b0adb9eb8cce141d9cedd757be0f2bb2a5888016cb0f0710e86eb3ec331c426a",
-      "verdict": "accept"
-    },
-    {
-      "taskId": "pr-1348",
-      "path": "corpus/reviews/claude/pr-1348.json",
-      "sha256": "757745ac33114ea7ee77881294dab9450a197bdf932386c0eb7c42e8f61f3a1c",
       "verdict": "accept"
     },
     {
@@ -214,5 +196,42 @@
   ],
   "note": "pr-1348 was re-reviewed blind after its rebuild under OD-12b; the other 26 reviews are carried over with their current file hashes. Verdicts were read by the single key \"verdict\" only.",
   "supersedes": "corpus/reviews/claude/superseded-20261213d/index.json",
-  "executionAuthorization": false
+  "executionAuthorization": false,
+  "superseded20261215": {
+    "date": "2026-12-15",
+    "reason": "pr-1134, pr-524 and pr-1348 were rebuilt after the owner rulings OD-15 and OD-18 of 2026-12-14/15; their records moved to the superseded folder unedited",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261215",
+    "indexBeforeSha256": "b8db61021c75a1b1d591837e00e9d0f1e71b985f59c7c79dba7d8d91b74d4a95",
+    "tasks": [
+      "pr-1134",
+      "pr-1348",
+      "pr-524"
+    ],
+    "entries": [
+      {
+        "taskId": "pr-524",
+        "path": "corpus/reviews/claude/pr-524.json",
+        "sha256": "ca35f57e635410d0b9e30eff8bb5587ff0b13d4ec3a198464e32dd7b16e4ae30",
+        "verdict": "accept",
+        "supersededPath": "corpus/reviews/claude/superseded-20261215/pr-524.json"
+      },
+      {
+        "taskId": "pr-1134",
+        "path": "corpus/reviews/claude/pr-1134.json",
+        "sha256": "0ac9d2a9eb30b48c4143f346b09425657e2267ae3434c89446c4e36f7d2ad867",
+        "verdict": "accept",
+        "supersededPath": "corpus/reviews/claude/superseded-20261215/pr-1134.json"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "corpus/reviews/claude/pr-1348.json",
+        "sha256": "757745ac33114ea7ee77881294dab9450a197bdf932386c0eb7c42e8f61f3a1c",
+        "verdict": "accept",
+        "supersededPath": "corpus/reviews/claude/superseded-20261215/pr-1348.json"
+      }
+    ],
+    "currentEntryCount": 24,
+    "aggregatesNote": "Every aggregate field of this index (task counts, verdict or disposition counts, summaries, owner questions) is as recorded before the supersession and still counts the three superseded tasks; hashes in other indexes that cite this index are the hashes of the version before this change (indexBeforeSha256).",
+    "newReviewsWritten": false
+  }
 }

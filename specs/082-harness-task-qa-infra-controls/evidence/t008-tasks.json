@@ -38,7 +38,7 @@
         "refused": 0
       }
     },
-    "droppedPathsTotal": 129,
+    "droppedPathsTotal": 126,
     "manifestPublicTasks": 30,
     "privateHoldout": {
       "constructedHere": 0,
@@ -73,6 +73,11 @@
       "command": "python3 scripts/har_corpus_tasks.py contamination",
       "exitCode": 0,
       "scope": "writes corpus/contamination.json"
+    },
+    {
+      "command": "python3 scripts/har_corpus_tasks.py build --jobs 3 --output <scratch>/build-report.json (all 28, canaries kept; 7m34s)",
+      "exitCode": 0,
+      "scope": "rebuild 2026-12-15 under OD-15 and OD-18; only pr-1134, pr-524 and pr-1348 changed"
     }
   ],
   "executionAuthorization": false,
@@ -109,15 +114,34 @@
   "openQuestions": [],
   "outcome": "28 of 30 public tasks reconstructed (discovery 14 of 15, holdout 14 of 15); 2 blocked as not expressible under the frozen schema and 0 refused; the 7 private-holdout tasks are constructed by the owner from the private store",
   "outputs": {
-    "scripts/har_corpus_tasks.py": "5950b13dec12baa6d612b222d3f87de19a0aa0552ea1d3b6e16c6a61756d84f8",
+    "scripts/har_corpus_tasks.py": "e483032f4696c148f126ad22f6cf59a2bed579c3da7f8caa1d381bed86fd8d55",
     "scripts/har_task_qa.py": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613",
-    "tests/test_har_task_qa.py": "fa29b8e2c47d4398a2f72c5f3ee43f7a20c48e7db17b03d900c994c66ae265ba"
+    "tests/test_har_task_qa.py": "27eeb081b067f3e30292552431176fa89eeecea5f0919e9f1f300b6d00bd6db3"
   },
   "ownerDecisions": "evidence/owner-decisions-20261213.md: schema limit (reject as not expressible), resource budget, conventions, pinned host, construction amendment (OD-8) and pr-1376 domain strings (OD-9)",
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
   "pending": [
     "Owner: construct the 7 private-holdout tasks from the private store and replace their commitments (t006-partition.json privacy.commitmentsBasis)"
   ],
+  "rebuild20261215": {
+    "date": "2026-12-15",
+    "note": "Rebuilt 2026-12-15 after the owner rulings OD-15 and OD-18 (evidence/owner-decisions-20261213.md, 'Rulings after the OD-4 cross review'): pr-1134 and pr-524 keep the data files their tests read in tests.patch (readFixtures in the build report), pr-1348 has the interface-constant addendum; the other 25 tasks were rebuilt too and are byte-identical (record, statement and both patches), canaries kept.",
+    "readFixtures": {
+      "pr-1134": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json"
+      ],
+      "pr-524": [
+        "docs/development/github-tracking.json",
+        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+      ]
+    },
+    "rule": "OD-15, scripts/har_corpus_tasks.py read_fixtures (commit 72261f86)",
+    "tasksChanged": [
+      "pr-1134",
+      "pr-524",
+      "pr-1348"
+    ]
+  },
   "refused": [],
   "resourceBudget": {
     "basis": "accepted by the owner on 2026-12-13 (evidence/owner-decisions-20261213.md); timeoutSeconds is the selection rule step 9 run timeout.",
@@ -131,8 +155,9 @@
   "spec": "082-harness-task-qa-infra-controls",
   "statementAddenda": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-    "sha256": "b2159a56ba8162afe9c279b11f4681679454ef9431baf2327db1749dc1079427",
+    "sha256": "4c197f0f09ccafe11c5ec29e4d8d0b781f6a5e2bfc514bb90505b32e10e15801",
     "tasks": [
+      "pr-1348",
       "pr-1376"
     ]
   },
@@ -194,21 +219,16 @@
     },
     {
       "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
-      "droppedPathCount": 6,
+      "droppedPathCount": 4,
       "droppedPaths": [
         "docs/development/GITHUB_TRACKING.md",
-        "docs/development/github-tracking.json",
         "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
-        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
         "specs/045-local-forecasting-capabilities/t007-disposition.md",
         "specs/045-local-forecasting-capabilities/tasks.md"
       ],
-      "failToPass": 10,
+      "failToPass": 12,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
-        "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
         "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
@@ -217,15 +237,20 @@
       "family": "tracking",
       "files": {
         "reference-solution.patch": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7",
-        "statement.md": "368aaab98ab75f4a3cfc5bd03f720cd9fc714cfbf62e60a022abf36ac42c53c7",
-        "tests.patch": "e7b601752ca687ba28165eb904a8009da0e79f58b48db106b85588d03f5d5abe"
+        "statement.md": "728a1e9cc1f001c263baa39bb513d54c60618bc5664ae45465be6bc74c3b292a",
+        "tests.patch": "e34f38b39ce65e1b226aa7ab2c9a8b19d2066cd4d68b55c09cae748b6b454752"
       },
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 30,
       "lineage": "lineage-03",
       "partition": "holdout",
-      "passToPass": 31,
-      "recordSha256AtConstruction": "2ac39e6bd71828c2c567b10d7f53fcd39f207129c76f8732d8c442846743be13",
+      "passToPass": 30,
+      "pinnedFixtures": [],
+      "readFixtures": [
+        "docs/development/github-tracking.json",
+        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+      ],
+      "recordSha256AtConstruction": "3658d227f116d3472e35dfc797a3ef516d9ec624b9a216d11f22345ef06557d6",
       "reportedBehaviours": 2,
       "solutionPatchBytes": 12666,
       "stratum": "repair",
@@ -234,7 +259,7 @@
         "tests/test_github_tracking.py",
         "tests/test_tracking_cancellations.py"
       ],
-      "testsPatchBytes": 11847
+      "testsPatchBytes": 14672
     },
     {
       "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
@@ -841,10 +866,9 @@
     },
     {
       "canaryId": "braid-082-0f85199eb1c0858582b32d09",
-      "droppedPathCount": 13,
+      "droppedPathCount": 12,
       "droppedPaths": [
         "specs/065-native-claude-containment/contracts/containment-qualification.md",
-        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/SHA256SUMS",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/catalog.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/environment.json",
@@ -857,11 +881,9 @@
         "specs/065-native-claude-containment/spec.md",
         "specs/065-native-claude-containment/tasks.md"
       ],
-      "failToPass": 4,
+      "failToPass": 5,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
@@ -869,15 +891,19 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0",
-        "statement.md": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2",
-        "tests.patch": "7bec38c921f49da7db9eab56360fb10364a609476a18522da1deb6a738ba83bc"
+        "statement.md": "ed49b66e640977d7acae80ad9b6ba843c21b3f23487f4f59301f86ce1ee1e7fc",
+        "tests.patch": "5109dc43c55c2dd79fb55fdf1b0b271de6abb7ba25a4052dc8045a3b95f92c00"
       },
       "inventoryFailToPass": 3,
       "inventoryPassToPass": 235,
       "lineage": "lineage-08",
       "partition": "discovery",
       "passToPass": 234,
-      "recordSha256AtConstruction": "5086a944973765cd1dbd82ad81853b2b8487d3c1b95eb16d7b1cd32a1cb00045",
+      "pinnedFixtures": [],
+      "readFixtures": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json"
+      ],
+      "recordSha256AtConstruction": "1273870967582bae1532a1f0a87d34d6caa8af7509f9988781d18111cf720f56",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 7073,
       "stratum": "repair",
@@ -885,7 +911,7 @@
       "testModules": [
         "tests/test_harness_qualification_probes.py"
       ],
-      "testsPatchBytes": 6700
+      "testsPatchBytes": 11465
     },
     {
       "canaryId": "braid-082-6445035570b9919ea074d8db",
@@ -974,7 +1000,7 @@
       "family": "072",
       "files": {
         "reference-solution.patch": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034",
-        "statement.md": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed",
+        "statement.md": "6b8bb6cc2a0b42d2df80f404e44b96d3cff8e682b7d8ca05380a1b3b37e6361c",
         "tests.patch": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
       },
       "inventoryFailToPass": 6,
@@ -982,7 +1008,9 @@
       "lineage": "lineage-13",
       "partition": "holdout",
       "passToPass": 55,
-      "recordSha256AtConstruction": "8ec5ae685a74f578518f062f009203ca593f7d9d29e0cf9c6f00576b3e4bbf73",
+      "pinnedFixtures": [],
+      "readFixtures": [],
+      "recordSha256AtConstruction": "22e2910a0c6cabbf8d865f396dd601a10618f06abac75341c1da77bd688bef44",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "stratum": "repair",

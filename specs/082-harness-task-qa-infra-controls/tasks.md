@@ -117,10 +117,17 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   decides (Recommended)"): its oracle has 1 fail-to-pass test, and the T012 blind
   review decides whether that is adequate. OD-13 ablation (descriptive, never a
   status change): `evidence/t009-ablation.json` removes each of the 239 hunks of the
-  27 `qa-incomplete` reference solutions alone: 162 graded, 56 ungraded, 20
+  27 `qa-incomplete` reference solutions alone: 163 graded, 55 ungraded, 20
   graded-by-import, 1 run-error (a timeout, `pr-1013`, reproduced on 3 of 3 runs), 0
   inapplicable, every task measured with the recorded script hash; the per-task
-  ungraded fraction has median 0.22 and maximum 0.50 (`pr-1368`, `pr-1649`).
+  ungraded fraction has median 0.20 and maximum 0.50 (`pr-1368`, `pr-1649`).
+  Rerun 2026-12-15 (OD-15, OD-18): all 28 tasks were rebuilt with the canaries kept and only
+  `pr-1134` (4 to 5 fail-to-pass, 234 pass-to-pass), `pr-524` (10 to 12 fail-to-pass, 31 to 30
+  pass-to-pass) and `pr-1348` (statement only: 12 and 55) changed; those three were rerun
+  serially (oracle 3 of 3, no-op failed, leak check passed in every tree, `qa-incomplete`)
+  with the QA records finalized at corpus commit `72261f86`, and measured again with the
+  same ablation script (hash unchanged): 163 graded, 55 ungraded, 20 graded-by-import, 1
+  run-error over 239 hunks (`pr-1134` 1 of 5 ungraded, `pr-524` 2 of 9, `pr-1348` 1 of 14).
 - [x] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.
@@ -181,7 +188,8 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `corpus/contamination.json` and `evidence/t013-contamination.json` for the 28 built
   public tasks; no record names a knowledge cutoff, so every relation reads "cutoff not
   stated"; the private-holdout rows are the owner's, in the private store (pending).
-  Regenerated 2026-12-13 after the OD-8 rebuild (canary ids kept).
+  Regenerated 2026-12-13 after the OD-8 rebuild (canary ids kept). Rerun 2026-12-15 after the
+  OD-15 and OD-18 rebuild: `corpus/contamination.json` is byte-identical (canaries kept).
 
 ## Phase P4 — infrastructure controls
 

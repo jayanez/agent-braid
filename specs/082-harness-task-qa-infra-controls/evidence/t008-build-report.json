@@ -4,6 +4,15 @@
   "executionAuthorization": false,
   "exitCode": 0,
   "note": "Raw build report of the OD-8 rebuild: per task the observed and inventory fail-to-pass counts, the ids only observed or only in the inventory, the test modules, the dropped paths (docs, specs, evidence, changelogs and markdown outside tests/, dropped from both patches), patch sizes and record hashes at construction (qaStatus pending).",
+  "rebuild20261215": {
+    "note": "Rebuilt 2026-12-15 after the owner rulings OD-15 and OD-18 (evidence/owner-decisions-20261213.md, 'Rulings after the OD-4 cross review'): pr-1134 and pr-524 keep the data files their tests read in tests.patch (readFixtures in the build report), pr-1348 has the interface-constant addendum; the other 25 tasks were rebuilt too and are byte-identical (record, statement and both patches), canaries kept.",
+    "other": "the entries of the 25 other tasks are those of 2026-12-13; their rebuild on 2026-12-15 reproduced the same record, statement and patch bytes (the construction fields are unchanged; the new report fields readFixtures is empty for them)",
+    "replacedReports": [
+      "pr-1134",
+      "pr-524",
+      "pr-1348"
+    ]
+  },
   "reports": [
     {
       "canaryId": "braid-082-64f1015ffbd0ccd1dcdc4ddd",
@@ -73,21 +82,16 @@
     },
     {
       "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
-      "diskKiB": 30307,
+      "diskKiB": 30319,
       "droppedPaths": [
         "docs/development/GITHUB_TRACKING.md",
-        "docs/development/github-tracking.json",
         "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
-        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
         "specs/045-local-forecasting-capabilities/t007-disposition.md",
         "specs/045-local-forecasting-capabilities/tasks.md"
       ],
-      "failToPass": 10,
+      "failToPass": 12,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
-        "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
         "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
@@ -112,11 +116,15 @@
       },
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 30,
-      "passToPass": 31,
-      "peakRssKiB": 85984,
+      "passToPass": 30,
+      "peakRssKiB": 88140,
       "pinnedFixtures": [],
+      "readFixtures": [
+        "docs/development/github-tracking.json",
+        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+      ],
       "recordPath": "tasks/pr-524.json",
-      "recordSha256": "2ac39e6bd71828c2c567b10d7f53fcd39f207129c76f8732d8c442846743be13",
+      "recordSha256": "3658d227f116d3472e35dfc797a3ef516d9ec624b9a216d11f22345ef06557d6",
       "reportedBehaviours": 2,
       "solutionPatchBytes": 12666,
       "status": "built",
@@ -125,7 +133,7 @@
         "tests/test_github_tracking.py",
         "tests/test_tracking_cancellations.py"
       ],
-      "testsPatchBytes": 11847
+      "testsPatchBytes": 14672
     },
     {
       "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
@@ -1003,10 +1011,9 @@
     },
     {
       "canaryId": "braid-082-0f85199eb1c0858582b32d09",
-      "diskKiB": 74184,
+      "diskKiB": 74195,
       "droppedPaths": [
         "specs/065-native-claude-containment/contracts/containment-qualification.md",
-        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/SHA256SUMS",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/catalog.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/environment.json",
@@ -1019,11 +1026,9 @@
         "specs/065-native-claude-containment/spec.md",
         "specs/065-native-claude-containment/tasks.md"
       ],
-      "failToPass": 4,
+      "failToPass": 5,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
@@ -1048,10 +1053,13 @@
       "inventoryFailToPass": 3,
       "inventoryPassToPass": 235,
       "passToPass": 234,
-      "peakRssKiB": 183864,
+      "peakRssKiB": 186712,
       "pinnedFixtures": [],
+      "readFixtures": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json"
+      ],
       "recordPath": "tasks/pr-1134.json",
-      "recordSha256": "5086a944973765cd1dbd82ad81853b2b8487d3c1b95eb16d7b1cd32a1cb00045",
+      "recordSha256": "1273870967582bae1532a1f0a87d34d6caa8af7509f9988781d18111cf720f56",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 7073,
       "status": "built",
@@ -1059,7 +1067,7 @@
       "testModules": [
         "tests/test_harness_qualification_probes.py"
       ],
-      "testsPatchBytes": 6700
+      "testsPatchBytes": 11465
     },
     {
       "canaryId": "braid-082-6445035570b9919ea074d8db",
@@ -1189,10 +1197,11 @@
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 48,
       "passToPass": 55,
-      "peakRssKiB": 246484,
+      "peakRssKiB": 249304,
       "pinnedFixtures": [],
+      "readFixtures": [],
       "recordPath": "tasks/pr-1348.json",
-      "recordSha256": "8ec5ae685a74f578518f062f009203ca593f7d9d29e0cf9c6f00576b3e4bbf73",
+      "recordSha256": "22e2910a0c6cabbf8d865f396dd601a10618f06abac75341c1da77bd688bef44",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "status": "built",

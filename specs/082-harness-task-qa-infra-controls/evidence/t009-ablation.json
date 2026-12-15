@@ -5,19 +5,19 @@
   },
   "counts": {
     "byStatus": {
-      "graded": 162,
+      "graded": 163,
       "graded-by-import": 20,
       "inapplicable": 0,
       "run-error": 1,
-      "ungraded": 56
+      "ungraded": 55
     },
     "hunks": 239,
     "tasks": 27,
     "tasksSampled": [],
     "ungradedFractionMax": 0.5,
-    "ungradedFractionMedian": 0.2222
+    "ungradedFractionMedian": 0.2
   },
-  "date": "2026-12-13",
+  "date": "2026-12-15",
   "executedChecks": [
     {
       "command": "python3 scripts/har_task_ablation.py run --jobs 2 --scratch <scratch> --output evidence/t009-ablation.json",
@@ -26,10 +26,19 @@
     }
   ],
   "executionAuthorization": false,
-  "provenance": "Every task was measured with the script whose hash is scriptSha256: the 21 tasks first measured with an earlier script version were measured again with the final one (no per-task difference in hunk counts, statuses or ungraded hunks), and the 6 others (pr-1045, pr-1299, pr-1318, pr-1357, pr-462, pr-1013) were run with it after the empty-reduction fix.",
-  "timeoutReproduction": {"hunk": "agent_braid/view_serve.py 533,7 of pr-1013", "result": "timeout (900 s) on 3 of 3 runs", "runs": "two full-task runs and one run of that hunk alone with the same timeout (a one-off driver that imports the script's functions); left as run-error"},
   "limits": "Descriptive only: no task is rejected and no status changes. Hunk-level ablation is a lower bound on gaps. A graded hunk may be graded by one test only. Hunk headers list file and line ranges, no code.",
   "method": "Hunk-level ablation of reference-solution.patch: each hunk removed alone from an OD-12b seeded initial tree, every oracle test run once; descriptive, never changes qaStatus; a lower bound on gaps because a hunk can mix graded and ungraded code",
+  "provenance": "Every task was measured with the script whose hash is scriptSha256: the 21 tasks first measured with an earlier script version were measured again with the final one (no per-task difference in hunk counts, statuses or ungraded hunks), and the 6 others (pr-1045, pr-1299, pr-1318, pr-1357, pr-462, pr-1013) were run with it after the empty-reduction fix.",
+  "remeasured20261215": {
+    "command": "python3 scripts/har_task_ablation.py run --task pr-1134 --task pr-524 --task pr-1348 --jobs 2 --scratch <scratch> --output <scratch>/abl3.json (entries merged into this file)",
+    "reason": "pr-1134, pr-524 and pr-1348 were rebuilt after the owner rulings OD-15 and OD-18 of 2026-12-14/15; their entries were measured again with the same script (scriptSha256) and replace the earlier ones; the other 24 entries are unchanged from 2026-12-13",
+    "scope": "Linux, Python 3.13, at most 2 jobs; no model, container or network",
+    "tasks": [
+      "pr-1134",
+      "pr-1348",
+      "pr-524"
+    ]
+  },
   "runtimeSeconds": {
     "note": "sum of per-task seconds; at most 2 tasks ran at once, so wall time is about half",
     "taskSecondsTotal": 3996.4
@@ -213,7 +222,7 @@
       "oracleTests": 67,
       "runErrors": [],
       "sampled": false,
-      "seconds": 243.0,
+      "seconds": 311.4,
       "taskId": "pr-1348",
       "ungradedFraction": 0.0714,
       "ungradedHunks": [
@@ -322,6 +331,30 @@
       },
       "evaluated": 5,
       "hunks": 5,
+      "oracleTests": 239,
+      "runErrors": [],
+      "sampled": false,
+      "seconds": 83.4,
+      "taskId": "pr-1134",
+      "ungradedFraction": 0.2,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "100,9",
+          "old": "100,7"
+        }
+      ]
+    },
+    {
+      "counts": {
+        "graded": 4,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "evaluated": 5,
+      "hunks": 5,
       "oracleTests": 13,
       "runErrors": [],
       "sampled": false,
@@ -346,10 +379,10 @@
       },
       "evaluated": 9,
       "hunks": 9,
-      "oracleTests": 41,
+      "oracleTests": 42,
       "runErrors": [],
       "sampled": false,
-      "seconds": 3.6,
+      "seconds": 6.4,
       "taskId": "pr-524",
       "ungradedFraction": 0.2222,
       "ungradedHunks": [
@@ -690,35 +723,6 @@
     },
     {
       "counts": {
-        "graded": 3,
-        "graded-by-import": 0,
-        "inapplicable": 0,
-        "run-error": 0,
-        "ungraded": 2
-      },
-      "evaluated": 5,
-      "hunks": 5,
-      "oracleTests": 238,
-      "runErrors": [],
-      "sampled": false,
-      "seconds": 68.1,
-      "taskId": "pr-1134",
-      "ungradedFraction": 0.4,
-      "ungradedHunks": [
-        {
-          "file": "agent_braid/harness_containment_macos.py",
-          "new": "100,9",
-          "old": "100,7"
-        },
-        {
-          "file": "agent_braid/harness_qualification_probes.py",
-          "new": "849,13",
-          "old": "844,10"
-        }
-      ]
-    },
-    {
-      "counts": {
         "graded": 9,
         "graded-by-import": 0,
         "inapplicable": 0,
@@ -830,5 +834,10 @@
       ]
     }
   ],
+  "timeoutReproduction": {
+    "hunk": "agent_braid/view_serve.py 533,7 of pr-1013",
+    "result": "timeout (900 s) on 3 of 3 runs",
+    "runs": "two full-task runs and one run of that hunk alone with the same timeout (a one-off driver that imports the script's functions); left as run-error"
+  },
   "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
 }

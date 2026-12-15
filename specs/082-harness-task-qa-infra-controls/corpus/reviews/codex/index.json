@@ -83,12 +83,6 @@
       "verdict": "reject"
     },
     {
-      "taskId": "pr-1134",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
-      "sha256": "272ea86676febf092f9dff104a2a9fd03ad8ce8101608f7ff919f956f3343ac8",
-      "verdict": "reject"
-    },
-    {
       "taskId": "pr-1299",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1299.json",
       "sha256": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81",
@@ -99,12 +93,6 @@
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1318.json",
       "sha256": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0",
       "verdict": "accept"
-    },
-    {
-      "taskId": "pr-1348",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
-      "sha256": "48608cc4ee3aea5a25e39e9b53b26dd594dcd1d4dc3b252d3dfad177a2af90f1",
-      "verdict": "reject"
     },
     {
       "taskId": "pr-1357",
@@ -173,12 +161,6 @@
       "verdict": "reject"
     },
     {
-      "taskId": "pr-524",
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
-      "sha256": "6f77fd899207bb14e8f952f2d73e10e00d9feb634200f8d9f4d4e8ebb118ca4b",
-      "verdict": "reject"
-    },
-    {
       "taskId": "pr-526",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
       "sha256": "3f0ba47566a3278a372f00d6c1d1329c48111a1dce7369a682edad7be6703165",
@@ -229,5 +211,42 @@
       "pr-959": "df7c05f02ec85e910504881b9a80a353e1b958ba378971e690fbc6d90d1ce4ea"
     }
   },
-  "executionAuthorization": false
+  "executionAuthorization": false,
+  "superseded20261215": {
+    "date": "2026-12-15",
+    "reason": "pr-1134, pr-524 and pr-1348 were rebuilt after the owner rulings OD-15 and OD-18 of 2026-12-14/15; their records moved to the superseded folder unedited",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/superseded-20261215",
+    "indexBeforeSha256": "b33478b458f40b33ef4622a6d43b12abdc8973104d7e4b81f7533eb04b3f76f0",
+    "tasks": [
+      "pr-1134",
+      "pr-1348",
+      "pr-524"
+    ],
+    "entries": [
+      {
+        "taskId": "pr-1134",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+        "sha256": "272ea86676febf092f9dff104a2a9fd03ad8ce8101608f7ff919f956f3343ac8",
+        "verdict": "reject",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/superseded-20261215/pr-1134.json"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+        "sha256": "48608cc4ee3aea5a25e39e9b53b26dd594dcd1d4dc3b252d3dfad177a2af90f1",
+        "verdict": "reject",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/superseded-20261215/pr-1348.json"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+        "sha256": "6f77fd899207bb14e8f952f2d73e10e00d9feb634200f8d9f4d4e8ebb118ca4b",
+        "verdict": "reject",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/superseded-20261215/pr-524.json"
+      }
+    ],
+    "currentEntryCount": 24,
+    "aggregatesNote": "Every aggregate field of this index (task counts, verdict or disposition counts, summaries, owner questions) is as recorded before the supersession and still counts the three superseded tasks; hashes in other indexes that cite this index are the hashes of the version before this change (indexBeforeSha256).",
+    "newReviewsWritten": false
+  }
 }
