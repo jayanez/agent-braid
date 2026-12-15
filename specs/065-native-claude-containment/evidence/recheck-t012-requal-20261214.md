@@ -89,3 +89,24 @@ BSD flags (`F_GETPATH`, `lchflags`), `O_SYMLINK` opens, no-follow `chmod`, the S
 and whether the profile allows hard links to it, APFS `st_dev` across volumes and firmlinks, the real
 `sysctl` process table behind the lineage and the re-check, `sandbox-exec`. The `SupervisedRunTests` cases
 in `macosOnlyTestsForTheOwner` of the evidence record run on the owner's Mac before the attempt.
+
+## Delta re-check of the widened scope (2026-12-15, `03332c81..57cb34e7`)
+
+Owner decision 2026-12-15, "Into #1981 before the attempt (Recommended)"
+([requal/t012-scope-20261215.md](requal/t012-scope-20261215.md)): the defects D1 to D3 found by
+the SPEC-082 T012 reviews are fixed in this re-qualification. An independent reviewer agent
+re-checked the delta read-only. **Verdict: GO**, with no required fix.
+
+| Item | Verdict | Note |
+|---|---|---|
+| D1 `harness_host_claude._read_stream` | GO | A non-`str` system subtype is now `unknown-event-type` (fail closed) instead of a raw `TypeError`. Every string subtype classifies as before, so HOST-01 is unchanged on legitimate streams. |
+| D2 `_locate` | GO | A multiline listed literal is reported after the line findings, with rule, length and origin only. No value or fragment is included, the order is deterministic, and it only adds detail to a `secret-in-artifact` refusal. |
+| D3 credential scan | GO | Only `FileNotFoundError` counts as absent. Any other read or parse failure is `credential-unreadable`. The scripts refuse through `read_inventory` before any backend or session starts. The runner and the per-session driver refuse with `credential-scan-unavailable`, and `self_check` yields `error`. A torn `.claude.json` can only come from a stray process or corruption: the contained CLI is the only writer, and it is not running between attempts. If it happens: check that no dedicated-user process is running, check the file (`python3 -m json.tool`), restore it or log in again, then re-run. No session is spent. |
+| Surface | GO | Profile, environment, executables, descriptors, proxy and token handling are untouched. `harness_containment_macos.py` is identical to `03332c81`. The source hashes of `render`, `child_environment` and `executables` are unchanged. |
+| Hashes and boundary | GO | `harness_host_claude.py` `99079f0b1170b651091d8f8b882d0206ce48acbb826c1e5334d4a1621a4f7756`. `harness_qualification_probes.py` `19a61e6a97899be92f8763a0983166988e505d614ecacc2a637dbedc75a0effa`. Probe catalog `b187be435692cc081378f7a56a2810fc17f5ea24503ee963be1feadac5d59fa7`. Lab, transport and quota are unchanged. `protectedPathsChangedByT012` and the SPEC-092 boundary test exempt exactly these two modules, at these hashes. The environment hash moves. |
+
+Reviewer mutations: `d1-revert`, `d2-revert`, `d3-revert` and `d3-token-revert` were killed.
+`d3-script-revert` (a script calling `credential_inventory` directly again) survived. It still
+fails closed, because the `ProbeError` propagates before anything native runs. So it is a test
+gap, not a security finding: no test pins the `AttemptRefused` wiring at the four script call
+sites. The other residuals are unchanged: R-PURGE-7, PROC-ESC-1 and the carried items.
