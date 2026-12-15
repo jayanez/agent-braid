@@ -2820,9 +2820,19 @@ def _locate(name: str, text: str, secrets: Sequence[str], origins: Sequence[str]
         for path, rule, length, origin in placed or [(None, *hit) for hit in _scan_hits(line, secrets, origins)]:
             found.append({"file": name, "line": number, "path": path, "rule": rule, "length": length}
                          | ({"origin": origin} if origin else {}))
-    return found or [{"file": name, "line": None, "path": None, "rule": rule, "length": length}
-                     | ({"origin": origin} if origin else {})
-                     for rule, length, origin in _scan_hits(text, secrets, origins)]
+    if not found:
+        return [{"file": name, "line": None, "path": None, "rule": rule, "length": length}
+                | ({"origin": origin} if origin else {}) for rule, length, origin in _scan_hits(text, secrets, origins)]
+    # SPEC-082 T012 D2 (pr-1048): a listed literal that spans lines is on no single line, so the line pass
+    # cannot have placed it; report it for the file alone, after the line findings, in list order. Shapes and
+    # long runs never span lines (their patterns exclude newlines), so the line pass has placed every one.
+    lines = text.split("\n")
+    for index, secret in enumerate(secrets):
+        if secret and secret in text and not any(secret in line for line in lines):
+            origin = origins[index] if index < len(origins) else "listed"
+            found.append({"file": name, "line": None, "path": None, "rule": "listed-literal",
+                          "length": len(secret), "origin": origin})
+    return found
 
 
 def scan_for_secrets(texts: Mapping[str, str], secrets: Sequence[str], *, origins: Sequence[str] = ()) -> None:

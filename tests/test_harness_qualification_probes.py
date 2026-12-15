@@ -3613,6 +3613,24 @@ class RedactedScanReportTests(unittest.TestCase):
         self.assertEqual(error.detail["findings"], [{"file": "notes.txt", "line": None, "path": None,
                                                      "rule": "listed-literal", "length": 5, "origin": "listed"}])
 
+    def test_a_multi_line_literal_is_reported_beside_a_line_local_finding(self):
+        # SPEC-082 T012 D2 (pr-1048): the file-level literal used to be dropped once any line finding existed
+        spanning, token = "ab\ncd", "ghp_" + "a" * 30
+        alone = self.refusal({"notes.txt": "x ab\ncd y\n"}, [spanning]).detail
+        self.assertEqual((alone["total"], len(alone["findings"])), (1, 1))
+        both = self.refusal({"notes.txt": f"x ab\ncd y\n{token}\n"}, [spanning])
+        self.assertEqual(both.detail["total"], 2)
+        self.assertEqual(both.detail["findings"], [
+            {"file": "notes.txt", "line": 3, "path": None, "rule": "github-token", "length": len(token)},
+            {"file": "notes.txt", "line": None, "path": None, "rule": "listed-literal", "length": 5,
+             "origin": "listed"}])
+        self.assertRedacted(both, spanning, extra=[token])
+        again = self.refusal({"notes.txt": f"x ab\ncd y\n{token}\n"}, [spanning])
+        self.assertEqual(again.detail, both.detail)  # deterministic order
+        # a literal that sits on one line is not reported twice
+        single = self.refusal({"notes.txt": f"{self.SECRET}\n{token}\n"}, [self.SECRET, spanning])
+        self.assertEqual([f["line"] for f in single.detail["findings"]], [1, 2])
+
     def test_findings_are_capped_but_counted(self):
         text = "".join(json.dumps({"n": i, "v": f"ghp_{'a' * 30}"}) + "\n" for i in range(30))
         error = self.refusal({"results.jsonl": text})
