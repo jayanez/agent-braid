@@ -11,6 +11,34 @@ Claude profile *verifiable* by the runtime; they authorize nothing.
 Every hash below was recomputed from the files at the base commit (`shasum -a 256`, or the canonical-JSON rule the
 code uses, as stated per line).
 
+## Update, 2026-12-15: superseding records (SPEC-065 T016)
+
+The 2026-11-17 update below is **superseded**: #1981 (SPEC-065 T012-01/02/03, their review fixes and the SPEC-082
+defects D1 to D3) changed `agent_braid/harness_containment_macos.py` and `agent_braid/harness_host_claude.py`, inputs
+of the environment hash, and `agent_braid/harness_qualification_probes.py`, which moves the probe catalog (an NC-9
+trigger, moved as T012 planned), so its records (environment `600ba86d…c556`) no longer match the code. The founder
+was asked (the standing rule does not cover a catalog change) and issued on the same terms. SPEC-048/T008 uses only
+these values:
+
+| Item | Value |
+| --- | --- |
+| Issuance record | `specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json`, file sha256 `ef50b05c4e424fe22e691dee9fbdfea51a285b10d742e64082e89e1bdfa0926b` |
+| Bundle | `evidence/qualification/t009-20261215b/` (attempt commit `5646dc7c`), `bundleSha256` `a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697`; result `evidence/t009-20261215-result.md` |
+| Containment trusted hash | `1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b` |
+| Host trusted hash | `aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e` |
+| `environmentSha256` | `4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634` (macOS 27.2.1 `26B131`, arm64, Claude Code 2.1.292, catalog `b187be43…9fa7`, session kind `Background`) |
+| `issuedAt` / `expiresAt` | `1797346263` = 2026-12-15T14:51:03Z / `1799938263` = 2027-01-14T14:51:03Z (30 days); a T008 unit must end before it |
+| Session mode | unchanged: headless own-session (`launchctl asuser` by the root launcher) |
+| Residuals | the 2026-11-17 residuals plus R-PURGE-3, R-PURGE-4, R-PURGE-6 and R-PURGE-7 of the #1981 security re-check (`evidence/recheck-t012-requal-20261214.md`); the not-applicable set and the 32 probe outcomes equal those of `t009-20261117c` |
+| Quota | every delta 0 (5-hour 31 %, weekly 21 %), extra usage off |
+| Verification | `evidence/t016.json` (`issuance`): both verifiers and `issued_records` accept; edited records, wrong environment hash, untrusted hash, the 2026-11-17, 2026-11-14, 2026-11-13 and 2026-11-06 issuances, other host and partial effects refuse |
+
+`scripts/har_t008_unit.py` and its tests now name this record, bound through
+`specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json` (the T008-6 terms, unchanged; the cap
+of 6 units is used and the window closed on 2026-11-30, so no unit can start under it). The T008-11 verdict
+(`founder-decisions-20261120.json`) stays bound to the 2026-11-17 records; extending it to these records is a founder
+decision.
+
 ## Update, 2026-11-17: superseding records (SPEC-065 T015)
 
 The 2026-11-14 update below is **superseded**: #1397 changed `agent_braid/harness_host_claude.py`, an input of the

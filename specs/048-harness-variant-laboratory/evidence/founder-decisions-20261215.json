@@ -1,0 +1,89 @@
+{
+  "recordVersion": "spec048-founder-review-v1",
+  "repository": "jayanez/agent-braid",
+  "recordedAt": "2026-12-15",
+  "baseCommit": "5646dc7c",
+  "decisionChannel": "Binding record written after SPEC-065 T016 issued the 2026-12-15 records (founder answer T016-ISSUE \"Sí, emito (Recomendado)\", 2026-12-15). No separate SPEC-048/T008 question was asked on 2026-12-15: this record only moves the T008-6 binding, on its unchanged terms, from the 2026-11-17 records (void after #1981) to the 2026-12-15 records, as the 2026-11-17 record did after #1397. Additive; earlier records stay as written.",
+  "supersedes": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json (sha256 171c7a807f1c3f5957262469d3ce660be7718514979dbe17969c8e917d8551c7) for the records the Claude profile authorization is bound to; that record names the 2026-11-17 qualification (5a9f05c6.../f2f65ae0...), which no longer matches the code after #1981. Its answers T008-6, T008-7, T008-8 and T008-10 and the answers T008-3, T008-4 and T008-5 of founder-decisions-20261106.json stay in force. founder-decisions-20261120.json (sha256 854272506d8371fd711f7f791e82d4efbb6f0e57f0404262177116f2fa4464eb) is not superseded: its T008-11 verdict stays bound to the 2026-11-17 records",
+  "qualificationRecords": {
+    "issuance": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+    "issuanceSha256": "ef50b05c4e424fe22e691dee9fbdfea51a285b10d742e64082e89e1bdfa0926b",
+    "bundle": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
+    "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
+    "containmentSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+    "hostSha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e",
+    "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+    "expiresAt": 1799938263
+  },
+  "decisions": [
+    {
+      "task": "SPEC-048/T008",
+      "item": "Claude profile qualification",
+      "decision": "qualification-authorized",
+      "ownerStatement": "Mismos términos, nuevos registros (Recommended)",
+      "detail": "The T008-6 authorization of 2026-11-13, unchanged (confirmed on 2026-11-14, T008-8; cap 6 by T008-10), bound here to the SPEC-065 records issued 2026-12-15 (containment 1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b, host aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e, issuance record evidence/qualification/issuance-2026-12-15.json, bundle t009-20261215b, environment 4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634, expires 2027-01-14T14:51:03Z). The terms are unchanged, so in practice no unit can start under them: all 6 units of the cap were used (cohort t008-20261120a ended the cohort) and the window 2026-11-09T20:30Z to 2026-11-30 is closed; scripts/har_t008_unit.py keeps refusing. Any further T008 unit needs a new founder decision on the cap and the window. D2 caps unchanged, EUR 0, subscription route, usage readings at most 5 minutes old. Does not carry over the T008-11 verdict of founder-decisions-20261120.json, which names the 2026-11-17 records; whether that verdict extends to these records is a founder decision not asked here. Does not admit SPEC-049/T004 and does not qualify Codex."
+    },
+    {
+      "task": "SPEC-048/T008",
+      "item": "Codex profile qualification",
+      "decision": "not-qualified",
+      "ownerStatement": "Unchanged from founder-review-20261031.json: Registralo como no calificado y anota que lo tenemos que revisar antes de considerar cerrado este milestone",
+      "detail": "Codex CLI is not installed; stays refused and must be reviewed again before HAR.1 closes. Not asked again on 2026-12-15."
+    }
+  ],
+  "founderAnswers": [
+    {
+      "id": "T008-6",
+      "answeredAt": "2026-11-13",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+      "topic": "Re-authorization of the T008 native units on the current issued records",
+      "answer": "Mismos términos, nuevos registros (Recommended)",
+      "terms": "Identical terms (cap now 6 by T008-10, all used), window to 2026-11-30 (closed), D2 caps unchanged (30 min per unit, session at most 10 % of 5-hour, cohort at most 15 % of weekly, weekly stop above 80 %), EUR 0, subscription route, readings at most 5 minutes old. Rebound here to the 2026-12-15 records in qualificationRecords. executionAuthorization stays false."
+    },
+    {
+      "id": "T008-7",
+      "answeredAt": "2026-11-13",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+      "topic": "How the T008 units are launched",
+      "answer": "Lanzador root sin GUI (Recommended)",
+      "terms": "Unchanged: a root launcher with a T008 mode starts the driver as braidlab in its own Background session (launchctl asuser). The orchestrator runs its check automatically (passwordless sudo rule for check only); the owner runs `sudo ... run` in Terminal.app with the password and types the quota readings."
+    },
+    {
+      "id": "T008-8",
+      "answeredAt": "2026-11-14",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+      "topic": "Binding the remaining T008 unit to the current qualification",
+      "answer": "Confirm, same terms (Recommended)",
+      "terms": "The T008-6 terms unchanged. On 2026-11-14 bound to the 2026-11-14 records, on 2026-11-17 moved to the 2026-11-17 records; moved here, without a new question, to the 2026-12-15 records in qualificationRecords. executionAuthorization stays false."
+    },
+    {
+      "id": "T008-10",
+      "answeredAt": "2026-11-18",
+      "supersedes": "T008-9",
+      "topic": "Reconciling two founder answers on the T008 cap",
+      "channels": "T008-9 '+1 unit, cap 5 (Recommended)' was answered in this orchestrator session; the HAR plan session relayed a founder answer '2 unidades (Recomendado)' to a question there (each unit at most 30 min, EUR 0, subscription only, within the D2 caps, not counted toward the 16 T014 units, one unit for the verdict and one spare for a host failure, the second not used if the first completes). The two disagreed, so the founder was asked again here.",
+      "question": "There are two different T008 answers from you. You told me \"+1 unit, cap 5 (Recommended)\" (recorded in #1426; PR #1428 sets the cap to 5). The HAR plan session says you answered \"2 unidades (Recomendado)\" there: one unit for the verdict and one spare for a host failure, the second not used if the first completes, outside the 16 T014 units. Which one holds? Cap 6 means changing PR #1428 (6 instead of 5) and a new founder record that supersedes T008-9. Undo: lower the cap again with a record.",
+      "answer": "2 units, cap 6 (Recommended)",
+      "terms": "The T008-6 terms otherwise unchanged; cap 6 serial units for the whole cohort (two units left; the second only if the first does not complete because of a host failure). Not counted toward the 16 T014 units. Implemented by scripts/har_t008_unit.py MAX_UNITS = 6 in the pull request that adds this answer. executionAuthorization stays false.",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
+    },
+    {
+      "id": "T016-ISSUE",
+      "answeredAt": "2026-12-15",
+      "carriedFrom": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+      "topic": "SPEC-065 re-qualification issuance after #1981",
+      "answer": "Sí, emito (Recomendado)",
+      "terms": "The founder issued the 2026-12-15 records on the terms of 2026-11-17. This is the basis for moving the T008-6 binding; it is a SPEC-065 answer, not a new SPEC-048/T008 answer."
+    }
+  ],
+  "hostObservation": {
+    "observedAt": "2026-12-15",
+    "host": {
+      "claude": "claude 2.1.292 pinned at /usr/local/libexec/braid/claude-2.1.292 (environment.json of t009-20261215b: claudeVersion 2.1.292, claudeSha256 97a01e5bc74a199e67189435d0331ea3a24eac2e07db4b76d9148c5b0386138f)",
+      "codex": "absent (unchanged from 2026-11-13; not re-checked)"
+    }
+  },
+  "executionAuthorization": false,
+  "nativeAdmission": false,
+  "promotionAuthorization": false
+}

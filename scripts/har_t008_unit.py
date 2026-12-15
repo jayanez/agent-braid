@@ -50,14 +50,15 @@ from hashlib import sha256  # noqa: E402
 MODEL = "haiku"  # the one model the cohort requests and the report checks against
 MAX_UNITS = 6  # founder, 2026-11-06 (decision 2/5); raised to 6 on 2026-11-18 (T008-10, supersedes T008-9)
 WINDOW = (datetime(2026, 11, 9, 20, 30, tzinfo=timezone.utc), datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc))
-# SPEC-065 T015 issuance of 2026-11-17; it supersedes the 2026-11-14 one (harness_host_claude.py moved in #1397)
-TRUSTED = {"containment_sha256": "5a9f05c66f32f79a6337d25e48e78115ae0718ad621db7ad2cc3eaf663fc00df",
-           "host_sha256": "f2f65ae07a3459b68f8e6deefd830db4792ee4a23e47ca9970c47f1ffb887f9d"}
-ISSUANCE = "specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-17.json"
-ISSUANCE_SHA256 = "33f89889bb7936d9715fdcb3f8e98d699849ebf720cfe60be2233673982d50c8"
-ENVIRONMENT = "specs/065-native-claude-containment/evidence/qualification/t009-20261117c/environment.json"
-FOUNDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
-FOUNDER_DECISIONS_SHA256 = "171c7a807f1c3f5957262469d3ce660be7718514979dbe17969c8e917d8551c7"
+# SPEC-065 T016 issuance of 2026-12-15; it supersedes the 2026-11-17 one (#1981 moved the containment and host
+# modules and the probe catalog)
+TRUSTED = {"containment_sha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+           "host_sha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e"}
+ISSUANCE = "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json"
+ISSUANCE_SHA256 = "ef50b05c4e424fe22e691dee9fbdfea51a285b10d742e64082e89e1bdfa0926b"
+ENVIRONMENT = "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/environment.json"
+FOUNDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json"
+FOUNDER_DECISIONS_SHA256 = "0d2991abe2ede44d4074087122f025435bfbbeb63b6322350c3238e81984d4f0"
 D2_CAPS = "specs/049-harness-evaluation-learning/evidence/registration/d2-caps-founder-decision-20261031.json"
 D2_CAPS_SHA256 = "b1851e1c1e0d075368cd8193c97ae1e322fcce8a5d94f23762f3dd4aed4d2d88"
 SESSION = "00000000-0000-4000-8000-%012d"
