@@ -19,7 +19,9 @@ Construction as amended by the owner on 2026-12-13 (OD-8, OD-9 in the SPEC-082 s
   inventory's fail-to-pass ids are recorded next to the observed ones; a difference is recorded,
   not hidden. OD-10: a ``test-error`` before and a pass after counts as fail-to-pass (``COUNTED`` here only;
   the frozen inventory is unchanged). OD-11: a dropped path whose SHA-256 at the fix commit appears in the
-  solution patch stays in ``tests.patch`` as a fixture;
+  solution patch stays in ``tests.patch`` as a fixture. OD-15: a dropped path that an inventory fail-to-pass
+  test cannot pass without (the observed oracle lacks the test, and restoring the path restores it) also stays
+  in ``tests.patch`` as a fixture;
 * the statement lists the fixing change's title and the behaviours of its message body, the
   oracle's failing test ids and the per-task interface details of ``statement-addenda.json``; it
   holds no long line of the reference solution (checked, not assumed);
@@ -36,6 +38,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -91,6 +94,45 @@ def pinned_fixtures(dropped: list[str], fix: str, solution_patch: bytes, repo: P
         if process.returncode == 0 and corpus.file_sha256(process.stdout).encode() in solution_patch:
             pinned.append(path)
     return pinned
+
+
+def restore_dropped(solved: Path, expected: Path, dropped: list[str], skip: str | None, target: Path) -> None:
+    """``target`` = a copy of the solved tree with every dropped path at its fix-commit state except ``skip``."""
+    qa.copy_tree(solved, target)
+    for path in dropped:
+        if path == skip:
+            continue
+        source, destination = expected / path, target / path
+        if source.is_file():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
+        else:  # the fix removes it
+            destination.unlink(missing_ok=True)
+
+
+def read_fixtures(missing: list[str], dropped: list[str], solved: Path, expected: Path, modules: list[str],
+                  guarded: set[str], python: str, timeout: int) -> list[str]:
+    """OD-15: the dropped paths that an inventory fail-to-pass test cannot pass without.
+
+    ``missing`` are the inventory's fail-to-pass ids that the observed oracle lacks. With every dropped path
+    restored to its fix-commit state, the ids of ``missing`` that then pass depend on a dropped path (none: no path
+    is kept). A dropped path is a fixture when restoring all the others but it makes one of those ids fail again:
+    a test reads it and fails only for want of it. Deterministic (sorted paths, no model, no network). A path a
+    test merely reads, whose parent version suffices, is not kept; neither is an unread one.
+    """
+    def passing(skip: str | None) -> set[str]:
+        with tempfile.TemporaryDirectory() as scratch:
+            tree = Path(scratch) / "tree"
+            restore_dropped(solved, expected, dropped, skip, tree)
+            run = qa.run_tests(tree, modules, python, timeout)
+        if isinstance(run, tuple):
+            raise BuildError("read-fixture-run-failed", f"{run}")
+        return {t for t, c in inventory.unguarded(run["results"], guarded).items() if c == "pass"}
+
+    depends = passing(None) & set(missing)
+    if not depends:
+        return []
+    return [path for path in sorted(dropped) if depends - passing(path)]
 
 
 def split_paths(changed: list[tuple[str, str, str]]) -> tuple[list[str], list[str], list[str]]:
@@ -232,8 +274,36 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
         raise BuildError("no-code-change", task_id)
     pinned = pinned_fixtures(dropped, fix, solution_patch, repo)
     test_paths, dropped = sorted(test_paths + pinned), [p for p in dropped if p not in pinned]
-    tests_patch = git_diff(repo, parent, fix, test_paths)
     module_paths = sorted(set(entry["testModules"]) | set(inventory.test_modules(changed)))
+    read: list[str] = []
+    built = observe(entry, test_paths, dropped, solution_patch, module_paths, python, repo, timeout, search=True)
+    if built["read"]:  # OD-15: rebuild once with the fixtures a test cannot pass without
+        read = built["read"]
+        test_paths, dropped = sorted(test_paths + read), [p for p in dropped if p not in read]
+        built = observe(entry, test_paths, dropped, solution_patch, module_paths, python, repo, timeout,
+                        search=False)
+    report, tests_patch, fail_to_pass, pass_to_pass = (built[k] for k in
+                                                       ("report", "testsPatch", "failToPass", "passToPass"))
+    report.update({"testModules": module_paths, "droppedPaths": dropped, "pinnedFixtures": pinned,
+                   "readFixtures": read})
+    if len(fail_to_pass) > MAX_IDS or len(pass_to_pass) > MAX_IDS:
+        return {**report, "status": "blocked", "reason": "oracle-exceeds-schema-limit"}
+    reported = behaviours(entry, commit_body(repo, fix), solution_patch, code)
+    return {**report, "status": "built", "reportedBehaviours": len(reported),
+            **write_task(entry, manifest_task, tests_patch, solution_patch, fail_to_pass, pass_to_pass, corpus_dir,
+                         reported)}
+
+
+def observe(entry: dict, test_paths: list[str], dropped: list[str], solution_patch: bytes,
+            module_paths: list[str], python: str, repo: Path, timeout: int, search: bool) -> dict:
+    """Seed the trees, run the test modules before and after the solution and derive the oracle.
+
+    With ``search`` the result also names, in ``read``, the dropped paths OD-15 keeps as fixtures (the caller
+    rebuilds with them in ``tests.patch``); the oracle of that first pass is then not used.
+    """
+    parent, fix = entry["preFixCommit"], entry["fixCommit"]
+    task_id = f"pr-{entry['pr']}"
+    tests_patch = git_diff(repo, parent, fix, test_paths)
     with tempfile.TemporaryDirectory() as scratch, qa.task_history(repo, parent) as history:
         base = Path(scratch)
         initial, solved, expected = base / "initial", base / "solved", base / "fix"
@@ -260,7 +330,11 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
         before, after = inventory.unguarded(pre["results"], guarded), inventory.unguarded(post["results"], guarded)
         fail_to_pass = sorted(t for t, c in before.items() if c in COUNTED and after.get(t) == "pass")
         inventory_f2p = sorted(entry["failToPass"])
-        if not fail_to_pass:
+        read: list[str] = []
+        missing = sorted(set(inventory_f2p) - set(fail_to_pass) - guarded)
+        if search and missing and dropped:
+            read = read_fixtures(missing, dropped, solved, expected, modules, guarded, python, timeout)
+        if not fail_to_pass and not read:
             raise BuildError("no-fail-to-pass", task_id)
         pass_to_pass = sorted(t for t, c in before.items() if c == "pass" and after.get(t) == "pass")
         report = {"taskId": task_id, "failToPass": len(fail_to_pass), "passToPass": len(pass_to_pass),
@@ -268,16 +342,11 @@ def build_task(entry: dict, manifest_task: dict, python: str, repo: Path = ROOT,
                   "failToPassMatchesInventory": fail_to_pass == inventory_f2p,
                   "failToPassOnlyObserved": sorted(set(fail_to_pass) - set(inventory_f2p)),
                   "failToPassOnlyInventory": sorted(set(inventory_f2p) - set(fail_to_pass)),
-                  "testModules": module_paths, "droppedPaths": dropped, "pinnedFixtures": pinned,
                   "gitLeakCheck": leak, "testsPatchBytes": len(tests_patch),
                   "solutionPatchBytes": len(solution_patch), "peakRssKiB": max(pre["maxRssKiB"], post["maxRssKiB"]),
                   "diskKiB": qa.disk_kib(solved)}
-        if len(fail_to_pass) > MAX_IDS or len(pass_to_pass) > MAX_IDS:
-            return {**report, "status": "blocked", "reason": "oracle-exceeds-schema-limit"}
-    reported = behaviours(entry, commit_body(repo, fix), solution_patch, code)
-    return {**report, "status": "built", "reportedBehaviours": len(reported),
-            **write_task(entry, manifest_task, tests_patch, solution_patch, fail_to_pass, pass_to_pass, corpus_dir,
-                         reported)}
+    return {"read": read, "report": report, "testsPatch": tests_patch, "failToPass": fail_to_pass,
+            "passToPass": pass_to_pass}
 
 
 def write_task(entry: dict, manifest_task: dict, tests_patch: bytes, solution_patch: bytes,
