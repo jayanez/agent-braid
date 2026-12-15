@@ -402,7 +402,8 @@ def _read_stream(stdout: bytes, secrets: tuple = ()) -> _Stream:
             stream.model = _clean(stream, event.get("model"), _MODEL, "model-invalid")
             stream.key_source = _clean(stream, event.get("apiKeySource"), _KEY_SOURCE)
             stream.add("start")
-        elif kind == "system" and event.get("subtype") in _INFO_SYSTEM_SUBTYPES:
+        elif (kind == "system" and type(event.get("subtype")) is str
+              and event.get("subtype") in _INFO_SYSTEM_SUBTYPES):
             pass  # hook output and summaries: untrusted, never read or exported
         elif kind == "assistant":
             _blocks(stream, event.get("message"))
