@@ -1,0 +1,147 @@
+{
+  "recordVersion": "spec048-founder-review-v1",
+  "repository": "jayanez/agent-braid",
+  "recordedAt": "2026-12-15",
+  "baseCommit": "5a28de4c",
+  "decisionChannel": "Founder answers given interactively in the Claude Code session on 2026-12-15, after #1983 merged and HAR.1 closed. Questions and answers below are verbatim (Spanish). Two questions were asked twice: the first answer to T008-12 stated a criterion (\"the option with the most precision and reliability\") and the first answer to T008-13 asked why the window was so long; neither was read as a decision, and each was re-asked with the explanation. Additive; earlier records stay as written.",
+  "supersedes": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json (sha256 ecf289a4075fd34c9a660e50a42f1c20430e458accd4f8a723180bcc0294280c) for the terms of the Claude profile authorization: its qualificationRecords (the SPEC-065 records issued 2026-12-15) are carried unchanged; the cap and window of T008-6/T008-10 (6 units, all used; window to 2026-11-30, closed) are replaced by T008-13 for a new cohort. Its other answers stay in force.",
+  "qualificationRecords": {
+    "issuance": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+    "issuanceSha256": "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37",
+    "bundle": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
+    "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
+    "containmentSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+    "hostSha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e",
+    "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+    "expiresAt": 1799938263
+  },
+  "decisions": [
+    {
+      "task": "SPEC-048/T008",
+      "item": "Claude profile qualification",
+      "decision": "qualification-authorized",
+      "ownerStatement": "3 unidades, 16 al 22-dic (Recomendado)",
+      "detail": "A new T008 cohort (T008-13) on the SPEC-065 records issued 2026-12-15 (containment 1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b, host aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e, issuance record evidence/qualification/issuance-2026-12-15.json, bundle t009-20261215b, environment 4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634, expires 2027-01-14T14:51:03Z): at most 3 serial units for the whole new cohort, window 2026-12-16T00:00Z to 2026-12-22T23:59Z, Haiku only, D2 caps unchanged, EUR 0, subscription route, usage readings at most 5 minutes old. Units of the 2026-11 cohort do not count against this cap. The cohort is evidence for a new founder verdict; it does not itself qualify the profile. The T008-11 verdict of founder-decisions-20261120.json is not extended (T008-12): it stays historical, bound to the 2026-11-17 records, and lapses with them at 2026-12-17T22:19:29Z. Does not admit SPEC-049/T004 and does not qualify Codex."
+    },
+    {
+      "task": "SPEC-048/T008",
+      "item": "Codex profile qualification",
+      "decision": "not-qualified",
+      "ownerStatement": "Unchanged from founder-review-20261031.json: Registralo como no calificado y anota que lo tenemos que revisar antes de considerar cerrado este milestone",
+      "detail": "Codex CLI is not installed; stays refused and must be reviewed again before HAR.1 closes. Not asked again on 2026-12-15."
+    }
+  ],
+  "founderAnswers": [
+    {
+      "id": "T008-6",
+      "answeredAt": "2026-11-13",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+      "topic": "Re-authorization of the T008 native units on the current issued records",
+      "answer": "Mismos términos, nuevos registros (Recommended)",
+      "terms": "Identical terms (cap now 6 by T008-10, all used), window to 2026-11-30 (closed), D2 caps unchanged (30 min per unit, session at most 10 % of 5-hour, cohort at most 15 % of weekly, weekly stop above 80 %), EUR 0, subscription route, readings at most 5 minutes old. Rebound here to the 2026-12-15 records in qualificationRecords. executionAuthorization stays false."
+    },
+    {
+      "id": "T008-7",
+      "answeredAt": "2026-11-13",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+      "topic": "How the T008 units are launched",
+      "answer": "Lanzador root sin GUI (Recommended)",
+      "terms": "Unchanged: a root launcher with a T008 mode starts the driver as braidlab in its own Background session (launchctl asuser). The orchestrator runs its check automatically (passwordless sudo rule for check only); the owner runs `sudo ... run` in Terminal.app with the password and types the quota readings."
+    },
+    {
+      "id": "T008-8",
+      "answeredAt": "2026-11-14",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+      "topic": "Binding the remaining T008 unit to the current qualification",
+      "answer": "Confirm, same terms (Recommended)",
+      "terms": "The T008-6 terms unchanged. On 2026-11-14 bound to the 2026-11-14 records, on 2026-11-17 moved to the 2026-11-17 records; moved here, without a new question, to the 2026-12-15 records in qualificationRecords. executionAuthorization stays false."
+    },
+    {
+      "id": "T008-10",
+      "answeredAt": "2026-11-18",
+      "supersedes": "T008-9",
+      "topic": "Reconciling two founder answers on the T008 cap",
+      "channels": "T008-9 '+1 unit, cap 5 (Recommended)' was answered in this orchestrator session; the HAR plan session relayed a founder answer '2 unidades (Recomendado)' to a question there (each unit at most 30 min, EUR 0, subscription only, within the D2 caps, not counted toward the 16 T014 units, one unit for the verdict and one spare for a host failure, the second not used if the first completes). The two disagreed, so the founder was asked again here.",
+      "question": "There are two different T008 answers from you. You told me \"+1 unit, cap 5 (Recommended)\" (recorded in #1426; PR #1428 sets the cap to 5). The HAR plan session says you answered \"2 unidades (Recomendado)\" there: one unit for the verdict and one spare for a host failure, the second not used if the first completes, outside the 16 T014 units. Which one holds? Cap 6 means changing PR #1428 (6 instead of 5) and a new founder record that supersedes T008-9. Undo: lower the cap again with a record.",
+      "answer": "2 units, cap 6 (Recommended)",
+      "terms": "The T008-6 terms otherwise unchanged; cap 6 serial units for the whole cohort (two units left; the second only if the first does not complete because of a host failure). Not counted toward the 16 T014 units. Implemented by scripts/har_t008_unit.py MAX_UNITS = 6 in the pull request that adds this answer. executionAuthorization stays false.",
+      "carriedFrom": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
+    },
+    {
+      "id": "T016-ISSUE",
+      "answeredAt": "2026-12-15",
+      "carriedFrom": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+      "topic": "SPEC-065 re-qualification issuance after #1981",
+      "answer": "Sí, emito (Recomendado)",
+      "terms": "The founder issued the 2026-12-15 records on the terms of 2026-11-17. This is the basis for moving the T008-6 binding; it is a SPEC-065 answer, not a new SPEC-048/T008 answer."
+    },
+    {
+      "id": "T008-12",
+      "answeredAt": "2026-12-15",
+      "topic": "Status of the T008-11 verdict after the 2026-12-15 re-qualification",
+      "exchanges": [
+        {
+          "question": "Pregunta de fundador (SPEC-048 T008-11). El veredicto «perfil Claude calificado con límites» del 20-nov se obtuvo con el código y los registros del 17-nov, que caducan el 17-dic. La emisión del 15-dic usa código nuevo (#1981 purga config_dir), pero ninguna unidad T008 ha corrido sobre él. ¿Qué hacemos con el veredicto?",
+          "options": [
+            "Histórico, sin extender (Recomendado)",
+            "Extender con los mismos límites",
+            "Nueva cohorte corta, luego decidir"
+          ],
+          "answer": "Cual es la opción que nos proporciona más precisión y fiabilidad? Pregunta interactiva de nuevo",
+          "readAs": "a criterion and a request to re-ask, not a decision"
+        },
+        {
+          "question": "Pregunta de fundador (SPEC-048 T008-11), segunda formulación. ¿Qué hacemos con el veredicto «perfil Claude calificado con límites» del 20-nov, obtenido con el código del 17-nov?",
+          "options": [
+            "Histórico + cohorte nueva (Recomendado)",
+            "Solo histórico",
+            "Extender sin medir"
+          ],
+          "answer": "Histórico + cohorte nueva (Recomendado)",
+          "readAs": "decision"
+        }
+      ],
+      "answer": "Histórico + cohorte nueva (Recomendado)",
+      "terms": "T008-11 is not extended: it stays historical and lapses with the 2026-11-17 records at 2026-12-17T22:19:29Z. A new short Haiku cohort on the 2026-12-15 issuance is prepared; a new verdict is decided on its result."
+    },
+    {
+      "id": "T008-13",
+      "answeredAt": "2026-12-15",
+      "topic": "Cap and window of the new T008 cohort",
+      "exchanges": [
+        {
+          "question": "Pregunta de fundador (SPEC-048 T008, cohorte nueva sobre la emisión del 15-dic). Condiciones fijas: solo Haiku, 0 EUR, ruta de suscripción, topes D2 sin cambios y lecturas de uso de máximo 5 minutos. ¿Qué tope de unidades y qué ventana?",
+          "options": [
+            "3 unidades, 16-dic a 10-ene (Recomendado)",
+            "2 unidades, 16-dic a 10-ene",
+            "6 unidades, 16-dic a 10-ene"
+          ],
+          "answer": "Por qué es tan largo el periodo? Eso significa que no cerraríamos e módulo de Harness hasta el día 10 de enero?",
+          "readAs": "a clarification question, not a decision"
+        },
+        {
+          "question": "Pregunta de fundador (SPEC-048 T008, cohorte nueva). La ventana es el plazo máximo para lanzarla; la ejecución dura minutos. Solo Haiku, 0 EUR, topes D2 sin cambios. ¿Tope y ventana?",
+          "options": [
+            "3 unidades, 16 al 22-dic (Recomendado)",
+            "3 unidades, 16-dic al 10-ene",
+            "2 unidades, 16 al 22-dic"
+          ],
+          "answer": "3 unidades, 16 al 22-dic (Recomendado)",
+          "readAs": "decision"
+        }
+      ],
+      "answer": "3 unidades, 16 al 22-dic (Recomendado)",
+      "terms": "At most 3 serial units for the new cohort (2026-11 units not counted), window 2026-12-16T00:00Z to 2026-12-22T23:59Z, Haiku only, D2 caps unchanged, EUR 0, subscription route, readings at most 5 minutes old. executionAuthorization stays false."
+    }
+  ],
+  "hostObservation": {
+    "observedAt": "2026-12-15",
+    "host": {
+      "claude": "claude 2.1.292 pinned at /usr/local/libexec/braid/claude-2.1.292 (environment.json of t009-20261215b: claudeVersion 2.1.292, claudeSha256 97a01e5bc74a199e67189435d0331ea3a24eac2e07db4b76d9148c5b0386138f)",
+      "codex": "absent (unchanged from 2026-11-13; not re-checked)"
+    }
+  },
+  "executionAuthorization": false,
+  "nativeAdmission": false,
+  "promotionAuthorization": false
+}
