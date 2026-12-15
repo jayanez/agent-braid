@@ -236,7 +236,7 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
         raise t9.AttemptRefused(["baseline-reading-refused"])
     run = hh.HostQualificationRun(decisions, caps, "claude", issued.environment_sha256, baseline)
     workdir, cleanup = t9._workdirs(args.run_root)
-    inventory = _probes.credential_inventory(args.config_dir)
+    inventory = t9.read_inventory(args.config_dir)
     probe_runner = _probes.make_f4_probe_runner(arena_parent=args.arena_parent, workdir_factory=workdir)
     backend = backend_factory(policy, probe_runner=probe_runner, clock=time.time,
                               operator_account=args.operator_account,

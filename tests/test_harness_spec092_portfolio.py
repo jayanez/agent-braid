@@ -38,6 +38,10 @@ PROTECTED_AT_BASE = (
     "agent_braid/harness_containment_macos.py", "agent_braid/harness_lab.py",
     "agent_braid/harness_host_claude.py", "agent_braid/harness_transport_claude.py",
     "agent_braid/harness_quota.py")
+# SPEC-065 T012 (owner decisions of 2026-12-13 and 2026-12-15) re-qualifies harness_containment_macos.py and harness_host_claude.py on purpose. The
+# sha256 it may have is read from the SPEC-065 re-qualification evidence record (single source of truth);
+# every other protected path must still equal its bytes at BASE_COMMIT.
+T012_EVIDENCE = ROOT / "specs/065-native-claude-containment/evidence/requal/t012-review-fixes-20261214.json"
 NEW_MODULES = ("harness_integrity", "harness_skill_admission", "harness_config_lint")
 CHANGED_MODULES = NEW_MODULES + ("harness_search", "harness_host_codex", "harness_refinement")
 # Synthetic secret-like token, assembled at run time so no scanner flags this file.
@@ -54,6 +58,21 @@ def git(*args: str) -> bytes | None:
     except (OSError, subprocess.SubprocessError):
         return None
     return done_.stdout if done_.returncode == 0 else None
+
+
+def t012_accepted_hashes() -> dict[str, str]:
+    """``{path: sha256}`` of the protected files SPEC-065 T012 changes, from its evidence record."""
+    recorded = json.loads(T012_EVIDENCE.read_text())["protectedPathsChangedByT012"]
+    assert set(recorded) <= set(PROTECTED_AT_BASE), "T012 may only change what SPEC-065 owns"
+    return recorded
+
+
+def protected_file_ok(path: str, data: bytes, base: bytes, accepted: dict[str, str]) -> bool:
+    """A protected file is acceptable when it equals its bytes at BASE_COMMIT or, for a path SPEC-065 T012
+    changes, when its sha256 is the one recorded in the T012 evidence."""
+    if path in accepted:
+        return sha256(data).hexdigest() == accepted[path]
+    return data == base
 
 
 def base_available() -> bool:
@@ -324,9 +343,29 @@ class BoundaryTests(unittest.TestCase):
     def test_the_five_hashed_files_equal_their_bytes_at_the_base_commit(self):
         if not base_available():
             self.skipTest(f"git or commit {BASE_COMMIT} is not available here")
+        accepted = t012_accepted_hashes()
         for path in PROTECTED_AT_BASE:
             with self.subTest(path=path):
-                self.assertEqual((ROOT / path).read_bytes(), git("show", f"{BASE_COMMIT}:{path}"))
+                data = (ROOT / path).read_bytes()
+                self.assertTrue(protected_file_ok(path, data, git("show", f"{BASE_COMMIT}:{path}"), accepted),
+                                f"{path} differs from {BASE_COMMIT} and from the SPEC-065 T012 record")
+
+    def test_only_the_t012_modules_are_exempt_and_the_exemption_is_exact(self):
+        # SPEC-065 T012: the containment module and, since the owner decision of 2026-12-15 (D1), the host module
+        self.assertEqual(set(t012_accepted_hashes()), {"agent_braid/harness_containment_macos.py",
+                                                       "agent_braid/harness_host_claude.py"})
+        for path, recorded in t012_accepted_hashes().items():
+            self.assertEqual(sha256((ROOT / path).read_bytes()).hexdigest(), recorded, path)
+
+    def test_a_byte_change_to_any_protected_file_still_fails(self):
+        accepted = t012_accepted_hashes()
+        for path in PROTECTED_AT_BASE:
+            with self.subTest(path=path):
+                data = (ROOT / path).read_bytes()
+                # ``base`` stands for the bytes at BASE_COMMIT: unchanged files equal them, T012's ignore them
+                self.assertTrue(protected_file_ok(path, data, data, accepted))
+                self.assertFalse(protected_file_ok(path, data + b"\n", data, accepted))
+                self.assertFalse(protected_file_ok(path, data[:-1], data, accepted))
 
     def test_plugin_hook_files_equal_their_bytes_at_the_base_commit(self):
         if not base_available():

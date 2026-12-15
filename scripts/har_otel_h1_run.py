@@ -308,7 +308,7 @@ def _outcome_of(result: hc.ClaudeHostResult | None) -> str:
 def run_driver(args, system, *, ask=input, say=print, clock=lambda: datetime.now(timezone.utc), git=_git,
                open_tty=lambda: open("/dev/tty", encoding="utf-8"), preflight=t9.preflight, trusted=load_trusted,
                read=None, backend_factory=_mac.MacOSContainment, run_unit=hn.run_native_unit,
-               make_run=hh.HostQualificationRun, workdirs=t9._workdirs, inventory_of=_probes.credential_inventory,
+               make_run=hh.HostQualificationRun, workdirs=t9._workdirs, inventory_of=t9.read_inventory,
                probe_runner_of=_probes.make_f4_probe_runner) -> dict:
     attempts = check_attempts(args.attempts)
     commit = checkout(git)

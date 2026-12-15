@@ -450,6 +450,18 @@ class ClaudeHostTests(unittest.TestCase):
             self.assertEqual(self.state(outcome), "unobserved", odd)
             self.assertIn("unknown-event-type", outcome.observation.to_dict()["loss"]["transportErrors"])
 
+    def test_an_unhashable_system_subtype_is_an_unknown_event_not_a_crash(self):
+        # SPEC-082 T012 D1 (pr-1397): ``subtype in frozenset`` raised TypeError for a list or dict
+        for subtype in ([], ["hook_started"], {}, {"hook_started": 1}):
+            with self.subTest(subtype=subtype):
+                stdout = b"".join(canonical(e) + b"\n" for e in
+                                  (init(), {"type": "system", "subtype": subtype}, result()))
+                stream = hc._read_stream(stdout)
+                self.assertEqual(stream.errors, ["unknown-event-type"])
+                outcome = run((init(), {"type": "system", "subtype": subtype}, result()))
+                self.assertEqual(self.state(outcome), "unobserved")
+                self.assertIn("unknown-event-type", outcome.observation.to_dict()["loss"]["transportErrors"])
+
     def test_family_alias_accepts_only_its_resolved_id(self):
         def state(alias, model):
             return self.state(run((init(model=model), result()), request=hc.ClaudeRequest(SESSION, model=alias)))

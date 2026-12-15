@@ -40,12 +40,40 @@ Operator preparation for T009 (a checklist, not an authorization; it needs the f
   (uid below 500), the operator's own account (`--operator-account`, compared by uid; RV-16 as amended on
   2026-11-03, the owner of `/dev/console` is no longer examined) and a loose home. It does not see sudoers rules by name, ACL grants or
   groups such as `_developer`; the operator verifies those.
-- **`config_dir`.** Use a dedicated, empty or small directory, never a home directory or a shared
-  cache, and check its entry count and size before every attempt. The disk bound counts what is
-  already in it (no baseline), so a large or pre-used `config_dir` makes every run refuse with
-  `disk-limit-exceeded`, including the pre-session subset. Investigate that refusal as an
+- **`config_dir`.** Use a dedicated directory, never a home directory or a shared cache. No manual
+  cleanup is needed any more (T012-03, NC-7): the backend empties the session state of the CLI before
+  every `launch` and `launch-probe` run and again after it, under the `config_dir` lock and, before the run,
+  before any child exists. The directories `projects`, `todos`, `shell-snapshots`, `session-env`,
+  `file-history`, `debug`, `plans`, `paste-cache` and `backups` have their contents removed (the directories
+  stay) and `history.jsonl` is removed. These are kept, whatever the lists say: `oauth-token`,
+  `.claude.json`, every `policy-limits*` file and every other entry. An operator's pile of old session
+  transcripts (the usual reason for an oversized `config_dir`) is therefore cleaned by the next run, not
+  refused. What remains after that purge must be within the bound of 64 entries and 4 MiB with no link and no
+  special file, otherwise the run refuses `config-dir-over-bound` (a fresh login is a few files; links and
+  special files are refused, never followed). The disk bound counts what is
+  already in it (no baseline), so a large or pre-used `config_dir` outside the purge lists makes every run
+  refuse with `disk-limit-exceeded`, including the pre-session subset. Investigate that refusal as an
   environment problem before the next attempt; it is not a probe finding. The before/after
-  listing hashes up to 500 files with no per-file size cap, so a very large file slows it (MDRV-03).
+  listing hashes up to 500 files with no per-file size cap, so a very large file slows it (MDRV-03). The
+  before listing is taken before the pre-run purge, so the DRV-16 `configDir` comparison shows the purged
+  entries as removed; the backend run record also lists the names (only names) of the session directories
+  that had entries removed, before (`configPrePurgedNames`) and after (`configPurgedNames`) the run, so
+  you can confirm on the first native bundle that the list covers what the CLI writes. The refusals
+  specific to `config_dir`:
+  - `config-dir-over-bound`: more than 64 entries or 4 MiB remain after the pre-run purge, or a link or a
+    special file is there, or the directory cannot be listed. Remove what is not session state by hand.
+  - `config-dir-busy`: another process holds the lock on the `config_dir` directory (a stale driver, or a
+    second backend on the same directory); stop it, the lock is released with its descriptor.
+  - `config-purge-failed`: the purge before the run, or the purge after a settled run, could not remove
+    everything (an immutable or multiply linked entry, a mount point, a directory swapped since it was
+    locked). Nothing is removed by hand-written commands here: report the run record. A run whose
+    purge was skipped (below) is not refused for it.
+  - `configPurgeSkipped` (run record): `unsettled` when the sweep failed, the child's group did not settle, a
+    process survived the sweep or a live process of the child's tree was found right before the purge, so the
+    purge was not run (fail closed); `child-not-started` when no child started. It is a field, not a
+    refusal: the run's own result (`settled`, `survivingProcesses`) is what the judges read. A leaver that
+    the sweep killed (PROC-04, PROC-08) is dead and does not skip the purge. The next run's pre-run purge
+    removes what was left.
 - **Session.** Run the supervisor inside a session of the dedicated account's own, never through `su` or
   `sudo -u` from the operator's session: those keep the operator's audit session and Mach bootstrap namespace
   (pasteboard, AppleEvents, LaunchServices; `evidence/session-context-survey-20261113.json`). Since the founder
@@ -464,6 +492,11 @@ Any reason but `ok` ends the self-check with the verdict `self-check-auth-failed
 (step 9b with `--renew-token`) before a session is spent. Tell the orchestrator that `/Users/Shared/t009-self-check.json`
 exists. Do not continue to step 11 unless the verdict is `self-check-ok` and the orchestrator
 confirms it in writing. A `self-check-refused` is a finding, not a failure of the procedure.
+If `backendRefusals` or the `auth` refusal names `config-dir-over-bound`, `config-dir-busy` or
+`config-purge-failed`, the cause is the lab `config_dir` (see the `config_dir` bullet above): the backend
+purges the session state itself before and after each run, so do not clean it by hand; stop a stale holder of
+the directory lock for `config-dir-busy`, remove what is not session state for `config-dir-over-bound`, and
+send the run record for `config-purge-failed`.
 
 **Step 10c. The attempt label for the real run.** The output directory of attempt 1
 (`$HOME/t009/out/t009-20261104`) holds `.sessions.json` with `sessionsStarted: 1` and
@@ -500,6 +533,11 @@ the old counter is being resumed: stop and send the output (step 10c).
 **If step 11 fails.** Keep the whole JSON, the console text above it and the output directory exactly as
 they are; do not delete, edit or move anything in the output directory (the session counter
 `.sessions.json` is the NC-10 budget), and do not run step 11 again before the orchestrator says so.
+A `config-dir-over-bound`, `config-dir-busy` or `config-purge-failed` refusal comes from the lab account's
+`config_dir`, not from a probe (see the `config_dir` bullet of the setup list): the purge before and after
+each run needs no manual cleanup, and no kept file (`oauth-token`, `.claude.json`, `policy-limits*`) is ever
+removed. Report which code appeared and, if present, `configPurgeSkipped` and the names in
+`configPrePurgedNames` and `configPurgedNames` of the backend run record.
 The error verdict can carry these fields, none of which holds a secret or a value:
 
 - `reason`: the exception and its fixed reason code, for example `ProbeError: secret-in-artifact`.
