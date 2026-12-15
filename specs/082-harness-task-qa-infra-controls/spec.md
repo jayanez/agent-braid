@@ -347,6 +347,57 @@ expressible.
   the gap (Recommended)". Before the fix `test_view_serve` fails at import
   (`collection-setup`), so its 93 tests are not graded; the task is accepted and
   `view_serve` has no direct regression guard in this task.
+- **OD-14 Acceptance bar: gap class and double analysis (2026-12-15).** Answer "C: gap
+  class + double analysis (Recommended)", after the blind Claude and Codex reviews and the
+  two cross-critiques disagreed on 22 of 27 tasks (`evidence/owner-decisions-20261213.md`,
+  "Rulings after the OD-4 cross review"). A task is accepted when its oracle discriminates
+  the central behaviour of the fix, even if some stated behaviour is ungraded. Every task
+  is labelled `clean` or `with-gap`, with the cause (for example `ungraded-hunk`,
+  `collection-setup`, `reference-defect`, `partial-leak`). The label describes the task and
+  changes no `qaStatus`; a task with a `with-gap` label is not rejected for it. SPEC-083
+  MUST report every result on the whole corpus and on the clean subset (the tasks labelled
+  `clean`), and a conclusion holds only if it holds in both. The label is written with the
+  owner adjudication of T012 and cited in the T016 freeze packet; it adds no field to the
+  frozen task schema.
+- **OD-15 Read data files stay in `tests.patch` (2026-12-15).** Answer "Extend OD-11 +
+  pr-526 with gap (Recommended)". OD-11 is extended: a non-code data file that a test in
+  `tests.patch` reads stays in `tests.patch` as a fixture, instead of being dropped by
+  OD-8(b). Rule, deterministic and local to `scripts/har_corpus_tasks.py`
+  (`read_fixtures`): when the inventory's fail-to-pass ids include tests that the observed
+  oracle lacks (and that are not skip-guarded), the construction restores every dropped path
+  to its fix-commit state in a copy of the solved tree and runs the test modules once. The
+  missing ids that pass then depend on a dropped path. A dropped path is kept when
+  restoring all the others but it makes one of those ids fail again (leave-one-out, paths in
+  sorted order, no model, no network): a test reads it and fails only for want of it. The task is then rebuilt
+  once with the kept paths in `tests.patch` (build report field `readFixtures`). A path no
+  test reads is still dropped, and so is a path a test reads when the parent version of the
+  file suffices (the literal-path rule was rejected: it would also move the documents that
+  `pr-1013` and `pr-1026` merely read). The rule changed `pr-1134`
+  (`founder-decisions-20261106.json`) and `pr-524` (`docs/development/github-tracking.json` and the
+  specs/045 T007 owner disposition); the other 25 tasks are unchanged. `pr-526` is accepted
+  with a `with-gap` class like `pr-1026` under OD-12a: its resource-catalogue module fails
+  at import before the fix (`collection-setup`), so the resource profile binding is
+  ungraded. The reviews of the changed tasks are superseded
+  (`corpus/reviews/*/superseded-20261215/`), not rewritten.
+- **OD-16 Reference defects are recorded, not edited (2026-12-15).** Answer "Accept,
+  record and fix develop (Recommended)". `pr-1397`, `pr-1048` and `pr-959` are kept. The
+  adjudication records each defect of the historical fix that no oracle test covers
+  (`pr-1397`: a list or object event subtype raises an uncaught `TypeError` instead of
+  failing closed with `unknown-event-type`; `pr-1048`: `_locate` drops a multiline
+  finding from the diagnostic report; `pr-959`: `credential_values` skips silently).
+  develop is fixed in a separate pull request. The frozen reference solution is never
+  edited; the tasks are labelled `with-gap: reference-defect` (OD-14).
+- **OD-17 Partial leaks stay, outside the clean subset (2026-12-15).** Answer "Partial
+  leak, outside the clean subset (Recommended)". `pr-1428` and `pr-1649` stay, classed
+  `with-gap: partial-leak`, and are outside the clean subset: their `tests.patch` quotes
+  a line of the reference solution verbatim (a guard in `pr-1649`; text of the hash-pinned
+  fixture in `pr-1428`).
+- **OD-18 The addendum rule applies uniformly (2026-12-15).** Answer "Add the addendum
+  and rebuild (Recommended)". OD-9's per-task "Required interface details" apply to every
+  task whose oracle pins an interface constant, not to `pr-1376` alone. The constants
+  that the `pr-1348` oracle pins (refusal codes, message fragments, the refusal line and
+  exit code, the journal `models` shape and the new keyword and helper names) are added to
+  `corpus/statement-addenda.json` and the task is rebuilt through the same leak check.
 
 ## Open questions
 

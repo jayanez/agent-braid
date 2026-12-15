@@ -84,3 +84,30 @@ authorizes no run (`executionAuthorization` false).
 | Item | Question and evidence | Answer (verbatim label) | What it means |
 |---|---|---|---|
 | 16. Ungraded fraction | Whether to reject tasks whose reference solution has parts no oracle test grades, or to measure it. Evidence: 9 of 27 parts of `pr-1348` are ungraded. | "Measure on the whole corpus, descriptive (Recommended)" | OD-13 in `spec.md`: measure the ungraded-hunk fraction for every `qa-incomplete` task; descriptive only, no task is rejected because of it. |
+
+## Rulings after the OD-4 cross review (2026-12-14/15)
+
+The OD-4 cross review of the 27 public tasks is complete: the blind Claude review
+(`corpus/reviews/claude/`: 26 accept, 1 needs-owner), the blind Codex review
+(`corpus/reviews/codex/`: 22 reject, 5 accept; the two reviews disagree on 22 tasks and agree
+on `pr-1318`, `pr-1357`, `pr-1376`, `pr-1380` and `pr-1488`, all accept) and the two
+cross-critiques (`corpus/reviews/cross-critiques/claude-on-codex/`: 21 accept, 6 needs-owner;
+`corpus/reviews/cross-critiques/codex-on-claude/`: 18 accept, 3 reject, 6 needs-owner). The owner
+answered five questions in chat on 2026-12-14 and 2026-12-15. Labels verbatim. This record
+authorizes no run (`executionAuthorization` false). It fixes the acceptance bar and four
+task-level questions; it does not decide a review verdict by itself.
+
+| Item | Question and evidence | Answer (verbatim label) | What it means |
+|---|---|---|---|
+| Q1. Acceptance bar | Which bar decides a task when the reviews split (Codex rejects 22 of 27 on gaps in what the oracle grades; Claude accepts 26)? Evidence: the 22 disagreements between `corpus/reviews/claude/index.json` and `corpus/reviews/codex/index.json`, and the policy disagreements in `corpus/reviews/cross-critiques/claude-on-codex/pr-1048.json`, `pr-959.json` and `pr-1348.json` and in `corpus/reviews/cross-critiques/codex-on-claude/pr-1348.json`. | "C: gap class + double analysis (Recommended)" | OD-14 in `spec.md`: a task is accepted when its oracle discriminates the central behaviour, even if some stated behaviour is ungraded. Every task is labelled `clean` or `with-gap`, with the cause. SPEC-083 reports every result on the whole corpus and on the clean subset; a conclusion holds only if it holds in both. |
+| Q2. Tests that can never pass | A test that `tests.patch` adds needs a non-test data file that OD-8(b) dropped, so it fails on both trees and falls outside the oracle (`pr-1134`: `founder-decisions-20261106.json`; `pr-524`: `github-tracking.json` and the specs/045 T007 owner disposition); `pr-526`'s resource-catalogue module fails at import before the fix. Evidence: `corpus/reviews/cross-critiques/claude-on-codex/pr-1134.json`, `pr-524.json` and `pr-526.json` (all `needs-owner`; for `pr-526` the recommendation is the OD-12a treatment) and `corpus/reviews/cross-critiques/codex-on-claude/pr-1134.json`, `pr-524.json`. | "Extend OD-11 + pr-526 with gap (Recommended)" | OD-15 in `spec.md`: OD-11 is extended, so a non-code data file that a test in `tests.patch` reads stays in `tests.patch` as a fixture (`pr-1134`, `pr-524`); `pr-526` is accepted with a `with-gap` class like `pr-1026` under OD-12a. `pr-1134` and `pr-524` are rebuilt and their reviews superseded. |
+| Q3. Reference defects | The historical fix is itself defective on an input no test covers: `pr-1397` turns a fail-closed `unknown-event-type` into an uncaught `TypeError` for a list or object subtype (still on develop); smaller gaps in `pr-1048` (`_locate` drops a multiline finding from the diagnostic report) and `pr-959` (`credential_values` skips silently). Evidence: `corpus/reviews/cross-critiques/claude-on-codex/pr-1397.json` (`needs-owner`), `pr-1048.json` and `pr-959.json` (`accept`; the second asks to record the gap "in the adjudication"). | "Accept, record and fix develop (Recommended)" | OD-16 in `spec.md`: `pr-1397`, `pr-1048` and `pr-959` are kept; each reference defect is recorded in the adjudication; develop is fixed in a separate pull request; the frozen reference solution is never edited. |
+| Q4. Leaks | The `tests.patch` of `pr-1428` and `pr-1649` quotes a line of the reference verbatim (`pr-1649`: the guard `_require(type(executor) is ContainedExecutor, "executor-not-contained")`; `pr-1428`: text inside the hash-pinned fixture, which cannot be redacted without breaking the pin). Evidence: `corpus/reviews/cross-critiques/claude-on-codex/pr-1649.json` (`needs-owner`) and `pr-1428.json` (`accept`), `corpus/reviews/cross-critiques/codex-on-claude/pr-1649.json` (`reject`) and `pr-1428.json` (`needs-owner`). | "Partial leak, outside the clean subset (Recommended)" | OD-17 in `spec.md`: `pr-1428` and `pr-1649` stay, classed `with-gap: partial-leak`, and are outside the clean subset. |
+| Q5. `pr-1348` | The oracle pins interface constants (`resume-diverged`, `source-unavailable`, `seed-source-mismatch`) that its statement does not give, although the "Required interface details" rule applies when an oracle pins a constant. Evidence: `corpus/reviews/cross-critiques/codex-on-claude/pr-1348.json` (`needs-owner`), `corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json` (`accept`, a policy disagreement) and `corpus/reviews/codex/pr-1348.json`. | "Add the addendum and rebuild (Recommended)" | OD-18 in `spec.md`: the addendum rule applies uniformly. The interface constants that the `pr-1348` oracle pins are added to `corpus/statement-addenda.json` and the task is rebuilt. |
+
+## Limits of the 2026-12-14/15 rulings
+
+- The owner decides as owner, not as an independent reviewer. The rulings change the acceptance
+  bar and the construction of three tasks (`pr-1134`, `pr-524`, `pr-1348`); the reviews of those
+  three are superseded under `corpus/reviews/*/superseded-20261215/` and are not rewritten.
+- A `with-gap` label is a property of the task, not a rejection; it does not change `qaStatus`.

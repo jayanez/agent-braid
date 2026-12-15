@@ -7,7 +7,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P0 — review
 
-- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-13 (OD-8 to OD-13 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-18 (OD-8 to OD-13 added and decided on 2026-12-13, OD-14 to OD-18 on 2026-12-15, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
   Dependencies: none. Target files: `evidence/t001-owner-review.md`.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
   obtained: that record (2026-11-23). OD-1, OD-2, OD-3, OD-5, OD-6 and OD-7 took the
@@ -153,6 +153,25 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   note the gap (Recommended)"): `pr-1026` is accepted and `view_serve` has no direct
   regression guard in it (its test module fails at import before the fix); the review
   file is left byte-identical.
+  The blind Claude and Codex reviews and the two cross-critiques of the 27 public tasks
+  are recorded (`corpus/reviews/`). Owner rulings 2026-12-14/15
+  (`evidence/owner-decisions-20261213.md`, "Rulings after the OD-4 cross review"):
+  OD-14 ("C: gap class + double analysis (Recommended)"): accept a task whose oracle
+  discriminates the central behaviour, label every task `clean` or `with-gap` with the
+  cause, and have SPEC-083 report on the whole corpus and on the clean subset;
+  OD-15 ("Extend OD-11 + pr-526 with gap (Recommended)"): a data file that a test in
+  `tests.patch` reads stays in `tests.patch` (`pr-1134`, `pr-524` rebuilt), `pr-526`
+  accepted with gap like `pr-1026`; OD-16 ("Accept, record and fix develop
+  (Recommended)"): `pr-1397`, `pr-1048` and `pr-959` kept, the reference defect recorded
+  in the adjudication and develop fixed in a separate pull request, the frozen
+  reference never edited; OD-17 ("Partial leak, outside the clean subset
+  (Recommended)"): `pr-1428` and `pr-1649` stay as `with-gap: partial-leak`; OD-18
+  ("Add the addendum and rebuild (Recommended)"): the interface constants of the
+  `pr-1348` oracle are in `corpus/statement-addenda.json` and the task is rebuilt. The
+  reviews of the three rebuilt tasks are superseded under
+  `corpus/reviews/*/superseded-20261215/`; the owner adjudication of the remaining
+  disagreements and the per-task `clean` or `with-gap` labels are still to be written,
+  so T012 stays unticked.
 - [ ] T013 (REQ-012 / SC-012): Write the contamination record: canary id, public source date and relation to each
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store
