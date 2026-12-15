@@ -1,0 +1,66 @@
+{
+  "format": "braid-harness-task-review-preregistration-amendment/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "amendment": 1,
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:40:46Z",
+  "amends": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration.json",
+    "sha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf"
+  },
+  "ownerDecision": {
+    "date": "2026-12-15",
+    "ownerChoice": "Reanudar con enmienda (Recomendado)"
+  },
+  "madeAfterResultsSeen": "This amendment is made after the first 12 supplementary results (pr-1013 to pr-1348) were seen and recorded. It changes only the stop rule; those 12 records and the index entries for them stay as committed.",
+  "amendedStopRule": "A \"Selected model is at capacity\" reconnect notice does NOT stop the pass when that same run ends with exit code 0 and schema-valid output; the notice is recorded in the record's runErrorEvents. The pass still stops at once on: a run that fails or exits non-zero; a quota, usage-limit or rate-limit stop; a sign-in error; a model-unavailable error; a capacity notice that ends in a failed run; or invalid (missing or schema-invalid) output. No retries and no model switch.",
+  "unchanged": "Same model (gpt-6.2-sol), reasoning effort max, sandbox (workspace-write on the disposable work directory, network disabled), prompt and tooling as the preregistration; the tooling hashes below equal those of the preregistration.",
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver_supplementary.py",
+      "sha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    }
+  ],
+  "runner": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/resume_amended.py",
+    "sha256": "45867d707f7731232a2ccc779e08e0ff80688c6e1d076fc10d06404842728788",
+    "role": "calls the unchanged driver_supplementary.py once per task in the preregistered order and applies the amended stop rule to each run.json (exit 0, schema-valid raw output, every error event a capacity reconnect notice)"
+  },
+  "resume": {
+    "from": "pr-1357",
+    "tasks": [
+      "pr-1357",
+      "pr-1363",
+      "pr-1368",
+      "pr-1376",
+      "pr-1380",
+      "pr-1397",
+      "pr-1428",
+      "pr-1477",
+      "pr-1488",
+      "pr-1649",
+      "pr-462",
+      "pr-524",
+      "pr-526",
+      "pr-668",
+      "pr-959"
+    ],
+    "count": 15,
+    "order": "the preregistered alphabetical order"
+  },
+  "usageRule": "This pass is supplementary evidence for the owner adjudication only. It never replaces or changes a canonical verdict (corpus/reviews/codex/). Every result is kept whatever it says. All 27 tasks are run in the fixed order above. Canonical verdicts never change.",
+  "executionAuthorization": false
+}

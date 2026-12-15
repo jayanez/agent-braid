@@ -210,5 +210,12 @@
   ],
   "usageRule": "This pass is supplementary evidence for the owner adjudication only. It never replaces or changes a canonical verdict (corpus/reviews/codex/). Every result is kept whatever it says. All 27 tasks are run in the fixed order above.",
   "hashesRecordedBeforeAnyCrossCritique": true,
-  "executionAuthorization": false
+  "executionAuthorization": false,
+  "preregistrationAmendments": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-1.json",
+      "sha256": "27fe953fd422ac27ff31e66ca0392f8cd93cfc315d79f720b7974dc8ed944e5c",
+      "ownerChoice": "Reanudar con enmienda (Recomendado)"
+    }
+  ]
 }
