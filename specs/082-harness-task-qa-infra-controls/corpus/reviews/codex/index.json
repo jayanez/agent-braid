@@ -11,7 +11,7 @@
     "modelId": "gpt-6.1-terra",
     "harness": "codex-cli 0.177.4, codex exec -s read-only, reasoning effort high"
   },
-  "recordedAt": "2026-12-14T22:50:22Z",
+  "recordedAt": "2026-12-15T11:08:42Z",
   "hashesRecordedBeforeAnyCrossCritique": true,
   "claudeHalfSeenByCodex": false,
   "tasksReviewed": 27,
@@ -30,8 +30,8 @@
     }
   ],
   "verdictCounts": {
-    "reject": 22,
-    "accept": 5
+    "reject": 21,
+    "accept": 6
   },
   "reviews": [
     {
@@ -83,6 +83,12 @@
       "verdict": "reject"
     },
     {
+      "taskId": "pr-1134",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+      "sha256": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a",
+      "verdict": "reject"
+    },
+    {
       "taskId": "pr-1299",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1299.json",
       "sha256": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81",
@@ -93,6 +99,12 @@
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1318.json",
       "sha256": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0",
       "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1348",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+      "sha256": "2cab209943100434f57c4f834fb0e102a0a15aa0ccae775d7ee4fb212abeed66",
+      "verdict": "reject"
     },
     {
       "taskId": "pr-1357",
@@ -159,6 +171,12 @@
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
       "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
       "verdict": "reject"
+    },
+    {
+      "taskId": "pr-524",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+      "sha256": "fd803a552bc7211ba2b7f5e48045f8bf30c271b7be0ae725948f7d2e0ae697ec",
+      "verdict": "accept"
     },
     {
       "taskId": "pr-526",
@@ -245,8 +263,78 @@
         "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/superseded-20261215/pr-524.json"
       }
     ],
-    "currentEntryCount": 24,
-    "aggregatesNote": "Every aggregate field of this index (task counts, verdict or disposition counts, summaries, owner questions) is as recorded before the supersession and still counts the three superseded tasks; hashes in other indexes that cite this index are the hashes of the version before this change (indexBeforeSha256).",
-    "newReviewsWritten": false
+    "currentEntryCount": 27,
+    "aggregatesNote": "Updated 2026-12-15 after the new blind reviews of the three rebuilt tasks (rerun20261215): tasksReviewed and verdictCounts now count the 27 current reviews (24 carried over from the 2026-12-14 run at corpusCommit above, 3 new at rerun20261215.corpusCommit). The superseded records and indexBeforeSha256 are unchanged history.",
+    "newReviewsWritten": true
+  },
+  "rerun20261215": {
+    "date": "2026-12-15",
+    "reason": "blind Codex reviews of pr-1134, pr-524 and pr-1348 as rebuilt under OD-15 and OD-18",
+    "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+    "reviewer": {
+      "name": "codex",
+      "label": "model",
+      "modelId": "gpt-6.1-terra",
+      "harness": "codex-cli 0.177.4 via npx -y @openai/codex@0.177.4 (D-B1), codex exec -s read-only --ephemeral, reasoning effort high, approvals off, user config ignored"
+    },
+    "tooling": [
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+        "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+        "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+        "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+        "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+        "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+        "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+      }
+    ],
+    "toolingNote": "D-B2 (owner, 2026-12-15): the original driver and rules file were lost; these reviews ran with the reconstruction, which is not byte-identical to the original. pr-1134 ran with an earlier driver.py (SHA-256 7ad73e0d6a8e762b95225caa58cac3f1c77515a2c6f01f782bbe29f740e360c6) that differed only in its command audit; see that record's deviations.",
+    "entries": [
+      {
+        "taskId": "pr-1134",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+        "sha256": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a",
+        "verdict": "reject",
+        "recordedAt": "2026-12-15T11:07:58Z",
+        "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+        "rawOutputSha256": "6f354a9a044e63d360d36041dc0d59eb6d394828efd0f7398b280a028d7dde3a"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+        "sha256": "2cab209943100434f57c4f834fb0e102a0a15aa0ccae775d7ee4fb212abeed66",
+        "verdict": "reject",
+        "recordedAt": "2026-12-15T11:07:58Z",
+        "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+        "rawOutputSha256": "2b23f0a4a4835b91593716e04c31fb9652a91ca21f8b89d190a5f4819a12f8d3"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+        "sha256": "fd803a552bc7211ba2b7f5e48045f8bf30c271b7be0ae725948f7d2e0ae697ec",
+        "verdict": "accept",
+        "recordedAt": "2026-12-15T11:07:58Z",
+        "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+        "rawOutputSha256": "dc10f821d1733e200c0e65a162f1eef41049747c5d3752b64f942cc9200ebd4e"
+      }
+    ],
+    "claudeHalfSeenByCodex": false,
+    "hashesRecordedBeforeAnyCrossCritique": true,
+    "crossCritiquesWritten": false
   }
 }

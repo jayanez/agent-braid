@@ -12,7 +12,7 @@
     "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
   },
   "date": "2026-12-13",
-  "recordedAt": "2026-12-13T19:05:09Z",
+  "recordedAt": "2026-12-15T11:08:42Z",
   "hashesRecordedBeforeAnyCodexReview": true,
   "codexReviewsExisting": 0,
   "tasksReviewed": 27,
@@ -31,8 +31,8 @@
     }
   ],
   "verdictCounts": {
-    "accept": 26,
-    "reject": 0,
+    "accept": 25,
+    "reject": 1,
     "needs-owner": 1
   },
   "reviews": [
@@ -179,6 +179,24 @@
       "path": "corpus/reviews/claude/pr-1649.json",
       "sha256": "1e7bff8b524f515098e615919c5d01ee15d753992abf057eaa857623f80a0754",
       "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1134",
+      "path": "corpus/reviews/claude/pr-1134.json",
+      "sha256": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1348",
+      "path": "corpus/reviews/claude/pr-1348.json",
+      "sha256": "3b80fd98f09d6b1aac225eb57648b686683b8669a721092f33ac068d4a2b874d",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-524",
+      "path": "corpus/reviews/claude/pr-524.json",
+      "sha256": "f5a24fcb9637c60352c77f99b17c11c06138d69343d196d14741ba068fb2a749",
+      "verdict": "accept"
     }
   ],
   "ownerAdjudications": [
@@ -230,8 +248,40 @@
         "supersededPath": "corpus/reviews/claude/superseded-20261215/pr-1348.json"
       }
     ],
-    "currentEntryCount": 24,
-    "aggregatesNote": "Every aggregate field of this index (task counts, verdict or disposition counts, summaries, owner questions) is as recorded before the supersession and still counts the three superseded tasks; hashes in other indexes that cite this index are the hashes of the version before this change (indexBeforeSha256).",
-    "newReviewsWritten": false
+    "currentEntryCount": 27,
+    "aggregatesNote": "Updated 2026-12-15 after the new blind Claude reviews of the three rebuilt tasks (rerun20261215, committed in fcf700e5): tasksReviewed and verdictCounts now count the 27 current reviews. The superseded records and indexBeforeSha256 are unchanged history.",
+    "newReviewsWritten": true
+  },
+  "rerun20261215": {
+    "date": "2026-12-15",
+    "reason": "blind Claude reviews of pr-1134, pr-524 and pr-1348 as rebuilt under OD-15 and OD-18",
+    "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+    "recordCommit": "fcf700e575a4e427ebafec725132fc8b2bf923c9",
+    "entries": [
+      {
+        "taskId": "pr-1134",
+        "path": "corpus/reviews/claude/pr-1134.json",
+        "sha256": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824",
+        "verdict": "accept",
+        "recordedAt": "2026-12-15T08:03:01Z"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "corpus/reviews/claude/pr-1348.json",
+        "sha256": "3b80fd98f09d6b1aac225eb57648b686683b8669a721092f33ac068d4a2b874d",
+        "verdict": "reject",
+        "recordedAt": "2026-12-15T08:03:01Z"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "corpus/reviews/claude/pr-524.json",
+        "sha256": "f5a24fcb9637c60352c77f99b17c11c06138d69343d196d14741ba068fb2a749",
+        "verdict": "accept",
+        "recordedAt": "2026-12-15T08:03:01Z"
+      }
+    ],
+    "hashesRecordedBeforeTheNewCodexReviews": true,
+    "note": "The three records were committed in fcf700e5 (2026-12-15T08:04Z) before the new Codex reviews ran (2026-12-15T11:04Z onward); their hashes are listed here unchanged.",
+    "crossCritiquesWritten": false
   }
 }
