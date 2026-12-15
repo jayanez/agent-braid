@@ -11,15 +11,19 @@ T009 pre-flight (account, session ownership, pins, config dir, operator account)
   environment hash recomputed in this session against the issued one, the qualified policy, the MDRV-04
   guard, the window, the hash-pinned founder record and D2 caps, and the units left; nothing native runs;
 * ``--founder-go``: builds the T005 backend from the founder-issued records (not attempt records),
-  and runs up to ``--units`` serial units (at most ``MAX_UNITS`` for the whole cohort, the founder's
-  2026-11-06 choice kept on 2026-11-13, 2026-11-14 and 2026-11-17, below the D2 maximum of 16; each attempt counts its
-  started units in ``<out-dir>/t008-units.json`` after admission and right before each launch, and every later attempt subtracts them). Each unit asks the
-  operator for the usage card before and after (NC-6), admits through ``HostQualificationRun`` (D2 caps, stop conditions, containment verification),
-  runs one read-only Haiku session through the native transport (the backend repeats the NC-11
-  pre-session check) and settles against the caps. Any stop ends the cohort.
+  and runs up to ``--units`` serial units (at most ``MAX_UNITS`` for the whole ``COHORT``, founder decision
+  T008-13 of 2026-12-15, below the D2 maximum of 16; each attempt counts its started units in
+  ``<out-dir>/t008-units.json``, tagged with ``COHORT``, after admission and right before each launch, and every
+  later attempt of the same cohort subtracts them; ledgers of the 2026-11 cohort carry no tag and are checked but
+  not counted). Each unit asks the operator for the usage card before and after (NC-6), admits through
+  ``HostQualificationRun`` (D2 caps, stop conditions, containment verification), runs one read-only Haiku session
+  through the native transport (the backend repeats the NC-11 pre-session check) and settles against the caps.
+  Any stop ends the cohort. The report lists, per unit, the ``config_dir`` purge outcome before and after the
+  launch (``configPurge``: counts and the fixed session-state names only), so that a later unit's empty pre-run
+  purge shows the earlier unit left no session state behind.
 
-Window: a unit starts only if it can end inside ``WINDOW`` (the founder's schedule) and before the issued
-records expire.
+Window: a unit starts only if it can end inside ``WINDOW`` (T008-13: 2026-12-16 to 2026-12-22 UTC) and before
+the issued records expire. The T008-11 verdict stays historical (T008-12); this cohort is evidence for a new one.
 ``executionAuthorization`` is false in every output; the verdict is evidence for the founder's T008 record.
 """
 from __future__ import annotations
@@ -48,8 +52,11 @@ from agent_braid.system_one import canonical  # noqa: E402
 from hashlib import sha256  # noqa: E402
 
 MODEL = "haiku"  # the one model the cohort requests and the report checks against
-MAX_UNITS = 6  # founder, 2026-11-06 (decision 2/5); raised to 6 on 2026-11-18 (T008-10, supersedes T008-9)
-WINDOW = (datetime(2026, 11, 9, 20, 30, tzinfo=timezone.utc), datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc))
+# founder T008-13 (2026-12-15): at most 3 serial units for the new cohort, 2026-12-16 00:00 to 2026-12-22 23:59 UTC;
+# the 2026-11 cohort (cap 6, window to 2026-11-30) is closed and its units do not count here
+MAX_UNITS = 3
+WINDOW = (datetime(2026, 12, 16, 0, 0, tzinfo=timezone.utc), datetime(2026, 12, 22, 23, 59, tzinfo=timezone.utc))
+COHORT = "2026-12"  # tag of this cohort's unit ledgers; only ledgers with this tag count against MAX_UNITS
 # SPEC-065 T016 issuance of 2026-12-15; it supersedes the 2026-11-17 one (#1981 moved the containment and host
 # modules and the probe catalog)
 TRUSTED = {"containment_sha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
@@ -57,12 +64,15 @@ TRUSTED = {"containment_sha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb5
 ISSUANCE = "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json"
 ISSUANCE_SHA256 = "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37"
 ENVIRONMENT = "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/environment.json"
-FOUNDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json"
-FOUNDER_DECISIONS_SHA256 = "ecf289a4075fd34c9a660e50a42f1c20430e458accd4f8a723180bcc0294280c"
+# founder T008-12/T008-13 (2026-12-15): same issued records, new cohort terms
+FOUNDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215-cohort.json"
+FOUNDER_DECISIONS_SHA256 = "e5d1f9c793e784f6bf14aea7457d4a65d555f8ffb5277a8046e8d9aecc4f5d97"
 D2_CAPS = "specs/049-harness-evaluation-learning/evidence/registration/d2-caps-founder-decision-20261031.json"
 D2_CAPS_SHA256 = "b1851e1c1e0d075368cd8193c97ae1e322fcce8a5d94f23762f3dd4aed4d2d88"
 SESSION = "00000000-0000-4000-8000-%012d"
 LEDGER = "t008-units.json"  # in each attempt's --out-dir: units started, counted after admission, before each launch
+# the fixed reasons ``_mac._purge_skip_reason`` can give; any other value is reported as "other"
+PURGE_SKIP_REASONS = ("child-not-started", "unsettled")
 _CLOCK = re.compile(r"([01]?[0-9]|2[0-3]):([0-5][0-9])\Z")
 _DATE_CLOCK = re.compile(r"(\d{4}-\d{2}-\d{2}) ([01]?[0-9]|2[0-3]):([0-5][0-9])\Z")
 
@@ -144,8 +154,10 @@ def check_window(now: datetime, issued: hn.IssuedRecords) -> None:
 
 
 def units_started(parent: Path) -> int:
-    """Units started by every earlier T008 attempt under ``parent``: the founder's cap of four is for the whole
-    cohort, not per invocation, so a new label never resets it. Anything unreadable refuses."""
+    """Units started by every earlier attempt of ``COHORT`` under ``parent``: the founder's cap (``MAX_UNITS``) is
+    for the whole cohort, not per invocation, so a new label never resets it. Every ledger is checked; one
+    without a ``cohort`` tag (the 2026-11 cohort) or with another tag is not counted. Anything unreadable, or a
+    tag that is not a string, refuses."""
     total = 0
     try:
         for entry in sorted(parent.iterdir()) if parent.exists() else []:
@@ -153,10 +165,12 @@ def units_started(parent: Path) -> int:
             if entry.is_symlink() or not entry.is_dir() or ledger.is_symlink():
                 raise ValueError(entry.name)
             if ledger.exists():
-                value = json.loads(ledger.read_bytes()).get("unitsStarted")
-                if type(value) is not int or value < 0:
+                content = json.loads(ledger.read_bytes())
+                value, cohort = content.get("unitsStarted"), content.get("cohort")
+                if type(value) is not int or value < 0 or (cohort is not None and type(cohort) is not str):
                     raise ValueError(entry.name)
-                total += value
+                if cohort == COHORT:
+                    total += value
     except (OSError, ValueError, AttributeError):
         raise t9.AttemptRefused(["unit-ledger-unreadable"]) from None
     return total
@@ -170,7 +184,7 @@ def write_ledger(out_dir: Path, started: int, *, create: bool = False) -> None:
             out_dir.mkdir(mode=0o700)
         tmp = out_dir / (LEDGER + ".tmp")
         with open(tmp, "w", encoding="utf-8") as handle:
-            json.dump({"unitsStarted": started}, handle)
+            json.dump({"cohort": COHORT, "unitsStarted": started}, handle)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp, out_dir / LEDGER)
@@ -216,6 +230,36 @@ def host_summary(result: hc.ClaudeHostResult, requested_model: str | None = None
             "hostVersion": data["hostVersion"], "hostModel": shown_model}
 
 
+def _purge_int(value) -> int | None:
+    return value if type(value) is int else None
+
+
+def _purge_names(value) -> list[str]:
+    """Only the fixed session-state names: never a path, account, hash or any other string."""
+    allowed = (*_mac.CONFIG_SESSION_DIRS, *_mac.CONFIG_SESSION_FILES)
+    return [name for name in value if type(name) is str and name in allowed] if isinstance(value, list) else []
+
+
+def purge_summary(unit: int, records) -> dict:
+    """The ``config_dir`` purge outcome of one unit from its backend records: the last ``launch`` record, counts,
+    flags and fixed names only. ``None``/``[]`` when the unit has no launch record."""
+    launch = [r for r in records if isinstance(r, dict) and r.get("entry") == "launch"]
+    record = launch[-1] if launch else {}
+    skipped = record.get("configPurgeSkipped")
+    failed = record.get("configPurgeFailed")
+    return {"unit": unit, "prePurged": _purge_int(record.get("configPrePurged")),
+            "prePurgedNames": _purge_names(record.get("configPrePurgedNames")),
+            "purged": _purge_int(record.get("configPurged")),
+            "purgedNames": _purge_names(record.get("configPurgedNames")),
+            "purgeFailed": failed if type(failed) is bool else None,
+            "purgeSkipped": None if skipped is None else (skipped if skipped in PURGE_SKIP_REASONS else "other")}
+
+
+def _evidence(backend) -> list:
+    records = getattr(backend, "run_evidence", [])
+    return records if isinstance(records, list) else []
+
+
 def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now(timezone.utc),
                backend_factory=_mac.MacOSContainment) -> dict:
     report = t9.preflight(args, system)
@@ -254,7 +298,7 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
         backend.close()
         cleanup()
         raise
-    records, stop, summaries = [], None, []
+    records, stop, summaries, purges = [], None, [], []
     if units < 1:
         backend.close()
         cleanup()
@@ -266,6 +310,7 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
             if before is None:
                 stop = "before-reading-refused"
                 break
+            mark = len(_evidence(backend))
             try:
                 outcome = hn.run_native_unit(
                     run=run, backend=backend, workdir=workdir(), containment=issued.host,
@@ -282,7 +327,12 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
                     on_launch=lambda: write_ledger(out_dir, index + 1))
             except (hh.HostGateError, hc.ClaudeHostError, _mac.LabError, hn.NativeWiringError) as exc:
                 stop = exc.reason
+                purges.append(purge_summary(index + 1, _evidence(backend)[mark:]))
                 break
+            except BaseException:
+                purges.append(purge_summary(index + 1, _evidence(backend)[mark:]))
+                raise
+            purges.append(purge_summary(index + 1, _evidence(backend)[mark:]))
             if outcome.result is not None:
                 summaries.append({"unit": index + 1, **host_summary(outcome.result, MODEL)})
             say(f"[T008] unit {index + 1}: completed={outcome.record.completed} breach={outcome.record.breach}")
@@ -291,21 +341,21 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
                 break
     except BaseException as exc:  # Ctrl-C, SIGTERM-as-exception or a bug: keep the evidence, then re-raise
         stop = f"aborted:{type(exc).__name__}"
-        print(json.dumps(_report(args, run, backend, stop, "cohort-aborted", summaries), indent=2, sort_keys=True))
+        print(json.dumps(_report(args, run, backend, stop, "cohort-aborted", summaries, purges), indent=2, sort_keys=True))
         exc.t008_reported = True
         raise
     finally:
         backend.close()
         cleanup()
     return _report(args, run, backend, stop or run.stopped,
-                   "cohort-finished" if not (stop or run.stopped) else "cohort-stopped", summaries)
+                   "cohort-finished" if not (stop or run.stopped) else "cohort-stopped", summaries, purges)
 
 
-def _report(args, run, backend, stopped, verdict, hosts=()) -> dict:
+def _report(args, run, backend, stopped, verdict, hosts=(), purges=()) -> dict:
     host = run.verdict().to_dict()
     return {"verdict": verdict, "attempt": args.attempt, "units": host["units"], "stopped": stopped,
             "hostVerdict": host, "hostRuns": list(hosts), "backendRefusals": t9.refusal_evidence(backend),
-            "executionAuthorization": False}
+            "configPurge": list(purges), "executionAuthorization": False}
 
 
 def parser():
