@@ -1,0 +1,371 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1069",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+    "sha256": "c80df8fc629ac17bbcddab5fdeadc067a2a47fcb889ff401105ef49be86d3d0c",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_MISSES_CORE_BEHAVIOR",
+      "STATEMENT_UNDERSPECIFIED",
+      "INCIDENTAL_FAIL_TO_PASS"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1069.json",
+    "sha256": "454e8ff012a220c65bcae31f126ecfcec379165c2b084cd0a3ec9b90a67351c8",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t009_attempt",
+      "test_harness_containment_macos"
+    ],
+    "oracle": {
+      "failToPass": 20,
+      "passToPass": 101,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_har_t009_attempt.SystemTests.test_a_traverse_only_home_counts_as_traversable",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_har_t009_attempt.SystemTests.test_walk_raises_on_an_unlistable_subdirectory",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.CompileCheckTests.test_rendered_profiles_compile_deny_unlisted_exec_and_run_a_listed_one",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveDiskBoundProbeTests.test_a_config_dir_over_the_bound_by_itself_is_caught",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveDiskBoundProbeTests.test_the_default_entry_bound_trips_on_config_dir_alone_and_on_the_three_trees_together",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_a_callback_failing_on_the_final_tail_refuses_too",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_a_callback_that_sets_cancel_kills_and_settles_the_group",
+        "initial": "test-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_a_raising_callback_still_settles_and_refuses_with_a_fixed_reason",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_chunks_arrive_in_order_complete_and_while_the_child_runs",
+        "initial": "test-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_no_chunk_is_delivered_after_the_callback_requested_the_stop",
+        "initial": "test-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_nothing_past_max_output_bytes_is_delivered",
+        "initial": "test-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_the_tail_written_just_before_exit_is_still_delivered_once",
+        "initial": "test-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_without_a_callback_the_result_is_identical",
+        "initial": "test-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.PolicyTests.test_executable_ancestors_and_file_must_be_owned_by_root_or_the_dedicated_user",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.ProcessAccountingTests.test_the_real_process_table_agrees_with_the_os",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_a_failed_upstream_connect_is_counted_apart",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_a_silent_client_is_a_counted_timeout_and_capacity_overflow_is_denied",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_counters_record_the_tunnel_its_target_and_the_bytes_in_both_directions",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_counters_tell_allowed_denied_and_direct_requests_apart",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_refuses_other_hosts_methods_and_sni",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_relays_allowed_endpoint_with_matching_sni",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_the_accept_loop_dying_is_visible_but_closing_is_not_a_failure",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_a_dead_accept_loop_refuses_the_next_pre_session_then_recovers",
+        "initial": "test-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_account_facts_fail_closed_when_the_system_cannot_say",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_candidate_must_be_a_private_child_of_run_root",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_console_owner_is_not_a_reason_to_refuse",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_dedicated_account_must_be_unprivileged_not_the_operator_with_a_private_home",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_executable_below_writable_directory",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_executable_drift_and_symlink",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_leftover_run_directory_refuses_the_next_run",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_mechanism_absent_or_not_root_owned",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_mechanism_binary_hash_changed",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_operator_account_must_resolve_to_a_human_account",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_policy_compile_failure_and_allowed_exec",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_proxy_port_unavailable",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_qualification_for_another_environment_or_expired",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_run_fixture_needs_supervisor_tmpdir_and_never_simulates",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_run_probe_refuses_and_records_too",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_self_check_returns_allowed_or_fails",
+        "initial": "test-error",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_the_operator_used_for_the_decision_is_in_the_evidence",
+        "initial": "test-error",
+        "solved": "assertion"
+      }
+    ],
+    "collectedOutsideOracleCount": 83
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/recheck-t009-accounting.md",
+      "specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 16,
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 7
+      },
+      "ungradedFraction": 0.4375,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "26,8",
+          "old": "26,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "448,12",
+          "old": "446,10"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "922,10",
+          "old": "884,8"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1044,8",
+          "old": "984,9"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1419,19",
+          "old": "1360,13"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1520,7",
+          "old": "1451,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1530,4",
+          "old": "1461,4"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_MISSES_CORE_BEHAVIOR (fact): the integration tests for unrelated processes, unreadable members, the watchdog scope, noise counts and group orphans are in tests.patch but in neither list.",
+      "classification": "verified-true",
+      "evidence": "Scratch run, Linux host: test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle, test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not, test_the_memory_watchdog_measures_only_the_childs_own_tree, test_the_noise_counts_are_integers_in_the_run_evidence and test_an_orphan_of_the_childs_group_is_an_escape_even_if_never_seen_with_the_child_as_parent are 'test-error' initially and 'code-error' after the reference: they need a real macOS process table, so OD-8(a) excludes them. t009-ablation: 7 of 16 hunks ungraded, all in harness_containment_macos.py."
+    },
+    {
+      "claim": "INCIDENTAL_FAIL_TO_PASS: seven LiveOutputTests/RefusalTests fail-to-pass ids fail only because the patched host() helper patches the not-yet-existing _process_links.",
+      "classification": "verified-true",
+      "evidence": "Initial tree: AttributeError '... does not have the attribute _process_links' raised from tests/test_harness_containment_macos.py:176 (host()). Counted as fail-to-pass by OD-10. The Claude blind review reported the same (as six RefusalTests ids)."
+    },
+    {
+      "claim": "ORACLE_MISSES_CORE_BEHAVIOR / INCIDENTAL_FAIL_TO_PASS (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-10 makes the incidental ids legitimate; the excluded integration tests are a host limitation of a macOS backend graded on Linux. Not covered by an explicit ruling for a task whose headline behaviour is in the excluded set: see the question."
+    },
+    {
+      "claim": "STATEMENT_UNDERSPECIFIED",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task."
+    },
+    {
+      "claim": "The kinfo fakes are built from the module's own offsets, so the Darwin ABI is unchecked.",
+      "classification": "verified-true",
+      "evidence": "Both blind reviews found this; inherent to fakes on a Linux grader."
+    },
+    {
+      "claim": "tests.patch docstrings describe the classification approach.",
+      "classification": "policy",
+      "evidence": "No rule bars comments in test files (OD-8(b) is a path rule)."
+    }
+  ],
+  "claudeReviewMissed": [],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Facts agreed by both reviews; the Claude blind review flagged the same excluded tests as a concern but accepted.",
+      "No ruling yet covers a task whose title behaviour is graded only by tests that cannot run on the pinned Linux host."
+    ],
+    "question": "In pr-1069 the behaviour named by the title in a real run (an unrelated new same-uid process is neither killed nor counted; an unreadable member refuses while an unreadable unrelated process does not) is tested only by SupervisedRunTests that fail on both sides on the Linux build host and are outside the oracle; the oracle grades the helper-level rules (_kinfo, task reads, resident bytes, lineage) with fakes. Accept with the host gap recorded, or reject?",
+    "recommendation": "Accept with the gap recorded: the 13 fail-to-pass tests that are not incidental (process accounting helpers, lineage, sweep identity, driver noise level) discriminate the classification rules the integration depends on; the same host limitation already applies to pr-1049, pr-1077 and pr-959 and is a property of grading macOS code on Linux.",
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

@@ -5,6 +5,12 @@ applied on top. The tests below fail; make them pass.
 
 Reported behaviour: accept resolved Haiku id for the haiku alias in T008 units.
 
+Required interface details:
+
+- `agent_braid.harness_host_claude.model_matches(requested, reported)` returns whether a reported model id satisfies the requested model (a non-string reported value never matches).
+- `scripts/har_t008_unit.py` has `host_summary(result, requested_model=None)`, which returns a dict with exactly the keys `terminal`, `streamErrors` (sorted fixed terminal error codes such as `model-drift`), `transportErrors`, `exitCode`, `timedOut`, `cancelled`, `settled`, `outputTruncated`, `hostVersion` and `hostModel`; the unit report lists the per-unit host summaries under `hostRuns`.
+- A stream line whose `type` is exactly `rate_limit_event` is a known event type: it does not make the run unobserved and its content is never exported.
+
 Change the code, not the tests, so that the 21 failing tests pass and the 78 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

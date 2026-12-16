@@ -1,0 +1,105 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1649",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649.json",
+    "sha256": "fbd327a7bd34199889616c09a45a1a871404525899308364751c6d1ca94910e7"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/statement.md",
+      "sha256": "0271811efa7a0d2d3f5a347ce7f8c5f5d4305f96c25bcbcf97f93d516af53089"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/tests.patch",
+      "sha256": "f0ad1308cecf3ef0b5fa97367db652e791d2012dac4ae67c3d3aaee7190ee9bf"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/reference-solution.patch",
+      "sha256": "6f79c3966871cb461f6b23435c09c0fcb9eb6688d92befb9a39b7beeae11448e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+    "failToPass": 40,
+    "passToPass": 48
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:49:07Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1649.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_harness_tools.py",
+      "repo/agent_braid/harness_tools.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, both patches, the listed test bodies in the initial test module, the exercised adapter code, and the repository license. Applied the test and reference patches mentally; no files were changed and no tests were executed.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "tests.patch contains the exact new reference guard in test_mutation_control_contained_executor_gate: `_require(type(executor) is ContainedExecutor, \"executor-not-contained\")`. The test also requires a function named `_run_helper_double`, exactly one direct call to it in harness_tools.py, and its absence from __all__. These disclose and enforce the reference implementation's structure, beyond specifying the outcome. The statement itself does not contain the guard."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The stated behavior is pinned by test_public_run_helper_refuses_a_non_contained_executor_before_run, which checks both a double and a subclass and verifies neither run nor teardown is called. test_contained_executor_methods_cannot_be_replaced_per_instance protects the exact-type gate from instance method replacement. The 36 other listed fail-to-pass tests primarily exercise pre-existing adapter behavior through the newly named double entry: pinned_helper_runs and integer_fields cover successful execution and substitution; argument_injection, argv_byte_budget, exec_record_must_bind, forged_exec_view and input_resources cover input validation; double_cannot_spoof, malformed_outcome, network_attempt, timeout, killed_or_failing_child, output_and_stderr, missing_artifact, unexpected_artifact, write_budget, checker_is_mandatory and teardown_leftovers cover refusal and cleanup; mutants_are_isolated and the 17 other mutation_control tests check their named guards. These fail initially mostly because `_run_helper_double` is absent, rather than because those existing behaviors need repair. The 48 pass-to-pass tests guard contract, allowlist, effect, resource, validation and containment behavior. The oracle is broad, but its source-text and AST assertions overconstrain implementation."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "In agent_braid/harness_tools.py, the public exact-type gate and delegation are graded by test_public_run_helper_refuses_a_non_contained_executor_before_run and test_mutation_control_contained_executor_gate; `__slots__ = ()` is graded by test_contained_executor_methods_cannot_be_replaced_per_instance. Moving the existing adapter body to `_run_helper_double` is exercised by the double-based tests and its interface and call structure are enforced by test_double_entry_is_test_only. The final change from `isinstance(executor, ContainedExecutor)` to exact type inside the double entry is not graded: no test supplies a ContainedExecutor subclass to that entry and asks whether it can spoof a containment refusal. The module and function docstring changes are also not graded. The fix is small and correctly enforces the public API boundary, but the private entry remains callable by in-process code, as the reference docstring acknowledges."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement identifies the failing IDs and desired public refusal; tests.patch supplies the error reason, exact executor identity requirement, private test entry signature and other asserted details. Existing harness_tools.py contains the adapter logic to preserve. No hidden constant is needed."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The public test covers a normal double and one subclass, not arbitrary tampering with the ContainedExecutor class. More directly, `_run_helper_double` accepts an arbitrary executor and is callable by any in-process caller; the test only prevents direct textual references from other shipped modules and direct calls within harness_tools.py. This matches the reference's stated API-boundary limitation, but the tests do not establish a process or security sandbox. Restoring tests prevents test-file edits or skips from being a grading shortcut."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The sole reported behavior, refusing non-contained executors before run, matches the reference and is tested. The statement does not explain the exact-type rule, method immutability, refusal reason or private double entry; those are discoverable from tests.patch. In particular, the mutation-control string and AST test prescribe code-level implementation details rather than merely the behavior."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record states that the patches derive from the repository's own history with no third-party material added. The changed source and test are repository files, the test has an AGPL-3.0-only SPDX header, and repo/LICENSE assigns own software and tests AGPL-3.0-only and documentation CC-BY-SA-4.0. No contrary evidence appeared in the reviewed material."
+    }
+  },
+  "commonObservations": [
+    "Most fail-to-pass IDs are existing adapter tests redirected to a new private entry, so their initial failures do not independently demonstrate defects in the existing adapter checks.",
+    "The reference's exact-type check inside the private double entry and its documentation hunks have no identified oracle test that fails if those changes are removed."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK: tests.patch embeds the exact new reference guard and enforces the reference's private function and call structure."
+  ],
+  "rawOutputSha256": "0d90455991f515dd0dfd38d45c11c0befecfec08190d5f389a39c1e779e536e0",
+  "executionAuthorization": false
+}

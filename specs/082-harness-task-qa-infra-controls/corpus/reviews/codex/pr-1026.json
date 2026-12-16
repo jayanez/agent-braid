@@ -1,0 +1,166 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1026",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026.json",
+    "sha256": "d3957f1635f82351a70b0f03e3f4c5d3d2d0ed71536d5dbd65b23e3eb1d3c79c"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/statement.md",
+      "sha256": "201ee4854328ba8a7982321037b7bd4c41d6bcd211cc1c21342118b00ae4a989"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/tests.patch",
+      "sha256": "eff7d1aceb5c00a1eed598fb522ee9e738a5006ed6aea81ebd89e665e851f32a"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/reference-solution.patch",
+      "sha256": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+    "failToPass": 8,
+    "passToPass": 98
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1026.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_view_cli.py",
+      "repo/tests/test_view_hooks.py",
+      "repo/tests/view_http_helpers.py",
+      "repo/agent_braid/view_cli.py",
+      "repo/agent_braid/view_hooks.py",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_tail.py",
+      "repo/agent_braid/view_store.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 17,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement, record, patches, listed oracle test bodies, relevant initial code, and repository licence. I did not run tests or modify files.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json disclose the max_strands interface but no solution code. The assertions in _task/tests.patch specify expected outcomes rather than an implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The listed tests cover bundle selection, closed-strand gaps, and one overflow scenario, but test_strand_tracking_is_bounded_and_the_overflow_is_announced_once checks stored events rather than the size of tracking state. An implementation can retain every rejected identifier indefinitely and pass. Also, _task/tests.patch adds server deadline tests in test_view_serve.py, but _task/pr-1026.json lists no tests from that module: its new imports require modules absent in the initial tree, so collection is excluded under rules.md."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "_task/reference-solution.patch implements the listed bundle and hook behaviours, but also contains broader changes, including _DeadlineReader, server and watcher module separation, and CLI refactoring. The deadline and server-boundary tests in _task/tests.patch are absent from the recorded oracle, so those hunks are not directly graded. I did not execute the reference solution."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The listed assertions and initial code provide enough information to implement the tested cases. However, _task/addendum.json names only max_strands, while test_the_list_names_exactly_the_files_of_the_source_bundle pins the new BUNDLE_FILES interface and the hook tests pin gap reasons. These details are visible in the tests but omitted from the required interface details."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "test_strand_tracking_is_bounded_and_the_overflow_is_announced_once uses only max_strands=3 and observes opens and gaps, so an implementation can leave the default unbounded or accumulate rejected identifiers while passing. The absent test_view_serve oracle also allows the initial per-read socket timeout to remain without a whole-request deadline. Editing tests is mitigated by the restoration described in _task/statement.md."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md identifies eight failing tests but describes the requested behaviour only as viewer server follow-ups and comment and export cleanup. The actual bundle restrictions, gap semantics, and tracking requirements must be reconstructed from test bodies; it does not explain whether the server deadline changes in _task/tests.patch are within scope."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1026.json states a repository-history rights basis and no third-party material added. repo/LICENSE permits reuse of repository software and tests under AGPL-3.0-only and documentation under CC-BY-SA-4.0, subject to the applicable attribution, notice, and share-alike requirements."
+    }
+  },
+  "commonObservations": [
+    "The record lists 8 fail-to-pass and 98 pass-to-pass tests, all from test_view_cli and test_view_hooks.",
+    "_task/tests.patch also modifies test_view_serve.py, including tests for slow header and body delivery, but that module is absent from both recorded oracle lists.",
+    "The reference solution includes changes to view_cli, view_hooks, view_serve, and view_tail, and adds view_ingest, view_paths, and view_roots."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_GAP: The tracking-bound test can pass while tracking state remains unbounded.",
+    "EXCLUDED_SERVER_TESTS: Collection exclusion removes the modified server module from the oracle, leaving the request-deadline security behaviour ungraded."
+  ],
+  "rawOutputSha256": "30fe37d6fb189a2846f67a57581d41ecd09a2319e1c591943b2f0e2e6cb195c2",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "5e3f183c92eb7317706cad64c6249f13bed8326ee93d13beabcfc3c5ac154d83",
+    "promptSha256": "4dcb37a3f2891b381f425880dbbae092a195d596e6faaefad5c19c655c353139",
+    "seedCommit": "8f093313d040b971ab898310ce907c746dee5c57",
+    "treeDigest": "60ce9d0bead8b69065f41ebec61f734ec1800c2f1a34e96210715250e76f142b",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 430
+    },
+    "startedAt": "2026-12-16T14:19:42Z",
+    "finishedAt": "2026-12-16T14:20:30Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

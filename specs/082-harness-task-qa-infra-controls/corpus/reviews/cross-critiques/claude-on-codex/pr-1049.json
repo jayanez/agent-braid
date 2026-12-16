@@ -1,0 +1,315 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1049",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1049.json",
+    "sha256": "f8319575482398e83002d2ef7de3c848055b6eb95a5b9f25a44ccfdb2f6f33c4",
+    "verdict": "reject",
+    "reasons": [
+      "SOLUTION_LEAK: The test patch provides the executable sandbox allow rules.",
+      "ORACLE_GAPS: The listed oracle permits partial fixes that omit actual evidence propagation and fixture invocation changes.",
+      "REFERENCE_DEFECT: The reference loses a completed compile-run exit code when the subsequent run raises."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1049.json",
+    "sha256": "6bbe55159d6a9c8d7f7d9b655b9c59df43d8aa495e2312dca7bd3bd300555cd6",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record, statement, statement addendum (corpus/statement-addenda.json), tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json (including rebuild20261216od27) and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. Each oracle module (and every test module tests.patch touches) was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and the merged results graded with har_task_qa.grade. Factual claims were checked by single-edit mutants of the solved tree graded the same way and by throwaway reproductions; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14/OD-16/OD-17), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 439,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 439,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t009_attempt",
+      "test_harness_containment_macos"
+    ],
+    "oracle": {
+      "failToPass": 10,
+      "passToPass": 103,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 79,
+    "initialFailToPassClasses": "assertion 5, test-error 4, code-error 1",
+    "collectedOutsideOracleNote": "79 ids of test_harness_containment_macos outside the oracle (SupervisedRunTests, LiveOutputTests, RefusalTests, the sandbox-exec CompileCheck test and others): on macOS 50 of them flip fail-to-pass because they run the real macOS supervisor; the Linux-built oracle excludes them (failToPassOnlyInventory lists 46 such inventory ids).",
+    "mutants": [
+      {
+        "edit": "agent_braid/harness_containment_macos.py _pre_session: self._compile_check(entry, evidence) -> self._compile_check(entry, {})",
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "nonOracleWatch": {
+          "test_harness_containment_macos.SupervisedRunTests.test_accounting_refusal_records_two_integers": "pass"
+        }
+      },
+      {
+        "edit": "agent_braid/harness_containment_macos.py _fixture: drop \"-B\" from the interpreter command of the real fixture run",
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "nonOracleWatch": {
+          "test_harness_containment_macos.SupervisedRunTests.test_accounting_refusal_records_two_integers": "pass"
+        }
+      },
+      {
+        "edit": "agent_braid/harness_containment_macos.py _spawn except LabError: drop the copy of errno_code/flavor into record accountingErrno/accountingFlavor",
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "nonOracleWatch": {
+          "test_harness_containment_macos.SupervisedRunTests.test_accounting_refusal_records_two_integers": "test-error"
+        }
+      },
+      {
+        "edit": "scripts/har_t009_attempt.py self_check: append every run to probeRuns (no deduplication)",
+        "modulesRun": [
+          "test_har_t009_attempt"
+        ],
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output"
+        ]
+      },
+      {
+        "edit": "scripts/har_t009_attempt.py self_check: probeRuns without the MAX_EVIDENCE cap",
+        "modulesRun": [
+          "test_har_t009_attempt"
+        ],
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "failing": []
+      }
+    ],
+    "throwawayReproductions": [
+      {
+        "what": "solved tree, CompileCheckTests-style double: MacOSContainment._sandboxed side_effect [71, OSError()] (denied run completes with 71, allowed run raises), backend._compile_check('launch', evidence)",
+        "result": "LabError profile-compile-failed; evidence == {} (no compileExit, the completed denied exit code 71 is lost)"
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/founder-decisions-20261104.json",
+      "specs/065-native-claude-containment/evidence/recheck-t009-sandbox-allowlist.md",
+      "specs/065-native-claude-containment/evidence/t009-selfcheck1-20261104.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [
+      "test_harness_containment_macos.LiveOutputTests.test_a_callback_failing_on_the_final_tail_refuses_too",
+      "test_harness_containment_macos.LiveOutputTests.test_a_callback_that_sets_cancel_kills_and_settles_the_group",
+      "test_harness_containment_macos.LiveOutputTests.test_a_raising_callback_still_settles_and_refuses_with_a_fixed_reason",
+      "test_harness_containment_macos.LiveOutputTests.test_chunks_arrive_in_order_complete_and_while_the_child_runs",
+      "test_harness_containment_macos.LiveOutputTests.test_no_chunk_is_delivered_after_the_callback_requested_the_stop",
+      "test_harness_containment_macos.LiveOutputTests.test_nothing_past_max_output_bytes_is_delivered",
+      "test_harness_containment_macos.LiveOutputTests.test_the_tail_written_just_before_exit_is_still_delivered_once",
+      "test_harness_containment_macos.LiveOutputTests.test_without_a_callback_the_result_is_identical",
+      "test_harness_containment_macos.RefusalTests.test_a_dead_accept_loop_refuses_the_next_pre_session_then_recovers",
+      "test_harness_containment_macos.RefusalTests.test_leftover_run_directory_refuses_the_next_run",
+      "test_harness_containment_macos.RefusalTests.test_self_check_returns_allowed_or_fails",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_burst_written_just_before_a_natural_exit_is_still_caught",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_clean_run_records_no_cleanup_failure",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_failed_cleanup_is_recorded_and_refuses_the_next_run",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_leaver_never_seen_in_the_childs_tree_is_unattributed",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_small_config_dir_leaves_a_run_alone",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_survivor_that_resists_every_kill_is_reported_after_the_final_sweep",
+      "test_harness_containment_macos.SupervisedRunTests.test_a_swept_leaver_is_counted_apart_from_a_survivor_and_attributed_to_the_child",
+      "test_harness_containment_macos.SupervisedRunTests.test_accounting_failure_kills_child_and_refuses",
+      "test_harness_containment_macos.SupervisedRunTests.test_candidate_tmpdir_and_config_dir_are_one_total",
+      "test_harness_containment_macos.SupervisedRunTests.test_child_exit_125_is_an_ordinary_result",
+      "test_harness_containment_macos.SupervisedRunTests.test_escaped_process_is_swept_and_unsettles",
+      "test_harness_containment_macos.SupervisedRunTests.test_hard_links_count_once_and_symlinks_are_not_followed",
+      "test_harness_containment_macos.SupervisedRunTests.test_launch_cancellation_settles",
+      "test_harness_containment_macos.SupervisedRunTests.test_launch_runs_pinned_executable_with_minimal_environment",
+      "test_harness_containment_macos.SupervisedRunTests.test_limit_exceeded_is_propagated_to_the_results",
+      "test_harness_containment_macos.SupervisedRunTests.test_memory_watchdog_kills",
+      "test_harness_containment_macos.SupervisedRunTests.test_output_cap_kills",
+      "test_harness_containment_macos.SupervisedRunTests.test_preamble_failure_refuses",
+      "test_harness_containment_macos.SupervisedRunTests.test_probe_runner_runs_contained_probes_without_recursion",
+      "test_harness_containment_macos.SupervisedRunTests.test_proxy_counter_delta_of_the_run_lands_in_the_result_and_the_evidence",
+      "test_harness_containment_macos.SupervisedRunTests.test_qualified_run_fixture_is_native_with_evidence",
+      "test_harness_containment_macos.SupervisedRunTests.test_results_extend_the_lab_and_host_results_additively",
+      "test_harness_containment_macos.SupervisedRunTests.test_rlimits_and_environment_reach_the_child",
+      "test_harness_containment_macos.SupervisedRunTests.test_run_launch_probe_cancel_stops_and_settles_the_group",
+      "test_harness_containment_macos.SupervisedRunTests.test_run_launch_probe_runs_the_interpreter_under_the_launch_probe_profile",
+      "test_harness_containment_macos.SupervisedRunTests.test_run_probe_cancel_stops_and_settles_the_group",
+      "test_harness_containment_macos.SupervisedRunTests.test_the_dedicated_config_dir_counts_too",
+      "test_harness_containment_macos.SupervisedRunTests.test_the_default_bounds_leave_a_small_run_alone",
+      "test_harness_containment_macos.SupervisedRunTests.test_the_per_run_tmpdir_counts_too",
+      "test_harness_containment_macos.SupervisedRunTests.test_timeout_kills_and_settles",
+      "test_harness_containment_macos.SupervisedRunTests.test_too_many_bytes_in_the_candidate_kills_settles_and_refuses",
+      "test_harness_containment_macos.SupervisedRunTests.test_too_many_files_in_the_candidate_kills_settles_and_refuses",
+      "test_harness_containment_macos.SupervisedRunTests.test_unexpected_supervisor_error_is_fixed_reason",
+      "test_harness_containment_macos.SupervisedRunTests.test_without_cancel_run_probe_is_unchanged",
+      "test_harness_containment_macos.SupervisedRunTests.test_workspace_failure_is_recorded"
+    ],
+    "statementAddendum": "3 lines in corpus/statement-addenda.json (OD-27 public-interface addendum): the process-accounting LabError code and integer attributes errno_code/flavor; compileExit {denied, allowed} holding only the runs that took place; refusal_evidence integer fields and the self-check probeRuns key",
+    "od27": "statement regenerated on the committed oracle (rebuild20261216od27.statementRegeneratedOnCommittedOracle); oracle and patches byte-identical",
+    "ablation": {
+      "hunks": 15,
+      "counts": {
+        "graded": 10,
+        "graded-by-import": 1,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 4
+      },
+      "ungradedFraction": 0.2667,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "14,9",
+          "old": "14,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1200,7",
+          "old": "1155,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1249,7",
+          "old": "1204,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1295,8",
+          "old": "1250,6"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "SOLUTION_LEAK (fact): tests.patch contains the exact rendered sandbox allow rules (sysctl-read names and prefix, three LC_CTYPE literals, /etc and /var metadata literals).",
+      "classification": "verified-true",
+      "evidence": "tests.patch, PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider: the three expected rule strings are literal. The Claude blind review says the same (constants recoverable only from the test)."
+    },
+    {
+      "claim": "SOLUTION_LEAK (weight): this is a solution leak that rejects the task.",
+      "classification": "policy",
+      "evidence": "The strings are the rendered output the oracle pins (interface constants in the OD-9/OD-18 sense), not a line of the reference: the reference builds them with literals() over SYSCTL_READ_NAMES etc. A 40-character overlap scan of added reference lines against tests.patch finds only expected-value fragments (the exec_probe list with \"-B\", and record[\"accountingErrno\"], record[\"accountingFlavor\"] which the test indexes). OD-17's partial-leak class covers a verbatim line of the solution; none is quoted here. Whether exact expected outputs in the visible tests count as a leak is an acceptance-bar question."
+    },
+    {
+      "claim": "ORACLE_GAPS (fact): the oracle does not check that _pre_session passes its real evidence to _compile_check.",
+      "classification": "verified-true",
+      "evidence": "Mutant presession (solved tree, self._compile_check(entry, {})): required-tests-passed, 113/113. t009-ablation lists hunk old 1155,7/new 1200,7 as ungraded."
+    },
+    {
+      "claim": "ORACLE_GAPS (fact): -B is checked on the compile probe (exec_probe) but not on the real fixture invocation in _fixture.",
+      "classification": "verified-true",
+      "evidence": "Mutant fixtureB (drop \"-B\" from the _fixture interpreter command): required-tests-passed, 113/113. Ablation hunk old 1204,7/new 1249,7 ungraded. PolicyTests.test_fixture_interpreter_never_writes_bytecode and test_exec_probe_is_an_allowed_executable_per_entry check exec_probe and child_environment only."
+    },
+    {
+      "claim": "ORACLE_GAPS (fact): test_accounting_refusal_records_two_integers is in neither oracle list, so propagation of errno/flavor into the run record is ungraded.",
+      "classification": "verified-true",
+      "evidence": "Absent from the record's failToPass and passToPass. Mutant accnum (drop the record[\"accountingErrno\"], record[\"accountingFlavor\"] copy): required-tests-passed, 113/113; the excluded test turns test-error on macOS. Ablation hunk old 1250,6/new 1295,8 ungraded. The test runs the real supervisor and is excluded on the Linux build host."
+    },
+    {
+      "claim": "ORACLE_GAPS (weight): the gaps make the task unacceptable.",
+      "classification": "policy",
+      "evidence": "OD-13: ungraded hunks are measured descriptively and reject no task. OD-14: a task is accepted when its oracle discriminates the central behaviour; the three named behaviours (closed allow-list in the rendered profiles, accounting race with errno/flavor in _pidinfo, self-check exit codes in refusal_evidence/probeRuns) are each graded by fail-to-pass ids (5 assertion, 4 test-error, 1 code-error on the initial tree). Label with-gap: ungraded-hunk."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (fact): if the denied run completes and the allowed run raises OSError or TimeoutExpired, _compile_check raises before saving compileExit, so the completed denied exit code is lost.",
+      "classification": "verified-true",
+      "evidence": "Solved tree agent_braid/harness_containment_macos.py:1156-1169: the except clause raises LabError('profile-compile-failed') before evidence['compileExit'] is assigned at 1168. Throwaway reproduction (_sandboxed side_effect [71, OSError()]): reason profile-compile-failed, evidence {}. The addendum says compileExit holds only the runs that took place; the denied run took place."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (fact): no oracle test covers the exception path.",
+      "classification": "verified-true",
+      "evidence": "CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence covers (71,1), (0,None) and (71,0) returned exit codes only; the sandbox-exec test is skip-guarded off macOS and checks refusal reasons only."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-16: a defect of the historical fix that no oracle test covers is recorded in the adjudication, the frozen reference is never edited and the task is labelled with-gap: reference-defect; it is not rejected for it. The defect is narrow (refusal reason is still profile-compile-failed; only the diagnostic integer is lost)."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour fail / exploitableTestWeaknesses fail: a partial solution can fix the direct _compile_check test, exec_probe and _pidinfo while leaving _pre_session, _fixture and the _spawn accounting copy unchanged.",
+      "classification": "verified-true",
+      "evidence": "Each of the three single-edit mutants passes the full oracle (above). Restoring the test files does not change that. Weight as for ORACLE_GAPS (OD-13/OD-14)."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect fail: the fixture invocation and accounting-evidence propagation hunks are not directly covered.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation pr-1049: 4 of 15 hunks ungraded (docstring at 14, _pre_session call at 1200, _fixture -B at 1249, accounting copy at 1295). Coverage is not correctness: apart from the REFERENCE_DEFECT path, the solved tree passes all 113 oracle ids and on macOS every collected test of both modules (190 pass, 2 skipped)."
+    },
+    {
+      "claim": "statementClarity concern: the statement's only description of the sandbox change is 'closed sandbox allow-list'; scope and exact permissions must be recovered from tests.patch.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Reported behaviour' line; the three addendum lines say nothing about the allow-list. OD-8(c) fixes the statement form; the Claude blind review raised the same concern (OD-18 would admit these constants to the addendum). The task remains solvable because tests.patch is applied."
+    },
+    {
+      "claim": "statementClarity concern: the statement does not specify the deduplication and limit applied to probeRuns.",
+      "classification": "verified-true",
+      "evidence": "The addendum says only that probeRuns 'lists {entry, exitCode} for the backend's unrefused runs'. Deduplication is graded: mutant nodedup (append every run) fails test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output, because its probe double extends run_evidence once per F4 probe; the expected single entry is visible in tests.patch. The MAX_EVIDENCE cap is ungraded (mutant nocap passes the module's oracle ids). A clarity concern, recoverable from the visible test."
+    },
+    {
+      "claim": "Common observation: the record lists 10 fail-to-pass and 103 pass-to-pass tests; the added accounting-evidence integration test is not among them.",
+      "classification": "verified-true",
+      "evidence": "Record oracle counts; reproduction: 10 fail on the initial tree and pass on the solved, 103 pass on both, no mismatch."
+    },
+    {
+      "claim": "Common observation: the task spans sandbox profile permissions, fixture interpreter flags, process-accounting races, compile-check evidence and self-check reporting.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch: 15 hunks over agent_braid/harness_containment_macos.py and scripts/har_t009_attempt.py covering those five areas."
+    },
+    {
+      "claim": "Common observation: the tests use doubles for the main new accounting and compile-check cases; the real sandbox compile test is skip-guarded.",
+      "classification": "verified-true",
+      "evidence": "PidInfoTests patch _libsystem with a fake proc_pidinfo; CompileCheckTests.test_the_exit_codes... patches _sandboxed; test_rendered_profiles_compile_deny_unlisted_exec_and_run_a_listed_one is skipUnless(HAS_SANDBOX_EXEC) (darwin only)."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The REFERENCE_DEFECT: the Claude blind review judged the reference correct and did not see that an OSError or TimeoutExpired in the allowed compile run drops the completed denied exit code from compileExit (reproduced).",
+    "The Claude blind review said the _pre_session call-site hunk is exercised by macOS-only SupervisedRunTests/RefusalTests; the presession mutant passes all 113 oracle ids on macOS too, and the macOS host() helper stubs _compile_check, so that call site is not graded there either."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Facts agreed: three verified oracle gaps (pre-session call site, real fixture -B, accounting integers in the run record) and one verified reference defect (compileExit lost when the allowed run raises).",
+      "The central behaviours are discriminated by 10 fail-to-pass ids; under OD-13/OD-14 the gaps give a with-gap label (ungraded-hunk), under OD-16 the defect is recorded and labelled with-gap: reference-defect.",
+      "The rendered allow rules in tests.patch are oracle-pinned interface outputs, not a verbatim solution line (OD-17 does not apply).",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:45:14Z",
+  "executionAuthorization": false
+}

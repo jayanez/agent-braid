@@ -1,0 +1,41 @@
+{
+ "taskId": "pr-1077",
+ "candidates": [
+  {
+   "value": "activecpu",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl name `hw.activecpu` inside the exact `(allow sysctl-read ...)` rule string the fail-to-pass test compares; not in the statement (which only says 'widen the closed read-only list for the auth stage') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_NAMES \"hw.activecpu\" -> \"hw.activecpus\"",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "perflevel",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl-name-prefix `hw.perflevel` (no trailing dot) inside the exact rule string compared by the test; not in the statement (which only says 'widen the closed read-only list for the auth stage') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_PREFIXES \"hw.perflevel\" -> \"hw.perflevel.\"",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "syslog",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Only asserted as absent from the launch profiles, so nothing must be produced.",
+   "mutant": null
+  }
+ ],
+ "proposedAddendum": [
+  "The single sysctl rule of the `launch` and `launch-probe` profiles is now `(allow sysctl-read (sysctl-name \"hw.pagesize\") (sysctl-name \"hw.pagesize_compat\") (sysctl-name \"hw.ephemeral_storage\") (sysctl-name \"kern.osproductversion\") (sysctl-name \"kern.osvariant_status\") (sysctl-name \"kern.iossupportversion\") (sysctl-name \"security.mac.lockdown_mode_state\") (sysctl-name \"hw.memsize\") (sysctl-name \"hw.ncpu\") (sysctl-name \"hw.activecpu\") (sysctl-name-prefix \"hw.optional.\") (sysctl-name-prefix \"hw.perflevel\"))`.",
+  "Those profiles also contain exactly one line `(allow file-read* (subpath \"/private/var/db/timezone\") (subpath \"/usr/share/icu\"))`; `fixture` does not."
+ ],
+ "note": "2 of 3 candidates pinned; `syslog` is asserted only as absent. `hw.memsize`, `hw.ncpu` and the two data subpaths were not candidates but are pinned by the same exact-string assertion (`hw.memsize` and `timezone` appear in the initial code only in unrelated contexts), so the lines name them; they were not tested with separate mutants. If pr-1049's line on the original rule is reused for this task, this replaces its sysctl part."
+}

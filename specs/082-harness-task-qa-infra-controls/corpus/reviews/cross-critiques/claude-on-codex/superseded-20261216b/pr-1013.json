@@ -1,0 +1,152 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1013",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+    "sha256": "55f24b12879d1982e6af640aa39251b728bbd237851ae513f8e69032b73a8051",
+    "verdict": "reject",
+    "reasons": [
+      "UNORACLED_STATED_REQUIREMENT",
+      "AMBIGUOUS_SCOPE"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1013.json",
+    "sha256": "f26a1f496a1acf06b30b11c2904573cf78639bc6c8004f3133f333b1a8057c7f",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "8365ae78aeec2be836b3327364a1045649ca967a",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 418,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 418,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_view_serve",
+      "test_view_tail"
+    ],
+    "oracle": {
+      "failToPass": 5,
+      "passToPass": 130,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_view_serve.BindTests.test_loopback_binds_use_an_os_assigned_port",
+        "initial": "skipped",
+        "solved": "skipped"
+      }
+    ],
+    "collectedOutsideOracleCount": 1
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/tooling/VIEWER.md",
+      "specs/061-activity-viewer/assurance.json",
+      "specs/061-activity-viewer/closure-packet-vis1a.md",
+      "specs/061-activity-viewer/contracts/ui-security-privacy.md",
+      "specs/061-activity-viewer/spec.md",
+      "specs/061-activity-viewer/tasks.md",
+      "specs/061-activity-viewer/validation-plan.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 7,
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 3,
+        "inapplicable": 0,
+        "run-error": 1,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.2857,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "13,7",
+          "old": "13,6"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "198,12",
+          "old": "197,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "UNORACLED_STATED_REQUIREMENT (fact): the statement names 'REQ-013 text' and 'pre-PR review findings' but no oracle test or reference hunk addresses a REQ-013 amendment.",
+      "classification": "verified-true",
+      "evidence": "The REQ-013 change was a specs/ documentation path dropped by OD-8(b) (build report droppedPaths). The Claude blind review raised the same as a statement-clarity concern."
+    },
+    {
+      "claim": "UNORACLED_STATED_REQUIREMENT (weight): reject.",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task. A documentation change is outside the code task by OD-8(b)."
+    },
+    {
+      "claim": "AMBIGUOUS_SCOPE / statementClarity: the cookie name braid_view_<port> and server.cookie_name are required by tests only.",
+      "classification": "verified-true",
+      "evidence": "Visible in tests.patch; the Claude blind review lists the same names as test-visible interface."
+    },
+    {
+      "claim": "The two view_tail documentation hunks are ungraded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: agent_braid/view_tail.py old 13,6 and old 197,7 ungraded (2 of 7). OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "Reverse lexical traversal is not a general newest-first guarantee.",
+      "classification": "policy",
+      "evidence": "A judgement about the historical fix's design; the tests pin timestamp-named siblings, which is the reported case."
+    },
+    {
+      "claim": "tests.patch docstrings narrate the closure findings and their remedies.",
+      "classification": "policy",
+      "evidence": "No construction rule bars explanatory comments inside test files: OD-8(b) is a path rule. The remedies are also in the initial-state closure packet, as Codex notes."
+    }
+  ],
+  "claudeReviewMissed": [],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Both graded behaviours (per-port cookie, newest-first walk) are discriminating; the ungraded REQ-013 text is a dropped documentation change.",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

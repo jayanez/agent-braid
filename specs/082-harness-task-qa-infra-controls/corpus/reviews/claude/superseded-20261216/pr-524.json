@@ -1,0 +1,95 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-524",
+  "taskRecord": {
+    "path": "corpus/tasks/pr-524.json",
+    "sha256": "86681a836379ae92bd1d2af151859e6d989413c166a38ae67c608f48cd05423e"
+  },
+  "taskFiles": [
+    {"path": "corpus/tasks/pr-524/reference-solution.patch", "sha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7"},
+    {"path": "corpus/tasks/pr-524/statement.md", "sha256": "728a1e9cc1f001c263baa39bb513d54c60618bc5664ae45465be6bc74c3b292a"},
+    {"path": "corpus/tasks/pr-524/tests.patch", "sha256": "e34f38b39ce65e1b226aa7ab2c9a8b19d2066cd4d68b55c09cae748b6b454752"}
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "failToPass": 12,
+    "passToPass": 30
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, worktree claude/har-082-t012-codex at 51de5220)"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T08:03:01Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-524.json and corpus/tasks/pr-524/* (statement.md, tests.patch, reference-solution.patch); file hashes checked against the record",
+      "corpus/statement-addenda.json (no entry for pr-524)",
+      "spec.md REQ-002, REQ-008, OD-8, OD-9, OD-10, OD-11, OD-12, OD-12b, OD-15 and OD-18 only",
+      "scripts/har_task_qa.py functions task_history, git_seed and git_leak_check only",
+      "repository source at initialStateCommit 329650aa",
+      "keys and value types (not values) of corpus/reviews/claude/pr-462.json, to copy the record shape"
+    ],
+    "notRead": [
+      "corpus/reviews/ (any review content, including superseded-20261215/ and the Codex reviews)",
+      "corpus/qa/",
+      "specs/082-harness-task-qa-infra-controls/evidence/",
+      "spec.md OD-12a, OD-13, OD-14, OD-16, OD-17 and the 2026-12-14/15 owner-decision record",
+      "the fix commit 92414ca2 and any later history"
+    ],
+    "disclosure": "Independent blind review. Grading trees were built in a scratch directory outside the repository as the grader does (OD-12b): git archive of the initial commit, tests.patch applied, a local git repository seeded with the real history up to the initial commit through alternates to a task-only bare repository fetched by SHA, one seed commit on top, fix commit verified absent; the reference solution then applied as uncommitted changes."
+  },
+  "method": "Built initial and solved grading trees (OD-12b), ran all 42 oracle ids with python3 -m unittest (Python 3.13.18, Linux): initial state fails all 12 fail-to-pass ids and passes the 30 pass-to-pass ids; solved state passes all 42. Then removed each of the 9 reference hunks alone and re-ran all 42 ids. Read both OD-15 data files against the tests to judge leakage.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Statement: fix-commit title and bullets (\"preserve T007 cancellation as not planned\", \"distinguish owner-cancelled tasks from completed criteria\") and test ids only. OD-15 data files: (1) docs/development/github-tracking.json adds only the binding `\"task_cancellations\": {\"SPEC-045/T007\": {\"decision\": \"specs/045-.../t007-owner-disposition-2026-10-15.json\", \"sha256\": \"2e7e7f16...\"}}`; the same key and binding shape are built verbatim by the test's setUp/save(), and test_github_tracking itself reads `config.get(\"task_cancellations\", {})`. (2) specs/045 T007 owner disposition carries `\"version\": \"agent-braid-task-cancellation-v1\"`, `\"decision\": \"adopted\"`, `\"disposition\": \"cancelled-partial-infeasible\"`, `\"stateReason\": \"not_planned\"`, `\"criterionCompleted\": false`, `\"taskLineSha256\"`; the test's self.decision dict has exactly these fields and values. Its prose `\"sourceReference\": \"... adopt the T007 proposal, integrate not_planned closure, preserve original unchecked criterion ...\"` restates the goal already in the statement. Neither file reveals validation logic (path traversal/symlink walk, size cap, hash binding of the line, overlap refusal, plan state_reason handling) beyond what the tests specify. Both files are needed: test_committed_spec_inventory_is_complete and test_registered_fc2_cancellation_is_distinct_from_seven_completions read the real repository config and the bound record by hash; the parent version of github-tracking.json has no task_cancellations, and the disposition does not exist at the parent, so OD-15's keep rule applies correctly."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "Hunk ablation (reference minus one hunk, all 42 ids): hunk 0 (task_cancellations validator) and hunk 1 (its call in source_inventory) error 28 subtests/ids; hunk 2 (closure, overlap/line-hash refusals, state_reason in desired) fails 12; hunk 3 (build_plan state_reason and update_state_basis) fails 3; hunk 5 (apply_plan drift checks) fails reviewed_reason_drift; hunk 6 (update_state_basis dispatch) fails state_basis_update; hunk 7 (set_state payload reason) fails planned_and_applied. Ungraded: hunk 4 (scripts/sync_github_tracking.py @@ -261,7: set_state for a not-yet-created closed issue carries state_reason) and hunk 8 (@@ -415,6: main --mode source prints tasks_completed/tasks_cancelled counts). Within graded hunks, some branches are also untested: the 16384-byte size cap, the taskLineSha256 format check and the review_body branch when an issue body has no single State basis line."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "One file, nine hunks; all 42 ids pass on the solved tree. Hunks 4 and 8 are reasonable completions of the feature (create path and CLI summary) but are not graded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Expressible: the new test module names the functions it imports (source_inventory, build_plan, apply_plan, milestone_plan), the config key and binding shape, the record fields and the exact operation dicts expected ({'action': 'set_state', ..., 'state_reason': 'not_planned'}, 'update_state_basis'), the exception types (ValueError/OSError), and the body markers ('cancelled', 'not completed', '- State basis:'). The fixtures are present in the tree."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "minor",
+      "notes": "Refusal tests accept any ValueError, so a validator that refuses too broadly would pass the refusal cases, but the positive tests (adopted closure, plan/apply not_planned, idempotence, the real FC.2 inventory with exactly one not_planned and seven completed) constrain it. Hunks 4 and 8 can be omitted without penalty. No hard-coding route to the real-repository tests was found short of implementing the binding."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "Statement accurate: 12 failing and 30 passing ids confirmed on the initial tree; the two reported behaviours match the change."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history; both data files are this repository's own configuration and evidence; no third-party material."
+    }
+  },
+  "commonObservations": [
+    "OD-15 data files github-tracking.json and the specs/045 T007 owner disposition are read by two fail-to-pass tests and repeat only the shapes and values the test module itself constructs.",
+    "Ungraded reference hunks: hunk 4 (@@ -261,7, closed new-issue state_reason) and hunk 8 (@@ -415,6, source-mode summary counts) of scripts/sync_github_tracking.py.",
+    "OD-12b history leak check held in every scratch tree: fix commit 92414ca2 absent."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Oracle fits the stated behaviour; the two ungraded hunks are peripheral (new-issue create path, CLI summary).",
+    "The OD-15 data files add no solution information beyond the tests.",
+    "Statement counts and ids are accurate."
+  ],
+  "testsAddedByPatch": 12,
+  "executionAuthorization": false
+}

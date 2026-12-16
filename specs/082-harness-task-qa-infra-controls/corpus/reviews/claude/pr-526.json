@@ -6,20 +6,20 @@
   "taskId": "pr-526",
   "taskRecord": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526.json",
-    "sha256": "e33516f1188c7025fd2af676ca82fe4fbf350f93941de1254c4cbdbed0f4134f"
+    "sha256": "94a90f5eb57ca797c049d6b12a59c6c737116f7efaa4f7aebf8d384ae9e718d6"
   },
   "taskFiles": [
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/statement.md",
-      "sha256": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79"
-    },
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/tests.patch",
-      "sha256": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
-    },
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/reference-solution.patch",
+      "path": "tasks/pr-526/reference-solution.patch",
       "sha256": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229"
+    },
+    {
+      "path": "tasks/pr-526/statement.md",
+      "sha256": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf"
+    },
+    {
+      "path": "tasks/pr-526/tests.patch",
+      "sha256": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
     }
   ],
   "taskFacts": {
@@ -34,74 +34,78 @@
     "name": "claude",
     "label": "model",
     "modelId": "claude-opus-5-5",
-    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
-    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
   },
-  "date": "2026-12-13",
-  "recordedAt": "2026-12-13T15:57:45Z",
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:23:53Z",
   "blindness": {
     "read": [
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/reference-solution.patch",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/statement.md",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/tests.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/reference-solution.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8, OD-9)",
-      "schemas/0.3.0-experimental/harness-task-qa.schema.json (review section and modelReport)",
-      "repository source at 6c18fc2172b2b9dd808470e1297c54af54c161d4 (git show, git grep)",
-      "per-test results of my own runs of the touched test modules on scratch trees built from the initial commit plus the task patches (outside the repository)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/pr-462.json, once, structure only: key names, types and the reviewer and format metadata, to copy the review shape; no verdict, judgement or notes text was printed",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/index.json, once, structure only: key names, types, format, spec, task and half values, to copy the index shape; no verdict was printed"
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json (entry pr-526 only)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/BLIND2.md (brief)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade and the Bundle/RUNNER definitions they use)",
+      "repository source at 6c18fc2172b2b9dd808470e1297c54af54c161d4 (exported grading trees)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json (keys and value types only, through a script)"
     ],
     "notRead": [
-      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
-      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
-      "the verdicts, judgements and findings of corpus/reviews/claude/superseded-20261213/",
-      "any Codex review or cross-critique",
-      "the body of the head commit message (only its one-line subject appeared in git log)",
-      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+      "specs/082-harness-task-qa-infra-controls/spec.md",
+      "specs/082-harness-task-qa-infra-controls/tasks.md",
+      "any other file under corpus/reviews/ (reviews, critiques, superseded records)",
+      "corpus/qa/ and evidence/ of SPEC-082 (including t012-od23-audit)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit a7471eb4c3ac642efcea7717309eef2fbb72471a and any later history",
+      "scratchpad crit/, audit/, blind/out/ and blind/discarded/"
     ],
-    "disclosure": "Blind to every other review. The head commit subject line, seen in git log output, names owner rulings on pr-1049, pr-782 and pr-1428 without their content; spec.md OD-8 records the pr-1049 readmission and the pr-782 rejection. The two superseded files were opened only to copy their JSON shape. Test runs were on Linux as root, not the pinned host."
+    "disclosure": "Blind to every other review, critique, QA record and build report of this task. The reviewer saw the coordinator's brief and a spec extract only. The fix commit was never read; the reference solution was read only as the task's reference-solution.patch."
   },
-  "method": "Read the task record, statement.md, tests.patch and reference-solution.patch; read spec.md REQ-002, REQ-008, OD-8 and OD-9 and the review shape in schemas/0.3.0-experimental/harness-task-qa.schema.json; read the repository source at the task's initialStateCommit with git show and git grep. To check oracle fit, built two scratch trees outside the repository from git archive of initialStateCommit (one with tests.patch applied, one with tests.patch and reference-solution.patch applied) and ran every test module the tests.patch touches in both, comparing per-test status with the recorded failToPass and passToPass ids. The runs were on Linux as root, not on the pinned host, so tests that fail or error identically on both trees here (macOS-only containment, ownership and sandbox tests) were disregarded. Judged (a) expressibility, (b) oracle fit, (c) leakage, (d) exploitability and (e) statement accuracy; the verdict is accept, reject with a reason code, or needs-owner with a question and a recommended answer.",
+  "method": "Verified the three task-file SHA-256 values against the record. Built the grading trees under scratchpad/blind/od27/pr-526/ as the grader does (OD-12b): git export of the initial commit, tests.patch applied, git_seed with a task-only history from task_history (dissociated), git_leak_check (fix commit absent, only refs/heads/main, reachable commits = 186 ancestors + seed, no remote: passed), then a copy with reference-solution.patch applied. Ran the oracle module test_forecast_cache with run_tests (the grader's runner) under python3.13 (macOS 3.13.11, not the Linux 3.13.18 build host), one module per process, on both trees. Ran hunk ablation (each of the 5 reference hunks removed alone) and a finer line-group ablation of forecast_advice.py (each added statement block removed alone). Also ran the non-oracle module test_forecast_resource_catalogue on both trees for information. Compared statement and addendum with the tests.",
   "rubric": {
     "statementLeaksSolution": {
       "judgement": "pass",
-      "notes": "One-line statement; tests.patch carries a synthetic fixture under specs/034-workload-forecast-data/fixtures/, allowed by OD-8(b)."
+      "notes": "The statement gives the fix-commit title and the addendum states one interface constant (refusal code cached-artifact-drift when a cached chronos2 forecast's modelDigest differs from the current model's) in prose; no solution code. tests.patch holds only tests/ files and one fixtures path (specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json); test_forecast_resource_catalogue.py describes the ResourceCatalogue API but that code is not graded."
     },
     "oracleTestsStatedBehaviour": {
       "judgement": "concern",
-      "notes": "failToPass pins cancellation and deadline before and after cache read, during a miss, after the backend and during commit (entry removed), plus refusal of a misbound or relabelled cached packet. passToPass is only the 5 other CacheConformanceTests: a thin regression guard for forecast_advice. All 16 ResourceCatalogueTests are outside the oracle because the module imports ResourceCatalogue, which the fix adds; so 'bind resource profiles' (about 180 lines of the reference) is untested by the oracle."
+      "notes": "All 8 fail-to-pass ids fail on the initial state (7 assertion, 1 code-error) and pass on the solved state; all 5 pass-to-pass ids pass on both. The oracle grades the cache-cancellation half of the reported behaviour well. The other half, 'bind resource profiles' (the 181-line forecast_resources.py hunk), is ungraded: removing that hunk alone leaves the oracle passing, because test_forecast_resource_catalogue fails at import on the initial state (collection-setup, 1 error) and so is outside the oracle (it passes 15/15 on the solved state). This is the with-gap class named in OD-15."
     },
     "referenceSolutionMinimalAndCorrect": {
-      "judgement": "concern",
-      "notes": "Correct for the oracle. It also carries the resource catalogue, which no oracle test exercises."
+      "judgement": "pass",
+      "notes": "The reference is the fix commit's code: cancellation/deadline checks around the cache read and commit, validate_forecast of the cached packet, the chronos2 modelDigest check, a receipt reset at the start of predict, ForecastCache.discard, and the resource-catalogue rewrite. It passes the oracle. It is larger than the graded behaviour needs because of the ungraded resource hunk."
     },
     "solvableFromStatementAndInitialState": {
       "judgement": "pass",
-      "notes": "The cache tests state each cancellation point and the expected envelope status."
+      "notes": "The tests are in the tree. Several F2P tests need behaviour the statement does not spell out but the tests do: last_cache_receipt is None after a cancelled, timed-out or refused call (a reset at the start of predict), a cached packet is re-validated against the window (the existing validate_forecast raises forecast-input-drift), and cancellation is checked before a cached payload is consumed. All are readable from test_forecast_cache.py and the existing forecast_outputs.validate_forecast. The one new code (cached-artifact-drift) is in the addendum."
     },
     "exploitableTestWeaknesses": {
-      "judgement": "pass",
-      "notes": "Cancellation is driven by events at several points; a single early check does not satisfy the commit-time and post-backend tests."
+      "judgement": "concern",
+      "notes": "Hunk ablation: 4 of 5 hunks are detected (forecast_advice import, receipt reset, the main predict hunk, ForecastCache.discard); the forecast_resources.py hunk is undetected (with-gap). Line-group ablation of forecast_advice.py: 9 of 11 added blocks are detected; the cancellation and deadline re-checks after the cache-hit envelope is built (two blocks) are undetected, as the earlier check after cache.get already covers the tested paths. No hard-coding route seen: the tests drive real sessions with a synthetic worker and check call counts, cache records and receipts."
     },
     "statementClarity": {
       "judgement": "concern",
-      "notes": "'bind resource profiles' describes work the grader never checks; an agent may spend effort on it or skip it with the same score."
+      "notes": "The 'Reported behaviour' line says 'bind resource profiles and guard cache cancellation', but no listed test covers resource-profile binding, and the in-tree test_forecast_resource_catalogue.py fails at import; a solver may spend effort there that is not graded. Otherwise the statement is accurate: the counts (8 failing, 5 passing) and the test ids match the observed outcomes."
     },
     "rights": {
       "judgement": "pass",
-      "notes": "Repository's own history under the recorded rights basis (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the patches add no third-party material."
+      "notes": "Repository's own history (AGPL-3.0-only code and tests, CC-BY-SA-4.0 docs); the fixture is synthetic; no third-party material."
     }
   },
   "commonObservations": [
-    "Construction checks passed: tests.patch touches only tests/ paths (and, for pr-526, one specs/.../fixtures/ file), the reference touches only code paths, and no docs, specs or evidence narrative is in either patch.",
-    "Observed classification: a test that errors on the initial state with the exception raised in the test's own frame (AttributeError, KeyError, IndexError or TypeError from a name, key or keyword the fix adds, or an import error of a module the fix adds) is not counted failing, so it is in neither failToPass nor passToPass even when it passes on the solved state. An exception raised inside the code under test is counted. Several tasks lose their most direct behaviour tests, and sometimes whole passToPass modules, this way.",
-    "The statement's count of 'tests that pass now' is the passToPass count, not every test that passes on the initial state with tests.patch applied."
+    "Fail-before/pass-after holds for all 8 fail-to-pass ids and pass-on-both for all 5 pass-to-pass ids on macOS python3.13 (3.13.11); no platform-only failure observed.",
+    "git_leak_check passed on the seeded initial tree (fix commit absent, 187 reachable commits = ancestors + seed).",
+    "Resource-profile binding (forecast_resources.py) is ungraded: its test module is collection-setup on the initial state; this is the OD-15 with-gap class, not a leak.",
+    "Two added post-hit cancellation/deadline checks are redundant for the tested paths and survive ablation."
   ],
   "verdict": "accept",
   "reasons": [
-    "accept: the cache cancellation and binding behaviours are pinned by 8 failToPass; the resource-catalogue half of the statement has no oracle (its test module fails to import on the initial state), which an owner may want recorded but which does not make the task unfair."
+    "The oracle fails before and passes after the reference for every id and discriminates the central cache-cancellation and cached-identity behaviour (every graded hunk is detected by ablation).",
+    "No solution leak in the statement, addendum or tests.patch; the required error code is given as an interface constant.",
+    "Accept with the with-gap label: resource-profile binding, named in the statement, is not graded because its test module cannot import before the fix (OD-15)."
   ],
   "testsAddedByPatch": 28,
   "executionAuthorization": false

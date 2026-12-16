@@ -1,3 +1,48 @@
+diff --git a/docs/development/github-tracking.json b/docs/development/github-tracking.json
+index 787ee20e1ae63ed7be7cbbae0e64fd8b2214fd7d..45e2ace5004cbb8805e88cbcdc2256789409eda2 100644
+--- a/docs/development/github-tracking.json
++++ b/docs/development/github-tracking.json
+@@ -262,5 +262,11 @@
+     "FC.1 — Forecast-guided parallelism experiment": 18,
+     "M4.5 — AI tooling integrations for Codex and Claude Code": 19,
+     "FC.2 — Local forecasting capabilities": 20
++  },
++  "task_cancellations": {
++    "SPEC-045/T007": {
++      "decision": "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
++      "sha256": "2e7e7f16388d0e7107e473cbc89aa37c69a83f6187ae2d76009751f231fa7293"
++    }
+   }
+ }
+diff --git a/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json b/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2f9b60eac11a40a2054064067b78bc17dd195f1
+--- /dev/null
++++ b/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json
+@@ -0,0 +1,23 @@
++{
++  "version": "agent-braid-task-cancellation-v1",
++  "taskId": "SPEC-045/T007",
++  "decision": "adopted",
++  "disposition": "cancelled-partial-infeasible",
++  "stateReason": "not_planned",
++  "criterionCompleted": false,
++  "taskLineSha256": "daf03135bff3b9c75427f8648038588148d02083db5b62ae4748dc19f21f9b79",
++  "sourceReference": "Direct human owner instruction in Codex on 2026-10-15: adopt the T007 proposal, integrate not_planned closure, preserve original unchecked criterion, obtain Luna review and post-merge CI; no new model/VM executions. Integrator-recorded provenance, not an independently authenticated signature.",
++  "reason": "Partial engineering result obtained; original complete-cost remainder cancelled as infeasible from retained history and the admitted observation boundary. Historical unknowns remain null; no complete/economic/utility acceptance.",
++  "proposalId": "SPEC-045/T007/disposition-20261015-v1",
++  "proposalSha256": "e547a7b1b79c47700df1bba7f28ef0a37f322d26a194b047a17f552ae5217a7a",
++  "proposalReference": "https://github.com/jayanez/agent-braid/issues/517#issuecomment-6195710041",
++  "proposalPath": "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
++  "obtainedEvidenceReference": "https://github.com/jayanez/agent-braid/issues/517#issuecomment-6195461586",
++  "softwareMergeCommit": "6c0dd972daf05ccc4b2dd28ed7a1f680b0401c0f",
++  "parentAndMilestoneClosureAuthorized": false,
++  "fullDeploymentCostAccepted": false,
++  "economicCostAccepted": false,
++  "utilityAccepted": false,
++  "executionAuthorization": false,
++  "newModelOrVmExecutionAuthorized": false
++}
 diff --git a/tests/test_github_tracking.py b/tests/test_github_tracking.py
 index 79d4261742e1f9f2a035ee8299ed318b3aa4c920..7bac5b62ffc1fd220a19d26a428d66117f6e4a95 100644
 --- a/tests/test_github_tracking.py

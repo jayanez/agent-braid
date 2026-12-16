@@ -8,6 +8,10 @@ Reported behaviours:
 - viewer server follow-ups from VIS.1a review (SPEC-061 T047 part A)
 - tidy comments and exports after review (SPEC-061 T047 part A)
 
+Required interface details:
+
+- `HookIngest` takes the keyword `max_strands`: the most strands it tracks at once.
+
 Change the code, not the tests, so that the 8 failing tests pass and the 98 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

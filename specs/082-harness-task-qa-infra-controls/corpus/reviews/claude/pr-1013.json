@@ -6,19 +6,19 @@
   "taskId": "pr-1013",
   "taskRecord": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013.json",
-    "sha256": "ff45713915f0baee6dbc383929a950f1a66ab1433400831c238d1929231c1ace"
+    "sha256": "99b28d847db2147f2c7117eb98adb2dc7d90e95cfee14f15177c9c0cf8f4d1c4"
   },
   "taskFiles": [
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/reference-solution.patch",
+      "path": "tasks/pr-1013/reference-solution.patch",
       "sha256": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03"
     },
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/statement.md",
-      "sha256": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8"
+      "path": "tasks/pr-1013/statement.md",
+      "sha256": "730f946bdef70aa5d4d47956712e2924bdda792532b6ed1c8d64efc77c5e72bd"
     },
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/tests.patch",
+      "path": "tasks/pr-1013/tests.patch",
       "sha256": "3ebda34e69c50df99cb9e3b23985a4a6684c8a8ca8cf9de76281a1cc412ce2c3"
     }
   ],
@@ -34,74 +34,82 @@
     "name": "claude",
     "label": "model",
     "modelId": "claude-opus-5-5",
-    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
-    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
   },
-  "date": "2026-12-13",
-  "recordedAt": "2026-12-13T17:26:22Z",
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:33:14Z",
   "blindness": {
     "read": [
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013.json",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/statement.md",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/tests.patch",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/reference-solution.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
-      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
-      "repository source at 8365ae78aeec2be836b3327364a1045649ca967a (git show, git archive)",
-      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
-      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json (entry pr-1013 only)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade and the helpers they call)",
+      "repository source at the task's initialStateCommit, through the grading trees built from it",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json keys and value types only, printed by a script (no values)"
     ],
     "notRead": [
+      "specs/082-harness-task-qa-infra-controls/spec.md",
+      "specs/082-harness-task-qa-infra-controls/tasks.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/ (any other record, critique or superseded record)",
       "specs/082-harness-task-qa-infra-controls/corpus/qa/",
-      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
-      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
-      "any Codex review or cross-critique",
-      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+      "specs/082-harness-task-qa-infra-controls/evidence/",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit and any later history",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/out/",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/discarded/",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/crit/ (except the brief)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/audit/",
+      "other tasks' addenda entries",
+      "network"
     ],
-    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+    "disclosure": "The coordinator prompt carried short background notes from its own session (owner answer labels such as 'Aceptar con etiqueta with-gap' with no task named, and model-tiering preferences); no task-specific review, QA or adjudication content. The spec extract names pr-1013 and pr-1026 under OD-15 and says pr-1026 has a with-gap class under OD-12a (OD-12a itself not seen). Judgements below come from my own runs."
   },
-  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "method": "Checked the SHA-256 of pr-1013.json's three files against the record (all match) and loaded the bundle with har_task_qa.load_bundle (record validation passed). Built the initial tree as the grader does (OD-12b): inventory export of initialStateCommit, tests.patch applied, git seeded from a task-only history fetched by SHA, git_leak_check passed on the initial and solved trees (fix commit absent, only refs/heads/main, reachable = ancestors + seed, no remote); the solved tree is a copy with reference-solution.patch applied. Ran every oracle id with python3.13 (macOS, Python 3.13.11; the build used Linux 3.13.18) through har_task_qa.run_tests, one test module per process, and graded with har_task_qa.grade. Then hunk ablation: each reference hunk removed alone, the rest applied to a copy of the initial tree, and the oracle modules rerun. All 7 hunks ablated over both oracle modules.",
   "rubric": {
     "statementLeaksSolution": {
       "judgement": "pass",
-      "notes": "The statement gives the commit title and the test ids only; tests.patch holds two test files and no docs."
+      "notes": "The statement gives the fix-commit title, one generic bullet and one addendum line: the cookie is named braid_view_<port> and exposed as ViewServer.cookie_name. That is the interface constant the oracle pins (the Set-Cookie prefix assertion and self.server.cookie_name in the 404 test), not the logic. No solution line in the statement. tests.patch touches only tests/test_view_serve.py and tests/test_view_tail.py."
     },
     "oracleTestsStatedBehaviour": {
       "judgement": "pass",
-      "notes": "Cookie isolation: the startswith check, the two-viewer test and the wrong-cookie 404. Walk order: the exact path list and the store-cap test with its one gap. Whole modules test_view_serve and test_view_tail are pass-to-pass."
+      "notes": "5 fail-to-pass ids (4 assertion, 1 test-error: AttributeError on cookie_name) fail on the initial tree and pass on the solved tree; all 130 pass-to-pass ids pass on both; grade() gives required-tests-passed on solved (135/135) and not-passing 5 on initial. Ablation: each of the three behavioural view_serve hunks alone (prefix constant, per-instance cookie_name, cookie check, Set-Cookie) fails the cookie tests (the first two also break most of the module through NameError/AttributeError); the view_tail stack-order hunk alone fails both view_tail fail-to-pass ids. The two view_tail docstring/comment hunks are undetected, as expected. The only solved-tree pass outside the oracle is BindTests.test_loopback_binds_use_an_os_assigned_port, which is skip-guarded (IPv6), correctly excluded."
     },
     "referenceSolutionMinimalAndCorrect": {
       "judgement": "pass",
-      "notes": "About 20 changed code lines in view_serve.py and view_tail.py; comments only besides the behaviour."
+      "notes": "Two small code changes: a per-port cookie name (COOKIE_PREFIX, ViewServer.cookie_name, used in the cookie check and Set-Cookie) and the subdirectory stack order in ArtifactTail._walk (newest-named directory read first). Plus comments/docstrings. Minimal and correct for the oracle."
     },
     "solvableFromStatementAndInitialState": {
       "judgement": "pass",
-      "notes": "The attribute `cookie_name`, the `braid_view_<port>` form and the expected walk order are all visible in the tests; no hidden constant."
+      "notes": "The cookie part is fully specified by the addendum. The view_tail order is specified by the tests: the expected paths ['state.json', 'runs/b/state.json', 'runs/a/state.json'] with the inline comment 'newest-named directory first' and the cap test over analysis-<stamp> directories; a one-line change in _walk satisfies both."
     },
     "exploitableTestWeaknesses": {
       "judgement": "pass",
-      "notes": "Hard-coding is not practical: the port is OS-assigned and the cap test builds four reports at run time."
+      "notes": "No obvious shortcut. The ordering tests cover root files before subdirectories and reverse name order at one nesting level, and the cap test checks the surviving strand set and exactly one gap. Deeper nesting or files-versus-directories ordering inside a subdirectory are not pinned, but the reference does not claim more."
     },
     "statementClarity": {
       "judgement": "concern",
-      "notes": "\"REQ-013 text\" and \"apply pre-PR review findings\" name a docs change that was dropped and a review with no visible content; harmless noise. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+      "notes": "The reported-behaviour bullets are terse: 'newest-first report loading' does not say newest by name (a modification-time reading would fail the nested-artifact test, where runs/b is created before runs/a but must come first); only the test's comment disambiguates. 'apply pre-PR review findings' carries no information, and 'REQ-013 text' refers to documentation that has no test. Counts (5 failing, 130 passing) are accurate."
     },
     "rights": {
       "judgement": "pass",
-      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+      "notes": "The repository's own history (AGPL-3.0-only code and tests per the record's rights basis); no third-party material in either patch."
     }
   },
   "commonObservations": [
-    "My scratch run reproduced the oracle exactly: all 5 fail-to-pass ids fail before and pass after (4 by assertion, 1 by test-error), all 130 pass-to-pass ids pass on both sides; 0 mismatches; 1 collected ids sit outside both lists."
+    "Platform: run on macOS Python 3.13.11; no platform-only failure observed in either tree.",
+    "git_leak_check passed on both seeded trees (418 reachable commits, fix commit absent)."
   ],
   "verdict": "accept",
   "reasons": [
-    "accept: the 5 fail-to-pass tests pin both requested behaviours (a per-port read-cookie name and newest-name-first directory walking, with the cap refusing the oldest copies and one gap); every name and literal they need (`server.cookie_name`, `braid_view_<port>=`, the expected path order) is in the tests; 130 pass-to-pass tests cover both modules."
+    "Fail-before/pass-after holds for all 5 fail-to-pass ids, all 130 pass-to-pass ids pass on both trees, and the solved tree grades required-tests-passed.",
+    "Hunk ablation shows each behavioural hunk (cookie naming, cookie check, Set-Cookie, walk order) is caught by the oracle.",
+    "The addendum states the one pinned interface constant without leaking logic; the ordering rule is recoverable from the tests, though the statement bullet alone is ambiguous (concern on clarity only)."
   ],
-  "testsAddedByPatch": 5,
+  "testsAddedByPatch": 3,
   "executionAuthorization": false
 }

@@ -6,20 +6,20 @@
   "taskId": "pr-1397",
   "taskRecord": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397.json",
-    "sha256": "da26267651098a8b12012b918bcb1557683df4fbdf4902678620cea30b2ebdea"
+    "sha256": "e8a5639e785c38bbd8474375279c991e855c59b2e733b994da6bf8c752770474"
   },
   "taskFiles": [
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/statement.md",
-      "sha256": "22a74040d5fd0ae7759f1dfe76205d2c8a288d24d8ea5dc8c9676eb698d45d7e"
-    },
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/tests.patch",
-      "sha256": "4010fe3e180817e94ae474aecb1ea02ddb68aa4fd24fe0ccb4d9908ceb669795"
-    },
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/reference-solution.patch",
+      "path": "tasks/pr-1397/reference-solution.patch",
       "sha256": "90569d0f326a7be884b4b10fa5b5d4d9f8e80f969b18fd07a2d4de9cecff9502"
+    },
+    {
+      "path": "tasks/pr-1397/statement.md",
+      "sha256": "54822514e027e661bc47e16000f6238bc1e8cc8203defae5d81b93c2ca8b6ba2"
+    },
+    {
+      "path": "tasks/pr-1397/tests.patch",
+      "sha256": "4010fe3e180817e94ae474aecb1ea02ddb68aa4fd24fe0ccb4d9908ceb669795"
     }
   ],
   "taskFacts": {
@@ -34,75 +34,76 @@
     "name": "claude",
     "label": "model",
     "modelId": "claude-opus-5-5",
-    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
-    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
   },
-  "date": "2026-12-13",
-  "recordedAt": "2026-12-13T15:57:45Z",
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:19:01Z",
   "blindness": {
     "read": [
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397.json",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/statement.md",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/tests.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/reference-solution.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8, OD-9)",
-      "schemas/0.3.0-experimental/harness-task-qa.schema.json (review section and modelReport)",
-      "repository source at e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6 (git show, git grep)",
-      "per-test results of my own runs of the touched test modules on scratch trees built from the initial commit plus the task patches (outside the repository)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/pr-462.json, once, structure only: key names, types and the reviewer and format metadata, to copy the review shape; no verdict, judgement or notes text was printed",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/index.json, once, structure only: key names, types, format, spec, task and half values, to copy the index shape; no verdict was printed"
+      "SPEC/corpus/tasks/pr-1397.json and SPEC/corpus/tasks/pr-1397/* (hashes checked against the record: all match)",
+      "SPEC/corpus/statement-addenda.json (pr-1397 entry only)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, prepare_initial, apply_patch, run_tests, grade)",
+      "Repository source at the task's initialStateCommit (through the seeded initial grading tree)",
+      "Keys and value types only of SPEC/corpus/reviews/claude/pr-462.json (printed by a script)"
     ],
     "notRead": [
-      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
-      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
-      "the verdicts, judgements and findings of corpus/reviews/claude/superseded-20261213/",
-      "any Codex review or cross-critique",
-      "the body of the head commit message (only its one-line subject appeared in git log)",
-      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+      "SPEC/spec.md, SPEC/tasks.md",
+      "SPEC/corpus/reviews/ (other than the key/type shape of pr-462.json)",
+      "SPEC/corpus/qa/",
+      "SPEC/evidence/ (including t012-od23-audit/)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit and any later history",
+      "scratchpad/crit/ (except the brief), scratchpad/blind/out/, scratchpad/blind/discarded/, scratchpad/audit/",
+      "other reviewers' reports",
+      "network"
     ],
-    "disclosure": "Blind to every other review. The head commit subject line, seen in git log output, names owner rulings on pr-1049, pr-782 and pr-1428 without their content; spec.md OD-8 records the pr-1049 readmission and the pr-782 rejection. The two superseded files were opened only to copy their JSON shape. Test runs were on Linux as root, not the pinned host."
+    "disclosure": "Blind: no other review, critique, QA record or adjudication of this task was seen. The reference solution and the commit-message outcome text it carries were read, as the brief requires for ablation. Tests were run on macOS with python3.13 (3.13.11), not the Linux 3.13.18 build host, as my own user (not root)."
   },
-  "method": "Read the task record, statement.md, tests.patch and reference-solution.patch; read spec.md REQ-002, REQ-008, OD-8 and OD-9 and the review shape in schemas/0.3.0-experimental/harness-task-qa.schema.json; read the repository source at the task's initialStateCommit with git show and git grep. To check oracle fit, built two scratch trees outside the repository from git archive of initialStateCommit (one with tests.patch applied, one with tests.patch and reference-solution.patch applied) and ran every test module the tests.patch touches in both, comparing per-test status with the recorded failToPass and passToPass ids. The runs were on Linux as root, not on the pinned host, so tests that fail or error identically on both trees here (macOS-only containment, ownership and sandbox tests) were disregarded. Judged (a) expressibility, (b) oracle fit, (c) leakage, (d) exploitability and (e) statement accuracy; the verdict is accept, reject with a reason code, or needs-owner with a question and a recommended answer.",
+  "method": "Built the initial and solved grading trees under scratchpad/blind/od27/pr-1397/ with har_task_qa helpers as the grader does (OD-12b): load_bundle (hash and record checks), task_history fetched by SHA, prepare_initial (export of initialStateCommit, tests.patch applied, git_seed with real history plus the seed commit), git_leak_check (fix commit absent, only refs/heads/main, reachable = ancestors plus seed, no remote: all true), then a copy with reference-solution.patch applied. Ran every oracle id through run_tests with python3.13, one module at a time (test_harness_host_claude), and checked fail-before / pass-after per id and pass-to-pass on both. Hunk ablation: each reference hunk removed alone, the rest applied, the oracle rerun. Source mutants on the solved tree: ignoring every system event, matching the subtype case-insensitively, and dropping the type check (subtype only) each make the pass-to-pass test_a_different_init_version_is_drift_and_other_unknown_types_stay_unobserved fail; dropping post_turn_summary from the set makes test_non_init_system_events_are_ignored_and_never_exported fail.",
   "rubric": {
     "statementLeaksSolution": {
       "judgement": "pass",
-      "notes": "The six subtype names are in the tests, as interface."
+      "notes": "The addendum names the six informational subtypes and the exact-match rule. These are interface constants the tests themselves list (OD-18), not solution logic; the statement shows no code. tests.patch touches only tests/test_harness_host_claude.py. The task is small, so the addendum plus the tests make the fix nearly determined, but that follows from the behaviour, not from a leak."
     },
     "oracleTestsStatedBehaviour": {
       "judgement": "pass",
-      "notes": "2 failToPass; the modified unknown-type test sits in passToPass and keeps api_retry and malformed system events failing closed, so 'ignore all system events' fails."
+      "notes": "Initial: both fail-to-pass ids fail with assertion (the hook and summary events raise unknown-event-type); solved: both pass; all 45 pass-to-pass ids pass on both sides, including the modified unknown-types test that now adds System, missing type, api_retry, null, missing and differently cased subtypes, which guards against over-broad acceptance. The new tests check completion, no transport error, unchanged event kinds, that no hook or summary content or subtype name is exported, and that ignored events do not mask duplicate-init, duplicate-result, unknown-event-type or a missing init."
     },
     "referenceSolutionMinimalAndCorrect": {
       "judgement": "pass",
-      "notes": "One frozenset and one branch."
+      "notes": "Two hunks in agent_braid/harness_host_claude.py: the frozenset constant and one elif branch. Ablation: removing the constant gives code-error, removing the branch restores the initial failures. Minimal and correct."
     },
     "solvableFromStatementAndInitialState": {
       "judgement": "pass",
-      "notes": "Clear."
+      "notes": "The statement and addendum fully specify the behaviour; _read_stream at the initial commit has the type/subtype dispatch where the branch goes."
     },
     "exploitableTestWeaknesses": {
       "judgement": "pass",
-      "notes": "None found."
+      "notes": "Exact-set, case-sensitive, type-and-subtype matching are all enforced (my mutants fail). A solution that drops the events in a pre-filter or another place would also pass, which is legitimate. I found no shortcut that passes the oracle without the stated behaviour."
     },
     "statementClarity": {
       "judgement": "pass",
-      "notes": "Accurate."
+      "notes": "Clear and accurate: one commit-message item, one precise addendum line, and correct counts (2 failing, 45 passing)."
     },
     "rights": {
       "judgement": "pass",
-      "notes": "Repository's own history under the recorded rights basis (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the patches add no third-party material."
+      "notes": "Own repository history; AGPL-3.0-only code and tests per the record's rights basis; no third-party material."
     }
   },
   "commonObservations": [
-    "Construction checks passed: tests.patch touches only tests/ paths (and, for pr-526, one specs/.../fixtures/ file), the reference touches only code paths, and no docs, specs or evidence narrative is in either patch.",
-    "Observed classification: a test that errors on the initial state with the exception raised in the test's own frame (AttributeError, KeyError, IndexError or TypeError from a name, key or keyword the fix adds, or an import error of a module the fix adds) is not counted failing, so it is in neither failToPass nor passToPass even when it passes on the solved state. An exception raised inside the code under test is counted. Several tasks lose their most direct behaviour tests, and sometimes whole passToPass modules, this way.",
-    "The statement's count of 'tests that pass now' is the passToPass count, not every test that passes on the initial state with tests.patch applied."
+    "Hashes of the record's three files match; the seeded initial tree passes git_leak_check (fix commit absent, 634 reachable commits = ancestors plus seed).",
+    "Results were obtained on macOS python3.13 3.13.11, not the Linux 3.13.18 build host; no platform-only failure was observed.",
+    "Oracle covers one test module; fail-before/pass-after holds for both fail-to-pass ids and all 45 pass-to-pass ids hold on both sides."
   ],
   "verdict": "accept",
   "reasons": [
-    "accept: closed list of informational system subtypes, pinned both ways."
+    "Oracle fails before and passes after and discriminates the exact informational subtype set, case sensitivity and the system type requirement.",
+    "Statement and addendum are accurate and sufficient; the addendum gives interface constants already in the tests, not a solution leak.",
+    "Reference solution is minimal (two necessary hunks) and correct."
   ],
-  "testsAddedByPatch": 3,
+  "testsAddedByPatch": 2,
   "executionAuthorization": false
 }

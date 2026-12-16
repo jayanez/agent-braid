@@ -1,0 +1,111 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1048",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048.json",
+    "sha256": "2b9f09a6623abb39468aaec901684709f25108791956a96f0e933847ef14dc07"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/statement.md",
+      "sha256": "ff553815bd1bc5f439124d72f8bf2b538289463a6fa8379f3125f0a5191c53aa"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/tests.patch",
+      "sha256": "6e31841519ebe0f089aaec00867579d844b405c11494bbc1d4bb68fdb2849ec3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/reference-solution.patch",
+      "sha256": "6bba1fd98680fac42ac53d2504a8dcbf3371bbf5eaab6ab430973dffdba62097"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
+    "failToPass": 31,
+    "passToPass": 256
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:44:16Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1048.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/tests/test_harness_qualification_probes.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only comparison of the task record, statement, patches, initial source, test modules, backend implementation, and license. Tests were inspected rather than executed because the workspace is read-only.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "The statement does not quote the solution, but tests.patch carries fix evidence and narrative. In test_harness_qualification_probes.py, AttemptOneReproductionTests describes the founder's first real run, and test_launchd_names_with_a_long_identifier_no_longer_refuse_the_bundle explicitly says the pre-fix failure was ProbeError secret-in-artifact from long-run in machNames. The APPLE_LONG_NAMES comment identifies them as names collected from the founder's machine. This conflicts with the construction rule excluding evidence and narrative of the fix from the patches."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The statement names only self-check mode and a redacted secret-scan report, so both broad topics have fail-to-pass coverage, but it does not state the detailed behaviours needed to assess the remaining tests against it. ErrorDiagnosisTests pins source attribution, filtered backend evidence, malformed evidence, CLI output, and credential wiring. SelfCheckTests pins success, backend construction, failed and escaped probes, compile and earlier refusals, odd probe results, exceptions, preflight/founder gating, and mode exclusion. AttemptOneReproductionTests pins safe changed paths and Mach names, safe-name hashing, and a narrow long stop-reason allowance; these extra behaviours are not described beyond the test names. RedactedScanReportTests pins listed literals, token rules, safe key paths, line and multiline locations, caps, default origins, caller/credential/marker origins, summary scanning, and credential inventory paths. Pass-to-pass tests guard preflight, quota, existing driver and probe behaviour, bundle hardening, runner behaviour, and backend integration. The oracle misses mixed line-local and multiline findings in the same file and does not check whether a foreign exception's detail can inject data into the printed scan report."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The reference is reasonably localized, but its redacted reporting is incomplete and can expose foreign detail. In harness_qualification_probes.py, _locate returns line-local findings if any exist, so a listed literal spanning lines disappears from the report when another finding in that file is line-local; total is also understated. In har_t009_attempt.py, _scan_report copies arbitrary finding dictionaries from any caught exception with a detail.findings list, so an unrelated exception can insert a secret or other foreign field into the printed scan report. The tests exercise only a standalone multiline literal and trusted scan details. Hunk coverage: ProbeError detail is graded by scan-report tests; changedOutside and machNames hunks by their AttemptOneReproductionTests; runner origins by test_the_runner_labels_extras_and_credentials; scan rules, _locate, safe-name and inventory hunks by RedactedScanReportTests and the safe-name/stop-reason tests; both write_bundle scan calls by runner-origin and summary tests. AttemptFailed, evidence and scan helpers, inventory wiring, self-check, parser, and main hunks are exercised by ErrorDiagnosisTests and SelfCheckTests. No oracle test requires the script's module-docstring hunk, the work-directory extraction as an implementation choice, or the changed nativeRun=True value for a zero-session AttemptFailed; the main error test checks only the one-session case."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "A competent agent can reconstruct the expected interfaces and examples from tests.patch and existing backend code, including F4_PROBES and the pre-session record keys. However, the statement supplies only a title and test IDs, leaving the tests as the effective specification for such consequential details as supplementary probes, refusal stages, redaction rules, stop-reason exceptions, and hashing host names. There is no hidden constant needed to satisfy the examples, but general behaviour outside those examples is underspecified."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Tests are restored at grading, so editing or skipping test files is not a lasting route. Nevertheless, the finite examples permit incomplete reporting: the reference itself passes while omitting a multiline finding when the same file also contains a line-local finding. The evidence tests use synthetic records and do not test foreign exception detail; _scan_report can therefore copy arbitrary fields while the oracle passes. Self-check uses doubles, so hard-coded or selectively simulated outcomes could also satisfy the examples without proving behaviour against a real backend."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The reported behaviour is only 'T009 attempt-1 diagnosis — self-check mode and redacted secret-scan report.' It does not explain the operator contract, the required diagnostic fields, refusal handling, or the separately tested changes to Mach names, changed paths, and long session-refusal reasons. Test identifiers reveal many implementation details, but are not an adequate behavioural statement. The two broad named behaviours are covered; their necessary sub-behaviours are not actually listed in the statement."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the software, tests, and fixtures are the repository's own AGPL-3.0-only material, with documentation CC-BY-SA-4.0. repo/LICENSE supports that licensing split for executable material and states that third-party material retains its own terms. The added test comments identify the example credential values as invented; the review found no identified third-party addition."
+    }
+  },
+  "commonObservations": [
+    "The 31 fail-to-pass IDs and 256 pass-to-pass IDs are in the two test modules named by the record; the added bodies are in tests.patch and the existing bodies are in repo/tests.",
+    "The reference adds substantial useful coverage for diagnosis, but the oracle accepts its incomplete multiline finding accounting and unvalidated foreign scan detail.",
+    "The two source-inspection SelfCheckTests are pass-to-pass guards for the existing backend interface and record keys, not fail-to-pass tests of the new self-check implementation."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "FIX_EVIDENCE_IN_TEST_PATCH",
+    "STATEMENT_UNDERSPECIFIED",
+    "REFERENCE_REPORTING_DEFECTS"
+  ],
+  "rawOutputSha256": "5aa64c4dc03e9d38ff5ab9d6db7d78cc648a96b443dc51f13cade944444c7aa8",
+  "executionAuthorization": false
+}

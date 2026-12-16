@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1368",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368.json",
+    "sha256": "340e30449e5b8911a40af4c1bab0f99667d4be3d43c5b7733b7777a6a29659bd"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368/statement.md",
+      "sha256": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368/tests.patch",
+      "sha256": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368/reference-solution.patch",
+      "sha256": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "87395f9d00be8e664f1ccf5234569e134e19f09d",
+    "failToPass": 2,
+    "passToPass": 17
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:47:24Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1368.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_lightning_adapter.py",
+      "repo/agent_braid/lightning_adapter.py",
+      "repo/agent_braid/view_loom.py",
+      "repo/tests/fixtures/view/loom/valid-corpus.jsonl",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only review of the task record, statement, patches, all recorded test bodies, exercised adapter code, Loom schema, fixture, and license. Applied the patches mentally; no tests were run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives the requested behavior without implementation code. tests.patch describes and asserts observable behavior, including the pseudonym format and collision refusal, but does not reproduce the reference implementation or carry a separate fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "test_loom_messages_and_triplets pins pseudonymized triplet lookup and preserves prompt, response, and loss assertions. test_loom_strand_ids_are_pseudonyms checks the message/triplet name agreement for one strand, waitingOn, a waves-only ID, hiding a units-only ID, selected unchanged non-reference fields, salt variation, and collision refusal. Both stated behaviors have some coverage, and the 17 pass-to-pass tests guard existing rollout, Loom, transcript, and System One behavior. However, the oracle does not assert pseudonymization of parentStrandId, crossing left/right, or wave.started/finished strands. The substituted token in several of these positions is independently redacted, and the other raw ID also legitimately appears in unchanged fields, so leaving those references unrenamed can pass. Units are checked only for absence of one source value, not for the correct shared pseudonym. Neither failing test is unrelated."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The lightning_adapter.py changes cover the reference positions defined in view_loom.DATA_SPECS, use a shared deterministic salted map, preserve unrelated fields, and reject collisions. The _pseudonym helper, _loom/name-map changes, message mapping, and triplet naming are required collectively by the failing tests. The separate _transcript refactor is behavior-preserving and no oracle test requires that hunk; the existing transcript implementation already passes. The scripts/spec074_capture_evidence.py outcome_note hunk is also ungraded by every recorded oracle test and is unnecessary to make them pass. No oracle test individually requires the parentStrandId, left, right, or strands entries in the mapping constants."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The initial adapter shows the existing salted HMAC convention and the Loom data flow; view_loom.py identifies the schema positions. The tests expose the required _pseudonym interface, output shape, domain separation property, and collision error. No undisclosed constant from the reference is necessary to satisfy the oracle."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A general but incomplete implementation can pass while leaking unredactable IDs placed only in parentStrandId, crossing left/right, or wave strands: those positions are not directly checked with distinct non-redactable values. It can also replace hazard units with arbitrary non-source values rather than using the shared name map. Test-file edits and skips are excluded by the stated grading restoration, but these production-code omissions remain exploitable."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "Both bullets match the reference at a high level, but 'Loom ids by schema position' leaves the applicable positions and exclusions implicit in view_loom.py. The tests additionally require a private _pseudonym interface, a particular prefix and length, domain separation, and an exact collision error; those details are discoverable from tests but absent from the statement. The private helper requirement constrains implementation more than the stated behavior requires."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and the repository's own software and tests as the rights basis. LICENSE supports its AGPL-3.0-only software and executable-material and CC-BY-SA-4.0 documentation split; the reviewed patches do not indicate added third-party material."
+    }
+  },
+  "commonObservations": [
+    "Add assertions using distinct non-redactable IDs for every scalar and list reference position, checking equality with the same pseudonym used elsewhere in the stream.",
+    "The reference's evidence-script update and host-transcript refactor are not required by the recorded oracle.",
+    "The reference computes strand names before the consent gate, but the recorded tests do not check pseudonymized Loom triplet IDs without consent."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "oracle-misses-schema-reference-positions"
+  ],
+  "rawOutputSha256": "066e1f0fbf3708a91bda79cb805e0e090711d4b5a0f0d60aab77c77ee8af0aa2",
+  "executionAuthorization": false
+}

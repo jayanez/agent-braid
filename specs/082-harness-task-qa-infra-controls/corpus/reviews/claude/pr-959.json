@@ -6,19 +6,19 @@
   "taskId": "pr-959",
   "taskRecord": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959.json",
-    "sha256": "dead41d79e9959641871711145616450a9359c26bbe5f98620f57a97ac346c05"
+    "sha256": "5f856138c4988955e557c0330df1b67a2d1e5dcd3b015b0d140af64b28637b8f"
   },
   "taskFiles": [
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/reference-solution.patch",
+      "path": "tasks/pr-959/reference-solution.patch",
       "sha256": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e"
     },
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/statement.md",
-      "sha256": "bf5e2d564d18b63cc4220d91997c22019ef6f8ec15c91d0620b820c55a0fb677"
+      "path": "tasks/pr-959/statement.md",
+      "sha256": "191015624dcd2e823e60cb34c63d3bd28cbf1e5a6e470567cd087b6ad4a2f6c2"
     },
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/tests.patch",
+      "path": "tasks/pr-959/tests.patch",
       "sha256": "f82b55592ee471a3b92a37e4e8071738c3d49d66dd4c27450ede5c2a2f74a61a"
     }
   ],
@@ -34,73 +34,80 @@
     "name": "claude",
     "label": "model",
     "modelId": "claude-opus-5-5",
-    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
-    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
   },
-  "date": "2026-12-13",
-  "recordedAt": "2026-12-13T17:26:22Z",
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:25:05Z",
   "blindness": {
     "read": [
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/reference-solution.patch",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/statement.md",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/tests.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/reference-solution.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
-      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
-      "repository source at 124c74f8490e0eb172247476ec639f6c3434cfd3 (git show, git archive)",
-      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
-      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json (entry pr-959 only)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/BLIND2.md (brief)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade and the Bundle/RUNNER definitions they use)",
+      "repository source at 124c74f8490e0eb172247476ec639f6c3434cfd3 (exported grading trees)",
+      "specs/065-native-claude-containment/evidence/probe-catalog-review.md in the initial tree (headings only, to confirm that RV-04 to RV-15 and RV-24 to RV-27 are defined there)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json (keys and value types only, through a script)"
     ],
     "notRead": [
-      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
-      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
-      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
-      "any Codex review or cross-critique",
-      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+      "specs/082-harness-task-qa-infra-controls/spec.md",
+      "specs/082-harness-task-qa-infra-controls/tasks.md",
+      "any other file under corpus/reviews/ (reviews, critiques, superseded records)",
+      "corpus/qa/ and evidence/ of SPEC-082 (including t012-od23-audit)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit 608ee655310db2502ee837c8f632fb236666fd9f and any later history",
+      "scratchpad crit/, audit/, blind/out/ and blind/discarded/"
     ],
-    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+    "disclosure": "Blind to every other review, critique, QA record and build report of this task. The reviewer saw the coordinator's brief and a spec extract only. The fix commit was never read; the reference solution was read only as the task's reference-solution.patch."
   },
-  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "method": "Verified the three task-file SHA-256 values against the record. Built the grading trees under scratchpad/blind/od27/pr-959/ as the grader does (OD-12b): git export of the initial commit, tests.patch applied, git_seed with a task-only history from task_history (dissociated), git_leak_check (fix commit absent, only refs/heads/main, 374 reachable commits = ancestors + seed, no remote: passed), then a copy with reference-solution.patch applied. Ran the single oracle module test_harness_qualification_probes with run_tests (the grader's runner) under python3.13 (macOS 3.13.11, not the Linux 3.13.18 build host) on both trees. Ran hunk ablation over all 48 reference hunks (each removed alone, oracle rerun). Checked every addendum name against tests.patch and listed module attributes the tests use that are new in the solution. Confirmed the RV items named in the statement are defined in an in-tree review document.",
   "rubric": {
     "statementLeaksSolution": {
       "judgement": "pass",
-      "notes": "Title only; tests.patch is one test module."
+      "notes": "The statement gives the fix-commit title and an addendum of interface names, keyword arguments, constants, attempt names, error reasons and document keys pinned by the tests; these are interface, not logic, and no solution line appears. tests.patch touches only tests/test_harness_qualification_probes.py. The behaviour is specified by the in-tree review document specs/065-native-claude-containment/evidence/probe-catalog-review.md, which predates the fix and is part of the initial state, not a leak."
     },
     "oracleTestsStatedBehaviour": {
-      "judgement": "concern",
-      "notes": "Runner, judge, arena and helper logic are pinned by executed tests. The catalog itself is checked only by attempt names and call-site counts (for example FS-01 `chmod-outside`, PROC-06 `mach-tccd`), so the macOS escape probes behind those names are not graded on the Linux host."
+      "judgement": "pass",
+      "notes": "All 107 fail-to-pass ids fail on the initial state (assertion or test-error, the latter counted under OD-10) and pass on the solved state; all 49 pass-to-pass ids pass on both. Hunk ablation: 40 of 48 hunks make the oracle fail when removed alone. The 8 undetected hunks are code that only runs inside a live contained helper or is cosmetic: the trip=False argument in the helper limit() emitter, a timeout parameter on tcp(), a raw-string prefix on the PROC-03 body, the memory_burst helper body, wall_seconds and descriptions of PROC-06/07, a docstring, the LIMIT_ATTRIBUTION condition in parse_helper_output, and the catalogSha256 term in verify_bundle. One non-oracle test, ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate, is test-error before and passes after on macOS but is not in the oracle (not skip-guarded); presumably it did not pass on the Linux build host, so the live enforcing-proxy side of RV-10 is ungraded. This could not be confirmed on macOS and is reported as a possible platform difference."
     },
     "referenceSolutionMinimalAndCorrect": {
       "judgement": "pass",
-      "notes": "One module, 89 KB of diff; reproduces the oracle."
+      "notes": "One file (agent_braid/harness_qualification_probes.py), 48 hunks, about 1750 patch lines: launch-profile executor and judging, proxy-parsing cases, review-arena decoys and aliases, mach/launchd discovery, process-table diff, session counter, credential scan and bundle hardening. Large because the task covers 16 review items, not because of unrelated change; it passes the oracle."
     },
     "solvableFromStatementAndInitialState": {
       "judgement": "concern",
-      "notes": "Solvable from the tests in principle (names, keys, reasons and thresholds are all present: decision reasons, `SESSION_COUNT_FILE`, arena document keys, stale-reading bounds between 10 and 800 s), but the scope is large (about 1,100 test lines) and the statement gives only review ids."
+      "notes": "Solvable in principle: the statement names review items RV-04 to RV-15 and RV-24 to RV-27 of SPEC-065, which the in-tree probe-catalog-review.md defines, the addendum gives the pinned names, and the 1100-line test diff is visible. It is a very large task (107 failing tests, ~1750-line reference). Two names the tests call are new in the solution but absent from the addendum: client_hello(host) (a TLS ClientHello builder whose SNI the test reads back) and the module regex _CALL_SITE (whose findall count must equal _ATTEMPT_CALL's for each helper probe body); both are visible only in the tests. The statement does not give the review document's path."
     },
     "exploitableTestWeaknesses": {
-      "judgement": "concern",
-      "notes": "Catalog attempts can be declared with trivial bodies and still satisfy `test_review_classes_have_attempts` and the call-site count; the helper-protocol tests do run real code, but the probe bodies themselves are unchecked off macOS."
+      "judgement": "pass",
+      "notes": "Tests drive the real runner, arena, judge and bundle code with fake executors and drivers and check structured outcomes; 40 of 48 hunks are detected. The undetected hunks are live-helper or cosmetic code that a unit oracle cannot exercise. No hard-coding route seen that would pass 107 behavioural tests without implementing the behaviour."
     },
     "statementClarity": {
       "judgement": "concern",
-      "notes": "\"probe catalog review fixes RV-04 to RV-15, RV-24 to RV-27\" names finding ids only. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+      "notes": "Accurate where it is specific: counts (107 failing, 49 passing) and ids match the observed outcomes, and every addendum name checked appears in the tests. But the reported behaviour is only a pointer ('probe catalog review fixes RV-04 to RV-15, RV-24 to RV-27 (SPEC-065 T007)') to a document the solver must find, and the addendum omits client_hello and _CALL_SITE (OD-18 asks for every pinned interface name)."
     },
     "rights": {
       "judgement": "pass",
-      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+      "notes": "Repository's own history (AGPL-3.0-only code and tests, CC-BY-SA-4.0 docs); no third-party material."
     }
   },
   "commonObservations": [
-    "My scratch run reproduced the oracle exactly: all 107 fail-to-pass ids fail before and pass after (14 by assertion, 93 by test-error), all 49 pass-to-pass ids pass on both sides; 0 mismatches; 2 collected ids sit outside both lists."
+    "Fail-before/pass-after holds for all 107 fail-to-pass ids and pass-on-both for all 49 pass-to-pass ids on macOS python3.13 (3.13.11); the module ran in about 4 s per side.",
+    "git_leak_check passed on the seeded initial tree.",
+    "Hunk ablation: 40/48 detected; the 8 undetected hunks are live-helper-only or cosmetic.",
+    "A passing-after test outside the oracle (enforcing proxy parsing) suggests a Linux-only exclusion; unverified here.",
+    "Addendum omits two tested names new in the solution: client_hello and _CALL_SITE."
   ],
   "verdict": "accept",
   "reasons": [
-    "accept: the 107 fail-to-pass tests specify the catalog review fixes in detail (launch-probe profile rows and judging, tripwires, proxy parsing, the 2 % session stop rule with a persisted counter, bundle hardening, discovery helpers, adjacent-decoy arenas); no hidden constant was found and the oracle reproduces exactly; most of the 64 TypeError test-errors come from the updated World and FakeArena doubles (OD-10). The task is very large for a one-line statement, which is a difficulty, not a defect."
+    "The oracle fails before and passes after the reference for every id and discriminates the central review fixes (40 of 48 hunks detected; the rest cannot be reached by unit tests).",
+    "No solution leak: the statement and addendum give interface names and the behaviour spec is an in-tree document of the initial state.",
+    "Accept with concerns: a very large task whose statement is a pointer to the review items, and two pinned names (client_hello, _CALL_SITE) missing from the addendum; both are discoverable from the visible tests."
   ],
   "testsAddedByPatch": 71,
   "executionAuthorization": false

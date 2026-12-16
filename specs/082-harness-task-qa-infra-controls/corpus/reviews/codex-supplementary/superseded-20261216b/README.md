@@ -1,0 +1,3 @@
+# Superseded records (2026-12-16)
+
+The owner's rulings OD-23 and OD-27 of 2026-12-16 (`evidence/owner-decisions-20261213.md`) added public-interface addenda to the statements of eleven tasks. The oracles, `tests.patch` and `reference-solution.patch` are byte-identical. The records in this folder (`pr-526`, `pr-668`, `pr-959`, `pr-1013`, `pr-1026`, `pr-1048`, `pr-1049`, `pr-1069`, `pr-1363`, `pr-1368`, `pr-1397`) describe the earlier statements. They moved here unedited, with `index.json` as it was before the move; the live `index.json` one level up records them under `superseded20261216b`. They are history, not evidence about the rebuilt tasks, and grant nothing (`executionAuthorization` false).

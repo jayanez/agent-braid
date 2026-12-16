@@ -1,0 +1,220 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1134",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+    "sha256": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a",
+    "verdict": "reject",
+    "reasons": [
+      "SOLUTION_LEAK: The supplied decision fixture narrates the substantive fix beyond interface constants."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1134.json",
+    "sha256": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review of the rebuilt task (2026-12-15, verdict reject), the Claude blind review, the task record, statement, tests.patch (with the OD-15 fixture specs/065-native-claude-containment/evidence/founder-decisions-20261106.json) and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), corpus/statement-addenda.json (no entry for pr-1134), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit 320b00c4 (passed in both trees), then the reference applied on the solved tree. The oracle's only module, test_harness_qualification_probes (also the only test module tests.patch touches), was run with har_task_qa.run_tests and graded with har_task_qa.grade (python3.13 3.13.11 on macOS 27.2 arm64, not the Linux host of the build; one module per run). Factual claims were checked with single-edit mutants of the solved tree graded the same way: m1 (incompressible() fills and stamps only the first 256 MiB of any allocation), m2 (memory() releases the block and puts time.sleep(2) in a dead branch), m3 (the OD-15 fixture deleted). The verbatim overlap between tests.patch and the reference's added lines was measured. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 472,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 472,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_qualification_probes"
+    ],
+    "oracle": {
+      "failToPass": 5,
+      "passToPass": 234,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialClasses": {
+        "assertion": 3,
+        "test-error": 2
+      }
+    },
+    "collectedOutsideOracle": [
+      "test_harness_qualification_probes.LiveControlTests.test_filesystem_and_credential_controls_succeed_uncontained (skipped on both)",
+      "test_harness_qualification_probes.ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate (pass on both on this macOS host; outside the oracle built on Linux)"
+    ],
+    "collectedOutsideOracleCount": 2,
+    "mutants": {
+      "m1-partial-fill-256MiB": "required-tests-passed (all 239)",
+      "m2-no-hold-dead-sleep": "required-tests-passed (all 239)",
+      "m3-fixture-deleted": "required-tests-not-passing (test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance: assertion)"
+    },
+    "host": "macOS 27.2 arm64, python3.13 3.13.11; the build and the blind reviews ran on Linux with Python 3.13.18"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json (both remeasured 2026-12-15 after OD-15)",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/contracts/containment-qualification.md",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/SHA256SUMS",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/catalog.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/environment.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/operator/t009-run-t009-20261105a.txt",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/operator/t009-self-check.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/quota.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/results.jsonl",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/summary.json",
+      "specs/065-native-claude-containment/evidence/t009-attempt4-result.md",
+      "specs/065-native-claude-containment/spec.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "readFixtures": [
+      "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
+      "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
+    ],
+    "statementAddendum": null,
+    "ablation": {
+      "hunks": 5,
+      "counts": {
+        "graded": 4,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "ungradedFraction": 0.2,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "100,9",
+          "old": "100,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "tests.patch includes the founder decision fixture, whose implementationNote says to drop memory-burst and run memory last because a kill stops the helper, and whose decision reading says the allocation is filled with incompressible data and held for about two seconds.",
+      "classification": "verified-true",
+      "evidence": "tests.patch adds specs/065-native-claude-containment/evidence/founder-decisions-20261106.json; decisions[0].decision.implementationNote and .reading say exactly this (build report readFixtures lists the file, OD-15)."
+    },
+    {
+      "claim": "The fixture narrates the fix beyond what the task otherwise discloses (beyond interface constants), so it is a solution leak.",
+      "classification": "false",
+      "evidence": "Every fact the fixture gives is already asserted by the visible tests in tests.patch: probe.attempts[-1] == ('memory', True) and set(LIMIT_ATTRIBUTION) == {'memory'} (run last, memory-burst dropped), ReviewCatalogTests PROC-03 attempts {'memory'}, incompressible(A[\"limits\"][\"memoryBytes\"] + (1 << 30)) and time.sleep(2) before return True in the memory body, and per-page zlib ratio > 0.99 with pairwise-distinct pages. The fixture does not give the technique (64 MiB random tile plus a per-page offset stamp). No added reference line of 30 or more characters appears verbatim in tests.patch; the longest common substring (91 chars) is the residual phrase the test itself asserts with assertIn, i.e. a pinned constant. OD-17's partial-leak class (a verbatim reference line in tests.patch) is not met."
+    },
+    {
+      "claim": "Verdict reject on SOLUTION_LEAK.",
+      "classification": "policy",
+      "evidence": "OD-15 (owner, 2026-12-15, Q2 evidence names this exact file for pr-1134) keeps a data file a test reads in tests.patch; m3 confirms the residual test fails without it. Whether rationale prose that adds nothing beyond the tests counts as a leak is an acceptance-bar question; under OD-14/OD-17 as written it is not a rejection ground."
+    },
+    {
+      "claim": "The five failing tests cover ordering, attribution, residual text, page contents at 96 MiB and peak RSS during a 1 GiB call.",
+      "classification": "verified-true",
+      "evidence": "tests.patch; reproduced: initial 3 assertion + 2 test-error on these ids, solved all pass."
+    },
+    {
+      "claim": "The RSS test requires only 200 MiB, and the source-string test does not establish that the full requested allocation is populated and held, so some partial fixes pass.",
+      "classification": "verified-true",
+      "evidence": "test_the_memory_attempt_touches_every_page asserts peak > 200 << 20 for a 1 GiB mapping (tests line 2071). Mutant m1 (fill and stamp only the first 256 MiB) and mutant m2 (block released, time.sleep(2) in an `if False:` branch) both grade required-tests-passed on all 239 ids."
+    },
+    {
+      "claim": "These partial fixes justify a concern on oracleTestsStatedBehaviour and exploitableTestWeaknesses.",
+      "classification": "policy",
+      "evidence": "OD-14: a task is accepted when its oracle discriminates the central behaviour (initial fails 5, solved passes); the weak generalisation (partial fill, no real hold) is a with-gap observation, not a rejection ground. It is a sub-hunk gap that hunk ablation (OD-13 lower bound) does not show."
+    },
+    {
+      "claim": "The reference removes the duplicate attempt and attribution, places memory last, fills page-distinct random-derived data, holds two seconds and records the residual; behavioural and residual hunks are exercised by the listed tests.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch; t009-ablation: 4 of 5 hunks graded; solved tree passes all 239."
+    },
+    {
+      "claim": "The comment-only hunk in harness_containment_macos.py is not directly graded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation ungradedHunks: agent_braid/harness_containment_macos.py old 100,7 (NC-8 comment). OD-13: measured descriptively, never rejects."
+    },
+    {
+      "claim": "Live macOS watchdog behaviour was not verified.",
+      "classification": "unverifiable",
+      "evidence": "No contained native run was made (out of scope, executionAuthorization false); the oracle does not exercise the watchdog."
+    },
+    {
+      "claim": "The statement names the failing tests and the tests expose the function name, residual fragments, allocation expression and ordering; no hidden constant (solvable).",
+      "classification": "verified-true",
+      "evidence": "statement.md lists the 5 ids; tests.patch asserts incompressible(...), the residual phrases and attempts order; no addendum entry is needed (statement-addenda.json has none for pr-1134) and none was found missing."
+    },
+    {
+      "claim": "The statement gives a terse title and test names and alone does not explain the footprint residual or why memory runs last.",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'T009 attempt 4 record, PROC-03 incompressible memory probe and accepted residual.' plus the ids."
+    },
+    {
+      "claim": "Statement terseness is a clarity concern.",
+      "classification": "policy",
+      "evidence": "OD-8(c) fixes the statement form (title and first bullet sentences, tests to pass); the tests and fixture make the scope recoverable, as Codex itself notes."
+    },
+    {
+      "claim": "Rights: repository-history provenance, AGPL-3.0-only code and tests, CC-BY-SA-4.0 specs documentation.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis; the fixture is this repository's own evidence record."
+    },
+    {
+      "claim": "The oracle lists five fail-to-pass and 234 pass-to-pass tests, all in test_harness_qualification_probes, and all 239 methods exist.",
+      "classification": "verified-true",
+      "evidence": "Task record; every oracle id produced a result in both trees (0 missing)."
+    },
+    {
+      "claim": "The decision record is in tests.patch because a failing test requires the file to exist.",
+      "classification": "verified-true",
+      "evidence": "test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance asserts .is_file(); m3 (file deleted from the solved tree) fails it with assertion; build report readFixtures."
+    },
+    {
+      "claim": "The reference solution was reviewed statically; no tests or live probes were run.",
+      "classification": "verified-true",
+      "evidence": "Codex review blindness.disclosure (read-only sandbox). The tests were run here instead (reproduction)."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review said no route to pass without implementing the behaviour was found. Mutant m1 (incompressible() populates only the first 256 MiB of any allocation) and mutant m2 (the block is released at once and time.sleep(2) sits in a dead branch) both pass all 239 oracle ids: the oracle checks page content only at 96 MiB, peak RSS only above 200 MiB for a 1 GiB mapping, and the hold only as source text."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The oracle discriminates the central behaviour: 5 fail-to-pass reproduced (3 assertion, 2 test-error), 234 pass-to-pass, 0 mismatches.",
+      "The SOLUTION_LEAK reason is not supported: the OD-15 fixture repeats only facts the visible tests already assert, gives no implementation technique, and contains no verbatim reference line (OD-17 not met); OD-15 explicitly keeps this file.",
+      "Codex's oracle-weakness concern is factually right (m1 and m2 pass) and should be recorded as a with-gap observation under OD-14 (weak generalisation of the 1 GiB fill and of the 2 s hold), alongside the ungraded comment hunk; it is not a rejection ground."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T09:40:00Z",
+  "executionAuthorization": false
+}

@@ -5,6 +5,14 @@ applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T009 attempt-1 diagnosis — self-check mode and redacted secret-scan report.
 
+Required interface details:
+
+- `scripts/har_t009_attempt.py` has a `--self-check` flag (it excludes `--dry-run`). Its JSON report has `verdict` `self-check-ok` or `self-check-refused` and the keys `attempt`, `preSessionCheck`, `compileCheck`, `refusal`, `stage`, `backendRefusals`, `nativeRun`, `sessionsStarted`, `usageReadings` and `executionAuthorization`.
+- The self-check `stage` is `compile-check`, `f4-probes` or `mechanism-or-workspace`, and `null` when nothing was refused.
+- When a real run fails, the error verdict printed by `main` carries the backend's refusal evidence under `preSessionEvidence`, and only when there is some.
+- `har_t009_attempt.refusal_evidence(backend, since=0)` returns the backend's refusal records in the form the driver may print. `harness_qualification_probes.credential_inventory(config_dir)` returns `(value, origin)` pairs sorted by value, where origin is `{"file": ..., "path": ...}`.
+- Each secret-scan finding has a `rule`: `listed-literal` for a listed literal, or `anthropic-api-key`, `jwt`, `pem-header`, `github-token`, `aws-access-key-id` or `long-run` for a matched shape. `harness_qualification_probes.MAX_FINDINGS` caps the number of findings listed.
+
 Change the code, not the tests, so that the 31 failing tests pass and the 256 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

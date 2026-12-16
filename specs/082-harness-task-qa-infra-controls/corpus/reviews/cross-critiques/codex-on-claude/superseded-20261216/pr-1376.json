@@ -1,0 +1,125 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1376",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json",
+    "sha256": "c52a886930f137c64e7471236e8fec457c27f4ca91ace98ea2046881d0d7e204"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+    "sha256": "e3a0be0255f2c56fab24363262523076d3812c7503d5a3613b4cdec2a53a0087"
+  },
+  "claims": [
+    {
+      "claim": "The addendum supplies the HMAC construction and domain bytes needed for the pinned names.",
+      "classification": "verified-true",
+      "evidence": "_task/addendum.json and _task/statement.md specify the construction and four domains; _task/tests.patch:20-25 pins the four names."
+    },
+    {
+      "claim": "The owner ruled the addendum's construction and domain bytes to be interface constants under OD-9.",
+      "classification": "unverifiable",
+      "evidence": "The supplied policy.md does not include OD-9. The addendum provides the details, but the stated owner ruling cannot be independently checked from the supplied files."
+    },
+    {
+      "claim": "The construction details raise a solution-leak concern, but there is no other leak.",
+      "classification": "policy",
+      "evidence": "The statement provides the algorithm and constants, while rules.md permits required interface details and prohibits a long line of the reference solution. Whether these details constitute an unacceptable leak is a review judgement; the supplied statement does not reproduce the implementation."
+    },
+    {
+      "claim": "The oracle contains four fail-to-pass and 26 pass-to-pass tests, including pinned names, rollout pseudonyms, identifier-leak checks and a negative control.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1376.json lists 4 and 26 IDs. The four relevant test bodies are in _task/tests.patch:5-31 and 105-164. The reported execution results were not independently rerun."
+    },
+    {
+      "claim": "No output or error names a source ID.",
+      "classification": "policy",
+      "evidence": "test_no_output_or_error_names_a_source_id checks the selected NAME and episode values across particular records and five refusal cases (_task/tests.patch:105-154); it does not establish that no possible source ID can leak in every case."
+    },
+    {
+      "claim": "The reference solution is correct and adds an evidence inputs list.",
+      "classification": "policy",
+      "evidence": "The reference implements the stated pseudonym domains and tested refusal changes (_task/reference-solution.patch:22-108), and adds evidence inputs and prose later in that patch. Its completeness depends on the scope of 'drop raw refusal chains': repo/agent_braid/lightning_adapter.py:83-87 still chains RedactionError, and the reference does not change it. OD-13 makes ungraded-hunk measurements descriptive."
+    },
+    {
+      "claim": "With the addendum, the pinned names are computable and the task is solvable from the statement and initial state.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives the HMAC keying, encoding, domains and output format; repo/agent_braid/lightning_adapter.py:206-211 provides the existing pseudonym helper, and _task/tests.patch:123-154 exposes the tested refusal expectations."
+    },
+    {
+      "claim": "Pinned digests and the leak check close shortcuts.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:20-31 pins one value/salt pair and checks domain separation for another; lines 141-160 check shape, stability, selected raw IDs and a patched raw-ID negative control. A special case for the pinned inputs with constant, well-shaped names for other inputs can evade these checks. The rollout assertion at lines 10-12 calls the same helper."
+    },
+    {
+      "claim": "The statement is accurate with the addendum.",
+      "classification": "policy",
+      "evidence": "The principal naming and tested refusal changes match _task/statement.md and _task/reference-solution.patch:22-108. The statement's broad refusal-chain language does not specify the scope, and the reference leaves the chain at repo/agent_braid/lightning_adapter.py:83-87."
+    },
+    {
+      "claim": "The rights basis is repository history under the stated split license, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1376.json records that provenance and rights basis, and repo/LICENSE describes the split license. The patches introduce repository code and tests, but their complete provenance and absence of third-party material cannot be independently established from those files alone."
+    },
+    {
+      "claim": "The reference patch contains no evidence narrative.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch changes two outcome_note narrative strings in scripts/spec074_capture_evidence.py, in addition to the inputs list."
+    },
+    {
+      "claim": "A test that errors in its own frame because a fix adds a name or key is excluded from fail-to-pass.",
+      "classification": "false",
+      "evidence": "rules.md explicitly includes exceptions in a test's own code, such as a missing name the fix adds, in fail-to-pass when the test passes after the reference; only whole-module import or setUp errors are excluded. Claude's broader observation about actual classification across other tasks was not independently checked."
+    },
+    {
+      "claim": "The statement's 'tests that pass now' count is the pass-to-pass count rather than every test passing on the initial state.",
+      "classification": "unverifiable",
+      "evidence": "_task/statement.md says 26 tests pass now, and _task/pr-1376.json lists 26 pass-to-pass IDs. That alone does not establish whether other tests also pass initially but are excluded."
+    },
+    {
+      "claim": "The patch adds seven tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch adds six test methods: one adapter test, three boundary tests and two identifier-leak tests. It also modifies one existing adapter test."
+    },
+    {
+      "claim": "Accept because the addendum supplies pinned domains and the tests contain the exact refusal texts.",
+      "classification": "policy",
+      "evidence": "_task/statement.md supplies the domains and _task/tests.patch:150-154 gives the exact refusal texts. Acceptance also requires weighing the remaining oracle gaps; policy.md OD-13 makes ungraded-hunk measurements descriptive, and OD-12a accepts a task with a recorded direct-coverage gap."
+    }
+  ],
+  "codexReviewMissed": [
+    "The Claude review reported executing the touched test modules on initial and solved scratch trees and disclosed that the runs were on Linux as root rather than the pinned host; the earlier Codex review was static. Those reported run results were not independently reproduced here.",
+    "The Claude review identified the added evidence inputs list; the Codex review identified the evidence-script hunks more generally but did not call out the list itself."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The statement supplies the constants needed for the pinned oracle, and the tests exercise the principal naming and refusal changes.",
+    "Record the generalization weakness, ungraded defensive and evidence changes, and ambiguity around refusal-chain scope. Under OD-13 and OD-12a, these coverage gaps alone do not require rejection."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-1376.json",
+    "_task/addendum.json",
+    "_task/statement.md",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/lightning_adapter.py",
+    "repo/tests/test_lightning_adapter.py",
+    "repo/tests/test_spec074_boundaries.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:01:17Z",
+  "rawOutputSha256": "fc6fb190cd6b87ca68720afa08a4b31ca922c827f5a485d2de30f9b1dda129c7",
+  "executionAuthorization": false
+}

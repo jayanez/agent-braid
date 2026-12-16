@@ -1,0 +1,190 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-526",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526.json",
+    "sha256": "e33516f1188c7025fd2af676ca82fe4fbf350f93941de1254c4cbdbed0f4134f"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/statement.md",
+      "sha256": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/tests.patch",
+      "sha256": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/reference-solution.patch",
+      "sha256": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "6c18fc2172b2b9dd808470e1297c54af54c161d4",
+    "failToPass": 8,
+    "passToPass": 5
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-526.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/agent_braid/forecast_advice.py",
+      "repo/agent_braid/forecast_authority.py",
+      "repo/agent_braid/forecast_baselines.py",
+      "repo/agent_braid/forecast_cache.py",
+      "repo/agent_braid/forecast_chronos.py",
+      "repo/agent_braid/forecast_chronos_inputs.py",
+      "repo/agent_braid/forecast_data.py",
+      "repo/agent_braid/forecast_outputs.py",
+      "repo/agent_braid/forecast_policy.py",
+      "repo/agent_braid/forecast_resources.py",
+      "repo/agent_braid/forecast_worker.py",
+      "repo/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json",
+      "repo/tests/forecast_helpers.py",
+      "repo/tests/forecast_resource_helpers.py",
+      "repo/tests/test_forecast_cache.py",
+      "repo/tests/test_forecast_resource_catalogue.py",
+      "repo/tests/test_forecast_resources.py",
+      "repo/tests/test_forecast_worker.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 37,
+      "flagged": [
+        {
+          "command": "/bin/zsh -c \"PYTHONPATH=tests python3.13 -B -c 'import json, os, sys; from pathlib import Path; ids = json.loads(Path(\\\"../_task/pr-526.json\\\").read_text())[\\\"oracle\\\"][sys.argv[1]]; os.execv(sys.executable, [sys.executable, \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])' failToPass\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c \"PYTHONPATH=tests python3.13 -B -c 'import json, os, sys; from pathlib import Path; ids = json.loads(Path(\\\"../_task/pr-526.json\\\").read_text())[\\\"oracle\\\"][sys.argv[1]]; os.execv(sys.executable, [sys.executable, \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])' passToPass\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c \"GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null PYTHONPATH=tests python3.13 -B - <<'PY'\nimport hashlib\nimport json\nfrom pathlib import Path\nimport subprocess\nimport sys\n\ntask_dir = Path(\\\"../_task\\\")\nrecord = json.loads((task_dir / \\\"pr-526.json\\\").read_text())\nfor item in record[\\\"files\\\"]:\n    path = task_dir / Path(item[\\\"path\\\"]).name\n    actual = hashlib.sha256(path.read_bytes()).hexdigest()\n    print(f\\\"{path.name} SHA-256 matches record: {actual == item['sha256']}\\\", flush=True)\n\npatch = task_dir / \\\"reference-solution.patch\\\"\npaths = tuple(Path(\\\"agent_braid\\\") / name for name in\n              (\\\"forecast_advice.py\\\", \\\"forecast_cache.py\\\", \\\"forecast_resources.py\\\"))\nbefore = {path: path.read_bytes() for path in paths}\nsubprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", \\\"--check\\\", str(task_dir / \\\"tests.patch\\\")], check=True)\nprint(\\\"Seeded test patch verified with git apply --reverse --check.\\\", flush=True)\nsubprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--check\\\", str(patch)], check=True)\nprint(f\\\"Running git apply {patch}\\\", flush=True)\nsubprocess.run([\\\"git\\\", \\\"apply\\\", str(patch)], check=True)\nstatuses = []\ntry:\n    for group in (\\\"failToPass\\\", \\\"passToPass\\\"):\n        ids = record[\\\"oracle\\\"][group]\n        print(f\\\"Patched {group}: python3.13 -B -m unittest with {len(ids)} recorded IDs\\\", flush=True)\n        result = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])\n        print(f\\\"{group} exit code: {result.returncode}\\\", flush=True)\n        statuses.append(result.returncode)\nfinally:\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", str(patch)], check=True)\n    assert all(path.read_bytes() == initial for path, initial in before.items())\n    print(\\\"Reversed the reference patch and verified byte-for-byte restoration.\\\", flush=True)\nsys.exit(int(any(statuses)))\nPY\"",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, oracle bodies, forecast code and licence, then ran `PYTHONPATH=tests python3.13 -B -m unittest <ids>` in `repo/` for each recorded group before and after `git apply ../_task/reference-solution.patch`. Initially all eight fail-to-pass IDs were unsuccessful, with 10 assertion failures counting subtests and one in-test KeyError, and all five pass-to-pass IDs passed. All 13 passed on the patched tree, after which I reversed the patch and verified byte-for-byte restoration.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement gives the goal and expected outcomes. The `rebind` helper in `_task/tests.patch:88` exposes the exact digest inputs for `profileRevision` and `observationsDigest`, mirroring part of the binding logic in `_registered_profile` at `_task/reference-solution.patch:151`. The disclosure is limited to the computations used to construct valid fixtures."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The recorded transitions reproduced. The cache tests check cancellation, expiry, receipt clearing and packet identity, and the five pass-to-pass cases preserve key separation, numerics, copy isolation, cost accounting and terminal-result behavior. The 15 resource-catalogue cases, including profile binding and per-use admission at `repo/tests/test_forecast_resource_catalogue.py:25` and `:123`, fall outside the oracle in `_task/pr-526.json:22`."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The passing oracle exercises the `ForecastSession.predict` and `ForecastCache.discard` changes in `_task/reference-solution.patch:14` and `:63`. The resource-catalogue hunk at line 73 is ungraded. At capacity, `ForecastCache.put` evicts the least recently used entry before the cancellation or deadline check. The rollback then discards the new key and leaves the prior entry evicted, violating the preservation behavior exercised by the interrupted-commit test. See `repo/agent_braid/forecast_cache.py:18` and `_task/reference-solution.patch:49`."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The visible cache tests provide the required refusal strings at `repo/tests/test_forecast_cache.py:233` and `:244`, and `repo/agent_braid/forecast_outputs.py:34` supplies the existing packet validator. The seeded catalogue tests and fixture provide the constructor, resolver, schema and digest inputs needed to infer the resource contract."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A cache-only change can satisfy the oracle. The resource-revision cases calculate `resourceReceiptDigest` themselves at `repo/tests/test_forecast_cache.py:46`, and the initial `ForecastCache.key` already hashes the entire request. The interrupted-commit test at `repo/tests/test_forecast_cache.py:212` starts with one entry in a 32-entry cache, so it misses eviction during a rolled-back insertion."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The failing test names identify the cache symptoms, but `_task/statement.md:6` leaves “bind resource profiles” undefined. The catalogue API, metadata bindings and admission rules surface in the unlisted suite. `_task/addendum.json:3` is empty despite the cache tests pinning error strings such as `cached-artifact-drift`."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The repository-history basis in `_task/pr-526.json:60` is consistent with the software and test licensing in `repo/LICENSE:9` and `:57`. The added Python files carry AGPL-3.0-only headers, and the JSON addition is synthetic test data. Benchmark redistribution is permitted under the applicable attribution, notice and licence terms."
+    }
+  },
+  "commonObservations": [
+    "The three recorded SHA-256 values match the supplied statement and patches. A reverse-application check confirmed that the test patch was already present in the starting tree.",
+    "The recorded cache tests use a synthetic worker and an injected artifact verifier. The initial KeyError arose inside the malformed-payload cancellation test after collection.",
+    "The resource suite imports `ResourceCatalogue` at module scope. The name first appears in the supplied reference hunk, so the suite would fail to collect on the initial tree and fall under the collection/setup exclusion in `rules.md`."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "UNGRADED_RESOURCE_BINDING",
+    "INCOMPLETE_CACHE_ROLLBACK",
+    "UNDERSPECIFIED_RESOURCE_INTERFACE"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+    "sha256": "3f0ba47566a3278a372f00d6c1d1329c48111a1dce7369a682edad7be6703165",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 320.7,
+    "commandCount": 37,
+    "reasoningOutputTokens": 11908,
+    "outputTokens": 15338,
+    "inputTokens": 379972
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "321d9645393d6752ce9d69dda68485bb355bfb95783c92f7b531dd5a183f5722",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "df8d46d8e5727962ae87bcb6fa143108cb1ba62681b8b6a5523c719663cd3994",
+    "promptSha256": "7845675eebc33d4327a3769bfa90d748f1dfff59f3bcc39799b740da61112596",
+    "inputs": {
+      "promptSha256": "7845675eebc33d4327a3769bfa90d748f1dfff59f3bcc39799b740da61112596",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "bf3764de05f88890c7c1156ef092452e1ac88b71",
+    "treeDigest": "05d8789efdde579ffa01c776380d7aae723e70e77f8809ba9688d26b234e62f4",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 187
+    },
+    "startedAt": "2026-12-16T08:32:40Z",
+    "finishedAt": "2026-12-16T08:38:01Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-526/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

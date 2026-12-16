@@ -1,0 +1,119 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1045",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1045.json",
+    "sha256": "7eafc962deb7f6954e9c9b33af3bbeae0c26a57ccc75703e36ab9c281cf3f46c"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1045.json",
+    "sha256": "bef3294293050a2517791a9c986dc5b41c70473e6ea8b757f698ab2cb0874894"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md states the outcome and test ID without giving the predicate in _task/reference-solution.patch."
+    },
+    {
+      "claim": "The oracle covers the reported behavior; one fail-to-pass test is enough for this change.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch adds one test with root, _spotlight, nobody and three human-account fixtures. It forces os.stat to fail, leaving the console-user branch in repo/scripts/har_t009_attempt.py:171-175 untested. Whether this coverage is sufficient is an acceptance-bar judgment; OD-13 makes ungraded behavior descriptive rather than a rejection reason by itself."
+    },
+    {
+      "claim": "There are one fail-to-pass and 60 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1045.json records those counts. The actual outcomes of Claude's runs were not independently reproduced."
+    },
+    {
+      "claim": "The reference uses 500 <= uid < 2**31 and the existing lower-bound constant.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch changes the enumeration predicate; repo/agent_braid/harness_containment_macos.py:116 defines _MIN_HUMAN_UID as 500."
+    },
+    {
+      "claim": "The reference is minimal and correct.",
+      "classification": "policy",
+      "evidence": "The reference contains one small hunk, but repo/scripts/har_t009_attempt.py:171-175 retains a console-user exception that can include a non-human non-root account. Whether that exception conflicts materially with the statement's 'only human accounts' depends on the intended scope of that phrase."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state, and the test docstring explains the nobody UID.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch names other_homes and explains the unsigned nobody UID; the initial predicate is at repo/scripts/har_t009_attempt.py:165-170. These provide enough information to address the tested case, although they do not uniquely specify the reference's upper boundary."
+    },
+    {
+      "claim": "Excluding the name nobody or the home /var/empty would also pass and is a plausible fix for the reported bug.",
+      "classification": "verified-true",
+      "evidence": "In _task/tests.patch, nobody is the only fixture that the original uid >= 500 predicate improperly includes, and no expected human home is /var/empty. The test disables console lookup. Either exclusion addresses this fixture but does not implement the reference's general upper bound."
+    },
+    {
+      "claim": "The statement is accurate and clear.",
+      "classification": "policy",
+      "evidence": "_task/statement.md says the founder-home check counts only human accounts, while the reference retains the separate console-user exception in repo/scripts/har_t009_attempt.py:171-175. The exception and human UID boundaries are not stated; the significance of that ambiguity depends on the intended acceptance bar."
+    },
+    {
+      "claim": "The rights basis is repository history under the stated split license, with no third-party material added by the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1045.json records repository-history provenance; repo/LICENSE assigns own software and tests AGPL-3.0-only and documentation CC-BY-SA-4.0. The additions in _task/tests.patch and _task/reference-solution.patch show no apparent third-party material."
+    },
+    {
+      "claim": "Construction checks passed: the test and reference patches touch their permitted paths and contain no documentation, specifications or evidence narrative.",
+      "classification": "verified-true",
+      "evidence": "For this task, _task/tests.patch touches only tests/test_har_t009_attempt.py and _task/reference-solution.patch touches only scripts/har_t009_attempt.py. The parenthetical observation about pr-526 is outside the supplied task evidence."
+    },
+    {
+      "claim": "Tests that error in their own frame due to missing names, keys, keywords or modules were omitted from the recorded oracle, causing gaps across several tasks.",
+      "classification": "unverifiable",
+      "evidence": "The cross-task execution records and builder evidence are not provided. Moreover, rules.md currently says individual exceptions in a test's own code count, while whole-module import or setUp errors do not."
+    },
+    {
+      "claim": "The statement's 'tests that pass now' count is the pass-to-pass count, not necessarily every test passing on the initial state.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives 60 and _task/pr-1045.json records 60 pass-to-pass IDs. rules.md defines this set as tests passing on both states, so it need not include every test passing initially."
+    },
+    {
+      "claim": "Accept: the narrow behavior is pinned by one fail-to-pass test with explicit passwd entries.",
+      "classification": "policy",
+      "evidence": "The explicit fixtures and their expected result are confirmed in _task/tests.patch. The upper UID boundary and console branch are not independently graded; OD-13 says such gaps alone do not reject a task, so the disposition requires weighing their significance."
+    },
+    {
+      "claim": "The patch adds one test.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch adds test_other_homes_counts_human_accounts_only and a pwd import."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a possible cross-task oracle-construction issue involving tests that error in their own frames. The supplied evidence does not establish that observation for other tasks, and rules.md describes a different current counting rule."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The sole fail-to-pass test directly exercises the reported nobody-account regression, and the task is solvable from the statement and fixture.",
+    "The untested upper boundary and console-user exception are real coverage and clarity gaps, but OD-13 makes ungraded behavior descriptive rather than a rejection reason by itself. The earlier Codex rejection gives those gaps more weight than the stated owner bar supports."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1045.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/scripts/har_t009_attempt.py",
+    "repo/agent_braid/harness_containment_macos.py",
+    "repo/tests/test_har_t009_attempt.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T22:56:53Z",
+  "rawOutputSha256": "fcf20b3d0b4e323ea2804aa688e278444f8ed3fc724da0d2342f5724ed3b6156",
+  "executionAuthorization": false
+}

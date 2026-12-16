@@ -1,0 +1,135 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-462",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json",
+    "sha256": "f38285a26c85d67d8b82baa72063113f961167102a2954c29afd0b31b3601d83"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
+    "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; the test exposes the expected treatment order.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives no implementation, while _task/tests.patch asserts the expected first-mode sequence."
+    },
+    {
+      "claim": "The oracle checks schedule alignment, with seven fail-to-pass and eleven pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-462.json lists those counts. _task/tests.patch compares the shared schedule fields with preparation slots and adds an engine acceptance test; repo/agent_braid/m4_real_workload_trials.py:100-107 validates the schedule."
+    },
+    {
+      "claim": "All seven tests failed on the initial tree and passed on the solved tree in Claude's runs.",
+      "classification": "unverifiable",
+      "evidence": "The reported run results are not available in the supplied files. This critique did not run tests."
+    },
+    {
+      "claim": "The reference changes measured-pair first modes from per-pair digest parity to alternation based on the seed digest.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch makes that change; the original calculation is at repo/agent_braid/m4_real_workload_trials.py:76-82."
+    },
+    {
+      "claim": "The reference solution is minimal and correct.",
+      "classification": "policy",
+      "evidence": "The single hunk aligns the fixed schedule with repo/agent_braid/m4_real_workload.py:46-56 and the assertions in _task/tests.patch. Whether that suffices for the broadly stated evidence requirement depends on the review bar; existing evidence retention is covered by pass-to-pass tests."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state because preparation descriptors and expected first modes are visible.",
+      "classification": "verified-true",
+      "evidence": "repo/agent_braid/m4_real_workload.py:46-56 and :218-228 define the preparation slots; _task/tests.patch exposes the expected sequence and field comparison."
+    },
+    {
+      "claim": "A hard-coded first-mode sequence could pass, but a hard-coded table is equivalent to the behavior.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch checks one frozen protocol, and repo/agent_braid/m4_real_workload.py:46-56 itself defines fixed pair rows. A literal table is equivalent for that fixed protocol; the tests do not establish equivalence for changed seeds or future schedules."
+    },
+    {
+      "claim": "No test-file or skip exploit was found.",
+      "classification": "unverifiable",
+      "evidence": "rules.md says test files and scoring machinery are restored or ignored during grading, but absence of every possible exploit cannot be established from the supplied review."
+    },
+    {
+      "claim": "The statement bullets are nearly duplicative, and the evidence half has no reference code.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md repeats schedule alignment and evidence retention in near-identical bullets. _task/reference-solution.patch changes only schedule generation."
+    },
+    {
+      "claim": "The evidence half of the statement has no test.",
+      "classification": "false",
+      "evidence": "The pass-to-pass tests test_fresh_verifier_failure_preserves_owned_run_and_grant_evidence and test_verified_but_incomplete_capture_still_retains_treatment_evidence explicitly assert retention at repo/tests/test_m4_real_workload_trials.py:659-705 and :708-756. They cover specific existing cases, not a newly failing evidence-retention change."
+    },
+    {
+      "claim": "The vague statement is not misleading about what the tests check.",
+      "classification": "policy",
+      "evidence": "_task/statement.md does not identify which schedules disagree or specify evidence retention conditions; the listed tests and existing retention tests provide clues. The significance of that ambiguity depends on the acceptance bar."
+    },
+    {
+      "claim": "The rights basis is repository history under AGPL-3.0-only for code and tests and CC-BY-SA-4.0 for documentation, with no third-party material added.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-462.json records repository-history provenance and the rights basis; repo/LICENSE:9-19 and :25-35 state the license split, and the supplied patches add no third-party material."
+    },
+    {
+      "claim": "Construction checks passed across the reviewed tasks, including the pr-526 fixture exception.",
+      "classification": "unverifiable",
+      "evidence": "For pr-462, _task/tests.patch touches a test path and _task/reference-solution.patch touches a code path. Other tasks, including pr-526, are outside the supplied task evidence."
+    },
+    {
+      "claim": "Test-own-frame exceptions were excluded from the observed oracle classification across several tasks, causing direct tests or modules to be omitted.",
+      "classification": "unverifiable",
+      "evidence": "No cross-task classification results were supplied. Moreover, rules.md expressly says individual test-own-frame exceptions count as failures, while whole-module import or setUp errors do not; the claimed observation should not be treated as the stated construction rule."
+    },
+    {
+      "claim": "The statement's count of tests that pass now is the pass-to-pass count, not necessarily every initially passing test.",
+      "classification": "unverifiable",
+      "evidence": "_task/statement.md says eleven tests pass now and _task/pr-462.json lists eleven pass-to-pass tests. The supplied files do not establish the full set of initially passing tests."
+    },
+    {
+      "claim": "The task should be accepted because schedule alignment is pinned despite the absence of an evidence-retention change in the reference.",
+      "classification": "policy",
+      "evidence": "The schedule comparison is in _task/tests.patch; the single reference hunk changes scheduling only. policy.md OD-13 makes ungraded-hunk measurement descriptive and OD-12a accepts a task with a direct regression gap. Evidence retention also has the specific pass-to-pass guards identified above."
+    },
+    {
+      "claim": "Two tests were added by the patch.",
+      "classification": "false",
+      "evidence": "_task/tests.patch adds one new test method, test_trial_engine_accepts_preparation_descriptors_before_factory, and modifies the existing test_protocol_schedule_is_frozen_and_contains_twenty_unique_slots."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported executing the touched test module on initial and solved trees and observing all seven fail-to-pass transitions; the earlier Codex review was read-only and did not run tests. The run results are not independently available for verification here."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle directly checks the schedule mismatch and the reference repairs it; existing pass-to-pass tests guard evidence retention in specific failure and incomplete-capture cases.",
+    "The statement remains vague and the reference makes no evidence-retention change, but policy.md OD-13 treats ungraded reference coverage descriptively and OD-12a accepts a task with a direct regression gap. These facts do not justify rejection by themselves under the supplied rulings."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-462.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/m4_real_workload_trials.py",
+    "repo/agent_braid/m4_real_workload.py",
+    "repo/tests/test_m4_real_workload_trials.py",
+    "repo/scripts/measure_m4_real_workload.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:03:16Z",
+  "rawOutputSha256": "1b9fbba9c817d213de5369f5225725c6bc4e280ad75681da54b514f22de2bc0b",
+  "executionAuthorization": false
+}

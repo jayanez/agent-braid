@@ -1,0 +1,112 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1069",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069.json",
+    "sha256": "9b062d8339cb4cdeb0909723b854327546d1ea0ccf566808baa2cf1ba1ee1fb5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/statement.md",
+      "sha256": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/tests.patch",
+      "sha256": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/reference-solution.patch",
+      "sha256": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "failToPass": 20,
+    "passToPass": 101
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:45:05Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1069.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only review of the record, statement, patches, listed tests, initial implementation, and license. Assessed the recorded oracle separately from other tests present in the patch; did not run tests because the workspace is read-only.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement does not reveal the implementation. tests.patch does, however, include fix narrative in test helper docstrings and comments: the revised leaver helper describes classifying orphans by process group and unrelated launchd processes, and the ProcessAccountingTests docstring describes task-independent process-table classification. These explain the approach, though they do not reproduce the reference implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The recorded oracle does not grade the main integration behavior. The patch adds SupervisedRunTests.test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle, test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not, test_the_memory_watchdog_measures_only_the_childs_own_tree, test_the_noise_counts_are_integers_in_the_run_evidence, and test_an_orphan_of_the_childs_group_is_an_escape_even_if_never_seen_with_the_child_as_parent, but none is listed in failToPass or passToPass. The real Darwin process-table test is also absent. The seven listed LiveOutputTests/RefusalTests failures are unrelated to the repair: the patched host() mocks the new _process_links attribute, so its absence causes those tests to fail before their intended validation. test_sweep_never_runs_as_another_user likewise fails because its call now supplies the new _sweep argument, not because the account check regressed. The 101 pass-to-pass IDs provide broad preflight, policy, evidence and API regression coverage, but do not replace the omitted integration checks."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The reference uses a task-independent kinfo read for identities and links, limits memory accounting and cleanup to the observed child lineage, and reports noise counts. Those changes are coherent with the patch's intended behavior. Hunk coverage against the recorded IDs: the _kinfo and _task_resident hunk is exercised by the seven ProcessAccountingTests for readable links, gone and zombie processes, malformed records, and unreadable live tasks; the _process_links, _resident_bytes and _unreadable_tasks portions are exercised by those tests and the resident/unreadable count tests; _Lineage is exercised by the three lineage tests; the _sweep signature is exercised incidentally by test_sweep_never_runs_as_another_user; and both driver noise-output hunks are exercised by SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only. No recorded oracle test grades the _libsystem sysctl binding, _user_processes conversion to _kinfo, _resource_limit lineage filtering, _supervise noise collection and lineage-aware sweep invocation, or the two _sweep survivor-filtering changes. The module and RunAccounting docstring hunks are also ungraded. The omitted patch tests would cover several of these if actually run. Correctness of the hard-coded Darwin layout is not independently established by the recorded oracle."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The tests expose the desired private names, return shapes and examples, so an agent can construct a test-passing implementation. The statement itself gives only the title 'process accounting robust to unreadable same-uid processes': it does not specify the child-versus-unrelated classification, group membership, cleanup policy, watchdog scope, or evidence fields. The new fake kinfo records use the implementation's own _KINFO_BYTES and _KP_* constants to construct their input, and addendum.json is empty. Consequently the tests do not supply independent Darwin structure offsets; obtaining a production-correct native implementation requires platform knowledge beyond the stated behavior and test examples."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "Against the recorded IDs, a solution can implement the tested helpers and driver serialization while leaving _resource_limit and _sweep operating on every new same-UID process and never emitting backend noise counts. The direct _kinfo tests construct records with the same constants supplied by the solution, so arbitrary mutually consistent offsets can pass the mock tests; no listed test checks them against the real OS. The unrelated refusal tests can be repaired merely by adding _process_links and accepting the altered _sweep signature. Restoring test files prevents test edits, but does not close these behavioral gaps. These conclusions concern the recorded oracle; running the additional integration tests in tests.patch would reduce some gaps."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The sole reported behavior is too broad to describe the reference's consequential decision to stop measuring and sweeping unrelated new processes, treat process-group members as child lineage, and publish two noise counts. The failing test names reveal fragments of the interface, but do not state those operational rules. The statement lists no detailed behavior that can be mapped to an end-to-end recorded test; the closest direct coverage is helper-level unreadable-process handling. Conversely, several listed failing IDs concern launch validation and unrelated preflight refusals. The private _kinfo and _process_links expectations in tests.patch also prescribe an implementation interface without the statement explaining it."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The task record identifies repository-history provenance and states that no third-party material was added. repo/LICENSE assigns repository software and executable tests AGPL-3.0-only and documentation CC-BY-SA-4.0; the reviewed test files carry AGPL-3.0-only SPDX headers. The patch paths are repository software and tests."
+    }
+  },
+  "commonObservations": [
+    "Fail-to-pass mapping: SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only pins integer-only driver evidence on successful and refused records. ProcessAccountingTests.test_kinfo_reads_start_parent_group_and_state_without_task_access pins kinfo extraction and reused-PID link rejection; test_kinfo_of_a_process_that_is_gone_is_none pins empty/ESRCH handling; test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record pins errors, foreign PID and short records.",
+    "ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none pins task ESRCH; test_an_exited_unreaped_process_has_no_task_and_counts_as_gone pins zombie and vanished task handling; test_a_live_unreadable_process_fails_closed_with_errno_and_flavor pins live EPERM refusal metadata; test_resident_bytes_sums_readable_tasks_and_fails_closed_on_an_unreadable_member pins summing and propagation; test_unreadable_tasks_are_counted_for_the_evidence_and_never_raise pins EPERM counts and ESRCH/readable exclusions.",
+    "SupervisedRunTests.test_lineage_follows_grandchildren_whatever_the_listing_order pins transitive ancestry and unrelated membership; test_lineage_keeps_a_reparented_member_of_the_childs_group_and_the_root pins group membership and root inclusion; test_a_process_that_vanished_before_it_was_classified_is_unrelated pins missing-link exclusion. test_sweep_never_runs_as_another_user pins the existing account guard, with a changed method signature.",
+    "LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch and RefusalTests.test_concurrent_run_on_the_account_refuses, test_env_deny_variable_in_parent, test_not_the_dedicated_user, test_os_build_outside_window, test_run_launch_probe_has_its_own_lock_and_validates_input, and test_run_launch_probe_refuses_and_records_under_its_own_entry exercise pre-existing validation and refusal behavior; their new dependency on the patched host helper makes them incidental failures.",
+    "The fail-to-pass helper tests establish individual examples, but the omitted integration IDs are the tests that connect classification to the watchdog, sweep, settlement and backend evidence. The broad pass-to-pass set predominantly guards existing driver preflight, dry-run, quota, refusal, policy, construction and output behavior."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_MISSES_CORE_BEHAVIOR",
+    "STATEMENT_UNDERSPECIFIED",
+    "INCIDENTAL_FAIL_TO_PASS"
+  ],
+  "rawOutputSha256": "4ba7603555e69f1a2c9504f9d7e9c59ac02b682034d39fd554f53108ae74be09",
+  "executionAuthorization": false
+}

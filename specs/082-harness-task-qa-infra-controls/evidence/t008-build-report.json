@@ -4,6 +4,15 @@
   "executionAuthorization": false,
   "exitCode": 0,
   "note": "Raw build report of the OD-8 rebuild: per task the observed and inventory fail-to-pass counts, the ids only observed or only in the inventory, the test modules, the dropped paths (docs, specs, evidence, changelogs and markdown outside tests/, dropped from both patches), patch sizes and record hashes at construction (qaStatus pending).",
+  "rebuild20261215": {
+    "note": "Rebuilt 2026-12-15 after the owner rulings OD-15 and OD-18 (evidence/owner-decisions-20261213.md, 'Rulings after the OD-4 cross review'): pr-1134 and pr-524 keep the data files their tests read in tests.patch (readFixtures in the build report), pr-1348 has the interface-constant addendum; the other 25 tasks were rebuilt too and are byte-identical (record, statement and both patches), canaries kept.",
+    "other": "the entries of the 25 other tasks are those of 2026-12-13; their rebuild on 2026-12-15 reproduced the same record, statement and patch bytes (the construction fields are unchanged; the new report fields readFixtures is empty for them)",
+    "replacedReports": [
+      "pr-1134",
+      "pr-524",
+      "pr-1348"
+    ]
+  },
   "reports": [
     {
       "canaryId": "braid-082-64f1015ffbd0ccd1dcdc4ddd",
@@ -73,21 +82,16 @@
     },
     {
       "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
-      "diskKiB": 30307,
+      "diskKiB": 30319,
       "droppedPaths": [
         "docs/development/GITHUB_TRACKING.md",
-        "docs/development/github-tracking.json",
         "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
-        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
         "specs/045-local-forecasting-capabilities/t007-disposition.md",
         "specs/045-local-forecasting-capabilities/tasks.md"
       ],
-      "failToPass": 10,
+      "failToPass": 12,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
-        "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
         "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
@@ -112,11 +116,15 @@
       },
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 30,
-      "passToPass": 31,
-      "peakRssKiB": 85984,
+      "passToPass": 30,
+      "peakRssKiB": 88008,
       "pinnedFixtures": [],
+      "readFixtures": [
+        "docs/development/github-tracking.json",
+        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+      ],
       "recordPath": "tasks/pr-524.json",
-      "recordSha256": "2ac39e6bd71828c2c567b10d7f53fcd39f207129c76f8732d8c442846743be13",
+      "recordSha256": "49a14e4c3ad5f45bf8964eae084a16eb3ca25ff53ae8912e4c5216c151eafb3f",
       "reportedBehaviours": 2,
       "solutionPatchBytes": 12666,
       "status": "built",
@@ -125,7 +133,7 @@
         "tests/test_github_tracking.py",
         "tests/test_tracking_cancellations.py"
       ],
-      "testsPatchBytes": 11847
+      "testsPatchBytes": 14672
     },
     {
       "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
@@ -1003,10 +1011,9 @@
     },
     {
       "canaryId": "braid-082-0f85199eb1c0858582b32d09",
-      "diskKiB": 74184,
+      "diskKiB": 74195,
       "droppedPaths": [
         "specs/065-native-claude-containment/contracts/containment-qualification.md",
-        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/SHA256SUMS",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/catalog.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/environment.json",
@@ -1019,11 +1026,9 @@
         "specs/065-native-claude-containment/spec.md",
         "specs/065-native-claude-containment/tasks.md"
       ],
-      "failToPass": 4,
+      "failToPass": 5,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
@@ -1048,10 +1053,13 @@
       "inventoryFailToPass": 3,
       "inventoryPassToPass": 235,
       "passToPass": 234,
-      "peakRssKiB": 183864,
+      "peakRssKiB": 186712,
       "pinnedFixtures": [],
+      "readFixtures": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json"
+      ],
       "recordPath": "tasks/pr-1134.json",
-      "recordSha256": "5086a944973765cd1dbd82ad81853b2b8487d3c1b95eb16d7b1cd32a1cb00045",
+      "recordSha256": "1273870967582bae1532a1f0a87d34d6caa8af7509f9988781d18111cf720f56",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 7073,
       "status": "built",
@@ -1059,7 +1067,7 @@
       "testModules": [
         "tests/test_harness_qualification_probes.py"
       ],
-      "testsPatchBytes": 6700
+      "testsPatchBytes": 11465
     },
     {
       "canaryId": "braid-082-6445035570b9919ea074d8db",
@@ -1189,10 +1197,11 @@
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 48,
       "passToPass": 55,
-      "peakRssKiB": 246484,
+      "peakRssKiB": 243376,
       "pinnedFixtures": [],
+      "readFixtures": [],
       "recordPath": "tasks/pr-1348.json",
-      "recordSha256": "8ec5ae685a74f578518f062f009203ca593f7d9d29e0cf9c6f00576b3e4bbf73",
+      "recordSha256": "e0b89149d41e1f599685a2e4d6c0fb7d117ca0fbc7ae8d277e4bf5bbfc07f2a4",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "status": "built",
@@ -1393,10 +1402,11 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 26,
       "passToPass": 26,
-      "peakRssKiB": 247404,
+      "peakRssKiB": 246480,
       "pinnedFixtures": [],
+      "readFixtures": [],
       "recordPath": "tasks/pr-1376.json",
-      "recordSha256": "febcd4402ae2b5c2e75211f09accd9623aa0c694c16e7eeebc6c65687389375d",
+      "recordSha256": "a2575ef901f1d394e1de6b2ad2d08d575c129e8f512789a6f71e7d75571fb650",
       "reportedBehaviours": 2,
       "solutionPatchBytes": 22118,
       "status": "built",
@@ -1763,5 +1773,36 @@
     }
   ],
   "spec": "082-harness-task-qa-infra-controls",
-  "task": "SPEC-082/T008"
+  "task": "SPEC-082/T008",
+  "rebuild20261216": {
+    "note": "Rebuilt 2026-12-16 after the owner rulings OD-19 and OD-20 (evidence/owner-decisions-20261213.md, 'Rulings after the 2026-12-16 cross-critiques'): pr-524 gains a 'Required interface details' addendum, pr-1376 gains the five refusal texts, and line 1 of the pr-1348 addendum is reworded. Only the statements change; oracles, tests.patch and reference-solution.patch are byte-identical.",
+    "command": "python3.13 scripts/har_corpus_tasks.py build --task pr-524 --task pr-1376 --task pr-1348 --task pr-1357 --task pr-1318 --python python3.13",
+    "environment": "Linux aarch64 container (python:3.13.18-slim-bookworm digest sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 plus Debian git 1:2.39.5-0+deb12u3 and procps 2:4.0.2-3, python3 linked in /usr/bin, non-root user), Python 3.13.18; serial; no model and no network",
+    "controls": "pr-1357 and pr-1318 were rebuilt as controls and reproduced the committed record, statement and patch bytes apart from the qaStatus reset to pending; they were restored. An earlier attempt in the same image without procps and without python3 in /usr/bin changed the pr-1348 and pr-1357 oracles (tests that spawn ps or the fake hosts errored); it was discarded and the environment fixed before this build.",
+    "replacedReports": [
+      "pr-524",
+      "pr-1376",
+      "pr-1348"
+    ]
+  },
+  "rebuild20261216od27": {
+    "note": "OD-27 (2026-12-16): public-interface addenda for pr-526, pr-668, pr-959, pr-1013, pr-1026, pr-1048, pr-1049, pr-1069, pr-1363, pr-1368 and pr-1397; statements change, oracles and patches are byte-identical.",
+    "rebuiltByBuild": [
+      "pr-526",
+      "pr-668",
+      "pr-1013",
+      "pr-1026",
+      "pr-1363",
+      "pr-1368",
+      "pr-1397"
+    ],
+    "statementRegeneratedOnCommittedOracle": [
+      "pr-959",
+      "pr-1048",
+      "pr-1049",
+      "pr-1069"
+    ],
+    "deviation": "For these four the build's re-observed oracle differed from the committed one under every environment tried (aarch64 and emulated x86-64, root and non-root, proxy variables, loopback down): a few socket and proxy tests are timing-sensitive and the original observation ran with 3 jobs on 4 CPUs. The owner chose (2026-12-16) to keep the committed oracle and regenerate only the statement with write_task() (evidence/t012-od23-audit/keep_oracle.py), which applies the same statement generator, leak check and record validation. QA then reproduced each committed QA summary exactly.",
+    "reportsReplaced": false
+  }
 }

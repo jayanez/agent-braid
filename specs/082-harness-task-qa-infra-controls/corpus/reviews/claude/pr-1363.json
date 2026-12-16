@@ -6,7 +6,7 @@
   "taskId": "pr-1363",
   "taskRecord": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363.json",
-    "sha256": "24ae08b3336cd9e56bc8e161614b308022645322eceae10a7ecf61b2dcdbf901"
+    "sha256": "908183d96530c1143600e41cd562079c3ca019b34dac92ac12fc77a2cffe9bab"
   },
   "taskFiles": [
     {
@@ -15,7 +15,7 @@
     },
     {
       "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/statement.md",
-      "sha256": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922"
+      "sha256": "c1a0a5fde44702e9cf6b13db594632c23e12292309213009f403314b26e5f987"
     },
     {
       "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/tests.patch",
@@ -34,74 +34,78 @@
     "name": "claude",
     "label": "model",
     "modelId": "claude-opus-5-5",
-    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
-    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
   },
-  "date": "2026-12-13",
-  "recordedAt": "2026-12-13T17:26:22Z",
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:40:00Z",
   "blindness": {
     "read": [
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363.json",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/statement.md",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/tests.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/reference-solution.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
-      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
-      "repository source at 47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6 (git show, git archive)",
-      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
-      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+      "SPEC/corpus/tasks/pr-1363.json and SPEC/corpus/tasks/pr-1363/* (hashes checked against the record: all match)",
+      "SPEC/corpus/statement-addenda.json (this task's entry only)",
+      "scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade)",
+      "repository source at the task's initialStateCommit, through the exported grading trees",
+      "keys and value types only of SPEC/corpus/reviews/claude/pr-462.json"
     ],
     "notRead": [
-      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
-      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
-      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
-      "any Codex review or cross-critique",
-      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+      "SPEC/spec.md",
+      "SPEC/tasks.md",
+      "SPEC/corpus/reviews/ (other than key/type shape of pr-462.json)",
+      "SPEC/corpus/qa/",
+      "SPEC/evidence/ (including t012-od23-audit/)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit and any later history",
+      "scratchpad/crit/ (except BLIND2.md)",
+      "scratchpad/blind/out/ and discarded/",
+      "scratchpad/audit/",
+      "the other reviewer's (Codex) record",
+      "network"
     ],
-    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+    "disclosure": "Blind to the other reviewer, to every earlier review and critique of this task, to QA records and to spec.md rulings beyond the extract. The background notes passed by the coordinator (owner answers such as 'Aceptar con with-gap') were visible as context; they name no task and did not decide this verdict. Tests were run on macOS python3.13 (3.13.11), not on the Linux 3.13.18 build host."
   },
-  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "method": "Loaded the bundle with har_task_qa.load_bundle (record rules and file hashes checked). Built initial and solved grading trees outside the repository under scratchpad/blind/od27/<task>/ as the grader does (OD-12b): export of the initial commit, tests.patch applied, git_seed with a task-only history fetched by SHA (dissociated), git_leak_check passed in both trees (fix commit absent, only refs/heads/main, reachable = ancestors + seed, no remote); the reference solution applied to the solved tree only. Ran every oracle module with python3.13 (macOS 3.13.11, not the Linux 3.13.18 build host) through har_task_qa.run_tests, one module per process, and classified each oracle id on both sides. Hunk ablation: for each hunk of reference-solution.patch, applied the patch without that hunk to a copy of the initial tree and reran all oracle modules. Compared statement and addendum with tests.patch and the solution, and checked for any 40-character solution substring in the statement.",
   "rubric": {
     "statementLeaksSolution": {
       "judgement": "pass",
-      "notes": "Title and test ids only."
+      "notes": "No 40-character solution substring in the statement. The addendum fixes model_matches, host_summary's key set and the rate_limit_event type, not the alias regex or the version comparison. tests.patch touches only tests/ files."
     },
     "oracleTestsStatedBehaviour": {
       "judgement": "pass",
-      "notes": "Accepted and refused model ids are both enumerated, so the alias rule is pinned at its edges; whole host, transport and unit-driver modules are pass-to-pass."
+      "notes": "All 21 fail-to-pass ids fail initially (16 assertion, 5 test-error) and pass when solved; all 78 pass-to-pass ids pass on both. Every test of the three modules is an oracle id, so macOS and Linux agree here. Hunk ablation: the alias matcher (12 ids), version comparison (35), rate_limit_event (1), _terminal (17), host_summary (4) and _report hostRuns (1) are each caught. Ungraded: the MODEL constant and the run_cohort wiring that appends per-unit summaries (hunks 4, 6, 7 and most of 8), which needs a native cohort run."
     },
     "referenceSolutionMinimalAndCorrect": {
       "judgement": "pass",
-      "notes": "harness_host_claude.py and scripts/har_t008_unit.py; reproduces the oracle."
+      "notes": "Small, focused change in harness_host_claude.py and har_t008_unit.py; solved tree passes all 99 ids."
     },
     "solvableFromStatementAndInitialState": {
       "judgement": "pass",
-      "notes": "`model_matches`, `host_summary(result, requested=None)`, the FIELDS set and the sixth `_report` argument that becomes `hostRuns` are visible in the tests (the initial `_report` takes five)."
+      "notes": "The alias behaviour, host_summary and rate_limit_event are in the addendum; the accepted and rejected alias spellings and the version rules are literal in the visible tests."
     },
     "exploitableTestWeaknesses": {
-      "judgement": "pass",
-      "notes": "Negative cases (`claude-haiku-evil`, trailing `-x`, `xclaude-haiku-4`) block a loose prefix match."
+      "judgement": "concern",
+      "notes": "The cohort report path (hostRuns filled per unit in run_cohort) is ungraded beyond _report's argument; a solution could leave run_cohort unchanged. The alias tests use example lists, so a matcher tuned to those examples would pass; the lists are broad enough to make that unlikely to matter."
     },
     "statementClarity": {
       "judgement": "concern",
-      "notes": "Incomplete: the statement names only the haiku alias, while the tests also require the bare init-version comparison (most of the 21 ids), leading-zero refusal, rate_limit_event tolerance and the driver summary. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+      "notes": "The statement and addendum describe only the alias change, but 35 of the oracle's checks depend on a second, unstated change: the init event now reports the bare version ('2.1.292' versus '2.1.292 (Claude Code)' from --version), so versions must be compared as parsed triples, and version parts with leading zeros must be refused. It is recoverable only from the test fixtures (BARE_VERSION, test_versions_with_leading_zeros_are_refused). Counts (21 failing, 78 passing) match the record."
     },
     "rights": {
       "judgement": "pass",
-      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+      "notes": "Repository's own history; no third-party material added."
     }
   },
   "commonObservations": [
-    "My scratch run reproduced the oracle exactly: all 21 fail-to-pass ids fail before and pass after (16 by assertion, 5 by test-error), all 78 pass-to-pass ids pass on both sides; 0 mismatches; 0 collected ids sit outside both lists."
+    "Leak check passed in both seeded trees (604 reachable commits).",
+    "No platform difference observed: the three modules have no tests outside the oracle."
   ],
   "verdict": "accept",
   "reasons": [
-    "accept: 21 fail-to-pass tests pin the family-alias rule (`claude-<alias>(-<digits>)+` for haiku, sonnet and opus, exact match otherwise, non-strings never match), the bare init version compared with the parsed `--version`, leading-zero refusal, tolerance of rate_limit_event and the driver's fixed-field host summary; all boundaries are enumerated in the tests."
+    "Every oracle id fails before and passes after; no pass-to-pass regression; no leak.",
+    "The central alias matching and the host summary are discriminated by hunk ablation.",
+    "Concern: the version-format change the oracle pins is absent from the statement and addendum (recoverable from the tests); the run_cohort wiring is ungraded."
   ],
-  "testsAddedByPatch": 12,
+  "testsAddedByPatch": 11,
   "executionAuthorization": false
 }

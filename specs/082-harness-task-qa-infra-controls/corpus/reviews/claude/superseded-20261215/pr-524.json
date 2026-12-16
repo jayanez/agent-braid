@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-524",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524.json",
+    "sha256": "565194debf54466b15fdf7e6160b2a7ce368d1e6a9e9c1c176cf77b4592a7ac9"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/reference-solution.patch",
+      "sha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/statement.md",
+      "sha256": "368aaab98ab75f4a3cfc5bd03f720cd9fc714cfbf62e60a022abf36ac42c53c7"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/tests.patch",
+      "sha256": "e7b601752ca687ba28165eb904a8009da0e79f58b48db106b85588d03f5d5abe"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "failToPass": 10,
+    "passToPass": 31
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T17:26:22Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
+      "repository source at 329650aa8ec92a6ba4b40a71e18123b1d8613e64 (git show, git archive)",
+      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
+      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides",
+      "git show --stat of fix commit 92414ca2e2f66666d99b9f9ecf68aa5135b7fe38 (file list and commit message only), to see which PR paths were dropped; no file content of the fix commit was read"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
+      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
+      "any Codex review or cross-critique",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+  },
+  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Commit title and bullet only."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "The new mechanism is well covered; test_github_tracking is pass-to-pass with its fixture updated for cancellations."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "scripts/sync_github_tracking.py only (the docs, config and specs/045 files of the PR were dropped under OD-8)."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Decision schema `agent-braid-task-cancellation-v1`, the config key `task_cancellations`, the body substrings and the `update_state_basis` action are in the tests."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "No shortcut found."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The title \"preserve T007 cancellation as not planned\" names the real-repository registration (docs/development/github-tracking.json and a specs/045 decision), which is not part of the task after OD-8; an agent could spend effort on it harmlessly."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+    }
+  },
+  "commonObservations": [
+    "My scratch run reproduced the oracle exactly: all 10 fail-to-pass ids fail before and pass after (7 by assertion, 3 by test-error), all 31 pass-to-pass ids pass on both sides; 0 mismatches; 1 collected ids sit outside both lists."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "accept: 10 fail-to-pass tests pin hash-bound owner cancellation decisions in the tracking sync (decision format and required fields, path, symlink and hash checks, closing as not_planned without checking the criterion, plan and apply with the reason, repair of a closed-completed issue, drift refusal before remote writes, body preservation, milestone scope); the test that needs the real T007 registration fails on both sides because that data was dropped by OD-8 and is correctly outside the oracle."
+  ],
+  "testsAddedByPatch": 12,
+  "executionAuthorization": false
+}

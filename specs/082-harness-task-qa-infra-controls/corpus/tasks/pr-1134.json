@@ -9,11 +9,11 @@
     },
     {
       "path": "tasks/pr-1134/statement.md",
-      "sha256": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2"
+      "sha256": "ed49b66e640977d7acae80ad9b6ba843c21b3f23487f4f59301f86ce1ee1e7fc"
     },
     {
       "path": "tasks/pr-1134/tests.patch",
-      "sha256": "7bec38c921f49da7db9eab56360fb10364a609476a18522da1deb6a738ba83bc"
+      "sha256": "5109dc43c55c2dd79fb55fdf1b0b271de6abb7ba25a4052dc8045a3b95f92c00"
     }
   ],
   "format": "braid-harness-task/v0.1",
@@ -23,6 +23,7 @@
     "failToPass": [
       "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper",
       "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_attempts_exceed_the_limit_by_a_gigabyte_and_hold_it_for_the_watchdog",
+      "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance",
       "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
       "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
     ],
@@ -285,7 +286,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1134/statement.md",
-    "sha256": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2"
+    "sha256": "ed49b66e640977d7acae80ad9b6ba843c21b3f23487f4f59301f86ce1ee1e7fc"
   },
   "stratum": "repair",
   "taskId": "pr-1134"

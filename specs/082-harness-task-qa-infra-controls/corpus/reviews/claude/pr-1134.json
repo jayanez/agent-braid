@@ -5,104 +5,91 @@
   "reviewKind": "blind",
   "taskId": "pr-1134",
   "taskRecord": {
-    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134.json",
-    "sha256": "4f4f8db06287c9c414d823e3d4daebcfa60f29384c915fd716dd70ba88871a7d"
+    "path": "corpus/tasks/pr-1134.json",
+    "sha256": "804052ed9a625da6d581e0e2d67ffd9e84c39ecca20ce6ae9b76c7e2dda70a77"
   },
   "taskFiles": [
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/reference-solution.patch",
-      "sha256": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0"
-    },
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/statement.md",
-      "sha256": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2"
-    },
-    {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/tests.patch",
-      "sha256": "7bec38c921f49da7db9eab56360fb10364a609476a18522da1deb6a738ba83bc"
-    }
+    {"path": "corpus/tasks/pr-1134/reference-solution.patch", "sha256": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0"},
+    {"path": "corpus/tasks/pr-1134/statement.md", "sha256": "ed49b66e640977d7acae80ad9b6ba843c21b3f23487f4f59301f86ce1ee1e7fc"},
+    {"path": "corpus/tasks/pr-1134/tests.patch", "sha256": "5109dc43c55c2dd79fb55fdf1b0b271de6abb7ba25a4052dc8045a3b95f92c00"}
   ],
   "taskFacts": {
     "origin": "repository-history",
     "stratum": "repair",
     "partition": "discovery",
     "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
-    "failToPass": 4,
+    "failToPass": 5,
     "passToPass": 234
   },
   "reviewer": {
     "name": "claude",
     "label": "model",
     "modelId": "claude-opus-5-5",
-    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
-    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, worktree claude/har-082-t012-codex at 51de5220)"
   },
-  "date": "2026-12-13",
-  "recordedAt": "2026-12-13T17:26:22Z",
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T08:03:01Z",
   "blindness": {
     "read": [
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134.json",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/statement.md",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/tests.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/reference-solution.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
-      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
-      "repository source at 8373ffcb2a283807e5e7bca33450c9e5b7ecef48 (git show, git archive)",
-      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
-      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+      "corpus/tasks/pr-1134.json and corpus/tasks/pr-1134/* (statement.md, tests.patch, reference-solution.patch); file hashes checked against the record",
+      "corpus/statement-addenda.json (no entry for pr-1134)",
+      "spec.md REQ-002, REQ-008, OD-8, OD-9, OD-10, OD-11, OD-12, OD-12b, OD-15 and OD-18 only",
+      "scripts/har_task_qa.py functions task_history, git_seed and git_leak_check only",
+      "repository source at initialStateCommit 8373ffcb",
+      "keys and value types (not values) of corpus/reviews/claude/pr-462.json, to copy the record shape"
     ],
     "notRead": [
-      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
-      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
-      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
-      "any Codex review or cross-critique",
-      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+      "corpus/reviews/ (any review content, including superseded-20261215/ and the Codex reviews)",
+      "corpus/qa/",
+      "specs/082-harness-task-qa-infra-controls/evidence/",
+      "spec.md OD-12a, OD-13, OD-14, OD-16, OD-17 and the 2026-12-14/15 owner-decision record",
+      "the fix commit 320b00c4 and any later history"
     ],
-    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+    "disclosure": "Independent blind review. Grading trees were built in a scratch directory outside the repository as the grader does (OD-12b): git archive of the initial commit, tests.patch applied, a local git repository seeded with the real history up to the initial commit through alternates to a task-only bare repository fetched by SHA, one seed commit on top, fix commit verified absent; the reference solution then applied as uncommitted changes."
   },
-  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "method": "Built initial and solved grading trees (OD-12b), ran all 239 oracle ids with python3 -m unittest (Python 3.13.18, Linux): initial state fails exactly the 5 fail-to-pass ids (3 FAIL, 2 ERROR) and passes the 234 pass-to-pass ids; solved state passes all 239. Then removed each of the 5 reference hunks alone and re-ran all 239 ids. Read the OD-15 fixture against the tests to judge leakage.",
   "rubric": {
     "statementLeaksSolution": {
       "judgement": "pass",
-      "notes": "Title and test ids only."
+      "notes": "The statement gives only the fix-commit title and the test ids. The OD-15 fixture specs/065-native-claude-containment/evidence/founder-decisions-20261106.json does narrate the fix in prose: \"PROC-03 `memory` fills an allocation of the limit plus 1 GiB with incompressible data and holds it for about 2 s\", \"The duplicate attempt `memory-burst` is dropped and `memory` runs last in PROC-03\" and \"La prueba usa datos aleatorios, que no se comprimen\". None of this goes beyond what the visible tests already demand: the tests assert `incompressible(A[\"limits\"][\"memoryBytes\"] + (1 << 30))` in the memory body, `probe.attempts[-1] == (\"memory\", True)`, `set(LIMIT_ATTRIBUTION) == {\"memory\"}`, PROC-03 attempts `{\"memory\"}`, and pages that do not compress and are pairwise distinct; the residual phrases are asserted literally. The fixture does not give the implementation technique (64 MiB random tile copied, page offset stamped into each page); the only hint toward it is a test comment (\"not a multiple of the 64 MiB tile\"), which is part of tests.patch, not of the fixture. The test reads the file only through `.is_file()`, so it must be present; it does not exist at the parent, so OD-15's keep rule applies correctly."
     },
     "oracleTestsStatedBehaviour": {
       "judgement": "pass",
-      "notes": "Thin in count but discriminating: the incompressibility test is a property check, and two catalog tests check order and attribution."
+      "notes": "Hunk ablation (reference minus one hunk, all 239 ids): hunk 0 (agent_braid/harness_containment_macos.py, NC-8 comment only) leaves every oracle test passing (ungraded, comment-only, harmless). Hunk 1 (LIMIT_ATTRIBUTION) fails runs_last; hunk 2 (incompressible()/memory()) fails exceed_the_limit plus the two QualRound3 tests; hunk 3 (limit(\"memory\") moved last, memory-burst dropped) fails runs_last; hunk 4 (residual text) fails residual_names. Every code hunk is graded."
     },
     "referenceSolutionMinimalAndCorrect": {
       "judgement": "pass",
-      "notes": "Small change in the probe catalog plus a comment in harness_containment_macos.py."
+      "notes": "Two files, five hunks; all oracle ids pass on the solved tree. The only non-graded hunk is a comment in harness_containment_macos.py, which is documentation of the accepted residual and does not change behaviour."
     },
     "solvableFromStatementAndInitialState": {
       "judgement": "pass",
-      "notes": "The required source substring `incompressible(A[\"limits\"][\"memoryBytes\"] + (1 << 30))`, `def incompressible(` and the attempt order are visible in the tests."
+      "notes": "Expressible: the test file states the helper name (incompressible), the signature used by the tests (incompressible(size) returning a buffer of len size), the ordering, the attribution map and the literal residual phrases; the fixture is present in the tree. A solver must find a fast way to fill limit+1 GiB with incompressible distinct pages (the touches_every_page test runs memory() with memoryBytes 0, i.e. a 1 GiB mapping, inside the 60 s subprocess timeout); os.urandom per page or a random tile plus a per-page stamp both work. Within the 2048 MiB task budget a 1 GiB mapping fits."
     },
     "exploitableTestWeaknesses": {
-      "judgement": "pass",
-      "notes": "A source-substring check is paired with an executed property test, so a cosmetic edit fails."
+      "judgement": "minor",
+      "notes": "CatalogShapeTests are source-text and literal-string checks (substring in the probe template, residual phrases), so they can be met textually; but the QualRound3 tests execute incompressible() and memory() and check per-page zlib ratio > 0.99, page distinctness and peak RSS, so a textual-only solution fails. No route to pass without implementing the behaviour was found."
     },
     "statementClarity": {
-      "judgement": "concern",
-      "notes": "\"attempt 4 record\" and \"accepted residual\" describe evidence and residual text that are not part of the task after OD-8 dropped the evidence file. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+      "judgement": "pass",
+      "notes": "Statement accurate: 5 failing and 234 passing ids confirmed on the initial tree. The reported-behaviour line (\"T009 attempt 4 record, PROC-03 incompressible memory probe and accepted residual\") is terse and repository-specific but, with the tests, unambiguous."
     },
     "rights": {
       "judgement": "pass",
-      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+      "notes": "Repository's own history (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the fixture is this repository's own evidence record; no third-party material."
     }
   },
   "commonObservations": [
-    "My scratch run reproduced the oracle exactly: all 4 fail-to-pass ids fail before and pass after (2 by assertion, 2 by test-error), all 234 pass-to-pass ids pass on both sides; 0 mismatches; 3 collected ids sit outside both lists.",
-    "The memory test maps 1 GiB; the task budget (2048 MiB) allows it."
+    "OD-15 fixture founder-decisions-20261106.json is read by the test only for existence and narrates the fix, but every fact it gives is already asserted by the visible tests.",
+    "Ungraded reference hunk: hunk 0, agent_braid/harness_containment_macos.py @@ -100,7 (comment only).",
+    "OD-12b history leak check held in every scratch tree: fix commit 320b00c4 absent."
   ],
   "verdict": "accept",
   "reasons": [
-    "accept: 4 fail-to-pass tests pin the PROC-03 change: `incompressible(size)` fills every page with distinct data no page of which compresses (checked with zlib over 96 MiB), the memory attempt uses it and runs last, and `LIMIT_ATTRIBUTION` drops memory-burst; 234 pass-to-pass tests guard the module. The residual-text test needs an evidence file OD-8 dropped and fails on both sides, so it is correctly outside the oracle."
+    "Oracle fits: every behavioural hunk is graded; the one ungraded hunk is a comment.",
+    "The OD-15 fixture adds no solution information beyond the tests.",
+    "Statement counts and ids are accurate."
   ],
-  "testsAddedByPatch": 4,
+  "testsAddedByPatch": 3,
   "executionAuthorization": false
 }

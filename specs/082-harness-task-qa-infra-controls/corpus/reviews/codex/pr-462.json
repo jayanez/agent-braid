@@ -1,0 +1,109 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-462",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462.json",
+    "sha256": "9fe0a738e33bb68b6fec07fead7a50c5ead94d9d71e4cb7fd2bf4bcd1591e229"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462/statement.md",
+      "sha256": "218fe8350fde85ceb7f570ab2e07199662742a934f272e0f23ca3d97540e22a9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462/tests.patch",
+      "sha256": "38b2c5df2eaa8e390972c591d9b2fb77788c54f3d290d094315e008765000e43"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462/reference-solution.patch",
+      "sha256": "a6fc3f08f765983cccfb584ed4839cfe6ce40b654b81f6caad4a2df8df0ce779"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "c87abf2be8e0d402cfd817066d7cdc57741cc13d",
+    "failToPass": 7,
+    "passToPass": 11
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:49:51Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-462.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_m4_real_workload_trials.py",
+      "repo/agent_braid/m4_real_workload_trials.py",
+      "repo/agent_braid/m4_real_workload.py",
+      "repo/scripts/measure_m4_real_workload.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only review of the task record, statement, patches, all 18 listed test bodies, and the relevant initial-state implementation. Applied the test patch mentally and compared the single reference hunk with the oracle. No tests were run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement contains no implementation. tests.patch exposes the expected fixed schedule and compares it with preparation descriptors, but does not disclose the reference algorithm or carry fix documentation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The schedule alignment is pinned directly by test_protocol_schedule_is_frozen_and_contains_twenty_unique_slots and test_trial_engine_accepts_preparation_descriptors_before_factory. The other five fail-to-pass tests reach existing gate, dispatch, recovery, and ratio behavior once schedule validation succeeds: test_exact_gate_runs_before_any_callback_or_fixture_preparation checks authority order; test_all_twenty_slots_remain_when_dispatch_budget_expires checks the denominator; test_unknown_treatment_failure_stops_dispatch_and_preserves_remaining_slots checks failure disposition; test_same_slot_recovery_requires_consumed_bound_resume_grant_and_never_becomes_valid checks bound recovery and exclusion; and test_complete_synthetic_rows_keep_six_measured_ratios_and_all_warmups checks complete measurements. None directly tests preservation of capture evidence as a newly failing behavior. The pass-to-pass tests guard verifier failure and incomplete-capture retention, owned treatment inspection and recovery, verifier disposition and tree checks, authority validation, accounting, CLI refusal, and protected output paths. Thus the listed evidence-retention behavior is guarded for specific existing cases, but is not pinned by a fail-to-pass test."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The sole hunk in agent_braid/m4_real_workload_trials.py replaces independent per-pair parity with seed-based alternating first modes across the sorted measured pairs. This matches the frozen PAIR_ROWS in agent_braid/m4_real_workload.py and preserves the existing warmups and pair order. Without this hunk, test_protocol_schedule_is_frozen_and_contains_twenty_unique_slots fails its descriptor comparison and first-mode assertions; the preparation-descriptor trial tests also fail schedule validation. There are no ungraded reference hunks."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The tests identify the schedule mismatch and exact expected descriptors; the initial preparation module supplies PAIR_ROWS and _slots, while the trial module supplies build_schedule and _canonical_schedule. No hidden constant or reference patch is needed. The statement alone is vague about evidence retention, but the tested schedule repair is discoverable."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The schedule oracle checks one frozen seed and ten pairs, so a literal schedule or a special case can pass. A literal frozen schedule can also be a reasonable implementation of this particular protocol, so this is not by itself a decisive exploit. Evidence retention is checked only for verifier failure and verified incomplete capture in pass-to-pass tests; other interpretations of the broad statement are not distinguished. Test-file edits and skips are not viable under the stated grading restoration."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The two reported behaviors are near duplicates and do not explain which schedules disagree, what alignment requires, or what evidence must be retained and under which outcomes. The reference changes schedule generation only; evidence preservation already exists in scripts/measure_m4_real_workload.py. The listed test identifiers provide useful clues, but do not resolve the ambiguous evidence requirement."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says no third-party material was added. The patch changes repository Python code and tests bearing AGPL-3.0-only identifiers, consistent with repo/LICENSE and the stated rights basis."
+    }
+  },
+  "commonObservations": [
+    "The seven fail-to-pass results substantially share one cause: the patched fixture uses preparation descriptors, while the initial trial schedule assigns different measured-pair first modes.",
+    "The existing pass-to-pass evidence tests provide regression coverage, but the reference patch contains no evidence-retention change.",
+    "The protocol test directly grades the only reference hunk; no reference hunk is ungraded."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "UNPINNED_STATED_BEHAVIOUR",
+    "AMBIGUOUS_STATEMENT"
+  ],
+  "rawOutputSha256": "54f9d9516de022858bd061417b03eb8e5c5344003cf81350ce3a5dde701683cb",
+  "executionAuthorization": false
+}

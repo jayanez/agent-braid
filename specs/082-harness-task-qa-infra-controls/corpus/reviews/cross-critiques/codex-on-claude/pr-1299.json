@@ -1,0 +1,120 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1299",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1299.json",
+    "sha256": "5f0388ecff093b3e07dcd81e1ee9724fa77ba5dfe518f633f3c62f6b71a583be"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1299.json",
+    "sha256": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; 'in one git command' hints at the approach but describes the reported behavior.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md states the command-count goal but does not give the Git option or reference code; _task/reference-solution.patch:11-13 supplies --no-merged."
+    },
+    {
+      "claim": "The oracle has one fail-to-pass and 35 pass-to-pass tests, and checks the branch-tip outcome without counting Git commands.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1299.json lists those IDs; _task/tests.patch:9-17 adds the fail-to-pass test, whose assertion checks the branch-tip pair count and contains no command-count assertion."
+    },
+    {
+      "claim": "The reference solution replaces per-branch merge-base checks with for-each-ref --no-merged and is minimal and correct.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:5-24 is a single hunk that makes that replacement and retains pair deduplication. The initial loop is in repo/research/s15b_git_history_replay.py:183-194."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state because the budget and loop are visible.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md names the one-command goal; repo/research/s15b_git_history_replay.py:160-162 and 183-194 show the 64-command budget and per-branch ancestry loop."
+    },
+    {
+      "claim": "Increasing the 64-command budget would pass the added fixture without eliminating per-branch ancestry checks, and no test pins that budget.",
+      "classification": "verified-true",
+      "evidence": "The fixture creates 100 branches at the same merged tip and checks only the resulting pair count (_task/tests.patch:9-17). The original enumeration spends one command per eligible ref under a 64-command budget (repo/research/s15b_git_history_replay.py:160-162, 183-194). A sufficiently large budget permits this fixture while retaining the loop; the listed tests do not assert the budget. This is a code-based conclusion, not a test run."
+    },
+    {
+      "claim": "The one-command gap and budget increase are concerns, but the latter is a defensible alternative repair rather than a hollow solution.",
+      "classification": "policy",
+      "evidence": "The alternative addresses the fixture's exhaustion but leaves command use proportional to branch count and does not meet the stated one-command behavior. OD-13 in policy.md:3-7 makes ungraded-hunk measurement descriptive, while expressly noting that hunk ablation is a lower bound on gaps; the weight of this finer-grained gap is an acceptance-bar judgment."
+    },
+    {
+      "claim": "The statement is accurate and clear.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md describes enumerating unmerged branches in one Git command, matching the branch-filtering change in _task/reference-solution.patch:9-24."
+    },
+    {
+      "claim": "The rights basis is repository history under the stated split license, with no third-party additions in the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1299.json records repository-history provenance and the rights basis; repo/LICENSE:9-20, 25-35 and 61-63 describes the license split. The changed source and test files have AGPL-3.0-only SPDX headers, and the short additions in both patches contain no identified third-party material."
+    },
+    {
+      "claim": "Construction checks passed: the test patch contains test paths, the reference contains code paths, and neither contains documentation, specifications, or evidence narrative.",
+      "classification": "verified-true",
+      "evidence": "For this task, _task/tests.patch:1 changes only tests/test_spec066_git_history_replay.py, and _task/reference-solution.patch:1 changes only research/s15b_git_history_replay.py. The parenthetical claim about pr-526 is outside the supplied task and was not verified."
+    },
+    {
+      "claim": "Tests raising specified exceptions in their own frames are excluded from both oracle lists even if they pass after the fix; several tasks consequently lose direct tests or whole pass-to-pass modules.",
+      "classification": "unverifiable",
+      "evidence": "This is a corpus-wide empirical claim; the other tasks and per-test construction results were not examined. It also conflicts with the stated construction rule in rules.md:34-38, which says individual test-frame exceptions count while whole-module import or setUp errors do not. That conflict alone does not establish what actually happened."
+    },
+    {
+      "claim": "The statement's 'tests that pass now' count is the pass-to-pass count, not necessarily every test passing on the initial state.",
+      "classification": "verified-true",
+      "evidence": "For this task, _task/statement.md says 35 tests pass now and _task/pr-1299.json lists 35 pass-to-pass IDs. Whether additional tests pass initially was not independently established."
+    },
+    {
+      "claim": "The task adds two tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:9-17 adds one test method, test_many_local_branches_do_not_exhaust_the_enumeration_budget; the adjacent methods are patch context."
+    },
+    {
+      "claim": "The task should be accepted because the fail-to-pass test exercises enumeration under the command budget and raising the budget is an acceptable alternative.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:9-17 tests the motivating failure but does not enforce the stated one-command property. OD-13 makes the hunk-level metric descriptive rather than an automatic rejection, and OD-12a records acceptance of a task with a direct regression gap (policy.md:3-10). Neither ruling specifically decides whether this alternative repair satisfies the acceptance bar."
+    },
+    {
+      "claim": "Claude's scratch-tree runs produced the reported initial and solved test results on Linux as root.",
+      "classification": "unverifiable",
+      "evidence": "The review reports these runs, but their per-test logs are not supplied in the working directory. No tests were run in this read-only cross-critique."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a corpus-wide discrepancy between the stated test-classification rule and observed treatment of individual test-frame exceptions; this cross-critique could not independently verify the observation.",
+    "Claude identified acceptance of the budget increase as a possible acceptance-bar judgment. The Codex review identified the same workaround but treated the ungraded one-command property as a rejection reason."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises the motivating budget failure, and the reference hunk addresses it. The exact one-command behavior remains ungraded and should be recorded as a gap.",
+    "OD-13 makes ungraded-hunk measurement descriptive, and OD-12a demonstrates acceptance despite a direct coverage gap. On that bar, the gap alone does not justify rejection.",
+    "The blind reviews disagree; rules.md REQ-008 requires the owner to settle that disagreement in a human adjudication record."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-1299.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/research/s15b_git_history_replay.py",
+    "repo/tests/test_spec066_git_history_replay.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T22:59:30Z",
+  "rawOutputSha256": "fa2a595f2ff254d8ebed14d5426d92495cee8533524fc994577feabc51cd7775",
+  "executionAuthorization": false
+}

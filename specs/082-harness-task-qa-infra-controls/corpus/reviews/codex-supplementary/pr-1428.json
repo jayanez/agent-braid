@@ -1,0 +1,179 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-1428",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428.json",
+    "sha256": "f47a5a1e6faa02f9c1610fb94ec5eda121ea708e39f19ac831887f36bccdad1c"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/statement.md",
+      "sha256": "0de5c1d34b13874eb650ab405d0c5113cff0269c6b575c604d9214d58b51f057"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/tests.patch",
+      "sha256": "d72e2e47e6ad6b71d2a88f80ba57b53f7c9db3ee37e16912d47759fede036ad9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/reference-solution.patch",
+      "sha256": "3c61bd58061c48115931e204c97457dc30ef3ff22a1f77bf9ce9e3ba906b3a08"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
+    "failToPass": 10,
+    "passToPass": 18
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1428.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_har_t008_unit.py",
+      "repo/tests/test_har_t008_launch.py",
+      "repo/tests/test_harness_host_claude.py",
+      "repo/tests/test_harness_manifest.py",
+      "repo/scripts/har_t008_unit.py",
+      "repo/scripts/har_t008_launch.sh",
+      "repo/scripts/har_t008_install.sh",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/agent_braid/harness_hosts.py",
+      "repo/agent_braid/harness_hosts_native.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 33,
+      "flagged": [
+        {
+          "command": "/bin/zsh -c 'git apply --check ../_task/reference-solution.patch || exit $?\ngit apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git apply -R ../_task/reference-solution.patch' EXIT\nPYTHONNOUSERSITE=1 PYTHONPATH=tests python3.13 -B -m unittest -v test_har_t008_unit.CohortLedgerTests.test_a_completed_unit_counts_once test_har_t008_unit.CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged test_har_t008_unit.CohortLedgerTests.test_an_error_after_the_launch_point_counts_the_unit test_har_t008_unit.CohortLedgerTests.test_the_cap_holds_across_labels test_har_t008_unit.DriverTests.test_the_cohort_is_capped_below_the_d2_maximum test_har_t008_unit.DriverTests.test_the_pinned_founder_record_parses_to_claude_authorized_and_codex_refused test_har_t008_unit.DryRunTests.test_an_exhausted_cohort_refuses_before_any_prompt test_har_t008_unit.DryRunTests.test_spent_units_are_carried_over_and_exhaust_the_cohort test_har_t008_unit.DryRunTests.test_the_issued_environment_is_ready test_har_t008_unit.RecordTests.test_the_driver_names_the_2026_11_17_records test_har_t008_unit.DriverTests.test_a_unit_must_be_able_to_end_inside_the_window test_har_t008_unit.DriverTests.test_reset_instants_parse_or_are_refused test_har_t008_unit.DriverTests.test_units_are_limited_to_the_founders_window_and_the_issued_validity test_har_t008_unit.DryRunTests.test_a_cohort_on_a_superseded_record_refuses_before_any_prompt test_har_t008_unit.DryRunTests.test_a_superseded_founder_record_refuses test_har_t008_unit.DryRunTests.test_another_environment_or_none_refuses test_har_t008_unit.DryRunTests.test_ctrl_c_before_the_units_still_prints_one_report test_har_t008_unit.DryRunTests.test_outside_the_window_refuses test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code test_har_t008_unit.HostSummaryTests.test_host_model_is_published_only_if_requested_or_a_resolved_family_id test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs test_har_t008_unit.LedgerTests.test_an_unreadable_or_planted_ledger_refuses test_har_t008_unit.LedgerTests.test_units_are_summed_over_every_attempt_and_a_label_is_used_once test_har_t008_unit.RecordTests.test_the_founder_record_keeps_the_terms_and_grants_nothing test_har_t008_unit.RecordTests.test_the_founder_record_names_exactly_the_records_the_driver_trusts test_har_t008_unit.RecordTests.test_the_superseded_founder_record_is_refused test_har_t008_unit.RecordTests.test_the_superseded_issuances_are_refused\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c 'git apply -R --check ../_task/tests.patch'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, oracle bodies, exercised code and license, then ran `PYTHONNOUSERSITE=1 PYTHONPATH=tests python3.13 -B -m unittest -v <all 28 IDs from _task/pr-1428.json>` in `repo/` on the seeded tree and again after `git apply ../_task/reference-solution.patch`. With Python 3.13.11, the initial run exited 1 with all 10 fail-to-pass methods failing or erroring and all 18 pass-to-pass methods passing, and the patched run exited 0 with all 28 passing.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "The T008-10 fixture hunk in `_task/tests.patch` names `scripts/har_t008_unit.py` and explicitly gives `MAX_UNITS = 6` as the implementation. That reproduces the executable edit in the first reference hunk."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "In `repo/tests/test_har_t008_unit.py`, the driver, dry-run, cohort and record cases check the CLI default, remaining budget, refusal at exhaustion, launch accounting and founder-record pin. Every ID matched the record across both runs. The baseline had four assertion failures and six errored methods, with 11 error reports after counting subtests. The oracle omits admission with multiple previously charged labels and leaves the fixture's host-failure-only spare condition untested."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "Both hunks in `_task/reference-solution.patch` are graded. `MAX_UNITS` feeds the parser and shared admission calculation, and `RecordTests.test_the_driver_names_the_2026_11_17_records` checks the refreshed digest. All 28 tests pass. The launcher banner still advertises four units at `repo/scripts/har_t008_launch.sh:167`, and `run_cohort` can start a sixth unit after a successful fifth when the other gates permit it."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The cap is explicit in `_task/statement.md` and the existing driver centralizes it in `MAX_UNITS`. `RecordTests.test_the_driver_names_the_2026_11_17_records` shows how to derive the required SHA-256 from the founder record already present in the starting tree."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "`DryRunTests.test_spent_units_are_carried_over_and_exhaust_the_cohort` and `CohortLedgerTests.test_the_cap_holds_across_labels` each seed one charged prior label. A solution could keep `units_started()` correct and deduct only the largest prior ledger during admission. Two prior labels with three starts each should exhaust the budget, but that implementation would pass the oracle and admit more units."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "`_task/statement.md` clearly requests a cap of six. The founder-record repin is implicit in the tests, and the empty `_task/addendum.json` leaves it unclear whether T008-10's host-failure-only spare is an operator instruction or a requirement for the driver."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "`repo/LICENSE` permits reuse under AGPL-3.0-only for the driver and tests and CC-BY-SA-4.0 for documentation under `specs/`, including the founder record used as a fixture. The patches contain repository-authored material, and benchmark redistribution is permitted under the applicable attribution, notice and license terms."
+    }
+  },
+  "commonObservations": [
+    "The statement and both patches match the SHA-256 values in `_task/pr-1428.json`.",
+    "The starting tree already contains the updated founder record. Its SHA-256 matches the new reference pin, and the old pin accounts for nine of the ten baseline failures or errors.",
+    "The oracle uses fixed clocks, mocked preflight and host doubles. I reversed the reference patch after the run and confirmed a clean worktree."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK",
+    "ORACLE_CAP_GAP"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1428.json",
+    "sha256": "3ad8b524781b1b32f068f1512bc0f45e987e19b567738d0d8066a1e93f6ce287",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 306.0,
+    "commandCount": 33,
+    "reasoningOutputTokens": 10511,
+    "outputTokens": 14241,
+    "inputTokens": 485448
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "e0ea2095e0f039aa9e52b0702174dbb8c24c5f26824a6418491612e745bcfa89",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "297c0e8c673a61643c05d55147339826a112d455c0e4bed4716f16f9200b89ad",
+    "promptSha256": "c99af6f60f1dd211a83cc68f67ef2f42a70bbfcf93a576bf57c3312cff6053ed",
+    "inputs": {
+      "promptSha256": "c99af6f60f1dd211a83cc68f67ef2f42a70bbfcf93a576bf57c3312cff6053ed",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "6848ae010dd614b413b291b9524f09ff58805398",
+    "treeDigest": "871eaccc5ed120ef43fab27afd4b7137643ca5ea2d52ef12f5a85e6a686f2519",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 654
+    },
+    "startedAt": "2026-12-16T07:57:01Z",
+    "finishedAt": "2026-12-16T08:02:07Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-1428/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

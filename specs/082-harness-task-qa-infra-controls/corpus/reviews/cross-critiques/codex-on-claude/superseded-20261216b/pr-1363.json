@@ -1,0 +1,126 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1363",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1363.json",
+    "sha256": "3d045c8fb44b27bdcc52b4bdbdb0940834eb0aea6d79a62448671c3854df4f61"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+    "sha256": "f4db097292bdbc57e650b57f257bc107eed235efc67317ba406ff18a7e1f26d5"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; it gives the reported behaviour and test IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md states the Haiku behaviour and lists failing tests without reproducing the implementation. The tests expose examples and interfaces, but not the reference implementation."
+    },
+    {
+      "claim": "The oracle checks the alias rule with accepted and refused model IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:142-162 tests Haiku, Sonnet, Opus, exact matches, malformed or wrong-family IDs and non-string reported values."
+    },
+    {
+      "claim": "The tests enumerate all boundaries and pin the general family-alias rule.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:145-153 enumerates finite examples; an implementation that accepts only those positive examples could pass without implementing the general numeric-segment rule in _task/reference-solution.patch:11-24."
+    },
+    {
+      "claim": "Whole host, transport and unit-driver modules are pass-to-pass.",
+      "classification": "false",
+      "evidence": "_task/pr-1363.json lists fail-to-pass IDs in all three modules as well as pass-to-pass IDs. If the intended claim is that the oracle also retains pass-to-pass tests across those modules, that narrower claim is true."
+    },
+    {
+      "claim": "The reference changes the host and unit driver and reproduces the oracle.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:1-4 and :65-68 confirm the changed paths. The review reports a successful scratch run, but its per-test results are not supplied and this cross-critique did not execute tests."
+    },
+    {
+      "claim": "The tested interfaces and constants can be derived from the tests and initial source, making the task solvable.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:18-20, :27, :54-56 and :158-162 expose the field set, host_summary, _report's sixth argument and model_matches; repo/scripts/har_t008_unit.py:282 has the original five-argument _report. Whether deriving additional requirements from tests satisfies the acceptance bar is a judgment; rules.md explicitly makes the patched tests available."
+    },
+    {
+      "claim": "Negative alias cases block a loose prefix match.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:150-156 rejects claude-haiku-evil, a trailing -x, a prefixed xclaude-haiku-4 and other malformed or wrong-family IDs."
+    },
+    {
+      "claim": "The statement names only Haiku, while tests also require bare-version comparison, leading-zero refusal, rate-limit tolerance and a driver summary.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md reports only the Haiku behaviour. _task/tests.patch:18-56, :79-89, :115-128 and :164-173 exercise the additional requirements."
+    },
+    {
+      "claim": "The statement's incompleteness is by construction and is not a task defect.",
+      "classification": "policy",
+      "evidence": "rules.md says the statement uses the change title and commit-message behaviours and supplies tests to the agent. The factual omission is confirmed, but whether it warrants rejection is an acceptance-bar judgment."
+    },
+    {
+      "claim": "The material is repository-owned AGPL-3.0-only code and tests, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1363.json records repository-history provenance and asserts this rights basis. The patches do not establish independently that all material is repository-owned or that no third-party material was added."
+    },
+    {
+      "claim": "The scratch run reproduced 21 fail-to-pass and 78 pass-to-pass results exactly, including 16 assertion failures and five test errors, with no unlisted collected IDs.",
+      "classification": "unverifiable",
+      "evidence": "Claude reports the run in _reviews/claude.json, but the per-test results are not available here. _task/pr-1363.json records the two oracle lists; that record alone does not verify the reported execution outcomes."
+    },
+    {
+      "claim": "The 21 fail-to-pass tests cover exact and family model matching, bare init versions, leading-zero refusal, rate-limit events and fixed-field summaries.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:18-56, :79-89 and :115-173 contains the relevant assertions and fixture changes; the affected test IDs are listed in _task/pr-1363.json."
+    },
+    {
+      "claim": "Non-strings never match.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:19-24 returns true on equality before checking the reported value's type, so equal non-string requested and reported values would match. The tests at _task/tests.patch:158-162 check non-string reported values against string requests; within that tested context the claim holds."
+    },
+    {
+      "claim": "Accept the task.",
+      "classification": "policy",
+      "evidence": "The oracle covers the reported Haiku behaviour and supplies the interfaces for other tested requirements. The ungraded cohort-report wiring is a real coverage gap, but policy.md OD-13 makes ungraded reference hunks descriptive and not a rejection reason by themselves; OD-12a also accepts a recorded direct regression gap."
+    },
+    {
+      "claim": "The patch adds 12 tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:18-56 adds four HostSummaryTests and :115-183 adds eight ClaudeHostTests."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported an independent scratch execution with an exact oracle match, including the split of initial failures into 16 assertions and five test errors. That execution is not independently verified in this cross-critique."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The stated Haiku behaviour is tested, and the additional tested interfaces and examples are available to the solver in tests.patch.",
+    "The missing successful cohort-report integration test remains a recorded coverage gap: _task/tests.patch:50-56 passes hostRuns directly to _report, while _task/reference-solution.patch:118-139 wires summaries through run_cohort. Under OD-13 and the accepted-gap precedent in OD-12a, that gap alone does not reject the task.",
+    "The earlier Codex rejection gave the untested wiring and unstated tested behaviour more weight than the supplied owner rulings and construction rules support."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1363.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_har_t008_unit.py",
+    "repo/tests/test_harness_host_claude.py",
+    "repo/tests/test_harness_transport_claude.py",
+    "repo/scripts/har_t008_unit.py",
+    "repo/agent_braid/harness_host_claude.py"
+  ],
+  "recordedAt": "2026-12-14T23:00:37Z",
+  "rawOutputSha256": "6b7e4b0ec98941980fe50509f76d7b56ebe7b04e19679622ae1f567454a26777",
+  "executionAuthorization": false
+}

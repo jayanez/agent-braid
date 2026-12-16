@@ -1,0 +1,381 @@
+{
+  "taskId": "pr-526",
+  "candidates": [
+    {
+      "value": "availabilityReceipt",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "cached-artifact-drift",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "Error code the solution's ForecastSession.predict must raise; asserted by assertRaisesRegex in an oracle id; not in statement or initial tree.",
+      "mutant": {
+        "edit": "forecast_advice.py: 'cached-artifact-drift' -> 'cached-model-mismatch'",
+        "failingIds": [
+          "test_forecast_cache.CacheConformanceTests.test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact"
+        ]
+      }
+    },
+    {
+      "value": "catalogue-not-allowlisted",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Catalogue refusal code: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: the six catalogue error codes renamed to x-*",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "catalogueDigest",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "resolve() output key: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: catalogueDigest->catalogDigest, profileDigest->profileHash in resolve()",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "clockId",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "hardCpuLimitSupported",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "hardMemoryLimitSupported",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "inventoryRevision",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "observationsDigest",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "profileDigest",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "resolve() output key: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: catalogueDigest->catalogDigest, profileDigest->profileHash in resolve()",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "profileRevision",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "resource-enforcement-unavailable",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Catalogue refusal code: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: the six catalogue error codes renamed to x-*",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "resource-inventory-drift",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Catalogue refusal code: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: the six catalogue error codes renamed to x-*",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "resource-metadata-drift",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Catalogue refusal code: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: the six catalogue error codes renamed to x-*",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "resource-profile-metadata-required",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Catalogue refusal code: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: the six catalogue error codes renamed to x-*",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "runtimeRevision",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "timeUnit",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "unknown-resource",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Catalogue refusal code: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: the six catalogue error codes renamed to x-*",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "ResourceCatalogue",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Catalogue class/constructor name: no oracle id asserts on it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: ResourceCatalogue->ResourceRegistry, clock_id->clock_name, inventory_revision->inventory_rev, isolation_revision->isolation_rev, runtime_revision->runtime_rev, required_controls->needed_controls",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "availabilityReceipt",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "catalogueDigest",
+      "kind": "name",
+      "pinned": false,
+      "reason": "resolve() output key: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: catalogueDigest->catalogDigest, profileDigest->profileHash in resolve()",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "clockId",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "clock_id",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Catalogue class/constructor name: no oracle id asserts on it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: ResourceCatalogue->ResourceRegistry, clock_id->clock_name, inventory_revision->inventory_rev, isolation_revision->isolation_rev, runtime_revision->runtime_rev, required_controls->needed_controls",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "hardCpuLimitSupported",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "hardMemoryLimitSupported",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "independentGrants",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "inventoryRevision",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "inventory_revision",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Catalogue class/constructor name: no oracle id asserts on it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: ResourceCatalogue->ResourceRegistry, clock_id->clock_name, inventory_revision->inventory_rev, isolation_revision->isolation_rev, runtime_revision->runtime_rev, required_controls->needed_controls",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "isolation_revision",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Catalogue class/constructor name: no oracle id asserts on it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: ResourceCatalogue->ResourceRegistry, clock_id->clock_name, inventory_revision->inventory_rev, isolation_revision->isolation_rev, runtime_revision->runtime_rev, required_controls->needed_controls",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "observationsDigest",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "ownedScratch",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "profileDigest",
+      "kind": "name",
+      "pinned": false,
+      "reason": "resolve() output key: asserted only outside the oracle. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: catalogueDigest->catalogDigest, profileDigest->profileHash in resolve()",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "profileRevision",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "required_controls",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Catalogue class/constructor name: no oracle id asserts on it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: ResourceCatalogue->ResourceRegistry, clock_id->clock_name, inventory_revision->inventory_rev, isolation_revision->isolation_rev, runtime_revision->runtime_rev, required_controls->needed_controls",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "runtimeRevision",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "runtime_revision",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Catalogue class/constructor name: no oracle id asserts on it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: ResourceCatalogue->ResourceRegistry, clock_id->clock_name, inventory_revision->inventory_rev, isolation_revision->isolation_rev, runtime_revision->runtime_rev, required_controls->needed_controls",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "timeUnit",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Profile metadata field name: supplied by the test fixture and test-only rebind helper; no oracle id asserts the solution validates it. Only tests/test_forecast_resource_catalogue.py (not in the oracle) exercises ResourceCatalogue; test_forecast_cache only reads the test fixture via test-only helpers (catalogue, rebind) and digests it. Reverting forecast_resources.py entirely to the initial version also leaves all 13 oracle ids passing.",
+      "mutant": {
+        "edit": "forecast_resources.py: every metadata/receipt/control field name renamed (availabilityReceipt->availability, clockId->clock, timeUnit->unit, observationsDigest->observationDigest, inventoryRevision->inventoryRev, runtimeRevision->runtimeRev, profileRevision->profileRev, hardCpuLimitSupported->cpuLimit, hardMemoryLimitSupported->memoryLimit, ownedScratch->scratchOwned, independentGrants->grantsIndependent)",
+        "failingIds": []
+      }
+    }
+  ],
+  "proposedAddendum": [
+    "When a cached `chronos2` forecast's `modelDigest` differs from the current model's digest, `ForecastSession.predict` refuses with a `ForecastError` whose code is `cached-artifact-drift`."
+  ],
+  "note": "Oracle = 13 ids of test_forecast_cache only. 36 of 37 candidates come from the ResourceCatalogue part of the reference patch, which only the non-oracle module test_forecast_resource_catalogue tests; one mutant per mechanism (5) plus a whole-file revert of forecast_resources.py all leave the oracle passing. Interpretation used: names that appear only in the tests count as not given (as in existing 'Names the tests use' addenda)."
+}

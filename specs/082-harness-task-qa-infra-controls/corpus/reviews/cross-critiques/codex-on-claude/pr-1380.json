@@ -1,0 +1,115 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1380",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1380.json",
+    "sha256": "fc4c92e71269efe4abf812e96ea8f195d62d8a1279c1b7fab275538b690ea8ed"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1380.json",
+    "sha256": "082ea0c99f7ff1ae106020dbc9ab924443502e31b71bfee3e4a480a4eb4abbc7"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; it gives the reported behaviour and test IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives the accounting outcome and eight test IDs, but no reference code."
+    },
+    {
+      "claim": "The oracle covers both sides of the accounting change, with 48 pass-to-pass IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch adds CohortLedgerTests for refusal, error, completion and cap accounting, plus NativeUnitTests for callback timing, refusal and settlement. _task/pr-1380.json lists 48 pass-to-pass IDs."
+    },
+    {
+      "claim": "The oracle is sufficient to support a pass without qualification.",
+      "classification": "policy",
+      "evidence": "The cohort tests mock run_native_unit, and the native tests do not assert that the callback follows transport construction. The reference places it after construction in _task/reference-solution.patch. OD-13 in policy.md makes ungraded reference hunks descriptive rather than rejection reasons by themselves."
+    },
+    {
+      "claim": "The reference is a small, correct repair consisting of a keyword, a callback invocation and moving the ledger write into the callback.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch adds on_launch after NativeClaudeTransport construction and passes write_ledger as the driver's callback. The existing settlement path is in repo/agent_braid/harness_hosts_native.py:207. The patch also changes explanatory prose."
+    },
+    {
+      "claim": "The task is solvable from the statement, tests and initial state; the tests provide the on_launch keyword and call order.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch supplies on_launch in the cohort doubles and native tests; repo/scripts/har_t008_unit.py:262 and repo/agent_braid/harness_hosts_native.py:183 provide the affected flow."
+    },
+    {
+      "claim": "No exploitable shortcut was found.",
+      "classification": "policy",
+      "evidence": "The tests leave the real driver-to-native integration and callback placement relative to transport construction untested. Whether these gaps warrant rejection depends on the acceptance bar; OD-13 says ungraded portions alone do not reject a task."
+    },
+    {
+      "claim": "The reported behaviour is clear and matches the reference.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md says to count a unit only once the host may launch; _task/reference-solution.patch moves the ledger write to a callback after admission and transport construction."
+    },
+    {
+      "claim": "The task has repository-history provenance and adds no third-party material.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1380.json records repository-history provenance and its rights basis; the patches affect the repository's own source and tests. repo/LICENSE describes the split licensing."
+    },
+    {
+      "claim": "The scratch run reproduced all 8 fail-to-pass and 48 pass-to-pass outcomes exactly, with no other collected IDs.",
+      "classification": "unverifiable",
+      "evidence": "The review reports its own scratch execution; its per-test output is not among the supplied files. This critique did not run tests in the read-only workspace."
+    },
+    {
+      "claim": "The tests pin the callback once after admission and before the session, a failing callback's settlement, and the driver's counting of errors, crashes, completions and the cap.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch contains test_on_launch_runs_once_after_admission_and_before_the_session, test_a_failing_on_launch_never_launches_and_settles_the_unit, and the four CohortLedgerTests. The crash case is simulated with KeyboardInterrupt."
+    },
+    {
+      "claim": "The tests establish that the callback is never called on any pre-launch refusal and that any refusal spends nothing.",
+      "classification": "false",
+      "evidence": "_task/tests.patch checks selected admission-refusal cases, not every pre-session refusal. _task/reference-solution.patch explicitly says hc.run_claude may refuse before the session after the callback, producing a conservative count."
+    },
+    {
+      "claim": "The patch adds nine tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch adds four CohortLedgerTests and four NativeUnitTests, eight new test methods in total; the remaining test changes extract a shared base class."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The stated accounting outcome has meaningful test coverage, while the integration and transport-construction gaps remain. Under policy.md OD-13, an ungraded part alone is not a rejection reason."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported an independent scratch execution in which all 8 fail-to-pass and 48 pass-to-pass IDs matched the oracle, with no additional collected IDs. The earlier Codex review did not execute tests; the reported run cannot be independently verified from the supplied files."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises the stated accounting outcome and the callback contract across meaningful refusal, failure, completion and cap cases.",
+    "The missing real driver-to-native integration test and transport-construction failure boundary are material coverage gaps, but OD-13 does not make an ungraded reference portion a rejection reason by itself."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-1380.json",
+    "_task/reference-solution.patch",
+    "_task/tests.patch",
+    "repo/tests/test_har_t008_unit.py",
+    "repo/tests/test_harness_hosts_native.py",
+    "repo/agent_braid/harness_hosts_native.py",
+    "repo/scripts/har_t008_unit.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:01:22Z",
+  "rawOutputSha256": "02a5a4a875d874f23aa7cfcb84d9712d3c71e2d09fa16338eb9544d5430223d5",
+  "executionAuthorization": false
+}

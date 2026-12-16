@@ -1,0 +1,110 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1049",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049.json",
+    "sha256": "2d6254399b8b619428ab3f34b8e8eb776bfd3dab245d4e5ca4b37c16245f1485"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/statement.md",
+      "sha256": "6c80e4a874da94fb955cd8a17c4ce77ffadee6f71473d5ff1365678595f16bbf"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/tests.patch",
+      "sha256": "0934b694a5aa04754683e8d80e25f19517550af71ceedd34d2d6b759b46b1dc2"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/reference-solution.patch",
+      "sha256": "8ebbb259b870fd41750c4949ff7534349f2a5cc1911aad04c7d24d4070648b33"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+    "failToPass": 10,
+    "passToPass": 103
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:44:54Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1049.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the construction rules and task artifacts, applied the test changes mentally, and traced the listed oracle tests to the initial implementation and reference hunks. This was a read-only review; tests were not run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement contains a title and failing test identifiers, not the reference implementation. tests.patch supplies exact expected sandbox rules as test assertions, but does not contain the reference code or a separate fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The fail-to-pass tests cover the headline areas, but miss consequential integration behavior. PolicyTests.test_fixture_interpreter_never_writes_bytecode checks exec_probe and the fixture environment, not the actual _fixture command; the existing -I flag ignores PYTHONDONTWRITEBYTECODE, so the real fixture can still write bytecode without the reference's -B change. CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence invokes _compile_check directly and does not require _pre_session to pass its evidence through. The added SupervisedRunTests.test_accounting_refusal_records_two_integers is in tests.patch but absent from both oracle lists, leaving _spawn's accounting evidence propagation ungraded. The pass-to-pass tests guard preflight, refusal, policy, self-check, and other existing behavior, but do not close these gaps. No listed failing test is unrelated to the headline."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The reference is a reasonably scoped implementation of the tested changes. Hunk coverage: the policy constants and render rules are graded by PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider; exec_probe and fixture environment by the two bytecode/exec-probe tests; _SZOMB, _accounting_error and _pidinfo by the three PidInfoTests; _compile_check signature and compileExit construction by CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence; _int, _integers and refusal_evidence by ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only; and self_check probeRuns by the two changed SelfCheckTests. The _pre_session call-site change, _fixture's actual -B argument, and _spawn accounting-field propagation have no listed oracle test that fails if those hunks alone are omitted. The module docstring and errno import are supporting changes; the import is needed by _pidinfo, while documentation is not independently graded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "A competent agent can inspect the patched tests and existing code to recover the exact sandbox literals, evidence keys, and expected process outcomes. The statement alone is terse, but the tests expose the constants and interface details; no reference patch is needed to satisfy the listed oracle."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution can pass the listed oracle while leaving the real fixture interpreter without -B, leaving compile exit evidence disconnected from _pre_session, and omitting accounting errno/flavor from real _spawn refusals. The profile test also checks specific forbidden strings and the required rules, rather than proving that no other broad file-read allowance was added. Restoring tests prevents test-file edits or skips from being a durable bypass, but does not address these production-code omissions."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The statement names only 'closed sandbox allow-list, accounting race, self-check exit codes' and the failing test IDs. Those headline areas correspond to the reference, but the statement does not explain the closed list, exited-versus-unreadable process distinction, integer-only evidence, or bytecode behavior; readers must infer them from tests. The test names and assertions pin these details, including exact sandbox syntax, more narrowly than the prose does."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The task record identifies repository-history provenance and asserts that no third-party material was added. repo/LICENSE identifies the repository's software and executable tests as AGPL-3.0-only and documentation as CC-BY-SA-4.0; the reviewed patches concern repository code and tests."
+    }
+  },
+  "commonObservations": [
+    "Fail-to-pass mapping: ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only pins filtering and redaction of refusal integers and compile exits; SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing pins an empty probeRuns list on success; SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output pins accepted non-refused probe exits and excludes output and invalid exits.",
+    "CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence pins denied and allowed compile probe exits across success and refusal. PidInfoTests.test_a_process_that_is_gone_is_none pins ESRCH; test_an_exited_unreaped_process_has_no_task_and_counts_as_gone pins zombie handling; test_a_live_unreadable_process_fails_closed_with_errno_and_flavor pins refusal with diagnostic integers.",
+    "PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider pins the expected launch and launch-probe rules and selected exclusions. test_exec_probe_is_an_allowed_executable_per_entry pins the fixture compile-probe argv; test_fixture_interpreter_never_writes_bytecode pins -B on that probe and the environment variable, but not the real fixture argv.",
+    "The statement's three headline areas each have related fail-to-pass tests. Its lack of more specific prose makes finer behavior coverage dependent on the tests rather than an independently stated contract.",
+    "The added accounting propagation test is not among the 10 fail-to-pass or 103 pass-to-pass IDs; its absence is material even though its body appears in tests.patch."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_INTEGRATION_GAPS: listed tests permit omission of real fixture bytecode prevention and evidence propagation."
+  ],
+  "rawOutputSha256": "ac7917c2804215bb1e80fe6ad691311a7b67a09c66f9b560ad1e6c054584831b",
+  "executionAuthorization": false
+}

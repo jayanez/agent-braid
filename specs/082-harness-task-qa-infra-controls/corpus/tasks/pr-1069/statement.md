@@ -5,6 +5,11 @@ applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T009 process accounting robust to unreadable same-uid processes.
 
+Required interface details:
+
+- A failed or foreign process-table read is a `LabError` with code `process-accounting-failed`.
+- A run's evidence record carries the integer counts `unrelatedProcesses` and `unreadableProcesses`; `scripts/har_t009_attempt.py` copies them into `probeRuns` and `refusal_evidence` entries only when they are integers.
+
 Change the code, not the tests, so that the 20 failing tests pass and the 101 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

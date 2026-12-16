@@ -1,0 +1,161 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1368",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368.json",
+    "sha256": "44a89fa304ba634e740ea286e7fa6c2f9ff1b38ed91d6b4bbbcec57c870060e3"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368/statement.md",
+      "sha256": "7ca1e3a72cb891f2794ddbfe6a784324c3b1ba2b23aa03777ad601d964dd6c72"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368/tests.patch",
+      "sha256": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368/reference-solution.patch",
+      "sha256": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "87395f9d00be8e664f1ccf5234569e134e19f09d",
+    "failToPass": 2,
+    "passToPass": 17
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1368.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_lightning_adapter.py",
+      "repo/agent_braid/lightning_adapter.py",
+      "repo/agent_braid/view_loom.py",
+      "repo/tests/fixtures/view/loom/valid-corpus.jsonl",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 9,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement and patches with the listed oracle test bodies, the initial adapter, the Loom schema, the fixture, and the repository licence. I did not run tests or modify files.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json describe the desired naming behavior and collision interface without supplying implementation code. _task/tests.patch exposes expected behavior and schema positions through tests, but does not provide the implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "In repo/tests/test_lightning_adapter.py, test_loom_strand_ids_are_pseudonyms checks selected strandId, waitingOn, and waves values, but does not assert pseudonyms at parentStrandId, crossing left/right, or wave strands positions. In its modified fixture the token at several of those positions can be removed by existing redaction, while the child identifier is also intentionally present in unchanged report fields. A partial fix can therefore pass while exposing ordinary identifiers at those positions."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "_task/reference-solution.patch adds a shared domain-separated naming function, maps the relevant positions defined in repo/agent_braid/view_loom.py, refuses collisions, and retains host-transcript turn naming. The adapter hunk is exercised by the listed oracle; the scripts/spec074_capture_evidence.py outcome-note update is not directly graded by those tests."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/statement.md identifies the goal and collision error, while repo/tests/test_lightning_adapter.py supplies the expected helper interface, name format, domain separation, consistency, and examples. repo/agent_braid/view_loom.py provides the schema positions."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution can implement the explicitly asserted positions while leaving parentStrandId, crossing left/right, and wave strands unchanged. The token in the test stream is already handled by the adapter's redactor, and the test does not reject the raw child identifier in those positions. Such a solution passes the relevant assertions while leaking non-redactable identifiers in valid streams. Test edits themselves are excluded by the grading setup stated in _task/statement.md."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md is brief and does not enumerate the affected positions or explain the pseudonym format and domain separation; those requirements can be recovered from repo/tests/test_lightning_adapter.py and repo/agent_braid/view_loom.py."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1368.json states a repository-history rights basis and no added third-party material. repo/LICENSE licenses software and executable tests under AGPL-3.0-only and documentation under CC-BY-SA-4.0, subject to their attribution, notice, and applicable share-alike obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists two fail-to-pass and 17 pass-to-pass tests, all in test_lightning_adapter.AdapterTests.",
+    "The reference solution maps strand and operation references across scalar, list, and nested wave positions and uses the same names for messages and triplets.",
+    "The task statement says test files and grading artifacts are restored or ignored during grading."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_GAP: The oracle permits a partial fix that leaves valid strand or operation identifiers exposed at several stated schema positions."
+  ],
+  "rawOutputSha256": "4c349b8e78625e24789d39374b00c8120739e4081f0c9818f550290953fc40d5",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "daeb9ccffa87dfb4a8a57cc6290bc76cc353eb8ed2287446f092231ed1f19fb8",
+    "promptSha256": "4dae0568e6559b8f949975c9030db33b9dc3ae8f1c2f6d80e3b197c65199e312",
+    "seedCommit": "5b7be2a28ab5903d5d48f79a2db37cbab6ea8671",
+    "treeDigest": "446ea71484026cf111286036b75f0f7d770665a5ba83b067f63b3e67b079b496",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 608
+    },
+    "startedAt": "2026-12-16T14:24:11Z",
+    "finishedAt": "2026-12-16T14:24:51Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

@@ -6,19 +6,19 @@
   "taskId": "pr-1048",
   "taskRecord": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048.json",
-    "sha256": "2b9f09a6623abb39468aaec901684709f25108791956a96f0e933847ef14dc07"
+    "sha256": "48da0b95d17f094849d28609ce046f5246861b7e2db8244b224511da731b1266"
   },
   "taskFiles": [
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/reference-solution.patch",
+      "path": "tasks/pr-1048/reference-solution.patch",
       "sha256": "6bba1fd98680fac42ac53d2504a8dcbf3371bbf5eaab6ab430973dffdba62097"
     },
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/statement.md",
-      "sha256": "ff553815bd1bc5f439124d72f8bf2b538289463a6fa8379f3125f0a5191c53aa"
+      "path": "tasks/pr-1048/statement.md",
+      "sha256": "c11a6a3e2c1bc616fec29eecd8996d0ae769f0144338d2c96753259688a5c6b5"
     },
     {
-      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/tests.patch",
+      "path": "tasks/pr-1048/tests.patch",
       "sha256": "6e31841519ebe0f089aaec00867579d844b405c11494bbc1d4bb68fdb2849ec3"
     }
   ],
@@ -34,73 +34,81 @@
     "name": "claude",
     "label": "model",
     "modelId": "claude-opus-5-5",
-    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
-    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
   },
-  "date": "2026-12-13",
-  "recordedAt": "2026-12-13T17:26:22Z",
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:33:14Z",
   "blindness": {
     "read": [
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048.json",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/statement.md",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/tests.patch",
       "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1048/reference-solution.patch",
-      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
-      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
-      "repository source at 2bdffc708485537b5c66c9a9993afa1ed5c7c097 (git show, git archive)",
-      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
-      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json (entry pr-1048 only)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade and the helpers they call)",
+      "repository source at the task's initialStateCommit, through the grading trees built from it",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json keys and value types only, printed by a script (no values)"
     ],
     "notRead": [
+      "specs/082-harness-task-qa-infra-controls/spec.md",
+      "specs/082-harness-task-qa-infra-controls/tasks.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/ (any other record, critique or superseded record)",
       "specs/082-harness-task-qa-infra-controls/corpus/qa/",
-      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
-      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
-      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
-      "any Codex review or cross-critique",
-      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+      "specs/082-harness-task-qa-infra-controls/evidence/",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit and any later history",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/out/",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/discarded/",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/crit/ (except the brief)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/audit/",
+      "other tasks' addenda entries",
+      "network"
     ],
-    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+    "disclosure": "The coordinator prompt carried short background notes from its own session (owner answer labels such as 'Aceptar con etiqueta with-gap' with no task named, and model-tiering preferences); no task-specific review, QA or adjudication content. The spec extract names pr-1013 and pr-1026 under OD-15 and says pr-1026 has a with-gap class under OD-12a (OD-12a itself not seen). Judgements below come from my own runs."
   },
-  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "method": "Checked the SHA-256 of pr-1048.json's three files against the record (all match) and loaded the bundle with har_task_qa.load_bundle (record validation passed). Built the initial tree as the grader does (OD-12b): inventory export of initialStateCommit, tests.patch applied, git seeded from a task-only history fetched by SHA, git_leak_check passed on the initial and solved trees (fix commit absent, only refs/heads/main, reachable = ancestors + seed, no remote); the solved tree is a copy with reference-solution.patch applied. Ran every oracle id with python3.13 (macOS, Python 3.13.11; the build used Linux 3.13.18) through har_task_qa.run_tests, one test module per process, and graded with har_task_qa.grade. Then hunk ablation: each reference hunk removed alone, the rest applied to a copy of the initial tree, and the oracle modules rerun. All 16 hunks ablated over both oracle modules.",
   "rubric": {
     "statementLeaksSolution": {
       "judgement": "pass",
-      "notes": "One-line title plus test ids; tests.patch adds tests only, with invented credentials."
+      "notes": "The statement is the fix-commit title plus five addendum lines naming interface constants the oracle pins: the --self-check flag and its report keys, verdicts and stage values, the preSessionEvidence key, the refusal_evidence and credential_inventory signatures, the finding rule names and MAX_FINDINGS. These are names and values, not logic. tests.patch adds only tests to tests/test_har_t009_attempt.py and tests/test_harness_qualification_probes.py."
     },
     "oracleTestsStatedBehaviour": {
       "judgement": "pass",
-      "notes": "Both named behaviours (self-check mode, redacted secret-scan report) and the attempt-1 reproduction are covered by 31 discriminating tests; no unrelated id. Two tests that fail on both sides on this host (a home-traversal SystemTests case and the live enforcing-proxy case) are correctly outside the oracle."
+      "notes": "31 fail-to-pass ids (12 code-error, 18 test-error, 1 assertion) fail on the initial tree and pass on the solved tree; all 256 pass-to-pass ids pass on both; grade() gives required-tests-passed (287/287) on solved. Ablation of all 16 hunks: every code hunk but one is caught by at least one fail-to-pass id (bundle_safe_name use for changed paths and for Mach names, credential origins in the runner, the redacted scan report, origins in write_bundle, refusal_evidence, the self-check path, the parser flag and main's error verdict). Undetected: the module docstring hunk (expected) and the origins= keyword on write_bundle's second scan of summary.json (the summary test checks the file, not the origin label)."
     },
     "referenceSolutionMinimalAndCorrect": {
       "judgement": "pass",
-      "notes": "Confined to harness_qualification_probes.py and scripts/har_t009_attempt.py; reproduces the oracle exactly."
+      "notes": "Large (about 370 added lines in two files) but each part maps to graded tests: bundle_safe_name hashing of over-long names, a narrow session-refused-<code> allowance in the secret scan, a redacted findings report (file, line, JSON path, rule, length, origin; capped and counted), credential_inventory with origins, refusal_evidence, the --self-check mode, and the error verdict extras. Correct on the oracle."
     },
     "solvableFromStatementAndInitialState": {
-      "judgement": "concern",
-      "notes": "Solvable from the tests alone, with no hidden constant (stages `compile-check`, `f4-probes` and `mechanism-or-workspace`, `MAX_EVIDENCE` and `MAX_FINDINGS` checked only as bounds, token rules named in the tests), but large: about 580 added test lines against a one-line statement."
+      "judgement": "pass",
+      "notes": "Solvable but demanding. The addendum gives the cross-module names; the rest (the ProbeError.detail shape {total, findings}, origin labels credential#N/listed/caller/marker, the <key> placeholder for non-plain keys, '#'+sha256 for unsafe names, the exact stop-reason allowance cases, the self-check stage and marking of probes not run) is specified concretely by the new tests, which also mock existing internals (make_qualification_runner, make_f4_probe_runner, MacOSContainment._pre_session) that exist at the initial commit."
     },
     "exploitableTestWeaknesses": {
       "judgement": "pass",
-      "notes": "Outputs depend on test-built inputs (random-looking secrets, varying records); the redaction test checks every 3- and 4-character substring, so echoing values fails."
+      "notes": "No practical shortcut: the redaction tests check that no 3- or 4-character substring of the secret appears in the rendered report, the allowance test lists near-miss strings that must still refuse, and the self-check tests assert the backend is called with the real-run arguments. Minor: the origin label on the second (summary.json) scan is not pinned."
     },
     "statementClarity": {
       "judgement": "concern",
-      "notes": "\"T009 attempt-1 diagnosis — self-check mode and redacted secret-scan report\" is accurate but thin. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+      "notes": "One reported-behaviour line; the behaviours outside the addendum (bundle-safe hashing, the stop-reason allowance, origin labels) are only in the tests. The addendum is precise and consistent with the tests. Counts (31 failing, 256 passing) are accurate."
     },
     "rights": {
       "judgement": "pass",
-      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+      "notes": "The repository's own history (AGPL-3.0-only code and tests). The test fixtures quote macOS Mach service names as plain identifiers; no third-party code."
     }
   },
   "commonObservations": [
-    "My scratch run reproduced the oracle exactly: all 31 fail-to-pass ids fail before and pass after (4 by assertion, 27 by test-error), all 256 pass-to-pass ids pass on both sides; 0 mismatches; 4 collected ids sit outside both lists."
+    "Platform: run on macOS Python 3.13.11. Outside the oracle, ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate passes on both trees here although it is not skip-guarded; its absence from pass-to-pass presumably reflects the Linux build (not verifiable from my reads). Two SystemTests ids are skip-guarded for root and one live-control test is skipped; all correctly excluded.",
+    "git_leak_check passed on both seeded trees (fix commit absent)."
   ],
   "verdict": "accept",
   "reasons": [
-    "accept: 31 fail-to-pass tests spell out the self-check report (exact dict, stages, supplementary rows), the redacted scan report (file, line, JSON path, rule, length, origin; capped and counted), the narrow `session-refused-<code>` allowance and the hashed bundle-safe names; every key, code and regex boundary is visible in the tests; 256 pass-to-pass tests guard the two modules."
+    "Fail-before/pass-after holds for all 31 fail-to-pass ids, all 256 pass-to-pass ids pass on both trees, and the solved tree grades required-tests-passed.",
+    "Ablation of all 16 reference hunks shows the oracle discriminates every behavioural change except the origin label on the summary re-scan.",
+    "The addendum gives the pinned interface without leaking logic; the remaining behaviour is concretely specified by the tests."
   ],
   "testsAddedByPatch": 34,
   "executionAuthorization": false

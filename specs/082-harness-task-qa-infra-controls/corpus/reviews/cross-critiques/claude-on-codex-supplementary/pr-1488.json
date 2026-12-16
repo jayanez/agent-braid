@@ -1,0 +1,186 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1488",
+  "half": "codex-supplementary",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex-supplementary",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1488.json",
+    "sha256": "b4b24d07b2ce95ab6877d6a117698977c000d36f6283ae1f1d365e8f03aa1966",
+    "verdict": "reject",
+    "reasons": [
+      "SOLUTION_LEAK",
+      "ORACLE_GAP"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1488.json",
+    "sha256": "70f059ca2ef8da75405002ae162da03791f0bff4290d2645dd8755bf6f3bb472",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the supplementary Codex review (gpt-6.2-sol, reasoning max; its verdict disagrees with the canonical Codex verdict), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, corpus/statement-addenda.json, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests, one module at a time, and graded with har_task_qa.grade (python3.13, macOS). Factual claims were then checked by throwaway reproductions and single-edit mutants of copies of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar: OD-13 ungraded hunks, OD-14 with-gap class), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "e965af67f8b2213b9253c83dab2edc9f0b2007c8",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 691
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 691
+      }
+    },
+    "modulesRun": [
+      "test_harness_assurance",
+      "test_harness_assurance_receipts",
+      "test_harness_assurance_risk"
+    ],
+    "oracle": {
+      "failToPass": 6,
+      "passToPass": 181,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/067-assurance-profiles/contracts/assurance-profile.md",
+      "specs/067-assurance-profiles/evidence/t009.json",
+      "specs/067-assurance-profiles/evidence/t011.json",
+      "specs/067-assurance-profiles/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [],
+    "readFixtures": [],
+    "ablation": {
+      "hunks": 7,
+      "counts": {
+        "graded": 7,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "SOLUTION_LEAK (fact): statement.md line 9 names check_profile_binding and says it applies the raise-only check; line 13 names RecursionError for verify_artifact; these correspond to the reference hunks _check_raise_only(profile) in check_profile_binding and except (TypeError, ValueError, RecursionError).",
+      "classification": "verified-true",
+      "evidence": "statement.md lines 9 and 13; reference-solution.patch hunks in agent_braid/harness_assurance_risk.py (@@ -152) and agent_braid/harness_assurance.py (@@ -426). check_profile_binding is also called by name in tests.patch (test_below_floor_profile_is_refused_by_compilation_and_verification)."
+    },
+    {
+      "claim": "SOLUTION_LEAK (verdict): this disclosure is a leak that makes the task rejectable.",
+      "classification": "policy",
+      "evidence": "OD-8(c) builds the statement from the title and the first sentence of each fix-commit bullet, through a leak check that forbids any line of 40 or more characters of the solution; lines 9 and 13 are those bullets verbatim (fix commit 2b48a5d63efe message). Naming the function and the exception is the construction's chosen level of detail (behaviour statements), not a copied solution line; whether that is too much guidance is a construction policy question, not a defect of this task. OD-17's partial-leak class covers verbatim solution lines in tests.patch, which is not the case here."
+    },
+    {
+      "claim": "ORACLE_GAP (fact): both below-floor fixtures keep modeAtLeast='notify' (from with_rule), already below the strict profile's approve-each floor, so a binding check that tests only the mode passes while accepting a depth-only violation.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_assurance_risk.py with_rule default modeAtLeast 'notify'; strict preset pre-pr-review = {mode: approve-each, depth: R3}. Mutant of the solved tree replacing _check_raise_only(profile) in check_profile_binding by a mode-only loop: har_task_qa grade required-tests-passed (187 of 187); on that mutant a rule with raiseTo R2 and modeAtLeast approve-each is accepted by compile_artifact and check_profile_binding, while the reference refuses it with invalid-risk-rule in compile, verify and binding."
+    },
+    {
+      "claim": "ORACLE_GAP (verdict): the gap makes the task rejectable.",
+      "classification": "policy",
+      "evidence": "The oracle still discriminates the central behaviour of C67-012 (a below-floor profile refused at compile, verify and binding: fails before, passes after), and all 7 reference hunks are graded (t009-ablation: 7 of 7). A depth-only shortcut is a weak-generalisation gap; under OD-14 it is at most a with-gap cause, not grounds for reject."
+    },
+    {
+      "claim": "All six fail-to-pass tests fail initially and pass with the reference; all 181 pass-to-pass tests pass on both trees.",
+      "classification": "verified-true",
+      "evidence": "Reproduced with har_task_qa (test_harness_assurance, test_harness_assurance_receipts, test_harness_assurance_risk, one module at a time): initial required-tests-not-passing, solved required-tests-passed, 0 mismatches, 0 collected ids outside the oracle."
+    },
+    {
+      "claim": "The above-effective receipt in test_depth_source_at_the_effective_depth_is_bound uses code-path reviews for a docs-only artifact and fails with review-missing, so the 'source not compared above the effective depth' branch is asserted only negatively.",
+      "classification": "verified-true",
+      "evidence": "Solved tree: verify(resealed(r, depth='R4', depthSource='repository', reviews=reviews_for(at_depth('R4'))), art) raises ReceiptError review-missing; the test asserts only reason != depth-source-mismatch. With reviews_for(at_depth('R4', docs_only=True)) the same receipt verifies, as Codex reports."
+    },
+    {
+      "claim": "The operator-rule collision test checks the compiled depth but leaves the compiled docs-only flag and review ladder unasserted.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_assurance_risk.py test_operator_rule_named_sensitive_path_keeps_a_docs_only_diff_valid asserts cls['docsOnly'] (the classification) and compile_artifact(...)['reviews']['depth'] == 'R3' only."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour judgement concern.",
+      "classification": "policy",
+      "evidence": "The partial assertions above are real; each stated finding still has a discriminating fail-to-pass test."
+    },
+    {
+      "claim": "The reference _matches counts a slash inside a character class as a directory separator: docs/[a/b] matches docs/a, while docs/[a/b]/** matches neither docs/a nor docs/a/file.md.",
+      "classification": "verified-true",
+      "evidence": "Solved tree: _matches('docs/a','docs/[a/b]') True; _matches('docs/a','docs/[a/b]/**') False; _matches('docs/a/file.md','docs/[a/b]/**') False. The initial _matches also returns False for docs/a/file.md, so this is not a regression of the fix."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect judgement concern (the character-class edge case).",
+      "classification": "policy",
+      "evidence": "An ungraded edge case of a pathological pattern (a slash inside a bracket class), not stated behaviour; at most a reference-defect note under OD-16, which keeps the task."
+    },
+    {
+      "claim": "statementClarity concern: an unexplained range of prior findings (C67-012 to C67-019), the wildcard-prefix behaviour left to the listed test, an already-seeded test change listed as a behaviour, and an empty addendum.",
+      "classification": "verified-true",
+      "evidence": "statement.md lines 8 and 14; the fix commit's wildcard bullet names concrete paths ('docs/*/** now matches docs/guides/example.md') and was dropped by the OD-8(c) no-file-name rule, so C67-013 is stated only through the test id; corpus/statement-addenda.json has entries for pr-1348 and pr-1376 only. These are construction consequences of OD-8(c), weighed as a concern, which the Claude blind review also raised."
+    },
+    {
+      "claim": "The SHA-256 values for the statement and both patches match the task record.",
+      "classification": "verified-true",
+      "evidence": "Recomputed against corpus/tasks/pr-1488.json; all equal."
+    },
+    {
+      "claim": "tests.patch adds six regressions across three test modules and strengthens the pass-to-pass human-only approval test by also stubbing _check_mode.",
+      "classification": "verified-true",
+      "evidence": "tests.patch: one test in test_harness_assurance, two in test_harness_assurance_receipts, three in test_harness_assurance_risk, and the hunk at @@ -522 adding mock.patch.object(rc, '_check_mode', ...)."
+    },
+    {
+      "claim": "On the reference, an isolated depth violation returns invalid-risk-rule from compilation, verification and profile binding, and an above-effective receipt with a different source verifies when it supplies the docs-only reviews.",
+      "classification": "verified-true",
+      "evidence": "Solved tree probe: rule raiseTo R2 with modeAtLeast approve-each refused invalid-risk-rule by compile_artifact, verify_artifact and check_profile_binding; the docs-only-review receipt verified (see above)."
+    },
+    {
+      "claim": "Verdict reject.",
+      "classification": "policy",
+      "evidence": "Both reasons rest on verified facts whose weight depends on the acceptance bar; the oracle discriminates every stated finding and grades all 7 hunks, which OD-14 accepts."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The below-floor test does not isolate a depth-only violation: a mode-only binding check passes 187 of 187 (mutant reproduced); the Claude review judged exploitableTestWeaknesses pass ('Each finding has positive and negative cases').",
+    "The above-effective branch of depth-source binding is asserted only negatively (the receipt fails with review-missing)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "SOLUTION_LEAK is the OD-8(c) statement construction (fix-commit bullets through the leak check), not a copied solution line; ORACLE_GAP is a verified weak-generalisation gap (a mode-only binding check passes).",
+      "The oracle discriminates every stated finding (6 fail-to-pass, 181 pass-to-pass, 0 mismatches) and grades all 7 reference hunks; under OD-14 the gap is at most a with-gap cause for the owner to label."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T09:32:37Z",
+  "executionAuthorization": false
+}

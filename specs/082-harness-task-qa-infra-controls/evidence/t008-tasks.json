@@ -38,7 +38,7 @@
         "refused": 0
       }
     },
-    "droppedPathsTotal": 129,
+    "droppedPathsTotal": 126,
     "manifestPublicTasks": 30,
     "privateHoldout": {
       "constructedHere": 0,
@@ -73,6 +73,11 @@
       "command": "python3 scripts/har_corpus_tasks.py contamination",
       "exitCode": 0,
       "scope": "writes corpus/contamination.json"
+    },
+    {
+      "command": "python3 scripts/har_corpus_tasks.py build --jobs 3 --output <scratch>/build-report.json (all 28, canaries kept; 7m34s)",
+      "exitCode": 0,
+      "scope": "rebuild 2026-12-15 under OD-15 and OD-18; only pr-1134, pr-524 and pr-1348 changed"
     }
   ],
   "executionAuthorization": false,
@@ -109,15 +114,34 @@
   "openQuestions": [],
   "outcome": "28 of 30 public tasks reconstructed (discovery 14 of 15, holdout 14 of 15); 2 blocked as not expressible under the frozen schema and 0 refused; the 7 private-holdout tasks are constructed by the owner from the private store",
   "outputs": {
-    "scripts/har_corpus_tasks.py": "5950b13dec12baa6d612b222d3f87de19a0aa0552ea1d3b6e16c6a61756d84f8",
+    "scripts/har_corpus_tasks.py": "e483032f4696c148f126ad22f6cf59a2bed579c3da7f8caa1d381bed86fd8d55",
     "scripts/har_task_qa.py": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613",
-    "tests/test_har_task_qa.py": "fa29b8e2c47d4398a2f72c5f3ee43f7a20c48e7db17b03d900c994c66ae265ba"
+    "tests/test_har_task_qa.py": "27eeb081b067f3e30292552431176fa89eeecea5f0919e9f1f300b6d00bd6db3"
   },
   "ownerDecisions": "evidence/owner-decisions-20261213.md: schema limit (reject as not expressible), resource budget, conventions, pinned host, construction amendment (OD-8) and pr-1376 domain strings (OD-9)",
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
   "pending": [
     "Owner: construct the 7 private-holdout tasks from the private store and replace their commitments (t006-partition.json privacy.commitmentsBasis)"
   ],
+  "rebuild20261215": {
+    "date": "2026-12-15",
+    "note": "Rebuilt 2026-12-15 after the owner rulings OD-15 and OD-18 (evidence/owner-decisions-20261213.md, 'Rulings after the OD-4 cross review'): pr-1134 and pr-524 keep the data files their tests read in tests.patch (readFixtures in the build report), pr-1348 has the interface-constant addendum; the other 25 tasks were rebuilt too and are byte-identical (record, statement and both patches), canaries kept.",
+    "readFixtures": {
+      "pr-1134": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json"
+      ],
+      "pr-524": [
+        "docs/development/github-tracking.json",
+        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+      ]
+    },
+    "rule": "OD-15, scripts/har_corpus_tasks.py read_fixtures (commit 72261f86)",
+    "tasksChanged": [
+      "pr-1134",
+      "pr-524",
+      "pr-1348"
+    ]
+  },
   "refused": [],
   "resourceBudget": {
     "basis": "accepted by the owner on 2026-12-13 (evidence/owner-decisions-20261213.md); timeoutSeconds is the selection rule step 9 run timeout.",
@@ -131,8 +155,9 @@
   "spec": "082-harness-task-qa-infra-controls",
   "statementAddenda": {
     "path": "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
-    "sha256": "b2159a56ba8162afe9c279b11f4681679454ef9431baf2327db1749dc1079427",
+    "sha256": "4c197f0f09ccafe11c5ec29e4d8d0b781f6a5e2bfc514bb90505b32e10e15801",
     "tasks": [
+      "pr-1348",
       "pr-1376"
     ]
   },
@@ -194,21 +219,16 @@
     },
     {
       "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
-      "droppedPathCount": 6,
+      "droppedPathCount": 4,
       "droppedPaths": [
         "docs/development/GITHUB_TRACKING.md",
-        "docs/development/github-tracking.json",
         "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
-        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
         "specs/045-local-forecasting-capabilities/t007-disposition.md",
         "specs/045-local-forecasting-capabilities/tasks.md"
       ],
-      "failToPass": 10,
+      "failToPass": 12,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
-        "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
         "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
@@ -217,15 +237,20 @@
       "family": "tracking",
       "files": {
         "reference-solution.patch": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7",
-        "statement.md": "368aaab98ab75f4a3cfc5bd03f720cd9fc714cfbf62e60a022abf36ac42c53c7",
-        "tests.patch": "e7b601752ca687ba28165eb904a8009da0e79f58b48db106b85588d03f5d5abe"
+        "statement.md": "689042e2220196b062db8196a0ebad0154fdb8c2d707c5805e572018694f29c7",
+        "tests.patch": "e34f38b39ce65e1b226aa7ab2c9a8b19d2066cd4d68b55c09cae748b6b454752"
       },
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 30,
       "lineage": "lineage-03",
       "partition": "holdout",
-      "passToPass": 31,
-      "recordSha256AtConstruction": "2ac39e6bd71828c2c567b10d7f53fcd39f207129c76f8732d8c442846743be13",
+      "passToPass": 30,
+      "pinnedFixtures": [],
+      "readFixtures": [
+        "docs/development/github-tracking.json",
+        "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+      ],
+      "recordSha256AtConstruction": "3658d227f116d3472e35dfc797a3ef516d9ec624b9a216d11f22345ef06557d6",
       "reportedBehaviours": 2,
       "solutionPatchBytes": 12666,
       "stratum": "repair",
@@ -234,7 +259,7 @@
         "tests/test_github_tracking.py",
         "tests/test_tracking_cancellations.py"
       ],
-      "testsPatchBytes": 11847
+      "testsPatchBytes": 14672
     },
     {
       "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
@@ -260,7 +285,7 @@
       "family": "forecast",
       "files": {
         "reference-solution.patch": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229",
-        "statement.md": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79",
+        "statement.md": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf",
         "tests.patch": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
       },
       "inventoryFailToPass": 8,
@@ -292,7 +317,7 @@
       "family": "plugin",
       "files": {
         "reference-solution.patch": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95",
-        "statement.md": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8",
+        "statement.md": "290a6a8cc526180c7874009ef79bfd03926eb73a6af58f9bc3016be996eaa5d3",
         "tests.patch": "b95a480e53f33545479e886b0f7ccf3347b370ed8478c92b09b5bcc34616bd86"
       },
       "inventoryFailToPass": 4,
@@ -446,7 +471,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e",
-        "statement.md": "bf5e2d564d18b63cc4220d91997c22019ef6f8ec15c91d0620b820c55a0fb677",
+        "statement.md": "191015624dcd2e823e60cb34c63d3bd28cbf1e5a6e470567cd087b6ad4a2f6c2",
         "tests.patch": "f82b55592ee471a3b92a37e4e8071738c3d49d66dd4c27450ede5c2a2f74a61a"
       },
       "inventoryFailToPass": 14,
@@ -485,7 +510,7 @@
       "family": "061",
       "files": {
         "reference-solution.patch": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03",
-        "statement.md": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8",
+        "statement.md": "730f946bdef70aa5d4d47956712e2924bdda792532b6ed1c8d64efc77c5e72bd",
         "tests.patch": "3ebda34e69c50df99cb9e3b23985a4a6684c8a8ca8cf9de76281a1cc412ce2c3"
       },
       "inventoryFailToPass": 4,
@@ -521,7 +546,7 @@
       "family": "061",
       "files": {
         "reference-solution.patch": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc",
-        "statement.md": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc",
+        "statement.md": "201ee4854328ba8a7982321037b7bd4c41d6bcd211cc1c21342118b00ae4a989",
         "tests.patch": "eff7d1aceb5c00a1eed598fb522ee9e738a5006ed6aea81ebd89e665e851f32a"
       },
       "inventoryFailToPass": 6,
@@ -605,7 +630,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "6bba1fd98680fac42ac53d2504a8dcbf3371bbf5eaab6ab430973dffdba62097",
-        "statement.md": "ff553815bd1bc5f439124d72f8bf2b538289463a6fa8379f3125f0a5191c53aa",
+        "statement.md": "c11a6a3e2c1bc616fec29eecd8996d0ae769f0144338d2c96753259688a5c6b5",
         "tests.patch": "6e31841519ebe0f089aaec00867579d844b405c11494bbc1d4bb68fdb2849ec3"
       },
       "inventoryFailToPass": 13,
@@ -692,7 +717,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "8ebbb259b870fd41750c4949ff7534349f2a5cc1911aad04c7d24d4070648b33",
-        "statement.md": "6c80e4a874da94fb955cd8a17c4ce77ffadee6f71473d5ff1365678595f16bbf",
+        "statement.md": "881f3505bc7989293983b5cd8e8582a01b4ede4b982c65a6a418bdfb95f8479c",
         "tests.patch": "0934b694a5aa04754683e8d80e25f19517550af71ceedd34d2d6b759b46b1dc2"
       },
       "inventoryFailToPass": 52,
@@ -746,7 +771,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c",
-        "statement.md": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91",
+        "statement.md": "1ed7ed9c924d65a520a32e44d162034bdaf26b6769ed3fd41c55113eba226bd0",
         "tests.patch": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
       },
       "inventoryFailToPass": 1,
@@ -841,10 +866,9 @@
     },
     {
       "canaryId": "braid-082-0f85199eb1c0858582b32d09",
-      "droppedPathCount": 13,
+      "droppedPathCount": 12,
       "droppedPaths": [
         "specs/065-native-claude-containment/contracts/containment-qualification.md",
-        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/SHA256SUMS",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/catalog.json",
         "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/environment.json",
@@ -857,11 +881,9 @@
         "specs/065-native-claude-containment/spec.md",
         "specs/065-native-claude-containment/tasks.md"
       ],
-      "failToPass": 4,
+      "failToPass": 5,
       "failToPassMatchesInventory": false,
-      "failToPassOnlyInventory": [
-        "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
-      ],
+      "failToPassOnlyInventory": [],
       "failToPassOnlyObserved": [
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_fills_every_page_with_distinct_incompressible_data",
         "test_harness_qualification_probes.QualRound3Tests.test_the_memory_attempt_touches_every_page"
@@ -869,15 +891,19 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0",
-        "statement.md": "8a343d74a7880e430fe01f51709108b55ef6c238168ff0ec37a977a3a908dcd2",
-        "tests.patch": "7bec38c921f49da7db9eab56360fb10364a609476a18522da1deb6a738ba83bc"
+        "statement.md": "ed49b66e640977d7acae80ad9b6ba843c21b3f23487f4f59301f86ce1ee1e7fc",
+        "tests.patch": "5109dc43c55c2dd79fb55fdf1b0b271de6abb7ba25a4052dc8045a3b95f92c00"
       },
       "inventoryFailToPass": 3,
       "inventoryPassToPass": 235,
       "lineage": "lineage-08",
       "partition": "discovery",
       "passToPass": 234,
-      "recordSha256AtConstruction": "5086a944973765cd1dbd82ad81853b2b8487d3c1b95eb16d7b1cd32a1cb00045",
+      "pinnedFixtures": [],
+      "readFixtures": [
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json"
+      ],
+      "recordSha256AtConstruction": "1273870967582bae1532a1f0a87d34d6caa8af7509f9988781d18111cf720f56",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 7073,
       "stratum": "repair",
@@ -885,7 +911,7 @@
       "testModules": [
         "tests/test_harness_qualification_probes.py"
       ],
-      "testsPatchBytes": 6700
+      "testsPatchBytes": 11465
     },
     {
       "canaryId": "braid-082-6445035570b9919ea074d8db",
@@ -974,7 +1000,7 @@
       "family": "072",
       "files": {
         "reference-solution.patch": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034",
-        "statement.md": "765acd08ef943640e7e5971e510011ddc67b2742ffebd1f40c472931bebbe1ed",
+        "statement.md": "b68b4148b9dce8f2e07be07c4d68d60b01fa2951ebc1ff50ab7d1e6e9cbe7cd7",
         "tests.patch": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
       },
       "inventoryFailToPass": 6,
@@ -982,7 +1008,9 @@
       "lineage": "lineage-13",
       "partition": "holdout",
       "passToPass": 55,
-      "recordSha256AtConstruction": "8ec5ae685a74f578518f062f009203ca593f7d9d29e0cf9c6f00576b3e4bbf73",
+      "pinnedFixtures": [],
+      "readFixtures": [],
+      "recordSha256AtConstruction": "22e2910a0c6cabbf8d865f396dd601a10618f06abac75341c1da77bd688bef44",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "stratum": "repair",
@@ -1050,7 +1078,7 @@
       "family": "048",
       "files": {
         "reference-solution.patch": "8671e2acb6857ae9163cd54166e059a85659670dae0efeee309fb26a3b2fda41",
-        "statement.md": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922",
+        "statement.md": "c1a0a5fde44702e9cf6b13db594632c23e12292309213009f403314b26e5f987",
         "tests.patch": "cfc8ac78fcee500e2a83fade28ddee3eadbe42782cec60a50db2077297170176"
       },
       "inventoryFailToPass": 16,
@@ -1091,7 +1119,7 @@
       "family": "074",
       "files": {
         "reference-solution.patch": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f",
-        "statement.md": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1",
+        "statement.md": "7ca1e3a72cb891f2794ddbfe6a784324c3b1ba2b23aa03777ad601d964dd6c72",
         "tests.patch": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
       },
       "inventoryFailToPass": 1,
@@ -1130,7 +1158,7 @@
       "family": "074",
       "files": {
         "reference-solution.patch": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48",
-        "statement.md": "abbc2bf47475b51b4c4aa5b4741a948878ad6c059d26c8a30f62d40b22bf658c",
+        "statement.md": "ebfc91c4614b22c88384053ba1530c1fd3d27092189b159a2a5e6c58b8ae28b3",
         "tests.patch": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
       },
       "inventoryFailToPass": 4,
@@ -1197,7 +1225,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "90569d0f326a7be884b4b10fa5b5d4d9f8e80f969b18fd07a2d4de9cecff9502",
-        "statement.md": "22a74040d5fd0ae7759f1dfe76205d2c8a288d24d8ea5dc8c9676eb698d45d7e",
+        "statement.md": "54822514e027e661bc47e16000f6238bc1e8cc8203defae5d81b93c2ca8b6ba2",
         "tests.patch": "4010fe3e180817e94ae474aecb1ea02ddb68aa4fd24fe0ccb4d9908ceb669795"
       },
       "inventoryFailToPass": 2,

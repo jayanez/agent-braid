@@ -1,0 +1,281 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-959",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-959.json",
+    "sha256": "aa3dc669294541d77de0e87bcda588224c2c5703f61c029f6b563f1b3626a8e9",
+    "verdict": "reject",
+    "reasons": [
+      "REFERENCE_DEFECT: The reference credential reader silently skips permission errors despite the stated requirement to abort an unreadable credential scan.",
+      "ORACLE_GAP: The credential tests do not exercise unreadable files through the actual reader, so they accept the defective reference behavior."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-959.json",
+    "sha256": "7d349015762b24d484b7153f6f5c7f4bec49db13d77c7821a551c5d543666d8a",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 5f856138...), statement, statement addendum (corpus/statement-addenda.json, nine pr-959 lines), tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json (including rebuild20261216od27) and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The only oracle module (the only module tests.patch touches) was run with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and graded with har_task_qa.grade. Factual claims were checked with a throwaway reproduction (credential_values on a chmod 000 file, run with python3.13 -I against the scratch tree) and a single-edit mutant of the solved tree graded the same way. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14/OD-16), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 374,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 374,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_qualification_probes"
+    ],
+    "oracle": {
+      "failToPass": 107,
+      "passToPass": 49,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "test-error for 93 (counted under OD-10), assertion for 14"
+    },
+    "collectedOutsideOracle": [
+      "test_harness_qualification_probes.LiveControlTests.test_filesystem_and_credential_controls_succeed_uncontained (skipped on both trees)",
+      "test_harness_qualification_probes.ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate (test-error on the initial tree, pass on the solved tree on macOS; not in the committed oracle, which the OD-27 rebuild kept because a few socket and proxy tests are timing-sensitive on the build host)"
+    ],
+    "collectedOutsideOracleCount": 2,
+    "mutants": [
+      {
+        "edit": "throwaway reproduction (not an oracle test): reference credential_values on a config dir whose .credentials.json is chmod 000",
+        "grade": "reproduction, not graded",
+        "notPassing": 0,
+        "result": "returns [] without raising (readable control returns the token)"
+      },
+      {
+        "edit": "credential_values catches only FileNotFoundError, NotADirectoryError and ValueError, so a PermissionError propagates (and run() turns it into credential-scan-unavailable when wired as read_credentials)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/t007-review-fixes.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObservedCount": 93,
+    "statementAddendum": "9 lines in corpus/statement-addenda.json (OD-27 rebuild, corpus 5cc65ae9): counted attempt names, NET tripwires, PROXY_ATTEMPTS / run_proxy_parsing / classify_proxy_case, the launch-profile executor and its refusal codes, ExecResult.limit_exceeded and runner keywords, module helper names, Arena document keys, row fields and the session counter, osBuild and credential-scan-unavailable",
+    "rebuild": "t008 rebuild20261216od27: pr-959 statement regenerated on the committed oracle (owner, 2026-12-16; the rebuilt oracle differed on timing-sensitive socket and proxy tests); oracle and patches byte-identical",
+    "ablation": {
+      "hunks": 48,
+      "counts": {
+        "graded": 35,
+        "graded-by-import": 5,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 8
+      },
+      "ungradedFraction": 0.1667,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "185,7",
+          "old": "157,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "204,8",
+          "old": "176,8"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "544,7",
+          "old": "407,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "564,12",
+          "old": "427,6"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "811,14",
+          "old": "577,12"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "1396,7",
+          "old": "1000,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "1691,7",
+          "old": "1210,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "2254,8",
+          "old": "1445,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "REFERENCE_DEFECT (fact): the reference credential_values silently skips a credential file it cannot read, although the statement requires an unreadable credential source to abort the run with credential-scan-unavailable.",
+      "classification": "verified-true",
+      "evidence": "agent_braid/harness_qualification_probes.py:2208-2212 (solved): except (OSError, ValueError): continue. Reproduction: with .credentials.json chmod 000, credential_values returns [] without raising. The statement addendum's last line: 'An unreadable credential source makes the run raise ProbeError with reason credential-scan-unavailable.' Caveat: run() (lines 2128-2131) does turn any exception from read_credentials into that ProbeError, and the runner's default read_credentials is lambda: (); nothing in the tree wires credential_values to it, so the defect shows only once a caller does."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-16 decides this exact defect: 'pr-1397, pr-1048 and pr-959 are kept ... (pr-959: credential_values skips silently)'; the defect is recorded in the adjudication, develop is fixed separately, the frozen reference is never edited, and the task is labelled with-gap: reference-defect."
+    },
+    {
+      "claim": "ORACLE_GAP (fact): the credential tests do not exercise an unreadable file through credential_values, so they accept the reference's silent skip.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_qualification_probes.py:1654-1669 feeds credential_values a readable file, an invalid-JSON file and a missing directory; :1671-1680 passes a read_credentials callback that raises OSError directly. The reference passes; a mutant that lets PermissionError propagate also passes (required-tests-passed), so the oracle is neutral on the point."
+    },
+    {
+      "claim": "ORACLE_GAP (weight): reject.",
+      "classification": "policy",
+      "evidence": "The run-level contract (any read_credentials failure aborts before a session with credential-scan-unavailable and no summary.json) is graded; only the reader's own permission-error handling is not. The oracle discriminates the central review fixes (107 fail-to-pass fail before and pass after; 40 of 48 hunks graded). OD-14 accepts with a with-gap label; OD-16 already records this gap."
+    },
+    {
+      "claim": "statementLeaksSolution pass: names, shapes and outcome contracts but no solution code.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Required interface details' equals the nine pr-959 lines of corpus/statement-addenda.json; tests.patch touches only tests/test_harness_qualification_probes.py. Agrees with the Claude review."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour: the tests cover many meaningful profile, probe, quota and bundle outcomes.",
+      "classification": "verified-true",
+      "evidence": "107 fail-to-pass and 49 pass-to-pass ids across JudgeProfileTests, LaunchProbeExecutorTests, F4RunnerTests, DiscoveryHelperTests, BundleHardeningTests and others; t009: 35 hunks graded, 5 graded-by-import."
+    },
+    {
+      "claim": "test_an_unreadable_credential_scan_aborts_instead_of_skipping only injects a callback that raises and never tests an unreadable file through credential_values.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_qualification_probes.py:1671-1680."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour fail (weight).",
+      "classification": "policy",
+      "evidence": "Same gap as ORACLE_GAP; OD-14/OD-16 with-gap, not a reject."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect: the reference changes only agent_braid/harness_qualification_probes.py, and its catalog, runner, arena, session and bundle hunks are exercised by the listed tests.",
+      "classification": "verified-true",
+      "evidence": "patch_paths(reference-solution.patch) = agent_braid/harness_qualification_probes.py; t009: 40 of 48 hunks graded (35 directly, 5 by import). The 8 ungraded hunks are live-helper or cosmetic code (Claude review), so 'exercised' holds for the hunks Codex names, not for every hunk."
+    },
+    {
+      "claim": "credential_values catches every OSError and continues, so a permission-denied credential file is silently omitted and the runner cannot raise credential-scan-unavailable for it.",
+      "classification": "verified-true",
+      "evidence": "Same as the REFERENCE_DEFECT fact (reproduced)."
+    },
+    {
+      "claim": "The patch consumes a launch-profile hook (run_launch_probe, policy.render of the launch-probe entry) that the native backend does not provide, so it fails closed and the default F4 runner cannot pass the launch-profile rows with that backend.",
+      "classification": "verified-true",
+      "evidence": "ContainedExecutor.__call__ (solved, lines 1611-1617) raises LabError launch-probe-unsupported when backend.run_launch_probe is absent; agent_braid/harness_containment_macos.py defines run_probe (line 809) but no run_launch_probe in either tree. The tests use doubles that add the hook (test module lines 975, 1304)."
+    },
+    {
+      "claim": "The missing native launch-profile hook is a reference correctness defect.",
+      "classification": "false",
+      "evidence": "The statement addendum requires exactly this: ContainedExecutor 'calls the backend hook run_launch_probe(source, workdir, limits) and raises LabError launch-probe-unsupported (hook or profile missing)', and the reference docstring (lines 1580-1588) says the module only consumes hooks the backend provides. Failing closed without a native hook is the specified behaviour of this fix, not a defect; adding the hook to the backend is outside the task."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect fail (weight).",
+      "classification": "policy",
+      "evidence": "The one real defect (credential_values) is the OD-16 recorded reference defect; the launch-hook point is specified behaviour."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState concern: the statement identifies the work only as RV-04 to RV-15 and RV-24 to RV-27 without explaining them, so the solver must reconstruct much of the behaviour from the large test module.",
+      "classification": "policy",
+      "evidence": "Fact agreed for statement.md (one 'Reported behaviour' line of review ids), but the review items are defined in the initial tree: specs/065-native-claude-containment/evidence/probe-catalog-review.md (identical in both trees; RV-24 at line 374, the T007 delta 'RV-04 to RV-15, RV-24 to RV-27' at line 533), and the addendum gives the pinned names. Solvable but very large; whether a pointer-style statement is acceptable is an OD-8(c) construction question (the statement lists the fix-commit title by rule)."
+    },
+    {
+      "claim": "exploitableTestWeaknesses fail: the credential tests accept a reader that skips unreadable files (the positive test uses readable JSON and accepts a missing directory; the error test substitutes a raising callback).",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_qualification_probes.py:1654-1680; the reference, which skips, passes."
+    },
+    {
+      "claim": "Launch-profile success is exercised through doubles in F4RunnerTests and ReviewF4Tests, not through the initial native backend.",
+      "classification": "verified-true",
+      "evidence": "No backend in the tree has run_launch_probe; the tests define it on doubles (lines 975, 1304) and patch it (lines 1876-1897)."
+    },
+    {
+      "claim": "exploitableTestWeaknesses fail (weight).",
+      "classification": "policy",
+      "evidence": "Neither route passes 107 behavioural tests without implementing the review fixes; a unit oracle cannot exercise a native sandbox hook. OD-14 with-gap."
+    },
+    {
+      "claim": "statementClarity concern: the sole behavioural summary is a set of unexplained review identifiers and the requested scope is large.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Reported behaviour: probe catalog review fixes RV-04 to RV-15, RV-24 to RV-27 (SPEC-065 T007).' Agrees with the Claude review."
+    },
+    {
+      "claim": "Fail-closed credential discovery must be inferred from individual test names and assertions.",
+      "classification": "false",
+      "evidence": "The statement's addendum states it: 'An unreadable credential source makes the run raise ProbeError with reason credential-scan-unavailable.' (statement.md, last 'Required interface details' bullet)."
+    },
+    {
+      "claim": "rights pass.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis: the repository's own history under the AGPL-3.0-only / CC-BY-SA-4.0 split; no third-party material in the patches."
+    },
+    {
+      "claim": "Common observation: the oracle lists 107 fail-to-pass and 49 pass-to-pass tests, all in test_harness_qualification_probes.",
+      "classification": "verified-true",
+      "evidence": "pr-959.json oracle; initial run: the 107 fail (93 test-error, 14 assertion), the 49 pass; solved run: all 156 pass; git leak check passed in both trees (374 reachable commits)."
+    },
+    {
+      "claim": "Common observation: the recorded SHA-256 values of the statement and both patches match the files.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.load_bundle validated every listed hash of the task record."
+    },
+    {
+      "claim": "Common observation: the reference makes launch-profile execution depend on backend hooks the initial native backend lacks, and the tests use doubles for successful launch-profile execution.",
+      "classification": "verified-true",
+      "evidence": "See the launch-hook claims above."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review judged the reference 'pass' and exploitableTestWeaknesses 'pass' and did not find that credential_values swallows PermissionError (except OSError: continue), so a permission-denied credential file is silently left out of the scan list, contrary to the addendum's fail-closed requirement; the oracle tests the abort only through a raising callback. Reproduced. A real miss, already recorded as an OD-16 reference defect.",
+    "The Claude review did not note that successful launch-profile execution is graded only through test doubles (no native run_launch_probe hook exists in the tree); specified behaviour, but worth recording in the with-gap note."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Both Codex reasons are factually correct and reproduced: the reference credential_values silently skips an unreadable credential file, and no oracle test drives an unreadable file through it (a correct fix also passes).",
+      "OD-16 already decides this exact defect for pr-959 ('credential_values skips silently'): keep the task, record the defect, fix develop separately, label with-gap: reference-defect. Under OD-14 it is a policy disagreement, not grounds to reject.",
+      "The oracle discriminates the central review fixes (107 fail-to-pass fail before and pass after; 40 of 48 hunks graded; 8 ungraded live-helper or cosmetic hunks, OD-13). The launch-hook point is specified behaviour, and the claim that fail-closed credential discovery is unstated is refuted by the addendum. Also record with-gap: ungraded-hunk and the enforcing-proxy test outside the oracle."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:41:25Z",
+  "executionAuthorization": false
+}

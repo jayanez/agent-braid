@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-526/statement.md",
-      "sha256": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79"
+      "sha256": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf"
     },
     {
       "path": "tasks/pr-526/tests.patch",
@@ -60,7 +60,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-526/statement.md",
-    "sha256": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79"
+    "sha256": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf"
   },
   "stratum": "repair",
   "taskId": "pr-526"

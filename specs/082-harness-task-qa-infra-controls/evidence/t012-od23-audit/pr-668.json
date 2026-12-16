@@ -1,0 +1,21 @@
+{
+  "taskId": "pr-668",
+  "candidates": [
+    {
+      "value": "allow_host_markers",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Keyword of agent_braid.plugin_package.inventory that the oracle test calls as inventory(root, allow_host_markers=True); statement says only 'tolerate markers only in verify_package'.",
+      "mutant": {
+        "edit": "plugin_package.py: allow_host_markers -> tolerate_host_markers",
+        "failingIds": [
+          "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files"
+        ]
+      }
+    }
+  ],
+  "proposedAddendum": [
+    "`agent_braid.plugin_package.inventory(root, *, allow_host_markers=False)`: with `allow_host_markers=True` it leaves host `.in_use` process markers out of the inventory; by default they are listed like any other file."
+  ],
+  "note": "One candidate, pinned. Baseline solved tree passes all 12 oracle ids."
+}

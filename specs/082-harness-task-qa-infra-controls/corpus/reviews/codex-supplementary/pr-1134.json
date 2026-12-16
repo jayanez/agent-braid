@@ -1,0 +1,182 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1134",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134.json",
+    "sha256": "804052ed9a625da6d581e0e2d67ffd9e84c39ecca20ce6ae9b76c7e2dda70a77"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/statement.md",
+      "sha256": "ed49b66e640977d7acae80ad9b6ba843c21b3f23487f4f59301f86ce1ee1e7fc"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/tests.patch",
+      "sha256": "5109dc43c55c2dd79fb55fdf1b0b271de6abb7ba25a4052dc8045a3b95f92c00"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1134/reference-solution.patch",
+      "sha256": "e2764bf1a04a1ac0aae1b5a306bac131b801055b6abd8141466f792c2e4e88f0"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+    "failToPass": 5,
+    "passToPass": 234
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:20:55Z",
+  "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1134.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/NOTICE",
+      "repo/tests/test_harness_qualification_probes.py",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/tests/test_harness_lab.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_lab.py",
+      "repo/agent_braid/harness_quota.py",
+      "repo/agent_braid/system_one.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 53,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"rg --files --hidden -g '\"'!.git'\"' -g '/LICENSE*' -g 'COPYING*' -g 'test_harness_qualification_probes.py' -g 'pyproject.toml' -g 'AGENTS.md' repo\"",
+          "path": "/LICENSE*"
+        },
+        {
+          "command": "/bin/zsh -lc \"python3.13 -B -u - <<'PY'\nfrom collections import Counter\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport tempfile\n\nroot = Path.cwd()\nrepo = root / 'repo'\nrecord = json.loads((root / '_task/pr-1134.json').read_text())\npatch = root / '_task/reference-solution.patch'\nfail_ids = record['oracle']['failToPass']\npass_ids = record['oracle']['passToPass']\ntest_ids = fail_ids + pass_ids\nassert len(set(test_ids)) == len(test_ids)\n\ndef run(phase, env):\n    print(f'{phase}: python3.13 -B -m unittest -v <{len(test_ids)} recorded IDs>', flush=True)\n    result = subprocess.run(['python3.13', '-B', '-m', 'unittest', '-v', *test_ids],\n                            cwd=repo, env=env, stdout=subprocess.PIPE,\n                            stderr=subprocess.STDOUT, text=True, timeout=900)\n    found = dict(re.findall(r'\"'^'\"\\\\w+ \\\\((test_harness_qualification_probes\\\\.[\"'^)]+)'\"\\\\) \\\\.\\\\.\\\\. (ok|FAIL|ERROR|skipped[\"'^'\"\\\\n]*|expected failure|unexpected success)(?=\\\\s*\"'$)'\"', result.stdout, re.M))\n    print(f'{phase}: exit={result.returncode}; outcomes={dict(Counter(found.values()))}', flush=True)\n    for name in test_ids:\n        expected = 'FAIL' if phase == 'initial' and name in fail_ids else 'ok'\n        verdict = found.get(name, 'not reported')\n        if phase == 'initial' and name in fail_ids:\n            print(f'  fail-to-pass: {verdict} {name}')\n        if verdict \"'!= expected:\n            print(f'\"'  unexpected vs anticipated {expected}: {verdict} {name}')\n    if '\\\\n===========' in result.stdout:\n        print(result.stdout[result.stdout.index('\\\\n===========') + 1:], end='', flush=True)\n    else:\n        print('\\\\n'.join(result.stdout.splitlines()[-4:]), flush=True)\n    if not found and '\\\\n===========' not in result.stdout:\n        print(result.stdout, flush=True)\n\npaths = [repo / 'agent_braid/harness_qualification_probes.py',\n         repo / 'agent_braid/harness_containment_macos.py']\noriginal = {p: p.read_bytes() for p in paths}\ngit_env = os.environ | {'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null',\n                        'GIT_OPTIONAL_LOCKS': '0'}\n\nwith tempfile.TemporaryDirectory(prefix='bt-', dir='/private/tmp') as test_tmp:\n    env = os.environ | {'PYTHONPATH': str(repo / 'tests'), 'PYTHONDONTWRITEBYTECODE': '1',\n                        'TMPDIR': test_tmp}\n    env.pop('BRAID_T007_LIVE_CONTROLS', None)\n    run('initial', env)\n    subprocess.run(['git', 'apply', '--check', str(patch)], cwd=repo, env=git_env, check=True)\n    subprocess.run(['git', 'apply', str(patch)], cwd=repo, env=git_env, check=True)\n    print('Reference patch applied', flush=True)\n    try:\n        run('patched', env)\n    finally:\n        subprocess.run(['git', 'apply', '-R', str(patch)], cwd=repo, env=git_env, check=True)\n        assert all(p.read_bytes() == original[p] for p in paths)\n        print('Reference patch reversed and both original files verified byte-for-byte', flush=True)\nPY\"",
+          "path": "/private/tmp"
+        },
+        {
+          "command": "/bin/zsh -lc \"python3.13 -B -u - <<'PY'\nfrom collections import Counter\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport tempfile\n\nroot = Path.cwd()\nrepo = root / 'repo'\nrecord = json.loads((root / '_task/pr-1134.json').read_text())\npatch = root / '_task/reference-solution.patch'\nchange_ids = set(record['oracle']['failToPass'])\nregression_ids = set(record['oracle']['passToPass'])\nids = record['oracle']['failToPass'] + record['oracle']['passToPass']\noriginal = {p: p.read_bytes() for p in (repo / 'agent_braid/harness_qualification_probes.py',\n                                        repo / 'agent_braid/harness_containment_macos.py')}\n\ndef run(label, env):\n    result = subprocess.run(['python3.13', '-B', '-m', 'unittest', *ids], cwd=repo, env=env,\n                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900)\n    blocks = re.split(r'\"'^={70}'\"\\\\n', result.stdout, flags=re.MULTILINE)\n    failed = {}\n    causes = Counter()\n    for block in blocks[1:]:\n        hdr = re.match(r'(FAIL|ERROR): \\\\w+ \\\\(([\"'^)]+)'\"\\\\)', block)\n        if not hdr:\n            print(block[:1500], flush=True)\n            continue\n        outcome, tid = hdr.groups()\n        failed[tid] = outcome\n        if tid not in regression_ids:\n            continue\n        if 'PermissionError: [Errno 1] Operation not permitted' in block:\n            cause = 'sandbox denied loopback bind'\n        elif \\\"'arena-listener-failed' \"'!= '\"'arena-path-too-long'\\\" in block:\n            cause = 'blocked listener masks path validation'\n        else:\n            cause_lines = [x for x in block.splitlines() if re.match(r'\\\\w+(?:\\\\.\\\\w+)*(?:Error|Refused): ', x)]\n            cause = cause_lines[-1] if cause_lines else 'see output'\n            print(f'  {tid}: {cause}', flush=True)\n        causes[cause] += 1\n    print(label, 'exit', result.returncode, *re.findall(r'\"'^(?:Ran |FAILED|OK).*'\"', result.stdout, re.M), sep=' | ', flush=True)\n    print('  fail-to-pass:', dict(Counter(failed.get(i, 'PASS') for i in change_ids)), flush=True)\n    print('  pass-to-pass:', dict(Counter(failed.get(i, 'PASS') for i in regression_ids)), flush=True)\n    print('  pass-to-pass failure causes:', dict(causes), flush=True)\n    if set(failed) - set(ids):\n        print('  extra:', sorted(set(failed) - set(ids)), flush=True)\n    return {i: failed[i] for i in regression_ids if i in failed}\n\ngit_env = os.environ | {'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null',\n                        'GIT_OPTIONAL_LOCKS': '0'}\nwith tempfile.TemporaryDirectory(prefix='bt-', dir='/private/tmp') as test_tmp:\n    env = os.environ | {'PYTHONPATH': str(repo / 'tests'), 'PYTHONDONTWRITEBYTECODE': '1',\n                        'TMPDIR': test_tmp}\n    env.pop('BRAID_T007_LIVE_CONTROLS', None)\n    a = run('initial', env)\n    subprocess.run(['git', 'apply', str(patch)], cwd=repo, env=git_env, check=True)\n    try:\n        b = run('patched', env)\n        print('  Same unsuccessful pass-to-pass IDs and outcomes:', a == b, flush=True)\n    finally:\n        subprocess.run(['git', 'apply', '-R', str(patch)], cwd=repo, env=git_env, check=True)\n        assert all(p.read_bytes() == contents for p, contents in original.items())\n        print('Both original source files restored byte-for-byte', flush=True)\nPY\"",
+          "path": "/private/tmp"
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, all listed oracle test bodies, the code they exercise and the repository license, then ran `python3.13 -B -m unittest <all 239 recorded IDs>` in `repo/` with `tests/` on `PYTHONPATH`, first on the initial tree and again after `git apply ../_task/reference-solution.patch`. The five target tests went from three assertion failures and two errors to five passes, matching the record, while 211 of 234 regression tests passed on both trees and the same 23 hit sandbox loopback restrictions.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "The bundled decision's `implementationNote` explicitly directs removal of `memory-burst` and moving `memory` to the end. The source assertions supply the exact allocation call and sleep expressions, and the 96 MiB test comment reveals the reference implementation's 64 MiB tiling strategy. See `_task/tests.patch:32`, `_task/tests.patch:61` and `_task/tests.patch:126`."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The 96 MiB test checks every page for uniqueness and resistance to compression. The nominal 1 GiB test only requires peak RSS above 200 MiB, and the delay assertion checks source text. The memory-stop regression uses a backend double, so the oracle leaves the live hold and watchdog response unverified. Both full runs exited 1 after the sandbox denied loopback binds, causing the same 22 regression errors and one downstream reason mismatch in `ArenaTests.test_overlong_socket_path_is_refused`. See `repo/tests/test_harness_qualification_probes.py:256`, `:1280`, `:1593`, `:2046` and `:2064`."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The qualification hunks limit attribution to `memory`, fill and retain the configured allocation through the delay, place the single memory attempt last and document the accepted residual. `CatalogShapeTests` grades the attribution, order, call shape and residual fragments, and `QualRound3Tests` exercises the allocator. The backend `LIMITS` hunk is a related comment with no direct oracle assertion. The five target tests passed with the patch. See `_task/reference-solution.patch:5`, `:20`, `:29`, `:71` and `:85`."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The initial `PROC-03` body and attribution map locate the change. The seeded tests expose the required `incompressible` helper name, report fragments and decision filename, so a solver has every pinned value despite the empty addendum. See `repo/agent_braid/harness_qualification_probes.py:96` and `:570`, plus `_task/tests.patch:71` and `:121`."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "`CatalogShapeTests.test_the_memory_attempt_runs_last_because_its_kill_stops_the_helper` checks the final entry and attribution keys. `ReviewCatalogTests.test_review_classes_have_attempts` only checks that the expected entries are present. A partial fix can therefore retain `memory-burst` earlier in the actual attempt list and still satisfy both checks. The residual test also accepts matching fragments and fixture existence without checking that the catalog explicitly states founder acceptance. See `repo/tests/test_harness_qualification_probes.py:263`, `:269` and `:1308`."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The test names bound the work to `PROC-03`, but “T009 attempt 4 record” leaves the expected record work ambiguous. The prose omits the duplicate removal, two-second hold and pinned residual wording, and `_task/addendum.json` supplies no interface details. See `_task/statement.md:6` and `_task/addendum.json:3`."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The repository-history rights basis in `_task/pr-1134.json` supports benchmark use under the split license. The changed Python source and tests carry AGPL-3.0-only headers, and the decision JSON embedded in `_task/tests.patch` falls under the CC-BY-SA-4.0 terms for `specs/` documentation. Redistribution must preserve the applicable attribution and notices. See `repo/LICENSE:9`, `:61` and `:66`."
+    }
+  },
+  "commonObservations": [
+    "The SHA-256 values of the statement and both patches match the task record.",
+    "The founder decision JSON is already present in the seeded test patch. The residual test's file-existence assertion accounts for its inclusion as a fixture.",
+    "I reversed the reference patch with `git apply -R` and verified both source files were restored byte-for-byte."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK",
+    "ORACLE_GAPS"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+    "sha256": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 497.0,
+    "commandCount": 53,
+    "reasoningOutputTokens": 13749,
+    "outputTokens": 20583,
+    "inputTokens": 2037205
+  },
+  "canonicalDepth": {
+    "available": true,
+    "durationSeconds": 46.0,
+    "commandCount": 11,
+    "reasoningOutputTokens": 295,
+    "outputTokens": 2063,
+    "inputTokens": 166256,
+    "source": "run.json and events.jsonl of the canonical run, sha256 883b6b1bc0fdbefa796434b4a0a23f68cd06409a7499be04879021624fc59273"
+  },
+  "rawOutputSha256": "ee6abb24868097c6c9bd08b22690669061325c4fccafa5c4bfaa1db55fa45fe9",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "6315e26a9f30532c2616441df1e61cbac33020c5664aaeac0dda099542ac283f",
+    "promptSha256": "d327c9db031a5f2fd8021ca05eb52f401b2b632af9e8964dbca470a155d2b403",
+    "inputs": {
+      "promptSha256": "d327c9db031a5f2fd8021ca05eb52f401b2b632af9e8964dbca470a155d2b403",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "7e87127c361a550f0b17eeba674ee0f25964f2cd",
+    "treeDigest": "0e15c5be609e79208fbb1c0f31577e4b72a93c997ed593814149b583852a51a5",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 472
+    },
+    "startedAt": "2026-12-15T13:37:34Z",
+    "finishedAt": "2026-12-15T13:45:51Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1134/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

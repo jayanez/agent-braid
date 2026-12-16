@@ -1,0 +1,174 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1048",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1048.json",
+    "sha256": "d7a1cec32d5a1418fe1290b478fbc98dd1ea6dfaf54da727c06fb7b72fea95a1",
+    "verdict": "reject",
+    "reasons": [
+      "FIX_EVIDENCE_IN_TEST_PATCH",
+      "STATEMENT_UNDERSPECIFIED",
+      "REFERENCE_REPORTING_DEFECTS"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json",
+    "sha256": "6043df32b9e7a53b1744f0780f57cdcd13d4894206729711d35b490af690dd17",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 438,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 438,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t009_attempt",
+      "test_harness_qualification_probes"
+    ],
+    "oracle": {
+      "failToPass": 31,
+      "passToPass": 256,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_har_t009_attempt.SystemTests.test_a_traverse_only_home_counts_as_traversable",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_har_t009_attempt.SystemTests.test_walk_raises_on_an_unlistable_subdirectory",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_qualification_probes.LiveControlTests.test_filesystem_and_credential_controls_succeed_uncontained",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_qualification_probes.ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate",
+        "initial": "assertion",
+        "solved": "assertion"
+      }
+    ],
+    "collectedOutsideOracleCount": 4
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md",
+      "specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md",
+      "specs/065-native-claude-containment/quickstart.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 16,
+      "counts": {
+        "graded": 14,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.125,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "2617,7",
+          "old": "2492,7"
+        },
+        {
+          "file": "scripts/har_t009_attempt.py",
+          "new": "27,19",
+          "old": "27,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "FIX_EVIDENCE_IN_TEST_PATCH (fact): tests.patch narrates attempt 1 and the pre-fix failure.",
+      "classification": "verified-true",
+      "evidence": "tests.patch line 10 '# --- attempt 1 of 2026-11-03: what the driver prints when the real run fails'; line 350 '# --- T009 attempt 1 (2026-11-03): refused self-check, bundle blocked by the secret scan'; line 365 'Real Mach service names ... on the founder's machine'; line 406 '# before the fix: ProbeError secret-in-artifact (long-run) from PROC-06's machNames'."
+    },
+    {
+      "claim": "FIX_EVIDENCE_IN_TEST_PATCH (rule): this conflicts with a construction rule excluding evidence and narrative of the fix from the patches.",
+      "classification": "false",
+      "evidence": "spec.md OD-8(b) is a path rule: tests.patch holds test paths (tests/ and fixtures), and every other non-code path is dropped. No rule excludes comments inside test files, which are kept byte-for-byte from history. The quoted lines describe the symptom (secret-in-artifact from long Mach names), not the fix (the hashed safe-name rule and redacted report), which the tests require anyway."
+    },
+    {
+      "claim": "REFERENCE_REPORTING_DEFECTS (_locate): a listed literal spanning lines disappears from the report when the same file has a line-local finding, and the total is understated.",
+      "classification": "verified-true",
+      "evidence": "Reproduction against the solved tree: multiline listed literal alone -> findings [(line None, listed-literal, caller#0)], total 1; same literal plus a line-local token -> findings [(1, anthropic-api-key), (1, long-run)], total 2, listed-literal gone. Cause: reference _locate `return found or [...]` (reference-solution.patch line 152)."
+    },
+    {
+      "claim": "REFERENCE_REPORTING_DEFECTS (_locate weight): the reference is incorrect.",
+      "classification": "policy",
+      "evidence": "The bundle is still refused with reason secret-in-artifact in both cases; only the operator's diagnostic list is incomplete. Ungraded behaviour; t009-ablation 2 of 16 hunks ungraded. OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "REFERENCE_REPORTING_DEFECTS (_scan_report): it copies arbitrary finding dictionaries from any caught exception's detail into the printed report.",
+      "classification": "verified-true",
+      "evidence": "Solved scripts/har_t009_attempt.py:656-668 copies dict(finding) unchanged; reproduction: a foreign detail {'findings': [{'file': 'x', 'leaked': 'VALUE-FROM-ELSEWHERE'}]} is printed verbatim. The call site (line 737) catches every Exception around runner.run."
+    },
+    {
+      "claim": "_scan_report can actually leak a secret in practice.",
+      "classification": "unverifiable",
+      "evidence": "No exception type reachable from runner.run other than ProbeError was found to carry a 'findings' detail; not established."
+    },
+    {
+      "claim": "STATEMENT_UNDERSPECIFIED",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The narrative comments in tests.patch (attempt 1, founder's machine, 'before the fix') were not reported.",
+    "The _locate omission of a multiline listed-literal finding when a line-local finding exists (reproduced).",
+    "_scan_report copying foreign finding fields verbatim (reproduced)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "One Codex reason rests on a construction rule that does not exist (factual disagreement); the reporting defects are real but diagnostic-only and ungraded, to be recorded under the same ruling as pr-1397.",
+      "The 31 fail-to-pass tests reproduce exactly and discriminate."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "factual"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

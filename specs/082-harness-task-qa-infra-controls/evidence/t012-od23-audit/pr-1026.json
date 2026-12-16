@@ -1,0 +1,41 @@
+{
+  "taskId": "pr-1026",
+  "candidates": [
+    {
+      "value": "max_strands",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Keyword of HookIngest called by the oracle test as HookIngest(self.store, max_strands=3); not in statement or initial tree.",
+      "mutant": {
+        "edit": "view_hooks.py: max_strands -> strand_limit",
+        "failingIds": [
+          "test_view_hooks.MappingTests.test_strand_tracking_is_bounded_and_the_overflow_is_announced_once"
+        ]
+      }
+    },
+    {
+      "value": "view_ingest",
+      "kind": "name",
+      "pinned": false,
+      "reason": "New module name; asserted only by test_view_serve.ModuleBoundaryTests, which is not in the oracle. test_view_hooks only checks that view_hooks does not load view_serve or network modules, not where the shared refusal lives.",
+      "mutant": {
+        "edit": "rename agent_braid/view_ingest.py to view_ingest_limits.py and every import",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "view_roots",
+      "kind": "name",
+      "pinned": false,
+      "reason": "New module name; asserted only by test_view_serve.ModuleBoundaryTests, which is not in the oracle (oracle modules: test_view_cli, test_view_hooks).",
+      "mutant": {
+        "edit": "rename agent_braid/view_roots.py to view_root_registry.py and every import",
+        "failingIds": []
+      }
+    }
+  ],
+  "proposedAddendum": [
+    "`HookIngest` takes the keyword `max_strands`: the most strands it tracks at once."
+  ],
+  "note": "Baseline solved tree passes all 106 oracle ids. The gap reason stream-truncated asserted by the max_strands test exists in the initial tree."
+}

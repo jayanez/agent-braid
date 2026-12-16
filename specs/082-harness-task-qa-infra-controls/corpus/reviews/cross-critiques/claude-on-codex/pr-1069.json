@@ -1,0 +1,305 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1069",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+    "sha256": "fc89bec2b34790ee60ebd497f4e444af169200c181cb2ccf4daef2272b9af4d5",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_COVERAGE: The listed oracle does not check the supervisor integration needed to distinguish unrelated processes from the child's processes.",
+      "MOCKED_PROCESS_LAYOUT: The graded process-table fixture derives its layout from the candidate's own constants, permitting incorrect platform offsets to pass."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1069.json",
+    "sha256": "0b5955653c892f2f770d2cb86be3fae0e67bdb32d9d704ca9187ad6fe3a0ec18",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record, statement, statement addendum (corpus/statement-addenda.json), tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json (including rebuild20261216od27) and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. Each oracle module (and every test module tests.patch touches) was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and the merged results graded with har_task_qa.grade. Factual claims were checked by single-edit mutants of the solved tree graded the same way and by throwaway reproductions; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14/OD-16/OD-17), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t009_attempt",
+      "test_harness_containment_macos"
+    ],
+    "oracle": {
+      "failToPass": 20,
+      "passToPass": 101,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 83,
+    "initialFailToPassClasses": "test-error 19, assertion 1",
+    "collectedOutsideOracleNote": "83 ids outside the oracle, all in test_harness_containment_macos (SupervisedRunTests, LiveOutputTests, RefusalTests, the macOS-only real process-table test and others); on macOS they pass on the solved tree and mostly test-error on the initial tree (the host() helper patches the new _process_links name); the Linux-built oracle excludes them.",
+    "mutants": [
+      {
+        "edit": "agent_braid/harness_containment_macos.py _resource_limit: measure every new same-uid process again (observe them, but no lineage.members filter)",
+        "modulesRun": [
+          "test_harness_containment_macos"
+        ],
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "nonOracleWatch": {
+          "test_harness_containment_macos.SupervisedRunTests.test_the_memory_watchdog_measures_only_the_childs_own_tree": "assertion",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not": "test-error",
+          "test_harness_containment_macos.SupervisedRunTests.test_the_noise_counts_are_integers_in_the_run_evidence": "pass",
+          "test_harness_containment_macos.ProcessAccountingTests.test_the_real_process_table_agrees_with_the_os": "pass"
+        }
+      },
+      {
+        "edit": "agent_braid/harness_containment_macos.py _sweep: kill every new same-uid process again (no lineage.members filter in the loop)",
+        "modulesRun": [
+          "test_harness_containment_macos"
+        ],
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "nonOracleWatch": {
+          "test_harness_containment_macos.SupervisedRunTests.test_the_memory_watchdog_measures_only_the_childs_own_tree": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle": "assertion",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_the_noise_counts_are_integers_in_the_run_evidence": "pass",
+          "test_harness_containment_macos.ProcessAccountingTests.test_the_real_process_table_agrees_with_the_os": "pass"
+        }
+      },
+      {
+        "edit": "agent_braid/harness_containment_macos.py run supervision: drop state.update(unrelatedProcesses=..., unreadableProcesses=...) from the run evidence",
+        "modulesRun": [
+          "test_harness_containment_macos"
+        ],
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "nonOracleWatch": {
+          "test_harness_containment_macos.SupervisedRunTests.test_the_memory_watchdog_measures_only_the_childs_own_tree": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle": "test-error",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_the_noise_counts_are_integers_in_the_run_evidence": "test-error",
+          "test_harness_containment_macos.ProcessAccountingTests.test_the_real_process_table_agrees_with_the_os": "pass"
+        }
+      },
+      {
+        "edit": "agent_braid/harness_containment_macos.py: _KP_PPID, _KP_PGID = 552, 556 instead of 560, 564 (wrong real kinfo_proc offsets)",
+        "modulesRun": [
+          "test_harness_containment_macos"
+        ],
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "nonOracleWatch": {
+          "test_harness_containment_macos.SupervisedRunTests.test_the_memory_watchdog_measures_only_the_childs_own_tree": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not": "pass",
+          "test_harness_containment_macos.SupervisedRunTests.test_the_noise_counts_are_integers_in_the_run_evidence": "pass",
+          "test_harness_containment_macos.ProcessAccountingTests.test_the_real_process_table_agrees_with_the_os": "assertion"
+        }
+      }
+    ],
+    "mutantNote": "The four mutants were graded on the oracle ids of test_harness_containment_macos (the only module they touch); the har_t009_attempt module is unchanged by them.",
+    "throwawayReproductions": [
+      {
+        "what": "solved tree: scripts/har_t009_attempt.refusal_evidence on one refused record with unrelatedProcesses=5000, unreadableProcesses=3",
+        "result": "[{'entry': 'launch', 'refused': 'x', 'unreadableProcesses': 3}]: the integer 5000 is dropped by the inherited _int range -1000..1000"
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/recheck-t009-accounting.md",
+      "specs/065-native-claude-containment/evidence/t009-selfcheck2-20261104.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "statementAddendum": "2 lines in corpus/statement-addenda.json (OD-27 public-interface addendum): the process-table read refusal code process-accounting-failed; the integer counts unrelatedProcesses/unreadableProcesses in the run evidence and their integer-only copy into probeRuns and refusal_evidence",
+    "od27": "statement regenerated on the committed oracle (rebuild20261216od27.statementRegeneratedOnCommittedOracle); oracle and patches byte-identical",
+    "inventoryFailToPass": 1,
+    "failToPassOnlyObservedCount": 19,
+    "ablation": {
+      "hunks": 16,
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 7
+      },
+      "ungradedFraction": 0.4375,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "26,8",
+          "old": "26,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "448,12",
+          "old": "446,10"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "922,10",
+          "old": "884,8"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1044,8",
+          "old": "984,9"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1419,19",
+          "old": "1360,13"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1520,7",
+          "old": "1451,7"
+        },
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "1530,4",
+          "old": "1461,4"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_COVERAGE (fact): the oracle does not check the supervisor integration that keeps unrelated processes out of the memory watchdog and the sweep.",
+      "classification": "verified-true",
+      "evidence": "Mutant watchdogall (_resource_limit measures every new same-uid process): all oracle ids pass; the excluded test_the_memory_watchdog_measures_only_the_childs_own_tree fails (assertion) and test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not errors on macOS. Mutant sweepall (_sweep kills every new process): all oracle ids pass; the excluded test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle fails. t009-ablation pr-1069: 7 of 16 hunks ungraded, including old 984,9 (_resource_limit), old 1360,13 (evidence counts and lineage to _sweep), old 1451,7 and 1461,4 (_sweep)."
+    },
+    {
+      "claim": "ORACLE_COVERAGE (fact): the supervised-run tests that check unrelated processes are neither measured nor killed, that unreadable members refuse, and that the noise counts reach the run evidence are in neither oracle list.",
+      "classification": "verified-true",
+      "evidence": "test_an_unrelated_new_process_..., test_an_unreadable_member_refuses_..., test_the_memory_watchdog_measures_only_the_childs_own_tree and test_the_noise_counts_are_integers_in_the_run_evidence are absent from the record; they run the real supervisor and pass only on macOS. Mutant nonoise (counts not written to the run evidence): oracle passes, test_the_noise_counts_are_integers_in_the_run_evidence errors on macOS."
+    },
+    {
+      "claim": "ORACLE_COVERAGE (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-13/OD-14: ungraded hunks reject no task; a task is accepted when its oracle discriminates the central behaviour, labelled with-gap. Graded here: the kinfo process-table read that needs no task access (_kinfo, _user_processes, _process_links), _task_resident failing closed only for a live unreadable process, _unreadable_tasks counting without raising, the _Lineage classification (grandchildren, reparented group members, vanished processes) and the integer-only driver copy, by 20 fail-to-pass ids. Not graded: the wiring that scopes the watchdog and the sweep to the lineage. The watchdogall mutant reintroduces a run-level refusal on an unreadable unrelated process and still passes, so the gap reaches the run-level outcome the title names; the task belongs in the with-gap class (ungraded-hunk) and outside the clean subset."
+    },
+    {
+      "claim": "MOCKED_PROCESS_LAYOUT (fact): the graded kinfo fixture is built from the implementation's own offset constants, so wrong platform offsets pass.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_containment_macos.py:1436-1445 kinfo_record packs at mac._KP_STAT/_KP_PID/_KP_PPID/_KP_PGID and mac._KINFO_BYTES. Mutant offsets (_KP_PPID, _KP_PGID = 552, 556): every oracle id passes; only test_the_real_process_table_agrees_with_the_os fails, and it skips off darwin (line 1496) and is not an oracle id."
+    },
+    {
+      "claim": "MOCKED_PROCESS_LAYOUT (weight): reject.",
+      "classification": "policy",
+      "evidence": "The real struct layout is a platform fact checkable only on macOS; the Linux-built oracle cannot grade it by construction (pinned build host). The unit tests grade the reading logic (ESRCH and size-0 as gone, any other error or a foreign pid as process-accounting-failed with flavor _KERN_PROC, the start time and link fields). An ungraded platform constant is a with-gap item under OD-14, not grounds for reject."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour fail: the listed lineage and process-reader unit tests do not establish that the supervisor uses those helpers.",
+      "classification": "verified-true",
+      "evidence": "Same evidence as ORACLE_COVERAGE: mutants watchdogall and sweepall keep the helpers and drop their use; all oracle ids pass."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour fail: several listed refusal and launch tests exercise pre-existing validation.",
+      "classification": "verified-true",
+      "evidence": "The 6 RefusalTests ids and the LiveOutputTests id are test-error on the initial tree because the host() helper (line 172) patches the absent _process_links attribute (AttributeError reproduced); their assertions are about pre-existing checks. test_sweep_never_runs_as_another_user errors the same way and also calls the new _sweep(uid, baseline, lineage) signature."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour (weight): those ids count as fail-to-pass.",
+      "classification": "policy",
+      "evidence": "OD-10 counts test-error to pass as fail-to-pass by construction. They inflate the count (7 ids here; the Claude blind review counts 11 with the sweep-user and others) but they also require the new _process_links name to exist; the discriminating ids are the 8 ProcessAccountingTests ids, the 3 lineage ids and the driver id."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect concern: the driver copies the counts through the existing _integers helper, which drops integers outside -1000..1000, although the statement says they are copied when they are integers.",
+      "classification": "verified-true",
+      "evidence": "Throwaway reproduction: refusal_evidence drops unrelatedProcesses=5000. statement.md addendum line 2 says 'only when they are integers'. The oracle (test_the_noise_level_of_a_run_is_printed_as_integers_only) uses 12, 9, 3, 2 and non-integers only, so either reading passes."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect concern (weight).",
+      "classification": "policy",
+      "evidence": "A statement/reference mismatch that no oracle id distinguishes; an agent copying every integer passes. Record it in the adjudication (OD-16 style, frozen reference not edited); the addendum wording could say 'small integers'. Not grounds for reject."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect concern: the lineage hunk documents that a descendant reparented after setsid before it is observed can be classified as unrelated.",
+      "classification": "verified-true",
+      "evidence": "Solved tree agent_braid/harness_containment_macos.py:966-968 (_Lineage docstring 'Residual: ...'). A documented limit of the polled design of the historical fix."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect concern: the watchdog, sweep and backend evidence integration are not directly checked.",
+      "classification": "verified-true",
+      "evidence": "Mutants watchdogall, sweepall, nonoise (above); t009-ablation ungraded hunks."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState concern / statementClarity concern: the statement does not define child versus unrelated processes, memory accounting or sweep behaviour; test names and bodies carry the effective specification.",
+      "classification": "verified-true",
+      "evidence": "statement.md: one-line reported behaviour plus two addendum lines. OD-8(c) fixes this form; the private names and expected cases are literal in tests.patch (the Claude blind review notes the same and that OD-18 could list them). The task is solvable because tests.patch is applied."
+    },
+    {
+      "claim": "exploitableTestWeaknesses fail: a partial solution can implement the helpers and the driver while leaving _resource_limit and _sweep unchanged; incorrect offsets pass the mocked checks.",
+      "classification": "verified-true",
+      "evidence": "Mutants watchdogall, sweepall and offsets all pass every oracle id. Weight as for ORACLE_COVERAGE and MOCKED_PROCESS_LAYOUT (policy, with-gap)."
+    },
+    {
+      "claim": "Common observation: 20 fail-to-pass and 101 pass-to-pass tests; several new supervised-run tests are in neither list.",
+      "classification": "verified-true",
+      "evidence": "Record counts; reproduction: 20 fail initially and pass solved, 101 pass on both, no mismatch; build report inventoryFailToPass 1, failToPassOnlyObserved 19."
+    },
+    {
+      "claim": "Common observation: the evidence filtering inherits the small-integer range; the oracle checks small values and non-integers, not large integer counts.",
+      "classification": "verified-true",
+      "evidence": "Throwaway reproduction above; test_the_noise_level_of_a_run_is_printed_as_integers_only uses only small integers, a path string and True."
+    },
+    {
+      "claim": "Common observation: the real process-table test is platform-guarded and absent from the oracle.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_containment_macos.py:1495-1497 skipTest off darwin; not in the record's oracle lists; on macOS it passes on the solved tree and fails under the offsets mutant."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The integer-range mismatch: the addendum says the counts are copied when they are integers, but the reference drops integers outside -1000..1000 (inherited _int); no oracle id distinguishes the two readings (reproduced).",
+    "The documented setsid/reparenting residual of _Lineage (a limit of the reference, recorded in its own docstring)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Facts agreed: the watchdog and sweep scoping, the evidence counts and the real kinfo offsets are ungraded on the Linux oracle (four mutants pass every oracle id).",
+      "The process-table read without task access, the fail-closed task read, the unreadable count and the lineage classification are graded by 20 fail-to-pass ids; under OD-13/OD-14 the task is accepted with the label with-gap: ungraded-hunk, outside the clean subset. The gap reaches the run-level outcome the title names (watchdogall mutant), which the label should state.",
+      "Record in the adjudication the statement/reference mismatch on the integer range (no oracle id distinguishes it).",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:45:14Z",
+  "executionAuthorization": false
+}

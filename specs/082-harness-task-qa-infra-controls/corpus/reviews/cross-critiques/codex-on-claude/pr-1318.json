@@ -1,0 +1,109 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1318",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1318.json",
+    "sha256": "b0adb9eb8cce141d9cedd757be0f2bb2a5888016cb0f0710e86eb3ec331c426a"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1318.json",
+    "sha256": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6 states the desired behavior without prescribing the dictionary implementation in _task/reference-solution.patch:13-23."
+    },
+    {
+      "claim": "The two fail-to-pass tests check deduplication across a shifted page boundary and avoidance of a false duplicate marker; 36 tests are listed as pass-to-pass.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:28-45 contains both tests; _task/pr-1318.json lists those two fail-to-pass IDs and 36 pass-to-pass IDs. The initial pages implementation extends a list at repo/scripts/sync_github_tracking.py:225-234, and remote_inventory raises for repeated markers at line 253."
+    },
+    {
+      "claim": "The reference solution is minimal and correct: it uses a dictionary keyed by id.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch:8-23 has one functional hunk keyed by id. It addresses the demonstrated overlap, preserving first-seen order and retaining the last payload for a repeated id. Whether the demonstrated coverage is sufficient for the broader correctness judgement depends on the review bar."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state, with clarification from the test docstring.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-13 identifies the behavior and tests; _task/tests.patch:18-45 supplies the overlap example and calls pages and remote_inventory; repo/scripts/sync_github_tracking.py:225-260 shows the affected code."
+    },
+    {
+      "claim": "Deduplication by number instead of id would pass and is equivalent here.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:24-32 makes id a one-to-one function of number for the sole fixture, so the two keys are equivalent on that fixture. This does not establish equivalence for all inputs to pages; repo/scripts/sync_github_tracking.py:238-260 also calls it for milestones and sub-issues. The weight of this coverage gap depends on the acceptance bar."
+    },
+    {
+      "claim": "The statement is accurate.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6 describes listing records once across shifted pages, matching the behavior exercised in _task/tests.patch:28-45 and implemented in _task/reference-solution.patch:18-23."
+    },
+    {
+      "claim": "The rights basis is repository history under the stated split license, and the patches add no third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1318.json records that provenance and rights basis; repo/LICENSE:9-20,25-36,61-63 describes the license split. The patch contents show no apparent third-party material, but authorship and complete provenance cannot be independently established from those files alone."
+    },
+    {
+      "claim": "Construction checks passed: this task's tests patch touches tests paths and its reference patch touches code paths.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1-4 touches tests/test_github_tracking.py; _task/reference-solution.patch:1-4 touches scripts/sync_github_tracking.py."
+    },
+    {
+      "claim": "No evidence narrative is in either patch.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:18-21 includes a dated audit incident and its duplicate-marker error in a test docstring. No separate evidence file is patched, but the statement that no evidence narrative occurs in the patches is too broad."
+    },
+    {
+      "claim": "Across tasks, tests that error in their own frame on missing names, keys, or keywords are excluded from both oracle lists, and some tasks consequently lose direct behavior tests or whole pass-to-pass modules.",
+      "classification": "unverifiable",
+      "evidence": "The supplied pr-1318 files do not establish this corpus-wide observation. Moreover, rules.md's oracle construction rule says exceptions in a test's own code are counted when the test passes after the reference solution; the reported observed classification conflicts with that rule if it occurred."
+    },
+    {
+      "claim": "The statement's 'tests that pass now' count is the pass-to-pass count, not every test that passes initially.",
+      "classification": "unverifiable",
+      "evidence": "_task/statement.md:8 and _task/pr-1318.json show the stated count and the 36 listed pass-to-pass IDs, but they do not establish the total number passing initially. The reported execution results are not supplied."
+    },
+    {
+      "claim": "The task should be accepted because it is small, precise, and well pinned.",
+      "classification": "policy",
+      "evidence": "The reference has one functional hunk and the two added tests target the stated overlap (_task/reference-solution.patch:8-23; _task/tests.patch:28-45). Both tests use the same issue-shaped fixture, leaving other cases untested. OD-13 makes ungraded-hunk measurement descriptive and does not by itself reject a task; the overall acceptance judgement remains a review-bar decision."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude explicitly identified that deduplication by number would also pass the supplied fixture. The Codex review identified the broader fixed-fixture weakness but did not name number as an alternative key.",
+    "Claude reported a corpus-wide discrepancy in how some test-frame exceptions were classified. The supplied task files do not independently verify that observation, and rules.md specifies a different rule."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The statement identifies the reported behavior, and both added tests exercise the relevant pagination overlap and its inventory consequence.",
+    "The single reference hunk addresses that case. The tests leave meaningful generalization gaps, including identity choice and changed payloads, but the supplied owner rulings do not make those gaps a rejection reason by themselves."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-1318.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/scripts/sync_github_tracking.py",
+    "repo/tests/test_github_tracking.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T22:59:48Z",
+  "rawOutputSha256": "f818353798761eb830a250acbadce548ca537b28c05fa03d06e346515e248dca",
+  "executionAuthorization": false
+}

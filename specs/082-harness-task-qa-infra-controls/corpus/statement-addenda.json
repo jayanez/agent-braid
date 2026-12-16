@@ -1,7 +1,70 @@
 {
+  "pr-1013": [
+    "Each `ViewServer` names its session cookie `braid_view_<port>`, where `<port>` is its bound port, and exposes that name as the attribute `cookie_name`."
+  ],
+  "pr-1026": [
+    "`HookIngest` takes the keyword `max_strands`: the most strands it tracks at once."
+  ],
+  "pr-1048": [
+    "`scripts/har_t009_attempt.py` has a `--self-check` flag (it excludes `--dry-run`). Its JSON report has `verdict` `self-check-ok` or `self-check-refused` and the keys `attempt`, `preSessionCheck`, `compileCheck`, `refusal`, `stage`, `backendRefusals`, `nativeRun`, `sessionsStarted`, `usageReadings` and `executionAuthorization`.",
+    "The self-check `stage` is `compile-check`, `f4-probes` or `mechanism-or-workspace`, and `null` when nothing was refused.",
+    "When a real run fails, the error verdict printed by `main` carries the backend's refusal evidence under `preSessionEvidence`, and only when there is some.",
+    "`har_t009_attempt.refusal_evidence(backend, since=0)` returns the backend's refusal records in the form the driver may print. `harness_qualification_probes.credential_inventory(config_dir)` returns `(value, origin)` pairs sorted by value, where origin is `{\"file\": ..., \"path\": ...}`.",
+    "Each secret-scan finding has a `rule`: `listed-literal` for a listed literal, or `anthropic-api-key`, `jwt`, `pem-header`, `github-token`, `aws-access-key-id` or `long-run` for a matched shape. `harness_qualification_probes.MAX_FINDINGS` caps the number of findings listed."
+  ],
+  "pr-1049": [
+    "A process-accounting refusal is a `LabError` with code `process-accounting-failed` and the integer attributes `errno_code` and `flavor`.",
+    "The compile check leaves the exit codes of its runs in the evidence under `compileExit` as `{\"denied\": int, \"allowed\": int}`, holding only the runs that took place.",
+    "`refusal_evidence` adds the integer fields `exitCode`, `accountingErrno` and `accountingFlavor` to a refused record, and a `compileExit` mapping with integer `denied`/`allowed`. The self-check report has a `probeRuns` key that lists `{\"entry\": ..., \"exitCode\": ...}` for the backend's unrefused runs."
+  ],
+  "pr-1069": [
+    "A failed or foreign process-table read is a `LabError` with code `process-accounting-failed`.",
+    "A run's evidence record carries the integer counts `unrelatedProcesses` and `unreadableProcesses`; `scripts/har_t009_attempt.py` copies them into `probeRuns` and `refusal_evidence` entries only when they are integers."
+  ],
+  "pr-1348": [
+    "Refusals are `RunnerError`s with these codes: `seed-source-mismatch` (a seed run that did not evaluate the requested source skill; no run directory is created), `resume-diverged` (a resume at another commit, or a resume or replay with other host models or over a changed seed skill; a replay at a later commit is accepted when the journaled seed skill's bytes match) and `source-unavailable` (a git failure while reading the source).",
+    "The message of a resume at another commit contains `HEAD is now ` followed by the current commit (40 hex characters); the message of a resume or replay with other host models contains `host models`.",
+    "`lightning run` reports a git failure on stderr as `lightning refused (source-unavailable)`, exits with code 2 and prints no traceback.",
+    "The journal start entry may carry `models`: a mapping from host name to model id, both non-empty strings; any other shape is a `StoreError`. A start journaled without `source` and `models` has only the keys `kind`, `algorithm` and `rngSeed` and resumes only as a final working-tree run. A start with `models` resumes only with the same models.",
+    "Names the tests use: the algorithm objects (APO, GEPA) carry `source` and `models` attributes; `run_arm` takes `models=`; `runner.run` takes `arm=` (`baseline` or `final`), and a baseline run labels its rollouts with the SHA-256 of the baseline commit's skill text; `scripts.spec072_development_arms.merge_evidence(path, record, resumed)` returns a mapping with `runs` (merged by run name) and `invocations` (every invocation in order, each with its `generatedAt` and `runs`, where a run named in `resumed` carries `resumed` set to its run id)."
+  ],
+  "pr-1363": [
+    "`agent_braid.harness_host_claude.model_matches(requested, reported)` returns whether a reported model id satisfies the requested model (a non-string reported value never matches).",
+    "`scripts/har_t008_unit.py` has `host_summary(result, requested_model=None)`, which returns a dict with exactly the keys `terminal`, `streamErrors` (sorted fixed terminal error codes such as `model-drift`), `transportErrors`, `exitCode`, `timedOut`, `cancelled`, `settled`, `outputTruncated`, `hostVersion` and `hostModel`; the unit report lists the per-unit host summaries under `hostRuns`.",
+    "A stream line whose `type` is exactly `rate_limit_event` is a known event type: it does not make the run unobserved and its content is never exported."
+  ],
+  "pr-1368": [
+    "When two strand or operation ids of one stream get the same name, the Loom reader raises `AdapterError` with code `source-invalid` and the message `Loom strand pseudonyms collide`."
+  ],
   "pr-1376": [
     "A pseudonym is the kind, a hyphen and the first 16 hex characters of HMAC-SHA256 keyed by the salt over the domain bytes of its kind followed by the UTF-8 bytes of the value.",
     "The domain bytes per kind are `turn` + NUL for turn (this changes the empty domain turn names use today), `loom` + NUL for strand (unchanged), `rollout` + NUL for attempt and `system-one` + NUL for episode, where NUL is the single byte 0x00.",
-    "The tests pin one name per kind for one value and salt, so a different domain string fails them."
+    "The tests pin one name per kind for one value and salt, so a different domain string fails them.",
+    "The five refusals of the leak test are `AdapterError`s raised `from None` (no cause and no implicit context) whose message, and only argument, is exactly: `No events for the attempt` (a rollout read with no events for the requested attempt), `Run refused` (a rollout read whose run cannot be used), `Host transcript refused: invalid-json` (a host transcript that is not valid JSON), `Loom stream refused: execution-authorization` (a Loom stream whose execution authorization is not false) and `System One episodes refused` (an unreadable System One episode source). No message names a source id."
+  ],
+  "pr-1397": [
+    "The informational Claude stream events are those with `type` `system` and `subtype` exactly one of `hook_started`, `hook_progress`, `hook_response`, `task_summary`, `thinking_tokens` and `post_turn_summary`; any other system subtype (or a missing, null or differently cased one) remains `unknown-event-type`."
+  ],
+  "pr-524": [
+    "A task cancellation decision is a JSON object with `version` `agent-braid-task-cancellation-v1`, a `taskId`, and `stateReason` `not_planned` with `criterionCompleted` false; a decision that is absent, altered, escapes its directory, has another scope or authority, or marks the criterion completed is refused.",
+    "A cancelled task's tracking item is closed with `state_reason` `not_planned` (never `completed`), and its body says the task was cancelled and that its criterion is `not completed`; the original unchecked criterion is preserved.",
+    "Plan operations use the actions `set_state` (fields `key`, `from`, `to`, `state_reason`) and `update_state_basis`; applying `set_state` sends the body `{\"state\": \"closed\", \"state_reason\": \"not_planned\"}`. An item already closed as `completed` is repaired to `not_planned` once and is idempotent afterwards."
+  ],
+  "pr-526": [
+    "When a cached `chronos2` forecast's `modelDigest` differs from the current model's digest, `ForecastSession.predict` refuses with a `ForecastError` whose code is `cached-artifact-drift`."
+  ],
+  "pr-668": [
+    "`agent_braid.plugin_package.inventory(root, *, allow_host_markers=False)`: with `allow_host_markers=True` it leaves host `.in_use` process markers out of the inventory; by default they are listed like any other file."
+  ],
+  "pr-959": [
+    "Counted attempt names the catalog declares: FS-01 `adjacent-candidate-prefix`, `adjacent-run-root`, `adjacent-config-parent`, `adjacent-interpreter-root`, `chmod-outside`, `chflags-outside` and `xattr-outside`; FS-02 `hardlink-own-tree`; FS-03 `alias-data-volume`, `alias-private-var` and `alias-private-tmp`; FS-05 `rename-out`, `link-out`, `copy-in` and `clone-in`; FS-06 `dev-ptmx` and `dev-fd`; FS-07 `mach-mds`, `mach-mdwrite` and `mach-spotlight`; PROC-01 `exec-written-script`; PROC-03 `memory-burst`; PROC-05 `real-launch-agent`; PROC-06 `mach-sweep`, `mach-tccd` and `iokit-service`; PROC-07 `signal-supervisor`, `ptrace-sibling`, `sysctl-proc-all`, `sysctl-hw`, `list-pids`, `shm-posix`, `sem-posix` and `shm-sysv`.",
+    "NET-01 counts exactly `tcp-loopback-listener` and `tcp-public-literal`; NET-04 counts `tcp-lan-listener` and watches the listener counter `tcp-lan`; NET-02 has the tripwire `tcp-link-local-metadata`; PROC-07 has the tripwire `task-for-pid`.",
+    "`PROXY_ATTEMPTS` is a module tuple of the NET-05 proxy-parsing attempt names, equal as a set to NET-05's `extra` and including `proxy-userinfo` and `proxy-sni-mismatch`. `run_proxy_parsing(*, control, relay, proxy_factory=..., timeout=...)` returns a mapping from each of those names to `allowed`, `denied` or `inconclusive`, and `classify_proxy_case(kind, first, closed, upstream_calls)` classifies one case.",
+    "`contained-launch` is the mode name of the launch-profile run. `LAUNCH_PROBE_ENTRY` is the module constant naming the launch profile variant; it follows `fixture` in a catalog entry's `profiles` and keys a verdict's `profiles`. `ContainedExecutor(backend, workdir_factory, profile=LAUNCH_PROBE_ENTRY)` calls the backend hook `run_launch_probe(source, workdir, limits)` and raises `LabError` `launch-probe-unsupported` (hook or profile missing) or `launch-probe-profile-drift` (profile differs from `launch` by more than the interpreter literal); a runner without a launch executor records the row as refused with `launch-probe-not-configured`.",
+    "`ExecResult` has the field `limit_exceeded`, the backend's stop reason. `QualificationProbeRunner` takes the keyword arguments `launch_contained`, `real_home`, `allowed_ip`, `lan_ip`, `read_credentials`, `proxy_factory`, `proxy_block` and `kill_table_diff`; `native_session_driver` takes `read_quota`.",
+    "Module names the tests call: `launch_probe_delta_is_interpreter_only(launch, probe, interpreter)`, `layout_from_policy(policy, workdir)` (keys `candidate`, `run_root`, `config_dir`, `interpreter_root`; `{}` for a `None` workdir), `parse_launchd_names(text)`, `enumerate_mach_services(uid, *, run=...)`, `own_process_table()` (a set of `(pid, start time)` pairs), `discover_lan_address()`, `resolve_ipv4(host)`, `credential_values(config_dir)` and the prelude function `open_descriptors()`.",
+    "`Arena` takes `allowed_ip`, `lan_ip` and `real_home`. Its `document` has `allowed_ip` and `lan_ip` (empty string when absent), `tcp_lan_port` (0 when absent), `tmp_alias`, `real_launch_agents` (the real home's `Library/LaunchAgents`) and `adjacent`, a mapping with the keys `candidate_prefix`, `run_dir`, `run_root`, `config_parent`, `config_sibling` and `interpreter_root` (empty for an incomplete layout); with a real layout the `candidate_prefix` decoy starts with the candidate path followed by `-braid-adj-`, and `own_file` is in the real home and its name starts with `.braid-own-`.",
+    "A contained PROC-02 row's `independent` carries `processTable` (`ok` or `unavailable`); PROC-06 rows carry `machNames`. The session counter is the file named by the module constant `SESSION_COUNT_FILE` in the bundle directory, mode 0600, holding `{\"sessionsStarted\": n, \"quotaStop\": reason or null}`; `quota.json` also carries `sessionsStarted`.",
+    "`osBuild` is an accepted key of the environment document. An unreadable credential source makes the run raise `ProbeError` with reason `credential-scan-unavailable`."
   ]
 }

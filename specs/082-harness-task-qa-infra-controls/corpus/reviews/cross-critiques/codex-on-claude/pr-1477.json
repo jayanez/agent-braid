@@ -1,0 +1,113 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1477",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1477.json",
+    "sha256": "1ee70e33f3b5dccf6b98250249ef8a2b0970dfa7dbb5c37d4dbde0e65f7fbcb2"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1477.json",
+    "sha256": "cf94d1831c7903b288abb095cabb443ab2f9be03f04ec6ffa3d49aab44dbf4b2"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution, and tests.patch holds tests only.",
+      "classification": "policy",
+      "evidence": "_task/statement.md lists the title, finding IDs and failing test IDs without implementation code. _task/tests.patch changes only two test files, but lines 110–111 identify the RecursionError handler and line 217 describes profile-rule re-evaluation. Whether those test comments constitute disqualifying leakage depends on the bar."
+    },
+    {
+      "claim": "The oracle discriminates the new binding, but much of the fail-to-pass count comes from the new verify_receipt keyword arguments; about eight cases carry the behavioral signal.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:53–60 changes the shared helper to pass the compilation inputs; the initial verify_receipt signature at repo/agent_braid/harness_assurance_receipts.py:287 does not accept them. The five C67 receipt cases and three risk cases in _task/tests.patch:138–173,185–208,226–248 test the new behaviors. The exact runtime distribution is addressed separately."
+    },
+    {
+      "claim": "The reference solution is minimal and correct and reproduces the oracle.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch changes three assurance modules and implements the tested bindings and guards, but minimality is a judgment. Some refactoring and documentation changes are not separately established as necessary by the cited tests. OD-13 makes ungraded-hunk measurement descriptive, not a rejection reason by itself; the claimed run result was not independently reproduced."
+    },
+    {
+      "claim": "The task is solvable from the statement, initial state and tests because the needed signatures and refusal reasons are available.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:53–60,138–173,226–248 exposes the new arguments, examples and refusal reasons. The statement itself leaves several behaviors implicit, so the sufficiency of reconstructing their general boundaries from tests depends on the acceptance bar."
+    },
+    {
+      "claim": "Refusing everything or accepting everything would fail the oracle.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:201,233–234,243–244 requires successful operations, while lines 142–154,205–208,229–237 require refusals. This rules out those trivial strategies but does not establish that all narrower test-specialized solutions are excluded."
+    },
+    {
+      "claim": "The duplicated title and six opaque finding IDs are noise rather than misdirection, and reliance on tests for specification is by construction rather than a defect.",
+      "classification": "policy",
+      "evidence": "_task/statement.md repeats the binding title and lists six bare IDs; it also lists descriptive failing test IDs. rules.md says statements use the change title, commit-message behaviors and failing test IDs. Whether this construction adequately communicates the distinct human-only, surrogate and risk-reason requirements is the disputed acceptance question."
+    },
+    {
+      "claim": "The rights basis is the repository's own AGPL-3.0-only code and tests, with no third-party additions.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1477.json records that provenance and rights basis, and the inspected initial source and tests carry AGPL-3.0-only SPDX headers. The supplied files alone do not independently establish the full provenance of every addition."
+    },
+    {
+      "claim": "The scratch run reproduced all 42 fail-to-pass and 49 pass-to-pass outcomes with no mismatches or extra collected IDs, including three assertion failures and 39 test errors.",
+      "classification": "unverifiable",
+      "evidence": "The report describes a prior scratch run, but its per-test results are not supplied here. _task/pr-1477.json records the 42 and 49 oracle IDs; counts alone do not establish the reported execution outcomes."
+    },
+    {
+      "claim": "The C67 and profile-binding tests exercise resealed and other-input artifacts, profile-rule re-evaluation, hidden default reasons, independent human-only floors and invalid-surrogate fallback.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:138–173 covers the receipt cases, including mocking verify_artifact for the human-only checks; lines 185–208 and 216–248 cover default reasons and profile binding."
+    },
+    {
+      "claim": "Thirty-seven of the 42 fail-to-pass IDs are TypeError test errors, largely caused by the shared verify helper's new arguments.",
+      "classification": "unverifiable",
+      "evidence": "_task/tests.patch:53–60 and the initial signature at repo/agent_braid/harness_assurance_receipts.py:287 support the mechanism, but the exact count and exception distribution require the unavailable per-test run results."
+    },
+    {
+      "claim": "The patch adds seven tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:138–173 adds five C67 test methods and lines 226–248 add two ProfileBindingTests methods. The hidden-reasons test is modified rather than newly added."
+    },
+    {
+      "claim": "The task should be accepted because the tests pin its behavior despite the inflated fail-to-pass count and terse statement.",
+      "classification": "policy",
+      "evidence": "The tests establish meaningful behavior, but the earlier Codex review identifies distinct requirements not explained by the reported-behavior bullets. rules.md requires the owner to settle review disagreements; policy.md does not resolve this statement-sufficiency question."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported an actual scratch-run comparison of all oracle IDs, including 37 TypeErrors, three assertion failures, 39 test errors overall and no outcome mismatches. The earlier Codex review was static and did not report those runtime measurements; they remain independently unverified here."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The reviews disagree on whether the terse statement and descriptive failing test IDs provide sufficient scope for requirements reconstructed from tests. REQ-008 requires owner adjudication of disagreements.",
+    "The oracle meaningfully exercises binding and the reference implements the tested guards, while the statement leaves human-only floors, surrogate handling and canonical risk reasons unexplained in its behavior bullets.",
+    "OD-13 does not make an ungraded reference hunk a rejection reason by itself; it does not settle the independent statement-sufficiency disagreement."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1477.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/harness_assurance.py",
+    "repo/agent_braid/harness_assurance_receipts.py",
+    "repo/agent_braid/harness_assurance_risk.py",
+    "repo/tests/test_harness_assurance_receipts.py",
+    "repo/tests/test_harness_assurance_risk.py"
+  ],
+  "recordedAt": "2026-12-14T23:02:19Z",
+  "rawOutputSha256": "8a8c696b72383eacf396b6149ee3af56264f7cd88b80fc80cf66fa72253ef152",
+  "executionAuthorization": false,
+  "ownerQuestion": "For this repository-history task, is it acceptable for the reported-behavior bullets to omit distinct requirements when descriptive failing test IDs and tests.patch expose those requirements, including human-only floors, surrogate handling and canonical risk reasons?",
+  "recommendation": "Reject as STATEMENT_UNDERSPECIFIED and ORACLE_EXCEEDS_STATEMENT if the statement must independently communicate those behaviors; otherwise accept with the limited behavioral signal and reliance on tests recorded as limitations."
+}

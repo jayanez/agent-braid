@@ -1,0 +1,215 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-1376",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376.json",
+    "sha256": "ff2166611e372bc2bda58df860b047bd8714695183943385bfe73dd9e5e4f47e"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/statement.md",
+      "sha256": "abbc2bf47475b51b4c4aa5b4741a948878ad6c059d26c8a30f62d40b22bf658c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/tests.patch",
+      "sha256": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/reference-solution.patch",
+      "sha256": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "failToPass": 4,
+    "passToPass": 26
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1376.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/AGENTS.md",
+      "repo/LICENSE",
+      "repo/NOTICE",
+      "repo/pyproject.toml",
+      "repo/tests/test_lightning_adapter.py",
+      "repo/tests/test_spec074_boundaries.py",
+      "repo/agent_braid/cli.py",
+      "repo/agent_braid/forecast_mcp.py",
+      "repo/agent_braid/lightning_adapter.py",
+      "repo/agent_braid/lightning_cli.py",
+      "repo/agent_braid/lightning_redact.py",
+      "repo/agent_braid/lightning_schema.py",
+      "repo/agent_braid/lightning_store.py",
+      "repo/agent_braid/mcp_advice.py",
+      "repo/agent_braid/mcp_runtime.py",
+      "repo/agent_braid/plugin_mcp.py",
+      "repo/agent_braid/plugin_registry.py",
+      "repo/agent_braid/system_one_shadow.py",
+      "repo/agent_braid/system_one_verified_mcp.py",
+      "repo/agent_braid/tooling_mcp.py",
+      "repo/agent_braid/tooling_telemetry.py",
+      "repo/agent_braid/trace_adapter.py",
+      "repo/agent_braid/view_loom.py",
+      "repo/scripts/spec074_capture_evidence.py",
+      "repo/examples/analysis/file-edits.json",
+      "repo/specs/023-recorded-trace-adapters/fixtures/generic.json",
+      "repo/specs/074-lightning-trace-consent/contracts/triplet.md",
+      "repo/tests/fixtures/view/loom/valid-corpus.jsonl"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 30,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests python3.13 -B -c 'import json, os; oracle = json.load(open(\\\"../_task/pr-1376.json\\\"))[\\\"oracle\\\"]; os.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *oracle[\\\"failToPass\\\"], *oracle[\\\"passToPass\\\"]])'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'git apply --check --reverse ../_task/tests.patch && git apply --check ../_task/reference-solution.patch && git apply ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"nl -ba repo/scripts/spec074_capture_evidence.py | sed -n '103,184p'\nrg -n 'spec074_capture_evidence|salt-invalid|lightning_adapter' repo/agent_braid/lightning_cli.py repo/tests/test_lightning_adapter.py repo/tests/test_spec074_boundaries.py\nrg --files repo -g '*mcp*.py' -g '*task*.schema.json' -g 'CONSTITUTION.md' -g '\"'!**/evidence/**'\"'\"",
+          "path": "/evidence/**"
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests python3.13 -B -c 'import json, os; oracle = json.load(open(\\\"../_task/pr-1376.json\\\"))[\\\"oracle\\\"]; os.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *oracle[\\\"failToPass\\\"], *oracle[\\\"passToPass\\\"]])'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests python3.13 -B -u - <<'PY'\n\nimport errno\nimport json\nfrom unittest.mock import patch\n\nfrom agent_braid import lightning_adapter as adapter\nfrom agent_braid import lightning_store as store\nfrom tests import test_lightning_adapter as samples\n\nfixture = samples.AdapterTests()\nfixture.setUp()\ntry:\n    run = fixture.attempt(content=False)\n    salt_file = run.root / store.SALT_FILE\n    assert not salt_file.exists()\n    with patch.object(store.RunStore, \\\"_write_new\\\", side_effect=OSError(errno.EROFS, \\\"Read-only test fixture\\\")):\n        try:\n            records = adapter.rollout_triplets(fixture.home, \\\"run-1\\\", \\\"at-1\\\")\n        except OSError as exc:\n            print(f\\\"Metadata-only rollout, with salt creation refused: OSError errno={exc.errno}\\\")\n        else:\n            print(f\\\"Metadata-only rollout, with salt creation refused: returned {len(records)} triplets\\\")\nfinally:\n    fixture.tearDown()\n\ntrace = json.loads(samples.TRACE.read_text())\ntrace[\\\"operations\\\"] = []\nwith patch.object(adapter.trace_adapter, \\\"read_trace\\\", return_value=adapter.trace_adapter.canonical_bytes(trace)):\n    try:\n        adapter.transcript_triplets(None, \\\"synthetic.json\\\", samples.SALT)\n    except adapter.AdapterError as exc:\n        print(f\\\"Host transcript with an empty operation list: {exc}\\\")\n\n\nimport unittest\n\nwith open(\\\"../_task/pr-1376.json\\\") as task_file:\n    oracle = json.load(task_file)[\\\"oracle\\\"]\n\nreal = adapter._pseudonym\ndef fixed_key_for_new_kinds(salt, value, kind=\\\"turn\\\"):\n    return real(samples.SALT if kind in (\\\"attempt\\\", \\\"episode\\\") else salt, value, kind)\n\nwith patch.object(adapter, \\\"_pseudonym\\\", fixed_key_for_new_kinds):\n    suite = unittest.defaultTestLoader.loadTestsFromNames(oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"])\n    result = unittest.TextTestRunner().run(suite)\n    print(f\\\"Oracle with fixed keys for attempt and episode: {result.testsRun} tests, success={result.wasSuccessful()}\\\")\n\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'git apply --check --reverse ../_task/reference-solution.patch && git apply --reverse ../_task/reference-solution.patch && git --no-optional-locks status --short --untracked-files=normal'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'git --no-optional-locks status --short --untracked-files=normal\n git apply --check ../_task/reference-solution.patch'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "Reviewed the task artifacts, oracle tests, exercised code and licensing, then ran `PYTHONPATH=tests python3.13 -B -m unittest <all 30 recorded IDs>` in `repo/` with Python 3.13.11 before and after `git apply ../_task/reference-solution.patch`. The initial run had 26 passes and four errors (exit 1), and the patched run had 30 passes (exit 0), matching the record. I also ran a fixed-key oracle check in memory and two targeted adapter probes, reversed the reference patch, and verified a clean worktree.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "_task/statement.md and _task/addendum.json give the pinned HMAC interface. The comment in IdentifierLeakTests.outputs in _task/tests.patch gives the exact `from None` syntax used by the reference refusal handlers. The assertion itself accepts any implementation that removes or suppresses the visible chain."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "In repo/tests/test_lightning_adapter.py, the domain test checks four known names and separation from the email tag, and the rollout test checks the name alongside redaction, rewards and losses. IdentifierLeakTests in repo/tests/test_spec074_boundaries.py checks serialized outputs, five refusal cases and an injected raw-ID control. The four initial errors occurred in test bodies as recorded. Both adapter tests raised KeyError for the missing attempt domain, and both leak tests encountered a StoreError before completing their checks. All 30 passed after patching. The rollout name expectation calls the production helper, and the episode assertion checks format and raw-ID absence."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The adapter hunks in _task/reference-solution.patch implement the pinned domains and the exercised refusal behavior. The _rollout hunk calls RunStore._salt even for metadata-only reads, and that method creates a file when the salt is absent. With salt creation mocked to fail with EROFS, the initial adapter returned three triplets and the patched adapter raised OSError. The _transcript allowlist also changed the existing safe `operation-limit` diagnostic from repo/agent_braid/trace_adapter.py to `other` for an empty operation list. The oracle exercises the naming and sampled refusal hunks. It leaves the allowlist fallback, _source's invalid-salt handling and both evidence-script hunks unverified."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/addendum.json supplies all four domain constants and the digest format. The initial _pseudonym in repo/agent_braid/lightning_adapter.py and _salt in repo/agent_braid/lightning_store.py provide the hashing and key sources. IdentifierLeakTests.outputs and test_no_output_or_error_names_a_source_id in repo/tests/test_spec074_boundaries.py supply the exact graded refusal texts and chain expectations."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "All 30 oracle tests passed with an in-memory mutation of repo/agent_braid/lightning_adapter.py that used a fixed fixture key for attempt and episode names. The pinned vectors in repo/tests/test_lightning_adapter.py use one salt, its rollout assertion derives the expected value through the same helper, and IdentifierLeakTests in repo/tests/test_spec074_boundaries.py supplies one episode salt and checks the public name's shape."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md clearly names the rollout attempt and System One episode changes, and _task/addendum.json makes the HMAC contract precise. The phrase 'drop raw refusal chains' leaves the five refusal cases and their exact messages to IdentifierLeakTests in repo/tests/test_spec074_boundaries.py. Those pinned messages are missing from the required interface details."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1376.json's rights basis matches repo/LICENSE and repo/NOTICE. Both patches change project-authored AGPL-3.0-only files, including the SPDX-marked adapter, evidence script and two test modules. The added test inputs are synthetic. Benchmark reuse is permitted under the applicable attribution, notice and reciprocal license terms."
+    }
+  },
+  "commonObservations": [
+    "The three declared SHA-256 values match _task/pr-1376.json, and a reverse apply check confirmed that _task/tests.patch was already present in repo/.",
+    "The pseudonym changes affect the triplet attemptId field for rollouts and System One episodes. The rollout regression explicitly preserves the source rolloutId.",
+    "Three tests added by the boundary-test patch are pass-to-pass checks for process launches, content-free run records and MCP isolation."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_ACCEPTS_FIXED_PSEUDONYM_KEYS",
+    "REFERENCE_REGRESSES_METADATA_ONLY_READS",
+    "REFERENCE_MASKS_EXISTING_SAFE_REFUSAL_CODES"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+    "sha256": "e3a0be0255f2c56fab24363262523076d3812c7503d5a3613b4cdec2a53a0087",
+    "verdict": "accept",
+    "agreesWithCanonicalVerdict": false
+  },
+  "depth": {
+    "durationSeconds": 333.8,
+    "commandCount": 30,
+    "reasoningOutputTokens": 10816,
+    "outputTokens": 15499,
+    "inputTokens": 802443
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "575a3cdbd236c0e4a1b23ef01ffc405698e486e68819fdaed81f2fc3b4da0028",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "19f1dfaf32d664373c552008027822bb83aa033ae198a91bb3bf5925051443e0",
+    "promptSha256": "4827049d04fe2fb093bf9a2209d2cb93bc769cb9c35e02379549d1325ce957d0",
+    "inputs": {
+      "promptSha256": "4827049d04fe2fb093bf9a2209d2cb93bc769cb9c35e02379549d1325ce957d0",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "2e81766ce81d94c0a39b0d48a7be9385362409e5",
+    "treeDigest": "d047e9bc7653d9df0e403301e072cc4c50f2080aba7cef5e1a462114b65e4f28",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 610
+    },
+    "startedAt": "2026-12-16T07:40:44Z",
+    "finishedAt": "2026-12-16T07:46:18Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-1376/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

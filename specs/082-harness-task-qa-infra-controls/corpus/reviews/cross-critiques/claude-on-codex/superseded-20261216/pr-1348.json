@@ -1,0 +1,236 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1348",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+    "sha256": "2cab209943100434f57c4f834fb0e102a0a15aa0ccae775d7ee4fb212abeed66",
+    "verdict": "reject",
+    "reasons": [
+      "CONTRADICTORY_REPLAY: The statement requires a refusal that a listed oracle test forbids.",
+      "REFERENCE_DEFECTS: The reference also fails the stated git-failure handling for baseline source reads."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+    "sha256": "3b80fd98f09d6b1aac225eb57648b686683b8669a721092f33ac068d4a2b874d",
+    "verdict": "reject"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review of the rebuilt task (2026-12-15, verdict reject, static), the Claude blind review (verdict reject), the task record, statement (with the OD-18 addendum), tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), corpus/statement-addenda.json (5 lines for pr-1348), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit 7121a4d3 (passed in both trees), then the reference applied on the solved tree. The five oracle modules (test_lightning_arm, test_lightning_cli, test_lightning_replay, test_lightning_stopping, test_lightning_store; the same set tests.patch touches) were run one module per process with har_task_qa.run_tests and graded with har_task_qa.grade (python3.13 3.13.11 on macOS 27.2 arm64, not the Linux host of the build). Factual claims were checked with single-edit mutants of the solved tree graded the same way: ma (replay() also refuses a replay whose source names another commit), mc (main() of scripts/spec072_development_arms.py no longer calls merge_evidence); and with a throwaway reproduction in the solved tree that mocks subprocess.run for source_skill('baseline', ...) and journaled_seed (nonzero git show, OSError). Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_lightning_arm",
+      "test_lightning_cli",
+      "test_lightning_replay",
+      "test_lightning_stopping",
+      "test_lightning_store"
+    ],
+    "oracle": {
+      "failToPass": 12,
+      "passToPass": 55,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialClasses": {
+        "assertion": 5,
+        "code-error": 5,
+        "test-error": 2
+      }
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "mutants": {
+      "ma-replay-refuses-another-commit": "test_lightning_replay: pass-to-pass test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed fails (code-error); the other 9 ids of the module pass",
+      "mc-merge-evidence-not-wired": "test_lightning_arm: all 24 ids pass (t009-ablation also finds this hunk ungraded over all 67 ids)"
+    },
+    "throwawayReproduction": {
+      "sourceSkillBaselineNonzeroGitShow": "RunnerError config-shape",
+      "sourceSkillBaselineOSError": "RunnerError source-unavailable",
+      "journaledSeedOSError": "uncaught OSError"
+    },
+    "host": "macOS 27.2 arm64, python3.13 3.13.11; the build and the blind reviews ran on Linux with Python 3.13.18"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json (both remeasured 2026-12-15 after OD-18)",
+    "droppedPaths": [
+      "specs/072-lightning-prompt-optimization/assurance.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_001.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_002.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_003.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_004.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_005.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_006.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_007.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_010.json"
+    ],
+    "readFixtures": [],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_lightning_arm.LabScriptTests.test_evidence_merges_runs_by_name_and_lists_every_invocation",
+      "test_lightning_arm.SourceTests.test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill",
+      "test_lightning_arm.SourceTests.test_resume_at_another_commit_or_model_is_refused_before_anything_is_built",
+      "test_lightning_arm.SourceTests.test_seed_run_of_another_source_is_refused",
+      "test_lightning_replay.ReplayTests.test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit",
+      "test_lightning_stopping.ResumeTests.test_resume_with_other_host_models_is_refused"
+    ],
+    "statementAddendum": {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "lines": 5,
+      "ruling": "OD-18"
+    },
+    "ablation": {
+      "hunks": 14,
+      "counts": {
+        "graded": 11,
+        "graded-by-import": 2,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "ungradedFraction": 0.0714,
+      "ungradedHunks": [
+        {
+          "file": "scripts/spec072_development_arms.py",
+          "new": "196,7",
+          "old": "175,6"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "The statement (addendum line 1) requires refusal of a replay at another commit, while pass-to-pass test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed requires acceptance when the source commit differs.",
+      "classification": "verified-true",
+      "evidence": "corpus/statement-addenda.json:3 and statement.md:10 list under resume-diverged 'a resume or replay at another commit'. tests/test_lightning_replay.py:113-123 journals commit 'a'*40 and asserts replay with commit 'b'*40 returns selectionsMatch True. Mutant ma (replay refuses another commit) fails that pass-to-pass id (code-error). The test also passes at the initial state, so the contradiction lies in the addendum wording, not in the oracle."
+    },
+    {
+      "claim": "This contradiction makes the task reject (CONTRADICTORY_REPLAY).",
+      "classification": "policy",
+      "evidence": "Both blind reviews reject on it. The defect is in the owner-ruled OD-18 addendum text, not in the oracle or the reference (initial 12 fail, solved 67 pass, 0 mismatches); the Claude review proposes rewording the line and rebuilding through the leak check, as OD-18 itself did. Reject versus reword-and-rebuild is an owner choice."
+    },
+    {
+      "claim": "The git-failure tests cover the final source path but not a failing baseline git show.",
+      "classification": "verified-true",
+      "evidence": "test_a_git_failure_reading_the_source_is_a_refusal (tests/test_lightning_arm.py:198-203) calls source_skill('final', ...); the CLI test mocks CalledProcessError on the default (final) arm. No oracle test exercises source_skill('baseline', ...) with a failing git."
+    },
+    {
+      "claim": "The reference's baseline hunk reports a nonzero git show as config-shape rather than the stated source-unavailable, and journaled_seed does not catch an OSError.",
+      "classification": "verified-true",
+      "evidence": "Throwaway reproduction in the solved tree: source_skill('baseline') with subprocess.run returning exit 128 raises RunnerError config-shape (OSError gives source-unavailable); journaled_seed with subprocess.run raising OSError lets the OSError escape. A nonzero git show conflates a missing file with a git failure; the statement says source-unavailable is 'a git failure while reading the source'."
+    },
+    {
+      "claim": "These reference defects are a rejection ground (REFERENCE_DEFECTS).",
+      "classification": "policy",
+      "evidence": "OD-16 (owner, 2026-12-15): a defect of the historical fix that no oracle test covers is recorded in the adjudication and labelled with-gap: reference-defect; the frozen reference is never edited and the task is kept."
+    },
+    {
+      "claim": "The reference's replay hunk intentionally accepts a later commit, contrary to the statement.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch replay(): 'replay only re-scores, it builds nothing ... so a later HEAD can replay when the seed bytes match'; it compares only arm, seedSkillSha256 and workingTree. The conflict is with the addendum wording (claim 1)."
+    },
+    {
+      "claim": "The reference changes only relevant algorithm, arm, runner, store and evidence code.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch touches agent_braid/lightning_algorithm.py, lightning_arm.py, lightning_runner.py, lightning_store.py and scripts/spec072_development_arms.py."
+    },
+    {
+      "claim": "The oracle exercises merge_evidence directly but not its integration into the script's main path, so the wiring can be omitted.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: scripts/spec072_development_arms.py old 175,6 is the one ungraded hunk (1 of 14). Mutant mc (call removed) passes all 24 ids of test_lightning_arm."
+    },
+    {
+      "claim": "The unwired merge is an oracle weakness that weighs on the verdict.",
+      "classification": "policy",
+      "evidence": "OD-13: ungraded hunks are measured descriptively and never by themselves change qaStatus or reject a task; OD-14 with-gap: ungraded-hunk."
+    },
+    {
+      "claim": "No implementation can both refuse replay at another commit as stated and pass the later-HEAD replay test.",
+      "classification": "verified-true",
+      "evidence": "Mutant ma demonstrates it: the refusing implementation fails that pass-to-pass id."
+    },
+    {
+      "claim": "Therefore the task is not solvable from the statement and initial state.",
+      "classification": "false",
+      "evidence": "The reference passes all 67 ids and the contradicting pass-to-pass test is visible in the initial tree (it passes there already); a solver who follows the tests passes. The defect is statement accuracy (statementClarity), not solvability. The addendum gives every constant the oracle pins."
+    },
+    {
+      "claim": "statementClarity fails: the replay/resume boundary cannot be determined consistently from the task.",
+      "classification": "verified-true",
+      "evidence": "Same contradiction as claim 1; the Claude blind review records the same failure and a reworded line."
+    },
+    {
+      "claim": "The statement and addendum give observable interface details and tests.patch supplies assertions rather than solution code (no leak).",
+      "classification": "verified-true",
+      "evidence": "No added reference line of 30 or more characters appears verbatim in tests.patch; the longest common substring is 51 characters of test scaffolding ('shas = {r.candidate_sha256 for r in store.')."
+    },
+    {
+      "claim": "Rights: repository-history provenance, no third-party material, AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis."
+    },
+    {
+      "claim": "The record lists 12 fail-to-pass and 55 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "Task record; reproduced: initial fails exactly the 12 (5 assertion, 5 code-error, 2 test-error), solved passes all 67."
+    },
+    {
+      "claim": "The later-commit replay test is pass-to-pass and the reference preserves that behaviour.",
+      "classification": "verified-true",
+      "evidence": "It passes on both reproduced trees."
+    },
+    {
+      "claim": "The reference includes evidence-file integration in addition to the directly tested merge helper.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch hunk at scripts/spec072_development_arms.py @@ -175,6 (record = merge_evidence(...))."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review judged the reference pass and did not record that source_skill('baseline') maps a nonzero git show (a git failure as well as a missing file) to config-shape instead of source-unavailable, nor that journaled_seed lets an OSError escape (reproduced). Both are uncovered reference defects to record under OD-16."
+  ],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Codex's central fact is reproduced and the Claude blind review found the same: addendum line 1 says a replay at another commit is refused (resume-diverged), while a pass-to-pass oracle test requires it to succeed when the seed bytes match.",
+      "The oracle itself is sound: 12 fail-to-pass and 55 pass-to-pass reproduced with 0 mismatches; the defect is the owner-ruled OD-18 addendum wording, so the remedy is an owner choice between rewording and rebuilding (as OD-18 did) and rejecting.",
+      "REFERENCE_DEFECTS is factually right (baseline nonzero git show -> config-shape, journaled_seed uncaught OSError) but under OD-16 it is recorded as with-gap: reference-defect, not a rejection ground; the unwired merge_evidence hunk is with-gap: ungraded-hunk (OD-13)."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": "pr-1348: addendum line 1 contradicts a pass-to-pass test on replay at another commit. Reword the line and rebuild the task through the leak check, or reject the task?",
+    "recommendation": "Reword and rebuild (keep the task): replace the resume-diverged clause with 'a resume at another commit; a resume or replay with other host models or over a changed seed skill; a replay at a later commit is accepted when the journaled seed skill's bytes match' in corpus/statement-addenda.json, rebuild pr-1348 through the leak check, supersede its reviews, and label it with-gap (reference-defect: baseline git failure mapped to config-shape, journaled_seed OSError; ungraded-hunk: merge_evidence wiring)."
+  },
+  "recordedAt": "2026-12-16T09:45:00Z",
+  "executionAuthorization": false
+}

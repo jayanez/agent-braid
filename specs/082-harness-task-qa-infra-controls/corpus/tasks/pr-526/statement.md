@@ -5,6 +5,10 @@ applied on top. The tests below fail; make them pass.
 
 Reported behaviour: bind resource profiles and guard cache cancellation.
 
+Required interface details:
+
+- When a cached `chronos2` forecast's `modelDigest` differs from the current model's digest, `ForecastSession.predict` refuses with a `ForecastError` whose code is `cached-artifact-drift`.
+
 Change the code, not the tests, so that the 8 failing tests pass and the 5 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

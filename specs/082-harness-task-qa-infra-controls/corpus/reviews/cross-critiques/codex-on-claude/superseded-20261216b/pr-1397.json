@@ -1,0 +1,116 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1397",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1397.json",
+    "sha256": "c9d78bd7d00541ba22813a10ca6355f35c3f5126e7e33d560aee13f298710a24"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+    "sha256": "8c03cfa0e68a95071eec4e2a2c02f049f1a568898ef5f1684f3547a842223349"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; the six subtype names are supplied by the tests.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-13 gives the outcome and test IDs; _task/tests.patch:13-18 supplies the six names without the reference implementation."
+    },
+    {
+      "claim": "The oracle tests the requested behavior and prevents ignoring all system events.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:9-41 checks the six informational events and preservation of init, result and unknown-event checks. Lines 49-56 require api_retry, null, missing and case-variant subtypes to remain unobserved."
+    },
+    {
+      "claim": "The reference solution is minimal and correct: one frozenset and one branch.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:11-12,22-23 is small, but membership in the frozenset raises TypeError for a JSON array or object subtype. The initial parser instead records unknown-event-type at repo/agent_braid/harness_host_claude.py:387-411; the call at line 516 is outside the transport exception handler."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:3-13 identifies the outcome and failing tests; _task/tests.patch:9-56 supplies the event examples and relevant fail-closed cases."
+    },
+    {
+      "claim": "No exploitable test weaknesses were found.",
+      "classification": "false",
+      "evidence": "The recorded tests do not exercise array or object system subtypes, so the reference itself passes those stated cases while introducing an uncaught TypeError. See _task/tests.patch:9-56 and _task/reference-solution.patch:22. The acceptance weight of this gap is a separate policy question."
+    },
+    {
+      "claim": "The statement is accurate and clear.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6 accurately describes the tested outcome, but does not define informational subtypes or the fail-closed boundary; those details are in _task/tests.patch:13-18,49-56. Whether relying on test examples is sufficiently clear is a review judgment."
+    },
+    {
+      "claim": "The task has an acceptable repository-history rights basis and the patches add no third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1397.json:75-84,94 records the provenance and rights assertion; repo/LICENSE:9-37 and the SPDX headers in repo/agent_braid/harness_host_claude.py:1 and repo/tests/test_harness_host_claude.py:1 support the stated license split. They do not independently establish the provenance of every added test shape."
+    },
+    {
+      "claim": "The patches obey the construction path restrictions.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1-4 touches tests/test_harness_host_claude.py only; _task/reference-solution.patch:1-4 touches agent_braid/harness_host_claude.py only. Neither contains a documentation or evidence file."
+    },
+    {
+      "claim": "Errors in a test's own frame caused by a name, key, keyword or import added by a fix are excluded from fail-to-pass; several tasks lose direct tests this way.",
+      "classification": "unverifiable",
+      "evidence": "The claim concerns construction across other tasks, whose records and execution results were not inspected. It also conflicts with the stated construction rule in rules.md, which counts test-frame exceptions but excludes whole-module import or setUp errors."
+    },
+    {
+      "claim": "The statement's count of tests that pass now is the recorded pass-to-pass count, not necessarily every initially passing test.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8 says 45 tests pass now, and _task/pr-1397.json:27-73 records 45 pass-to-pass IDs. The record alone does not establish how many other tests initially pass."
+    },
+    {
+      "claim": "The closed list of informational system subtypes is pinned both ways, supporting acceptance.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:13-18 tests all six accepted subtypes, while lines 49-56 test several rejected examples, but not every possible other value. The tests do not detect the reference regression for unhashable subtype values. The disposition depends on the owner bar for that regression."
+    },
+    {
+      "claim": "The patch added three tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:9,29 adds two test methods; lines 43-56 modify an existing third test."
+    },
+    {
+      "claim": "The reported scratch-tree test runs and their platform-specific failures support the review.",
+      "classification": "unverifiable",
+      "evidence": "The Claude report describes Linux scratch-tree runs but provides no per-test output in the supplied review. No execution was performed in this read-only cross-critique."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported comparative execution of the touched test modules on initial and reference-patched scratch trees, including platform-specific failures common to both; the Codex review did not run the suite. The reported execution results cannot be independently verified from the supplied report.",
+    "Claude reported a cross-task observation about excluding certain test-frame exceptions from oracle counts; its applicability and correctness were not established for this task."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The oracle exercises the intended six subtypes and several fail-closed cases, but the reference introduces an uncaught TypeError on array or object subtypes where the initial parser records an unknown event.",
+    "OD-13 makes ungraded-hunk measurement descriptive and OD-12a accepts a task with a direct test gap; neither ruling explicitly resolves whether an independently confirmed reference regression is itself a rejection reason."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-1397.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/harness_host_claude.py",
+    "repo/tests/test_harness_host_claude.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:02:08Z",
+  "rawOutputSha256": "86601c788270c1b4b73b0beedf6452435b3e16c957e5f23d2b34011ff5e7aacf",
+  "executionAuthorization": false,
+  "ownerQuestion": "Does the acceptance bar reject a task when its reference solution introduces an uncaught regression on malformed input that the oracle does not grade?",
+  "recommendation": "Reject with REFERENCE_REGRESSION if reference correctness includes preserving the existing fail-closed behavior for malformed subtype values; otherwise accept with the regression and oracle gap explicitly recorded."
+}

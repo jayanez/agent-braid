@@ -100,6 +100,25 @@ are superseded where they differ):
   read git see the task's files; `.git` is excluded from digests and restores. OD-12a
   records that `pr-1026` is accepted although `view_serve` has no direct regression
   guard (its module fails at import before the fix).
+- OD-14 (2026-12-15): a task is accepted when its oracle discriminates the central
+  behaviour even if some stated behaviour is ungraded; every task is labelled `clean` or
+  `with-gap` with the cause, the label changing no `qaStatus`. SPEC-083 reports every
+  result on the whole corpus and on the clean subset, and a conclusion holds only if it
+  holds in both. The labels go with the T012 adjudication and the T016 freeze packet.
+- OD-15 (2026-12-15): `scripts/har_corpus_tasks.py` keeps in `tests.patch` a dropped
+  path that an inventory fail-to-pass test cannot pass without (`read_fixtures`: restore
+  every dropped path in a copy of the solved tree, then leave one out at a time; the
+  observed oracle lacks the test, restoring the path restores it). An unread path, and a
+  path whose parent version suffices, stay dropped. `pr-1134` and `pr-524` are rebuilt;
+  `pr-526` is accepted with a `with-gap` class like `pr-1026` (OD-12a).
+- OD-16 (2026-12-15): `pr-1397`, `pr-1048` and `pr-959` are kept; each reference defect
+  is recorded in the adjudication and develop is fixed in a separate pull request; the
+  frozen reference solution is never edited.
+- OD-17 (2026-12-15): `pr-1428` and `pr-1649` stay as `with-gap: partial-leak`, outside
+  the clean subset.
+- OD-18 (2026-12-15): the "Required interface details" addendum rule applies uniformly;
+  the interface constants that the `pr-1348` oracle pins are in
+  `corpus/statement-addenda.json` and the task is rebuilt.
 
 ## Constitutional check
 

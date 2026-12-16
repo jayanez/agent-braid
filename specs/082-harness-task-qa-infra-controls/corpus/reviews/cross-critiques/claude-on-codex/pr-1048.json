@@ -1,0 +1,247 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1048",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1048.json",
+    "sha256": "aad0a44460064eb819a5493fbfeb81b4f6f37edb6213f7bbc7772377214acfa5",
+    "verdict": "reject",
+    "reasons": [
+      "SOLUTION_LEAK: The supplied test patch exposes the core implementation of bundle_safe_name.",
+      "REFERENCE_DEFECT: Refusal evidence can print a credential-shaped foreign value despite the redacted diagnostic requirement."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json",
+    "sha256": "d26e08e8f90f579bfb9fe3cb63ac12c86433d31bd7b3bdd86815017fd2eadbd1",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 48da0b95...), statement (OD-27, regenerated on the committed oracle, corpus 5cc65ae9), statement addendum, tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18, notably OD-16 and OD-17, and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed, har_task_qa.git_leak_check against the fix commit (passed in both trees), objects repacked and alternates dropped, then the reference applied on the solved tree. Each oracle module was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and the merged results graded with har_task_qa.grade. Factual claims were checked by a throwaway reproduction script against the solved tree (refusal_evidence on credential-shaped codes, scan_for_secrets on a file with a multi-line literal and a line literal) and by reading the reference and the tests. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14/OD-16/OD-17), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "2bdffc708485537b5c66c9a9993afa1ed5c7c097",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 438,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 438,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t009_attempt",
+      "test_harness_qualification_probes"
+    ],
+    "oracle": {
+      "failToPass": 31,
+      "passToPass": 256,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "test-error 18, code-error 12, assertion 1"
+    },
+    "collectedOutsideOracle": [
+      "test_har_t009_attempt.SystemTests.test_a_traverse_only_home_counts_as_traversable (pass on both trees)",
+      "test_har_t009_attempt.SystemTests.test_walk_raises_on_an_unlistable_subdirectory (pass on both trees)",
+      "test_harness_qualification_probes.LiveControlTests.test_filesystem_and_credential_controls_succeed_uncontained (skipped)",
+      "test_harness_qualification_probes.ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate (pass on both trees)"
+    ],
+    "collectedOutsideOracleCount": 4,
+    "collectedOutsideOracleNote": "The two SystemTests are root-skip-guarded on the Linux build; the proxy test is one of the timing-sensitive tests named in the OD-27 deviation (t008 rebuild20261216od27), for which the committed oracle was kept. None affects grading.",
+    "mutants": [],
+    "reproductions": [
+      {
+        "script": "solved tree: har_t009_attempt.refusal_evidence over records whose refused value is 'sk-ant-api03-abcdef' and 'ghp-ABCDEFabcdef0123456789'",
+        "result": "both values are returned as refusal evidence; harness_qualification_probes._looks_secret is True for the first"
+      },
+      {
+        "script": "solved tree: scan_for_secrets({'notes.txt': 'x ab\\ncd y\\nz <SECRET>\\n'}, ['ab\\ncd', <SECRET>])",
+        "result": "one finding (line 3, the line literal), total 1: the multi-line literal is dropped from the report (the OD-16 _locate defect)"
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/recheck-t009-diagnose.md",
+      "specs/065-native-claude-containment/evidence/t009-attempt1-diagnosis.md",
+      "specs/065-native-claude-containment/quickstart.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObservedCount": 18,
+    "statementAddendum": "5 lines in corpus/statement-addenda.json (OD-18/OD-27): the --self-check flag and its report keys and verdicts, the stage values, preSessionEvidence, the refusal_evidence and credential_inventory signatures, the finding rule names and MAX_FINDINGS",
+    "rebuild": "OD-27 (2026-12-16): statement regenerated on the committed oracle (t008 rebuild20261216od27, statementRegeneratedOnCommittedOracle); oracle and patches byte-identical",
+    "ownerRuling": "OD-16 (2026-12-15): pr-1048 kept; the reference defect '_locate drops a multiline finding from the diagnostic report' is recorded, not edited; label with-gap: reference-defect",
+    "ablation": {
+      "hunks": 16,
+      "counts": {
+        "graded": 14,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.125,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "2617,7",
+          "old": "2492,7"
+        },
+        {
+          "file": "scripts/har_t009_attempt.py",
+          "new": "27,19",
+          "old": "27,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "SOLUTION_LEAK (fact): tests.patch computes the expected value of bundle_safe_name as '#' plus hashlib.sha256(name.encode()).hexdigest(), matching the reference helper.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_qualification_probes.py:2505-2508 expects '#' + sha256(b'com.x.sk-ant-api03-abcdef').hexdigest() and a clean name unchanged; the reference helper (harness_qualification_probes.py:2535-2539) returns '#' + sha256(text.encode(errors='replace')).hexdigest() if _looks_secret(text) else text. The predicate _looks_secret already exists at the initial commit (initial tree, line 2424), so the test nearly determines this one-line helper. No reference line is quoted verbatim."
+    },
+    {
+      "claim": "SOLUTION_LEAK (weight): reject.",
+      "classification": "policy",
+      "evidence": "The test pins an output format (an interface value, as OD-9/OD-18 treat pinned constants), not a quoted reference line, so the OD-17 partial-leak criterion (tests.patch quotes a line of the reference verbatim) is not met. The helper is 1 of 16 reference hunks; the test does not reveal where it must be applied (changedOutside and machNames in the bundle), nor the other 30 fail-to-pass behaviours (self-check mode, redacted scan report, origins, refusal evidence). Not grounds to reject; the owner may still label it if the expected-value exposure is judged a leak."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (fact): refusal_evidence and _code accept any 1-48 character letter/digit/hyphen string, so a record with refused='sk-ant-api03-abcdef' is printed as refusal evidence.",
+      "classification": "verified-true",
+      "evidence": "scripts/har_t009_attempt.py:616 (_CODE = [A-Za-z0-9][A-Za-z0-9-]{0,47}), 622-624 and 637-653. Reproduction on the solved tree: refusal_evidence returns {'entry': 'launch', 'refused': 'sk-ant-api03-abcdef'} (and a ghp-... value), although _looks_secret is True for the first. The filter is lexical, not a fixed-code allowlist, contrary to the docstring's 'the fixed refusal reason'. The records come from the repository's own backend, whose refused values are fixed codes in practice, so exposure needs a backend that stores a secret-shaped reason."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-16 keeps tasks whose historical fix has an untested defect: the defect is recorded in the adjudication, develop is fixed separately, the frozen reference is never edited, and the task is labelled with-gap: reference-defect. This defect is not among the one OD-16 lists for pr-1048 (_locate), so it is a candidate addition to the recorded defects, not grounds to reject."
+    },
+    {
+      "claim": "statementLeaksSolution fail (weight).",
+      "classification": "policy",
+      "evidence": "Same fact and weight as the SOLUTION_LEAK claims; the statement and addendum themselves give names and values only (agrees with the Claude review)."
+    },
+    {
+      "claim": "The tests cover self-check stages, scan locations and origins, refusal evidence and bundle naming, with broad pass-to-pass coverage.",
+      "classification": "verified-true",
+      "evidence": "31 fail-to-pass ids across SelfCheckTests, ErrorDiagnosisTests, RedactedScanReportTests and AttemptOneReproductionTests; 256 pass-to-pass ids; the initial tree fails all 31 and the solved tree passes all 287."
+    },
+    {
+      "claim": "test_malformed_or_foreign_evidence_is_dropped_not_printed tests only obviously malformed codes and does not catch a credential-shaped string that satisfies the code regex.",
+      "classification": "verified-true",
+      "evidence": "tests/test_har_t009_attempt.py:860-872 uses '/Users/x', 'has space', '../x' and non-verdict rows; the reference passes it while printing 'sk-ant-api03-abcdef' (reproduction)."
+    },
+    {
+      "claim": "RedactedScanReportTests does not combine a multi-line literal with another finding in the same file.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_qualification_probes.py:2560-2568 tests a line literal and a spanning literal in separate calls. Reproduction: with both in one file the reference reports only the line finding (total 1), and the oracle passes."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour concern (weight).",
+      "classification": "policy",
+      "evidence": "Both gaps are untested inputs on which the reference itself misbehaves (OD-16 reference-defect class); the graded central behaviour is discriminated (t009: 14 of 16 hunks graded). with-gap, not reject."
+    },
+    {
+      "claim": "The _locate hunk drops a multi-line finding when another finding in that file was located.",
+      "classification": "verified-true",
+      "evidence": "agent_braid/harness_qualification_probes.py:2499-2517: the file-level fallback runs only when the line pass found nothing. Reproduced (see reproductions). Already recorded by the owner as the pr-1048 reference defect under OD-16."
+    },
+    {
+      "claim": "The oracle exercises the scan, naming, evidence and self-check hunks; the docstring changes are not directly graded.",
+      "classification": "verified-true",
+      "evidence": "t009: 14 of 16 hunks graded. Of the two ungraded, scripts/har_t009_attempt.py 27,19 is the module docstring; the other (harness_qualification_probes.py 2617,7) is a code change Codex does not name: the origins= keyword on write_bundle's second scan of summary.json."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect fail (weight).",
+      "classification": "policy",
+      "evidence": "The two defects are real (reproduced) but on untested inputs; OD-16 records such defects and keeps the task (with-gap: reference-defect). The reference is correct on all 287 required tests."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState pass: the statement and addendum give the named interfaces and rule labels, and the tests and initial backend give the detailed behaviour; no hidden constant is needed.",
+      "classification": "verified-true",
+      "evidence": "Five addendum lines in statement.md; the tests mock existing internals (MacOSContainment, make_f4_probe_runner, make_qualification_runner) that exist at the initial commit; agrees with the Claude review."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern: the oracle permits a secret-shaped foreign refusal code and does not check mixed multi-line and ordinary findings, so a partial implementation could satisfy the fixture assertions without handling those cases.",
+      "classification": "verified-true",
+      "evidence": "The reference itself is such an implementation and grades required-tests-passed (287/287); both cases reproduced."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern (weight).",
+      "classification": "policy",
+      "evidence": "A weak-generalisation gap on inputs outside the graded behaviour; OD-14 with-gap."
+    },
+    {
+      "claim": "The statement says test files and verifier artifacts are restored or ignored during grading.",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'The test files, the verifier and any score file are restored or ignored when the result is graded.'"
+    },
+    {
+      "claim": "statementClarity concern: the statement names the feature and interfaces but leaves supplementary probes, safe bundle names and the stop-reason allowance to the tests.",
+      "classification": "verified-true",
+      "evidence": "statement.md has one reported-behaviour line and five addendum lines; bundle_safe_name and the session-refused-<code> allowance (_CODE_RUN, harness_qualification_probes.py:2438) appear only in the tests. Agrees with the Claude review's clarity concern; a clarity note (policy weight)."
+    },
+    {
+      "claim": "rights pass.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis: the repository's own history under the AGPL-3.0-only / CC-BY-SA-4.0 split; no third-party code in the patches."
+    },
+    {
+      "claim": "The record lists 31 fail-to-pass and 256 pass-to-pass tests across two test modules.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.load_bundle validated the hashes; modules test_har_t009_attempt and test_harness_qualification_probes; counts reproduced."
+    },
+    {
+      "claim": "The reference patch changes the qualification probe implementation and the T009 attempt driver.",
+      "classification": "verified-true",
+      "evidence": "git apply --numstat: agent_braid/harness_qualification_probes.py (+160/-35) and scripts/har_t009_attempt.py (+207/-22)."
+    },
+    {
+      "claim": "The self-check tests use a fake backend; the initial backend supplies the corresponding exclusive lock and pre-session interfaces.",
+      "classification": "verified-true",
+      "evidence": "tests/test_har_t009_attempt.py SelfCheckTests.run_check patches mac.MacOSContainment with a factory returning a fake backend; the initial agent_braid/harness_containment_macos.py has the backend lock (line 989) and _pre_session (line 1143)."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review judged the reference correct without noting that refusal_evidence passes any letter/digit/hyphen string as a 'fixed' reason code, so a credential-shaped refused value such as 'sk-ant-api03-abcdef' is printed (reproduced).",
+    "The Claude review did not note the _locate multi-line drop (already recorded by the owner under OD-16), nor that test_bundle_safe_name exposes the '#'+SHA-256 output format of a one-line helper whose predicate already exists."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The oracle is sound and discriminating: 31 fail-to-pass ids fail on the initial tree and all 287 required ids pass on the solved tree; 14 of 16 reference hunks are graded.",
+      "REFERENCE_DEFECT is real and reproduced, but OD-16 keeps tasks with recorded reference defects (with-gap: reference-defect). Recommend adding this second defect (credential-shaped refusal codes pass the lexical _code filter) next to the OD-16 _locate defect in the adjudication and the develop fix.",
+      "SOLUTION_LEAK is an expected-value pin of a one-line helper's output format, not a verbatim reference line, so OD-17 does not apply; it does not reveal the rest of the change. A policy disagreement, not grounds to reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:44:49Z",
+  "executionAuthorization": false
+}

@@ -1,0 +1,138 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1649",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1649.json",
+    "sha256": "05757d1d6130bc8157356a40fd541f8addff9dbb59641ab7630d284898453991",
+    "verdict": "reject",
+    "reasons": [
+      "SOLUTION_LEAK: tests.patch embeds the exact new reference guard and enforces the reference's private function and call structure."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1649.json",
+    "sha256": "1e7bff8b524f515098e615919c5d01ee15d753992abf057eaa857623f80a0754",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 737,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 737,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_tools"
+    ],
+    "oracle": {
+      "failToPass": 40,
+      "passToPass": 48,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/050-braid-harness-adaptation/capability-report.md",
+      "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.json",
+      "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.raw.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 4,
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.5,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_tools.py",
+          "new": "21,12",
+          "old": "21,7"
+        },
+        {
+          "file": "agent_braid/harness_tools.py",
+          "new": "826,7",
+          "old": "801,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "SOLUTION_LEAK (fact): tests.patch embeds the exact new reference guard.",
+      "classification": "verified-true",
+      "evidence": "tests.patch line 111 (test_mutation_control_contained_executor_gate): '_require(type(executor) is ContainedExecutor, \"executor-not-contained\")' is byte-identical to reference-solution.patch line 47. It is the only task of the 27 whose tests.patch adds a mutation_accepts test."
+    },
+    {
+      "claim": "The tests enforce the private _run_helper_double name, exactly one call site and absence from __all__.",
+      "classification": "verified-true",
+      "evidence": "tests.patch lines 97-107 (test_double_entry_is_test_only)."
+    },
+    {
+      "claim": "SOLUTION_LEAK (weight): reject.",
+      "classification": "policy",
+      "evidence": "Mutation-control tests that quote the guarded line are the repository's convention (the initial tests/test_harness_tools.py has 21 occurrences of 'mutation_accepts(', e.g. lines 873, 943 and 968, each quoting the _require line it mutates). The quoted line is also derivable from the graded behaviour (test_public_run_helper_refuses_a_non_contained_executor_before_run pins type identity and the reason). Whether this counts as a leak is the owner question below."
+    },
+    {
+      "claim": "The exact-type change inside the double entry and the docstring hunk are ungraded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: harness_tools.py old 801,7 (`isinstance(executor, ContainedExecutor)` -> `type(executor) is ContainedExecutor`) and old 21,7 ungraded (2 of 4). OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "36 of the 40 fail-to-pass ids are pre-existing adapter tests redirected to the new private entry.",
+      "classification": "verified-true",
+      "evidence": "Both reviews: 33 are test-errors on the missing _run_helper_double (OD-10)."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The ungraded exact-type change inside _run_helper_double (minor)."
+  ],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Both reviews quote the same line (the Claude review as a concern, Codex as a reject reason); no ruling decides whether a verbatim quote of a reference line in tests.patch is a leak."
+    ],
+    "question": "pr-1649's tests.patch contains a mutation-control test that quotes the reference's new guard line verbatim (_require(type(executor) is ContainedExecutor, \"executor-not-contained\")), as the repository's mutation tests always quote the line they mutate. Accept it as a visible interface pin, or reject the task as a solution leak?",
+    "recommendation": "Accept with a recorded note: the line is one guard whose behaviour is independently graded, it is the repository's own test convention, and the rest of the fix (moving the adapter body to a private entry, __slots__) is not disclosed. Only this task is affected.",
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

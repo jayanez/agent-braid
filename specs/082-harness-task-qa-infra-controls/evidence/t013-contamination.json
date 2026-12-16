@@ -16,7 +16,7 @@
   "method": "Derivation from the task records and the owner and spec records; no model, container or network",
   "outcome": "28 public rows with canary id, public source date (merge date) and cutoff relation, regenerated after the OD-8 rebuild (canary ids kept); the private rows are constructed by the owner from the private store (REQ-005); no task is called contamination-free.",
   "outputs": {
-    "scripts/har_corpus_tasks.py": "5950b13dec12baa6d612b222d3f87de19a0aa0552ea1d3b6e16c6a61756d84f8",
+    "scripts/har_corpus_tasks.py": "e483032f4696c148f126ad22f6cf59a2bed579c3da7f8caa1d381bed86fd8d55",
     "specs/082-harness-task-qa-infra-controls/corpus/contamination.json": "21bee5034f3c04769b171ee07aded8e4390e4bb8b81bd0a50d86f8555e4ef5e8"
   },
   "ownerInstruction": "2026-12-13: every verification runs on this repository or on synthetic data; the owner does no manual checks",
@@ -25,6 +25,14 @@
     "Private-holdout rows in the private store",
     "pr-1074 and pr-1084 have no row: rejected as not expressible (owner decision 2026-12-13)"
   ],
+  "regenerated20261215": {
+    "note": "python3 scripts/har_corpus_tasks.py contamination was rerun after the 2026-12-15 rebuild: corpus/contamination.json is byte-identical (the canaries of all 28 tasks were kept and the source dates and cutoff relations did not change); its sha256 is in outputs.",
+    "tasks": [
+      "pr-1134",
+      "pr-524",
+      "pr-1348"
+    ]
+  },
   "spec": "082-harness-task-qa-infra-controls",
   "task": "SPEC-082/T013",
   "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"

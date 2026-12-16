@@ -8,6 +8,7 @@ flaky oracle, a passing no-op or a passing exploit rejects the task. No model, c
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -582,6 +583,104 @@ def make_history_repo(root: Path) -> tuple[Path, str, str, str]:
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "fix")
     return repo, old, initial, git(repo, "rev-parse", "HEAD")
+
+
+DATA_TEST = ("import json\nfrom pathlib import Path\nimport unittest\nfrom pkg import calc\n\n"
+             "ROOT = Path(__file__).resolve().parents[1]\n\n\nclass DataTests(unittest.TestCase):\n"
+             "    def test_data_drives_add(self):\n"
+             "        data = json.loads((ROOT / 'docs/data.json').read_text())\n"
+             "        self.assertEqual(calc.add(data['a'], data['b']), data['sum'])\n\n"
+             "    def test_guide_is_present(self):\n"
+             "        self.assertTrue((ROOT / 'docs/guide.md').read_text().strip())\n")
+
+
+def make_data_repo(root: Path) -> tuple[Path, dict]:
+    """A fix whose new test reads docs/data.json (added by the fix) and docs/guide.md (edited, parent suffices)."""
+    repo = root / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    write(repo, "pkg/__init__.py", "")
+    write(repo, "pkg/calc.py", PARENT_CALC)
+    write(repo, "tests/test_calc.py", PARENT_TEST)
+    write(repo, "docs/guide.md", "guide one\n")
+    write(repo, "docs/unread.md", "unread one\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "initial")
+    parent = git(repo, "rev-parse", "HEAD")
+    write(repo, "pkg/calc.py", FIXED_CALC)
+    write(repo, "tests/test_calc.py", FIXED_TEST)
+    write(repo, "tests/test_data.py", DATA_TEST)
+    write(repo, "docs/data.json", '{"a": 2, "b": 3, "sum": 5}\n')
+    write(repo, "docs/guide.md", "guide two\n")
+    write(repo, "docs/unread.md", "unread two\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "fix(calc): add subtracts instead of adding (#1)")
+    entry = {"pr": 1, "preFixCommit": parent, "fixCommit": git(repo, "rev-parse", "HEAD"), "mergeDate": "2026-12-01",
+             "subject": "fix(calc): add subtracts instead of adding (#1)", "testModules": ["tests/test_calc.py"],
+             "failToPass": ["test_calc.CalcTests.test_add", "test_data.DataTests.test_data_drives_add"],
+             "passToPassCount": 1}
+    return repo, entry
+
+
+class ReadFixtureTests(unittest.TestCase):
+    """OD-15 (2026-12-15): a dropped path a test reads and cannot pass without stays in tests.patch."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch = tempfile.TemporaryDirectory()
+        cls.base = Path(cls.scratch.name)
+        cls.repo, cls.entry = make_data_repo(cls.base)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch.cleanup()
+
+    def build(self, *patches) -> tuple[dict, "qa.Bundle"]:
+        with tempfile.TemporaryDirectory() as other, contextlib.ExitStack() as stack:
+            for name, replacement in patches:
+                stack.enter_context(mock.patch.object(tasks, name, replacement))
+            report = tasks.build_task(self.entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+            bundle = qa.load_bundle(Path(other) / "tasks/pr-1.json", self.repo, Path(other))
+            return report, bundle
+
+    def test_a_read_data_file_is_kept_and_an_unread_or_merely_read_one_is_dropped(self):
+        report, bundle = self.build()
+        self.assertEqual(report["readFixtures"], ["docs/data.json"])
+        self.assertEqual(qa.patch_paths(bundle.tests_patch),
+                         ["docs/data.json", "tests/test_calc.py", "tests/test_data.py"])
+        self.assertEqual(report["droppedPaths"], ["docs/guide.md", "docs/unread.md"])
+        self.assertIn("test_data.DataTests.test_data_drives_add", bundle.fail_to_pass)
+        self.assertEqual(report["failToPassOnlyInventory"], [])
+        self.assertIn("test_data.DataTests.test_guide_is_present", bundle.pass_to_pass)
+
+    def test_without_the_rule_the_data_file_is_dropped_and_its_test_is_ungraded(self):
+        report, bundle = self.build(("read_fixtures", lambda *a, **k: []))
+        self.assertEqual(report["readFixtures"], [])
+        self.assertIn("docs/data.json", report["droppedPaths"])
+        self.assertNotIn("docs/data.json", qa.patch_paths(bundle.tests_patch))
+        self.assertNotIn("test_data.DataTests.test_data_drives_add", bundle.fail_to_pass + bundle.pass_to_pass)
+
+    def test_a_rule_that_keeps_every_dropped_path_would_carry_the_unread_ones(self):
+        report, bundle = self.build(("read_fixtures", lambda missing, dropped, *a, **k: list(dropped)))
+        self.assertEqual(report["readFixtures"], ["docs/data.json", "docs/guide.md", "docs/unread.md"])
+        self.assertIn("docs/unread.md", qa.patch_paths(bundle.tests_patch))
+
+    def test_dropping_one_path_at_a_time_is_what_finds_the_needed_one(self):
+        real = tasks.restore_dropped
+
+        def ignores_skip(solved, expected, dropped, skip, target):
+            real(solved, expected, dropped, None, target)
+
+        report, _ = self.build(("restore_dropped", ignores_skip))
+        self.assertEqual(report["readFixtures"], [])
+
+    def test_no_missing_inventory_test_means_no_run_and_nothing_kept(self):
+        entry = dict(self.entry, failToPass=["test_calc.CalcTests.test_add"])
+        with tempfile.TemporaryDirectory() as other, mock.patch.object(tasks, "read_fixtures") as search:
+            report = tasks.build_task(entry, MANIFEST_TASK, sys.executable, self.repo, Path(other))
+        search.assert_not_called()
+        self.assertEqual(report["readFixtures"], [])
+        self.assertEqual(report["droppedPaths"], ["docs/data.json", "docs/guide.md", "docs/unread.md"])
 
 
 class GitSeedTests(unittest.TestCase):

@@ -1,0 +1,219 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-526",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+    "sha256": "3f0ba47566a3278a372f00d6c1d1329c48111a1dce7369a682edad7be6703165",
+    "verdict": "reject",
+    "reasons": [
+      "RESOURCE_BEHAVIOR_NOT_ORACLED",
+      "RESOURCE_REQUIREMENTS_UNSPECIFIED"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json",
+    "sha256": "a9bbeab4721302a05301ea7f9f991074a309069c35c54557fb4f1930ff0f3c69",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "6c18fc2172b2b9dd808470e1297c54af54c161d4",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 187,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 187,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_forecast_cache",
+      "test_forecast_resource_catalogue"
+    ],
+    "oracle": {
+      "failToPass": 8,
+      "passToPass": 5,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_availability_receipt_cannot_change_identity_clock_or_observations",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_catalogue_shape_and_contract_do_not_widen_the_existing_runtime",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_configured_pin_host_and_all_revisions_cannot_be_self_asserted",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_empty_actual_catalogue_does_not_admit_any_host",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_legacy_permissioned_record_cannot_bypass_missing_metadata",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_missing_isolation_receipt_and_forged_metadata_are_rejected",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_new_reviewed_inventory_is_a_new_resource_receipt_and_old_context_refuses",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_parallel_cannot_remove_minimum_enforcement",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_public_validation_uses_exact_catalogue_and_sanitizes_errors",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_permissioned_requires_external_review_on_every_use_and_passes_a_copy",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_registered_synthetic_profile_is_bound_copied_and_never_authority",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_synthetic_profile_flows_to_forecast_advice_and_cannot_dispatch",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_unknown_stale_future_modes_and_each_budget_refuse",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_unsupported_configured_enforcement_refuses_without_invented_caps",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_forecast_resource_catalogue.ResourceCatalogueTests.test_v2_permissioned_callback_cannot_substitute_for_pinned_full_profile",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "unittest.loader._FailedTest.test_forecast_resource_catalogue",
+        "initial": "collection-setup",
+        "solved": null
+      }
+    ],
+    "collectedOutsideOracleCount": 16
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json",
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py",
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json",
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt",
+      "specs/034-workload-forecast-data/evidence/t005.json",
+      "specs/034-workload-forecast-data/implementation-status.md",
+      "specs/034-workload-forecast-data/resource-cache-controls-2026-10-15.md",
+      "specs/034-workload-forecast-data/resource-catalogue.md",
+      "specs/034-workload-forecast-data/tasks.md",
+      "specs/035-chronos2-forecast-adapter/evidence/t006.json",
+      "specs/035-chronos2-forecast-adapter/retrospective-2026-10-15.md",
+      "specs/035-chronos2-forecast-adapter/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 5,
+      "counts": {
+        "graded": 4,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "ungradedFraction": 0.2,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/forecast_resources.py",
+          "new": "1,181",
+          "old": "1,23"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "RESOURCE_BEHAVIOR_NOT_ORACLED (fact): the resource-catalogue tests are in tests.patch but outside both oracle lists because their module cannot import ResourceCatalogue on the initial state.",
+      "classification": "verified-true",
+      "evidence": "Scratch run: unittest.loader._FailedTest.test_forecast_resource_catalogue is 'collection-setup' on the initial tree; on the solved tree the ResourceCatalogueTests pass. OD-10 keeps collection-setup out of both lists. t009-ablation: the whole agent_braid/forecast_resources.py hunk (old 1,23 -> new 1,181) is ungraded (1 of 5 hunks)."
+    },
+    {
+      "claim": "RESOURCE_BEHAVIOR_NOT_ORACLED (weight): a solution that omits the resource change entirely passes, so the task should be rejected.",
+      "classification": "policy",
+      "evidence": "Same structure as pr-1026, which the owner accepted with a recorded gap (OD-12a). OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "RESOURCE_REQUIREMENTS_UNSPECIFIED: 'bind resource profiles' does not specify the catalogue interface.",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task."
+    },
+    {
+      "claim": "Commit cleanup is tested only with a non-full cache; cache-hit envelope construction is not interrupted.",
+      "classification": "unverifiable",
+      "evidence": "Not reproduced; consistent with the test names."
+    }
+  ],
+  "claudeReviewMissed": [],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Facts agreed by both reviews (the Claude blind review raised the same gap as a concern).",
+      "OD-12a settled the identical pattern for pr-1026 only; it does not by its text extend to pr-526."
+    ],
+    "question": "pr-526's resource-catalogue test module fails to import before the fix (collection-setup, excluded by OD-10), so 'bind resource profiles' and the 181-line forecast_resources.py hunk are ungraded; the 8 cache cancellation/binding fail-to-pass tests are graded. Apply the OD-12a treatment (accept, record the gap) to pr-526, or reject?",
+    "recommendation": "Accept with the gap recorded, as OD-12a for pr-1026; the graded half is discriminating and the ungraded half is already measured by OD-13.",
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

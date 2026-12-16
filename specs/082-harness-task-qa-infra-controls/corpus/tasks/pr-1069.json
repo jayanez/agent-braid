@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1069/statement.md",
-      "sha256": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91"
+      "sha256": "1ed7ed9c924d65a520a32e44d162034bdaf26b6769ed3fd41c55113eba226bd0"
     },
     {
       "path": "tasks/pr-1069/tests.patch",
@@ -168,7 +168,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1069/statement.md",
-    "sha256": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91"
+    "sha256": "1ed7ed9c924d65a520a32e44d162034bdaf26b6769ed3fd41c55113eba226bd0"
   },
   "stratum": "repair",
   "taskId": "pr-1069"

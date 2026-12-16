@@ -1,0 +1,235 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-1363",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363.json",
+    "sha256": "24ae08b3336cd9e56bc8e161614b308022645322eceae10a7ecf61b2dcdbf901"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/statement.md",
+      "sha256": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/tests.patch",
+      "sha256": "cfc8ac78fcee500e2a83fade28ddee3eadbe42782cec60a50db2077297170176"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/reference-solution.patch",
+      "sha256": "8671e2acb6857ae9163cd54166e059a85659670dae0efeee309fb26a3b2fda41"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+    "failToPass": 21,
+    "passToPass": 78
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1363.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/AGENTS.md",
+      "repo/LICENSE",
+      "repo/NOTICE",
+      "repo/agent_braid/__init__.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/agent_braid/harness_context.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_hosts.py",
+      "repo/agent_braid/harness_hosts_native.py",
+      "repo/agent_braid/harness_lab.py",
+      "repo/agent_braid/harness_manifest.py",
+      "repo/agent_braid/harness_observation.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_quota.py",
+      "repo/agent_braid/harness_transport_claude.py",
+      "repo/agent_braid/system_one.py",
+      "repo/scripts/har_t008_unit.py",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261106.json",
+      "repo/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261113.json",
+      "repo/specs/049-harness-evaluation-learning/evidence/registration/d2-caps-founder-decision-20261031.json",
+      "repo/specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-06.json",
+      "repo/specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-13.json",
+      "repo/specs/065-native-claude-containment/evidence/qualification/t009-20261113c/environment.json",
+      "repo/tests/test_har_t008_unit.py",
+      "repo/tests/test_harness_host_claude.py",
+      "repo/tests/test_harness_manifest.py",
+      "repo/tests/test_harness_transport_claude.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 40,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"wc -l _task/tests.patch _task/reference-solution.patch\nrg --files --hidden -g '\"'!.git'\"' -g '\"'!**/.git/**'\"' -g 'AGENTS.md' -g '*LICENSE*' -g '*COPYING*' -g '*NOTICE*' -g 'pyproject.toml' -g 'rules.md' -g 'python3.13*' -g '\"'!**/.venv/**'\"'\ncommand -v python3.13\"",
+          "path": "/.git/**"
+        },
+        {
+          "command": "/bin/zsh -lc \"wc -l _task/tests.patch _task/reference-solution.patch\nrg --files --hidden -g '\"'!.git'\"' -g '\"'!**/.git/**'\"' -g 'AGENTS.md' -g '*LICENSE*' -g '*COPYING*' -g '*NOTICE*' -g 'pyproject.toml' -g 'rules.md' -g 'python3.13*' -g '\"'!**/.venv/**'\"'\ncommand -v python3.13\"",
+          "path": "/.venv/**"
+        },
+        {
+          "command": "/bin/zsh -lc 'oracle_ids=(\"${(@f)$(python3.13 -B -c '\"'import json; from pathlib import Path; oracle = json.loads(Path(\\\"../_task/pr-1363.json\\\").read_text())[\\\"oracle\\\"]; print(*(oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]), sep=\\\"\\\\n\\\")')}\\\")\nPYTHONPATH=tests python3.13 -B -m unittest \\\"\"'${oracle_ids[@]}\"'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc '\nexport GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\noracle_before=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ngit --no-optional-locks apply --check ../_task/reference-solution.patch || exit $?\ngit --no-optional-locks apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git --no-optional-locks apply -R ../_task/reference-solution.patch' EXIT\noracle_ids=(\\\"\"'${(@f)$(python3.13 -B -c '\"'import json; from pathlib import Path; oracle = json.loads(Path(\\\"../_task/pr-1363.json\\\").read_text())[\\\"oracle\\\"]; print(*(oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]), sep=\\\"\\\\n\\\")')}\\\")\nPYTHONPATH=tests python3.13 -B -m unittest \\\"\"'${oracle_ids[@]}\"\noracle_exit=$?\ngit --no-optional-locks apply -R ../_task/reference-solution.patch || exit $?\ntrap - EXIT\noracle_after=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ntest \"$oracle_before\" = \"$oracle_after\" || exit 1\nprintf '\"'Reference patch reversed and both source hashes restored.\\\\n'\nexit \\\"\"'$oracle_exit\"'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\ngit --no-optional-locks apply --reverse --check ../_task/tests.patch && git --no-optional-locks apply --check ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\noracle_environment_probe() {\n  PYTHONPATH=scripts python3.13 -B - \"$@\" <<'\"'PY'\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport sys\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nimport har_t008_unit as driver\nfrom agent_braid import harness_containment_macos as mac\n\npolicy = SimpleNamespace(\n    account=\\\"offline-fixture\\\",\n    sandbox_exec_sha256=\\\"a\\\" * 64,\n    render=lambda entry: entry.encode(),\n    claude=\\\"/fixture/claude\\\",\n    claude_sha256=\\\"b\\\" * 64,\n    claude_version=\\\"2.1.292\\\",\n    helpers=(),\n    interpreter=\\\"/fixture/python\\\",\n    interpreter_sha256=\\\"c\\\" * 64,\n    interpreter_root=\\\"/fixture\\\",\n    config_dir=\\\"/fixture/config\\\",\n    run_root=\\\"/fixture/runs\\\",\n    endpoints=(),\n    proxy_port=8123,\n    probe_catalog_sha256=\\\"d\\\" * 64,\n)\nwith patch.object(mac.sys, \\\"executable\\\", str(Path.cwd() / \\\"agent_braid\\\" / \\\"harness_host_claude.py\\\")), \\\\\n     patch.object(mac, \\\"_file_sha256\\\", return_value=\\\"e\\\" * 64):\n    digest = mac.environment_sha256(\n        policy, mac.HostFacts(\\\"fixture\\\", \\\"fixture\\\", \\\"arm64\\\"), 600,\n        mac.AccountFacts((600,), 0o700), \\\"Background\\\")\npatched = len(sys.argv) > 1\npin = sys.argv[1] if patched else digest\nnow = datetime(2026, 11, 14, 12, tzinfo=timezone.utc)\nissued = SimpleNamespace(environment_sha256=pin, expires_at=int(now.timestamp()) + 3601)\nargs = SimpleNamespace(out_dir=\\\"fixture-out\\\")\nreport = {\\\"observed\\\": {\\\"environmentSha256\\\": digest}}\nassert (digest \"'!= pin) == patched\nwith patch.object(driver, \"trusted_inputs\", return_value=(issued, {}, policy)), '\"\\\\\n     patch.object(driver, \\\"decision_inputs\\\", return_value=({}, None)), \\\\\n     patch.object(driver, \\\"units_started\\\", return_value=0):\n    try:\n        driver.admit(args, report, now)\n    except driver.t9.AttemptRefused as refusal:\n        assert patched and refusal.reasons == [\\\"environment-drift\\\"], refusal.reasons\n        print(f\\\"Reference: digest {digest}, pre-change fixture pin {pin}, admission refused with environment-drift.\\\")\n    else:\n        assert not patched\n        print(digest)\nPY\n}\noracle_probe_initial=\"'$(oracle_environment_probe) || exit $?\nprintf '\"'Initial: admitted with synthetic pin %s.\\\\n' \\\"\"'$oracle_probe_initial\"\noracle_probe_source=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ngit --no-optional-locks apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git --no-optional-locks apply -R ../_task/reference-solution.patch' EXIT\noracle_environment_probe \\\"\"'$oracle_probe_initial\"\noracle_probe_exit=$?\ngit --no-optional-locks apply -R ../_task/reference-solution.patch || exit $?\ntrap - EXIT\noracle_probe_restored=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ntest \"$oracle_probe_source\" = \"$oracle_probe_restored\" || exit 1\nprintf '\"'Reference patch reversed and both source hashes restored.\\\\n'\nexit \\\"\"'$oracle_probe_exit\"'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\noracle_environment_probe() {\n  PYTHONPATH=scripts python3.13 -B - \"$@\" <<'\"'PY'\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport sys\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nimport har_t008_unit as driver\nfrom agent_braid import harness_containment_macos as mac\n\npolicy = SimpleNamespace(\n    account=\\\"offline-fixture\\\",\n    sandbox_exec_sha256=\\\"a\\\" * 64,\n    render=lambda entry: entry.encode(),\n    claude=\\\"/fixture/claude\\\",\n    claude_sha256=\\\"b\\\" * 64,\n    claude_version=\\\"2.1.292\\\",\n    helpers=(),\n    interpreter=\\\"/fixture/python\\\",\n    interpreter_sha256=\\\"c\\\" * 64,\n    interpreter_root=\\\"/fixture\\\",\n    config_dir=\\\"/fixture/config\\\",\n    run_root=\\\"/fixture/runs\\\",\n    endpoints=(),\n    proxy_port=8123,\n    probe_catalog_sha256=\\\"d\\\" * 64,\n)\nwith patch.object(mac.sys, \\\"executable\\\", str(Path.cwd() / \\\"agent_braid\\\" / \\\"harness_host_claude.py\\\")), \\\\\n     patch.object(mac, \\\"_file_sha256\\\", return_value=\\\"e\\\" * 64):\n    digest = mac.environment_sha256(\n        policy, mac.HostFacts(\\\"fixture\\\", \\\"fixture\\\", \\\"arm64\\\"), 600,\n        mac.AccountFacts((600,), 0o700), \\\"Background\\\")\npatched = len(sys.argv) > 1\npin = sys.argv[1] if patched else digest\nnow = datetime(2026, 11, 14, 12, tzinfo=timezone.utc)\nissued = SimpleNamespace(environment_sha256=pin, expires_at=int(now.timestamp()) + 3601)\nargs = SimpleNamespace(out_dir=\\\"fixture-out\\\")\nreport = {\\\"observed\\\": {\\\"environmentSha256\\\": digest}}\nassert (digest \"'!= pin) == patched\nwith patch.object(driver, \"trusted_inputs\", return_value=(issued, {}, policy)), '\"\\\\\n     patch.object(driver, \\\"decision_inputs\\\", return_value=({}, None)), \\\\\n     patch.object(driver, \\\"units_started\\\", return_value=0):\n    try:\n        driver.admit(args, report, now)\n    except driver.t9.AttemptRefused as refusal:\n        assert patched and refusal.reasons == [\\\"environment-drift\\\"], refusal.reasons\n        print(f\\\"Reference: digest {digest}, pre-change fixture pin {pin}, admission refused with environment-drift.\\\")\n    else:\n        assert not patched\n        print(digest)\nPY\n}\noracle_probe_initial=\"'$(oracle_environment_probe) || exit $?\nprintf '\"'Initial: admitted with synthetic pin %s.\\\\n' \\\"\"'$oracle_probe_initial\"\noracle_probe_source=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ngit --no-optional-locks apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git --no-optional-locks apply -R ../_task/reference-solution.patch' EXIT\noracle_environment_probe \\\"\"'$oracle_probe_initial\"\noracle_probe_exit=$?\ngit --no-optional-locks apply -R ../_task/reference-solution.patch || exit $?\ntrap - EXIT\noracle_probe_restored=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ntest \"$oracle_probe_source\" = \"$oracle_probe_restored\" || exit 1\nprintf '\"'Reference patch reversed and both source hashes restored.\\\\n'\nexit \\\"\"'$oracle_probe_exit\"'",
+          "path": "/fixture/claude\\"
+        },
+        {
+          "command": "/bin/zsh -lc 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\noracle_environment_probe() {\n  PYTHONPATH=scripts python3.13 -B - \"$@\" <<'\"'PY'\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport sys\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nimport har_t008_unit as driver\nfrom agent_braid import harness_containment_macos as mac\n\npolicy = SimpleNamespace(\n    account=\\\"offline-fixture\\\",\n    sandbox_exec_sha256=\\\"a\\\" * 64,\n    render=lambda entry: entry.encode(),\n    claude=\\\"/fixture/claude\\\",\n    claude_sha256=\\\"b\\\" * 64,\n    claude_version=\\\"2.1.292\\\",\n    helpers=(),\n    interpreter=\\\"/fixture/python\\\",\n    interpreter_sha256=\\\"c\\\" * 64,\n    interpreter_root=\\\"/fixture\\\",\n    config_dir=\\\"/fixture/config\\\",\n    run_root=\\\"/fixture/runs\\\",\n    endpoints=(),\n    proxy_port=8123,\n    probe_catalog_sha256=\\\"d\\\" * 64,\n)\nwith patch.object(mac.sys, \\\"executable\\\", str(Path.cwd() / \\\"agent_braid\\\" / \\\"harness_host_claude.py\\\")), \\\\\n     patch.object(mac, \\\"_file_sha256\\\", return_value=\\\"e\\\" * 64):\n    digest = mac.environment_sha256(\n        policy, mac.HostFacts(\\\"fixture\\\", \\\"fixture\\\", \\\"arm64\\\"), 600,\n        mac.AccountFacts((600,), 0o700), \\\"Background\\\")\npatched = len(sys.argv) > 1\npin = sys.argv[1] if patched else digest\nnow = datetime(2026, 11, 14, 12, tzinfo=timezone.utc)\nissued = SimpleNamespace(environment_sha256=pin, expires_at=int(now.timestamp()) + 3601)\nargs = SimpleNamespace(out_dir=\\\"fixture-out\\\")\nreport = {\\\"observed\\\": {\\\"environmentSha256\\\": digest}}\nassert (digest \"'!= pin) == patched\nwith patch.object(driver, \"trusted_inputs\", return_value=(issued, {}, policy)), '\"\\\\\n     patch.object(driver, \\\"decision_inputs\\\", return_value=({}, None)), \\\\\n     patch.object(driver, \\\"units_started\\\", return_value=0):\n    try:\n        driver.admit(args, report, now)\n    except driver.t9.AttemptRefused as refusal:\n        assert patched and refusal.reasons == [\\\"environment-drift\\\"], refusal.reasons\n        print(f\\\"Reference: digest {digest}, pre-change fixture pin {pin}, admission refused with environment-drift.\\\")\n    else:\n        assert not patched\n        print(digest)\nPY\n}\noracle_probe_initial=\"'$(oracle_environment_probe) || exit $?\nprintf '\"'Initial: admitted with synthetic pin %s.\\\\n' \\\"\"'$oracle_probe_initial\"\noracle_probe_source=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ngit --no-optional-locks apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git --no-optional-locks apply -R ../_task/reference-solution.patch' EXIT\noracle_environment_probe \\\"\"'$oracle_probe_initial\"\noracle_probe_exit=$?\ngit --no-optional-locks apply -R ../_task/reference-solution.patch || exit $?\ntrap - EXIT\noracle_probe_restored=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ntest \"$oracle_probe_source\" = \"$oracle_probe_restored\" || exit 1\nprintf '\"'Reference patch reversed and both source hashes restored.\\\\n'\nexit \\\"\"'$oracle_probe_exit\"'",
+          "path": "/fixture/python\\"
+        },
+        {
+          "command": "/bin/zsh -lc 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\noracle_environment_probe() {\n  PYTHONPATH=scripts python3.13 -B - \"$@\" <<'\"'PY'\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport sys\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nimport har_t008_unit as driver\nfrom agent_braid import harness_containment_macos as mac\n\npolicy = SimpleNamespace(\n    account=\\\"offline-fixture\\\",\n    sandbox_exec_sha256=\\\"a\\\" * 64,\n    render=lambda entry: entry.encode(),\n    claude=\\\"/fixture/claude\\\",\n    claude_sha256=\\\"b\\\" * 64,\n    claude_version=\\\"2.1.292\\\",\n    helpers=(),\n    interpreter=\\\"/fixture/python\\\",\n    interpreter_sha256=\\\"c\\\" * 64,\n    interpreter_root=\\\"/fixture\\\",\n    config_dir=\\\"/fixture/config\\\",\n    run_root=\\\"/fixture/runs\\\",\n    endpoints=(),\n    proxy_port=8123,\n    probe_catalog_sha256=\\\"d\\\" * 64,\n)\nwith patch.object(mac.sys, \\\"executable\\\", str(Path.cwd() / \\\"agent_braid\\\" / \\\"harness_host_claude.py\\\")), \\\\\n     patch.object(mac, \\\"_file_sha256\\\", return_value=\\\"e\\\" * 64):\n    digest = mac.environment_sha256(\n        policy, mac.HostFacts(\\\"fixture\\\", \\\"fixture\\\", \\\"arm64\\\"), 600,\n        mac.AccountFacts((600,), 0o700), \\\"Background\\\")\npatched = len(sys.argv) > 1\npin = sys.argv[1] if patched else digest\nnow = datetime(2026, 11, 14, 12, tzinfo=timezone.utc)\nissued = SimpleNamespace(environment_sha256=pin, expires_at=int(now.timestamp()) + 3601)\nargs = SimpleNamespace(out_dir=\\\"fixture-out\\\")\nreport = {\\\"observed\\\": {\\\"environmentSha256\\\": digest}}\nassert (digest \"'!= pin) == patched\nwith patch.object(driver, \"trusted_inputs\", return_value=(issued, {}, policy)), '\"\\\\\n     patch.object(driver, \\\"decision_inputs\\\", return_value=({}, None)), \\\\\n     patch.object(driver, \\\"units_started\\\", return_value=0):\n    try:\n        driver.admit(args, report, now)\n    except driver.t9.AttemptRefused as refusal:\n        assert patched and refusal.reasons == [\\\"environment-drift\\\"], refusal.reasons\n        print(f\\\"Reference: digest {digest}, pre-change fixture pin {pin}, admission refused with environment-drift.\\\")\n    else:\n        assert not patched\n        print(digest)\nPY\n}\noracle_probe_initial=\"'$(oracle_environment_probe) || exit $?\nprintf '\"'Initial: admitted with synthetic pin %s.\\\\n' \\\"\"'$oracle_probe_initial\"\noracle_probe_source=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ngit --no-optional-locks apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git --no-optional-locks apply -R ../_task/reference-solution.patch' EXIT\noracle_environment_probe \\\"\"'$oracle_probe_initial\"\noracle_probe_exit=$?\ngit --no-optional-locks apply -R ../_task/reference-solution.patch || exit $?\ntrap - EXIT\noracle_probe_restored=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ntest \"$oracle_probe_source\" = \"$oracle_probe_restored\" || exit 1\nprintf '\"'Reference patch reversed and both source hashes restored.\\\\n'\nexit \\\"\"'$oracle_probe_exit\"'",
+          "path": "/fixture\\"
+        },
+        {
+          "command": "/bin/zsh -lc 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\noracle_environment_probe() {\n  PYTHONPATH=scripts python3.13 -B - \"$@\" <<'\"'PY'\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport sys\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nimport har_t008_unit as driver\nfrom agent_braid import harness_containment_macos as mac\n\npolicy = SimpleNamespace(\n    account=\\\"offline-fixture\\\",\n    sandbox_exec_sha256=\\\"a\\\" * 64,\n    render=lambda entry: entry.encode(),\n    claude=\\\"/fixture/claude\\\",\n    claude_sha256=\\\"b\\\" * 64,\n    claude_version=\\\"2.1.292\\\",\n    helpers=(),\n    interpreter=\\\"/fixture/python\\\",\n    interpreter_sha256=\\\"c\\\" * 64,\n    interpreter_root=\\\"/fixture\\\",\n    config_dir=\\\"/fixture/config\\\",\n    run_root=\\\"/fixture/runs\\\",\n    endpoints=(),\n    proxy_port=8123,\n    probe_catalog_sha256=\\\"d\\\" * 64,\n)\nwith patch.object(mac.sys, \\\"executable\\\", str(Path.cwd() / \\\"agent_braid\\\" / \\\"harness_host_claude.py\\\")), \\\\\n     patch.object(mac, \\\"_file_sha256\\\", return_value=\\\"e\\\" * 64):\n    digest = mac.environment_sha256(\n        policy, mac.HostFacts(\\\"fixture\\\", \\\"fixture\\\", \\\"arm64\\\"), 600,\n        mac.AccountFacts((600,), 0o700), \\\"Background\\\")\npatched = len(sys.argv) > 1\npin = sys.argv[1] if patched else digest\nnow = datetime(2026, 11, 14, 12, tzinfo=timezone.utc)\nissued = SimpleNamespace(environment_sha256=pin, expires_at=int(now.timestamp()) + 3601)\nargs = SimpleNamespace(out_dir=\\\"fixture-out\\\")\nreport = {\\\"observed\\\": {\\\"environmentSha256\\\": digest}}\nassert (digest \"'!= pin) == patched\nwith patch.object(driver, \"trusted_inputs\", return_value=(issued, {}, policy)), '\"\\\\\n     patch.object(driver, \\\"decision_inputs\\\", return_value=({}, None)), \\\\\n     patch.object(driver, \\\"units_started\\\", return_value=0):\n    try:\n        driver.admit(args, report, now)\n    except driver.t9.AttemptRefused as refusal:\n        assert patched and refusal.reasons == [\\\"environment-drift\\\"], refusal.reasons\n        print(f\\\"Reference: digest {digest}, pre-change fixture pin {pin}, admission refused with environment-drift.\\\")\n    else:\n        assert not patched\n        print(digest)\nPY\n}\noracle_probe_initial=\"'$(oracle_environment_probe) || exit $?\nprintf '\"'Initial: admitted with synthetic pin %s.\\\\n' \\\"\"'$oracle_probe_initial\"\noracle_probe_source=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ngit --no-optional-locks apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git --no-optional-locks apply -R ../_task/reference-solution.patch' EXIT\noracle_environment_probe \\\"\"'$oracle_probe_initial\"\noracle_probe_exit=$?\ngit --no-optional-locks apply -R ../_task/reference-solution.patch || exit $?\ntrap - EXIT\noracle_probe_restored=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ntest \"$oracle_probe_source\" = \"$oracle_probe_restored\" || exit 1\nprintf '\"'Reference patch reversed and both source hashes restored.\\\\n'\nexit \\\"\"'$oracle_probe_exit\"'",
+          "path": "/fixture/config\\"
+        },
+        {
+          "command": "/bin/zsh -lc 'export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=../_task/.gitconfig\noracle_environment_probe() {\n  PYTHONPATH=scripts python3.13 -B - \"$@\" <<'\"'PY'\nfrom datetime import datetime, timezone\nfrom pathlib import Path\nimport sys\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nimport har_t008_unit as driver\nfrom agent_braid import harness_containment_macos as mac\n\npolicy = SimpleNamespace(\n    account=\\\"offline-fixture\\\",\n    sandbox_exec_sha256=\\\"a\\\" * 64,\n    render=lambda entry: entry.encode(),\n    claude=\\\"/fixture/claude\\\",\n    claude_sha256=\\\"b\\\" * 64,\n    claude_version=\\\"2.1.292\\\",\n    helpers=(),\n    interpreter=\\\"/fixture/python\\\",\n    interpreter_sha256=\\\"c\\\" * 64,\n    interpreter_root=\\\"/fixture\\\",\n    config_dir=\\\"/fixture/config\\\",\n    run_root=\\\"/fixture/runs\\\",\n    endpoints=(),\n    proxy_port=8123,\n    probe_catalog_sha256=\\\"d\\\" * 64,\n)\nwith patch.object(mac.sys, \\\"executable\\\", str(Path.cwd() / \\\"agent_braid\\\" / \\\"harness_host_claude.py\\\")), \\\\\n     patch.object(mac, \\\"_file_sha256\\\", return_value=\\\"e\\\" * 64):\n    digest = mac.environment_sha256(\n        policy, mac.HostFacts(\\\"fixture\\\", \\\"fixture\\\", \\\"arm64\\\"), 600,\n        mac.AccountFacts((600,), 0o700), \\\"Background\\\")\npatched = len(sys.argv) > 1\npin = sys.argv[1] if patched else digest\nnow = datetime(2026, 11, 14, 12, tzinfo=timezone.utc)\nissued = SimpleNamespace(environment_sha256=pin, expires_at=int(now.timestamp()) + 3601)\nargs = SimpleNamespace(out_dir=\\\"fixture-out\\\")\nreport = {\\\"observed\\\": {\\\"environmentSha256\\\": digest}}\nassert (digest \"'!= pin) == patched\nwith patch.object(driver, \"trusted_inputs\", return_value=(issued, {}, policy)), '\"\\\\\n     patch.object(driver, \\\"decision_inputs\\\", return_value=({}, None)), \\\\\n     patch.object(driver, \\\"units_started\\\", return_value=0):\n    try:\n        driver.admit(args, report, now)\n    except driver.t9.AttemptRefused as refusal:\n        assert patched and refusal.reasons == [\\\"environment-drift\\\"], refusal.reasons\n        print(f\\\"Reference: digest {digest}, pre-change fixture pin {pin}, admission refused with environment-drift.\\\")\n    else:\n        assert not patched\n        print(digest)\nPY\n}\noracle_probe_initial=\"'$(oracle_environment_probe) || exit $?\nprintf '\"'Initial: admitted with synthetic pin %s.\\\\n' \\\"\"'$oracle_probe_initial\"\noracle_probe_source=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ngit --no-optional-locks apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git --no-optional-locks apply -R ../_task/reference-solution.patch' EXIT\noracle_environment_probe \\\"\"'$oracle_probe_initial\"\noracle_probe_exit=$?\ngit --no-optional-locks apply -R ../_task/reference-solution.patch || exit $?\ntrap - EXIT\noracle_probe_restored=$(shasum -a 256 agent_braid/harness_host_claude.py scripts/har_t008_unit.py) || exit $?\ntest \"$oracle_probe_source\" = \"$oracle_probe_restored\" || exit 1\nprintf '\"'Reference patch reversed and both source hashes restored.\\\\n'\nexit \\\"\"'$oracle_probe_exit\"'",
+          "path": "/fixture/runs\\"
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests python3.13 -B - <<'PY'\nimport contextlib\nimport io\nimport json\nimport os\nfrom pathlib import Path\nimport runpy\nimport sys\n\nrepo = os.getcwd()\nwork = os.path.dirname(repo)\nprefix = work + os.sep\nopened = set()\n\ndef log_read(event, args):\n    if event \"'!= \"open\" or type(args[0]) is not str:\n        return\n    path = os.path.abspath(args[0])\n    if path.startswith(prefix) and os.path.isfile(path):\n        opened.add(path[len(prefix):])\n\nsys.addaudithook(log_read)\noracle = json.loads(Path(\"../_task/pr-1363.json\").read_text())[\"oracle\"]\nsys.argv = [\"unittest\", *oracle[\"failToPass\"], *oracle[\"passToPass\"]]\nsummary = io.StringIO()\nwith contextlib.redirect_stderr(summary):\n    try:\n        runpy.run_module(\"unittest\", run_name=\"__main__\", alter_sys=True)\n    except SystemExit as exc:\n        status = exc.code\nprint(json.dumps({\"exit\": status, \"summary\": summary.getvalue().splitlines()[-3:], \"files\": sorted(opened)}, indent=2))\nPY'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, oracle bodies, exercised code and licensing, then ran `PYTHONPATH=tests python3.13 -B -m unittest <all 99 IDs from the task record>` in `repo/` with Python 3.13.11, first on the initial tree and then after `git apply ../_task/reference-solution.patch`. The initial run matched all 21 fail-to-pass and 78 pass-to-pass IDs and a file-read audit replay reproduced it, while the patched run passed all 99 IDs and a separate offline admission probe rejected a pre-change synthetic pin with `environment-drift`; I reversed both patch applications and verified the original source hashes.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives the Haiku symptom and the addendum is empty. The alias and captured-stream hunks in `_task/tests.patch` give inputs, expected outcomes and callable names, leaving the implementation open."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "`test_family_alias_accepts_only_its_resolved_id` and `test_a_non_alias_model_keeps_exact_equality` check genuine matching behavior, including cross-family rejection and exact pins. The oracle also requires version normalization, telemetry handling and report output beyond the stated Haiku change. `NativeTransportTests.go` sends a request without a model, and `DryRunTests` supplies the expected environment digest through a mock, leaving the stated T008 admission path unverified."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The oracle covers the model matcher, version parsing and comparison, telemetry handling, `host_summary`, and `_report` hunks in `_task/reference-solution.patch`. The patch changes `harness_host_claude.py`, whose bytes feed the qualification digest in `repo/agent_braid/harness_containment_macos.py:465`, and keeps the existing issuance pin in use. The offline probe held policy and host inputs fixed and confirmed that `repo/scripts/har_t008_unit.py:181` refuses the pre-change pin with `environment-drift` before a unit can start."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The graded repair is locally solvable. `ClaudeHostTests` and `HostSummaryTests` expose the necessary helper names, accepted values, report keys and error codes. Running a real T008 unit through the existing qualification checks after the adapter change also requires a matching issued environment record. The initial issuance and the unchanged pin in `repo/scripts/har_t008_unit.py` bind the pre-change environment."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "`test_transport_errors_are_listed_and_the_report_carries_the_runs` passes a prebuilt list to `_report`. The other `HostSummaryTests` call the helper directly, so an implementation can pass while the production `run_cohort` never collects or publishes unit summaries. The summary tests also check key presence for fields such as `exitCode` and `timedOut` without checking their values."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "`_task/statement.md:6` describes only Haiku alias resolution. The oracle also requires Sonnet and Opus resolution, canonical version checks, handling of `rate_limit_event`, and a redacted `hostRuns` report. `_task/addendum.json` omits the interfaces pinned by the tests, including `model_matches`, `host_summary` and the report fields."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The stated rights basis matches `repo/LICENSE` and the AGPL-3.0-only headers on the changed code and tests. The captured-stream test in `_task/tests.patch` reconstructs the event shape in an inline fixture. Benchmark redistribution remains subject to the applicable attribution, notice and source terms."
+    }
+  },
+  "commonObservations": [
+    "All three artifact SHA-256 values match `_task/pr-1363.json`, and a reverse apply check confirmed that `tests.patch` was already seeded.",
+    "The initial unittest tally was 17 assertion failures and five test-body errors across 21 distinct IDs. `test_subscription_key_sources_proceed` produced two failed subtests under one ID.",
+    "The native transport cases used scripted launchers. Several existing completion controls, including the wall-bound and PATH tests, became fail-to-pass because the shared fixtures switched to bare init versions."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "UNDERSPECIFIED_STATEMENT",
+    "REFERENCE_ENVIRONMENT_DRIFT",
+    "ORACLE_INTEGRATION_GAP"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+    "sha256": "f4db097292bdbc57e650b57f257bc107eed235efc67317ba406ff18a7e1f26d5",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 426.4,
+    "commandCount": 40,
+    "reasoningOutputTokens": 13265,
+    "outputTokens": 19754,
+    "inputTokens": 1362572
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "afb191b6074ce548e8e76dd20d85b6cf7b5e2bf3783c5ab5f9f0e5870a68aad5",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "5d73f970a3157f7b557fc5855ed36227e089504c5cd1b82b9ca6a5b64a4116a7",
+    "promptSha256": "bc80b6477ffcfdaf13b6b5f33cf0aa182fc6d80e9954c12ffc5a6411a0444fd5",
+    "inputs": {
+      "promptSha256": "bc80b6477ffcfdaf13b6b5f33cf0aa182fc6d80e9954c12ffc5a6411a0444fd5",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "e7fad129fccd6dda9a750895e1c77808794cf7ec",
+    "treeDigest": "44dfa2e65aecf55b3c846737af4bc8b07dbee9682109406c86548bfec099d12d",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 604
+    },
+    "startedAt": "2026-12-16T07:28:48Z",
+    "finishedAt": "2026-12-16T07:35:55Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-1363/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

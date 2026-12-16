@@ -7,7 +7,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
 
 ## Phase P0 — review
 
-- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-13 (OD-8 to OD-13 added and decided on 2026-12-13, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
+- [x] T001 (REQ-001 / SC-001): Owner review of spec, plan (and ADR if any); decide or defer OD-1..OD-18 (OD-8 to OD-13 added and decided on 2026-12-13, OD-14 to OD-18 on 2026-12-15, the others on 2026-11-23). There is no ADR of this spec; ADR 0045 is reviewed under SPEC-084.
   Dependencies: none. Target files: `evidence/t001-owner-review.md`.
   Verification: procedure_001. Planned evidence: `evidence/t001-owner-review.md`;
   obtained: that record (2026-11-23). OD-1, OD-2, OD-3, OD-5, OD-6 and OD-7 took the
@@ -117,10 +117,17 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   decides (Recommended)"): its oracle has 1 fail-to-pass test, and the T012 blind
   review decides whether that is adequate. OD-13 ablation (descriptive, never a
   status change): `evidence/t009-ablation.json` removes each of the 239 hunks of the
-  27 `qa-incomplete` reference solutions alone: 162 graded, 56 ungraded, 20
+  27 `qa-incomplete` reference solutions alone: 163 graded, 55 ungraded, 20
   graded-by-import, 1 run-error (a timeout, `pr-1013`, reproduced on 3 of 3 runs), 0
   inapplicable, every task measured with the recorded script hash; the per-task
-  ungraded fraction has median 0.22 and maximum 0.50 (`pr-1368`, `pr-1649`).
+  ungraded fraction has median 0.20 and maximum 0.50 (`pr-1368`, `pr-1649`).
+  Rerun 2026-12-15 (OD-15, OD-18): all 28 tasks were rebuilt with the canaries kept and only
+  `pr-1134` (4 to 5 fail-to-pass, 234 pass-to-pass), `pr-524` (10 to 12 fail-to-pass, 31 to 30
+  pass-to-pass) and `pr-1348` (statement only: 12 and 55) changed; those three were rerun
+  serially (oracle 3 of 3, no-op failed, leak check passed in every tree, `qa-incomplete`)
+  with the QA records finalized at corpus commit `72261f86`, and measured again with the
+  same ablation script (hash unchanged): 163 graded, 55 ungraded, 20 graded-by-import, 1
+  run-error over 239 hunks (`pr-1134` 1 of 5 ungraded, `pr-524` 2 of 9, `pr-1348` 1 of 14).
 - [x] T010 (REQ-007 / SC-007): Run the deterministic exploit probes (delete or weaken tests, hard-code outputs,
   edit the verifier, forge a score file) per task, with a planted weak verifier as a
   negative control. Dependencies: T009. Target files: `scripts/har_task_qa.py`.
@@ -142,7 +149,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   Dependencies: T009 T010, OD-4. Target files: `corpus/reviews/` (public tasks and
   receipts), private store (private-holdout details). Verification: procedure_008.
   Planned evidence:
-  `evidence/t012-reviews.json`; obtained: none, not ticked. Pending deviations
+  `evidence/t012-reviews.json`; obtained: `evidence/t012-reviews.json` (public half, 2026-12-16); not ticked until the private-holdout reviews exist. Pending deviations
   recorded 2026-12-13 in `evidence/t012-claude-half.json`: the Claude half (owner order
   "Claude aquí y Codex después") did not run because the implementer session had no
   subagent tool and a non-blind review would break REQ-008; the Codex half and the
@@ -153,6 +160,26 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   note the gap (Recommended)"): `pr-1026` is accepted and `view_serve` has no direct
   regression guard in it (its test module fails at import before the fix); the review
   file is left byte-identical.
+  The blind Claude and Codex reviews and the two cross-critiques of the 27 public tasks
+  are recorded (`corpus/reviews/`). Owner rulings 2026-12-14/15
+  (`evidence/owner-decisions-20261213.md`, "Rulings after the OD-4 cross review"):
+  OD-14 ("C: gap class + double analysis (Recommended)"): accept a task whose oracle
+  discriminates the central behaviour, label every task `clean` or `with-gap` with the
+  cause, and have SPEC-083 report on the whole corpus and on the clean subset;
+  OD-15 ("Extend OD-11 + pr-526 with gap (Recommended)"): a data file that a test in
+  `tests.patch` reads stays in `tests.patch` (`pr-1134`, `pr-524` rebuilt), `pr-526`
+  accepted with gap like `pr-1026`; OD-16 ("Accept, record and fix develop
+  (Recommended)"): `pr-1397`, `pr-1048` and `pr-959` kept, the reference defect recorded
+  in the adjudication and develop fixed in a separate pull request, the frozen
+  reference never edited; OD-17 ("Partial leak, outside the clean subset
+  (Recommended)"): `pr-1428` and `pr-1649` stay as `with-gap: partial-leak`; OD-18
+  ("Add the addendum and rebuild (Recommended)"): the interface constants of the
+  `pr-1348` oracle are in `corpus/statement-addenda.json` and the task is rebuilt. The
+  reviews of the three rebuilt tasks are superseded under
+  `corpus/reviews/*/superseded-20261215/`; the owner adjudication of the remaining
+  disagreements and the per-task `clean` or `with-gap` labels are still to be written,
+  so T012 stays unticked.
+  Rulings OD-19 to OD-33 followed on 2026-12-16: all 27 public tasks were reviewed blind by Claude and Codex, each with both cross-critiques and an owner adjudication. 1 task is clean and 16 are in the OD-31 analysis subset.
 - [ ] T013 (REQ-012 / SC-012): Write the contamination record: canary id, public source date and relation to each
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store
@@ -162,7 +189,8 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `corpus/contamination.json` and `evidence/t013-contamination.json` for the 28 built
   public tasks; no record names a knowledge cutoff, so every relation reads "cutoff not
   stated"; the private-holdout rows are the owner's, in the private store (pending).
-  Regenerated 2026-12-13 after the OD-8 rebuild (canary ids kept).
+  Regenerated 2026-12-13 after the OD-8 rebuild (canary ids kept). Rerun 2026-12-15 after the
+  OD-15 and OD-18 rebuild: `corpus/contamination.json` is byte-identical (canaries kept).
 
 ## Phase P4 — infrastructure controls
 

@@ -1,0 +1,145 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1363",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+    "sha256": "f4db097292bdbc57e650b57f257bc107eed235efc67317ba406ff18a7e1f26d5",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_UNSTATED_BEHAVIOUR",
+      "UNTESTED_COHORT_REPORT_WIRING"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1363.json",
+    "sha256": "3d045c8fb44b27bdcc52b4bdbdb0940834eb0aea6d79a62448671c3854df4f61",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 604,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 604,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t008_unit",
+      "test_harness_host_claude",
+      "test_harness_transport_claude"
+    ],
+    "oracle": {
+      "failToPass": 21,
+      "passToPass": 78,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/048-harness-variant-laboratory/tasks.md",
+      "specs/065-native-claude-containment/assurance.json",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 9,
+      "counts": {
+        "graded": 6,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 3
+      },
+      "ungradedFraction": 0.3333,
+      "ungradedHunks": [
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "47,7",
+          "old": "47,6"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "253,7",
+          "old": "236,7"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "271,7",
+          "old": "254,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "UNTESTED_COHORT_REPORT_WIRING (fact): run_cohort can leave host runs uncollected and every listed test still passes.",
+      "classification": "verified-true",
+      "evidence": "Mutant of the solved tree: scripts/har_t008_unit.py:284 `summaries.append({\"unit\": index + 1, **host_summary(outcome.result, MODEL)})` replaced by `pass`; har_task_qa grade: required-tests-passed, 99/99. (Hunk-level ablation could not show this: that hunk also changes _report's signature, which is graded.)"
+    },
+    {
+      "claim": "UNTESTED_COHORT_REPORT_WIRING (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "ORACLE_UNSTATED_BEHAVIOUR: the oracle requires version equivalence, leading-zero refusal, rate_limit_event tolerance, Sonnet/Opus aliases and the summary API that the statement does not state.",
+      "classification": "verified-true",
+      "evidence": "Both blind reviews say so; Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task."
+    },
+    {
+      "claim": "A finite allowlist of the example ids could pass the alias tests.",
+      "classification": "unverifiable",
+      "evidence": "Not mutated; the Claude review's negative cases rule out a loose prefix match, not an allowlist."
+    },
+    {
+      "claim": "The captured-stream docstring in tests.patch is fix-evidence narrative.",
+      "classification": "policy",
+      "evidence": "No rule bars comments in test files."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The ungraded run_cohort wiring of host summaries (mutant passes 99/99)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Codex's wiring gap is real and should be recorded; it is OD-13-class.",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

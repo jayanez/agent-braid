@@ -5,6 +5,12 @@ applied on top. The tests below fail; make them pass.
 
 Reported behaviour: T009 closed sandbox allow-list, accounting race, self-check exit codes.
 
+Required interface details:
+
+- A process-accounting refusal is a `LabError` with code `process-accounting-failed` and the integer attributes `errno_code` and `flavor`.
+- The compile check leaves the exit codes of its runs in the evidence under `compileExit` as `{"denied": int, "allowed": int}`, holding only the runs that took place.
+- `refusal_evidence` adds the integer fields `exitCode`, `accountingErrno` and `accountingFlavor` to a refused record, and a `compileExit` mapping with integer `denied`/`allowed`. The self-check report has a `probeRuns` key that lists `{"entry": ..., "exitCode": ...}` for the backend's unrefused runs.
+
 Change the code, not the tests, so that the 10 failing tests pass and the 103 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

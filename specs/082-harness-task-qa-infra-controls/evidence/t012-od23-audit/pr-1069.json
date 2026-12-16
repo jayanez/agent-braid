@@ -1,0 +1,178 @@
+{
+  "taskId": "pr-1069",
+  "candidates": [
+    {
+      "value": "=qi",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Struct format used by the test's own kinfo_record fixture builder; the solver only has to read a timeval at offset 0, and the layout is visible in the test file. An equivalent read with other formats passes.",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: unpack_from('=qi', raw, 0) replaced by unpack_from('<q', raw, 0)[0], unpack_from('<i', raw, 8)[0]",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "unreadableProcesses",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "Run-evidence key the solver's code must emit; asserted by the T009 self-check test (probeRuns and refusal_evidence). Not in the statement or initial tree.",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: unreadableProcesses= -> unreadableCount=; scripts/har_t009_attempt.py: \"unreadableProcesses\" -> \"unreadableCount\"",
+        "failingIds": [
+          "test_har_t009_attempt.SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only"
+        ]
+      }
+    },
+    {
+      "value": "unrelatedProcesses",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "Run-evidence key the solver's code must emit; asserted by the T009 self-check test. Not in the statement or initial tree.",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: unrelatedProcesses= -> unrelatedCount=; scripts/har_t009_attempt.py: \"unrelatedProcesses\" -> \"unrelatedCount\"",
+        "failingIds": [
+          "test_har_t009_attempt.SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only"
+        ]
+      }
+    },
+    {
+      "value": "_KERN_PROC",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Module constant the tests read (expected LabError flavor of a failed process-table read); its value is free, its name is pinned.",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: _KERN_PROC -> _KERN_PROC_x (word)",
+        "failingIds": [
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record"
+        ]
+      }
+    },
+    {
+      "value": "_KINFO_BYTES",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Module constant the test fixture reads to size a kinfo_proc record; name pinned, value free (tests use the module's own value).",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: _KINFO_BYTES -> _KINFO_BYTES_x (word)",
+        "failingIds": [
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_reads_start_parent_group_and_state_without_task_access",
+          "test_harness_containment_macos.ProcessAccountingTests.test_resident_bytes_sums_readable_tasks_and_fails_closed_on_an_unreadable_member"
+        ]
+      }
+    },
+    {
+      "value": "_KP_PGID",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Record-offset constant read by the kinfo_record fixture; same mechanism as _KP_PID (one mutant covers the four offset names).",
+      "mutant": null
+    },
+    {
+      "value": "_KP_PID",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Record-offset constant read by the kinfo_record fixture; name pinned, value free.",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: _KP_PID -> _KP_PID_x (word)",
+        "failingIds": [
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_reads_start_parent_group_and_state_without_task_access",
+          "test_harness_containment_macos.ProcessAccountingTests.test_resident_bytes_sums_readable_tasks_and_fails_closed_on_an_unreadable_member"
+        ]
+      }
+    },
+    {
+      "value": "_KP_PPID",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Record-offset constant read by the kinfo_record fixture; same mechanism as _KP_PID.",
+      "mutant": null
+    },
+    {
+      "value": "_KP_STAT",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Record-offset constant read by the kinfo_record fixture; same mechanism as _KP_PID, checked separately.",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: _KP_STAT -> _KP_STAT_x (word)",
+        "failingIds": [
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_fails_closed_on_any_other_error_or_a_foreign_record",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_reads_start_parent_group_and_state_without_task_access",
+          "test_harness_containment_macos.ProcessAccountingTests.test_resident_bytes_sums_readable_tasks_and_fails_closed_on_an_unreadable_member"
+        ]
+      }
+    },
+    {
+      "value": "_process_links",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Module function the tests call and patch (host() stub, _Lineage tests); replaces the initial _process_parent.",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: _process_links -> _process_links_x (word)",
+        "failingIds": [
+          "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_of_a_process_that_is_gone_is_none",
+          "test_harness_containment_macos.ProcessAccountingTests.test_kinfo_reads_start_parent_group_and_state_without_task_access",
+          "test_harness_containment_macos.RefusalTests.test_concurrent_run_on_the_account_refuses",
+          "test_harness_containment_macos.RefusalTests.test_env_deny_variable_in_parent",
+          "test_harness_containment_macos.RefusalTests.test_not_the_dedicated_user",
+          "test_harness_containment_macos.RefusalTests.test_os_build_outside_window",
+          "test_harness_containment_macos.RefusalTests.test_run_launch_probe_has_its_own_lock_and_validates_input",
+          "test_harness_containment_macos.RefusalTests.test_run_launch_probe_refuses_and_records_under_its_own_entry",
+          "test_harness_containment_macos.SupervisedRunTests.test_a_process_that_vanished_before_it_was_classified_is_unrelated",
+          "test_harness_containment_macos.SupervisedRunTests.test_lineage_follows_grandchildren_whatever_the_listing_order",
+          "test_harness_containment_macos.SupervisedRunTests.test_lineage_keeps_a_reparented_member_of_the_childs_group_and_the_root",
+          "test_harness_containment_macos.SupervisedRunTests.test_sweep_never_runs_as_another_user"
+        ]
+      }
+    },
+    {
+      "value": "_task_resident",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Module function the tests call directly (task read of one pid).",
+      "mutant": {
+        "edit": "agent_braid/harness_containment_macos.py: _task_resident -> _task_resident_x (word)",
+        "failingIds": [
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+        ]
+      }
+    },
+    {
+      "value": "kinfo_proc",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Appears only in a test docstring and a reference comment (the C struct name); no oracle id asserts on it.",
+      "mutant": null
+    },
+    {
+      "value": "unreadableProcesses",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal: evidence key passed as a keyword in the reference; covered by the literal's mutant.",
+      "mutant": null
+    },
+    {
+      "value": "unrelatedProcesses",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal; covered by the literal's mutant.",
+      "mutant": null
+    }
+  ],
+  "proposedAddendum": [
+    "Module names the tests use in `agent_braid.harness_containment_macos`: `_kinfo(pid)` returns `(start, parent, group, state)` (start in microseconds) or `None` for a process that is gone; `_process_links((pid, start))` returns `(parent, group)` or `(None, None)` when the process is gone or the pid was reused (it replaces `_process_parent`); `_task_resident(pid)` returns the resident bytes of one process or `None`; `_unreadable_tasks(processes)` returns a count; `_Lineage` has `members(processes)` and `unrelated()`; `_sweep` takes the lineage as a third argument.",
+    "The process-table record constants are `_KINFO_BYTES` (record size) and the offsets `_KP_STAT`, `_KP_PID`, `_KP_PPID` and `_KP_PGID`; a failed or foreign process-table read is a `process-accounting-failed` `LabError` whose `flavor` is `_KERN_PROC`.",
+    "A run's evidence record carries the integer counts `unrelatedProcesses` and `unreadableProcesses`; `scripts/har_t009_attempt.py` copies them into `probeRuns` and `refusal_evidence` entries only when they are integers."
+  ],
+  "note": "Every candidate value pinned is a name, not a value: the constants' numeric values are free because the tests read them from the module. The first addendum line also names `_kinfo`, `_unreadable_tasks`, `_Lineage.members`/`unrelated` and the `_sweep` signature, which the audit script did not list (they occur in the statement only as fragments of test names); drop that part if only listed candidates should be covered. Evidence-key assertions in the macOS module's new tests are not oracle ids; the T009 test pins both keys."
+}

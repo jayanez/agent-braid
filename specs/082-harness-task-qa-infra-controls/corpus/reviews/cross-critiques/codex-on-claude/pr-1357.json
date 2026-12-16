@@ -1,0 +1,116 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1357",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1357.json",
+    "sha256": "c69a1ec41a4e8f3207b313456bddec7638be1e9101aaca0acd8c24a94df7b8be"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1357.json",
+    "sha256": "24d3314644381f8df16fca244bbb3396702ad97f8f45e10b3451fad25b308fcf"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md states the desired directory boundary without specifying the reference destination in _task/reference-solution.patch:10."
+    },
+    {
+      "claim": "The oracle has one fail-to-pass test and 23 pass-to-pass tests, and checks candidate construction and preservation of the base.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1357.json lists those 24 IDs. _task/tests.patch:11-27 exercises A1 construction, checks the returned plugin differs from the base, checks its skill text, and checks the base skill remains unchanged. This confirms the assertions and recorded counts, not an independent execution of all tests."
+    },
+    {
+      "claim": "The oracle adequately tests the stated behaviour.",
+      "classification": "policy",
+      "evidence": "The central collision is covered, but _task/tests.patch:24-27 does not require the returned plugin to be outside the whole base build directory or verify a complete marketplace copy; it exercises A1 only. The weight of that gap depends on the acceptance bar. OD-13 makes ungraded-hunk measurement descriptive, and OD-12a accepts a task with a direct regression gap."
+    },
+    {
+      "claim": "The reference solution is minimal and correct and uses work/arm-candidate.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:9-10 changes only the candidate destination. repo/scripts/spec069_native_runs.py:560-574 builds under work/candidate; repo/agent_braid/lightning_arm.py:127-137 copies the marketplace and writes the candidate skill. The sibling destination avoids the existing-directory collision for the tested construction."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state, and the statement is clear and accurate.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md identifies the behaviour and failing test; _task/tests.patch:15-24 supplies the base layout and call. repo/scripts/spec072_heldout.py:373-377, repo/scripts/spec069_native_runs.py:560-574 and repo/agent_braid/lightning_arm.py:127-137 expose the collision and a path to repair it."
+    },
+    {
+      "claim": "Any other directory is a correct fix.",
+      "classification": "false",
+      "evidence": "repo/agent_braid/lightning_arm.py:130-132 passes the destination to shutil.copytree. An already existing directory fails, and a destination inside work/candidate would not satisfy the statement's requirement to copy outside the base build directory. A suitable separate, unused destination is a valid alternative."
+    },
+    {
+      "claim": "There are no exploitable test weaknesses.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:24-27 allows a distinct path with the expected skill text and unchanged base skill without checking the full marketplace or the entire directory boundary. A fabricated minimal plugin or a result inside the base build directory could satisfy these assertions. Whether that gap warrants rejection is an acceptance-bar judgment; the owner rulings do not make a coverage gap alone an automatic rejection."
+    },
+    {
+      "claim": "The rights basis is repository history under the stated split license, with no third-party material added by the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1357.json records repository-history provenance and the rights basis; repo/LICENSE states the software and documentation license split; repo/tests/test_spec072_heldout.py:1 has the AGPL-3.0-only SPDX header. The two task patches show no third-party addition."
+    },
+    {
+      "claim": "Construction checks passed: the test patch touches only test paths, the reference touches only code, and neither contains documentation, specifications, or evidence narrative.",
+      "classification": "verified-true",
+      "evidence": "For this task, _task/tests.patch:1-4 touches tests/test_spec072_heldout.py and _task/reference-solution.patch:1-4 touches scripts/spec072_heldout.py. Neither patch includes documentation, specifications, or evidence narrative. The parenthetical observation about pr-526 is outside the files reviewed here."
+    },
+    {
+      "claim": "Across several tasks, test-frame exceptions were excluded from failing tests, causing direct behaviour tests or whole pass-to-pass modules to be omitted.",
+      "classification": "unverifiable",
+      "evidence": "The review presents this as a cross-task observation without identifying affected task tests. The available pr-1357 record and patches do not establish that broader classification pattern. rules.md describes a construction rule that counts test-frame exceptions, subject to its module import and setup exception."
+    },
+    {
+      "claim": "The statement's count of tests that pass now is the pass-to-pass count, not necessarily every test passing on the initial state.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md says 23 tests pass now, and _task/pr-1357.json lists 23 pass-to-pass IDs. That correspondence does not independently establish the number of all tests passing on the initial state."
+    },
+    {
+      "claim": "Accept because there is one precise fail-to-pass test for a one-line path fix.",
+      "classification": "policy",
+      "evidence": "_task/pr-1357.json lists the one fail-to-pass ID, _task/tests.patch:11-27 specifies its assertions, and _task/reference-solution.patch:9-10 contains the one-line fix. Acceptance also requires weighing the narrower oracle coverage against the owner rulings."
+    },
+    {
+      "claim": "The reported scratch-tree test runs showed the recorded outcomes, with identical environment-specific failures disregarded.",
+      "classification": "unverifiable",
+      "evidence": "The review describes its runs, but their per-test results are not included in the supplied report. This critique did not run tests in the read-only workspace."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a possible cross-task oracle-classification pattern involving exceptions in test frames. The report did not identify affected tests, so that broader observation remains unverified for this critique."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The sole fail-to-pass test targets the actual existing-directory collision, and the reference moves the candidate copy to a separate sibling destination.",
+    "The oracle does not enforce the full stated directory boundary or copy completeness, and does not directly exercise A2 or the real A0 branch. Record these gaps; OD-13 and OD-12a support treating coverage gaps descriptively rather than rejecting on that basis alone.",
+    "No solution leak, rights issue, or inability to solve the task was identified."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-1357.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/scripts/spec072_heldout.py",
+    "repo/scripts/spec069_native_runs.py",
+    "repo/agent_braid/lightning_arm.py",
+    "repo/tests/test_spec072_heldout.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:00:25Z",
+  "rawOutputSha256": "b41b207e0237fcf09e14a16e41cd67ee688a99e677935a236ac8ccd355f359fb",
+  "executionAuthorization": false
+}
