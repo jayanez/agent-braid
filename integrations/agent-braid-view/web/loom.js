@@ -383,8 +383,14 @@ function filteredOutCount() {
   return state.model.elements.filter((element) => !passesFilters(element, info, state.filters)).length;
 }
 
+// A status filter judges each agent by its state at the playback cursor, so the table, the timeline and the
+// scene agree on what is shown and no later event decides what an earlier position shows.
+function filterInfo() {
+  return state.filters.status.size ? atCursor() : derived();
+}
+
 function shownInViews(element) {
-  return isSourceShown(element) && passesFilters(element, derived(), state.filters);
+  return isSourceShown(element) && passesFilters(element, filterInfo(), state.filters);
 }
 
 let noticeKey = null;
@@ -1461,7 +1467,10 @@ let viewApplied = false;
 
 let timeline = null;
 
-function laneInfo(lane) {
+// During playback the label states the lane as it stood at the cursor (its tools, close and outcome so far);
+// the geometry stays the full loom, clipped at the cursor. The name is the full loom's.
+function laneInfo(drawn) {
+  const lane = (state.cursor < totalCount() && atCursor().byStrand.get(drawn.strandId)) || drawn;
   const range = lane.openKnown
     ? formatClock(lane.openMs - axisMin()) + " – " + (lane.closeKnown && lane.closeMs !== null ? formatClock(lane.closeMs - axisMin()) : t("agent.endNotObserved"))
     : t("time.sequenceOnly");
@@ -1469,12 +1478,12 @@ function laneInfo(lane) {
     : lane.state !== "unknown" && lane.observedMs !== null ? formatDuration(lane.observedMs) : "–";
   const outcome = lane.closeSeq !== null ? ", " + outcomeText(lane.outcome) : "";
   const waiting = waitingTime(lane);
-  const name = lane.displayLabel;
-  const parts = [name, lane.sub || laneKind(lane), stateText(lane) + outcome, range, duration];
+  const name = drawn.displayLabel;
+  const parts = [name, drawn.sub || laneKind(drawn), stateText(lane) + outcome, range, duration];
   if (lane.toolMarks.length) parts.push(tn("tl.tools", lane.toolMarks.length));
   if (waiting.totalMs > 0) parts.push(t("tl.waited", { text: formatDuration(waiting.totalMs) }));
   const mark = lane.state === "finished" ? { ok: "✓", error: "✕", cancelled: "⊘" }[lane.outcome] || "?" : lane.state === "running" ? "▶" : lane.state === "waiting" ? "⏸" : "?";
-  return { aria: parts.join(", "), tip: parts.join(" · "), mark, duration, name, sub: lane.sub || laneKind(lane) };
+  return { aria: parts.join(", "), tip: parts.join(" · "), mark, duration, name, sub: drawn.sub || laneKind(drawn) };
 }
 
 function crossingTip(crossing) {
@@ -1509,9 +1518,16 @@ let lastMapPulse = null;
 function syncDelegation(info, position, shown) {
   const lanes = info.lanes.filter(lane => shown.has(lane.openSeq));
   const roots = lanes.filter(lane => lane.role === "agent" && lane.parentLane === null && !lane.orphan);
+  // Only events that state an agent's status set it: a later gap or effort sample never reopens a closed agent.
   const latest = new Map();
+  const gapAfter = new Set();
   for (const { element } of position) {
-    if (shown.has(element.seq) && element.strandId) latest.set(element.strandId, element);
+    if (!shown.has(element.seq) || !element.strandId) continue;
+    if (element.element === "gap") gapAfter.add(element.strandId);
+    else if (["strand", "strand-state", "strand-end"].includes(element.element)) {
+      latest.set(element.strandId, element);
+      gapAfter.delete(element.strandId);
+    }
   }
   const visible = new Map(lanes.map(lane => [lane.laneIndex, lane]));
   const rootFor = lane => {
@@ -1559,7 +1575,7 @@ function syncDelegation(info, position, shown) {
   const displayed = delegationExpanded ? head.concat(extra) : head;
   const signature = JSON.stringify([state.lang, timelineOnly, delegationSession, delegationExpanded,
     eligible.map(lane => [lane.strandId, lane.displayLabel]), extra.length, selected?.strandId,
-    [root, ...displayed].map(lane => [lane.strandId, recent(lane), lane.displayLabel])]);
+    [root, ...displayed].map(lane => [lane.strandId, recent(lane), lane.displayLabel, gapAfter.has(lane.strandId)])]);
   if (signature === delegationSignature) return;
   delegationSignature = signature;
   const focus = document.activeElement?.dataset.deleg;
@@ -1578,6 +1594,7 @@ function syncDelegation(info, position, shown) {
     if (event?.element === "strand-end") status = t("deleg.closed") + " · " + outcomeText(lane.outcome);
     else if (event?.toolName) status = event.toolName;
     else if (event?.state) status = stateText({state: event.state});
+    if (gapAfter.has(lane.strandId)) status += " · " + t("deleg.gap");
     const active = lane === selected;
     const pulse = event?.toolName && event.seq === pulseSeq;
     return h("button", {type:"button", class:"deleg-node" + (pulse ? " pulse" : ""),
@@ -1609,8 +1626,7 @@ function syncTimeline() {
     });
   }
   const position = rowsInOrder().slice(0, state.cursor);
-  const filterInfo = state.filters.status.size ? atCursor() : derived();
-  const shown = new Set(position.filter(({ element }) => isSourceShown(element) && passesFilters(element, filterInfo, state.filters)).map(({ row }) => row.seq));
+  const shown = new Set(position.filter(({ element }) => shownInViews(element)).map(({ row }) => row.seq));
   const info = loomDerived();
   let last = null;
   for (let index = position.length - 1; index >= 0 && !last; index -= 1) last = info.placedBySeq.get(position[index].element.seq) || null;

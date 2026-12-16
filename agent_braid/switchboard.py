@@ -168,8 +168,9 @@ def name(session, titles):
 def reconcile(uncertain, forms, titles, failures):
     """Notices for replies whose delivery is unknown; drop each once a session-scoped read settles it.
 
-    Still pending means the reply did not arrive and answering again is safe. Gone means the question
-    was settled, by this reply or by someone else: absence never identifies who answered.
+    Still pending only means it was pending when read: the earlier reply may still arrive, so delivery stays
+    unknown and the target stays tracked. Gone means the question was settled, by this reply or by someone
+    else: absence never identifies who answered.
     """
     notices = []
     for target in list(uncertain):
@@ -177,12 +178,13 @@ def reconcile(uncertain, forms, titles, failures):
         if session in failures:
             notices.append(f"{name(session, titles)}: delivery still unknown; the session cannot be read.")
             continue
-        uncertain.discard(target)
         if target in forms:
-            notices.append(f"{name(session, titles)}: the earlier reply did not arrive; the question is still pending.")
-        else:
-            notices.append(f"{name(session, titles)}: the question is no longer pending. Delivery stays unknown: "
-                           "it may have been settled by your reply or by someone else.")
+            notices.append(f"{name(session, titles)}: delivery still unknown; the question was still pending when read, "
+                           "so your earlier reply has not settled it yet but may still arrive.")
+            continue
+        uncertain.discard(target)
+        notices.append(f"{name(session, titles)}: the question is no longer pending. Delivery stays unknown: "
+                       "it may have been settled by your reply or by someone else.")
     return notices
 
 
@@ -203,10 +205,11 @@ def run(host, sessions):
             print(f"{name(session, titles)}: {error}")
         order = {k: None for k in order if k in forms}
         order.update(dict.fromkeys(forms))
-        targets = [target for target in order if target not in uncertain]
+        targets = list(order)
         for i, target in enumerate(targets, 1):
             question = forms[target]["fields"][0]
-            print(f"{i}. {name(target[0], titles)} · {label(question.get('description') or question.get('title', ''))}")
+            unknown = " · earlier reply's delivery unknown" if target in uncertain else ""
+            print(f"{i}. {name(target[0], titles)} · {label(question.get('description') or question.get('title', ''))}{unknown}")
         choice = input("Number to inspect, Enter to refresh, q to disconnect: ").strip()
         if choice == "q":
             return
@@ -217,8 +220,11 @@ def run(host, sessions):
                 raise ValueError
             target = targets[int(choice) - 1]
             answer = choose(forms[target])
-            if answer is not None and input("Send these choices? [y/N] ").strip().lower() == "y":
+            prompt = ("Your earlier reply may still arrive and race this one. "
+                      "Send these choices anyway? [y/N] " if target in uncertain else "Send these choices? [y/N] ")
+            if answer is not None and input(prompt).strip().lower() == "y":
                 host.reply(target, forms[target], answer)
+                uncertain.discard(target)
                 notice = "OpenCode confirmed receipt."
         except ValueError:
             notice = "Invalid choice. No answer sent."

@@ -110,8 +110,10 @@ class SwitchboardTests(unittest.TestCase):
         self.assertEqual(uncertain, {target})
         self.assertIn("delivery still unknown", notes[0])
         notes = reconcile(uncertain, {target: self.form}, {"ses_a": "Plan"}, {})
-        self.assertEqual(uncertain, set())
-        self.assertIn("did not arrive", notes[0])
+        self.assertEqual(uncertain, {target})  # pending when read does not settle a reply still in flight
+        self.assertIn("delivery still unknown", notes[0])
+        self.assertIn("may still arrive", notes[0])
+        self.assertNotIn("did not arrive", notes[0])
         self.assertIn("Plan (ses_a)", notes[0])
         uncertain = {target}
         notes = reconcile(uncertain, {}, {}, {})

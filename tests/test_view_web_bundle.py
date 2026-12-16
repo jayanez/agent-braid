@@ -946,6 +946,23 @@ class DelegationOverviewTests(NodePageCase):
         self.assertNotIn("Closed", later["delegation"])
         self.assertEqual(early["delegation"], back["delegation"])
 
+    def test_a_gap_after_a_close_keeps_the_close_and_is_shown_apart(self):
+        data = (Path(__file__).resolve().parents[1] / "examples/view/delegation.jsonl").read_bytes()
+        events = [json.loads(line) for line in data.decode("utf-8").splitlines()]
+        close = next(event for event in events if event["kind"] == "strand.close" and event["data"]["strandId"] == "explore")
+        gap = dict(close, kind="observation.gap", seq=events[-1]["seq"] + 1,
+                   at=dict(close["at"], relMs=events[-1]["at"]["relMs"] + 2000),
+                   data={"reason": "shape-unpinned", "strandId": "explore", "fromSeq": None, "toSeq": None})
+        stream = "".join(json.dumps(event) + "\n" for event in [*events, gap]).encode("utf-8")
+        self.model = json.loads(json.dumps(build_model(parse_stream(stream))))
+        try:
+            full = self.drive([], "timeline")[0]
+        finally:
+            self.model = self.mixed_model()
+        explore = full["delegation"][full["delegation"].index("Explore"):].split("Plan")[0]
+        self.assertIn("Closed · outcome unknown · observation gap", explore)
+        self.assertNotIn("Opened", explore)
+
     def test_selected_tool_keeps_its_event_without_advancing(self):
         _, at_tool, selected = self.drive([{"cursor": 4}, {"select": 4}], "timeline")
         self.assertEqual(at_tool["playback"], selected["playback"])

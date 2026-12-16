@@ -263,6 +263,17 @@ class TimelineTests(PageBehaviourCase):
         self.assertGreater(links, listbox)
         self.assertGreater(timeline["layers"][links]["branches"], 0)
 
+    def test_playback_labels_and_the_status_filter_follow_the_cursor_prefix(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        model = json.loads(json.dumps(build_model(parse_stream(replay.read_bytes()))))
+        at_tool = self.drive([{"range": 4}], hash="", model=model)[-1]
+        explore = next(row for row in at_tool["timeline"]["rows"] if row.startswith("Explore"))
+        self.assertNotIn("finished", explore)
+        self.assertIn("1 tool event", explore)
+        running = self.drive([{"range": 4}], hash="#st=running", model=model)[-1]
+        self.assertIn(4, running["rows"])  # Explore running Read: shown in the table as in the timeline
+        self.assertTrue(any(row.startswith("Explore") for row in running["timeline"]["rows"]))
+
     def test_the_timeline_is_the_default_and_the_scene_is_not_loaded_until_asked_for(self):
         first = self.first()
         self.assertFalse(first["timeline"]["hidden"])
