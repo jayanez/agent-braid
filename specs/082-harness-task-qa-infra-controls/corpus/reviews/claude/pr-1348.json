@@ -1,0 +1,115 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1348",
+  "taskRecord": {
+    "path": "tasks/pr-1348.json",
+    "sha256": "ff51ad5e5952a8b549a21e706d4b9c0224065c5a94e8ee0b9d5ce8b5e4f37c97"
+  },
+  "taskFiles": [
+    {
+      "path": "tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    },
+    {
+      "path": "tasks/pr-1348/statement.md",
+      "sha256": "b68b4148b9dce8f2e07be07c4d68d60b01fa2951ebc1ff50ab7d1e6e9cbe7cd7"
+    },
+    {
+      "path": "tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "failToPass": 12,
+    "passToPass": 55
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 43b4be61)"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T11:42:35Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json (pr-1348 entry only)",
+      "scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade and their helpers)",
+      "repository source at 1f96ac41 inside the exported initial tree (agent_braid/lightning_arm.py, agent_braid/lightning_cli.py, grep only)",
+      "keys and value types of specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json (printed by script, no values)"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/spec.md",
+      "specs/082-harness-task-qa-infra-controls/tasks.md",
+      "any other file under corpus/reviews/",
+      "corpus/qa/",
+      "specs/082-harness-task-qa-infra-controls/evidence/",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "fix commit 7121a4d3 and later history",
+      "scratchpad/crit/ except BLIND.md",
+      "scratchpad/blind/discarded/"
+    ],
+    "disclosure": "Blind to the other reviewer's report, all earlier reviews and critiques, the QA records and the build report. The coordinator's background notes copied into this agent's context (owner choices such as 'Aceptar con with-gap' and 'Reformular la línea y reconstruir') name no task and were not used as evidence. No network."
+  },
+  "method": "Checked the three file hashes against the record (all match). Built initial and solved grading trees under scratchpad/blind/pr-1348/ with har_task_qa helpers as the grader does (OD-12b): inventory.export of 1f96ac41, apply_patch(tests.patch), git_seed with a task_history scratch repository (dissociated), then apply_patch(reference) on the solved tree only. In both trees the fix commit 7121a4d3 is absent as an object, the only ref is refs/heads/main (586 reachable commits), and the solved tree shows the 5 solution files as uncommitted changes. Ran every oracle module with run_tests (python3.13 = macOS 3.13.11), one module per process: initial = all 12 fail-to-pass ids fail (4 assertion, 6 code-error, 2 test-error), all 55 pass-to-pass pass, no tamper, no ids outside the oracle; solved = all 67 pass. Hunk ablation: removed each of the 14 reference hunks alone, reapplied to a copy of the initial tree and reran all 5 modules. Searched for 30-character overlaps between the statement (with addendum) and the solution's added lines (none). Compared statement and addendum with each new test. No platform-only failure was observed on macOS.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "No 30-character substring of any added solution line appears in the statement. The addendum gives refusal codes, message fragments ('HEAD is now ', 'host models'), the CLI refusal line and exit code, the journal 'models' shape and the names the tests call (source/models attributes, run_arm models=, runner.run arm=, merge_evidence signature and result shape): interface constants per OD-9/OD-18, not logic. tests.patch holds only the five test modules; one test comment ('replay takes it from the journal, not the working tree') hints at the approach of the replay fix but is part of the original test and states behaviour, not code."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "All 12 fail-to-pass ids fail on the initial state and pass on the solved state; all 55 pass-to-pass ids pass on both. Each addendum clause is exercised: seed-source-mismatch with no run directory created; resume-diverged for another commit (with 'HEAD is now <40 hex>'), other host models ('host models'), legacy starts resumed as non-final sources, and replay with other models; source-unavailable from a CalledProcessError; the CLI refusal on stderr with exit 2 and no traceback; the journal models shape (4 malformed shapes refused); merge_evidence runs and invocations; baseline rollouts labelled with the BASELINE_COMMIT skill sha. The added test test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed passes before the fix and is correctly in pass-to-pass (OD-8a), so the 'later commit accepted' clause is guarded against regression only."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "Five code files, 14 hunks, all within scope. Ablation: 13 of 14 hunks each make at least one fail-to-pass id fail when removed alone (several also break pass-to-pass ids, e.g. the store start-keys hunk and the seed_vectors hunk). The only uncaught hunk is the 1-line wiring of merge_evidence into scripts/spec072_development_arms.main (output file merging); it is part of the reported behaviour ('evidence integrity') but no test runs main to the point of writing evidence. Not a correctness defect of the reference."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The tests plus the addendum fully determine the interface. Tests that run git show of an ancestor (BASELINE_COMMIT skill text, journaled-commit seed rebuild) pass in the OD-12b seeded tree, so the real history needed is present. Two details are carried by test names and bodies rather than the addendum: the resume check must run before any plugin is built (test mocks scripts.spec069_native_runs.fake_plugin to raise), and a replay must rebuild the seed text from the journaled commit when the algorithm has no seed_text. Both are readable from the failing tests, which the statement points to. lightning_cli already maps RunnerError to 'lightning refused (<code>)' and exit 2 at the initial commit, so the CLI test is solved by the source_skill change."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "(1) The merge_evidence wiring into the lab script's main is ungraded: a solver can add the helper without using it, so evidence files would still be overwritten on resume. (2) The source-unavailable test only mocks subprocess.run raising CalledProcessError on the 'final' path; OSError on the baseline path is not exercised. (3) The 'later HEAD accepted' replay behaviour is a pass-to-pass id. None of these lets a solution pass without implementing the central resume/replay/models refusals, which are covered by several independent ids."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The title-only line ('resume, replay and evidence integrity before held-out') is vague, but the addendum is precise. Minor ambiguity: the addendum says 'source-unavailable (a git failure while reading the source)', while the reference keeps a non-zero exit of git show for the baseline file as config-shape and maps only an exception (CalledProcessError/OSError) to source-unavailable; the tests do not distinguish these, so it does not affect grading. 'Names the tests use' is long but accurate against the tests."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task from this repository's own PR 1348; AGPL-3.0-only code and tests per LICENSE; no third-party material in either patch."
+    }
+  },
+  "commonObservations": [
+    "File hashes of the record match the files.",
+    "Fail-before/pass-after holds for all 12 fail-to-pass ids; all 55 pass-to-pass ids pass on both trees; no tamper; same result expected on Linux 3.13.18 (no platform-sensitive code observed), not run there.",
+    "OD-12b seeding works for this task: the fix commit is absent from both trees and the ancestor-commit git reads succeed.",
+    "13 of 14 reference hunks are individually load-bearing; the merge_evidence call in main is ungraded.",
+    "testsAddedByPatch counts 13 new test methods: 12 fail-to-pass plus test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed, which passes before the fix."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Oracle discriminates: all 12 fail-to-pass ids fail before and pass after; 55 pass-to-pass ids stable.",
+    "Hunk ablation shows the oracle covers the central behaviour (resume/replay start checks, host-model pinning, seed-source check, baseline labelling, store models shape, source-unavailable, merge_evidence); only the one-line main wiring is ungraded.",
+    "No solution leak in statement or tests.patch; the addendum gives interface constants only.",
+    "Solvable from statement, addendum and the seeded initial state, whose real history supplies the ancestor commits the tests read."
+  ],
+  "testsAddedByPatch": 13,
+  "executionAuthorization": false
+}

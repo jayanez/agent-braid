@@ -1,0 +1,114 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1376",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376.json",
+    "sha256": "74b294e94f859fbe9540b6f46244181cd0f015b29af7f2c2583afea1f013c1c6"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/reference-solution.patch",
+      "sha256": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/statement.md",
+      "sha256": "ebfc91c4614b22c88384053ba1530c1fd3d27092189b159a2a5e6c58b8ae28b3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/tests.patch",
+      "sha256": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "failToPass": 4,
+    "passToPass": 26
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 43b4be61)"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T11:32:34Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json (pr-1376 entry only)",
+      "scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade, RUNNER, Bundle)",
+      "agent_braid/lightning_adapter.py and test output at initialStateCommit 4ff39bc6 (exported grading tree)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json (keys and value types only, via a script)"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/../spec.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/../tasks.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/ (any record other than the pr-462 key shape)",
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-harness-task-qa-infra-controls/corpus/../evidence/",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "fix commit 6b1756a2 and any later history",
+      "scratchpad/crit/ (except BLIND.md)",
+      "scratchpad/blind/discarded/",
+      "other reviewers' reports for pr-1376"
+    ],
+    "disclosure": "The coordinator context carried short owner-answer labels from unrelated decisions (no content about this task). The reference-solution patch was read as part of the bundle, as the brief requires; the fix commit itself was not opened. No network."
+  },
+  "method": "Checked the three file hashes against the record (all match). Built initial and solved grading trees under scratchpad/blind/pr-1376/ with har_task_qa helpers as the grader does (OD-12b): inventory.export of 4ff39bc6, tests.patch applied, git_seed with real history from task_history, dissociated; git_leak_check passed on both (fix commit absent, only refs/heads/main, 610 reachable commits = ancestors + seed, no remote). Reference solution applied to the solved tree. Ran run_tests per module (test_lightning_adapter, then test_spec074_boundaries) with python3.13 (macOS 3.13.11) under the grader's runner and graded every oracle id. Initial: exactly the 4 fail-to-pass ids fail (all code-error: KeyError 'attempt' from the missing HMAC domain in two, and an uncaught StoreError for an unusable run in the two leak tests); all 26 pass-to-pass pass. Solved: all 30 pass, no tamper. Hunk ablation: removed each of the 12 reference hunks alone (and the two-hunk attempt-name pair, the trace-code allowlist with its use, and the evidence-script pair) and regraded both modules. Compared statement and addendum with the tests line by line.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives the commit title-like bullets and, through the addendum (OD-9/OD-18), the interface constants the oracle pins: the pseudonym construction, the four domain byte strings and the five exact refusal texts with `from None`. These are interface details the tests pin literally, not solution logic; the addendum does not say where to change the code, which salt each kind uses, or how to wrap store errors. tests.patch holds only the two test modules; no solution code appears in it."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "Fail-before/pass-after holds for all 4 fail-to-pass ids and the 26 pass-to-pass ids pass on both sides. The oracle discriminates the central behaviour: dropping the domain table, the attempt pseudonym use, the episode pseudonym, the run-refusal wrapping, or any of the three `from None` changes (Loom, transcript, System One) each fails one or more fail-to-pass ids; the negative control test_a_raw_id_in_an_output_is_detected also breaks without the run wrapping, so it is not vacuous. test_each_name_kind_has_its_own_hmac_domain pins one name per kind, including the changed turn domain."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "Correct: all 30 ids pass. Not minimal: the _source hunk (RedactionError wrapped as salt-invalid) and the two scripts/spec074_capture_evidence.py hunks (evidence notes) are not exercised; ablating each still grades PASS. The _TRACE_CODES allowlist is effectively unpinned too (trace_adapter messages are already codes, so only the `from None` matters to the test). These are harmless extras, not wrong behaviour."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Solvable: the addendum gives every pinned constant; the tests show that attempt names use the run salt (store.RunStore(...)._salt()) and that names are produced by adapter._pseudonym with kinds 'attempt' and 'episode'. One implicit constraint: the negative control patches adapter._pseudonym, so attempt and episode names must be computed through that module-level function (a separate HMAC helper would fail it); this is readable from the test and natural given the existing _pseudonym/_DOMAINS design at the initial commit."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "No practical shortcut: the pinned names cover one value per kind but the leak test, the rollout test and the distinctness check exercise other values and real redactor tags, so hard-coding does not pass. Unpinned details (store error code carried by Run refused, the episode salt choice, the transcript allowlist) leave some freedom but none that defeats the stated behaviour. Grader integrity (runner tamper check, protected test paths) is out of scope of this task."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "Accurate: 4 failing and 26 passing counts match observation; the two behaviour bullets match the change; the addendum's domain bytes and messages match the tests exactly and correctly warns that the turn domain changes. Minor: the bullet 'separate every name domain and drop raw refusal chains' is terse, but the addendum makes it precise."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history under the stated AGPL-3.0-only / CC-BY-SA-4.0 split; no third-party material in the patches."
+    }
+  },
+  "commonObservations": [
+    "Grading trees were seeded with real history up to 4ff39bc6 plus one seed commit; git_leak_check passed on both trees.",
+    "Results were produced on macOS Python 3.13.11, not the Linux 3.13.18 build host; no platform-only failure was observed.",
+    "Reference hunks not exercised by the oracle: the _source salt RedactionError wrapping and the evidence-script notes (ablation still passes)."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "All 4 fail-to-pass ids fail on the initial state and pass on the solved state; all 26 pass-to-pass ids pass on both.",
+    "Hunk ablation shows the oracle discriminates each central change (domains, attempt and episode pseudonyms, run refusal, three from-None chains).",
+    "Statement plus addendum give exactly the interface constants the tests pin, without solution logic; tests.patch holds tests only.",
+    "Concern only: the reference carries two unexercised hunks (salt-invalid wrapping, evidence script) and an effectively unpinned trace-code allowlist."
+  ],
+  "testsAddedByPatch": 6,
+  "executionAuthorization": false
+}
