@@ -7,7 +7,7 @@ Reported behaviour: resume, replay and evidence integrity before held-out.
 
 Required interface details:
 
-- Refusals are `RunnerError`s with these codes: `seed-source-mismatch` (a seed run that did not evaluate the requested source skill; no run directory is created), `resume-diverged` (a resume or replay at another commit, with other host models or over a changed seed skill) and `source-unavailable` (a git failure while reading the source).
+- Refusals are `RunnerError`s with these codes: `seed-source-mismatch` (a seed run that did not evaluate the requested source skill; no run directory is created), `resume-diverged` (a resume at another commit, or a resume or replay with other host models or over a changed seed skill; a replay at a later commit is accepted when the journaled seed skill's bytes match) and `source-unavailable` (a git failure while reading the source).
 - The message of a resume at another commit contains `HEAD is now ` followed by the current commit (40 hex characters); the message of a resume or replay with other host models contains `host models`.
 - `lightning run` reports a git failure on stderr as `lightning refused (source-unavailable)`, exits with code 2 and prints no traceback.
 - The journal start entry may carry `models`: a mapping from host name to model id, both non-empty strings; any other shape is a `StoreError`. A start journaled without `source` and `models` has only the keys `kind`, `algorithm` and `rngSeed` and resumes only as a final working-tree run. A start with `models` resumes only with the same models.

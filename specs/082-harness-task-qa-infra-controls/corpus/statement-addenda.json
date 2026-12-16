@@ -1,6 +1,6 @@
 {
   "pr-1348": [
-    "Refusals are `RunnerError`s with these codes: `seed-source-mismatch` (a seed run that did not evaluate the requested source skill; no run directory is created), `resume-diverged` (a resume or replay at another commit, with other host models or over a changed seed skill) and `source-unavailable` (a git failure while reading the source).",
+    "Refusals are `RunnerError`s with these codes: `seed-source-mismatch` (a seed run that did not evaluate the requested source skill; no run directory is created), `resume-diverged` (a resume at another commit, or a resume or replay with other host models or over a changed seed skill; a replay at a later commit is accepted when the journaled seed skill's bytes match) and `source-unavailable` (a git failure while reading the source).",
     "The message of a resume at another commit contains `HEAD is now ` followed by the current commit (40 hex characters); the message of a resume or replay with other host models contains `host models`.",
     "`lightning run` reports a git failure on stderr as `lightning refused (source-unavailable)`, exits with code 2 and prints no traceback.",
     "The journal start entry may carry `models`: a mapping from host name to model id, both non-empty strings; any other shape is a `StoreError`. A start journaled without `source` and `models` has only the keys `kind`, `algorithm` and `rngSeed` and resumes only as a final working-tree run. A start with `models` resumes only with the same models.",
@@ -9,6 +9,12 @@
   "pr-1376": [
     "A pseudonym is the kind, a hyphen and the first 16 hex characters of HMAC-SHA256 keyed by the salt over the domain bytes of its kind followed by the UTF-8 bytes of the value.",
     "The domain bytes per kind are `turn` + NUL for turn (this changes the empty domain turn names use today), `loom` + NUL for strand (unchanged), `rollout` + NUL for attempt and `system-one` + NUL for episode, where NUL is the single byte 0x00.",
-    "The tests pin one name per kind for one value and salt, so a different domain string fails them."
+    "The tests pin one name per kind for one value and salt, so a different domain string fails them.",
+    "The five refusals of the leak test are `AdapterError`s raised `from None` (no cause and no implicit context) whose message, and only argument, is exactly: `No events for the attempt` (a rollout read with no events for the requested attempt), `Run refused` (a rollout read whose run cannot be used), `Host transcript refused: invalid-json` (a host transcript that is not valid JSON), `Loom stream refused: execution-authorization` (a Loom stream whose execution authorization is not false) and `System One episodes refused` (an unreadable System One episode source). No message names a source id."
+  ],
+  "pr-524": [
+    "A task cancellation decision is a JSON object with `version` `agent-braid-task-cancellation-v1`, a `taskId`, and `stateReason` `not_planned` with `criterionCompleted` false; a decision that is absent, altered, escapes its directory, has another scope or authority, or marks the criterion completed is refused.",
+    "A cancelled task's tracking item is closed with `state_reason` `not_planned` (never `completed`), and its body says the task was cancelled and that its criterion is `not completed`; the original unchecked criterion is preserved.",
+    "Plan operations use the actions `set_state` (fields `key`, `from`, `to`, `state_reason`) and `update_state_basis`; applying `set_state` sends the body `{\"state\": \"closed\", \"state_reason\": \"not_planned\"}`. An item already closed as `completed` is repaired to `not_planned` once and is idempotent afterwards."
   ]
 }

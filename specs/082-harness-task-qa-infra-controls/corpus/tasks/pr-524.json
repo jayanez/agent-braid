@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-524/statement.md",
-      "sha256": "728a1e9cc1f001c263baa39bb513d54c60618bc5664ae45465be6bc74c3b292a"
+      "sha256": "689042e2220196b062db8196a0ebad0154fdb8c2d707c5805e572018694f29c7"
     },
     {
       "path": "tasks/pr-524/tests.patch",
@@ -78,7 +78,7 @@
     "spec049LineageId": "not-applicable",
     "spec049Record": "not-applicable"
   },
-  "qaStatus": "qa-incomplete",
+  "qaStatus": "pending",
   "referenceSolutionSha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7",
   "resourceBudget": {
     "cpus": 1,
@@ -89,7 +89,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-524/statement.md",
-    "sha256": "728a1e9cc1f001c263baa39bb513d54c60618bc5664ae45465be6bc74c3b292a"
+    "sha256": "689042e2220196b062db8196a0ebad0154fdb8c2d707c5805e572018694f29c7"
   },
   "stratum": "repair",
   "taskId": "pr-524"

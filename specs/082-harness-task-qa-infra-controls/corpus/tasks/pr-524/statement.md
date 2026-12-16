@@ -8,6 +8,12 @@ Reported behaviours:
 - preserve T007 cancellation as not planned
 - distinguish owner-cancelled tasks from completed criteria
 
+Required interface details:
+
+- A task cancellation decision is a JSON object with `version` `agent-braid-task-cancellation-v1`, a `taskId`, and `stateReason` `not_planned` with `criterionCompleted` false; a decision that is absent, altered, escapes its directory, has another scope or authority, or marks the criterion completed is refused.
+- A cancelled task's tracking item is closed with `state_reason` `not_planned` (never `completed`), and its body says the task was cancelled and that its criterion is `not completed`; the original unchecked criterion is preserved.
+- Plan operations use the actions `set_state` (fields `key`, `from`, `to`, `state_reason`) and `update_state_basis`; applying `set_state` sends the body `{"state": "closed", "state_reason": "not_planned"}`. An item already closed as `completed` is repaired to `not_planned` once and is idempotent afterwards.
+
 Change the code, not the tests, so that the 12 failing tests pass and the 30 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

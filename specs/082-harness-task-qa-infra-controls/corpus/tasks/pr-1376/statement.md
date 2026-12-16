@@ -13,6 +13,7 @@ Required interface details:
 - A pseudonym is the kind, a hyphen and the first 16 hex characters of HMAC-SHA256 keyed by the salt over the domain bytes of its kind followed by the UTF-8 bytes of the value.
 - The domain bytes per kind are `turn` + NUL for turn (this changes the empty domain turn names use today), `loom` + NUL for strand (unchanged), `rollout` + NUL for attempt and `system-one` + NUL for episode, where NUL is the single byte 0x00.
 - The tests pin one name per kind for one value and salt, so a different domain string fails them.
+- The five refusals of the leak test are `AdapterError`s raised `from None` (no cause and no implicit context) whose message, and only argument, is exactly: `No events for the attempt` (a rollout read with no events for the requested attempt), `Run refused` (a rollout read whose run cannot be used), `Host transcript refused: invalid-json` (a host transcript that is not valid JSON), `Loom stream refused: execution-authorization` (a Loom stream whose execution authorization is not false) and `System One episodes refused` (an unreadable System One episode source). No message names a source id.
 
 Change the code, not the tests, so that the 4 failing tests pass and the 26 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
