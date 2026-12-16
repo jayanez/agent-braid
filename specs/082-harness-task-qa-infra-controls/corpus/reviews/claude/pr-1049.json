@@ -1,0 +1,111 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1049",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049.json",
+    "sha256": "f7cdcfc72fe29a166a925c76cfc5f7bca0994b7e01d0aa89a74b3c532af33ba1"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/reference-solution.patch",
+      "sha256": "8ebbb259b870fd41750c4949ff7534349f2a5cc1911aad04c7d24d4070648b33"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/statement.md",
+      "sha256": "881f3505bc7989293983b5cd8e8582a01b4ede4b982c65a6a418bdfb95f8479c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/tests.patch",
+      "sha256": "0934b694a5aa04754683e8d80e25f19517550af71ceedd34d2d6b759b46b1dc2"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+    "failToPass": 10,
+    "passToPass": 103
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:40:00Z",
+  "blindness": {
+    "read": [
+      "SPEC/corpus/tasks/pr-1049.json and SPEC/corpus/tasks/pr-1049/* (hashes checked against the record: all match)",
+      "SPEC/corpus/statement-addenda.json (this task's entry only)",
+      "scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade)",
+      "repository source at the task's initialStateCommit, through the exported grading trees",
+      "keys and value types only of SPEC/corpus/reviews/claude/pr-462.json"
+    ],
+    "notRead": [
+      "SPEC/spec.md",
+      "SPEC/tasks.md",
+      "SPEC/corpus/reviews/ (other than key/type shape of pr-462.json)",
+      "SPEC/corpus/qa/",
+      "SPEC/evidence/ (including t012-od23-audit/)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit and any later history",
+      "scratchpad/crit/ (except BLIND2.md)",
+      "scratchpad/blind/out/ and discarded/",
+      "scratchpad/audit/",
+      "the other reviewer's (Codex) record",
+      "network"
+    ],
+    "disclosure": "Blind to the other reviewer, to every earlier review and critique of this task, to QA records and to spec.md rulings beyond the extract. The background notes passed by the coordinator (owner answers such as 'Aceptar con with-gap') were visible as context; they name no task and did not decide this verdict. Tests were run on macOS python3.13 (3.13.11), not on the Linux 3.13.18 build host."
+  },
+  "method": "Loaded the bundle with har_task_qa.load_bundle (record rules and file hashes checked). Built initial and solved grading trees outside the repository under scratchpad/blind/od27/<task>/ as the grader does (OD-12b): export of the initial commit, tests.patch applied, git_seed with a task-only history fetched by SHA (dissociated), git_leak_check passed in both trees (fix commit absent, only refs/heads/main, reachable = ancestors + seed, no remote); the reference solution applied to the solved tree only. Ran every oracle module with python3.13 (macOS 3.13.11, not the Linux 3.13.18 build host) through har_task_qa.run_tests, one module per process, and classified each oracle id on both sides. Hunk ablation: for each hunk of reference-solution.patch, applied the patch without that hunk to a copy of the initial tree and reran all oracle modules. Compared statement and addendum with tests.patch and the solution, and checked for any 40-character solution substring in the statement.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "No 40-character substring of the solution appears in the statement. The addendum names interface facts (LabError code and integer attributes, compileExit shape, refusal_evidence integer fields, probeRuns shape), not the algorithm (ESRCH/SZOMB handling, errno capture). tests.patch touches only tests/ files."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "All 10 fail-to-pass ids fail on the initial tree (5 assertion, 4 test-error, 1 code-error) and pass on the solved tree; all 103 pass-to-pass ids pass on both. Hunk ablation: every code hunk is caught by at least one id except hunk 11 (copying errno_code/flavor into the run record as accountingErrno/accountingFlavor), hunk 9 (the _pre_session call site of _compile_check) and hunk 10 (-B on the fixture run); those are exercised only by SupervisedRunTests/RefusalTests that run on macOS (test_accounting_refusal_records_two_integers flips on macOS but is not in the Linux-built oracle). The three named behaviours (closed sysctl/locale/metadata allow-list, accounting race handling with errno/flavor, self-check exit codes) are each graded."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "Two code files, every hunk tied to a stated behaviour; docstring hunk 0 is inert. Solved tree passes all 113 oracle ids and, on macOS, every test in both modules (190 pass, 2 skipped)."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement plus the visible tests determine the work. Exact constants the oracle pins but the addendum omits (the seven sysctl names, the hw.optional. prefix, the three LC_CTYPE literals, the /etc and /var metadata literals, the -B flag and PYTHONDONTWRITEBYTECODE, the names _SZOMB and _accounting_error, the new _compile_check(entry, evidence) signature) are all literal in tests.patch, which the statement says is applied."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The run-record path (hunk 11) and the pre-session call site (hunk 9) are ungraded on the Linux oracle, so a solution could omit copying accountingErrno/accountingFlavor into run_evidence or break the real _pre_session call and still pass. PidInfoTests use a fake libsystem, so a solution keyed to the fake's flavor numbers passes; that is inherent to the unit design."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The 'Reported behaviour' line is a terse commit title. Under OD-18 the sysctl/locale/metadata strings and the -B/PYTHONDONTWRITEBYTECODE settings are interface constants the oracle pins and could be in the addendum; they are recoverable only by reading the test. Statement counts (10 failing, 103 passing) match the record."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history (AGPL-3.0-only code and tests); no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Leak check passed in both seeded trees (439 reachable commits, fix commit absent).",
+    "macOS runs flip dozens of extra non-oracle tests in test_harness_containment_macos (real sandbox runs, stubbed _compile_check signature); the Linux-built oracle excludes them. Platform-only difference, not a defect of the oracle ids."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Oracle fails before and passes after on every id, with no pass-to-pass regression.",
+    "Each named behaviour is discriminated by hunk ablation; only the run-record copy of the accounting integers and two call-site hunks are ungraded on Linux (with-gap).",
+    "No solution leak; constants missing from the addendum are literal in the visible tests."
+  ],
+  "testsAddedByPatch": 9,
+  "executionAuthorization": false
+}
