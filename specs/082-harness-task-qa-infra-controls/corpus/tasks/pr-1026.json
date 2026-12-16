@@ -9,7 +9,7 @@
     },
     {
       "path": "tasks/pr-1026/statement.md",
-      "sha256": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc"
+      "sha256": "201ee4854328ba8a7982321037b7bd4c41d6bcd211cc1c21342118b00ae4a989"
     },
     {
       "path": "tasks/pr-1026/tests.patch",
@@ -142,7 +142,7 @@
     "spec049LineageId": "not-applicable",
     "spec049Record": "not-applicable"
   },
-  "qaStatus": "qa-incomplete",
+  "qaStatus": "pending",
   "referenceSolutionSha256": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc",
   "resourceBudget": {
     "cpus": 1,
@@ -153,7 +153,7 @@
   "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
   "statement": {
     "path": "tasks/pr-1026/statement.md",
-    "sha256": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc"
+    "sha256": "201ee4854328ba8a7982321037b7bd4c41d6bcd211cc1c21342118b00ae4a989"
   },
   "stratum": "repair",
   "taskId": "pr-1026"

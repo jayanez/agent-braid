@@ -11,6 +11,10 @@ Reported behaviours:
 - Accept only ASCII PID names (1-10 digits)
 - Tolerate markers only in verify_package
 
+Required interface details:
+
+- `agent_braid.plugin_package.inventory(root, *, allow_host_markers=False)`: with `allow_host_markers=True` it leaves host `.in_use` process markers out of the inventory; by default they are listed like any other file.
+
 Change the code, not the tests, so that the 5 failing tests pass and the 7 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

@@ -8,6 +8,10 @@ Reported behaviours:
 - name Loom strands by salted pseudonyms
 - rename Loom ids by schema position with one name map
 
+Required interface details:
+
+- When two strand or operation ids of one stream get the same name, the Loom reader raises `AdapterError` with code `source-invalid` and the message `Loom strand pseudonyms collide`.
+
 Change the code, not the tests, so that the 2 failing tests pass and the 17 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:

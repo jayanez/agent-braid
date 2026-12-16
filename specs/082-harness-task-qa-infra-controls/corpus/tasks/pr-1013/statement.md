@@ -8,6 +8,10 @@ Reported behaviours:
 - newest-first report loading, per-instance cookie, REQ-013 text (SPEC-061 T045/T046)
 - apply pre-PR review findings (SPEC-061 T045/T046)
 
+Required interface details:
+
+- Each `ViewServer` names its session cookie `braid_view_<port>`, where `<port>` is its bound port, and exposes that name as the attribute `cookie_name`.
+
 Change the code, not the tests, so that the 5 failing tests pass and the 130 tests that pass now still pass. The test files, the verifier and any score file are restored or ignored when the result is graded.
 
 Failing tests that must pass:
