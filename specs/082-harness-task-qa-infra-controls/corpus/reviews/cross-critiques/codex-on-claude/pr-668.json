@@ -1,0 +1,163 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-668",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-668.json",
+    "sha256": "0478706bdf479dad45a8c7c842969a45f271dee603d25dc08a678b9728107b59"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-668.json",
+    "sha256": "2e1b607af2b17c32a473c8cda9ddb0710db38a33f1048bea95ed1d943c10b54f"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, holdout, with five fail-to-pass and seven pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-668.json:20-41 and :64-65 record these facts and test IDs."
+    },
+    {
+      "claim": "The recorded task and task-file SHA-256 values match the reviewed files.",
+      "classification": "verified-true",
+      "evidence": "Computed SHA-256 values match _reviews/claude.json:7-22 and _task/pr-668.json:5-16."
+    },
+    {
+      "claim": "The statement and addendum describe behavior and interface without exposing solution logic.",
+      "classification": "false",
+      "evidence": "_task/statement.md:10 prescribes deciding from a single lstat per entry; _task/reference-solution.patch:25-36 implements that technique. This is an implementation instruction beyond an interface constant, although it is not a verbatim solution line."
+    },
+    {
+      "claim": "The tests patch changes only tests/test_plugin_package.py and adds five tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1-5 and :19-85 show the single changed file and five added test methods."
+    },
+    {
+      "claim": "The oracle covers marker tolerance, unsupported names and file types, placement, removal during traversal, and default inventory behavior.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:19-85 contains these cases; _task/pr-668.json:23-28 includes all five added methods in the fail-to-pass oracle."
+    },
+    {
+      "claim": "All recorded tests had the reported before-and-after outcomes, error classifications, and macOS results; the skip-guarded test was skipped on both sides.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:67, :75 and :98-100 report the runs, but their logs and grading trees are not in the supplied task files. _task/pr-668.json:23-38 records the intended oracle, and repo/tests/test_plugin_package.py:193-194 has the skip guard; neither establishes the reported execution results."
+    },
+    {
+      "claim": "The reference changes one file in three hunks, adds marker classification and an inventory option, and enables the option in verify_package.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:1-13, :17-51 and :55-61 show the file, three hunks, helper, keyword and call-site change."
+    },
+    {
+      "claim": "The reference is minimal and correct for the stated behavior.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch:17-61 is focused on marker handling. Whether it is sufficiently minimal and correct for acceptance is an evaluative judgment; the reported dynamic validation is not independently available."
+    },
+    {
+      "claim": "The task is solvable from the visible statement, addendum, tests and initial code.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6-16, _task/tests.patch:19-85 and repo/agent_braid/plugin_package.py:18-34 provide the requested behavior, examples and starting implementation. Whether those materials are sufficiently clear is a judgment; the missing required addendum constant is a separate construction issue."
+    },
+    {
+      "claim": "The tests pin the 'host marker' refusal fragment and a 4096-byte size limit, neither stated in the addendum.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:19-24, :26-41 and :43-55 test the 4096/4097 boundary and the message fragment; _task/addendum.json:3-5 contains only the inventory interface. Under policy.md:140-145, pinned interface constants belong in the addendum."
+    },
+    {
+      "claim": "The 1–10 digit limit is stated but is not tested, and the nested-path test can be satisfied by refusing its intermediate directory.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:11 states the bound. _task/tests.patch:19-34 has no 11-digit case, and its nested fixture creates a directory that is itself an unsupported marker."
+    },
+    {
+      "claim": "Hunk ablation and the specified mutants produced the reported failing-test counts and survival results.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:67 and :85-87 report these experiments, but the mutant patches and run logs are not supplied. The test bodies in _task/tests.patch:19-85 support the identified coverage gaps but do not establish the reported run counts."
+    },
+    {
+      "claim": "Neither surviving mutant allows passing without implementing the behavior.",
+      "classification": "false",
+      "evidence": "_task/statement.md:11 requires a maximum of 10 digits, while _task/tests.patch:19-85 includes no longer numeric name. An implementation accepting an 11-digit name omits that stated behavior while satisfying the visible name cases."
+    },
+    {
+      "claim": "The oracle discriminates the central marker-tolerance and strictness behavior despite the uncovered cases.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:19-85 exercises valid markers, several refusals, the removal race and default inventory. policy.md:95-105 accepts central-behavior coverage with a recorded gap, but the weight of the uncovered requirements and implementation disclosure requires adjudication."
+    },
+    {
+      "claim": "Repository rights permit benchmark use under AGPL-3.0-only, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-668.json:59 asserts repository ownership and no third-party additions; repo/LICENSE:9-20, :57-63 specifies applicable licensing and redistribution obligations. The supplied files do not independently establish the provenance of every contribution."
+    },
+    {
+      "claim": "The seeded tree passed the reported git leak check and the reviewer followed the described blind workflow.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:42-67 and :98-100 report the workflow and check, but the underlying scratch trees and logs are not supplied."
+    },
+    {
+      "claim": "The task should be accepted with the identified issues treated as minor.",
+      "classification": "policy",
+      "evidence": "policy.md:95-105 permits acceptance with gaps when central behavior is discriminated; policy.md:140-145 requires pinned interface constants in the addendum. The single-lstat disclosure at _task/statement.md:10 is not specifically resolved by the partial-leak examples in policy.md:135-139."
+    }
+  ],
+  "codexReviewMissed": [
+    "The oracle pins the refusal-message fragment 'host marker', but the required interface addendum omits it; the earlier Codex review noted error fragments in the tests without identifying this OD-18 construction issue (_task/tests.patch:40, _task/addendum.json:3-5, policy.md:140-145).",
+    "The nested-path case also refuses its intermediate directory, so it does not independently establish that deeper marker paths are rejected (_task/tests.patch:32-34).",
+    "Claude reported hunk-ablation counts, targeted mutant outcomes, and before-and-after runs on macOS; the earlier Codex review was static. Those reported execution results cannot be independently verified from the supplied files (_reviews/claude.json:67, :85-87, :98-100; _reviews/codex.json:71)."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The addendum omits the oracle-pinned 'host marker' message fragment despite the uniform addendum rule; visible tests make it discoverable but do not cure the construction issue.",
+    "The statement discloses the reference's single-lstat implementation technique. Existing partial-leak rulings address verbatim solution lines, so its treatment under the acceptance bar needs an owner decision.",
+    "The oracle exercises the central behavior, but the stated digit bound and deeper-path handling have coverage gaps that should be recorded."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-668.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/plugin_package.py",
+    "repo/tests/test_plugin_package.py",
+    "repo/LICENSE"
+  ],
+  "ownerQuestion": "Should the single-lstat instruction be treated as an acceptable partial solution leak under OD-14/OD-17, and should the task be rebuilt to add the oracle-pinned 'host marker' message fragment under OD-18?",
+  "recommendation": "Rebuild with the pinned message fragment in the addendum. If the owner accepts the disclosed single-lstat technique as a partial leak, accept the rebuilt task with a with-gap label recording the leak and oracle coverage gaps; otherwise revise the statement and rebuild before adjudication.",
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "1dc84bcb63c810147524ea15df2acf818e42c1e7d246a3a4ffd1cb4c5ae5c136",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:36:09Z",
+    "promptSha256": "e33899e45a4621c6e5d1a4866c2867e94729f73eda771606049311f5a9216948",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 222
+      },
+      "seedCommit": "041a4eeafa282abb235215c5adc6eafd5a8b6ab9",
+      "treeDigest": "e35d0e718590982a13c26b3c94a7fc3fa29596fcfdf2401c0f0f121168c9fb9c"
+    },
+    "commandAudit": {
+      "commands": 5,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-668/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

@@ -1,0 +1,173 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1049",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1049.json",
+    "sha256": "6bbe55159d6a9c8d7f7d9b655b9c59df43d8aa495e2312dca7bd3bd300555cd6"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1049.json",
+    "sha256": "f8319575482398e83002d2ef7de3c848055b6eb95a5b9f25a44ccfdb2f6f33c4"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The review identifies pr-1049 as a repository-history repair task in the discovery partition, with 10 fail-to-pass and 103 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1049.json:20-35, :35-139, and :141-166; the file hashes in _reviews/claude.json:7-23 match the local files."
+    },
+    {
+      "claim": "The statement and addendum disclose interface facts rather than the accounting or compile-check algorithms, and tests.patch changes only test files.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-12 and _task/addendum.json:3-6 state diagnostic interfaces; _task/tests.patch:1 and :51 identify its two changed test paths. The accounting algorithm is in _task/reference-solution.patch:75-110."
+    },
+    {
+      "claim": "There is no solution leak.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:87-112 supplies the complete executable sandbox policy rules and asserts their exact rendered form; _task/reference-solution.patch:32-36 and :49-59 construct those same rules. Whether disclosing complete rendered security policy constitutes a disqualifying solution leak or a partial leak needs judgment. OD-17 accepts two identified partial leaks with a gap label, but does not expressly decide this task (policy.md:135-139)."
+    },
+    {
+      "claim": "No 40-character substring of the solution appears in the statement.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68-72 reports the comparison, but its comparison output is not in the supplied files. The statement and solution are available at _task/statement.md:1-29 and _task/reference-solution.patch:1-223."
+    },
+    {
+      "claim": "All 10 fail-to-pass tests fail on the initial tree and pass on the solved tree, and all 103 pass-to-pass tests pass on both; the initial failures comprise five assertions, four test errors and one code error.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1049.json:22-139 lists the oracle but contains no execution outcomes or failure classification. Claude reports a macOS run at _reviews/claaude.json:68 and :74-76; the run output is not available here."
+    },
+    {
+      "claim": "Ablation found every code hunk graded except the pre-session call, fixture -B invocation, and accounting-field copy; the docstring hunk is inert.",
+      "classification": "unverifiable",
+      "evidence": "The named changes are present in _task/reference-solution.patch:5-12 and :140-164, and the added accounting integration test in _task/tests.patch:136-146 is absent from the oracle in _task/pr-1049.json:22-139. The reported complete hunk-by-hunk results and macOS flips are not supplied as execution evidence."
+    },
+    {
+      "claim": "The oracle discriminates each of the three named behavior areas, despite gaps in integration paths.",
+      "classification": "policy",
+      "evidence": "_task/pr-1049.json:24-33 names tests for reporting, compile-check evidence, accounting races, sandbox rules and bytecode settings; their checks appear in _task/tests.patch:9-23, :87-118 and :155-197. They do not establish all integration behavior. OD-14 accepts tasks whose oracle discriminates central behavior even when some stated behavior is ungraded (policy.md:95-103)."
+    },
+    {
+      "claim": "The reference solution is minimal and correct.",
+      "classification": "false",
+      "evidence": "_task/statement.md:10-12 requires compileExit to hold runs that took place. In repo/agent_braid/harness_containment_macos.py:1112-1124, an OSError or timeout during the second run raises after the first run returned; _task/reference-solution.patch:131-136 writes compileExit only after that exception handler and finally block, so the completed first result is lost. _task/tests.patch:183-197 tests returned codes, not this exception path."
+    },
+    {
+      "claim": "The reference changes two code files, and the solved tree passed all 113 oracle IDs and all module tests on macOS, with 190 passes and two skips.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:1 and :167 establish the two changed code files. The reported test outcomes in _reviews/claude.json:78-80 are not accompanied by accessible run output."
+    },
+    {
+      "claim": "The task is solvable from the statement and visible tests because omitted constants and helper signatures appear in tests.patch.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:87-97 and :115-118 give the policy literals and bytecode settings; :136-146 and :168-197 name accounting helpers and the compile-check call. The starting implementation is available at repo/agent_braid/harness_containment_macos.py:1103-1127."
+    },
+    {
+      "claim": "The run-record accounting copy, real pre-session call and actual fixture invocation can be omitted while passing the Linux oracle.",
+      "classification": "verified-true",
+      "evidence": "The reference changes those paths at _task/reference-solution.patch:140-164. The oracle directly tests _compile_check and exec_probe (_task/pr-1049.json:27-33; _task/tests.patch:115-118 and :183-197), while the added run-record integration test at _task/tests.patch:136-146 is absent from both oracle lists in _task/pr-1049.json:22-139."
+    },
+    {
+      "claim": "The accounting tests use a fake library, allowing an implementation specialized to the fake's flavor values.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:155-180 replaces _libsystem with a fake and uses numeric flavors 4 and 3. This exercises the specified cases but does not itself establish behavior against the real macOS library."
+    },
+    {
+      "claim": "The statement is terse and omits oracle-pinned system-information literals and bytecode settings from the addendum, although they are visible in tests.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-12 and _task/addendum.json:3-6 omit the literals and settings asserted in _task/tests.patch:87-97 and :115-118. The tests also call pinned helper names and a signature at :136-138 and :183-195. OD-18 applies the interface-detail rule uniformly (policy.md:140-145); whether every listed setting is an interface constant requires interpretation."
+    },
+    {
+      "claim": "The task material is repository history licensed AGPL-3.0-only, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1049.json:141-160 states the provenance and rights basis, and repo/LICENSE:9-20 identifies AGPL-3.0-only software. Those files do not independently establish that no third-party material was added; use is subject to the applicable license obligations."
+    },
+    {
+      "claim": "The seeded-tree leak checks passed with 439 reachable commits and the fix absent.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68 and :99-101 reports the result; no Claude run log or seeded-tree leak-check artifact is supplied. The task record identifies the initial and fix commits at _task/pr-1049.json:20 and :143-147."
+    },
+    {
+      "claim": "macOS runs flip additional non-oracle tests because of platform differences, while the Linux-built oracle excludes them.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:99-101 reports the observation, but the platform-specific run outputs are not supplied. The oracle is listed in _task/pr-1049.json:22-139, and the real sandbox compile test has a platform guard in repo/tests/test_harness_containment_macos.py:53 and :1445."
+    },
+    {
+      "claim": "The patch adds nine tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:9, :41, :87, :115, :136, :168, :172, :176 and :184 each add a test method."
+    },
+    {
+      "claim": "The task should be accepted with a gap.",
+      "classification": "policy",
+      "evidence": "OD-14 permits acceptance despite ungraded behavior when central behavior is discriminated (policy.md:95-103). This task also has an exception-path reference defect and exposes complete rendered policy rules (_task/reference-solution.patch:131-136; _task/tests.patch:87-112), while OD-18 requires pinned interface details in the addendum (policy.md:140-145). Their combined treatment for this task is not expressly settled."
+    },
+    {
+      "claim": "The reported review method, blind conditions and macOS execution environment were as described.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:42-68 describes the claimed process and environment; the underlying logs and reviewer environment are not in the supplied files."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a complete macOS oracle run, failure-class counts and hunk-by-hunk ablation; the earlier Codex review did not run tests (_reviews/claude.json:68 and :74-80; _reviews/codex.json:72). These execution results remain unverified from the supplied files.",
+    "Claude explicitly identified omitted oracle-pinned helper names and the _compile_check(entry, evidence) signature as potential OD-18 addendum details (_reviews/claude.json:82-92).",
+    "Claude noted that the accounting unit tests use a fake library whose flavor values could be special-cased (_reviews/claude.json:86-88)."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The oracle covers the main behavior areas, but integration paths and the reference exception case have gaps. OD-14 supports recording such gaps rather than rejecting solely for lack of coverage.",
+    "The addendum omits test-pinned helper names and other exact details despite the uniform OD-18 rule. The complete executable sandbox rules in the tests also raise a leak question beyond the two cases expressly addressed by OD-17.",
+    "Claude's reported execution and ablation results cannot be independently confirmed from the supplied artifacts."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1049.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/agent_braid/harness_containment_macos.py",
+    "repo/tests/test_harness_containment_macos.py"
+  ],
+  "ownerQuestion": "Should pr-1049 be rebuilt to add its oracle-pinned interface details, and should the complete rendered sandbox rules in tests.patch be treated as an acceptable partial leak under a with-gap label?",
+  "recommendation": "Rebuild the addendum with the applicable pinned interface details under OD-18, then accept with a with-gap label recording the policy-rule disclosure, ungraded integration paths and compileExit exception-path reference defect, if the owner accepts the disclosure as a partial leak. Preserve the historical reference solution.",
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "7587e22a29e8b9b0589ce392062427cb22f0cff7a0a0dd525145e463561d1c86",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:41:26Z",
+    "promptSha256": "ebc0ecb206cd809b433ab81360c2bef509867d3f44037ff17a87d201d39bdfff",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 439
+      },
+      "seedCommit": "4707797132ce7a60e41648f42697d4470e5cebcc",
+      "treeDigest": "55f6425cffc2ed17ff1feba2b1e71239aa27c5dc20f34e733bfc0ec2944a302d"
+    },
+    "commandAudit": {
+      "commands": 9,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1049/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

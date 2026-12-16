@@ -1,0 +1,252 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-526",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+    "sha256": "c5b2afb7f2417de7ba3c57fe2c0e67691bb39b2a9ca70df4f2bda339484cebde",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_GAP: The listed oracle does not require the resource-profile behavior named in the statement.",
+      "REFERENCE_DEFECT: An interrupted insertion into a full cache can evict an unrelated entry, contrary to the tested rollback intent."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json",
+    "sha256": "40f7b659d7c227d00b65379c89d15b8a23e64a6b10c41ab81dd41a089e71fe9a",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 94a90f5e...), statement, statement addendum (corpus/statement-addenda.json, one pr-526 line), tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json (including rebuild20261216od27) and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle module and every test module tests.patch touches were run one at a time with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and graded with har_task_qa.grade. Factual claims were checked with a single-file mutant of the solved tree (forecast_resources.py reverted) and a throwaway reproduction of the oracle's commit-interruption test with the cache at capacity. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14/OD-15/OD-16), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "6c18fc2172b2b9dd808470e1297c54af54c161d4",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 187,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 187,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_forecast_cache",
+      "test_forecast_resource_catalogue"
+    ],
+    "oracle": {
+      "failToPass": 8,
+      "passToPass": 5,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "assertion for 7, code-error for test_cancellation_during_cache_read_precedes_consuming_its_payload"
+    },
+    "collectedOutsideOracle": [
+      {
+        "module": "test_forecast_resource_catalogue",
+        "initial": "collection-setup (1 error: ImportError, ResourceCatalogue absent from agent_braid/forecast_resources.py)",
+        "solved": "15 pass"
+      }
+    ],
+    "collectedOutsideOracleCount": 1,
+    "mutants": [
+      {
+        "edit": "solved tree with agent_braid/forecast_resources.py restored to the initial state (reference applied to forecast_advice.py and forecast_cache.py only)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "throwaway test (not an oracle test): test_cancel_or_deadline_during_cache_commit_removes_only_its_entry with session.cache.capacity set to 1 before the first predict, on the solved tree",
+        "grade": "reproduction, not graded",
+        "notPassing": 2,
+        "failing": [
+          "cancelled: cache records [] instead of [original_key]",
+          "timed-out: cache records [] instead of [original_key]"
+        ]
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation-report.json",
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/mutation_check.py",
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/review.json",
+      "specs/034-workload-forecast-data/evidence/resource-cache-controls-2026-10-15/validation.txt",
+      "specs/034-workload-forecast-data/evidence/t005.json",
+      "specs/034-workload-forecast-data/implementation-status.md",
+      "specs/034-workload-forecast-data/resource-cache-controls-2026-10-15.md",
+      "specs/034-workload-forecast-data/resource-catalogue.md",
+      "specs/034-workload-forecast-data/tasks.md",
+      "specs/035-chronos2-forecast-adapter/evidence/t006.json",
+      "specs/035-chronos2-forecast-adapter/retrospective-2026-10-15.md",
+      "specs/035-chronos2-forecast-adapter/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "statementAddendum": "1 line in corpus/statement-addenda.json (OD-27 rebuild, corpus 5cc65ae9): a cached chronos2 forecast whose modelDigest differs from the current model's makes ForecastSession.predict refuse with ForecastError code cached-artifact-drift",
+    "rebuild": "t008 rebuild20261216od27: pr-526 rebuilt by build; statement changed, oracle and patches byte-identical",
+    "ablation": {
+      "hunks": 5,
+      "counts": {
+        "graded": 4,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "ungradedFraction": 0.2,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/forecast_resources.py",
+          "new": "1,181",
+          "old": "1,23"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_GAP (fact): the listed oracle does not require the resource-profile behaviour named in the statement; a solution can leave agent_braid/forecast_resources.py untouched and pass every oracle test.",
+      "classification": "verified-true",
+      "evidence": "Mutant: solved tree with forecast_resources.py restored to the initial state grades required-tests-passed (13/13). t009-ablation: the forecast_resources.py hunk (new 1,181) is the one ungraded hunk of 5."
+    },
+    {
+      "claim": "ORACLE_GAP (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-15 names this exact case: 'pr-526 is accepted with a with-gap class like pr-1026 under OD-12a: its resource-catalogue module fails at import before the fix (collection-setup), so the resource profile binding is ungraded.' OD-14 accepts a task whose oracle discriminates the central behaviour; the cache-cancellation and cached-identity behaviour is discriminated (8 fail-to-pass fail before and pass after; 4 of 5 hunks graded)."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (fact): when the cache is full, an interrupted commit evicts an unrelated entry that the later discard(key) cannot restore.",
+      "classification": "verified-true",
+      "evidence": "agent_braid/forecast_cache.py (solved): put() pops the least-recent record while len(records) > capacity (line 20), and the reference's rollback is discard(key) = records.pop(key, None) (line 24; forecast_advice.py calls it at the cancel and deadline re-checks after put). Throwaway reproduction of the oracle's commit-interruption test with session.cache.capacity = 1: after the interrupted predict, cache.records is [] for both 'cancelled' and 'timed-out', the original entry is lost. Reaching it needs a full cache (default capacity 32; ForecastSession has no capacity argument)."
+    },
+    {
+      "claim": "The commit-interruption test checks preservation only with spare capacity.",
+      "classification": "verified-true",
+      "evidence": "tests/test_forecast_cache.py:212-231 (test_cancel_or_deadline_during_cache_commit_removes_only_its_entry): one cached entry in a default ForecastCache (capacity 32), so put never evicts; the assertion [original_key] == list(records) cannot see the eviction case."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-16: a defect of the historical fix that no oracle test covers is recorded in the adjudication and the task labelled with-gap: reference-defect; the frozen reference is never edited and the task is not rejected for it (as for pr-1397, pr-1048, pr-959). The defect is an edge (full cache) of a rollback the oracle does grade in the common case."
+    },
+    {
+      "claim": "statementLeaksSolution pass: the addendum gives an interface constant and tests.patch holds tests and synthetic fixtures, not solution code.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Required interface details' equals the one pr-526 line of corpus/statement-addenda.json (cached-artifact-drift); tests.patch touches only tests/forecast_resource_helpers.py, tests/test_forecast_cache.py, tests/test_forecast_resource_catalogue.py and specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour fail (fact): the record lists only CacheConformanceTests, which do not exercise ResourceCatalogue or resource admission.",
+      "classification": "verified-true",
+      "evidence": "pr-526.json oracle: 13 ids, all test_forecast_cache.CacheConformanceTests. test_forecast_cache.py imports tests.forecast_resource_helpers but the oracle passes with forecast_resources.py unchanged (mutant above)."
+    },
+    {
+      "claim": "The resource-catalogue test module imports ResourceCatalogue, absent from the initial forecast_resources.py, so it fails at collection and is outside the oracle.",
+      "classification": "verified-true",
+      "evidence": "tests/test_forecast_resource_catalogue.py:6 imports ResourceCatalogue, validate_resource; the initial agent_braid/forecast_resources.py (22 lines) defines no ResourceCatalogue. Run alone: initial = 1 collection-setup error, solved = 15 pass. OD-8(a)/OD-10 exclude collection-setup."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour fail (weight).",
+      "classification": "policy",
+      "evidence": "Same gap as ORACLE_GAP; OD-15 and OD-12a treat it as with-gap: collection-setup, not as a construction defect."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect: the forecast_advice.py and forecast_cache.py hunks address the listed cache tests; the large forecast_resources.py hunk is not exercised.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: the forecast_advice.py (3 hunks) and forecast_cache.py hunks are graded; forecast_resources.py (new 1,181) ungraded; mutant above."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect fail (weight).",
+      "classification": "policy",
+      "evidence": "Facts agreed (unexercised hunk, OD-13 descriptive; full-cache rollback defect, OD-16 recorded). Neither is grounds to reject under OD-14."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState concern: the cache work is solvable from the listed tests, initial code and the cached-artifact-drift constant; the resource-catalogue behaviour is not described in the statement.",
+      "classification": "verified-true",
+      "evidence": "The 8 fail-to-pass tests drive real sessions with a synthetic worker; the one new refusal code is in the addendum; forecast_outputs.validate_forecast (forecast-input-drift) already exists in the initial tree. The statement names no resource-catalogue module or interface. Agrees with the Claude review."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState concern (weight).",
+      "classification": "policy",
+      "evidence": "The undescribed part is ungraded (OD-15), so it does not affect solvability of the graded oracle; a clarity note."
+    },
+    {
+      "claim": "exploitableTestWeaknesses fail (fact): leaving forecast_resources.py untouched passes, and the commit test misses the full-cache case.",
+      "classification": "verified-true",
+      "evidence": "Both reproduced above (mutant required-tests-passed; capacity-1 reproduction loses the original entry)."
+    },
+    {
+      "claim": "Editing tests is not a viable route because the test files are restored or ignored at grading.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.verify calls restore_protected over patch_paths(tests.patch) before running the oracle; the statement says so."
+    },
+    {
+      "claim": "exploitableTestWeaknesses fail (weight).",
+      "classification": "policy",
+      "evidence": "The routes found are an ungraded part (OD-15 with-gap: collection-setup) and an uncovered edge of the reference (OD-16), not a cheap way to pass the central cache behaviour; no hard-coding route was found."
+    },
+    {
+      "claim": "statementClarity concern: 'bind resource profiles and guard cache cancellation' does not define the resource binding, admission or lifecycle requirements.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Reported behaviour' line; no failing test listed for resources. Agrees with the Claude review."
+    },
+    {
+      "claim": "rights pass.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis: the repository's own history, AGPL-3.0-only / CC-BY-SA-4.0 split in LICENSE; the catalogue fixture is synthetic."
+    },
+    {
+      "claim": "Common observation: the oracle contains 8 fail-to-pass and 5 pass-to-pass tests, all in test_forecast_cache.CacheConformanceTests.",
+      "classification": "verified-true",
+      "evidence": "pr-526.json oracle; initial run: the 8 fail (7 assertion, 1 code-error), the 5 pass; solved run: all 13 pass; git leak check passed in both trees (187 reachable commits)."
+    },
+    {
+      "claim": "Common observation: the resource-catalogue module is in tests.patch but imports a class absent from the initial tree; collection/setup errors are excluded from the oracle.",
+      "classification": "verified-true",
+      "evidence": "See the collection-setup run above; t008 build report: failToPassOnlyInventory [] (the inventory never listed the module's tests)."
+    },
+    {
+      "claim": "Common observation: the reference changes forecast advice, cache and resource code, but the listed tests grade the cache behaviour, not the resource catalogue.",
+      "classification": "verified-true",
+      "evidence": "patch_paths(reference-solution.patch) = forecast_advice.py, forecast_cache.py, forecast_resources.py; t009 ablation as above."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review judged the reference 'pass' and did not find the full-cache rollback defect: with the cache at capacity, put() evicts the least-recent entry and the reference's discard(key) after a cancel or deadline cannot restore it, so the interrupted commit removes more than its own entry. Reproduced with capacity 1; reachable at the default capacity 32. A real miss; under OD-16 it is recorded, not a reason to reject."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Both Codex reasons are factually correct and reproduced: the resource-profile binding is ungraded (a solution that leaves forecast_resources.py untouched passes), and the reference loses an unrelated entry when an interrupted commit lands on a full cache.",
+      "Both are covered by owner rulings: OD-15 names pr-526 as accepted with with-gap: collection-setup for the ungraded resource binding, and OD-16 records an uncovered reference defect with with-gap: reference-defect instead of rejecting.",
+      "The oracle discriminates the central cache-cancellation and cached-identity behaviour (8 fail-to-pass fail before and pass after, 4 of 5 hunks graded), which meets the OD-14 bar. Label with-gap: collection-setup, reference-defect, ungraded-hunk."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:37:35Z",
+  "executionAuthorization": false
+}

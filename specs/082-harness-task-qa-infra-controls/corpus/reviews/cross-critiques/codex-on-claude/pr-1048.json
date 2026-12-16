@@ -1,0 +1,173 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1048",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json",
+    "sha256": "d26e08e8f90f579bfb9fe3cb63ac12c86433d31bd7b3bdd86815017fd2eadbd1"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1048.json",
+    "sha256": "aad0a44460064eb819a5493fbfeb81b4f6f37edb6213f7bbc7772377214acfa5"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is repository-history, in the repair stratum and discovery partition, with 31 fail-to-pass and 256 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1048.json:20-23, 315-321, 339 lists the metadata and oracle; counting its arrays gives 31 and 256."
+    },
+    {
+      "claim": "The task record and three task files have the hashes reported by Claude.",
+      "classification": "verified-true",
+      "evidence": "Computed SHA-256 values match _reviews/claude.json:7-23 and the file hashes in _task/pr-1048.json:5-17."
+    },
+    {
+      "claim": "The statement and addendum supply the listed self-check, refusal-evidence, credential-inventory and scan interfaces without narrating their implementation.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-14 and _task/addendum.json:3-8 contain those interfaces and constants."
+    },
+    {
+      "claim": "The supplied task material does not leak solution logic.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:454-457 gives the executable '#' plus SHA-256 transformation for an unsafe name; _task/reference-solution.patch:178-182 uses that transformation. The test exposes the transformation, although it does not supply the complete helper or its detection predicate."
+    },
+    {
+      "claim": "The test patch changes only the two named test modules.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1 and 342 are its two diff headers."
+    },
+    {
+      "claim": "All 31 fail-to-pass tests failed initially and passed solved; all 256 pass-to-pass tests passed on both trees; the solved grade was 287/287.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:72 and 78-80 report the runs, but their logs are not present in the supplied task files. _task/pr-1048.json:22-56 records the oracle membership, not observed results. I did not rerun the tests."
+    },
+    {
+      "claim": "Of 16 reference hunks, all behavioural hunks except the summary rescan's origins keyword were detected by single-hunk ablation; the docstring hunk was also undetected.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:72 and 80 report ablation results without the underlying run records. The identified summary gap is consistent with _task/reference-solution.patch:270-275 and _task/tests.patch:554-560, which checks the file name without passing or asserting an origin."
+    },
+    {
+      "claim": "The reference solution implements the listed scan, naming, credential-origin, refusal-evidence and self-check features and is correct on the oracle.",
+      "classification": "unverifiable",
+      "evidence": "The implementation is visible in _task/reference-solution.patch:56-182, 232-251, 324-365 and 444-518; correctness on the full oracle depends on the unprovided run results reported at _reviews/claude.json:72. General correctness has counterexamples: _task/reference-solution.patch:136-154 can omit a multiline finding when another finding was located, and lines 328-359 accept credential-shaped strings as refusal codes."
+    },
+    {
+      "claim": "The task is solvable from the statement, tests and initial implementation without a hidden constant.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:8-14 supplies interface names and values; _task/tests.patch:87-95, 405-457 and 470-517 provides detailed examples. Whether those examples sufficiently specify all intended behavior is a judgment about the solvability bar."
+    },
+    {
+      "claim": "The tests exercise redaction, narrow stop-reason allowances and self-check backend arguments.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:219-230, 422-442 and 470-500 contain those assertions."
+    },
+    {
+      "claim": "There is no practical shortcut or material test weakness beyond the summary origin label.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:87-95 exercises malformed refusal values but not a credential-shaped value matching the permissive code pattern; _task/reference-solution.patch:328-359 would copy such a value. The multiline test at _task/tests.patch:509-517 does not combine it with another finding; _task/reference-solution.patch:140-154 drops the multiline finding in that case."
+    },
+    {
+      "claim": "The statement is terse and leaves safe bundle names, stop-reason allowances and origin behavior substantially to the tests.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-14 gives one behavior line and interfaces; _task/tests.patch:405-457 and 529-551 specifies further cases."
+    },
+    {
+      "claim": "The repository's stated rights basis permits use of its software and tests as benchmark material, subject to licence obligations.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1048.json:334 states the rights basis; repo/LICENSE:5-23 licenses software and executable artifacts under AGPL-3.0-only."
+    },
+    {
+      "claim": "No third-party code was added and the Mach service names are plain identifiers.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1048.json:334 asserts no third-party additions, and _task/tests.patch:405-419 uses service-name identifiers; the supplied files do not independently establish the provenance of every addition."
+    },
+    {
+      "claim": "The omitted proxy test passed on both trees on Claude's macOS run; its absence from pass-to-pass presumably reflects the Linux build. The named guarded tests were correctly excluded.",
+      "classification": "unverifiable",
+      "evidence": "repo/tests/test_harness_qualification_probes.py:1854 contains the proxy test and lines 1170 onward show a live-control guard; _reviews/claude.json:103-105 reports platform-specific results and the Linux explanation as a presumption. The underlying run and build evidence are unavailable."
+    },
+    {
+      "claim": "Bundle validation and seeded-tree leak checks passed, and the fix commit was absent from both trees.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:72 and 103-105 report these checks, but the solved tree and check logs are not supplied."
+    },
+    {
+      "claim": "The patch adds 34 tests.",
+      "classification": "verified-true",
+      "evidence": "Counting added 'def test_' definitions in _task/tests.patch yields 34; _reviews/claude.json:113 reports the same count."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The oracle targets the central self-check and redacted-report behavior in _task/statement.md:20-50. policy.md:97-105 accepts tasks that discriminate central behavior despite gaps, and policy.md:127-134 explicitly keeps pr-1048 with a reference-defect gap. The solution-logic exposure and additional refusal-code issue should also be recorded."
+    },
+    {
+      "claim": "Claude's reported review environment, blindness, execution details and model identity are accurate.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:33-72 records these details, but the independent execution logs and environment are not in the supplied files."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude identified that the summary.json rescan's origins keyword is not asserted: _task/reference-solution.patch:270-275 and _task/tests.patch:554-560; the earlier Codex review does not identify this gap.",
+    "Claude reported a complete single-hunk ablation and fail-before/pass-after run, and a platform-specific proxy-test discrepancy. These are useful observations but remain unverified without the underlying run evidence."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises the central self-check and redacted-report behavior; OD-14 permits acceptance with gaps and OD-16 explicitly keeps pr-1048 as with-gap: reference-defect.",
+    "Record the multiline finding defect, permissive refusal-code handling, unasserted summary origin, and the test's exposure of the unsafe-name hash transformation in adjudication. The latter exposes part of the solution but does not supply its full predicate.",
+    "Claude's reported execution and ablation results were not independently reproduced."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1048.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_har_t009_attempt.py",
+    "repo/tests/test_harness_qualification_probes.py",
+    "repo/agent_braid/harness_containment_macos.py"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "6446e322f1384f12f9a1c709ccc97e1c2ed66c1de7b42d66a58150f48ebefe3e",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:40:22Z",
+    "promptSha256": "f4568f88800f19f56843e5eaaf44d47a5e64e128c304fc09ff855f1e78901129",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 438
+      },
+      "seedCommit": "453c5eefd792b192ec2869de529257dfa228d7ff",
+      "treeDigest": "6255a3dbb196ded65d9cbccfaf6835bc347456076debd02375e3e8bd30207e8d"
+    },
+    "commandAudit": {
+      "commands": 5,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1048/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

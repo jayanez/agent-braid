@@ -1,0 +1,170 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1368",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1368.json",
+    "sha256": "f4a3c42094bc6d698ef7aac87118bab3182804b42be5f12e0da2b6157e03f000"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1368.json",
+    "sha256": "4efbc644707a9f68114dc8527d3bf475b6a3ce96a4065923ecb5655d0802e346"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The Claude review identifies the correct task, record, task-file hashes, origin, partition, initial commit and oracle counts.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1368.json:5-16,20,22-45,47-48,71-72 agrees with _reviews/claude.json:7-31. SHA-256 checks of the record and three task files matched the review. The Claude review itself has SHA-256 f4a3c42094bc6d698ef7aac87118bab3182804b42be5f12e0da2b6157e03f000."
+    },
+    {
+      "claim": "The statement and addendum provide no solution code, and tests.patch exposes the helper interface without its implementation.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-13 states the outcome and collision interface; _task/tests.patch:1-83 contains test changes and calls _pseudonym but does not implement it."
+    },
+    {
+      "claim": "The two fail-to-pass tests failed on the initial tree and passed on the solved tree, and all 17 pass-to-pass tests passed on both.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1368.json:22-45 records these test IDs, and _reviews/claude.json:65,73 reports the runs. The execution results themselves are not present in the supplied files, and I did not rerun them."
+    },
+    {
+      "claim": "The added test checks selected strand and operation names, preservation of non-strand fields, consistency between messages and triplets, salt dependence, determinism and collision refusal.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:23-83 constructs the inputs and makes these assertions. Its coverage is selective: it does not directly assert pseudonyms at every schema position."
+    },
+    {
+      "claim": "Four source mutants failed the added test while the other oracle IDs passed.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:65 reports the mutant runs, but their results are not supplied independently. _task/tests.patch:58-83 shows relevant assertions, but does not establish those reported execution outcomes."
+    },
+    {
+      "claim": "The reference solution has five hunks, of which only the helper and Loom renaming hunks are needed.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:5,20,91,104 has four diff hunks, not five. The claimed individual ablation outcomes are reported in _reviews/claude.json:77 but were not independently rerun."
+    },
+    {
+      "claim": "The host-transcript change preserves the existing naming formula, and the evidence-script hunk changes an outcome note.",
+      "classification": "verified-true",
+      "evidence": "repo/agent_braid/lightning_adapter.py:280-282 contains the original turn HMAC formula; _task/reference-solution.patch:9-14,91-96 applies the same formula through the helper. The separate outcome-note change is at _task/reference-solution.patch:100-110."
+    },
+    {
+      "claim": "The reference solution is correct and its extra hunks are harmless.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:9-96 implements the described mapping and collision refusal, and the reported test results are in _reviews/claude.json:65,77. Those results do not prove correctness or harmlessness for all inputs; they were not independently reproduced here."
+    },
+    {
+      "claim": "A solver can find the reference positions in the initial schema, the helper calls and expected output in the tests, and an existing turn-name formula in the initial adapter.",
+      "classification": "verified-true",
+      "evidence": "repo/agent_braid/view_loom.py:129-145,156-169,218 defines relevant positions; repo/tests/test_lightning_adapter.py:231-253 calls the helper and checks its outputs; repo/agent_braid/lightning_adapter.py:280-282 contains the existing formula."
+    },
+    {
+      "claim": "The oracle does not require the reference HMAC algorithm or its literal domain string.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_lightning_adapter.py:231-233 checks the strand output format and that its digest differs from the default-kind digest for one value; lines 247-249 check repeated output, a different salt and a mocked collision. It does not assert a specific HMAC value or domain literal."
+    },
+    {
+      "claim": "Any salted, deterministic 16-hex digest whose strand form differs from its turn form passes.",
+      "classification": "false",
+      "evidence": "repo/tests/test_lightning_adapter.py:231-252 also requires the strand- prefix, matching names in selected message and triplet positions, different output for the tested second salt, and collision refusal. Those conditions do not follow from the stated properties alone."
+    },
+    {
+      "claim": "Parent and crossing positions are reached only through the absence check for the chosen secrets, so coverage depends on the fixture values.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:27-44,52-69 swaps values and checks global secret absence without directly asserting those positions. repo/tests/fixtures/view/loom/valid-corpus.jsonl:4,8 uses op-a and the child hash there; the child hash is intentionally retained elsewhere by _task/tests.patch:70-76."
+    },
+    {
+      "claim": "The collision test requires a module-level _pseudonym call that accepts the third kind argument, and treats this as a fair visible interface constraint.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:61-63,79-83 directly calls and patches adapter._pseudonym. Whether this constraint is fair is an assessment; rules.md:46-51 and policy.md:140-145 require pinned interface names and constants to be supplied in the addendum."
+    },
+    {
+      "claim": "The statement is thin and omits pinned helper interface details from its addendum.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-13 and _task/addendum.json:3-4 give only the collision interface. _task/tests.patch:61-63,67-69,79 calls _pseudonym, specifies 'strand' and checks strand- followed by 16 lowercase hex digits. The test calls the helper with two arguments, but does not independently require that its default parameter literally be named or equal 'turn'."
+    },
+    {
+      "claim": "The missing addendum details are merely a clarity gap and the task should be accepted as built.",
+      "classification": "policy",
+      "evidence": "The details are recoverable from _task/tests.patch:61-69,79, and OD-14 accepts tasks whose oracle discriminates central behavior despite grading gaps (policy.md:95-105). Separately, rules.md:46-51 and OD-18 in policy.md:140-145 require pinned interface details in the addendum; this task's addendum omits them."
+    },
+    {
+      "claim": "The task has an appropriate repository-history rights basis, and the code and tests use AGPL-3.0-only.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1368.json:47-53,66 states the provenance and rights basis; repo/LICENSE:9-20 covers code and executable artifacts, and repo/tests/test_lightning_adapter.py:1 declares AGPL-3.0-only. The record's assertion that no third-party material was added is not independently established by the license alone."
+    },
+    {
+      "claim": "The seeded tree passed the reported leak check, and the review ran on macOS with Python 3.13.11 without a platform-only failure.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:63-65,97-99 reports the environment and leak check. The underlying run logs are not supplied in the work directory."
+    },
+    {
+      "claim": "The patch adds one test.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:19-23 adds test_loom_strand_ids_are_pseudonyms; _task/tests.patch:5-15 modifies an existing test."
+    }
+  ],
+  "codexReviewMissed": [
+    "The oracle-pinned _pseudonym name, 'strand' argument and strand-name format are absent from the addendum, despite the uniform interface-details rule; the earlier review noted missing format details but did not identify this construction-rule conflict (_reviews/codex.json:94-96; rules.md:46-51; _task/tests.patch:61-63).",
+    "The expected strand names are computed using the solver's own helper, so the oracle does not pin the reference HMAC or its literal domain string (_task/tests.patch:61-69; _reviews/claude.json:83-85).",
+    "The host-transcript helper refactor is behavior-preserving and was reported by Claude as individually ungraded; the earlier review identified only the evidence-script note as ungraded (_task/reference-solution.patch:9-14,91-96; _reviews/claude.json:75-77; _reviews/codex.json:82-85). The ablation result was not independently reproduced."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The oracle checks the central naming behavior sufficiently for the OD-14 acceptance bar, although the fixture leaves some schema positions weakly guarded.",
+    "The task as built omits oracle-pinned helper interface details from the addendum, contrary to the uniform construction rule in rules.md:46-51 and policy.md:140-145. The tests expose those details, but that does not supply them in the required statement addendum.",
+    "Claude's five-hunk count is incorrect: the reference patch contains four hunks. Its reported execution and ablation results were not independently reproduced."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1368.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_lightning_adapter.py",
+    "repo/agent_braid/lightning_adapter.py",
+    "repo/agent_braid/view_loom.py",
+    "repo/tests/fixtures/view/loom/valid-corpus.jsonl",
+    "repo/LICENSE"
+  ],
+  "ownerQuestion": "Should pr-1368 be rebuilt to add its oracle-pinned helper interface details before acceptance under OD-18?",
+  "recommendation": "Add the pinned _pseudonym call interface, 'strand' kind and checked output format to the addendum, rebuild through the leak check, and review the rebuilt task. Record the selective schema-position coverage and ungraded reference hunks as gaps.",
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "078ba647cc40d5065ad11d15f320587f643534d5c865121846709a8be01f63ad",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:45:13Z",
+    "promptSha256": "43a37c1aa14c648c2c9ce33aa5e00c203ae2cf60e6ccd788ce750f7667bd9021",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 608
+      },
+      "seedCommit": "5b7be2a28ab5903d5d48f79a2db37cbab6ea8671",
+      "treeDigest": "446ea71484026cf111286036b75f0f7d770665a5ba83b067f63b3e67b079b496"
+    },
+    "commandAudit": {
+      "commands": 7,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1368/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}
