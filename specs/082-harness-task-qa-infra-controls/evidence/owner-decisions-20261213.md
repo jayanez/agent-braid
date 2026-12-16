@@ -152,3 +152,6 @@ Labels verbatim; no run is authorized (`executionAuthorization` false).
 
 For Q10 to Q12 the owner's first answer was "Qué nos proporciona más precisión y fiabilidad?
 Pregunta interactiva de nuevo", read as a criterion and a request to re-ask, not a decision.
+| Q13. Clean subset of one | OD-14 leaves one clean task (draft `corpus/gap-classes.json`). | "Dos niveles, preregistrados ya (Recomendado)" | OD-31 in `spec.md`. |
+| Q14. Superseded evidence and new defects | Draft adjudication `unresolved` U1, U2, U3, U6. | "Registrar lo reproducido (Recomendado)" | OD-32 in `spec.md`. |
+| Q15. Consistency | Draft adjudication `unresolved` U4, U5. | "Sí, mismo trato (Recomendado)" | OD-33 in `spec.md`. |

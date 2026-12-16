@@ -467,6 +467,26 @@ expressible.
   limpio (Recomendado)". The oracle grades the process-table and lineage components but not the
   supervisor integration the title names (a broken watchdog passes). The task is accepted with
   `with-gap: ungraded-central-integration`, outside the clean subset.
+- **OD-31 Two-tier analysis subset, preregistered before any trial (2026-12-16).** Answer "Dos
+  niveles, preregistrados ya (Recomendado)", after the T012 gap classes left one `clean` task of
+  27. OD-14 is amended before any SPEC-083 trial data exists. The `clean` label stays strict.
+  A second subset, the analysis subset, excludes only tasks with a severe cause
+  (`partial-leak`, `ungraded-central-integration`, `statement-underspecified`,
+  `collection-setup`) or excluded by a ruling; `weak-oracle`, `ungraded-hunk`,
+  `reference-defect` and `oracle-overspecified` are mild and do not exclude. SPEC-083 reports
+  every result on the whole corpus, on the analysis subset and on the clean subset, and a
+  conclusion holds only if it holds on the whole corpus and on the analysis subset; the clean
+  subset is reported descriptively.
+- **OD-32 Gap causes follow the live reproductions (2026-12-16).** Answer "Registrar lo
+  reproducido (Recomendado)". Causes are taken from what the live (non-superseded) reviews and
+  critiques reproduced; where a ruling (OD-19, OD-20) cited facts from superseded critiques, the
+  adjudication notes it. Newly reproduced reference defects (`pr-526`, `pr-1048`, `pr-1049`,
+  `pr-1069`, `pr-1363`, `pr-1477`) are handled like OD-16: recorded, the task kept, develop fixed
+  in a separate pull request.
+- **OD-33 Same facts, same label (2026-12-16).** Answer "Sí, mismo trato (Recomendado)".
+  `pr-1649` and `pr-1077` are also `statement-underspecified` (OD-28) and `pr-1488` is
+  `partial-leak` (OD-29: its statement bullets name `check_profile_binding`); all three are
+  outside the clean and analysis subsets.
 
 ## Open questions
 
