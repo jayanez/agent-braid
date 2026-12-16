@@ -111,3 +111,23 @@ task-level questions; it does not decide a review verdict by itself.
   bar and the construction of three tasks (`pr-1134`, `pr-524`, `pr-1348`); the reviews of those
   three are superseded under `corpus/reviews/*/superseded-20261215/` and are not rewritten.
 - A `with-gap` label is a property of the task, not a rejection; it does not change `qaStatus`.
+
+## Rulings after the 2026-12-16 cross-critiques
+
+Evidence: the supplementary Codex pass (`corpus/reviews/codex-supplementary/`, 27 of 27:
+26 reject, 1 accept; seven verdicts differ from the canonical ones), the critiques of the
+three rebuilt tasks (`corpus/reviews/cross-critiques/codex-on-claude/` and
+`claude-on-codex/`, `pr-1134`, `pr-524`, `pr-1348`) and the Claude critiques of the seven
+supplementary disagreements (`corpus/reviews/cross-critiques/claude-on-codex-supplementary/`).
+The owner answered four questions in chat on 2026-12-16. Labels verbatim. This record
+authorizes no run (`executionAuthorization` false).
+
+| Item | Question | Answer (verbatim label) | What it means |
+|---|---|---|---|
+| Q1. Addendum for `pr-524`, `pr-1376` | The oracles pin constants the addenda omit (OD-18). | "Añadir anexo y reconstruir (Recomendado)" | OD-19 in `spec.md`. |
+| Q2. `pr-1348` addendum line 1 | The line contradicts a pass-to-pass test. | "Reformular la línea y reconstruir (Recomendado)" | OD-20 in `spec.md`. |
+| Q3. `pr-1134` fixture | Partial leak under OD-17, or not? | "Aceptar con with-gap, no es fuga (Recomendado)" | OD-21 in `spec.md`. |
+| Q4. Supplementary disagreements | `pr-1318`, `pr-1357`, `pr-1380`, `pr-1488`, `pr-462`. | "Aceptar con etiqueta with-gap (Recomendado)" | OD-22 in `spec.md`. |
+
+The three rebuilt tasks (`pr-524`, `pr-1376`, `pr-1348`) need new blind reviews and critiques
+before T012 can close; their current records move to a superseded folder unedited.

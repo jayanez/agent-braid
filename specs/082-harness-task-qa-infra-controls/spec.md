@@ -398,6 +398,31 @@ expressible.
   that the `pr-1348` oracle pins (refusal codes, message fragments, the refusal line and
   exit code, the journal `models` shape and the new keyword and helper names) are added to
   `corpus/statement-addenda.json` and the task is rebuilt through the same leak check.
+- **OD-19 Addendum for `pr-524` and `pr-1376` (2026-12-16).** Answer "Añadir anexo y
+  reconstruir (Recomendado)". The cross-critiques of 2026-12-16 found that the oracles of
+  `pr-524` and `pr-1376` pin interface constants that their addenda do not give (for
+  `pr-1376`, five refusal texts). Under OD-18 those constants are added to
+  `corpus/statement-addenda.json`, both tasks are rebuilt through the same leak check, and
+  their reviews and critiques are superseded and run again. Both are then accepted with a
+  `with-gap` label; the `pr-524` and `pr-1376` reference defects are recorded (OD-16).
+- **OD-20 `pr-1348` addendum line 1 is reworded (2026-12-16).** Answer "Reformular la línea
+  y reconstruir (Recomendado)". Line 1 of the `pr-1348` addendum says a replay at another
+  commit is refused, while a pass-to-pass test accepts it (a mutant that obeys the line
+  fails that test). The line is reworded to match the oracle, the task is rebuilt, its
+  reviews and critiques are superseded and run again, and it is accepted with a `with-gap`
+  label; its two reference defects are recorded (OD-16).
+- **OD-21 `pr-1134` is not a partial leak (2026-12-16).** Answer "Aceptar con with-gap, no es
+  fuga (Recomendado)". The founder-decision fixture kept under OD-15 repeats only what the
+  visible tests assert and quotes no reference line, so OD-17 does not apply. The task is
+  accepted with `with-gap: weak-oracle` (a fill of only the first 256 MiB and a missing
+  2 s hold pass every oracle test).
+- **OD-22 Supplementary disagreements (2026-12-16).** Answer "Aceptar con etiqueta with-gap
+  (Recomendado)". Where the supplementary Codex pass rejects a task that the canonical
+  reviews accept (`pr-1318`, `pr-1357`, `pr-1380`, `pr-1488`) or accepts one that they
+  reject (`pr-462`), its reproduced facts are weak-oracle gaps, not grounds for rejection
+  under OD-14. The tasks are accepted and each gap is recorded in `corpus/gap-classes.json`
+  with its mutant; a refuted claim (the `pr-1357` pass-to-pass failure came from the
+  reviewer's sandbox) is recorded as refuted.
 
 ## Open questions
 
