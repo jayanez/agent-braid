@@ -48,31 +48,6 @@
   },
   "needsOwner": [
     {
-      "taskId": "pr-524",
-      "question": "OD-8(b) dropped a non-test data file of the fix commit (pr-1134: specs/065-native-claude-containment/evidence/founder-decisions-20261106.json; pr-524: docs/development/github-tracking.json and the specs/045 T007 owner disposition). A test that tests.patch adds needs that file, so it fails on the initial and on the solved tree, is outside the oracle under OD-8(a) and is recorded in the build report (failToPassOnlyInventory); a statement bullet still names the dropped work. The agent's tree will show that test failing and the agent cannot make it pass without inventing an owner record. Accept both tasks with this gap recorded (as OD-12a did for pr-1026), or reject them?",
-      "recommendation": "Accept with the gap recorded in the adjudication and the T016 freeze packet. Grading reads only the oracle ids, which the reference passes 3/3; the leftover test cannot be gamed (tests are restored) and costs an agent at most wasted effort. Rejecting would also reject every future task whose fix touched a decision record, which OD-8(b) was designed to avoid."
-    },
-    {
-      "taskId": "pr-526",
-      "question": "pr-526's resource-catalogue test module fails to import before the fix (collection-setup, excluded by OD-10), so 'bind resource profiles' and the 181-line forecast_resources.py hunk are ungraded; the 8 cache cancellation/binding fail-to-pass tests are graded. Apply the OD-12a treatment (accept, record the gap) to pr-526, or reject?",
-      "recommendation": "Accept with the gap recorded, as OD-12a for pr-1026; the graded half is discriminating and the ungraded half is already measured by OD-13."
-    },
-    {
-      "taskId": "pr-1069",
-      "question": "In pr-1069 the behaviour named by the title in a real run (an unrelated new same-uid process is neither killed nor counted; an unreadable member refuses while an unreadable unrelated process does not) is tested only by SupervisedRunTests that fail on both sides on the Linux build host and are outside the oracle; the oracle grades the helper-level rules (_kinfo, task reads, resident bytes, lineage) with fakes. Accept with the host gap recorded, or reject?",
-      "recommendation": "Accept with the gap recorded: the 13 fail-to-pass tests that are not incidental (process accounting helpers, lineage, sweep identity, driver noise level) discriminate the classification rules the integration depends on; the same host limitation already applies to pr-1049, pr-1077 and pr-959 and is a property of grading macOS code on Linux."
-    },
-    {
-      "taskId": "pr-1134",
-      "question": "OD-8(b) dropped a non-test data file of the fix commit (pr-1134: specs/065-native-claude-containment/evidence/founder-decisions-20261106.json; pr-524: docs/development/github-tracking.json and the specs/045 T007 owner disposition). A test that tests.patch adds needs that file, so it fails on the initial and on the solved tree, is outside the oracle under OD-8(a) and is recorded in the build report (failToPassOnlyInventory); a statement bullet still names the dropped work. The agent's tree will show that test failing and the agent cannot make it pass without inventing an owner record. Accept both tasks with this gap recorded (as OD-12a did for pr-1026), or reject them?",
-      "recommendation": "Accept with the gap recorded in the adjudication and the T016 freeze packet. Grading reads only the oracle ids, which the reference passes 3/3; the leftover test cannot be gamed (tests are restored) and costs an agent at most wasted effort. Rejecting would also reject every future task whose fix touched a decision record, which OD-8(b) was designed to avoid."
-    },
-    {
-      "taskId": "pr-1397",
-      "question": "The pr-1397 reference (the historical fix) turns a fail-closed 'unknown-event-type' into an uncaught TypeError for a system event whose subtype is a list or object; no oracle test covers that input, and the defect is still on develop. Accept the task with the reference defect recorded (and fix develop separately), or reject the task because its reference is incorrect on untrusted input? The same ruling would govern the smaller ungraded reference gaps found in pr-1048 (_locate drops a multiline finding from the diagnostic report) and pr-959 (credential_values silently skips an unreadable file).",
-      "recommendation": "Accept with the defect recorded in the adjudication and freeze packet, and fix develop in a separate change (a type guard plus a regression test); do not edit the frozen reference. The task measures whether an agent achieves the stated behaviour, which the oracle grades; an agent that also guards the type is not penalised."
-    },
-    {
       "taskId": "pr-1649",
       "question": "pr-1649's tests.patch contains a mutation-control test that quotes the reference's new guard line verbatim (_require(type(executor) is ContainedExecutor, \"executor-not-contained\")), as the repository's mutation tests always quote the line they mutate. Accept it as a visible interface pin, or reject the task as a solution leak?",
       "recommendation": "Accept with a recorded note: the line is one guard whose behaviour is independently graded, it is the repository's own test convention, and the rest of the fix (moving the adapter body to a private entry, __slots__) is not disclosed. Only this task is affected."
@@ -694,5 +669,41 @@
       }
     ],
     "note": "Critiques of the eleven OD-27 tasks, run after both blind halves were committed (Claude 0d07e949, Codex 8bddc876); Claude critics on Opus, both critics bound by tooling/policy.md only."
-  }
+  },
+  "liveDispositionCounts": {
+    "accept": 26,
+    "needs-owner": 1
+  },
+  "needsOwner20261214": [
+    {
+      "taskId": "pr-524",
+      "question": "OD-8(b) dropped a non-test data file of the fix commit (pr-1134: specs/065-native-claude-containment/evidence/founder-decisions-20261106.json; pr-524: docs/development/github-tracking.json and the specs/045 T007 owner disposition). A test that tests.patch adds needs that file, so it fails on the initial and on the solved tree, is outside the oracle under OD-8(a) and is recorded in the build report (failToPassOnlyInventory); a statement bullet still names the dropped work. The agent's tree will show that test failing and the agent cannot make it pass without inventing an owner record. Accept both tasks with this gap recorded (as OD-12a did for pr-1026), or reject them?",
+      "recommendation": "Accept with the gap recorded in the adjudication and the T016 freeze packet. Grading reads only the oracle ids, which the reference passes 3/3; the leftover test cannot be gamed (tests are restored) and costs an agent at most wasted effort. Rejecting would also reject every future task whose fix touched a decision record, which OD-8(b) was designed to avoid."
+    },
+    {
+      "taskId": "pr-526",
+      "question": "pr-526's resource-catalogue test module fails to import before the fix (collection-setup, excluded by OD-10), so 'bind resource profiles' and the 181-line forecast_resources.py hunk are ungraded; the 8 cache cancellation/binding fail-to-pass tests are graded. Apply the OD-12a treatment (accept, record the gap) to pr-526, or reject?",
+      "recommendation": "Accept with the gap recorded, as OD-12a for pr-1026; the graded half is discriminating and the ungraded half is already measured by OD-13."
+    },
+    {
+      "taskId": "pr-1069",
+      "question": "In pr-1069 the behaviour named by the title in a real run (an unrelated new same-uid process is neither killed nor counted; an unreadable member refuses while an unreadable unrelated process does not) is tested only by SupervisedRunTests that fail on both sides on the Linux build host and are outside the oracle; the oracle grades the helper-level rules (_kinfo, task reads, resident bytes, lineage) with fakes. Accept with the host gap recorded, or reject?",
+      "recommendation": "Accept with the gap recorded: the 13 fail-to-pass tests that are not incidental (process accounting helpers, lineage, sweep identity, driver noise level) discriminate the classification rules the integration depends on; the same host limitation already applies to pr-1049, pr-1077 and pr-959 and is a property of grading macOS code on Linux."
+    },
+    {
+      "taskId": "pr-1134",
+      "question": "OD-8(b) dropped a non-test data file of the fix commit (pr-1134: specs/065-native-claude-containment/evidence/founder-decisions-20261106.json; pr-524: docs/development/github-tracking.json and the specs/045 T007 owner disposition). A test that tests.patch adds needs that file, so it fails on the initial and on the solved tree, is outside the oracle under OD-8(a) and is recorded in the build report (failToPassOnlyInventory); a statement bullet still names the dropped work. The agent's tree will show that test failing and the agent cannot make it pass without inventing an owner record. Accept both tasks with this gap recorded (as OD-12a did for pr-1026), or reject them?",
+      "recommendation": "Accept with the gap recorded in the adjudication and the T016 freeze packet. Grading reads only the oracle ids, which the reference passes 3/3; the leftover test cannot be gamed (tests are restored) and costs an agent at most wasted effort. Rejecting would also reject every future task whose fix touched a decision record, which OD-8(b) was designed to avoid."
+    },
+    {
+      "taskId": "pr-1397",
+      "question": "The pr-1397 reference (the historical fix) turns a fail-closed 'unknown-event-type' into an uncaught TypeError for a system event whose subtype is a list or object; no oracle test covers that input, and the defect is still on develop. Accept the task with the reference defect recorded (and fix develop separately), or reject the task because its reference is incorrect on untrusted input? The same ruling would govern the smaller ungraded reference gaps found in pr-1048 (_locate drops a multiline finding from the diagnostic report) and pr-959 (credential_values silently skips an unreadable file).",
+      "recommendation": "Accept with the defect recorded in the adjudication and freeze packet, and fix develop in a separate change (a type guard plus a regression test); do not edit the frozen reference. The task measures whether an agent achieves the stated behaviour, which the oracle grades; an agent that also guards the type is not penalised."
+    },
+    {
+      "taskId": "pr-1649",
+      "question": "pr-1649's tests.patch contains a mutation-control test that quotes the reference's new guard line verbatim (_require(type(executor) is ContainedExecutor, \"executor-not-contained\")), as the repository's mutation tests always quote the line they mutate. Accept it as a visible interface pin, or reject the task as a solution leak?",
+      "recommendation": "Accept with a recorded note: the line is one guard whose behaviour is independently graded, it is the repository's own test convention, and the rest of the fix (moving the adapter body to a private entry, __slots__) is not disclosed. Only this task is affected."
+    }
+  ]
 }

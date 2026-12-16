@@ -155,3 +155,5 @@ Pregunta interactiva de nuevo", read as a criterion and a request to re-ask, not
 | Q13. Clean subset of one | OD-14 leaves one clean task (draft `corpus/gap-classes.json`). | "Dos niveles, preregistrados ya (Recomendado)" | OD-31 in `spec.md`. |
 | Q14. Superseded evidence and new defects | Draft adjudication `unresolved` U1, U2, U3, U6. | "Registrar lo reproducido (Recomendado)" | OD-32 in `spec.md`. |
 | Q15. Consistency | Draft adjudication `unresolved` U4, U5. | "Sí, mismo trato (Recomendado)" | OD-33 in `spec.md`. |
+
+After the 2026-12-16 supersessions, the live supplementary index holds 13 records (see `corpus/reviews/codex-supplementary/index.json`).

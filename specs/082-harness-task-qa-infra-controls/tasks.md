@@ -149,7 +149,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   Dependencies: T009 T010, OD-4. Target files: `corpus/reviews/` (public tasks and
   receipts), private store (private-holdout details). Verification: procedure_008.
   Planned evidence:
-  `evidence/t012-reviews.json`; obtained: none, not ticked. Pending deviations
+  `evidence/t012-reviews.json`; obtained: `evidence/t012-reviews.json` (public half, 2026-12-16); not ticked until the private-holdout reviews exist. Pending deviations
   recorded 2026-12-13 in `evidence/t012-claude-half.json`: the Claude half (owner order
   "Claude aquí y Codex después") did not run because the implementer session had no
   subagent tool and a non-blind review would break REQ-008; the Codex half and the
@@ -179,6 +179,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `corpus/reviews/*/superseded-20261215/`; the owner adjudication of the remaining
   disagreements and the per-task `clean` or `with-gap` labels are still to be written,
   so T012 stays unticked.
+  Rulings OD-19 to OD-33 followed on 2026-12-16: all 27 public tasks were reviewed blind by Claude and Codex, each with both cross-critiques and an owner adjudication. 1 task is clean and 16 are in the OD-31 analysis subset.
 - [ ] T013 (REQ-012 / SC-012): Write the contamination record: canary id, public source date and relation to each
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store
