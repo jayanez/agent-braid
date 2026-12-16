@@ -1467,10 +1467,17 @@ let viewApplied = false;
 
 let timeline = null;
 
-// During playback the label states the lane as it stood at the cursor (its tools, close and outcome so far);
-// the geometry stays the full loom, clipped at the cursor. The name is the full loom's.
+// During playback the label, state and tool facts are the lane as it stood at the cursor (its tools, close and
+// outcome so far; a lane not opened yet states nothing more); the geometry stays the full loom, clipped at the
+// cursor. The name is the full loom's.
 function laneInfo(drawn) {
-  const lane = (state.cursor < totalCount() && atCursor().byStrand.get(drawn.strandId)) || drawn;
+  const name = drawn.displayLabel;
+  const sub = drawn.sub || laneKind(drawn);
+  const lane = state.cursor < totalCount() ? atCursor().byStrand.get(drawn.strandId) : drawn;
+  if (!lane) {
+    const parts = [name, sub, t("tl.notOpened")];
+    return { aria: parts.join(", "), tip: parts.join(" · "), mark: "", duration: "–", name, sub, state: null, tools: new Map() };
+  }
   const range = lane.openKnown
     ? formatClock(lane.openMs - axisMin()) + " – " + (lane.closeKnown && lane.closeMs !== null ? formatClock(lane.closeMs - axisMin()) : t("agent.endNotObserved"))
     : t("time.sequenceOnly");
@@ -1478,12 +1485,12 @@ function laneInfo(drawn) {
     : lane.state !== "unknown" && lane.observedMs !== null ? formatDuration(lane.observedMs) : "–";
   const outcome = lane.closeSeq !== null ? ", " + outcomeText(lane.outcome) : "";
   const waiting = waitingTime(lane);
-  const name = drawn.displayLabel;
-  const parts = [name, drawn.sub || laneKind(drawn), stateText(lane) + outcome, range, duration];
+  const parts = [name, sub, stateText(lane) + outcome, range, duration];
   if (lane.toolMarks.length) parts.push(tn("tl.tools", lane.toolMarks.length));
   if (waiting.totalMs > 0) parts.push(t("tl.waited", { text: formatDuration(waiting.totalMs) }));
   const mark = lane.state === "finished" ? { ok: "✓", error: "✕", cancelled: "⊘" }[lane.outcome] || "?" : lane.state === "running" ? "▶" : lane.state === "waiting" ? "⏸" : "?";
-  return { aria: parts.join(", "), tip: parts.join(" · "), mark, duration, name, sub: drawn.sub || laneKind(drawn) };
+  const tools = new Map(lane.toolMarks.map((tool) => [tool.seq, tool]));
+  return { aria: parts.join(", "), tip: parts.join(" · "), mark, duration, name, sub, state: lane.state, tools };
 }
 
 function crossingTip(crossing) {

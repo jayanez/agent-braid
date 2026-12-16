@@ -263,7 +263,7 @@ export function createTimeline(container, hooks) {
       const cy = y + ROW_HEIGHT / 2;
       const isDrawn = visibleLane(lane);
       const info = hooks.describe(lane);
-      const row = el("g", { class: "tl-row" + (isDrawn ? "" : " pending") + (selectedLane === lane ? " selected" : "") + (lane.state === "finished" ? " finished-lane" : ""),
+      const row = el("g", { class: "tl-row" + (isDrawn ? "" : " pending") + (selectedLane === lane ? " selected" : "") + (info.state === "finished" ? " finished-lane" : ""),
         role: "option", tabindex: lane.laneIndex === tabStop ? "0" : "-1", "aria-selected": selectedLane === lane ? "true" : "false",
         "aria-label": info.aria, "data-lane": lane.laneIndex });
       row.append(el("rect", { class: "tl-row-bg", x: 4, y: y + 2, width: width - 8, height: ROW_HEIGHT - 4, rx: 8 }));
@@ -278,7 +278,7 @@ export function createTimeline(container, hooks) {
         const limit = cursorX === null ? lane.endX : Math.min(lane.endX, cursorX);
         const endX = Math.max(sx(Math.max(limit, lane.openX)), startX + 3);
         const closedShown = lane.closeSeq !== null && shown.has(lane.closeSeq);
-        const status = closedShown ? "finished" : lane.state === "unknown" ? "unknown" : "running";
+        const status = closedShown ? "finished" : info.state === "unknown" ? "unknown" : "running";
         // the thread, split where it waits; a wait names its target and basis only when the event states them (T061)
         const spans = lane.waitSpans.map((span) => ({ span, from: sx(span.fromX),
           to: sx(span.toX === null ? Math.max(limit, span.fromX) : Math.min(span.toX, Math.max(limit, span.fromX))) }))
@@ -326,11 +326,12 @@ export function createTimeline(container, hooks) {
           if (!shown.has(mark.seq)) continue;
           const x = sx(mark.x);
           const params = { name: mark.toolName, time: mark.timeKnown ? formatClock(mark.ms - minMs) : "#" + mark.seq };
-          const text = mark.durationMs !== null ? t("tl.tip.toolDuration", { ...params, text: formatDuration(mark.durationMs) })
-            : mark.intervalMs !== null ? t("tl.tip.toolInterval", { ...params, text: formatDuration(mark.intervalMs) })
+          const facts = info.tools.get(mark.seq) || mark; // at the cursor: an interval ends only at a shown event
+          const text = facts.durationMs !== null ? t("tl.tip.toolDuration", { ...params, text: formatDuration(facts.durationMs) })
+            : facts.intervalMs !== null ? t("tl.tip.toolInterval", { ...params, text: formatDuration(facts.intervalMs) })
               : t("tl.tip.tool", params);
           const isLongest = longest === mark.seq;
-          const bead = tip(el("circle", { class: "bead" + (pulseSeq === mark.seq ? " pulse" : "") + (selected === mark.seq ? " selected" : "") + (mark.durationMs !== null ? " stated" : "") + (isLongest ? " longest" : ""), cx: x, cy, r: isLongest ? 5 : 3.5 }), text);
+          const bead = tip(el("circle", { class: "bead" + (pulseSeq === mark.seq ? " pulse" : "") + (selected === mark.seq ? " selected" : "") + (facts.durationMs !== null ? " stated" : "") + (isLongest ? " longest" : ""), cx: x, cy, r: isLongest ? 5 : 3.5 }), text);
           bead.addEventListener("click", event => {
             event.stopPropagation();
             hooks.onSelect(mark.seq);

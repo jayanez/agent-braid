@@ -105,6 +105,7 @@ const observe = () => ({
   hashes: (globalThis.hashWrites || []).slice(),
   timeline: { hidden: find("timeline-section").hidden, classes: classes("timeline-box"),
               rows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option").map((node) => node.attrs["aria-label"]),
+              tips: find("timeline-box").descendants().filter((node) => node.attrs["data-tip"]).map((node) => node.attrs["data-tip"]),
               selectedRows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option" && node.attrs["aria-selected"] === "true").length,
               note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent),
               layers: (find("timeline-box").descendants().find((node) => node.tag === "svg")?.children || [])
@@ -270,6 +271,13 @@ class TimelineTests(PageBehaviourCase):
         explore = next(row for row in at_tool["timeline"]["rows"] if row.startswith("Explore"))
         self.assertNotIn("finished", explore)
         self.assertIn("1 tool event", explore)
+        for name in ("Plan", "Review"):  # not opened at the cursor: no state, time or outcome from later events
+            row = next(row for row in at_tool["timeline"]["rows"] if row.startswith(name))
+            self.assertTrue(row.endswith("not opened yet"), row)
+        self.assertNotIn("finished-lane", at_tool["timeline"]["classes"])
+        self.assertIn("Read at 0:06", at_tool["timeline"]["tips"])  # its interval ends at an event not shown yet
+        full = self.drive([], hash="", model=model)[-1]["timeline"]["tips"]
+        self.assertTrue(any(tip.startswith("Read at 0:06 ") for tip in full), full)
         running = self.drive([{"range": 4}], hash="#st=running", model=model)[-1]
         self.assertIn(4, running["rows"])  # Explore running Read: shown in the table as in the timeline
         self.assertTrue(any(row.startswith("Explore") for row in running["timeline"]["rows"]))
