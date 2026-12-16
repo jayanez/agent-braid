@@ -664,11 +664,15 @@ class CohortReadingTests(_CohortCase):
         self.cohort(crash, raises=RuntimeError, out=out, reader_factory=fake_reader_factory(observer))
         report = json.loads(out.getvalue())
         self.assertEqual(report["verdict"], "cohort-aborted")
-        self.assertEqual(report["readingProvenance"], observer.provenance)
+        self.assertEqual(report["readingProvenance"]["readings"], observer.provenance)
+        self.assertEqual(report["readingProvenance"]["source"], t14.AGENT_SOURCE)
 
-    def test_the_provenance_is_present_and_may_be_empty(self):
+    def test_the_provenance_has_the_t014_shape_and_may_have_no_readings_for_fakes(self):
         _, result = self.cohort(self.complete, units=1)
-        self.assertEqual(result["readingProvenance"], [])
+        self.assertEqual(result["readingProvenance"], {
+            "source": t14.AGENT_SOURCE,
+            "decision": {"path": driver.READING_DECISION, "sha256": driver.READING_DECISION_SHA256},
+            "readings": []})
 
     def test_a_cohort_with_the_real_drop_reader_reports_agent_read_readings(self):
         base = Path(tempfile.mkdtemp(prefix="braid-t008-drop-"))
@@ -693,6 +697,11 @@ class CohortReadingTests(_CohortCase):
             reader = driver.reading_source(args, ask, say, clock)
             reader.sleep = answer
             return reader
+
+        def unit_with_after(*, on_launch, read_after, **_):  # the real unit reads AFTER once it has settled
+            on_launch()
+            read_after()
+            return mock.Mock(result=None)
         self.argv[self.argv.index("founder")] = pwd.getpwuid(os.getuid()).pw_name
         self.argv += ["--reading-drop", str(drop), "--reading-requests", str(requests)]
         answers = iter([Path(self.argv[self.argv.index("--out-dir") + 1]).name, "subscription"])
@@ -709,13 +718,17 @@ class CohortReadingTests(_CohortCase):
             stack.enter_context(mock.patch.object(driver._probes, "make_f4_probe_runner", return_value=None))
             stack.enter_context(mock.patch.object(driver.hn, "unit_inputs", return_value=(None, None)))
             stack.enter_context(mock.patch.object(driver, "verify_inventory", return_value=None))
-            stack.enter_context(mock.patch.object(driver.hn, "run_native_unit", side_effect=self.complete))
+            stack.enter_context(mock.patch.object(driver.hn, "run_native_unit", side_effect=unit_with_after))
             args = driver.parser().parse_args(self.argv + ["--founder-go", "--units", "1"])
             result = driver.run_cohort(args, object(), ask=lambda _: next(answers), say=lambda _: None,
                                        clock=lambda: self.NOW, backend_factory=mock.Mock(), reader_factory=factory)
-        readings = result["readingProvenance"]
+        provenance = result["readingProvenance"]
+        self.assertEqual(provenance["source"], "desktop-usage-api-agent-read")
+        self.assertEqual(provenance["decision"], {"path": driver.READING_DECISION,
+                                                  "sha256": driver.READING_DECISION_SHA256})
+        readings = provenance["readings"]
         self.assertEqual([r["role"] for r in readings],
-                         ["BASELINE (before the cohort)", "BEFORE unit 1 of 1"])  # AFTER is read in the mocked native unit
+                         ["BASELINE (before the cohort)", "BEFORE unit 1 of 1", "AFTER unit 1"])
         self.assertEqual({r["source"] for r in readings}, {"desktop-usage-api-agent-read"})
 
 

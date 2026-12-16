@@ -396,11 +396,15 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
 
 
 def _report(args, run, backend, stopped, verdict, hosts=(), purges=(), reader=None) -> dict:
+    import har_t014_cohort as t14  # lazy: har_t014_cohort imports this module
     host = run.verdict().to_dict()
+    # same shape as the T014 report. ``DropReader`` always has ``provenance``; the getattr only covers the
+    # injected test fakes that carry none (an empty ``readings``), never a real reader.
+    provenance = {"source": t14.AGENT_SOURCE, "decision": {"path": READING_DECISION, "sha256": READING_DECISION_SHA256},
+                  "readings": list(getattr(reader, "provenance", ()))}
     return {"verdict": verdict, "attempt": args.attempt, "units": host["units"], "stopped": stopped,
             "hostVerdict": host, "hostRuns": list(hosts), "backendRefusals": t9.refusal_evidence(backend),
-            "configPurge": list(purges), "readingProvenance": list(getattr(reader, "provenance", ())),
-            "executionAuthorization": False}
+            "configPurge": list(purges), "readingProvenance": provenance, "executionAuthorization": False}
 
 
 def parser():

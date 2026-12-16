@@ -59,7 +59,7 @@ probe catalog) and the T008 launcher never runs them, but remove them at teardow
 
 | # | Precondition | Why it cannot be automated |
 |---|---|---|
-| 1 | Today is inside the window (to 2026-11-30) and the weekly usage is at most 80 % | The reading is on claude.ai Usage |
+| 1 | Today is inside the window (2026-12-16 to 2026-12-22) and the weekly usage is at most 80 % | The orchestrator reads it from the desktop usage API (agent-read, T008-14) |
 | 2 | braidlab is logged out of any graphical session (Apple menu, Log Out, in its session) | A graphical braidlab session changes the session kind; the dry run then refuses `environment-drift` |
 | 3 | The SPEC-065 lab is as qualified: account, `claude-2.1.292`, `python312`, token file `~braidlab/t009/config/oauth-token` | Any change is a re-qualification trigger (the founder's issuance) |
 | 4 | The PR of this packet is merged and the orchestrator names the commit on `develop` it produced (the squash commit) | The installed code copy must be reviewed code |
@@ -123,7 +123,7 @@ sudo -n /usr/local/libexec/braid/t008-launch.sh check t008-YYYYMMDDx   # a label
 
 `check` runs the driver's dry run in braidlab's own `Background` session (no Claude session, no quota): pre-flight
 with `session-own`, the pinned issuance, the environment hash recomputed there and compared with the issued
-`f0f7617e…e899`, the qualified policy, the MDRV-04 guard, the window (a unit must be able to end by 2026-11-30), the
+`4e2b3444…5634` (`issuance-2026-12-15.json`), the qualified policy, the MDRV-04 guard, the window (a unit must be able to end by 2026-12-22T23:59Z), the
 hash-pinned founder record and D2 caps, and the units left (`unitsRemaining`); then
 `claude auth status` with the token and an empty temporary config directory (no model call; exit code only). It
 publishes `/Users/Shared/braid-t008-lab/dry-run.json` and `auth.txt`. The orchestrator confirms `ready`,
@@ -144,6 +144,30 @@ stops it; the driver's aborted report stays in the transcript. The console outpu
 `/Users/Shared/braid-t008-lab/run-<attempt>.txt`; the last JSON object in it is the driver's report
 (`cohort-finished`, `cohort-stopped`, `cohort-aborted` or `refused`). While it runs, every other lab step is
 refused. A label runs once: its transcript is kept, and a second `run` with it is refused.
+
+## Orchestrator readings (T008-14)
+
+Founder decision T008-14 (2026-12-16, `evidence/founder-decisions-20261216-readings.json`): the orchestrator reads
+the usage from the desktop app's usage API; you type only the attempt name and the route. Mechanics, with
+`scripts/har_t008_reading_answer.py` (operator account, standard library only):
+
+- **Drop directory** `/Users/Shared/braid-t008-reading`: owned by the operator, mode 0755 (the helper creates it and
+  refuses one that is a symlink, not yours or writable by group/others). `answer.json` is mode 0644 and is written
+  only with `scripts/har_t008_reading_answer.py answer`; the driver's `DropReader` ignores it otherwise.
+- **Detecting a request**: the driver writes `/Users/Shared/braid-t008-lab/request.json` (mode 0600, braidlab), which
+  the operator account cannot read. `python3.13 scripts/har_t008_reading_answer.py watch` polls its mtime (stat only)
+  and prints `request <n> <iso mtime>` for each new request. `n` is the count of requests of the attempt, starting at
+  1, and is the `seq` the answer must carry (baseline = 1, then before and after each unit in turn).
+- **Answering**: for every request take a fresh `get_usage`, save its JSON and run
+  `python3.13 scripts/har_t008_reading_answer.py answer --seq <n> --usage-json <file>`. The helper refuses a missing
+  `5-hour limit` or `Weekly · all models` window or a status that is not ok, lower-cases the plan and sets
+  `observedAt` to now (UTC).
+- **Reset instants are rounded to the nearest whole minute** (the API reports `...:59.519Z`). Two readings of the
+  same window can otherwise differ by a second, and `harness_hosts` stops on `window-reset` when the reset instants
+  differ between readings: T014 attempt 21c lost its cohort to an 18:10:00 against 18:09:59 jitter.
+- **Timing**: answer within 15 minutes of the request (`DROP_WAIT`); the reading must be at most 5 minutes old and
+  not in the future when the driver reads it, so take the `get_usage` right before the `answer` command. An AFTER
+  reading not newer than admission is refused by `harness_hosts`.
 
 ## What you get back and what happens next
 
