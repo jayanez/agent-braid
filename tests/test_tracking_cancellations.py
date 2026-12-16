@@ -124,6 +124,34 @@ class CancellationTests(unittest.TestCase):
                 with self.assertRaises(ValueError): self.inventory()
                 self.config['task_state_overrides'] = {}
 
+    def bind_block(self, block, **record):
+        self.decision['criterionSha256'] = hashlib.sha256('\n'.join(block).encode()).hexdigest()
+        self.decision.update(record)
+        self.save()
+
+    def test_changed_continuation_line_of_a_cancelled_criterion_refuses(self):
+        block = [self.line, '  Continuation that completes the criterion.']
+        (self.folder / 'tasks.md').write_text('\n'.join(block) + '\n')
+        self.bind_block(block)
+        (self.folder / 'tasks.md').write_text(
+            '\n'.join([self.line, '  Continuation that no longer completes the criterion.']) + '\n')
+        with self.assertRaisesRegex(ValueError, 'cancelled criterion changed'):
+            self.inventory()
+
+    def test_unchanged_block_with_a_full_criterion_binding_passes(self):
+        block = [self.line, '  Continuation that completes the criterion.']
+        (self.folder / 'tasks.md').write_text('\n'.join(block) + '\n')
+        self.bind_block(block)
+        item = self.inventory()[1][1]
+        self.assertEqual(('closed', 'not_planned'), (item['state'], item['state_reason']))
+
+    def test_malformed_full_criterion_binding_refuses(self):
+        for value in ('A' * 64, 'a' * 63, None, 5):
+            with self.subTest(value=value):
+                self.bind_block([self.line], criterionSha256=value)
+                with self.assertRaisesRegex(ValueError, 'invalid full-criterion binding'):
+                    self.inventory()
+
     def test_planned_and_applied_reason_is_not_planned(self):
         config, desired, milestones, issues, extra = self.fixtures()
         operations = build_plan(config, desired, milestones, issues, extra)
