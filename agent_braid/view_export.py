@@ -6,14 +6,20 @@ replay to an explicitly named destination file:
 
 * `effort.sample` events are always omitted (T035 scope: no effort pack, no `--include-effort`);
 * every absolute-path-like substring in an event's `data` strings is replaced by `PATH_MARKER`, so paths
-  seeded in free text (labels, shared resources, reasons) do not leave the machine;
+  seeded in free text (labels, shared resources, reasons) do not leave the machine. A quoted path is replaced
+  up to its closing quote, a path glued to a one-letter option (`-I/x`) keeps only the option, and an
+  unquoted path continues across spaces while the next word still contains a separator, so a name with
+  spaces does not leak its tail. Redaction errs on the side of removing text;
+* `toolDurationMs` is dropped from `strand.update` (contract v0.2, OD-V4: process memory only, never in a
+  recording or export);
 * `source` is kept as it is: its `evidenceRef` path is relative by contract and its hash is retained;
 * each kept event is written in the canonical serialisation, so the output is byte-identical for the same
   input, and the result is a valid loom stream that the viewer can load with `serve --replay`.
 
 The destination follows the SPEC-043 private destination rules: an explicit file name whose parent is an
-existing directory owned by the user with no group or other permission bits, outside every Git working
-tree, that does not exist yet (a symbolic link counts as existing). The file is created exclusively with
+existing directory owned by the user with no group or other permission bits, reached without any symbolic
+link, outside every Git working tree and bare repository, that does not exist yet (a symbolic link counts
+as existing). The file is created exclusively with
 owner-only permissions and without following a link. An invalid replay or a refused destination raises
 `ExportError` before anything is created. The export grants no execution authority and contacts nothing.
 """
@@ -30,10 +36,14 @@ from .view_loom import LoomError, canonical_bytes, parse_stream
 PATH_MARKER = "<path>"
 OMITTED_KINDS = frozenset({"effort.sample"})
 
-# A POSIX absolute path or home-relative path (`/x`, `~/x`), a Windows drive path (`C:\x`, `C:/x`) or a
-# UNC path (`\\server\x`). The look-behind keeps relative paths such as `runs/a.json` intact; a URL path
-# (`https://host/x`) is redacted too, which errs on the side of removing a location.
-_ABSOLUTE_PATH = re.compile(r"(?<![\w.~-])(?:~?/|[A-Za-z]:[\\/]|\\\\)[^\s\"'`<>|,;()\[\]{}]+")
+# A path starts as a POSIX absolute or home-relative path (`/x`, `~/x`), a Windows drive path (`C:\x`,
+# `C:/x`) or a UNC path (`\\server\x`). The look-behind keeps relative paths such as `runs/a.json` intact;
+# a URL path (`https://host/x`) is redacted too, which errs on the side of removing a location.
+_START = r"(?:~?/|[A-Za-z]:[\\/]|\\\\)"
+_STOP = r"\s\"'`<>|,;()\[\]{}"
+_QUOTED_PATH = re.compile(rf"(?P<quote>[\"'`]){_START}[^\"'`\r\n]*(?P=quote)")
+_ABSOLUTE_PATH = re.compile(
+    rf"(?<![\w.~-])(?P<option>-[A-Za-z])?{_START}[^{_STOP}]+(?:\s+[^{_STOP}/\\]*[/\\][^{_STOP}]*)*")
 
 
 class ExportError(ValueError):
@@ -47,7 +57,8 @@ class InvalidReplay(ExportError):
 def redact(value: Any) -> Any:
     """`value` with every absolute-path-like substring of every string replaced by `PATH_MARKER`."""
     if isinstance(value, str):
-        return _ABSOLUTE_PATH.sub(PATH_MARKER, value)
+        value = _QUOTED_PATH.sub(lambda match: f"{match['quote']}{PATH_MARKER}{match['quote']}", value)
+        return _ABSOLUTE_PATH.sub(lambda match: f"{match['option'] or ''}{PATH_MARKER}", value)
     if isinstance(value, list):
         return [redact(item) for item in value]
     if isinstance(value, dict):
@@ -61,7 +72,14 @@ def export_bytes(data: bytes) -> tuple[bytes, int, int]:
         events = parse_stream(data)
     except LoomError as exc:
         raise InvalidReplay(f"invalid replay: {exc}") from exc
-    kept = [dict(event, data=redact(event["data"])) for event in events if event["kind"] not in OMITTED_KINDS]
+    kept = []
+    for event in events:
+        if event["kind"] in OMITTED_KINDS:
+            continue
+        data = redact(event["data"])
+        if event["kind"] == "strand.update":
+            data.pop("toolDurationMs", None)  # contract v0.2, OD-V4: live only, never exported
+        kept.append(dict(event, data=data))
     try:
         body = b"".join(canonical_bytes(event) for event in kept)
     except LoomError as exc:  # a redaction made a field invalid (for example longer than its bound)
@@ -69,8 +87,9 @@ def export_bytes(data: bytes) -> tuple[bytes, int, int]:
     return body, len(kept), len(events) - len(kept)
 
 
-def _inside_git_work_tree(directory: Path) -> bool:
-    return any((candidate / ".git").exists() for candidate in (directory, *directory.parents))
+def _is_repository(directory: Path) -> bool:
+    bare = (directory / "HEAD").is_file() and (directory / "objects").is_dir() and (directory / "refs").is_dir()
+    return bare or (directory / ".git").exists()
 
 
 def check_destination(destination: str | os.PathLike[str]) -> Path:
@@ -78,14 +97,17 @@ def check_destination(destination: str | os.PathLike[str]) -> Path:
     target = Path(destination).expanduser()
     if not target.name or target.name in (".", ".."):
         raise ExportError("the destination must name a file")
+    parent = target.absolute().parent
     try:
-        parent = target.absolute().parent.resolve(strict=True)
-        info = parent.stat()
+        canonical = parent.resolve(strict=True)
+        info = canonical.stat()
     except OSError as exc:
         raise ExportError(f"the destination directory is unavailable: {exc.strerror}") from exc
+    if canonical != parent:
+        raise ExportError("the destination directory must be reached without a symbolic link or `..` (give its real path)")
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
         raise ExportError("the destination directory must be a private directory owned by you (no group or other access)")
-    if _inside_git_work_tree(parent):
+    if any(_is_repository(candidate) for candidate in (parent, *parent.parents)):
         raise ExportError("the destination must be outside every Git repository")
     return parent / target.name  # an existing file or link is refused by the exclusive, no-follow create
 

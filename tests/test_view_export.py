@@ -98,6 +98,31 @@ class ExportTests(ExportCase):
         self.assertEqual(view_export.redact("see runs/a.json and ./b"), "see runs/a.json and ./b")
         self.assertEqual(view_export.redact(["/etc/x", {"k": "a ~/y b"}, 3]), ["<path>", {"k": "a <path> b"}, 3])
 
+    def test_option_quoted_and_spaced_paths_leave_no_part_behind(self):
+        cases = {
+            "cc -I/Users/alice/private/include -o out": "cc -I<path> -o out",
+            "--include=/Users/alice/x and -L C:\\Users\\bob\\lib": "--include=<path> and -L <path>",
+            'open "/Users/alice/My Project/plan file.md" now': 'open "<path>" now',
+            "open '~/My Notes/a b.txt'": "open '<path>'",
+            "see /Users/alice/My Project/plan.md and runs/a.json": "see <path> and runs/a.json",
+            "and/or a / b": "and/or a / b",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(view_export.redact(text), expected)
+                self.assertNotIn("alice", view_export.redact(text))
+
+    def test_live_only_tool_durations_are_not_exported(self):
+        events = [json.loads(line) for line in CORPUS.read_text(encoding="utf-8").splitlines()]
+        update = next(event for event in events if event["kind"] == "strand.update")
+        update["schemaVersion"] = "agent-braid-loom/v0.2"
+        update["data"]["toolDurationMs"] = 1234
+        self.source.write_bytes("".join(json.dumps(event) + "\n" for event in events).encode("utf-8"))
+        self.assertEqual(self.export(self.out / "x.jsonl")[0], 0)
+        exported = (self.out / "x.jsonl").read_bytes()
+        self.assertNotIn(b"toolDurationMs", exported)
+        self.assertTrue(any(event["schemaVersion"].endswith("v0.2") for event in parse_stream(exported)))
+
 
 class RefusalTests(ExportCase):
     def assert_refused(self, destination, *, code=2, before=None):
@@ -133,6 +158,23 @@ class RefusalTests(ExportCase):
         for target in (repo / "x.jsonl", repo / "nested" / "x.jsonl"):
             self.assert_refused(target)
             self.assertFalse(target.exists())
+
+    def test_a_destination_inside_a_bare_repository_is_refused(self):
+        bare = self.base / "bare.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+        bare.chmod(0o700)
+        for target in (bare / "x.jsonl", bare / "refs" / "x.jsonl"):
+            (target.parent).chmod(0o700)
+            self.assert_refused(target)
+            self.assertFalse(target.exists())
+
+    def test_a_parent_reached_through_a_symbolic_link_is_refused(self):
+        link = self.base / "linked"
+        link.symlink_to(self.out, target_is_directory=True)
+        self.assert_refused(link / "x.jsonl")
+        self.assertFalse((self.out / "x.jsonl").exists())
+        self.assert_refused(self.out / ".." / "out" / "y.jsonl")
+        self.assertFalse((self.out / "y.jsonl").exists())
 
     def test_a_group_or_world_readable_parent_is_refused(self):
         for mode in (0o750, 0o705, 0o770):

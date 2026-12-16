@@ -165,12 +165,15 @@ Checks a recorded loom stream against the event contract and writes nothing. It 
 Writes a redacted copy of an existing replay to a new file, for sharing a session
 without sharing your machine's layout (SPEC-061 T021). The input must be a valid loom
 stream as a whole; an invalid one exits 1 and creates nothing. The copy omits every
-`effort.sample` event, replaces every absolute path in event text (`/…`, `~/…`, `C:\…`,
-`\\server\…`, and URL paths) with `<path>`, keeps each event's source reference and
-hash, and writes each event in canonical form, so exporting the same replay twice gives
-identical bytes. `PATH` must name a new file in an existing directory that you own, with
-no group or other permissions, outside every Git repository; an existing file or
-symbolic link is refused and left untouched. The file is created with owner-only
+`effort.sample` event and every live-only tool duration, replaces every absolute path in
+event text (`/…`, `~/…`, `C:\…`, `\\server\…`, and URL paths) with `<path>`, keeps each
+event's source reference and hash, and writes each event in canonical form, so exporting
+the same replay twice gives identical bytes. A quoted path is replaced up to its closing
+quote, `-I/…` keeps only the option, and an unquoted path with spaces is replaced while
+the next word still contains a separator; redaction errs on the side of removing text.
+`PATH` must name a new file in an existing directory that you own, with no group or other
+permissions, reached without a symbolic link, outside every Git repository (bare ones
+included); an existing file or symbolic link is refused and left untouched. The file is created with owner-only
 permissions. The copy opens with `view serve --replay` and grants no execution authority.
 
 ### `view env --host claude`
