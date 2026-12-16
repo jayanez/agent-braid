@@ -25,7 +25,8 @@ from tests import test_harness_host_claude as host_fixtures  # noqa: E402
 ISSUED = hn.issued_records((ROOT / driver.ISSUANCE).read_bytes(), **driver.TRUSTED)
 QUALIFICATION = "specs/065-native-claude-containment/evidence/qualification/"
 SUPERSEDED_ISSUANCE = QUALIFICATION + "issuance-2026-11-17.json"
-SUPERSEDED_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
+SUPERSEDED_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json"
+OLDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
 OLDER_ISSUANCES = (QUALIFICATION + "issuance-2026-11-14.json", QUALIFICATION + "issuance-2026-11-13.json")
 VOID_ISSUANCE = QUALIFICATION + "issuance-2026-11-06.json"
 
@@ -37,22 +38,24 @@ class DriverTests(unittest.TestCase):
         return cm.exception.reasons
 
     def test_units_are_limited_to_the_founders_window_and_the_issued_validity(self):
-        self.assertEqual(self.refused(datetime(2026, 11, 6, 12, tzinfo=timezone.utc)), ["outside-founder-window"])
-        self.assertEqual(self.refused(datetime(2026, 12, 1, tzinfo=timezone.utc)), ["outside-founder-window"])
-        driver.check_window(datetime(2026, 11, 10, 12, tzinfo=timezone.utc), ISSUED)
-        # the founder's terms of 2026-11-13 are those of 2026-11-06: same window, same cap
-        self.assertEqual(driver.WINDOW, (datetime(2026, 11, 9, 20, 30, tzinfo=timezone.utc),
-                                         datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc)))
+        self.assertEqual(self.refused(datetime(2026, 11, 10, 12, tzinfo=timezone.utc)), ["outside-founder-window"])
+        self.assertEqual(self.refused(datetime(2026, 12, 15, 23, 59, tzinfo=timezone.utc)), ["outside-founder-window"])
+        self.assertEqual(self.refused(datetime(2026, 12, 23, tzinfo=timezone.utc)), ["outside-founder-window"])
+        driver.check_window(datetime(2026, 12, 16, tzinfo=timezone.utc), ISSUED)
+        driver.check_window(datetime(2026, 12, 18, 12, tzinfo=timezone.utc), ISSUED)
+        # founder T008-13 of 2026-12-15: 2026-12-16 00:00 to 2026-12-22 23:59 UTC
+        self.assertEqual(driver.WINDOW, (datetime(2026, 12, 16, 0, 0, tzinfo=timezone.utc),
+                                         datetime(2026, 12, 22, 23, 59, tzinfo=timezone.utc)))
 
     def test_the_cohort_is_capped_below_the_d2_maximum(self):
-        self.assertEqual(driver.MAX_UNITS, 6)
-        self.assertEqual(driver.parser().get_default("units"), 6)
+        self.assertEqual((driver.MAX_UNITS, driver.COHORT), (3, "2026-12"))
+        self.assertEqual(driver.parser().get_default("units"), 3)
 
     def test_reset_instants_parse_or_are_refused(self):
-        day = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+        day = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
         self.assertIsNone(driver._local(day, "25:99", driver._CLOCK))
         self.assertIsNone(driver._local(day, "2026-13-40 10:00", driver._DATE_CLOCK))
-        self.assertIsInstance(driver._local(day, "2026-11-16 21:00", driver._DATE_CLOCK), int)
+        self.assertIsInstance(driver._local(day, "2026-12-23 21:00", driver._DATE_CLOCK), int)
 
     def test_the_pinned_founder_record_parses_to_claude_authorized_and_codex_refused(self):
         raw = (ROOT / driver.FOUNDER_DECISIONS).read_bytes()
@@ -111,8 +114,9 @@ class HostSummaryTests(unittest.TestCase):
 class RecordTests(unittest.TestCase):
     """SPEC-065 T016 superseded the 2026-11-17 issuance (#1981 moved the containment and host modules and the probe
     catalog), which had superseded the 2026-11-14 one (#1397), the 2026-11-13 one (#1363) and, before them, the
-    2026-11-06 one (void on macOS 26B131); the T008-6 terms are bound to the 2026-12-15 records
-    (founder-decisions-20261215.json). The driver names only those."""
+    2026-11-06 one (void on macOS 26B131); the T008-6 terms were bound to the 2026-12-15 records
+    (founder-decisions-20261215.json), and T008-12/T008-13 open a new cohort on the same records
+    (founder-decisions-20261215-cohort.json). The driver names only those."""
 
     def test_the_driver_names_the_2026_12_15_records(self):
         self.assertEqual(driver.ISSUANCE, QUALIFICATION + "issuance-2026-12-15.json")
@@ -122,7 +126,9 @@ class RecordTests(unittest.TestCase):
             "containment_sha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
             "host_sha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e"})
         self.assertEqual(driver.FOUNDER_DECISIONS,
-                         "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json")
+                         "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215-cohort.json")
+        self.assertEqual(driver.FOUNDER_DECISIONS_SHA256,
+                         "e5d1f9c793e784f6bf14aea7457d4a65d555f8ffb5277a8046e8d9aecc4f5d97")
         self.assertEqual(sha256((ROOT / driver.FOUNDER_DECISIONS).read_bytes()).hexdigest(),
                          driver.FOUNDER_DECISIONS_SHA256)
         self.assertEqual(ISSUED.environment_sha256, json.loads((ROOT / driver.ENVIRONMENT).read_bytes())
@@ -140,11 +146,12 @@ class RecordTests(unittest.TestCase):
                     driver.trusted_inputs(None)
                 self.assertEqual(cm.exception.reason, "issuance-drift")
 
-    def test_the_superseded_founder_record_is_refused(self):
-        with mock.patch.object(driver, "FOUNDER_DECISIONS", SUPERSEDED_DECISIONS), \
-                self.assertRaises(hh.HostGateError) as cm:
-            driver.decision_inputs()
-        self.assertEqual(cm.exception.reason, "record-drift")
+    def test_the_superseded_founder_records_are_refused(self):
+        for record in (SUPERSEDED_DECISIONS, OLDER_DECISIONS):
+            with self.subTest(record=record), mock.patch.object(driver, "FOUNDER_DECISIONS", record), \
+                    self.assertRaises(hh.HostGateError) as cm:
+                driver.decision_inputs()
+            self.assertEqual(cm.exception.reason, "record-drift")
 
     def test_the_founder_record_names_exactly_the_records_the_driver_trusts(self):
         bound = json.loads((ROOT / driver.FOUNDER_DECISIONS).read_bytes())["qualificationRecords"]
@@ -166,11 +173,15 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(answers["T008-8"]["answer"], "Confirm, same terms (Recommended)")
         self.assertEqual(answers["T008-10"]["answer"], "2 units, cap 6 (Recommended)")
         self.assertEqual(answers["T016-ISSUE"]["answer"], "Sí, emito (Recomendado)")
+        self.assertEqual(answers["T008-12"]["answer"], "Histórico + cohorte nueva (Recomendado)")
+        self.assertEqual(answers["T008-13"]["answer"], "3 unidades, 16 al 22-dic (Recomendado)")
+        self.assertIn("2026-12-16T00:00Z to 2026-12-22T23:59Z", answers["T008-13"]["terms"])
 
 
 class LedgerTests(unittest.TestCase):
-    """The founder's cap of four units holds for the whole cohort: every attempt counts its started units in its own
-    directory, and a new label never resets the count."""
+    """The founder's cap (T008-13: three units) holds for the whole 2026-12 cohort: every attempt counts its started
+    units in its own directory, tagged with the cohort, and a new label never resets the count. Ledgers of the
+    2026-11 cohort (no tag) are checked but not counted."""
 
     def setUp(self):
         self.parent = Path(tempfile.mkdtemp(prefix="braid-t008-ledger-"))
@@ -187,7 +198,34 @@ class LedgerTests(unittest.TestCase):
             driver.write_ledger(self.parent / "t008-20261114a", 0, create=True)
         self.assertEqual(cm.exception.reasons, ["attempt-label-used"])
         self.assertEqual(json.loads((self.parent / "t008-20261114a" / driver.LEDGER).read_text()),
-                         {"unitsStarted": 3})
+                         {"cohort": "2026-12", "unitsStarted": 3})
+
+    def test_legacy_ledgers_are_checked_but_not_counted(self):
+        for name, units in (("t008-20261114a", 4), ("t008-20261117a", 2)):  # the 2026-11 cohort: 6 units, no tag
+            (self.parent / name).mkdir()
+            (self.parent / name / driver.LEDGER).write_text(json.dumps({"unitsStarted": units}))
+        other = self.parent / "t008-other"
+        other.mkdir()
+        (other / driver.LEDGER).write_text(json.dumps({"cohort": "2026-11", "unitsStarted": 9}))
+        self.assertEqual(driver.units_started(self.parent), 0)
+        driver.write_ledger(self.parent / "t008-20261216a", 1, create=True)
+        self.assertEqual(driver.units_started(self.parent), 1)
+        # a malformed legacy ledger still refuses
+        (self.parent / "t008-20261114a" / driver.LEDGER).write_text(json.dumps({"unitsStarted": -1}))
+        with self.assertRaises(t9.AttemptRefused) as cm:
+            driver.units_started(self.parent)
+        self.assertEqual(cm.exception.reasons, ["unit-ledger-unreadable"])
+
+    def test_a_ledger_with_a_tag_that_is_not_a_string_refuses(self):
+        for cohort in (202612, ["2026-12"], {"c": "2026-12"}, True):
+            with self.subTest(cohort=cohort):
+                entry = self.parent / "t008-planted"
+                entry.mkdir()
+                (entry / driver.LEDGER).write_text(json.dumps({"cohort": cohort, "unitsStarted": 0}))
+                with self.assertRaises(t9.AttemptRefused) as cm:
+                    driver.units_started(self.parent)
+                self.assertEqual(cm.exception.reasons, ["unit-ledger-unreadable"])
+                shutil.rmtree(entry)
 
     def test_an_unreadable_or_planted_ledger_refuses(self):
         cases = {"bad-json": "{", "negative": '{"unitsStarted": -1}', "text": '{"unitsStarted": "4"}', "list": "[]"}
@@ -208,14 +246,14 @@ class LedgerTests(unittest.TestCase):
 class _LabDirCase(unittest.TestCase):
     """A temporary attempt parent and the patched pre-flight report shared by the dry-run and cohort tests."""
 
-    NOW = datetime(2026, 11, 14, 12, tzinfo=timezone.utc)
+    NOW = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
 
     def setUp(self):
         self.parent = Path(tempfile.mkdtemp(prefix="braid-t008-dry-"))
         self.addCleanup(shutil.rmtree, self.parent, True)
-        self.argv = ["--attempt", "t008-20261114a", "--operator-account", "founder", "--claude", "/c",
+        self.argv = ["--attempt", "t008-20261217a", "--operator-account", "founder", "--claude", "/c",
                      "--interpreter", "/p", "--interpreter-root", "/r", "--config-dir", "/cfg", "--run-root", "/run",
-                     "--arena-parent", "/arena", "--out-dir", str(self.parent / "t008-20261114a")]
+                     "--arena-parent", "/arena", "--out-dir", str(self.parent / "t008-20261217a")]
 
     def patched(self, observed=None):
         observed = {"environmentSha256": ISSUED.environment_sha256} if observed is None else observed
@@ -241,7 +279,7 @@ class DryRunTests(_LabDirCase):
     def test_the_issued_environment_is_ready(self):
         code, report = self.dry_run()
         self.assertEqual((code, report["verdict"], report["wiring"]), (0, "ready", "ok"))
-        self.assertEqual((report["issuedExpiresAt"], report["unitsRemaining"]), (ISSUED.expires_at, 6))
+        self.assertEqual((report["issuedExpiresAt"], report["unitsRemaining"]), (ISSUED.expires_at, 3))
         self.assertIs(report["executionAuthorization"], False)
 
     def test_another_environment_or_none_refuses(self):
@@ -252,7 +290,7 @@ class DryRunTests(_LabDirCase):
                 self.assertEqual((code, report["verdict"], report["wiring"]), (2, "refused", "environment-drift"))
 
     def test_outside_the_window_refuses(self):
-        code, report = self.dry_run(now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        code, report = self.dry_run(now=datetime(2026, 12, 23, tzinfo=timezone.utc))
         self.assertEqual((code, report["wiring"]), (2, "outside-founder-window"))
 
     def test_a_superseded_founder_record_refuses(self):
@@ -261,9 +299,13 @@ class DryRunTests(_LabDirCase):
         self.assertEqual((code, report["wiring"]), (2, "decision-record:record-drift"))
 
     def test_spent_units_are_carried_over_and_exhaust_the_cohort(self):
-        driver.write_ledger(self.parent / "t008-20261113a", 5, create=True)
+        legacy = self.parent / "t008-20261117a"  # the 2026-11 cohort spent all of its 6 units
+        legacy.mkdir()
+        (legacy / driver.LEDGER).write_text(json.dumps({"unitsStarted": 6}))
+        self.assertEqual(self.dry_run()[1]["unitsRemaining"], 3)
+        driver.write_ledger(self.parent / "t008-20261216a", 2, create=True)
         self.assertEqual(self.dry_run()[1]["unitsRemaining"], 1)
-        driver.write_ledger(self.parent / "t008-20261113a", 6)
+        driver.write_ledger(self.parent / "t008-20261216a", 3)
         code, report = self.dry_run()
         self.assertEqual((code, report["wiring"]), (2, "cohort-units-exhausted"))
 
@@ -285,7 +327,7 @@ class DryRunTests(_LabDirCase):
         self.assertEqual(self.run_cohort(FOUNDER_DECISIONS=SUPERSEDED_DECISIONS), ["decision-record:record-drift"])
 
     def test_an_exhausted_cohort_refuses_before_any_prompt(self):
-        driver.write_ledger(self.parent / "t008-20261113a", 6, create=True)
+        driver.write_ledger(self.parent / "t008-20261216a", 3, create=True)
         self.assertEqual(self.run_cohort(), ["cohort-units-exhausted"])
 
     def test_ctrl_c_before_the_units_still_prints_one_report(self):
@@ -302,12 +344,11 @@ class DryRunTests(_LabDirCase):
                     self.assertEqual(json.loads(out.getvalue())["verdict"], "cohort-aborted")
 
 
-class CohortLedgerTests(_LabDirCase):
-    """A unit is counted only once the host may launch: a pre-launch refusal spends nothing, while an error or a
-    crash after the launch point, or a completed unit, counts exactly once. ``run_native_unit`` is a double that
-    calls ``on_launch`` where the real one calls it, right before the host session."""
+class _CohortCase(_LabDirCase):
+    """``run_cohort`` with every native piece doubled. ``run_native_unit`` is a double that calls ``on_launch``
+    where the real one calls it, right before the host session."""
 
-    def cohort(self, unit, *, units=6, raises=None):
+    def cohort(self, unit, *, units=3, raises=None, backend=None, out=None):
         stack, report = self.patched()
         out_dir = Path(self.argv[self.argv.index("--out-dir") + 1])
         run = mock.MagicMock(stopped=None)
@@ -327,14 +368,20 @@ class CohortLedgerTests(_LabDirCase):
             stack.enter_context(mock.patch.object(driver.hn, "run_native_unit", side_effect=unit))
             args = driver.parser().parse_args(self.argv + ["--founder-go", "--units", str(units)])
             call = lambda: driver.run_cohort(args, object(), ask=lambda _: next(answers), say=lambda _: None,  # noqa: E731
-                                             clock=lambda: self.NOW, backend_factory=mock.Mock())
+                                             clock=lambda: self.NOW,
+                                             backend_factory=backend or mock.Mock())
             if raises is None:
                 result = call()
             else:
-                with self.assertRaises(raises), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(raises), contextlib.redirect_stdout(out or io.StringIO()):
                     call()
                 result = None
         return driver.units_started(self.parent), result
+
+
+class CohortLedgerTests(_CohortCase):
+    """A unit is counted only once the host may launch: a pre-launch refusal spends nothing, while an error or a
+    crash after the launch point, or a completed unit, counts exactly once."""
 
     def test_a_pre_launch_refusal_leaves_the_ledger_unchanged(self):
         for reason in ("five-hour-start", "weekly-stop", "window-reset-imminent", "cohort-cap"):
@@ -365,15 +412,149 @@ class CohortLedgerTests(_LabDirCase):
         self.assertEqual((started, result["verdict"]), (2, "cohort-finished"))
 
     def test_the_cap_holds_across_labels(self):
-        driver.write_ledger(self.parent / "t008-20261113d", 5, create=True)
+        driver.write_ledger(self.parent / "t008-20261216a", 2, create=True)
         seen = []
 
         def complete(*, on_launch, **_):
             on_launch()
             seen.append(1)
             return mock.Mock(result=None)
-        self.assertEqual(self.cohort(complete)[0], 6)
+        self.assertEqual(self.cohort(complete)[0], 3)
         self.assertEqual(seen, [1])  # only the one unit left was attempted
+
+
+def _launch(pre, pre_names, purged, names, *, failed=False, skipped=None, **extra):
+    return {"entry": "launch", "configPrePurged": pre, "configPrePurgedNames": pre_names, "configPurged": purged,
+            "configPurgedNames": names, "configPurgeFailed": failed, "configPurgeSkipped": skipped, **extra}
+
+
+class PurgeSummaryTests(unittest.TestCase):
+    """The per-unit config_dir purge outcome: counts, flags and the fixed session-state names only."""
+
+    def test_names_are_filtered_to_the_fixed_lists(self):
+        record = _launch(3, ["projects", "/Users/someone/.claude/projects", "oauth-token", "history.jsonl"],
+                         2, ["todos", "../projects", "deadbeef" * 8, 7, "debug"])
+        summary = driver.purge_summary(1, [record])
+        self.assertEqual(summary, {"unit": 1, "prePurged": 3, "prePurgedNames": ["projects", "history.jsonl"],
+                                   "purged": 2, "purgedNames": ["todos", "debug"], "purgeFailed": False,
+                                   "purgeSkipped": None})
+        for leaked in ("/Users", "oauth-token", "../", "deadbeef"):
+            self.assertNotIn(leaked, json.dumps(summary))
+
+    def test_every_fixed_name_passes(self):
+        names = list(driver._mac.CONFIG_SESSION_DIRS + driver._mac.CONFIG_SESSION_FILES)
+        self.assertEqual(driver.purge_summary(1, [_launch(0, names, 0, names)])["purgedNames"], names)
+
+    def test_skip_reasons_are_the_fixed_ones_or_other(self):
+        # the reasons the backend can produce are exactly the driver's fixed list
+        produced = {driver._mac._purge_skip_reason(started, failed, state)
+                    for started in (False, True) for failed in (False, True)
+                    for state in ({}, {"settled": True, "survivingProcesses": 0}, {"settled": True})} - {None}
+        self.assertEqual(produced, set(driver.PURGE_SKIP_REASONS))
+        for skipped, shown in (("unsettled", "unsettled"), ("child-not-started", "child-not-started"),
+                               (None, None), ("/private/var/secret", "other"), (["unsettled"], "other"), (1, "other")):
+            with self.subTest(skipped=skipped):
+                self.assertEqual(driver.purge_summary(1, [_launch(0, [], 0, [], skipped=skipped)])["purgeSkipped"],
+                                 shown)
+
+    def test_integers_and_flags_must_have_their_types(self):
+        summary = driver.purge_summary(2, [_launch(True, "projects", 1.0, None, failed="no")])
+        self.assertEqual(summary, {"unit": 2, "prePurged": None, "prePurgedNames": [], "purged": None,
+                                   "purgedNames": [], "purgeFailed": None, "purgeSkipped": None})
+        self.assertIsNone(driver.purge_summary(2, [_launch(0, [], False, [])])["purged"])
+
+    def test_the_last_launch_record_counts_and_none_is_empty(self):
+        records = [{"entry": "launch-probe", "configPurged": 9}, _launch(1, ["projects"], 0, []), "junk",
+                   _launch(0, [], 4, ["projects"], failed=True), {"entry": "fixture", "configPurged": 7}]
+        summary = driver.purge_summary(3, records)
+        self.assertEqual((summary["prePurged"], summary["purged"], summary["purgeFailed"]), (0, 4, True))
+        self.assertEqual(driver.purge_summary(4, [{"entry": "launch-probe"}]),
+                         {"unit": 4, "prePurged": None, "prePurgedNames": [], "purged": None, "purgedNames": [],
+                          "purgeFailed": None, "purgeSkipped": None})
+
+
+class CohortPurgeTests(_CohortCase):
+    """``run_cohort`` reports one purge entry per unit from that unit's own backend records, also for a unit that
+    raised a caught error and in the aborted report."""
+
+    def backend(self):
+        backend = mock.Mock()
+        backend.run_evidence = []
+        return backend
+
+    def test_one_entry_per_unit_from_its_own_records(self):
+        backend, calls = self.backend(), []
+
+        def complete(*, on_launch, **_):
+            on_launch()
+            calls.append(1)
+            n = len(calls)
+            # unit 1 finds leftovers before its launch; later units find none (unit k purged after itself)
+            backend.run_evidence.append(_launch(5 if n == 1 else 0, ["projects", "/x/y"] if n == 1 else [],
+                                                n, ["todos"], account="someone"))
+            return mock.Mock(result=None)
+        _, result = self.cohort(complete, units=2, backend=lambda *a, **k: backend)
+        self.assertEqual(result["configPurge"], [
+            {"unit": 1, "prePurged": 5, "prePurgedNames": ["projects"], "purged": 1, "purgedNames": ["todos"],
+             "purgeFailed": False, "purgeSkipped": None},
+            {"unit": 2, "prePurged": 0, "prePurgedNames": [], "purged": 2, "purgedNames": ["todos"],
+             "purgeFailed": False, "purgeSkipped": None}])
+        self.assertNotIn("someone", json.dumps(result))
+
+    def test_a_unit_that_raised_a_caught_error_has_its_entry(self):
+        backend = self.backend()
+        backend.run_evidence.append(_launch(7, ["projects"], 7, ["projects"]))  # earlier, not this unit's
+
+        def fail(*, on_launch, **_):
+            on_launch()
+            backend.run_evidence.append(_launch(0, [], 0, [], failed=True, skipped="unsettled"))
+            raise driver._mac.LabError("config-purge-failed")
+        _, result = self.cohort(fail, backend=lambda *a, **k: backend)
+        self.assertEqual(result["stopped"], "config-purge-failed")
+        self.assertEqual(result["configPurge"], [
+            {"unit": 1, "prePurged": 0, "prePurgedNames": [], "purged": 0, "purgedNames": [], "purgeFailed": True,
+             "purgeSkipped": "unsettled"}])
+
+    def test_a_refusal_before_the_launch_has_an_empty_entry(self):
+        def refuse(**_):
+            raise hh.HostGateError("five-hour-start")
+        _, result = self.cohort(refuse, backend=lambda *a, **k: self.backend())
+        self.assertEqual(result["configPurge"], [driver.purge_summary(1, [])])
+
+    def test_the_aborted_report_carries_the_entry(self):
+        backend = self.backend()
+
+        def crash(*, on_launch, **_):
+            on_launch()
+            backend.run_evidence.append(_launch(0, [], 1, ["debug"]))
+            raise RuntimeError("bug")
+        out = io.StringIO()
+        self.cohort(crash, raises=RuntimeError, backend=lambda *a, **k: backend, out=out)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["verdict"], "cohort-aborted")
+        self.assertEqual([(p["unit"], p["purged"], p["purgedNames"]) for p in report["configPurge"]],
+                         [(1, 1, ["debug"])])
+
+    def test_a_unit_never_reports_an_earlier_units_record(self):
+        backend, calls = self.backend(), []
+
+        def complete(*, on_launch, **_):
+            on_launch()
+            calls.append(1)
+            if len(calls) == 1:  # only the first unit leaves a launch record
+                backend.run_evidence.append(_launch(2, ["projects"], 3, ["todos"]))
+            else:
+                backend.run_evidence.append({"entry": "launch-probe", "configPurged": 8})
+            return mock.Mock(result=None)
+        _, result = self.cohort(complete, units=2, backend=lambda *a, **k: backend)
+        self.assertEqual([p["purged"] for p in result["configPurge"]], [3, None])
+
+    def test_a_backend_without_records_reports_empty_entries(self):
+        def complete(*, on_launch, **_):
+            on_launch()
+            return mock.Mock(result=None)
+        _, result = self.cohort(complete, units=1)
+        self.assertEqual(result["configPurge"], [driver.purge_summary(1, [])])
 
 
 if __name__ == "__main__":
