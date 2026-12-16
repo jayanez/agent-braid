@@ -423,6 +423,26 @@ expressible.
   under OD-14. The tasks are accepted and each gap is recorded in `corpus/gap-classes.json`
   with its mutant; a refuted claim (the `pr-1357` pass-to-pass failure came from the
   reviewer's sandbox) is recorded as refuted.
+- **OD-23 Uniform addendum audit (2026-12-16).** Answer "Auditar las 27 y reconstruir
+  (Recomendado)". The codex-on-claude critique of `pr-1013` found a pinned constant (the
+  cookie-name form) missing from its statement, as in OD-18 and OD-19. Every public task is
+  audited by a deterministic check for constants and names that the oracle pins and that the
+  statement and addendum do not give; each task it finds gets them in
+  `corpus/statement-addenda.json`, is rebuilt through the same leak check, and has its reviews
+  and critiques superseded and run again.
+- **OD-24 `pr-1078` oracle overspecification (2026-12-16).** Answer "Aceptar con with-gap
+  (Recomendado)". The oracle requires implementation forms the statement does not ask for
+  (the parenthesised `HOOK_SCRIPT` declaration, `ProxyHandler({})`, `python -I -c`); they are
+  visible in the tests and the oracle discriminates the central behaviour. Accepted with
+  `with-gap: oracle-overspecified`.
+- **OD-25 `pr-1477` statement underspecification (2026-12-16).** Answer "Aceptar con with-gap
+  (Recomendado)". Requirements present only in the visible tests and test ids (human-only
+  floors, surrogate handling, canonical risk reasons) are recorded as
+  `with-gap: statement-underspecified`; the task is accepted.
+- **OD-26 `pr-1077` and `pr-1069` (2026-12-16).** Answer "Aceptar ambas con with-gap
+  (Recomendado)". `pr-1077` is accepted with `with-gap: weak-oracle` (a broader read grant
+  passes every oracle test) and `pr-1069` with `with-gap: host-limited`, like `pr-1049` and
+  `pr-959`.
 
 ## Open questions
 

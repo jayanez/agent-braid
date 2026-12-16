@@ -131,3 +131,16 @@ authorizes no run (`executionAuthorization` false).
 
 The three rebuilt tasks (`pr-524`, `pr-1376`, `pr-1348`) need new blind reviews and critiques
 before T012 can close; their current records move to a superseded folder unedited.
+
+## Rulings before the adjudication (2026-12-16)
+
+After the cross-critiques of the rebuilt tasks, the verdict matrix of the 27 public tasks left
+four questions that no earlier ruling settles. The owner answered them in chat on 2026-12-16.
+Labels verbatim; no run is authorized (`executionAuthorization` false).
+
+| Item | Question | Answer (verbatim label) | What it means |
+|---|---|---|---|
+| Q5. Uniform addendum | `pr-1013` pins a constant its statement omits (`cross-critiques/codex-on-claude/pr-1013.json`); others may too. | "Auditar las 27 y reconstruir (Recomendado)" | OD-23 in `spec.md`. |
+| Q6. `pr-1078` | Oracle requires implementation forms (`cross-critiques/codex-on-claude/pr-1078.json`). | "Aceptar con with-gap (Recomendado)" | OD-24 in `spec.md`. |
+| Q7. `pr-1477` | Requirements only in the tests (`cross-critiques/codex-on-claude/pr-1477.json`). | "Aceptar con with-gap (Recomendado)" | OD-25 in `spec.md`. |
+| Q8. `pr-1077`, `pr-1069` | Weak oracle; host-limited oracle (`cross-critiques/codex-on-claude/pr-1077.json`, `claude-on-codex/pr-1069.json`). | "Aceptar ambas con with-gap (Recomendado)" | OD-26 in `spec.md`. |
