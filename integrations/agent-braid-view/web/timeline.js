@@ -280,8 +280,8 @@ export function createTimeline(container, hooks) {
         const closedShown = lane.closeSeq !== null && shown.has(lane.closeSeq);
         const status = closedShown ? "finished" : info.state === "unknown" ? "unknown" : "running";
         // the thread, split where it waits; a wait names its target and basis only when the event states them (T061)
-        // a wait is drawn only once its starting event is shown, so playback never reveals a later wait
-        const spans = lane.waitSpans.filter((span) => shown.has(span.seq)).map((span) => ({ span, from: sx(span.fromX),
+        // waits as they stood at the cursor: one starts only at a shown event and stays open until a shown one ends it
+        const spans = info.waits.filter((span) => shown.has(span.seq)).map((span) => ({ span, from: sx(span.fromX),
           to: sx(span.toX === null ? Math.max(limit, span.fromX) : Math.min(span.toX, Math.max(limit, span.fromX))) }))
           .filter((item) => item.to > item.from || item.span.open);
         let at = startX;

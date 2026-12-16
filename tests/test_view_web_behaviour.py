@@ -298,6 +298,17 @@ class TimelineTests(PageBehaviourCase):
         self.assertGreater(full["classes"].get("tether", 0), 0)
         self.assertFalse(any(tip.startswith("waiting on") or "waits on" in tip for tip in at_four["tips"]), at_four["tips"])
 
+    def test_playback_draws_an_open_wait_at_its_start_even_when_a_later_event_ends_it(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        events = [json.loads(line) for line in replay.read_text(encoding="utf-8").splitlines()]
+        wait = next(event for event in events if event["seq"] == 7)
+        wait["schemaVersion"] = "agent-braid-loom/v0.2"
+        wait["data"].update(state="waiting", waitingOn="main", waitingBasis="declared")
+        model = json.loads(json.dumps(build_model(parse_stream("".join(json.dumps(event) + "\n" for event in events).encode("utf-8")))))
+        at_seven = self.drive([{"range": 7}], hash="", model=model)[-1]["timeline"]
+        self.assertEqual(at_seven["classes"].get("tether"), 1, at_seven["classes"])
+        self.assertEqual(at_seven["classes"].get("waiting"), 1, at_seven["classes"])
+
     def test_the_timeline_is_the_default_and_the_scene_is_not_loaded_until_asked_for(self):
         first = self.first()
         self.assertFalse(first["timeline"]["hidden"])
