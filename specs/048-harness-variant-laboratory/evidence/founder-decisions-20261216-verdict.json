@@ -1,0 +1,60 @@
+{
+  "recordVersion": "spec048-founder-review-v1",
+  "repository": "jayanez/agent-braid",
+  "recordedAt": "2026-12-16",
+  "baseCommit": "d441b052",
+  "decisionChannel": "Founder answer T008-15 given interactively in the Claude Code session on 2026-12-16, after native cohort t008-20261216b. The question and answer below are verbatim (Spanish). Additive; earlier records stay as written. founder-decisions-20261120.json (the T008-11 verdict) is not edited and stays historical.",
+  "supersedes": "Nothing. The T008-11 verdict of founder-decisions-20261120.json stays historical, bound to the 2026-11-17 records, and lapses with them at 2026-12-17T22:19:29Z (T008-12). This record gives a new verdict on the 2026-12-15 records; founder-decisions-20261215-cohort.json (sha256 e5d1f9c793e784f6bf14aea7457d4a65d555f8ffb5277a8046e8d9aecc4f5d97) stays the record the cohort ran under.",
+  "qualificationRecords": {
+    "issuance": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+    "issuanceSha256": "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37",
+    "bundle": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
+    "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
+    "containmentSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+    "hostSha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e",
+    "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+    "expiresAt": 1799938263
+  },
+  "unitEvidence": {
+    "attempt": "t008-20261216b",
+    "ranAt": "2026-12-16",
+    "report": "/Users/Shared/braid-t008-lab/run-t008-20261216b.txt",
+    "reportSha256": "ccebf9672ff7e146b065996c04f37b04c34e00603d8267febe31ff6c0c1dfa6e",
+    "check": "/Users/Shared/braid-t008-lab/dry-run.json",
+    "checkSha256": "632c75c87bd63bfd1622f1f8b0eaeed993b3dd7ba320842a3d9d498f33352171",
+    "reportLocation": "kept outside the repository, referenced by path and hash; the check output names the operator account and is never committed",
+    "launcherCommit": "d441b052abc44919222a0679b454a09e9e7ce116",
+    "launcherSha256": "8312c280e6196fe2255d067fffb1620ebb53203c5b6fcedd3e7d08cbcc1e48e7",
+    "installerSha256": "3d2cb61889a7c720fcf4d88577e3c02ceb734a61a63575b7421fb5173c99280f",
+    "summary": "3 of 3 units completed, no breach, stopped null, verdict cohort-finished, hostVerdict qualified true (decision qualification-authorized); Claude 2.1.292, model claude-haiku-4-5-20251001; five-hour delta per unit 0/0/2, weekly delta 0/0/0; 7 of 7 usage readings agent-read (desktop-usage-api-agent-read, T008-14)"
+  },
+  "decisions": [
+    {
+      "task": "SPEC-048/T008",
+      "item": "Claude profile verdict",
+      "decision": "qualified-until-2027-01-14",
+      "ownerStatement": "Calificado hasta 2027-01-14 (Recomendado)",
+      "detail": "The Claude profile is qualified, bound to the SPEC-065 records issued 2026-12-15 in qualificationRecords and lapsing with them at 2027-01-14T14:51:03Z. Verdict from the unit evidence of cohort t008-20261216b, run under founder-decisions-20261215-cohort.json (T008-13 terms: at most 3 serial Haiku units, D2 caps, EUR 0, subscription route). It does not authorize execution (executionAuthorization false), does not admit SPEC-049/T004 and does not qualify Codex. The T008-11 verdict stays historical."
+    },
+    {
+      "task": "SPEC-048/T008",
+      "item": "Codex profile qualification",
+      "decision": "not-qualified",
+      "ownerStatement": "Unchanged from founder-review-20261031.json: Registralo como no calificado y anota que lo tenemos que revisar antes de considerar cerrado este milestone",
+      "detail": "Codex CLI is not installed; stays refused. Not asked again on 2026-12-16."
+    }
+  ],
+  "founderAnswers": [
+    {
+      "id": "T008-15",
+      "answeredAt": "2026-12-16",
+      "topic": "Claude profile verdict after native cohort t008-20261216b",
+      "question": "Decisión de fundador T008-15: la cohorte 2026-12 (t008-20261216b) terminó con 3 de 3 unidades completadas, sin brechas, sin paradas y con los topes D2 cumplidos, sobre los registros de SPEC-065 emitidos el 2026-12-15 (caducan el 2027-01-14). ¿Qué veredicto das al perfil Claude de SPEC-048?",
+      "answer": "Calificado hasta 2027-01-14 (Recomendado)",
+      "terms": "executionAuthorization, nativeAdmission and promotionAuthorization stay false."
+    }
+  ],
+  "executionAuthorization": false,
+  "nativeAdmission": false,
+  "promotionAuthorization": false
+}
