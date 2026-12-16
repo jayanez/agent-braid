@@ -18,7 +18,7 @@ The founder answered two questions (`evidence/founder-decisions-20261113.json`):
   Haiku units, window 2026-11-09T20:30Z to 2026-11-30, D2 caps unchanged, EUR 0, subscription route, readings at
   most 5 minutes old), bound to the 2026-11-13 records. The driver accepts only this founder record (pinned by SHA-256; a test keeps the records it names equal to the ones the driver trusts).
 - **T008-7** "Lanzador root sin GUI (Recommended)": a root launcher with a T008 mode. The orchestrator runs its
-  `check` automatically; you run `run` in Terminal.app with your password and type the usage readings.
+  `check` automatically; you run `run` in Terminal.app with your password; since T008-14 the orchestrator supplies the usage readings.
 
 The earlier one-command wrapper `scripts/har_t008_lab.py` ran in braidlab's graphical login. That session kind no
 longer matches the records, so it is retired; `scripts/har_t008_launch.sh` replaces it.
@@ -136,8 +136,9 @@ sudo /usr/local/libexec/braid/t008-launch.sh run t008-YYYYMMDDx
 ```
 
 `sudo` asks for your password (the rule of step 2 does not cover `run`). The driver asks you to type the attempt
-name, then the usage card before the cohort and before and after each unit (5-hour %, weekly %, extra usage, reset
-times, plan, route `subscription`; claude.ai Usage or the phone, read right before typing). At most 4 serial units,
+name and, once per attempt, the route (`subscription`). You no longer type the usage card (founder decision T008-14,
+2026-12-16): before the cohort and before and after each unit the driver writes a reading request and the
+orchestrator answers it from the desktop app's usage API (5-hour %, weekly %, extra usage, reset times, plan). At most 3 serial units,
 one small read-only Haiku session each. Any D2 stop ends the cohort and is evidence, not a failure to hide. Ctrl-C
 stops it; the driver's aborted report stays in the transcript. The console output is published as
 `/Users/Shared/braid-t008-lab/run-<attempt>.txt`; the last JSON object in it is the driver's report
@@ -146,8 +147,8 @@ refused. A label runs once: its transcript is kept, and a second `run` with it i
 
 ## What you get back and what happens next
 
-`dry-run.json`, `auth.txt` and `run-<attempt>.txt` in `/Users/Shared/braid-t008-lab/`. The usage cards are typed by
-you (self-attested). The orchestrator writes `evidence/t008.json` from them and proposes the `tasks.md` update; the
+`dry-run.json`, `auth.txt` and `run-<attempt>.txt` in `/Users/Shared/braid-t008-lab/`. The usage readings are
+agent-read from the desktop usage API (T008-14) and marked as such in the report (`readingProvenance`). The orchestrator writes `evidence/t008.json` from them and proposes the `tasks.md` update; the
 founder then records the Claude verdict (qualified or not). Codex needs its own installation and decision; a Claude
 result never implies both-host acceptance, and nothing here admits a SPEC-049/T004 pilot.
 
