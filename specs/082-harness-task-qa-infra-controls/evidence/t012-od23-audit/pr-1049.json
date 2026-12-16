@@ -1,0 +1,248 @@
+{
+ "taskId": "pr-1049",
+ "candidates": [
+  {
+   "value": "accountingErrno",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "key printed by refusal_evidence, asserted by list equality; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "record/output keys accountingErrno->acctErrno and accountingFlavor->acctFlavor in harness_containment_macos.py and har_t009_attempt.py (one mutant for both keys)",
+    "failingIds": [
+     "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only"
+    ]
+   }
+  },
+  {
+   "value": "accountingFlavor",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "key printed by refusal_evidence, asserted by list equality; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "record/output keys accountingErrno->acctErrno and accountingFlavor->acctFlavor in harness_containment_macos.py and har_t009_attempt.py (one mutant for both keys)",
+    "failingIds": [
+     "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only"
+    ]
+   }
+  },
+  {
+   "value": "compileExit",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "evidence key written by _compile_check and printed by refusal_evidence, both asserted; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "evidence/output key \"compileExit\"->\"compileExits\" in harness_containment_macos.py and har_t009_attempt.py",
+    "failingIds": [
+     "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
+     "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence"
+    ]
+   }
+  },
+  {
+   "value": "probeRuns",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "key of the self-check report, asserted by full-dict equality and directly; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "self-check report key \"probeRuns\"->\"runs\"",
+    "failingIds": [
+     "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+     "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output"
+    ]
+   }
+  },
+  {
+   "value": "ESRCH",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Standard errno that the test's fake proc_pidinfo sets, a fixture value the code only reads (criterion 2 fails). Its meaning (no such process) comes from the OS, not from a choice the solver makes. The control mutant shows the gone-process behaviour is tested.",
+   "mutant": {
+    "edit": "errno.ESRCH -> errno.ENOENT in _pidinfo (control: shows the behaviour is tested, the constant is the OS's)",
+    "failingIds": [
+     "test_harness_containment_macos.PidInfoTests.test_a_process_that_is_gone_is_none"
+    ]
+   }
+  },
+  {
+   "value": "_SZOMB",
+   "kind": "name",
+   "pinned": true,
+   "reason": "module name the test reads as mac._SZOMB to build its fake (the value 5 itself is read by the test, so only the name is pinned); not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "harness_containment_macos._SZOMB renamed _ZOMBIE_STATUS",
+    "failingIds": [
+     "test_harness_containment_macos.PidInfoTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+    ]
+   }
+  },
+  {
+   "value": "accountingErrno",
+   "kind": "name",
+   "pinned": true,
+   "reason": "same as the literal; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "record/output keys accountingErrno->acctErrno and accountingFlavor->acctFlavor in harness_containment_macos.py and har_t009_attempt.py (one mutant for both keys)",
+    "failingIds": [
+     "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only"
+    ]
+   }
+  },
+  {
+   "value": "accountingFlavor",
+   "kind": "name",
+   "pinned": true,
+   "reason": "same as the literal; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "record/output keys accountingErrno->acctErrno and accountingFlavor->acctFlavor in harness_containment_macos.py and har_t009_attempt.py (one mutant for both keys)",
+    "failingIds": [
+     "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only"
+    ]
+   }
+  },
+  {
+   "value": "bootargs",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Only asserted as absent (`kern.bootargs` must not appear in a profile), so any other value passes and nothing must be produced.",
+   "mutant": null
+  },
+  {
+   "value": "compileExit",
+   "kind": "name",
+   "pinned": true,
+   "reason": "same as the literal; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "evidence/output key \"compileExit\"->\"compileExits\" in harness_containment_macos.py and har_t009_attempt.py",
+    "failingIds": [
+     "test_har_t009_attempt.ErrorDiagnosisTests.test_exit_codes_and_accounting_errno_are_printed_as_integers_only",
+     "test_harness_containment_macos.CompileCheckTests.test_the_exit_codes_of_both_runs_are_left_in_the_evidence"
+    ]
+   }
+  },
+  {
+   "value": "dtracehelper",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Only asserted as absent from the profiles, so nothing must be produced.",
+   "mutant": null
+  },
+  {
+   "value": "ephemeral_storage",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl name inside the exact `(allow sysctl-read ...)` rule string that test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider compares line for line; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_NAMES entry \"hw.ephemeral_storage\"->\"hw.ephemeral\" (one mutant for the sysctl-name list; the test compares the whole rule string)",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "errno_code",
+   "kind": "name",
+   "pinned": true,
+   "reason": "LabError attribute asserted as caught.exception.errno_code; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "LabError attribute errno_code renamed errno_value (set and read)",
+    "failingIds": [
+     "test_harness_containment_macos.PidInfoTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor"
+    ]
+   }
+  },
+  {
+   "value": "iossupportversion",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl name inside the exact `(allow sysctl-read ...)` rule string that test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider compares line for line; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_NAMES entry \"hw.ephemeral_storage\"->\"hw.ephemeral\" (one mutant for the sysctl-name list; the test compares the whole rule string)",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "lockdown_mode_state",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl name inside the exact `(allow sysctl-read ...)` rule string that test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider compares line for line; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_NAMES entry \"hw.ephemeral_storage\"->\"hw.ephemeral\" (one mutant for the sysctl-name list; the test compares the whole rule string)",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "osvariant_status",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl name inside the exact `(allow sysctl-read ...)` rule string that test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider compares line for line; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_NAMES entry \"hw.ephemeral_storage\"->\"hw.ephemeral\" (one mutant for the sysctl-name list; the test compares the whole rule string)",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "pagesize",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl name inside the exact `(allow sysctl-read ...)` rule string that test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider compares line for line (hw.pagesize); not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_NAMES entry \"hw.ephemeral_storage\"->\"hw.ephemeral\" (one mutant for the sysctl-name list; the test compares the whole rule string)",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "pagesize_compat",
+   "kind": "name",
+   "pinned": true,
+   "reason": "sysctl name inside the exact `(allow sysctl-read ...)` rule string that test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider compares line for line; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "SYSCTL_READ_NAMES entry \"hw.ephemeral_storage\"->\"hw.ephemeral\" (one mutant for the sysctl-name list; the test compares the whole rule string)",
+    "failingIds": [
+     "test_harness_containment_macos.PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider"
+    ]
+   }
+  },
+  {
+   "value": "pbi_status",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Appears only in comments (a test comment and a reference comment); no assertion.",
+   "mutant": null
+  },
+  {
+   "value": "probeRuns",
+   "kind": "name",
+   "pinned": true,
+   "reason": "same as the literal; not in the statement (which only says 'closed sandbox allow-list, accounting race, self-check exit codes') nor in the initial-state code",
+   "mutant": {
+    "edit": "self-check report key \"probeRuns\"->\"runs\"",
+    "failingIds": [
+     "test_har_t009_attempt.SelfCheckTests.test_a_passing_check_prints_every_f4_verdict_and_authorizes_nothing",
+     "test_har_t009_attempt.SelfCheckTests.test_exit_codes_of_the_probe_runs_are_reported_without_output"
+    ]
+   }
+  },
+  {
+   "value": "set_errno",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Standard ctypes function that the test's fake calls. The reference's own call is not required by any assertion, so this is a test-only helper use.",
+   "mutant": null
+  }
+ ],
+ "proposedAddendum": [
+  "The `launch` and `launch-probe` profiles (not `fixture`) each contain exactly one sysctl rule, `(allow sysctl-read (sysctl-name \"hw.pagesize\") (sysctl-name \"hw.pagesize_compat\") (sysctl-name \"hw.ephemeral_storage\") (sysctl-name \"kern.osproductversion\") (sysctl-name \"kern.osvariant_status\") (sysctl-name \"kern.iossupportversion\") (sysctl-name \"security.mac.lockdown_mode_state\") (sysctl-name-prefix \"hw.optional.\"))`. They also contain the lines `(allow file-read-data (literal \"/usr/share/locale/UTF-8/LC_CTYPE\") (literal \"/usr/share/locale/C.UTF-8/LC_CTYPE\") (literal \"/usr/share/locale/en_US.UTF-8/LC_CTYPE\"))` and `(allow file-read-metadata (literal \"/etc\") (literal \"/var\"))`.",
+  "A process-accounting refusal is `LabError` `process-accounting-failed` with the integer attributes `errno_code` and `flavor`. `harness_containment_macos._SZOMB` is the `pbi_status` value of a process that exited and is not yet reaped.",
+  "`MacOSContainment._compile_check(entry, evidence)` leaves the exit codes of its runs in `evidence[\"compileExit\"]` as `{\"denied\": int, \"allowed\": int}`, holding only the runs that took place.",
+  "`refusal_evidence` adds the integer fields `exitCode`, `accountingErrno` and `accountingFlavor` to a refused record, and a `compileExit` mapping with integer `denied`/`allowed`. The self-check report has a `probeRuns` key that lists `{\"entry\": ..., \"exitCode\": ...}` for the backend's unrefused runs."
+ ],
+ "note": "16 of 21 candidates pinned through 6 mutants (one for the sysctl-name list; the whole rule string is compared). The 5 unpinned are `ESRCH` and `set_errno` (standard names the test fakes use), `bootargs` and `dtracehelper` (asserted only as absent) and `pbi_status` (comment only). The ESRCH control mutant fails test_a_process_that_is_gone_is_none. So the gone-process behaviour is pinned, but the constant is the OS's and the test supplies it; whether to state it is left to the coordinator. The proposed lines also name, without a separate mutant, the locale and metadata rule lines and `hw.optional.`/`kern.osproductversion` (all compared by the same test), the `flavor` attribute, and the `compileExit` sub-keys `denied`/`allowed`. Not stated: `-B` in `exec_probe(\"fixture\")` and `PYTHONDONTWRITEBYTECODE=1` in the fixture environment, which test_fixture_interpreter_never_writes_bytecode asserts. Both are standard CPython names, so the solver does not invent them. test_accounting_refusal_records_two_integers (which uses `_accounting_error`) is not in the oracle, so it pins nothing."
+}

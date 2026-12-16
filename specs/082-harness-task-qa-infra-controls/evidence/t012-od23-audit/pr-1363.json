@@ -1,0 +1,81 @@
+{
+  "taskId": "pr-1363",
+  "candidates": [
+    {
+      "value": "hostRuns",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "Key of the T008 report that must carry the per-unit host summaries; asserted on `_report(...)`.",
+      "mutant": {
+        "edit": "scripts/har_t008_unit.py: \"hostRuns\" -> \"hostRunList\"",
+        "failingIds": [
+          "test_har_t008_unit.HostSummaryTests.test_transport_errors_are_listed_and_the_report_carries_the_runs"
+        ]
+      }
+    },
+    {
+      "value": "rate_limit_event",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "Stream event type the solver's parser must recognize by this exact string (near-miss types must stay unknown); the captured stream fixture contains it, but the code has to name it.",
+      "mutant": {
+        "edit": "agent_braid/harness_host_claude.py: \"rate_limit_event\" -> \"rate_limit\"",
+        "failingIds": [
+          "test_harness_host_claude.ClaudeHostTests.test_real_captured_stream_completes"
+        ]
+      }
+    },
+    {
+      "value": "streamErrors",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "Field of `host_summary`'s fixed-field dict; the tests assert the exact field set and its value.",
+      "mutant": {
+        "edit": "scripts/har_t008_unit.py: \"streamErrors\" -> \"streamErrorCodes\"",
+        "failingIds": [
+          "test_har_t008_unit.HostSummaryTests.test_a_completed_alias_run_reports_fixed_fields_only",
+          "test_har_t008_unit.HostSummaryTests.test_a_model_drift_names_its_fixed_code"
+        ]
+      }
+    },
+    {
+      "value": "hostRuns",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal; covered by its mutant.",
+      "mutant": null
+    },
+    {
+      "value": "model_matches",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Public function of `agent_braid.harness_host_claude` the tests call directly.",
+      "mutant": {
+        "edit": "agent_braid/harness_host_claude.py and scripts/har_t008_unit.py: model_matches -> model_matches_x (word)",
+        "failingIds": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_string_reported_model_never_matches"
+        ]
+      }
+    },
+    {
+      "value": "rate_limit_event",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal; covered by its mutant.",
+      "mutant": null
+    },
+    {
+      "value": "streamErrors",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal; covered by its mutant.",
+      "mutant": null
+    }
+  ],
+  "proposedAddendum": [
+    "`agent_braid.harness_host_claude.model_matches(requested, reported)` returns whether a reported model id satisfies the requested model (a non-string reported value never matches).",
+    "`scripts/har_t008_unit.py` has `host_summary(result, requested_model=None)`, which returns a dict with exactly the keys `terminal`, `streamErrors` (sorted fixed terminal error codes such as `model-drift`), `transportErrors`, `exitCode`, `timedOut`, `cancelled`, `settled`, `outputTruncated`, `hostVersion` and `hostModel`; `_report` takes the list of per-unit host summaries as a sixth positional argument and returns it under `hostRuns`.",
+    "A stream line whose `type` is exactly `rate_limit_event` is a known event type: it does not make the run unobserved and its content is never exported."
+  ],
+  "note": "`host_summary` is pinned (mutant renaming it fails all four HostSummaryTests oracle ids) but the audit script missed it because `_host_summary` exists in `scripts/spec069_scoring.py` of the initial tree; the second line covers it together with the new `_report` argument. The accepted resolved-id grammar for family aliases is behaviour shown by the tests, not an interface constant, so no line is proposed for it."
+}

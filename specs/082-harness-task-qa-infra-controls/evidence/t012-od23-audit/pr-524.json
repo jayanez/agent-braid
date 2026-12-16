@@ -1,0 +1,70 @@
+{
+  "taskId": "pr-524",
+  "candidates": [
+    {
+      "value": "cancelled-partial-infeasible",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "A `disposition` value carried by the decision fixtures; no oracle id requires the code to check it (dropping the check passes every id), and the committed decision record in the initial state (`specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json`, from tests.patch) gives it. Requiring another value fails, but a solution need not name it at all.",
+      "mutant": {
+        "edit": "scripts/sync_github_tracking.py: disposition entry removed from the expected decision fields",
+        "failingIds": []
+      }
+    },
+    {
+      "value": "task_cancellations",
+      "kind": "literal",
+      "pinned": false,
+      "reason": "Config key the code must read (renaming it fails 12 ids), but the initial-state tree gives it with its binding shape (`decision`, `sha256`) in `docs/development/github-tracking.json`, which tests.patch adds and the grader restores.",
+      "mutant": {
+        "edit": "scripts/sync_github_tracking.py: config key \"task_cancellations\" -> \"cancelled_tasks\"",
+        "failingIds": [
+          "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
+          "test_tracking_cancellations.CancellationTests.test_absent_altered_or_escaping_decision_refuses",
+          "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+          "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
+          "test_tracking_cancellations.CancellationTests.test_changed_or_checked_criterion_and_completed_override_refuse",
+          "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required",
+          "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
+          "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned",
+          "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions",
+          "test_tracking_cancellations.CancellationTests.test_reviewed_reason_drift_refuses_before_remote_writes",
+          "test_tracking_cancellations.CancellationTests.test_state_basis_update_preserves_task_and_additional_sections",
+          "test_tracking_cancellations.CancellationTests.test_symlinked_directory_and_malformed_binding_refuse"
+        ]
+      }
+    },
+    {
+      "value": "taskLineSha256",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Decision-record field the code must read to bind the original criterion line (renaming it fails 9 ids), but the committed decision record of the initial state gives the field name; its meaning (SHA-256 of the task line's UTF-8 bytes without the newline) is visible in the test fixture.",
+      "mutant": {
+        "edit": "scripts/sync_github_tracking.py: taskLineSha256 -> criterionSha256",
+        "failingIds": [
+          "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
+          "test_github_tracking.ScopedMilestoneTests.test_registered_spec038_source_records_can_be_bootstrapped_explicitly",
+          "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+          "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
+          "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
+          "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned",
+          "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions",
+          "test_tracking_cancellations.CancellationTests.test_reviewed_reason_drift_refuses_before_remote_writes",
+          "test_tracking_cancellations.CancellationTests.test_state_basis_update_preserves_task_and_additional_sections"
+        ]
+      }
+    },
+    {
+      "value": "task_cancellations",
+      "kind": "name",
+      "pinned": false,
+      "reason": "As a function name it is an internal helper of the reference that no test calls; the identifier hit is the config key covered above.",
+      "mutant": {
+        "edit": "scripts/sync_github_tracking.py: function task_cancellations -> cancellation_records",
+        "failingIds": []
+      }
+    }
+  ],
+  "proposedAddendum": [],
+  "note": "Nothing new to add. I counted non-test data files that tests.patch adds (the tracking config and the committed T007 decision record) as part of the initial-state tree for criterion 3, since `prepare_initial` applies tests.patch and the grader restores them; test modules themselves were not counted. If the coordinator rules that those data files do not count, the config key `task_cancellations` (a mapping from task key to `{decision, sha256}`) and the decision field `taskLineSha256` (SHA-256 of the original task line) would become pinned; `cancelled-partial-infeasible` would still not be pinned, because no id requires the code to check it."
+}

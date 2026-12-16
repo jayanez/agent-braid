@@ -144,3 +144,5 @@ Labels verbatim; no run is authorized (`executionAuthorization` false).
 | Q6. `pr-1078` | Oracle requires implementation forms (`cross-critiques/codex-on-claude/pr-1078.json`). | "Aceptar con with-gap (Recomendado)" | OD-24 in `spec.md`. |
 | Q7. `pr-1477` | Requirements only in the tests (`cross-critiques/codex-on-claude/pr-1477.json`). | "Aceptar con with-gap (Recomendado)" | OD-25 in `spec.md`. |
 | Q8. `pr-1077`, `pr-1069` | Weak oracle; host-limited oracle (`cross-critiques/codex-on-claude/pr-1077.json`, `claude-on-codex/pr-1069.json`). | "Aceptar ambas con with-gap (Recomendado)" | OD-26 in `spec.md`. |
+
+| Q9. Scope of OD-23 | The audit (`evidence/t012-od23-audit/`) finds pinned constants missing from 12 statements; some are private names or exact reference lines, and the audit is not exhaustive. | "Anexo solo de interfaz pública (Recomendado)" | OD-27 in `spec.md`. |

@@ -443,6 +443,16 @@ expressible.
   (Recomendado)". `pr-1077` is accepted with `with-gap: weak-oracle` (a broader read grant
   passes every oracle test) and `pr-1069` with `with-gap: host-limited`, like `pr-1049` and
   `pr-959`.
+- **OD-27 Scope of the OD-23 addenda: public interface only (2026-12-16).** Answer "Anexo
+  solo de interfaz pública (Recomendado)", after the OD-23 audit (`evidence/t012-od23-audit/`)
+  found oracle-pinned constants missing from the statements of 12 tasks, all of them visible
+  in the solver's `tests.patch`. Only public interface facts go into an addendum: error and
+  refusal codes, messages, command-line flags, output and document keys, and public names
+  and keyword arguments. Private names (leading underscore) and exact source lines that the
+  oracle pins are not added (an addendum must not quote the reference solution); they are
+  recorded as `with-gap: oracle-overspecified`. The audit is not exhaustive (its candidate
+  script misses f-string fragments and names that also exist elsewhere in the initial tree;
+  the mutant check found ten such items by hand), and this is recorded as its limit.
 
 ## Open questions
 

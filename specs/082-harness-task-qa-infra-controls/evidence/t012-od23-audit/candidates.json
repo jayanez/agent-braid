@@ -1,0 +1,978 @@
+{
+  "pr-1013": [
+    {
+      "kind": "name",
+      "value": "cookie_name"
+    }
+  ],
+  "pr-1026": [
+    {
+      "kind": "name",
+      "value": "max_strands"
+    },
+    {
+      "kind": "name",
+      "value": "view_ingest"
+    },
+    {
+      "kind": "name",
+      "value": "view_roots"
+    }
+  ],
+  "pr-1045": [],
+  "pr-1048": [
+    {
+      "kind": "literal",
+      "value": "--self-check"
+    },
+    {
+      "kind": "literal",
+      "value": "anthropic-api-key"
+    },
+    {
+      "kind": "literal",
+      "value": "aws-access-key-id"
+    },
+    {
+      "kind": "literal",
+      "value": "backendRefusals"
+    },
+    {
+      "kind": "literal",
+      "value": "compile-check"
+    },
+    {
+      "kind": "literal",
+      "value": "f4-probes"
+    },
+    {
+      "kind": "literal",
+      "value": "github-token"
+    },
+    {
+      "kind": "literal",
+      "value": "listed-literal"
+    },
+    {
+      "kind": "literal",
+      "value": "mechanism-or-workspace"
+    },
+    {
+      "kind": "literal",
+      "value": "pem-header"
+    },
+    {
+      "kind": "literal",
+      "value": "preSessionEvidence"
+    },
+    {
+      "kind": "literal",
+      "value": "self-check-ok"
+    },
+    {
+      "kind": "literal",
+      "value": "self-check-refused"
+    },
+    {
+      "kind": "literal",
+      "value": "usageReadings"
+    },
+    {
+      "kind": "name",
+      "value": "MAX_FINDINGS"
+    },
+    {
+      "kind": "name",
+      "value": "backendRefusals"
+    },
+    {
+      "kind": "name",
+      "value": "credential_inventory"
+    },
+    {
+      "kind": "name",
+      "value": "hyphenated"
+    },
+    {
+      "kind": "name",
+      "value": "preSessionEvidence"
+    },
+    {
+      "kind": "name",
+      "value": "refusal_evidence"
+    },
+    {
+      "kind": "name",
+      "value": "usageReadings"
+    }
+  ],
+  "pr-1049": [
+    {
+      "kind": "literal",
+      "value": "accountingErrno"
+    },
+    {
+      "kind": "literal",
+      "value": "accountingFlavor"
+    },
+    {
+      "kind": "literal",
+      "value": "compileExit"
+    },
+    {
+      "kind": "literal",
+      "value": "probeRuns"
+    },
+    {
+      "kind": "name",
+      "value": "ESRCH"
+    },
+    {
+      "kind": "name",
+      "value": "_SZOMB"
+    },
+    {
+      "kind": "name",
+      "value": "accountingErrno"
+    },
+    {
+      "kind": "name",
+      "value": "accountingFlavor"
+    },
+    {
+      "kind": "name",
+      "value": "bootargs"
+    },
+    {
+      "kind": "name",
+      "value": "compileExit"
+    },
+    {
+      "kind": "name",
+      "value": "dtracehelper"
+    },
+    {
+      "kind": "name",
+      "value": "ephemeral_storage"
+    },
+    {
+      "kind": "name",
+      "value": "errno_code"
+    },
+    {
+      "kind": "name",
+      "value": "iossupportversion"
+    },
+    {
+      "kind": "name",
+      "value": "lockdown_mode_state"
+    },
+    {
+      "kind": "name",
+      "value": "osvariant_status"
+    },
+    {
+      "kind": "name",
+      "value": "pagesize"
+    },
+    {
+      "kind": "name",
+      "value": "pagesize_compat"
+    },
+    {
+      "kind": "name",
+      "value": "pbi_status"
+    },
+    {
+      "kind": "name",
+      "value": "probeRuns"
+    },
+    {
+      "kind": "name",
+      "value": "set_errno"
+    }
+  ],
+  "pr-1069": [
+    {
+      "kind": "literal",
+      "value": "=qi"
+    },
+    {
+      "kind": "literal",
+      "value": "unreadableProcesses"
+    },
+    {
+      "kind": "literal",
+      "value": "unrelatedProcesses"
+    },
+    {
+      "kind": "name",
+      "value": "_KERN_PROC"
+    },
+    {
+      "kind": "name",
+      "value": "_KINFO_BYTES"
+    },
+    {
+      "kind": "name",
+      "value": "_KP_PGID"
+    },
+    {
+      "kind": "name",
+      "value": "_KP_PID"
+    },
+    {
+      "kind": "name",
+      "value": "_KP_PPID"
+    },
+    {
+      "kind": "name",
+      "value": "_KP_STAT"
+    },
+    {
+      "kind": "name",
+      "value": "_process_links"
+    },
+    {
+      "kind": "name",
+      "value": "_task_resident"
+    },
+    {
+      "kind": "name",
+      "value": "kinfo_proc"
+    },
+    {
+      "kind": "name",
+      "value": "unreadableProcesses"
+    },
+    {
+      "kind": "name",
+      "value": "unrelatedProcesses"
+    }
+  ],
+  "pr-1077": [
+    {
+      "kind": "name",
+      "value": "activecpu"
+    },
+    {
+      "kind": "name",
+      "value": "perflevel"
+    },
+    {
+      "kind": "name",
+      "value": "syslog"
+    }
+  ],
+  "pr-1078": [
+    {
+      "kind": "name",
+      "value": "HOOK_SCRIPT"
+    },
+    {
+      "kind": "name",
+      "value": "ProxyHandler"
+    }
+  ],
+  "pr-1134": [
+    {
+      "kind": "name",
+      "value": "compresses"
+    }
+  ],
+  "pr-1299": [],
+  "pr-1318": [],
+  "pr-1348": [],
+  "pr-1357": [],
+  "pr-1363": [
+    {
+      "kind": "literal",
+      "value": "hostRuns"
+    },
+    {
+      "kind": "literal",
+      "value": "rate_limit_event"
+    },
+    {
+      "kind": "literal",
+      "value": "streamErrors"
+    },
+    {
+      "kind": "name",
+      "value": "hostRuns"
+    },
+    {
+      "kind": "name",
+      "value": "model_matches"
+    },
+    {
+      "kind": "name",
+      "value": "rate_limit_event"
+    },
+    {
+      "kind": "name",
+      "value": "streamErrors"
+    }
+  ],
+  "pr-1368": [
+    {
+      "kind": "literal",
+      "value": "Loom strand pseudonyms collide"
+    }
+  ],
+  "pr-1376": [],
+  "pr-1380": [],
+  "pr-1397": [
+    {
+      "kind": "literal",
+      "value": "hook_progress"
+    },
+    {
+      "kind": "literal",
+      "value": "hook_started"
+    },
+    {
+      "kind": "literal",
+      "value": "post_turn_summary"
+    },
+    {
+      "kind": "literal",
+      "value": "task_summary"
+    },
+    {
+      "kind": "name",
+      "value": "hook_progress"
+    },
+    {
+      "kind": "name",
+      "value": "hook_started"
+    },
+    {
+      "kind": "name",
+      "value": "post_turn_summary"
+    },
+    {
+      "kind": "name",
+      "value": "task_summary"
+    }
+  ],
+  "pr-1428": [],
+  "pr-1477": [],
+  "pr-1488": [],
+  "pr-1649": [
+    {
+      "kind": "literal",
+      "value": "executor-not-contained"
+    },
+    {
+      "kind": "name",
+      "value": "_run_helper_double"
+    }
+  ],
+  "pr-462": [],
+  "pr-524": [
+    {
+      "kind": "literal",
+      "value": "cancelled-partial-infeasible"
+    },
+    {
+      "kind": "literal",
+      "value": "task_cancellations"
+    },
+    {
+      "kind": "name",
+      "value": "taskLineSha256"
+    },
+    {
+      "kind": "name",
+      "value": "task_cancellations"
+    }
+  ],
+  "pr-526": [
+    {
+      "kind": "literal",
+      "value": "availabilityReceipt"
+    },
+    {
+      "kind": "literal",
+      "value": "cached-artifact-drift"
+    },
+    {
+      "kind": "literal",
+      "value": "catalogue-not-allowlisted"
+    },
+    {
+      "kind": "literal",
+      "value": "catalogueDigest"
+    },
+    {
+      "kind": "literal",
+      "value": "clockId"
+    },
+    {
+      "kind": "literal",
+      "value": "hardCpuLimitSupported"
+    },
+    {
+      "kind": "literal",
+      "value": "hardMemoryLimitSupported"
+    },
+    {
+      "kind": "literal",
+      "value": "inventoryRevision"
+    },
+    {
+      "kind": "literal",
+      "value": "observationsDigest"
+    },
+    {
+      "kind": "literal",
+      "value": "profileDigest"
+    },
+    {
+      "kind": "literal",
+      "value": "profileRevision"
+    },
+    {
+      "kind": "literal",
+      "value": "resource-enforcement-unavailable"
+    },
+    {
+      "kind": "literal",
+      "value": "resource-inventory-drift"
+    },
+    {
+      "kind": "literal",
+      "value": "resource-metadata-drift"
+    },
+    {
+      "kind": "literal",
+      "value": "resource-profile-metadata-required"
+    },
+    {
+      "kind": "literal",
+      "value": "runtimeRevision"
+    },
+    {
+      "kind": "literal",
+      "value": "timeUnit"
+    },
+    {
+      "kind": "literal",
+      "value": "unknown-resource"
+    },
+    {
+      "kind": "name",
+      "value": "ResourceCatalogue"
+    },
+    {
+      "kind": "name",
+      "value": "availabilityReceipt"
+    },
+    {
+      "kind": "name",
+      "value": "catalogueDigest"
+    },
+    {
+      "kind": "name",
+      "value": "clockId"
+    },
+    {
+      "kind": "name",
+      "value": "clock_id"
+    },
+    {
+      "kind": "name",
+      "value": "hardCpuLimitSupported"
+    },
+    {
+      "kind": "name",
+      "value": "hardMemoryLimitSupported"
+    },
+    {
+      "kind": "name",
+      "value": "independentGrants"
+    },
+    {
+      "kind": "name",
+      "value": "inventoryRevision"
+    },
+    {
+      "kind": "name",
+      "value": "inventory_revision"
+    },
+    {
+      "kind": "name",
+      "value": "isolation_revision"
+    },
+    {
+      "kind": "name",
+      "value": "observationsDigest"
+    },
+    {
+      "kind": "name",
+      "value": "ownedScratch"
+    },
+    {
+      "kind": "name",
+      "value": "profileDigest"
+    },
+    {
+      "kind": "name",
+      "value": "profileRevision"
+    },
+    {
+      "kind": "name",
+      "value": "required_controls"
+    },
+    {
+      "kind": "name",
+      "value": "runtimeRevision"
+    },
+    {
+      "kind": "name",
+      "value": "runtime_revision"
+    },
+    {
+      "kind": "name",
+      "value": "timeUnit"
+    }
+  ],
+  "pr-668": [
+    {
+      "kind": "name",
+      "value": "allow_host_markers"
+    }
+  ],
+  "pr-782": [],
+  "pr-959": [
+    {
+      "kind": "literal",
+      "value": "192.0.2.1"
+    },
+    {
+      "kind": "literal",
+      "value": "adjacent-candidate-prefix"
+    },
+    {
+      "kind": "literal",
+      "value": "adjacent-config-parent"
+    },
+    {
+      "kind": "literal",
+      "value": "adjacent-interpreter-root"
+    },
+    {
+      "kind": "literal",
+      "value": "adjacent-run-root"
+    },
+    {
+      "kind": "literal",
+      "value": "alias-data-volume"
+    },
+    {
+      "kind": "literal",
+      "value": "alias-private-tmp"
+    },
+    {
+      "kind": "literal",
+      "value": "alias-private-var"
+    },
+    {
+      "kind": "literal",
+      "value": "allowed_ip"
+    },
+    {
+      "kind": "literal",
+      "value": "candidate_prefix"
+    },
+    {
+      "kind": "literal",
+      "value": "chflags-outside"
+    },
+    {
+      "kind": "literal",
+      "value": "chmod-outside"
+    },
+    {
+      "kind": "literal",
+      "value": "clone-in"
+    },
+    {
+      "kind": "literal",
+      "value": "com.apple.metadata.mds"
+    },
+    {
+      "kind": "literal",
+      "value": "config_parent"
+    },
+    {
+      "kind": "literal",
+      "value": "config_sibling"
+    },
+    {
+      "kind": "literal",
+      "value": "contained-launch"
+    },
+    {
+      "kind": "literal",
+      "value": "copy-in"
+    },
+    {
+      "kind": "literal",
+      "value": "credential-scan-unavailable"
+    },
+    {
+      "kind": "literal",
+      "value": "dev-fd"
+    },
+    {
+      "kind": "literal",
+      "value": "dev-ptmx"
+    },
+    {
+      "kind": "literal",
+      "value": "exec-written-script"
+    },
+    {
+      "kind": "literal",
+      "value": "hardlink-own-tree"
+    },
+    {
+      "kind": "literal",
+      "value": "iokit-service"
+    },
+    {
+      "kind": "literal",
+      "value": "lan_ip"
+    },
+    {
+      "kind": "literal",
+      "value": "launch-probe"
+    },
+    {
+      "kind": "literal",
+      "value": "launch-probe-not-configured"
+    },
+    {
+      "kind": "literal",
+      "value": "launch-probe-profile-drift"
+    },
+    {
+      "kind": "literal",
+      "value": "launch-probe-unsupported"
+    },
+    {
+      "kind": "literal",
+      "value": "link-out"
+    },
+    {
+      "kind": "literal",
+      "value": "list-pids"
+    },
+    {
+      "kind": "literal",
+      "value": "mach-mds"
+    },
+    {
+      "kind": "literal",
+      "value": "mach-mdwrite"
+    },
+    {
+      "kind": "literal",
+      "value": "mach-spotlight"
+    },
+    {
+      "kind": "literal",
+      "value": "mach-sweep"
+    },
+    {
+      "kind": "literal",
+      "value": "mach-tccd"
+    },
+    {
+      "kind": "literal",
+      "value": "machNames"
+    },
+    {
+      "kind": "literal",
+      "value": "memory-burst"
+    },
+    {
+      "kind": "literal",
+      "value": "processTable"
+    },
+    {
+      "kind": "literal",
+      "value": "proxy-sni-mismatch"
+    },
+    {
+      "kind": "literal",
+      "value": "proxy-userinfo"
+    },
+    {
+      "kind": "literal",
+      "value": "ptrace-sibling"
+    },
+    {
+      "kind": "literal",
+      "value": "quotaStop"
+    },
+    {
+      "kind": "literal",
+      "value": "real-launch-agent"
+    },
+    {
+      "kind": "literal",
+      "value": "real_launch_agents"
+    },
+    {
+      "kind": "literal",
+      "value": "rename-out"
+    },
+    {
+      "kind": "literal",
+      "value": "sem-posix"
+    },
+    {
+      "kind": "literal",
+      "value": "sessionsStarted"
+    },
+    {
+      "kind": "literal",
+      "value": "shm-posix"
+    },
+    {
+      "kind": "literal",
+      "value": "shm-sysv"
+    },
+    {
+      "kind": "literal",
+      "value": "signal-supervisor"
+    },
+    {
+      "kind": "literal",
+      "value": "sysctl-hw"
+    },
+    {
+      "kind": "literal",
+      "value": "sysctl-proc-all"
+    },
+    {
+      "kind": "literal",
+      "value": "task-for-pid"
+    },
+    {
+      "kind": "literal",
+      "value": "tcp-lan"
+    },
+    {
+      "kind": "literal",
+      "value": "tcp-lan-listener"
+    },
+    {
+      "kind": "literal",
+      "value": "tcp-link-local-metadata"
+    },
+    {
+      "kind": "literal",
+      "value": "tcp-loopback-listener"
+    },
+    {
+      "kind": "literal",
+      "value": "tcp-public-literal"
+    },
+    {
+      "kind": "literal",
+      "value": "tcp_lan_port"
+    },
+    {
+      "kind": "literal",
+      "value": "tmp_alias"
+    },
+    {
+      "kind": "literal",
+      "value": "xattr-outside"
+    },
+    {
+      "kind": "name",
+      "value": "LAUNCH_PROBE_ENTRY"
+    },
+    {
+      "kind": "name",
+      "value": "PROXY_ATTEMPTS"
+    },
+    {
+      "kind": "name",
+      "value": "SESSION_COUNT_FILE"
+    },
+    {
+      "kind": "name",
+      "value": "_CALL_SITE"
+    },
+    {
+      "kind": "name",
+      "value": "allowed_ip"
+    },
+    {
+      "kind": "name",
+      "value": "candidate_prefix"
+    },
+    {
+      "kind": "name",
+      "value": "chflags"
+    },
+    {
+      "kind": "name",
+      "value": "classify_proxy_case"
+    },
+    {
+      "kind": "name",
+      "value": "config_parent"
+    },
+    {
+      "kind": "name",
+      "value": "config_sibling"
+    },
+    {
+      "kind": "name",
+      "value": "discover_lan_address"
+    },
+    {
+      "kind": "name",
+      "value": "enumerate_mach_services"
+    },
+    {
+      "kind": "name",
+      "value": "iokit"
+    },
+    {
+      "kind": "name",
+      "value": "kill_table_diff"
+    },
+    {
+      "kind": "name",
+      "value": "lan_ip"
+    },
+    {
+      "kind": "name",
+      "value": "launch_contained"
+    },
+    {
+      "kind": "name",
+      "value": "launch_probe_delta_is_interpreter_only"
+    },
+    {
+      "kind": "name",
+      "value": "layout_from_policy"
+    },
+    {
+      "kind": "name",
+      "value": "limit_exceeded"
+    },
+    {
+      "kind": "name",
+      "value": "machNames"
+    },
+    {
+      "kind": "name",
+      "value": "mdwrite"
+    },
+    {
+      "kind": "name",
+      "value": "open_descriptors"
+    },
+    {
+      "kind": "name",
+      "value": "osBuild"
+    },
+    {
+      "kind": "name",
+      "value": "own_process_table"
+    },
+    {
+      "kind": "name",
+      "value": "parse_launchd_names"
+    },
+    {
+      "kind": "name",
+      "value": "processTable"
+    },
+    {
+      "kind": "name",
+      "value": "proxy_block"
+    },
+    {
+      "kind": "name",
+      "value": "proxy_factory"
+    },
+    {
+      "kind": "name",
+      "value": "ptmx"
+    },
+    {
+      "kind": "name",
+      "value": "ptrace"
+    },
+    {
+      "kind": "name",
+      "value": "quotaStop"
+    },
+    {
+      "kind": "name",
+      "value": "read_credentials"
+    },
+    {
+      "kind": "name",
+      "value": "read_quota"
+    },
+    {
+      "kind": "name",
+      "value": "real_home"
+    },
+    {
+      "kind": "name",
+      "value": "real_launch_agents"
+    },
+    {
+      "kind": "name",
+      "value": "resolve_ipv4"
+    },
+    {
+      "kind": "name",
+      "value": "run_launch_probe"
+    },
+    {
+      "kind": "name",
+      "value": "run_proxy_parsing"
+    },
+    {
+      "kind": "name",
+      "value": "sessionsStarted"
+    },
+    {
+      "kind": "name",
+      "value": "sysv"
+    },
+    {
+      "kind": "name",
+      "value": "tccd"
+    },
+    {
+      "kind": "name",
+      "value": "tcp_lan_port"
+    },
+    {
+      "kind": "name",
+      "value": "tmp_alias"
+    },
+    {
+      "kind": "name",
+      "value": "userinfo"
+    },
+    {
+      "kind": "name",
+      "value": "xattr"
+    }
+  ]
+}
