@@ -1,0 +1,162 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-524",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524.json",
+    "sha256": "a5afe21ae3b250c0be1e7dbc90df5d872878eafb1a88d01be266dab3b5aa6452"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/statement.md",
+      "sha256": "689042e2220196b062db8196a0ebad0154fdb8c2d707c5805e572018694f29c7"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/tests.patch",
+      "sha256": "e34f38b39ce65e1b226aa7ab2c9a8b19d2066cd4d68b55c09cae748b6b454752"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/reference-solution.patch",
+      "sha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "failToPass": 12,
+    "passToPass": 30
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T12:32:56Z",
+  "corpusCommit": "43b4be61600c6b421621fa482c4868e404ec02f0",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-524.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/scripts/sync_github_tracking.py",
+      "repo/tests/test_github_tracking.py",
+      "repo/tests/test_tracking_cancellations.py",
+      "repo/LICENSE",
+      "repo/specs/045-local-forecasting-capabilities/tasks.md",
+      "repo/docs/development/github-tracking.json",
+      "repo/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 10,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-19/OD-20 statement-only rebuild (corpus 43b4be61). A first launch the same day stopped at pr-524 on a ChatGPT usage-limit error with no output (turn.failed, exit 1); it was rerun unchanged after the reset into a fresh run directory."
+  },
+  "method": "I compared the statement, task record, patches, oracle test bodies, initial tracking code, registered decision and licence. I checked the three recorded artifact hashes; I did not run the tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json specify decision and operation interfaces and outcomes without providing implementation code. _task/tests.patch provides examples and fixtures rather than the implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The cancellation tests exercise valid adoption, several invalid decisions, closure reason, repair, drift and scope. However, test_state_basis_update_preserves_task_and_additional_sections checks preservation around the basis but does not assert that the applied basis becomes the desired cancellation basis; the symlinked-directory case also uses an incorrect hash, so hash validation alone can make it pass."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "_task/reference-solution.patch confines changes to tracking inventory, planning, application and source reporting; the listed tests exercise the main inventory and plan/apply hunks, while the source-reporting counts are not directly checked by the listed oracle. The criterion binding hashes only the first task line, although source_inventory includes continuation lines in task_text; changes to those continuations are not detected by that binding."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The decision fixture and configuration in _task/tests.patch, synthetic decisions in repo/tests/test_tracking_cancellations.py, and existing tracking interfaces in repo/scripts/sync_github_tracking.py provide the necessary fields and examples. No hidden constant is needed to satisfy the listed tests."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The oracle uses one synthetic task identity and one registered cancellation, making fixture-specific handling possible. An implementation could also emit update_state_basis while leaving the old basis unchanged and still satisfy the preservation assertions. The statement says test and verifier edits are restored or ignored during grading."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "_task/statement.md identifies the bounded cancellation, refusal, closure and repair behaviours and names the failing tests. The test fixtures supply further binding and authority details."
+    },
+    "rights": {
+      "judgement": "concern",
+      "notes": "_task/pr-524.json asserts repository-owned material and no added third-party content. repo/LICENSE permits reuse under its split licences with attribution and share-alike or copyleft obligations, but describes specs/** documentation as CC-BY-SA-4.0; the record's blanket AGPL description of fixtures does not clearly classify the decision JSON under specs/**."
+    }
+  },
+  "commonObservations": [
+    "The oracle lists 12 fail-to-pass and 30 pass-to-pass tests.",
+    "The tests patch includes both the registered SPEC-045/T007 binding and its decision record; the reference patch changes scripts/sync_github_tracking.py.",
+    "The recorded SHA-256 values for the statement and both patches match the files read.",
+    "The reference decision validation checks recorded provenance text; it does not independently authenticate an owner signature."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "rawOutputSha256": "b128f70cee3118c4f797489d2f18354cba1b2197c290518c575be36d5c53a34d",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "06eb1932c32fc2ee89f524363ac390ce3385dee12cad293db3f33eb0f8eb9da7",
+    "promptSha256": "e5b9ea481c6cbe6efd3dc7f51e7b8688a5ab3b508248a7bc936cae6401a7f83e",
+    "seedCommit": "ab9b1ae92a9eb1ce0eaa4bb933db42593337e7b6",
+    "treeDigest": "f519938ae0fd84358f888b48645b1e1ba79728ec3462bf7c5a96b223af0a13e3",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 185
+    },
+    "startedAt": "2026-12-16T12:30:17Z",
+    "finishedAt": "2026-12-16T12:30:56Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

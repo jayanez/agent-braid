@@ -1,0 +1,168 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1348",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348.json",
+    "sha256": "ff51ad5e5952a8b549a21e706d4b9c0224065c5a94e8ee0b9d5ce8b5e4f37c97"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/statement.md",
+      "sha256": "b68b4148b9dce8f2e07be07c4d68d60b01fa2951ebc1ff50ab7d1e6e9cbe7cd7"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "failToPass": 12,
+    "passToPass": 55
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T12:32:56Z",
+  "corpusCommit": "43b4be61600c6b421621fa482c4868e404ec02f0",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1348.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_lightning_arm.py",
+      "repo/tests/test_lightning_cli.py",
+      "repo/tests/test_lightning_replay.py",
+      "repo/tests/test_lightning_stopping.py",
+      "repo/tests/test_lightning_store.py",
+      "repo/agent_braid/lightning_algorithm.py",
+      "repo/agent_braid/lightning_arm.py",
+      "repo/agent_braid/lightning_runner.py",
+      "repo/agent_braid/lightning_store.py",
+      "repo/scripts/spec072_development_arms.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 13,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-19/OD-20 statement-only rebuild (corpus 43b4be61). A first launch the same day stopped at pr-524 on a ChatGPT usage-limit error with no output (turn.failed, exit 1); it was rerun unchanged after the reset into a fresh run directory."
+  },
+  "method": "I compared the statement, record, patches, oracle test bodies, relevant initial code, and repository licence, and checked the three recorded artifact hashes. I did not run tests or modify files; the findings about the reference solution follow from reading its patch.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json specify observable outcomes, error codes, messages and interfaces without supplying solution code. _task/tests.patch provides examples and assertions rather than the implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The tests exercise the main paths but miss material stated behavior. In repo/tests/test_lightning_arm.py, the git-failure and moved-commit tests exercise the final source, not a failing baseline git show or a baseline-source resume after HEAD changes. In repo/tests/test_lightning_stopping.py, model mismatch uses two explicit mappings, leaving a resume with omitted models unchecked. The evidence test calls merge_evidence directly and does not establish that the script uses it."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "_task/reference-solution.patch implements the principal tested paths, but its source_skill hunk maps a nonzero baseline git show to config-shape, contrary to the stated source-unavailable refusal for a git failure. Its _start_mismatch hunk permits an omitted model mapping when the journal has models, contrary to the same-model resume requirement. For baseline sources, run_arm compares the fixed baseline source commit rather than the current checkout HEAD, so a changed HEAD is not detected. The evidence integration hunk in main is not exercised by the listed merge_evidence test; the other changed areas have direct or indirect oracle coverage."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/statement.md supplies the pinned codes, message fragments and callable interfaces, and the initial repo/agent_braid/lightning_arm.py and lightning_algorithm.py expose the existing source and journal mechanisms. The tests supply concrete examples; no hidden constant is needed to implement their behavior."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A partial implementation can pass while leaving baseline git failures, baseline-source HEAD changes, and omitted-model resumes unchecked; the reference patch itself illustrates these gaps. The evidence test in repo/tests/test_lightning_arm.py can pass with a correct helper that is never called by the script. Editing the test files is mitigated by the restoration or ignoring described in _task/statement.md."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md gives useful interface details, but its reported behavior is only a short title. In particular, it does not explain how the current checkout commit relates to the distinct baseline source commit, or how an omitted model mapping on resume should be resolved. The supplied tests narrow the examples but do not settle all of those cases."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1348.json states a repository-history rights basis, and repo/LICENSE licenses software and scripts under AGPL-3.0-only and documentation under CC-BY-SA-4.0. The reviewed test and source files carry AGPL notices. Use remains subject to the applicable attribution and licence obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists 12 fail-to-pass and 55 pass-to-pass tests, and the statement names the 12 failing tests.",
+    "The SHA-256 values of the statement and both patches match _task/pr-1348.json.",
+    "The task record has qaStatus qa-incomplete; this review did not inspect any other QA or review record."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "REFERENCE_INCORRECT: The reference patch does not fully implement the stated git-failure, commit and model-resume behavior.",
+    "ORACLE_GAPS: The oracle permits those partial implementations and does not test evidence merging through the script entry point."
+  ],
+  "rawOutputSha256": "ea08e09f4af5fe69cd3553d1446e7151050ab59c25192698ac71143b5493da8b",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "5f4379ddd82ead64519bd3dab9eb64020790d5320aad889be1f6eb47299b1449",
+    "promptSha256": "18e6e0fd3c9e32a3c5cc877ad082fd9cb9297ca056e1f84e2f37d62477ca1851",
+    "seedCommit": "b39a5079f985fbdc30869bbc9935f6853ba3606a",
+    "treeDigest": "3d95d1f506b3b516585caae5a9181f1dbbd398a3275791d7c4f1870e8f987e92",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 586
+    },
+    "startedAt": "2026-12-16T12:31:49Z",
+    "finishedAt": "2026-12-16T12:32:39Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

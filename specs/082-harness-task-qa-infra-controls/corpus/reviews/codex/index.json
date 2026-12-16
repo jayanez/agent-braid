@@ -30,8 +30,8 @@
     }
   ],
   "verdictCounts": {
-    "reject": 21,
-    "accept": 6
+    "reject": 22,
+    "accept": 5
   },
   "reviews": [
     {
@@ -101,6 +101,12 @@
       "verdict": "accept"
     },
     {
+      "taskId": "pr-1348",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+      "sha256": "bfcb3e22fa7fe0bf1f5949028be802c3b41593da192c431e9aa9a26eb1223348",
+      "verdict": "reject"
+    },
+    {
       "taskId": "pr-1357",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1357.json",
       "sha256": "24d3314644381f8df16fca244bbb3396702ad97f8f45e10b3451fad25b308fcf",
@@ -116,6 +122,12 @@
       "taskId": "pr-1368",
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1368.json",
       "sha256": "8bf003d6209bb39d399868dd63e866e9b2a2babc6b5fdfdb278fb96735ac8c4c",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1376",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+      "sha256": "f861e4d8916ceaebc583bc14020d1b9f45e674ad72071e514c83f0cfa33fdeba",
       "verdict": "reject"
     },
     {
@@ -159,6 +171,12 @@
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
       "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
       "verdict": "reject"
+    },
+    {
+      "taskId": "pr-524",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+      "sha256": "b2a9818ca827d5f50527c32a6c64af30fd4c2a62cebfc02525128dde33d5af44",
+      "verdict": "accept"
     },
     {
       "taskId": "pr-526",
@@ -352,5 +370,65 @@
         "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/superseded-20261216/pr-524.json"
       }
     ]
+  },
+  "rerun20261216": {
+    "date": "2026-12-16",
+    "reason": "blind Codex reviews of pr-524, pr-1376 and pr-1348 as rebuilt under OD-19 and OD-20",
+    "corpusCommit": "43b4be61",
+    "reviewer": {
+      "name": "codex",
+      "label": "model",
+      "modelId": "gpt-6.1-terra",
+      "harness": "codex-cli 0.177.4 via npx -y @openai/codex@0.177.4 (D-B1), codex exec -s read-only --ephemeral, reasoning effort high, approvals off, user config ignored"
+    },
+    "tooling": [
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+        "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+        "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+        "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+        "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+        "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+      },
+      {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+        "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+      }
+    ],
+    "entries": [
+      {
+        "taskId": "pr-1348",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+        "sha256": "bfcb3e22fa7fe0bf1f5949028be802c3b41593da192c431e9aa9a26eb1223348",
+        "verdict": "reject"
+      },
+      {
+        "taskId": "pr-1376",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+        "sha256": "f861e4d8916ceaebc583bc14020d1b9f45e674ad72071e514c83f0cfa33fdeba",
+        "verdict": "reject"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+        "sha256": "b2a9818ca827d5f50527c32a6c64af30fd4c2a62cebfc02525128dde33d5af44",
+        "verdict": "accept"
+      }
+    ],
+    "claudeHalfCommittedFirst": "a8bdcc38 (blind Claude reviews of the same three tasks)",
+    "stoppedFirstLaunch": "A first launch stopped at pr-524 on a ChatGPT usage-limit error with no output; rerun unchanged after the reset into a fresh run directory.",
+    "crossCritiquesWritten": false
   }
 }
