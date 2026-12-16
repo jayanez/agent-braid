@@ -18,7 +18,8 @@ from tests.test_view_cli import invoke
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "tests/fixtures/view/loom/valid-corpus.jsonl"
-SEEDS = ("C:\\[Clients]\\Customer Acquisition Plan.md", '"/Users/alice/My Project/"Customer\\ Acquisition\\ Plan.md',
+SEEDS = ("cc -isystem/Users/alice/PrivateSDK/include",
+         "C:\\[Clients]\\Customer Acquisition Plan.md", '"/Users/alice/My Project/"Customer\\ Acquisition\\ Plan.md',
          '"/Users/alice/O\'Brien Project/plan.md"', "/Users/alice/My Project/Customer Acquisition Plan.md",
          "/Users/alice/private/plan.md", "~/notes/secret.txt", "C:\\Users\\bob\\x.json", "\\\\server\\share\\y",
          "see /var/tmp/z.log here")
@@ -74,7 +75,7 @@ class ExportTests(ExportCase):
         text = first.read_text(encoding="utf-8")
         events = parse_stream(first.read_bytes())
         self.assertNotIn("effort.sample", {event["kind"] for event in events})
-        for seed in ("/Users/alice", "~/notes", "C:\\", "\\\\server", "/var/tmp", "Acquisition", "Brien", "Clients"):
+        for seed in ("/Users/alice", "~/notes", "C:\\", "\\\\server", "/var/tmp", "Acquisition", "Brien", "Clients", "PrivateSDK"):
             self.assertNotIn(seed, text)
             self.assertNotIn(json.dumps(seed)[1:-1], text)
         self.assertIn(view_export.PATH_MARKER, text)
@@ -103,6 +104,7 @@ class ExportTests(ExportCase):
     def test_option_quoted_and_spaced_paths_leave_no_part_behind(self):
         cases = {
             "cc -I/Users/alice/private/include -o out": "cc -I<path>",
+            "cc -isystem/Users/alice/PrivateSDK/include -o out": "cc -isystem<path>",
             "--include=/Users/alice/x and -L C:\\Users\\bob\\lib": "--include=<path>",
             'open "/Users/alice/My Project/plan file.md" now': "open <path>",
             "open '~/My Notes/a b.txt'": "open <path>",

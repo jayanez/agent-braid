@@ -8,8 +8,8 @@ replay to an explicitly named destination file:
 * every absolute-path-like substring in an event's `data` strings, and the rest of its line, is replaced by
   `PATH_MARKER`, so paths seeded in free text (labels, shared resources, reasons) do not leave the machine.
   A path has no reliable end (a name may hold spaces, quotes, brackets or shell escapes), so redaction runs
-  to the end of the line; an opening quote goes with the path and a one-letter option glued to it (`-I/x`)
-  is kept. Redaction errs on the side of removing text;
+  to the end of the line; an opening quote goes with the path and an option glued to it (`-I/x`,
+  `-isystem/x`) is kept. Redaction errs on the side of removing text;
 * `toolDurationMs` is dropped from `strand.update` (contract v0.2, OD-V4: process memory only, never in a
   recording or export);
 * `source` is kept as it is: its `evidenceRef` path is relative by contract and its hash is retained;
@@ -41,7 +41,7 @@ OMITTED_KINDS = frozenset({"effort.sample"})
 # such as `runs/a.json` intact, and a lone slash (`a / b`) is not a path; a URL path (`https://host/x`) is
 # redacted too, which errs on the side of removing a location. The match runs to the end of the line.
 _ABSOLUTE_PATH = re.compile(
-    r"(?<![\w.~-])(?P<option>-[A-Za-z])?[\"'`]?(?:~?/(?=[^\s/])|[A-Za-z]:[\\/]|\\\\)[^\r\n]*")
+    r"(?<![\w.~-])(?P<option>--?[A-Za-z][\w-]*)?[\"'`]?(?:~?/(?=[^\s/])|[A-Za-z]:[\\/]|\\\\)[^\r\n]*")
 
 
 class ExportError(ValueError):

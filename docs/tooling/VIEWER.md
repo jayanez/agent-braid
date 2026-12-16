@@ -170,8 +170,8 @@ event text (`/…`, `~/…`, `C:\…`, `\\server\…`, and URL paths) with `<pat
 event's source reference and hash, and writes each event in canonical form, so exporting
 the same replay twice gives identical bytes. A path has no reliable end (a name may hold
 spaces, quotes, brackets or shell escapes), so each path is replaced together with the rest
-of its line, opening quote included; `-I/…` keeps only the option. Redaction errs on the
-side of removing text.
+of its line, opening quote included; an option glued to a path (`-I/…`, `-isystem/…`) is
+kept. Redaction errs on the side of removing text.
 `PATH` must name a new file in an existing directory that you own, with no group or other
 permissions, reached without a symbolic link, outside every Git repository (bare ones
 included); an existing file or symbolic link is refused and left untouched. The file is created with owner-only
