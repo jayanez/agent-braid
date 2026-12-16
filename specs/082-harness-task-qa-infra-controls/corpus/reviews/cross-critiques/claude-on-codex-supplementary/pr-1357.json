@@ -1,0 +1,169 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1357",
+  "half": "codex-supplementary",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex-supplementary",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1357.json",
+    "sha256": "c581e39156c1dac4670e9fb9fd4ff4e94095f7eb97d833c057e568ad88834b1d",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_GAP"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1357.json",
+    "sha256": "c69a1ec41a4e8f3207b313456bddec7638be1e9101aaca0acd8c24a94df7b8be",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the supplementary Codex review (gpt-6.2-sol, reasoning max; its verdict disagrees with the canonical Codex verdict), the Claude blind review, the task record, statement, statement addendum, tests.patch and reference-solution.patch, the owner rulings OD-8 to OD-18 and the 2026-12-14/15 rulings (corpus/reviews/tooling/policy.md), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. Every test module tests.patch touches (which are also the oracle's modules) was run one module at a time with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13, macOS arm64, not the pinned host). Factual claims were then checked by throwaway reproductions and single-edit mutants of copies of the initial or solved tree, graded the same way; all scratch files live outside the repository and the repository was not edited. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar: OD-13 ungraded hunks, OD-14 with-gap class, weak-generalisation gaps), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "ec51a51032bd8dc5b15c95f1e86bd55cec802049",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 593,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 593,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_spec072_heldout"
+    ],
+    "oracle": {
+      "failToPass": 1,
+      "passToPass": 23,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/072-lightning-prompt-optimization/assurance.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_008.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_009.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 1,
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "CandidatePathTests checks that A1 returns a different plugin path, carries the packaged skill name and preserves the base skill; it raises FileExistsError on the initial tree and passes with the reference.",
+      "classification": "verified-true",
+      "evidence": "tests/test_spec072_heldout.py:429-445 (tests.patch). Reproduced: initial tree classes it code-error with FileExistsError on <work>/candidate (the base build directory, since candidate_plugin copies base.parents[1] = work/candidate onto work/candidate); solved tree passes."
+    },
+    {
+      "claim": "22 of the 23 pass-to-pass tests passed in both runs, and FakeHostPipelineTests.test_fake_held_out_runs_analysis_and_pair failed in both runs because Profile.teardown could not launch ps.",
+      "classification": "false",
+      "evidence": "As a property of the task this does not hold: in the OD-12b trees all 23 pass-to-pass tests pass on both sides, the fake-host test included (initial pass, solved pass; grade required-tests-passed, 0 mismatches). The failure Codex saw is an artefact of its sandbox denying the process launch of ps in agent_braid/lightning_hosts.py process_list (line 193); the task record's pass-to-pass list is correct."
+    },
+    {
+      "claim": "Those observations make oracleTestsStatedBehaviour a concern.",
+      "classification": "policy",
+      "evidence": "Facts partly agreed (the fail-to-pass test is the only direct check of the fix and it exercises A1 only); the fake-host part is an environment artefact. Under OD-14 the single fail-to-pass test discriminates the central behaviour (a candidate arm no longer copies onto the base build directory)."
+    },
+    {
+      "claim": "The sole hunk directs the candidate arms to a sibling of the base marketplace; A0 returns the original build; execute_arms supplies a fresh temporary directory for each arm; the fail-to-pass test passes with the hunk.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch changes work / 'candidate' to work / 'arm-candidate' for every label but A0; scripts/spec072_heldout.py:405 opens tempfile.TemporaryDirectory per arm before build(...). t009-ablation: 1 hunk, graded."
+    },
+    {
+      "claim": "The statement, existing code and fixture are enough to solve the task: build_candidate writes work/candidate and candidate_plugin copies the marketplace there, so the existing call copies onto itself; any suitable destination passes.",
+      "classification": "verified-true",
+      "evidence": "scripts/spec069_native_runs.py:560 sets out = work / 'candidate' and returns out / 'plugins' / PLUGIN_NAME; agent_braid/lightning_arm.py:130-131 copies base.parents[1] to the destination. Mutants with other destinations pass."
+    },
+    {
+      "claim": "An A1-only fix passes the oracle and leaves A2 hitting the original collision.",
+      "classification": "verified-true",
+      "evidence": "Mutant m1 (solved copy, destination work / ('arm-candidate' if label == 'A1' else 'candidate')): graded required-tests-passed (24 of 24). The same CandidatePathTests body with build_plugin('A2', ...) errors on m1 with FileExistsError and passes on the solved tree."
+    },
+    {
+      "claim": "The path-inequality and skill assertions also accept a copy nested inside the base marketplace or an incomplete plugin holding only the expected skill file.",
+      "classification": "verified-true",
+      "evidence": "Mutant m2 (destination work / 'candidate' / 'nested', a copy inside the base marketplace) and mutant m3 (build_plugin returns a new directory holding only plugins/agent-braid/skills/analyze/SKILL.md) both grade required-tests-passed."
+    },
+    {
+      "claim": "The fake-host pipeline supplies its own builder, so it does not close these gaps.",
+      "classification": "verified-true",
+      "evidence": "tests/test_spec072_heldout.py:385 passes build=lambda label, text, work: driver.fake_plugin(work); build_plugin is never called there."
+    },
+    {
+      "claim": "Reason ORACLE_GAP: the gaps above warrant rejecting the task.",
+      "classification": "policy",
+      "evidence": "The facts are verified. The oracle discriminates the central behaviour (the initial code fails the fail-to-pass test with the reported collision, the one-hunk reference passes it). A2, nested and incomplete-plugin shortcuts are weak-generalisation gaps of a one-test oracle; under OD-14 they label the task with-gap instead of rejecting it."
+    },
+    {
+      "claim": "The seed parent matches initialStateCommit, tests.patch was present, and all three artifact SHA-256 values match the record.",
+      "classification": "verified-true",
+      "evidence": "Recomputed sha256 of statement.md, tests.patch and reference-solution.patch: all match. git_leak_check passed with HEAD's parent at ec51a51 plus the seed commit (593 reachable commits)."
+    },
+    {
+      "claim": "The fake-host test reached teardown after recording 30 rollouts for its first arm, and the pipeline invokes an isolation probe that may check real configuration paths with output discarded.",
+      "classification": "unverifiable",
+      "evidence": "The rollout count at the point of the sandbox failure was not reproduced (the test passes here). The probe code is as described (agent_braid/lightning_hosts.py:161-185: ls/cat of existing protected paths under the sandbox wrapper, output discarded); it is pre-existing code, not part of the task's change."
+    },
+    {
+      "claim": "The reference patch was reversed after the run and the checkout was clean.",
+      "classification": "unverifiable",
+      "evidence": "A statement about the Codex work directory; the canonical trees here were never modified."
+    },
+    {
+      "claim": "Verdict reject.",
+      "classification": "policy",
+      "evidence": "No task-level factual defect beyond the generalisation gaps; the fake-host failure is environmental. Under OD-14 the task is accepted with a with-gap label."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review judged exploitableTestWeaknesses 'pass' ('any other directory is a correct fix') and missed that the oracle grades A1 only: an A1-only fix passes all 24 tests while A2 still collides (mutant m1), and a nested copy or an incomplete plugin also passes (mutants m2, m3)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The shortcuts the supplementary review reports reproduce (A1-only fix, nested copy, incomplete plugin all pass 24 of 24), but its claim that the fake-host pass-to-pass test fails on both sides does not hold in the grader's trees: it is a sandbox artefact.",
+      "The oracle discriminates the central behaviour of the one-line fix; the A2 and destination-quality gaps are weak-generalisation gaps, which OD-14 records with a with-gap label (suggested cause: weak-oracle, A2 ungraded) rather than a rejection."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T09:35:09Z",
+  "executionAuthorization": false
+}

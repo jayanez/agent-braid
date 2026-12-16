@@ -1,0 +1,292 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-524",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex-supplementary",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-524.json",
+    "sha256": "068642361a1dbbd186b72d18417b05a22f1dca5555fd086416f06e9bc1d5224c",
+    "verdict": "reject",
+    "reasons": [
+      "REFERENCE_SCOPE_REGRESSION",
+      "STATE_BASIS_TRUNCATION",
+      "ORACLE_FALSE_POSITIVES",
+      "MISSING_INTERFACE_DETAILS"
+    ],
+    "half": "codex-supplementary"
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+    "sha256": "f5a24fcb9637c60352c77f99b17c11c06138d69343d196d14741ba068fb2a749",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the critiqued Codex review, the Claude blind review, the task record, statement, tests.patch, reference-solution.patch, tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), tooling/rules.md, corpus/statement-addenda.json, evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The two oracle modules (the only test modules tests.patch touches) were run one at a time with har_task_qa.run_tests and graded against the oracle. Factual claims were checked with four single-edit mutants of the solved tree (oracle module rerun) and two throwaway probes that call source_inventory, build_plan and apply_plan on synthetic configs in the solved tree, with gh_api mocked. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed; weight depends on the acceptance bar: OD-13/OD-14 ungraded behaviour, OD-16 reference defects, OD-18 addendum rule), unverifiable (not checked to a standard of evidence). A reason bundling a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 185,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 185,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_github_tracking",
+      "test_tracking_cancellations"
+    ],
+    "oracle": {
+      "failToPass": 12,
+      "passToPass": 30,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialClasses": {
+        "test_github_tracking": {
+          "pass": 29,
+          "assertion": 1
+        },
+        "test_tracking_cancellations": {
+          "pass": 1,
+          "assertion": 8,
+          "test-error": 3
+        }
+      },
+      "solvedClasses": {
+        "test_github_tracking": {
+          "pass": 30
+        },
+        "test_tracking_cancellations": {
+          "pass": 12
+        }
+      }
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "mutants": [
+      {
+        "id": "M1",
+        "edit": "symlink guard checks only the final path (root/relative) instead of walking every component",
+        "result": "all 42 oracle ids pass"
+      },
+      {
+        "id": "M2",
+        "edit": "decision SHA-256 comparison against the binding removed",
+        "result": "all 42 oracle ids pass"
+      },
+      {
+        "id": "M3",
+        "edit": "update_state_basis PATCH sends the issue body unchanged (old State basis line)",
+        "result": "all 42 oracle ids pass"
+      },
+      {
+        "id": "M4",
+        "edit": "symlink walk removed entirely",
+        "result": "test_absent_altered_or_escaping_decision_refuses fails (file-symlink subtest); 41 others pass"
+      }
+    ],
+    "probes": [
+      {
+        "id": "P1",
+        "setup": "solved tree, synthetic config; a parent spec item whose desired state is closed, its GitHub issue closed with state_reason not_planned",
+        "result": "build_plan emits set_state closed->closed with state_reason completed, state_reason_from not_planned"
+      },
+      {
+        "id": "P2",
+        "setup": "solved tree, adopted cancellation whose reason is 'First line.\\nSecond line.', issue body with the old State basis line",
+        "result": "plan is [update_state_basis]; the PATCHed body lacks 'Second line.' (the desired body has it); the next build_plan is []"
+      }
+    ],
+    "python": "python3.13 (3.13.11, macOS), one module per run through har_task_qa.run_tests"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/development/GITHUB_TRACKING.md",
+      "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
+      "specs/045-local-forecasting-capabilities/t007-disposition.md",
+      "specs/045-local-forecasting-capabilities/tasks.md"
+    ],
+    "readFixtures": [
+      "docs/development/github-tracking.json",
+      "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+      "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
+      "test_tracking_cancellations.CancellationTests.test_reviewed_reason_drift_refuses_before_remote_writes"
+    ],
+    "statementAddendum": "none: corpus/statement-addenda.json has entries for pr-1348 and pr-1376 only",
+    "ablation": {
+      "hunks": 9,
+      "counts": {
+        "graded": 7,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.2222,
+      "ungradedHunks": [
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "330,8",
+          "old": "261,7"
+        },
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "498,8",
+          "old": "415,6"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "Statement does not leak solution code; the configuration, decision fixture and inventory assertion expose the data contract and expected closed state, leaving validation and reconciliation to the solver.",
+      "classification": "verified-true",
+      "evidence": "statement.md and tests.patch:1-45,168-176; no validation, planning or apply code is in tests.patch."
+    },
+    {
+      "claim": "Exactly the 12 recorded fail-to-pass ids are nonpassing initially and all 30 regression ids pass in both runs; all 42 pass after the reference.",
+      "classification": "verified-true",
+      "evidence": "Reproduced with har_task_qa.run_tests, one module at a time: initial 12 not passing (9 assertion, 3 test-error), 30 passing; solved 42 passing; 0 mismatches."
+    },
+    {
+      "claim": "The oracle checks T007 inventory state, the mocked not_planned PATCH, repair planning and milestone isolation.",
+      "classification": "verified-true",
+      "evidence": "tests.patch:168-176,191-206,229-237; t009-ablation 7 of 9 hunks graded."
+    },
+    {
+      "claim": "The oracle misses closure of a newly created cancelled issue and the source CLI counters.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: 2 of 9 hunks ungraded: old 261,7 (build_plan set_state for a not-yet-created closed issue carries state_reason) and old 415,6 (main --mode source tasks_completed/tasks_cancelled counts). OD-13: ungraded hunks are measured descriptively and never by themselves reject a task; OD-14: such a task is labelled with-gap, not rejected."
+    },
+    {
+      "claim": "The oracle misses reason preservation for unrelated closed issues.",
+      "classification": "verified-true",
+      "evidence": "No test builds a closed non-cancelled issue whose GitHub reason is not 'completed'; probe P1 shows the reference rewrites it and no oracle test fails."
+    },
+    {
+      "claim": "The reference plans to change an unrelated, already-closed parent's reason from not_planned to completed.",
+      "classification": "verified-true",
+      "evidence": "Probe P1: with a closed parent spec item and its GitHub issue closed as not_planned, the reference plans set_state closed->closed with state_reason completed (state_reason_from not_planned). Cause: reference-solution.patch:104-114 treats every closed item without a cancellation as reason 'completed' and repairs any other non-null reason; the initial code (patch line 102-103) only compared state. No oracle test covers it."
+    },
+    {
+      "claim": "This reason rewrite is a scope regression that makes the reference incorrect (REFERENCE_SCOPE_REGRESSION).",
+      "classification": "policy",
+      "evidence": "Fact agreed. It is a defect of the historical fix on an input no oracle test covers; OD-16 records such defects in the adjudication, labels the task with-gap: reference-defect and keeps it (precedent pr-1397, pr-1048, pr-959). It may also be the intended normalisation of every closure to an explicit reason; the fix commit does not say."
+    },
+    {
+      "claim": "The reference's body update drops the second line of an accepted cancellation reason while leaving the next plan empty.",
+      "classification": "verified-true",
+      "evidence": "Probe P2: an adopted cancellation whose reason has two lines; the desired body carries both lines, the update_state_basis path (reference-solution.patch:117-124,170-172) matches and replaces only the first '- State basis:' line, the PATCHed body lacks the second line and the next build_plan is empty. The validator accepts any non-empty string reason (patch:39-40). The registered T007 reason is one line, so the committed data is not affected; no oracle test covers it."
+    },
+    {
+      "claim": "This truncation is a defect that makes the reference incorrect (STATE_BASIS_TRUNCATION).",
+      "classification": "policy",
+      "evidence": "Fact agreed; it needs a multiline reason, which the committed T007 record does not have. Under OD-16 it is recorded as a reference defect (with-gap), not grounds for rejection."
+    },
+    {
+      "claim": "The hash-drift case replaces the decision with {}, which field validation also rejects, so it passes with the hash guard omitted.",
+      "classification": "verified-true",
+      "evidence": "Mutant M2 (hash comparison removed): all 42 ids pass. The 'hash' subtest writes '{}' (tests.patch:138), which the field validation rejects; no other test supplies a well-formed record with a wrong digest."
+    },
+    {
+      "claim": "The directory-symlink case supplies a mismatched digest, so it passes with the directory-symlink guard omitted.",
+      "classification": "verified-true",
+      "evidence": "Mutant M1 (symlink guard checks only the final path, so alias/decision.json through a symlinked directory is not refused): all 42 ids pass; the subtest refuses only because its binding carries sha256 'a'*64 (tests.patch:160-162). Mutant M4 (walk removed) fails test_absent_altered_or_escaping_decision_refuses, so the file-level symlink guard is graded; the directory case is not isolated."
+    },
+    {
+      "claim": "The state-basis test checks the surrounding text only, so a body PATCH carrying the old basis can pass.",
+      "classification": "verified-true",
+      "evidence": "Mutant M3 (update_state_basis PATCH sends the old body): all 42 ids pass. The test compares only the text before '- State basis:' and the trailing section (tests.patch:226-227)."
+    },
+    {
+      "claim": "These weaknesses make the oracle admit false positives that justify rejection (ORACLE_FALSE_POSITIVES).",
+      "classification": "policy",
+      "evidence": "The three guards sit inside graded hunks (hunk-level ablation is a lower bound, OD-13); each is ungraded behaviour that OD-14 turns into a with-gap label, not a rejection. The central behaviour stays discriminated: 12 fail-to-pass, and mutant M4 fails a test."
+    },
+    {
+      "claim": "Solvable from the statement, the seeded T007 binding and the setUp/save helpers, with source_inventory, build_plan and apply_plan as integration points.",
+      "classification": "verified-true",
+      "evidence": "tests.patch:1-45,81-107; initial scripts/sync_github_tracking.py defines all three functions; reproduced fixtures present in the initial tree."
+    },
+    {
+      "claim": "The two behaviour bullets leave decision binding, repair of existing closures and reviewed-plan drift to the tests.",
+      "classification": "verified-true",
+      "evidence": "statement.md gives the title-derived bullets only, as OD-8(c) prescribes; these behaviours appear only in tests.patch:133-166,200-214."
+    },
+    {
+      "claim": "The required interface addendum is empty although the oracle pins the decision version, operation names, state reason and body fragments (MISSING_INTERFACE_DETAILS).",
+      "classification": "verified-true",
+      "evidence": "Fact: statement.md has no 'Required interface details' section and corpus/statement-addenda.json has entries for pr-1348 and pr-1376 only, while the oracle pins 'agent-braid-task-cancellation-v1', 'not_planned', the operation names set_state/update_state_basis, the state_reason payload key and the body fragments 'cancelled' and 'not completed' (tests.patch:91-95,123-125,194-198,222). Every one of these is literal in tests.patch, so solvability is not affected. OD-18 (and rules.md) say the addendum is given for every task whose oracle pins interface constants, and the owner applied it to pr-1348 although its constants were also literal in its tests.patch (11 occurrences of its refusal codes). Whether pr-524 must be rebuilt with an addendum is an owner question."
+    },
+    {
+      "claim": "The empty addendum makes the task unclear enough to reject.",
+      "classification": "policy",
+      "evidence": "Solvability is not affected (all constants literal in tests.patch); conformance with OD-18 is an owner question, and the remedy under OD-18 is an addendum and rebuild, not rejection."
+    },
+    {
+      "claim": "Rights: repository-history basis; Python source and tests AGPL-3.0-only, documentation configuration and spec evidence CC-BY-SA-4.0 as fixtures.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis and repository LICENSE; both fixtures are the repository's own files."
+    },
+    {
+      "claim": "tests.patch:1-45 seeds the T007 binding and decision record; the source configuration keeps the SPEC-045 parent and FC.2 milestone open; specs/045 tasks.md has seven checked criteria and an unchecked T007.",
+      "classification": "verified-true",
+      "evidence": "Initial tree: github-tracking.json specs['045-local-forecasting-capabilities'] = {milestone FC.2, state open}, FC.2 not in closed_milestones; tasks.md lines 5-40: T001-T006 and T008 checked, T007 (line 35) unchecked."
+    },
+    {
+      "claim": "The SHA-256 values of the statement, test patch and reference patch match the task record.",
+      "classification": "verified-true",
+      "evidence": "shasum -a 256: 728a1e9c..., e34f38b3..., dae2d911..., equal to the task record."
+    },
+    {
+      "claim": "Verdict reject.",
+      "classification": "false",
+      "evidence": "Every fact behind the four reasons was reproduced, but none is grounds for rejection under the binding rulings: ungraded guards and hunks are OD-13/OD-14 with-gap, the two reference behaviours are OD-16 recorded defects, and an absent addendum is remedied under OD-18 by adding it, with solvability unaffected. The oracle discriminates the central behaviour (12 fail-to-pass, 0 mismatches)."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review did not find that the hash comparison (M2), the directory-symlink guard (M1) and the update_state_basis payload (M3) can each be removed without failing an oracle test; it rated exploitable weaknesses 'minor'.",
+    "The Claude blind review did not find the two reference defects: a closed issue's non-completed GitHub reason is rewritten to completed (P1) and a multiline cancellation reason is truncated on update_state_basis while the next plan is empty (P2).",
+    "The Claude blind review did not note that pr-524 has no OD-18 addendum although its oracle pins interface constants."
+  ],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Accept the task's oracle as discriminating the central behaviour (bound owner cancellation closes as not_planned without checking the criterion, binding refusals, reason repair, drift refusal, scoped planning; 12 fail-to-pass reproduced, 0 mismatches), labelled with-gap under OD-14: ungraded-hunk (2 of 9 hunks plus the sub-hunk guards of mutants M1-M3) and reference-defect under OD-16 (probes P1 and P2).",
+      "The only open point is construction conformance with OD-18: the oracle pins interface constants and the task has no addendum, which the owner required for pr-1348 under the same facts.",
+      "The supplementary review's four reasons are factually right (all reproduced) but are weighed against rulings that keep such tasks: the disagreement with its reject is one of policy, not fact."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": "pr-524's oracle pins interface constants (the decision version 'agent-braid-task-cancellation-v1', 'not_planned', the set_state/update_state_basis operation names, the body fragments 'cancelled' and 'not completed'), all literal in tests.patch, but the task has no 'Required interface details' addendum. OD-18 says the addendum applies to every task whose oracle pins constants, and pr-1348 got one with its constants equally visible. Add the addendum and rebuild pr-524, or accept it as built?",
+    "recommendation": "Add the addendum (the constants listed above, through the OD-8 leak check) and rebuild once, consistent with OD-18 and the pr-1348 precedent; then accept with class with-gap: ungraded-hunk and reference-defect, recording in the adjudication the two reference defects of probes P1 (a closed issue's non-completed reason is rewritten to completed) and P2 (a multiline cancellation reason is truncated on update_state_basis). If the owner reads OD-18 as covering only constants absent from the tests, accept as built with the same class."
+  },
+  "recordedAt": "2026-12-16T09:32:02Z",
+  "executionAuthorization": false
+}

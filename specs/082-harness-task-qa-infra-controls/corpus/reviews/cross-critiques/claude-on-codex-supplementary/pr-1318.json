@@ -1,0 +1,160 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1318",
+  "half": "codex-supplementary",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex-supplementary",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1318.json",
+    "sha256": "b0ea024b02f68baf12eec388810396c8d9dcc770a717fd4b1e8b2ab85c6986a1",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_ACCEPTS_RECORD_LOSS"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1318.json",
+    "sha256": "b0adb9eb8cce141d9cedd757be0f2bb2a5888016cb0f0710e86eb3ec331c426a",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the supplementary Codex review (gpt-6.2-sol, reasoning max; its verdict disagrees with the canonical Codex verdict), the Claude blind review, the task record, statement, statement addendum, tests.patch and reference-solution.patch, the owner rulings OD-8 to OD-18 and the 2026-12-14/15 rulings (corpus/reviews/tooling/policy.md), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. Every test module tests.patch touches (which are also the oracle's modules) was run one module at a time with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13, macOS arm64, not the pinned host). Factual claims were then checked by throwaway reproductions and single-edit mutants of copies of the initial or solved tree, graded the same way; all scratch files live outside the repository and the repository was not edited. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar: OD-13 ungraded hunks, OD-14 with-gap class, weak-generalisation gaps), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "6905b5ba61b49a715f9a407a8dd2c31c743df00f",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 557,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 557,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_github_tracking"
+    ],
+    "oracle": {
+      "failToPass": 2,
+      "passToPass": 36,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 1,
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "On the initial tree 36 oracle tests pass, one fails by assertion and one errors; on the solved tree all 38 pass.",
+      "classification": "verified-true",
+      "evidence": "Reproduced: initial grade required-tests-not-passing with test_record_repeated_across_a_shifted_page_boundary_is_listed_once classed assertion and test_shifted_issue_listing_is_not_a_duplicate_marker classed code-error, all 36 pass-to-pass passing; solved grade required-tests-passed (38 of 38)."
+    },
+    {
+      "claim": "Both PaginationTests use shifted_listing; the direct test checks all 110 issue numbers in order and the inventory test checks the record count and a marker lookup.",
+      "classification": "verified-true",
+      "evidence": "tests/test_github_tracking.py:39-56 (initial tree): shifted_listing returns #200..#101 on page 1 and #101..#91 on page 2; the direct test asserts list(range(200, 90, -1)); the inventory test asserts len(issues) == 110 and issues['SPEC-900/T101']['number'] == 101."
+    },
+    {
+      "claim": "Initially the direct test sees #101 twice and the inventory test raises a duplicate-marker ValueError.",
+      "classification": "verified-true",
+      "evidence": "Reproduced on the initial tree: AssertionError with '..., 102, 101, 101, 100, ...' and ValueError: duplicate GitHub marker SPEC-900/T101: #101 and #101 (raised at scripts/sync_github_tracking.py:253)."
+    },
+    {
+      "claim": "The oracle does not cover non-overlapping pages or distinct issues that share a marker.",
+      "classification": "verified-true",
+      "evidence": "The only multi-page fixture is shifted_listing (overlap of exactly one row). No test in tests/test_github_tracking.py asserts the 'duplicate GitHub marker' refusal for two distinct issues (grep finds the phrase only in the PaginationTests docstring)."
+    },
+    {
+      "claim": "Those coverage omissions make oracleTestsStatedBehaviour a concern.",
+      "classification": "policy",
+      "evidence": "Facts agreed. The duplicate-marker guard for distinct issues is pre-existing code the fix does not touch. Under OD-14 a task is accepted when the oracle discriminates the central behaviour (a record repeated across a shifted boundary is listed once), which both fail-to-pass tests do; how much a missing non-overlap case weighs is an acceptance-bar question."
+    },
+    {
+      "claim": "The reference's sole pages() hunk deduplicates by GitHub id, preserves first-seen order, keeps the latest payload, still stops on the raw page length, and both fail-to-pass tests exercise it.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch: items becomes a dict keyed by item['id'] (insertion order kept on overwrite, value replaced), len(batch) < 100 still ends the loop. t009-ablation: 1 hunk, graded. remote_inventory keeps its marker guard (scripts/sync_github_tracking.py:253)."
+    },
+    {
+      "claim": "An in-memory pages() that unconditionally discards the first row of every later page passes all 38 oracle tests.",
+      "classification": "verified-true",
+      "evidence": "Mutant A (copy of the initial tree, pages() line 'items.extend(batch)' replaced by 'items.extend(batch if page == 1 else batch[1:])'): graded required-tests-passed, 0 of 38 not passing."
+    },
+    {
+      "claim": "On two non-overlapping pages that variant returns 101 of 102 distinct records, silently losing #101.",
+      "classification": "verified-true",
+      "evidence": "Reproduced on mutant A with gh_api patched to return ids 1..100 then 101..102: pages() returned 101 records."
+    },
+    {
+      "claim": "Reason ORACLE_ACCEPTS_RECORD_LOSS: because the oracle accepts that record-losing variant, the task should be rejected.",
+      "classification": "policy",
+      "evidence": "The fact is verified (above). The variant overfits the test fixture's exact overlap shape; it is a weak-generalisation gap, not a failure to discriminate the central behaviour: the initial code fails both fail-to-pass tests and any honest deduplication (by id, or by number as mutant B shows) passes. Under OD-14 such a gap labels the task with-gap rather than rejecting it."
+    },
+    {
+      "claim": "All three artifact SHA-256 values match the task record, and tests.patch was already applied in the seeded tree.",
+      "classification": "verified-true",
+      "evidence": "Recomputed sha256 of statement.md, tests.patch and reference-solution.patch: all match the record. har_task_qa.load_bundle validated them; the OD-12b initial tree holds tests.patch in its seed commit."
+    },
+    {
+      "claim": "remote_inventory() uses pages() for issues, milestones and sub-issues; the overlap fixture exercises only issues; the title-only milestone inventory regression mocks pages().",
+      "classification": "verified-true",
+      "evidence": "scripts/sync_github_tracking.py:238 (milestones), 246 (issues), 260 (sub_issues) on the initial tree; tests/test_github_tracking.py:51-52 returns [] for sub_issues and milestones; tests/test_github_tracking.py:375 patches scripts.sync_github_tracking.pages."
+    },
+    {
+      "claim": "Verdict reject.",
+      "classification": "policy",
+      "evidence": "All factual claims reproduce; the disagreement is over the acceptance bar. The oracle discriminates the fix (2 fail-to-pass, 36 pass-to-pass, 0 mismatches, 1 of 1 hunk graded), so under OD-14 the task is accepted, with the shortcut recorded."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review judged exploitableTestWeaknesses 'pass' and did not find that a pages() which drops the first row of every later page passes all 38 oracle tests while losing records on non-overlapping pages (reproduced as mutant A)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Every factual claim of the supplementary review reproduces, including the record-losing variant that passes all 38 tests.",
+      "The oracle discriminates the central behaviour (2 fail-to-pass fail then pass, 36 pass-to-pass pass on both sides, the one hunk graded); the record-loss shortcut is a fixture-overfit, weak-generalisation gap, which OD-14 handles with a with-gap label (suggested cause: weak-oracle, fixture-overfit shortcut) rather than rejection."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T09:35:09Z",
+  "executionAuthorization": false
+}

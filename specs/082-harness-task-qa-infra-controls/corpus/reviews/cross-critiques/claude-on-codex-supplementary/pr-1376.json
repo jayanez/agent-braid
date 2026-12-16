@@ -1,0 +1,242 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1376",
+  "half": "codex-supplementary",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex-supplementary",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1376.json",
+    "sha256": "fe786cce8566cc315c496149a8b7ca0e3d8f68326bdb7be484f9ac800e858266",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_ACCEPTS_FIXED_PSEUDONYM_KEYS",
+      "REFERENCE_REGRESSES_METADATA_ONLY_READS",
+      "REFERENCE_MASKS_EXISTING_SAFE_REFUSAL_CODES"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json",
+    "sha256": "c52a886930f137c64e7471236e8fec457c27f4ca91ace98ea2046881d0d7e204",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the supplementary Codex review (gpt-6.2-sol, reasoning max; its verdict disagrees with the canonical Codex verdict), the Claude blind review, the task record, statement, statement addendum, tests.patch and reference-solution.patch, the owner rulings OD-8 to OD-18 and the 2026-12-14/15 rulings (corpus/reviews/tooling/policy.md), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. Every test module tests.patch touches (which are also the oracle's modules) was run one module at a time with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13, macOS arm64, not the pinned host). Factual claims were then checked by throwaway reproductions and single-edit mutants of copies of the initial or solved tree, graded the same way; all scratch files live outside the repository and the repository was not edited. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar: OD-13 ungraded hunks, OD-14 with-gap class, weak-generalisation gaps), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 610,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 610,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_lightning_adapter",
+      "test_spec074_boundaries"
+    ],
+    "oracle": {
+      "failToPass": 4,
+      "passToPass": 26,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/072-lightning-prompt-optimization/assurance.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+      "specs/074-lightning-trace-consent/assurance.json",
+      "specs/074-lightning-trace-consent/contracts/triplet.md",
+      "specs/074-lightning-trace-consent/evidence/procedure_002.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_006.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_007.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_008.json",
+      "specs/074-lightning-trace-consent/validation-plan.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 12,
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 3
+      },
+      "ungradedFraction": 0.25,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/lightning_adapter.py",
+          "new": "209,11",
+          "old": "195,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "77,7",
+          "old": "77,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "93,9",
+          "old": "93,8"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "On the initial tree 26 oracle tests pass and four error; on the solved tree all 30 pass.",
+      "classification": "verified-true",
+      "evidence": "Reproduced: initial grade required-tests-not-passing, the 4 fail-to-pass tests classed code-error, the 26 pass-to-pass passing; solved grade required-tests-passed."
+    },
+    {
+      "claim": "The statement and addendum give the pinned HMAC interface, and a comment in IdentifierLeakTests.outputs gives the exact 'from None' syntax the reference refusal handlers use.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Required interface details' (from corpus/statement-addenda.json, OD-9); tests.patch tests/test_spec074_boundaries.py IdentifierLeakTests.outputs: 'self.assertIsNone(exc.__cause__)  # raised `from None`: ...'."
+    },
+    {
+      "claim": "That comment makes statementLeaksSolution a concern.",
+      "classification": "policy",
+      "evidence": "The comment names the observable the assertion checks (no __cause__, no shown context); as Codex notes, any implementation that suppresses the chain passes. No rule bars a test comment that restates its assertion; OD-17 classes a leak only when tests.patch quotes a line of the reference verbatim, which this does not."
+    },
+    {
+      "claim": "The domain test checks four known names and separation from the email tag; the rollout test checks the name alongside redaction, rewards and losses; IdentifierLeakTests checks serialized outputs, five refusal cases and an injected raw-id control.",
+      "classification": "verified-true",
+      "evidence": "tests.patch: tests/test_lightning_adapter.py test_each_name_kind_has_its_own_hmac_domain (4 pinned names, 4 distinct hexes, no prefix of the email tag); the rollout test's attemptId assertion; tests/test_spec074_boundaries.py IdentifierLeakTests.outputs (five refusal calls) and test_a_raw_id_in_an_output_is_detected (patched _pseudonym keeps raw ids)."
+    },
+    {
+      "claim": "Both adapter tests raise KeyError for the missing attempt domain, and both leak tests hit a StoreError before completing.",
+      "classification": "verified-true",
+      "evidence": "Reproduced on the initial tree: KeyError: 'attempt' (twice) and agent_braid.lightning_store.StoreError: Run does not exist (the uncaught refusal of rollout_triplets(home, NAME, NAME), twice)."
+    },
+    {
+      "claim": "The rollout name expectation calls the production helper, and the episode assertion checks only format and raw-id absence.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_adapter.py: expected attemptId = adapter._pseudonym(store.RunStore(self.home, 'run-1')._salt(), 'at-1', 'attempt'); tests/test_spec074_boundaries.py: assertRegex(records[4][0]['attemptId'], r'^episode-[0-9a-f]{16}$') plus assertNotIn(episode, text)."
+    },
+    {
+      "claim": "Those properties make oracleTestsStatedBehaviour a concern.",
+      "classification": "policy",
+      "evidence": "Facts agreed; the oracle still discriminates the central behaviour (domain-separated pseudonyms for attempts and episodes and chain-free refusals) on all four fail-to-pass tests."
+    },
+    {
+      "claim": "The _rollout hunk calls RunStore._salt even for metadata-only reads, and _salt creates the salt file when absent: with salt creation failing (EROFS) the initial adapter returns its triplets and the patched one raises OSError.",
+      "classification": "verified-true",
+      "evidence": "agent_braid/lightning_adapter.py (solved):170 calls run._salt() unconditionally; agent_braid/lightning_store.py:193-194 writes a new salt when the file is missing. Probe (no consent, so metadata only; RunStore._write_new patched to raise OSError EROFS): initial returned the triplets (2 for two requests), solved raised OSError [Errno 30]. Without the patch the solved tree's metadata-only read creates the salt file, the initial one does not."
+    },
+    {
+      "claim": "The _transcript allowlist changes the existing safe 'operation-limit' diagnostic to 'other' for an empty operation list.",
+      "classification": "verified-true",
+      "evidence": "Probe with a host transcript whose operations list is empty (digest recomputed): initial 'Host transcript refused: operation-limit', solved 'Host transcript refused: other'. _TRACE_CODES also omits other fixed trace_adapter codes, for example unsupported-source-version and source-content-digest-mismatch (agent_braid/trace_adapter.py:175-183)."
+    },
+    {
+      "claim": "The oracle leaves the allowlist fallback, _source's invalid-salt handling and both evidence-script hunks unverified.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: lightning_adapter.py old 195,7 (_source salt-invalid) and the two scripts/spec074_capture_evidence.py hunks are ungraded (3 of 12). Mutant m2 (code = str(exc), no allowlist) grades required-tests-passed, so the fallback is ungraded inside a graded hunk."
+    },
+    {
+      "claim": "Reasons REFERENCE_REGRESSES_METADATA_ONLY_READS and REFERENCE_MASKS_EXISTING_SAFE_REFUSAL_CODES: these reference defects warrant rejecting the task.",
+      "classification": "policy",
+      "evidence": "Both defects reproduce and no oracle test covers them. OD-16 (owner, 2026-12-15): defects of the historical fix that no oracle test covers are recorded in the adjudication and develop is fixed separately; the frozen reference is never edited and the task is labelled with-gap: reference-defect, not rejected. The ungraded hunks fall under OD-13 (descriptive only)."
+    },
+    {
+      "claim": "The statement, addendum and initial code suffice to solve the task.",
+      "classification": "verified-true",
+      "evidence": "The addendum gives all four domain strings and the digest format; the graded refusal texts are visible in tests.patch."
+    },
+    {
+      "claim": "All 30 oracle tests pass with an adapter that uses a fixed key for attempt and episode names.",
+      "classification": "verified-true",
+      "evidence": "Mutant m1 (solved copy; _pseudonym uses the fixed key b's' * 16, the tests' SALT, when kind is attempt or episode): graded required-tests-passed, 0 of 30 not passing. Using that key at the call sites instead fails the rollout test, because its expectation is computed through the same _pseudonym helper with the run salt; patching the helper defeats that."
+    },
+    {
+      "claim": "The pinned vectors use one salt, the rollout assertion derives its expectation through the same helper, and the leak test supplies one episode salt and checks only the name's shape.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_adapter.py: SALT = b's' * 16 is the only key of the pinned vectors; see the claims above for the helper-derived expectation and the shape-only episode check."
+    },
+    {
+      "claim": "Reason ORACLE_ACCEPTS_FIXED_PSEUDONYM_KEYS: the fixed-key shortcut warrants rejecting the task.",
+      "classification": "policy",
+      "evidence": "The fact is verified. It is a weak-generalisation gap (salt dependence of attempt and episode names is not pinned independently of the helper), not a failure to discriminate the central behaviour; under OD-14 it is a with-gap label."
+    },
+    {
+      "claim": "'Drop raw refusal chains' leaves the five refusal cases and their exact messages to IdentifierLeakTests, and those pinned messages are missing from the required interface details.",
+      "classification": "verified-true",
+      "evidence": "corpus/statement-addenda.json for pr-1376 holds only the three HMAC lines; the oracle pins 'No events for the attempt', 'Run refused', 'Host transcript refused: invalid-json', 'Loom stream refused: execution-authorization' and 'System One episodes refused' (tests/test_spec074_boundaries.py test_no_output_or_error_names_a_source_id). Two of them are new texts of the fix ('No events for the attempt' replaces 'No events for attempt <id>', 'Run refused' is new)."
+    },
+    {
+      "claim": "That gap makes statementClarity a concern.",
+      "classification": "policy",
+      "evidence": "The texts are visible in tests.patch, so the task stays solvable. But OD-18 (owner, 2026-12-15) applies the 'Required interface details' rule to every task whose oracle pins an interface constant, and the pr-1348 addendum added under it includes refusal codes and message fragments; by that ruling the pr-1376 addendum is incomplete. Whether to extend it and rebuild is an owner decision."
+    },
+    {
+      "claim": "Rights: the patches change project-authored AGPL-3.0-only files and add synthetic test inputs.",
+      "classification": "verified-true",
+      "evidence": "Both patches touch only agent_braid/, scripts/ and tests/ files of this repository; the rights basis of the task record matches."
+    },
+    {
+      "claim": "The three declared SHA-256 values match, and tests.patch was already present in the tree.",
+      "classification": "verified-true",
+      "evidence": "Recomputed sha256 of statement.md, tests.patch and reference-solution.patch: all match; har_task_qa.load_bundle validated them and the OD-12b seed commit holds tests.patch."
+    },
+    {
+      "claim": "The pseudonym changes affect the triplet attemptId of rollouts and System One episodes, and the rollout regression keeps the source rolloutId.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch: _rollout passes attempt_name and _system_one passes _pseudonym(salt, episodeId, 'episode') as the attempt argument of _triplet; tests/test_lightning_adapter.py still expects rolloutId 'ro-1'."
+    },
+    {
+      "claim": "Three tests added by the boundary-test patch are pass-to-pass checks for process launches, content-free run records and MCP isolation.",
+      "classification": "verified-true",
+      "evidence": "test_a_process_inside_a_bl4_path_fails_it, test_run_telemetry_records_carry_no_content and test_no_mcp_module_or_runtime_tool_reaches_lightning are in the record's passToPass and pass on both trees."
+    },
+    {
+      "claim": "Verdict reject.",
+      "classification": "policy",
+      "evidence": "All factual claims reproduce. Two reasons are reference defects (OD-16: record, not reject) and one is a weak-generalisation gap (OD-14: with-gap). The open point is the incomplete addendum under OD-18, which is a construction question for the owner, not a reason to reject the oracle."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review did not report that the reference makes a metadata-only rollout read create the run's salt file (and fail on a read-only store) or that the transcript allowlist masks fixed trace_adapter codes such as operation-limit as 'other' (both reproduced).",
+    "The Claude blind review judged exploitableTestWeaknesses 'pass' ('pinned digests ... close shortcuts'); a _pseudonym that ignores the salt for attempt and episode names passes all 30 tests (mutant m1).",
+    "The Claude blind review treated the refusal texts in the tests as sufficient and did not check them against OD-18, under which the oracle's pinned refusal texts belong in the statement addendum."
+  ],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Every factual claim of the supplementary review reproduces; none shows that the oracle fails to discriminate the central behaviour (4 fail-to-pass, 26 pass-to-pass, 0 mismatches).",
+      "The reference defects fall under OD-16 (record, label with-gap: reference-defect) and the fixed-key shortcut under OD-14 (with-gap), so neither supports rejection.",
+      "The oracle pins refusal texts that the statement addendum does not give; OD-18 applies the addendum rule uniformly, so the task's construction does not yet conform and only the owner can order the addendum change and rebuild."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": "pr-1376's oracle pins five refusal texts ('No events for the attempt', 'Run refused', 'Host transcript refused: invalid-json', 'Loom stream refused: execution-authorization', 'System One episodes refused'), two of them new in the fix, while its statement addendum gives only the HMAC lines. Under OD-18, should these texts be added to corpus/statement-addenda.json and the task rebuilt (its reviews superseded), as for pr-1348?",
+    "recommendation": "Add the refusal texts to the addendum and rebuild through the same leak check (Recommended), then accept pr-1376 labelled with-gap with causes reference-defect (salt file created on a metadata-only read; trace codes masked as 'other') and ungraded-hunk / weak-oracle (fixed-key pseudonyms pass); do not reject it."
+  },
+  "recordedAt": "2026-12-16T09:35:09Z",
+  "executionAuthorization": false
+}
