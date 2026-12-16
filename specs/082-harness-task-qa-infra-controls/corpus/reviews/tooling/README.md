@@ -35,3 +35,9 @@ apps, browser, computer use and hooks disabled, web search disabled). It keeps t
 final message, the event log and `run.json` (input and output hashes, leak check,
 command audit) outside the repository; the committed review records cite those hashes.
 Nothing here grants authority (`executionAuthorization` false).
+
+`policy.md` binds the cross-critiques run with `critique.py` on 2026-12-16. The critics read the
+bytes now kept in `policy-20261216.txt` (SHA-256 `5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579`,
+the `policy.sha256` every critique record cites). `policy.md` itself was edited afterwards only
+to rewrite one quoted relative link so that it resolves from this folder; verify a critique's
+policy hash against `policy-20261216.txt`.

@@ -5,10 +5,14 @@ Built on 2026-12-16 for the cross-critiques of pr-1134, pr-524 and pr-1348 run w
 OD-18 from `spec.md` and the section "Rulings after the OD-4 cross review" from
 `evidence/owner-decisions-20261213.md`. It grants no authority.
 
+This copy has one relative link rewritten so it resolves from this folder. The bytes the
+critics read (SHA-256 5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579, the
+`policy.sha256` cited by every critique) are kept unchanged in `policy-20261216.txt`.
+
 ## spec.md, OD-8 to OD-18
 
 - **OD-8 Task construction amendment (2026-12-13).** Answer "Enmendar y reconstruir
-  (Recomendado)" ([record](evidence/owner-decisions-20261213.md)), after the blind
+  (Recomendado)" ([record](../../../evidence/owner-decisions-20261213.md)), after the blind
   Claude review found systemic construction defects. This amends the construction
   conventions above and supersedes them where they differ; the conventions on family,
   canary, resource budget, pinned host and the 256-id limit stand. (a) The
