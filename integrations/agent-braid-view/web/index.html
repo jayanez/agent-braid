@@ -96,6 +96,18 @@
   <section class="panel hero" aria-label="Main view" data-i18n-label="hero.label">
   <div id="main-view" tabindex="-1">
   <section class="timeline" id="timeline-section" aria-labelledby="timeline-title" hidden>
+    <section id="delegation" hidden aria-labelledby="deleg-title">
+      <header class="ph">
+        <h2 id="deleg-title" data-i18n="deleg.title">Delegation</h2>
+        <select id="deleg-session" aria-label="Session" data-i18n-label="deleg.session"></select>
+        <button id="deleg-toggle" type="button" class="ghost sm"></button>
+      </header>
+      <div id="deleg-chart">
+        <div id="deleg-root"></div>
+        <div id="deleg-children"></div>
+        <button id="deleg-more" class="ghost sm" type="button" hidden></button>
+      </div>
+    </section>
     <header class="ph">
       <h2 id="timeline-title" data-i18n="tl.title">Live sessions</h2>
       <span class="count" id="loom-count"></span>

@@ -687,16 +687,15 @@ host decisions and writes no host configuration.
 
 | Track | Scope | State |
 |---|---|---|
-| VIS.1 (VIS.1a closed 2026-11-03: loopback server, `agent-braid view` CLI, web viewer; VIS.1d dashboard relaunch 2026-11-05: live loom, plan map, Explore 3D, `view open`) | VIS.1a coordination slice (probes and census first, contract, adapters, loopback server, `--watch`, replay, Claude hooks, web viewer), go/no-go checkpoint, then VIS.1b (OTLP, recording, export, effort pack, frames) (SPEC-061, 39 tasks) | Specification accepted (T001, 2026-11-01); ADR 0032 and ADR 0033 accepted; milestone #25 published; probes T030 and T032 verified, T031 unobserved, census T038 met, mostly self-development (2026-11-01); checkpoint T035 by 2027-01-31 |
-| VIS.2 | Claude Code mod pane (SPEC-062) | Planned |
-| VIS.3 | Codex hooks and `notify`, Codex MCP App and terminal UI (SPEC-063) | Planned |
-| VIS.4 | Cursor, OpenCode, Pi and other hosts (SPEC-064) | Planned |
+| VIS.1 | VIS.1a coordination viewer; VIS.1b manual local replay export (SPEC-061 T021) | T035 re-scoped VIS.1b on 2026-12-14. Export remains open. |
+| VIS.2 | Claude Code mod pane | Deferred at T035 |
+| VIS.3 | Codex-specific app, hooks and terminal UI | Deferred at T035 |
+| VIS.4 | Isolated ThinkRail/Pi capability check | Re-scoped at T035. UI check pending. |
 
-Gates: ADR 0032 (companion boundary) and ADR 0033 (vendored Three.js r186,
-founder) and owner review T001, all accepted 2026-11-01; owner-run host
-verification receipts and the T035 checkpoint (by 2027-01-31) remain. VIS.2–VIS.4
-get specifications and milestones only after T035 records keep. The track is independent
-of the core, M4.x and HAR and gates none of them. Extra cash spend EUR 0.
+See the [T035 owner checkpoint](specs/061-activity-viewer/evidence/checkpoint-2026-12-14.md)
+for the census, owner observations and limits. The VIS track has no gate on core,
+M4.x or HAR. The Switchboard pilot has its own qualification in
+[SPEC-093](specs/093-switchboard-pilot/spec.md).
 
 ## BL — Braid Lightning
 

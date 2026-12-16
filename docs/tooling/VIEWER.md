@@ -214,6 +214,10 @@ short, salted id that is stable while the viewer runs. Untimed analysis plans ar
 drawn on this axis. Zoom in, Zoom out and Fit move the time window; a zoomed window
 that reaches "now" keeps following it.
 
+**Delegation.** Above the timeline, the selected session branches into its observed subagents. A tool event highlights the node and timeline bead. Select either to inspect the agent or exact tool event. Closed nodes carry the recorded outcome, including unknown. Up to five children occupy individual slots; expand the overflow to inspect the rest. Use the session menu for another eligible session. Timeline only restores the full timeline and is remembered locally. Below 768 CSS pixels the switch alternates the full-width views. Reduced motion keeps the labels and selection.
+
+To reproduce the walkthrough, run `agent-braid view serve --no-discover --replay examples/view/delegation.jsonl` from the checkout. Choose Start and step through the first twelve events in either layout. This is a synthetic replay. At T035 compare which agent was active, which event supports that answer, and whether an unknown closure was interpreted correctly.
+
 **Plan map.** One analysis report at a time (choose it in the panel): operations in
 columns by their declared waits, and pairs drawn as "may collide", "must wait",
 "independent" or "unknown". It has no time axis and states no order of execution.

@@ -203,12 +203,12 @@ per-probe owner authorization but no ADR, and run first.
   `tests/test_view_docs.py`; updated for VIS.1b at its closure. Dependencies:
   T028, T041, T043. Verification: procedure_015. Done 2026-11-03: VIS.1a closure
   PR.
-- [ ] T035 (REQ-015; Q-VIS1): Go/no-go checkpoint after the VIS.1a slice, by
+- [x] T035 (REQ-015; Q-VIS1): Go/no-go checkpoint after the VIS.1a slice, by
   2027-01-31 (OD-8): the owner opens the viewer on census or real sessions, records a
   descriptive Q-VIS1 observation (procedure_hvis1) and the census result, and
   decides keep, re-scope or close as Deferred for VIS.1b and VIS.2–VIS.4. If the
   date passes without a slice, VIS.1 closes as Deferred. Dependencies: T029,
-  T034, T038. Evidence: `evidence/checkpoint-<date>.md`.
+  T034, T038. Evidence: [owner decision and observations](evidence/checkpoint-2026-12-14.md).
   Owner 2026-11-05: wait for real use on the owner's repositories (Agent Braid, Smart Notes,
   Kinetiq), decide early rather than at the deadline (review reminder 2026-11-19), and use the
   opt-in viewer usage telemetry (`view serve --telemetry local`, T075) as one input.
@@ -239,7 +239,10 @@ per-probe owner authorization but no ADR, and run first.
   shape-unpinned gap, and reopening is deferred until a resumed-session contract exists.
   Done 2026-11-03 (#1025, #1026, #1029); closure findings 1, 2 and 6 were resolved earlier by #1013.
 
-## VIS.1b — Effort, recording, export and frames
+## VIS.1b — Local replay export
+
+T021 is the active task after T035. T014, T018, T022, T027 and T039 are deferred
+and retained below for historical traceability. They are outside this delivery.
 
 - [ ] T014 (REQ-002 / SC-002): Host stream adapters (`claude -p` stream-json,
   `codex exec --json`) with the usage and identifier field allowlist, and the
@@ -258,12 +261,12 @@ per-probe owner authorization but no ADR, and run first.
   `agent_braid/view_serve.py`, `agent_braid/view_cli.py`,
   `tests/test_view_serve.py`. Dependencies: T035 (keep), T017, T018.
   Verification: procedure_007.
-- [ ] T021 (REQ-007 / SC-007; REQ-008 / SC-008): `view_export.py` minimal export
-  from a recorded or replay file (`--from`) with SPEC-043 destination rules,
-  exclusive creation and absolute-path replacement; `export` subcommand. Files:
-  `agent_braid/view_export.py`, `agent_braid/view_cli.py`,
-  `tests/test_view_export.py`. Dependencies: T020, T039. Verification:
-  procedure_007, procedure_008.
+- [ ] T021 (REQ-008 / SC-008): Implement explicit local export from an existing
+  validated replay with SPEC-043 destination rules and deterministic redaction.
+  Omit effort events; preserve permitted source references. Reject invalid input
+  and refused destinations without creating a file. Verify round-trip replay.
+  Files: `agent_braid/view_export.py`, `agent_braid/view_cli.py`, `tests/test_view_export.py`.
+  Dependencies: T020, T035. Verification: procedure_008.
 - [ ] T027 (REQ-011 / SC-011): `view_render.py` ASCII, braille, SVG and RGBA
   frames; `/frame.svg` and `/frame.txt`. Files: `agent_braid/view_render.py`,
   `tests/test_view_render.py`. Dependencies: T035 (keep), T020. Verification:
@@ -588,3 +591,7 @@ work. Goal: REQ-029, the same experience in Claude Code, Codex and OpenCode.
   each delivery closure. Dependencies: T036. VIS.1a: done 2026-11-03 (evidence #1017, which is the frozen
   candidate 62a44fb7; the owner closure approval record
   `owner-review-vis1a-closure-20261103.json` in the next PR). The box stays open until the VIS.1b closure.
+
+## Delegation overview candidate
+- [ ] T087 (REQ-030 to REQ-036): Compare timeline-only and synchronized overview on the same replay. Record five-second comprehension, event selection, concurrency and unknown closure with the operator at T035.
+- [ ] T088 (REQ-030 to REQ-036): Verify the desktop and narrow layout, cursor reversal, source filters, overflow, unknown close and reduced motion on the release candidate.

@@ -89,6 +89,7 @@ assurance record and the [roadmap](../../ROADMAP.md) for those boundaries.
 | [SPEC-089: analyze-work-validity-codex-opencode](../../specs/089-analyze-work-validity-codex-opencode/spec.md) | [Host parity](https://github.com/jayanez/agent-braid/milestone/39) |
 | [SPEC-090: lightning-evaluation-v2](../../specs/090-lightning-evaluation-v2/spec.md) | [BL.2c — Lightning tool-level kind-choice fix](https://github.com/jayanez/agent-braid/milestone/36) (provisional, OD-10; draft, human review pending) |
 | [SPEC-091: invocation-gate](../../specs/091-invocation-gate/spec.md) | [BL.2c — Lightning tool-level kind-choice fix](https://github.com/jayanez/agent-braid/milestone/36) (provisional, OD-15; draft, human review pending) |
+| [SPEC-093: Switchboard](../../specs/093-switchboard-pilot/spec.md) | Switchboard — single-host pilot (unpublished; operator comparison pending) |
 
 On 2026-11-28 the source inventory has 86 specs across 40 declared milestone identities; every spec appears once in this index. Earlier inventory note (historical): SPEC-051 extends FC.2/#20; M4.6 (SPEC-052, SPEC-053 and SPEC-057 to SPEC-059) is in progress (SPEC-052 host verification and native gate runs recorded; nothing released) and its local tracking entries create no remote milestone, issue or Project record until a separately authorized publication; HAR.1/HAR.2/HAR.3 are draft planning additions with separate scoped publication receipts; VIS.1 (SPEC-061) is a draft planning addition whose milestone and issues are created only after merge through the reviewed tracking reconciliation. SPEC-045 remains FC.2/#20; SPEC-046, SPEC-047, SPEC-054 and draft SPEC-060 extend M4.5/#19. For M4.5: ten source specs, 131 task obligations (102 checked, 29 unchecked), 3 historically closed parents, 1 closed SPEC-054 parent and 6 open parents: 141 desired records. Historical evidence retains its original validation boundary; [current M4.5 alignment](../tooling/M45_ALIGNMENT.md) and [integration provenance](../../specs/047-local-technical-telemetry/integration-review.md) distinguish source review, current integration and pending acceptance.
 Frozen publication receipts, assurance/evidence records, founder decisions and
@@ -139,12 +140,11 @@ spend EUR 0.
 |---|---|
 | [SPEC-061: activity-viewer](../../specs/061-activity-viewer/spec.md) | VIS.1 — Activity viewer (#25) |
 
-VIS is an independent track: VIS.1 (SPEC-061) is in progress (VIS.1a closed 2026-11-03, VIS.1d dashboard relaunch 2026-11-05, VIS.1b behind the T035 checkpoint); VIS.2 (Claude Code
-mod pane), VIS.3 (Codex hooks and `notify`, MCP App and terminal UI) and VIS.4 (other hosts) are
-planned in the [derived tracks](../../specs/061-activity-viewer/tracks.md) and get
-their own specs and milestones when started. The track never gates the core,
-M4.x or HAR, and planning creates no execution authority.
-
+VIS is an independent track. The
+[T035 checkpoint](../../specs/061-activity-viewer/evidence/checkpoint-2026-12-14.md)
+re-scoped VIS.1b to local replay export, deferred VIS.2 and VIS.3, and limited
+VIS.4 to an isolated ThinkRail/Pi capability check. Scope details are in
+[derived tracks](../../specs/061-activity-viewer/tracks.md).
 
 ## Proposed Claude Code workflow program
 

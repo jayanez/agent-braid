@@ -1,0 +1,3 @@
+# Proposed decision · local interactive boundary
+Status: proposed, conditional on native verification and operator comparison.
+Use a separately started interactive client limited to explicitly attached sessions. Keep Loom cookies, SSE, replay and ingest observational. Validate form kind, destination and options against current host state before sending. Disconnect clears question content. A timeout after sending requires reconciliation. A missing form cannot establish who answered. Compare with opening the native session; ship response support only after owner review. No approved ADR or additional authority is implied.

@@ -22,6 +22,16 @@ written only after T035 records keep for the track. Until then each probe receip
 (T030–T033) adds its findings to the matching section below, so the later
 specification starts from observed host behavior.
 
+## T035 disposition (2026-12-14)
+
+[The owner checkpoint](evidence/checkpoint-2026-12-14.md) supersedes the
+planned scopes above. VIS.1b is local replay export. VIS.2 and VIS.3 are
+Deferred. VIS.4 is limited to a ThinkRail/Pi capability check with an isolated
+project. Record host versions, available tools and a synthetic artifact path
+if observed. Capture any gap in the surfaces matrix or a dated receipt.
+This decision opens no implementation milestone for VIS.4. The rest of this
+file preserves the earlier research for possible follow-up.
+
 ## Probe findings for VIS.1 (2026-11-01)
 
 From `evidence/hv-t030-20261101.json` and `hv-t032-20261101.json`; they bind T016

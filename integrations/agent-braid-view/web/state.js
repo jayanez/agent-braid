@@ -295,20 +295,20 @@ function laneRecord(bySeq, lane, rec, sessionEndMs, sessionEndX) {
   for (const update of updates) {
     if (!positioned(update)) continue; // an update with no position starts or ends no span
     if (waiting) {
-      waiting.toMs = waiting.fromMs === null ? null : msOf(update); waiting.toX = update.x; waiting.open = false;
+      waiting.toMs = waiting.fromMs === null ? null : msOf(update); waiting.toX = update.x; waiting.toSeq = update.seq; waiting.open = false;
       waitSpans.push(waiting);
       waiting = null;
     }
     // T061: what the event says it waits on and on what basis; a v0.1 wait states neither (both null).
     if (update.state === "waiting") {
-      waiting = { seq: update.seq, fromMs: msOf(update), fromX: update.x, toMs: null, toX: null, open: true,
+      waiting = { seq: update.seq, fromMs: msOf(update), fromX: update.x, toMs: null, toX: null, toSeq: null, open: true,
         waitingOn: typeof update.waitingOn === "string" ? update.waitingOn : null,
         basis: update.waitingBasis === "declared" || update.waitingBasis === "observed" ? update.waitingBasis : null };
     }
   }
   if (waiting) {
     if (close && positioned(close)) {
-      waiting.toMs = waiting.fromMs === null ? null : msOf(close); waiting.toX = close.x; waiting.open = false;
+      waiting.toMs = waiting.fromMs === null ? null : msOf(close); waiting.toX = close.x; waiting.toSeq = close.seq; waiting.open = false;
     }
     waitSpans.push(waiting);
   }
@@ -740,9 +740,9 @@ export function decodeHash(text) {
 
 // ---------------------------------------------------------------- per-viewer preferences
 
-// Only the language choice and the last view are stored, in this browser, never sent anywhere. Every access is
+// Language, last view, delegation layout and panel expansion are local display preferences. No event or selection is stored. Every access is
 // guarded: private windows and blocked storage must leave the page working.
-const PREFERENCE_KEYS = new Set(["lang", "view", "panel.detail", "panel.side"]);
+const PREFERENCE_KEYS = new Set(["lang", "view", "panel.detail", "panel.side", "delegation"]);
 const PREFERENCE_PREFIX = "agent-braid-view.";
 
 export function readPreference(key) {
