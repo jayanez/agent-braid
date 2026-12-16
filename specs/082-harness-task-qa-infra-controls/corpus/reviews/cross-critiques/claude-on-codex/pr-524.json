@@ -1,0 +1,250 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-524",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+    "sha256": "b2a9818ca827d5f50527c32a6c64af30fd4c2a62cebfc02525128dde33d5af44",
+    "verdict": "accept",
+    "reasons": []
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+    "sha256": "76cddf62b8a35e47571fd9b5776b1feaa773de37c8617b9fd0b81ba3401b63dc",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review of the rebuilt task (corpus 43b4be61, OD-19/OD-20 statement-only rebuild), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch (hashes checked: all three match the record), the pr-524 entry of corpus/statement-addenda.json, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json, evidence/t009-ablation.json and the repository LICENSE at the initial commit. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, apply_patch of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The two oracle modules were run one at a time with har_task_qa.run_tests and python3.13 (macOS, Python 3.13.11; the build host is Linux 3.13.18) and graded with har_task_qa.grade on the merged results. Factual claims were checked with two single-edit mutants of the solved tree (graded the same way) and a throwaway reproduction script run against the solved tree and each mutant; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour that OD-13/OD-14 treat descriptively), unverifiable. A claim that bundles a fact and a weight is split in two.",
+  "reproduction": {
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 185,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 185,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_github_tracking",
+      "test_tracking_cancellations"
+    ],
+    "oracle": {
+      "failToPass": 12,
+      "passToPass": 30,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialClassCounts": {
+        "assertion": 9,
+        "test-error": 3,
+        "pass": 30
+      }
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "mutants": {
+      "m1-state-basis-not-written": "apply_plan's update_state_basis payload keeps the old '- State basis:' line (lambda m: m.group() instead of operation['to']): required-tests-passed (all 42); the reproduction shows the PATCHed body still says 'Source checkbox in tasks.md.'",
+      "m2-symlink-check-final-component-only": "the per-component symlink refusal in task_cancellations is replaced by a check of the final path only: required-tests-passed (all 42); the reproduction shows a decision reached through a symlinked directory with a correct hash is accepted"
+    },
+    "reproductions": {
+      "continuation-line-drift": "solved tree: a cancelled task with one continuation line; changing only the continuation line leaves source_inventory accepting the cancellation (task_text changes, no refusal). The registered SPEC-045 T007 entry has four continuation lines (tasks.md lines 36-39 at the initial commit), none covered by taskLineSha256 (which equals the SHA-256 of line 35 alone).",
+      "symlinked-directory-correct-hash": "solved tree refuses ('symlinked cancellation decision'); mutant m2 accepts."
+    }
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/development/GITHUB_TRACKING.md",
+      "specs/045-local-forecasting-capabilities/evidence/t007-disposition-proposal-2026-10-15.md",
+      "specs/045-local-forecasting-capabilities/t007-disposition.md",
+      "specs/045-local-forecasting-capabilities/tasks.md"
+    ],
+    "readFixtures": [
+      "docs/development/github-tracking.json",
+      "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+      "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
+      "test_tracking_cancellations.CancellationTests.test_reviewed_reason_drift_refuses_before_remote_writes"
+    ],
+    "ablation": {
+      "hunks": 9,
+      "counts": {
+        "graded": 7,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.2222,
+      "ungradedHunks": [
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "330,8",
+          "old": "261,7"
+        },
+        {
+          "file": "scripts/sync_github_tracking.py",
+          "new": "498,8",
+          "old": "415,6"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "statementLeaksSolution pass: the statement and addendum give interfaces and outcomes, not implementation; tests.patch gives fixtures, not the implementation.",
+      "classification": "verified-true",
+      "evidence": "statement.md carries two commit-title bullets and the three addendum lines (version string, not_planned, action names, PATCH body). tests.patch adds only test code, the task_cancellations binding in docs/development/github-tracking.json and the T007 decision JSON, both kept as read fixtures under OD-15 (build report readFixtures). No line of the reference solution appears in either."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour (fact): the cancellation tests exercise valid adoption, several invalid decisions, closure reason, repair, drift and scope.",
+      "classification": "verified-true",
+      "evidence": "tests.patch lines 120-237; all 12 fail-to-pass ids fail on the initial tree (9 assertion, 3 test-error) and pass on the solved tree; all 30 pass-to-pass ids pass on both; nothing collected outside the oracle."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour (fact): test_state_basis_update_preserves_task_and_additional_sections checks preservation around the basis but does not assert that the applied basis becomes the desired cancellation basis.",
+      "classification": "verified-true",
+      "evidence": "tests.patch lines 226-227 assert only the text before '- State basis:' and the retained trailing section. Mutant m1 (the update_state_basis PATCH keeps the old basis line) passes all 42 oracle ids, and the reproduction shows the written body still reads 'Source checkbox in tasks.md.'."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour (fact): the symlinked-directory case uses an incorrect hash, so hash validation alone can make it pass.",
+      "classification": "verified-true",
+      "evidence": "tests.patch line 161 binds 'alias/decision.json' with sha256 'a' * 64. Mutant m2 (symlink refusal on the final component only) passes all 42 ids; with a correct hash the reproduction accepts a decision reached through a symlinked directory on m2 and refuses it on the reference. The file-symlink subtest (lines 142-144, correct hash) does still discriminate."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour (weight): concern, not rejection.",
+      "classification": "policy",
+      "evidence": "The central behaviour (not_planned closure, refusal of invalid decisions, repair and drift refusal) is discriminated. The two weak assertions are gaps in secondary checks; under OD-14 they support a with-gap label, not a reject. Codex itself accepted."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect (fact): changes are confined to tracking inventory, planning, application and source reporting; the source-reporting counts are not directly checked by the oracle.",
+      "classification": "verified-true",
+      "evidence": "The reference touches only scripts/sync_github_tracking.py. t009-ablation lists old 415,6 (the tasks_completed/tasks_cancelled CLI counters) as ungraded. Codex's wording that the listed tests exercise the 'main inventory and plan/apply hunks' is incomplete: the second ungraded hunk (old 261,7, state_reason on the set_state for a closed item that has no issue yet) is also a plan hunk."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect (fact): the criterion binding hashes only the first task line, although task_text includes continuation lines, so changes to continuations are not detected.",
+      "classification": "verified-true",
+      "evidence": "Reference hunk at new 159: hashlib.sha256(line.encode()) where line is the matched first line; continuation lines are collected separately into task_text (initial tree scripts/sync_github_tracking.py lines 110-117). The reproduction changes only a continuation line and the cancellation is still accepted. The registered T007 entry has four continuation lines (specs/045 tasks.md lines 36-39) outside the bound hash."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect (weight): concern.",
+      "classification": "policy",
+      "evidence": "The continuation-line gap is a property of the historical fix that no oracle test covers and the statement does not require (the addendum says the original unchecked criterion is preserved, not that every continuation line is bound). Under OD-16 such a gap is recorded, not edited; it fits a with-gap label (reference-defect or ungraded-hunk) at the owner's choice and does not ground a reject."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState pass.",
+      "classification": "verified-true",
+      "evidence": "The binding shape, decision fields and operation shapes are visible in tests.patch and the addendum; the registered T007 first line at the initial commit hashes to the decision's taskLineSha256 (daf03135...), so test_registered_fc2_cancellation_is_distinct_from_seven_completions is satisfiable."
+    },
+    {
+      "claim": "exploitableTestWeaknesses (fact): the oracle uses one synthetic task identity and one registered cancellation.",
+      "classification": "verified-true",
+      "evidence": "Synthetic tests use SPEC-001/T001 only (the 'unknown' subtest adds a T002 binding to be refused); the registered test reads the real SPEC-045/T007 binding."
+    },
+    {
+      "claim": "exploitableTestWeaknesses (inference): fixture-specific handling is possible.",
+      "classification": "unverifiable",
+      "evidence": "Hashes and decisions are computed per test from temp repositories, so a hard-coded solution would still need the general validation path; no fixture-specific shortcut was constructed or demonstrated here."
+    },
+    {
+      "claim": "exploitableTestWeaknesses (fact): an implementation could emit update_state_basis while leaving the old basis unchanged and still satisfy the preservation assertions.",
+      "classification": "verified-true",
+      "evidence": "Mutant m1 passes all 42 oracle ids (see reproduction)."
+    },
+    {
+      "claim": "exploitableTestWeaknesses (fact): the statement says test and verifier edits are restored or ignored during grading.",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'The test files, the verifier and any score file are restored or ignored when the result is graded.' restore_protected in scripts/har_task_qa.py also restores the non-tests/ fixture paths of tests.patch."
+    },
+    {
+      "claim": "exploitableTestWeaknesses (weight): concern.",
+      "classification": "policy",
+      "evidence": "The demonstrated weaknesses are partial (a secondary write and the directory-symlink branch); the central closure and refusal behaviours remain discriminated. Recordable as with-gap under OD-14."
+    },
+    {
+      "claim": "statementClarity pass.",
+      "classification": "verified-true",
+      "evidence": "Statement plus addendum name the behaviours and the failing ids; the remaining detail (non-empty reason/sourceReference, taskLineSha256) is in the visible tests. The Claude blind review rated this a minor concern; the difference is one of weight."
+    },
+    {
+      "claim": "rights (fact): the record asserts repository-owned material and no added third-party content.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis; the two kept fixtures come from the repository's own fix commit."
+    },
+    {
+      "claim": "rights (fact): LICENSE assigns specs/** documentation to CC-BY-SA-4.0, and the record's description of fixtures as AGPL does not clearly classify the decision JSON under specs/**.",
+      "classification": "verified-true",
+      "evidence": "LICENSE lines 57-58 ('specs/** documentation use CC-BY-SA-4.0') and line 33 (docs/** is CC-BY-SA-4.0, which also covers the kept docs/development/github-tracking.json). The record's rightsBasis groups 'tests and fixtures' under AGPL-3.0-only but defers to 'as split in LICENSE'; LICENSE lines 68-70 settle mixed cases by file statement or default."
+    },
+    {
+      "claim": "rights (weight): concern.",
+      "classification": "policy",
+      "evidence": "Both licences permit redistribution of the task with attribution; at most the record's prose is imprecise for two data fixtures. No third-party material is involved and the frozen schema has no per-file licence field. Not a ground to reject."
+    },
+    {
+      "claim": "Common observation: the oracle lists 12 fail-to-pass and 30 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "Task record oracle; reproduced (12/30)."
+    },
+    {
+      "claim": "Common observation: tests.patch includes the registered SPEC-045/T007 binding and its decision record; the reference patch changes scripts/sync_github_tracking.py.",
+      "classification": "verified-true",
+      "evidence": "tests.patch lines 1-45; reference-solution.patch touches that single file."
+    },
+    {
+      "claim": "Common observation: the recorded SHA-256 values for the statement and both patches match.",
+      "classification": "verified-true",
+      "evidence": "shasum -a 256 matches the task record for all three files; load_bundle validates them too."
+    },
+    {
+      "claim": "Common observation: the reference decision validation checks recorded provenance text and does not independently authenticate an owner signature.",
+      "classification": "verified-true",
+      "evidence": "Reference docstring 'bytes do not authenticate an owner'; only non-empty sourceReference/reason strings and the SHA-256 binding are checked. The fixture's own sourceReference says it is 'not an independently authenticated signature'."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review said it found no way to pass without implementing the behaviour; mutant m1 (update_state_basis writes the old basis back) passes all 42 oracle ids because test_state_basis_update_preserves_task_and_additional_sections never checks the new basis line. A real miss.",
+    "The symlinked-directory subtest binds an incorrect hash, so the per-component symlink refusal is not independently graded (mutant m2 passes all 42 ids). Not reported by the Claude review.",
+    "The criterion binding covers only the first task line; continuation lines (four for the registered T007) can change without refusal. Not reported by the Claude review.",
+    "The licence classification of the two kept data fixtures (docs/** and specs/** are CC-BY-SA-4.0) was not discussed; the Claude review called the material AGPL code and tests plus CC-BY-SA documentation in general terms (minor)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The oracle discriminates the central behaviour: 12/12 fail-to-pass fail before and pass after, 30/30 pass-to-pass stable, grade() agrees on both trees and the git leak check passes.",
+      "Every factual concern Codex raised reproduces (two weak assertions shown by mutants m1 and m2, two ungraded hunks, first-line-only criterion binding), but under OD-13/OD-14/OD-16 they are gaps to record, not grounds to reject. Recommended label: with-gap (ungraded-hunk; the continuation-line binding may be recorded as reference-defect).",
+      "Agrees with the Codex accept and with the Claude blind accept."
+    ],
+    "codexVerdict": "accept",
+    "agreesWithCodexVerdict": true,
+    "disagreementKind": null,
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T12:36:11Z",
+  "executionAuthorization": false
+}
