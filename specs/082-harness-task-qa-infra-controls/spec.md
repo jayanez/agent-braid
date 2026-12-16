@@ -453,6 +453,20 @@ expressible.
   recorded as `with-gap: oracle-overspecified`. The audit is not exhaustive (its candidate
   script misses f-string fragments and names that also exist elsewhere in the initial tree;
   the mutant check found ten such items by hand), and this is recorded as its limit.
+- **OD-28 Public constants the OD-23 audit missed (2026-12-16).** Answer "with-gap y fuera del
+  limpio (Recomendado)". The cross-critiques of the OD-27 tasks found public constants that
+  their oracles pin and their addenda omit (`pr-1026`: `BUNDLE_FILES` and the `stream-truncated`
+  reason; `pr-668`: the `host marker` message fragment and the 4096-byte limit; `pr-959`:
+  `client_hello`). No further rebuild: the three tasks are labelled
+  `with-gap: statement-underspecified` and are outside the clean subset.
+- **OD-29 Disclosures in `pr-1049` and `pr-668` (2026-12-16).** Answer "Fuga parcial, fuera
+  del limpio (Recomendado)". The exact rendered sandbox rules in the `pr-1049` `tests.patch` and
+  the single-`lstat` technique in the `pr-668` statement (a fix-commit bullet kept by OD-8(c))
+  are treated like OD-17: `with-gap: partial-leak`, outside the clean subset.
+- **OD-30 `pr-1069` central integration ungraded (2026-12-16).** Answer "Aceptar fuera del
+  limpio (Recomendado)". The oracle grades the process-table and lineage components but not the
+  supervisor integration the title names (a broken watchdog passes). The task is accepted with
+  `with-gap: ungraded-central-integration`, outside the clean subset.
 
 ## Open questions
 

@@ -146,3 +146,9 @@ Labels verbatim; no run is authorized (`executionAuthorization` false).
 | Q8. `pr-1077`, `pr-1069` | Weak oracle; host-limited oracle (`cross-critiques/codex-on-claude/pr-1077.json`, `claude-on-codex/pr-1069.json`). | "Aceptar ambas con with-gap (Recomendado)" | OD-26 in `spec.md`. |
 
 | Q9. Scope of OD-23 | The audit (`evidence/t012-od23-audit/`) finds pinned constants missing from 12 statements; some are private names or exact reference lines, and the audit is not exhaustive. | "Anexo solo de interfaz pública (Recomendado)" | OD-27 in `spec.md`. |
+| Q10. Missed public constants | `pr-1026`, `pr-668`, `pr-959` (`cross-critiques/codex-on-claude/` and `claude-on-codex/` of 2026-12-16). | "with-gap y fuera del limpio (Recomendado)" | OD-28 in `spec.md`. |
+| Q11. Disclosures | `pr-1049` sandbox rules in `tests.patch`; `pr-668` single-`lstat` bullet. | "Fuga parcial, fuera del limpio (Recomendado)" | OD-29 in `spec.md`. |
+| Q12. `pr-1069` | Supervisor integration ungraded. | "Aceptar fuera del limpio (Recomendado)" | OD-30 in `spec.md`. |
+
+For Q10 to Q12 the owner's first answer was "Qué nos proporciona más precisión y fiabilidad?
+Pregunta interactiva de nuevo", read as a criterion and a request to re-ask, not a decision.
