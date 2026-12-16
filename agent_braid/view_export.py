@@ -5,12 +5,11 @@ The export reads a recorded or replay loom stream that must validate as a whole,
 replay to an explicitly named destination file:
 
 * `effort.sample` events are always omitted (T035 scope: no effort pack, no `--include-effort`);
-* every absolute-path-like substring in an event's `data` strings is replaced by `PATH_MARKER`, so paths
-  seeded in free text (labels, shared resources, reasons) do not leave the machine. A quoted path is replaced
-  up to the last matching quote on its line, so a quote character inside the name does not end it early; a
-  path glued to a one-letter option (`-I/x`) keeps only the option; an unquoted path has no reliable end (a
-  name may hold spaces), so it is replaced up to the end of its line. Redaction errs on the side of
-  removing text;
+* every absolute-path-like substring in an event's `data` strings, and the rest of its line, is replaced by
+  `PATH_MARKER`, so paths seeded in free text (labels, shared resources, reasons) do not leave the machine.
+  A path has no reliable end (a name may hold spaces, quotes, brackets or shell escapes), so redaction runs
+  to the end of the line; an opening quote goes with the path and a one-letter option glued to it (`-I/x`)
+  is kept. Redaction errs on the side of removing text;
 * `toolDurationMs` is dropped from `strand.update` (contract v0.2, OD-V4: process memory only, never in a
   recording or export);
 * `source` is kept as it is: its `evidenceRef` path is relative by contract and its hash is retained;
@@ -38,13 +37,11 @@ PATH_MARKER = "<path>"
 OMITTED_KINDS = frozenset({"effort.sample"})
 
 # A path starts as a POSIX absolute or home-relative path (`/x`, `~/x`), a Windows drive path (`C:\x`,
-# `C:/x`) or a UNC path (`\\server\x`). The look-behind keeps relative paths such as `runs/a.json` intact;
-# a URL path (`https://host/x`) is redacted too, which errs on the side of removing a location.
-_START = r"(?:~?/|[A-Za-z]:[\\/]|\\\\)"
-_STOP = r"\s\"'`<>|,;()\[\]{}"
-# A quoted path runs to the last matching quote on its line; an unquoted one to the end of its line.
-_QUOTED_PATH = re.compile(rf"(?P<quote>[\"'`]){_START}[^\r\n]*(?P=quote)")
-_ABSOLUTE_PATH = re.compile(rf"(?<![\w.~-])(?P<option>-[A-Za-z])?{_START}[^{_STOP}][^\r\n]*")
+# `C:/x`) or a UNC path (`\\server\x`), possibly behind an opening quote. The look-behind keeps relative paths
+# such as `runs/a.json` intact, and a lone slash (`a / b`) is not a path; a URL path (`https://host/x`) is
+# redacted too, which errs on the side of removing a location. The match runs to the end of the line.
+_ABSOLUTE_PATH = re.compile(
+    r"(?<![\w.~-])(?P<option>-[A-Za-z])?[\"'`]?(?:~?/(?=[^\s/])|[A-Za-z]:[\\/]|\\\\)[^\r\n]*")
 
 
 class ExportError(ValueError):
@@ -58,7 +55,6 @@ class InvalidReplay(ExportError):
 def redact(value: Any) -> Any:
     """`value` with every absolute-path-like substring of every string replaced by `PATH_MARKER`."""
     if isinstance(value, str):
-        value = _QUOTED_PATH.sub(lambda match: f"{match['quote']}{PATH_MARKER}{match['quote']}", value)
         return _ABSOLUTE_PATH.sub(lambda match: f"{match['option'] or ''}{PATH_MARKER}", value)
     if isinstance(value, list):
         return [redact(item) for item in value]

@@ -18,9 +18,10 @@ from tests.test_view_cli import invoke
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "tests/fixtures/view/loom/valid-corpus.jsonl"
-SEEDS = ("/Users/alice/My Project/Customer Acquisition Plan.md", "/Users/alice/private/plan.md",
-         "~/notes/secret.txt", "C:\\Users\\bob\\x.json", "\\\\server\\share\\y", "see /var/tmp/z.log here",
-         '"/Users/alice/O\'Brien Project/plan.md"')
+SEEDS = ("C:\\[Clients]\\Customer Acquisition Plan.md", '"/Users/alice/My Project/"Customer\\ Acquisition\\ Plan.md',
+         '"/Users/alice/O\'Brien Project/plan.md"', "/Users/alice/My Project/Customer Acquisition Plan.md",
+         "/Users/alice/private/plan.md", "~/notes/secret.txt", "C:\\Users\\bob\\x.json", "\\\\server\\share\\y",
+         "see /var/tmp/z.log here")
 
 
 def _is_text(spec):
@@ -31,17 +32,17 @@ def seeded_corpus() -> bytes:
     """The valid corpus with absolute paths seeded into every free-text field of every event."""
     events = [json.loads(line) for line in CORPUS.read_text(encoding="utf-8").splitlines()]
     seeded = 0
-    for index, event in enumerate(events):
+    for event in events:
         specs = DATA_SPECS_BY_VERSION[event["schemaVersion"]][event["kind"]] or {}
         for name, spec in specs.items():
-            seed = SEEDS[(index + seeded) % len(SEEDS)]
+            seed = SEEDS[seeded % len(SEEDS)]
             if _is_text(spec) and name in event["data"]:
                 event["data"][name] = f"{event['data'][name] or ''} {seed}".strip()
                 seeded += 1
             elif spec[0] == "list" and spec[1] == TEXT and name in event["data"]:
                 event["data"][name] = [*event["data"][name], seed][: spec[2]]
                 seeded += 1
-    assert seeded >= 3, seeded
+    assert seeded >= len(SEEDS), seeded  # every seed lands in at least one field
     return "".join(json.dumps(event) + "\n" for event in events).encode("utf-8")
 
 
@@ -73,7 +74,7 @@ class ExportTests(ExportCase):
         text = first.read_text(encoding="utf-8")
         events = parse_stream(first.read_bytes())
         self.assertNotIn("effort.sample", {event["kind"] for event in events})
-        for seed in ("/Users/alice", "~/notes", "C:\\", "\\\\server", "/var/tmp", "Acquisition", "Brien"):
+        for seed in ("/Users/alice", "~/notes", "C:\\", "\\\\server", "/var/tmp", "Acquisition", "Brien", "Clients"):
             self.assertNotIn(seed, text)
             self.assertNotIn(json.dumps(seed)[1:-1], text)
         self.assertIn(view_export.PATH_MARKER, text)
@@ -103,11 +104,13 @@ class ExportTests(ExportCase):
         cases = {
             "cc -I/Users/alice/private/include -o out": "cc -I<path>",
             "--include=/Users/alice/x and -L C:\\Users\\bob\\lib": "--include=<path>",
-            'open "/Users/alice/My Project/plan file.md" now': 'open "<path>" now',
-            "open '~/My Notes/a b.txt'": "open '<path>'",
+            'open "/Users/alice/My Project/plan file.md" now': "open <path>",
+            "open '~/My Notes/a b.txt'": "open <path>",
             "see /Users/alice/My Project/plan.md and runs/a.json": "see <path>",
             "label /Users/alice/My Project/Customer Acquisition Plan.md": "label <path>",
-            'open "/Users/alice/O\'Brien Project/plan.md" now': 'open "<path>" now',
+            'open "/Users/alice/O\'Brien Project/plan.md" now': "open <path>",
+            "C:\\[Clients]\\Customer Acquisition Plan.md": "<path>",
+            'cp "/Users/alice/My Project/"Customer\\ Acquisition\\ Plan.md .': "cp <path>",
             "first /Users/alice/a b\nsecond line": "first <path>\nsecond line",
             "and/or a / b": "and/or a / b",
         }

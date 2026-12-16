@@ -168,10 +168,10 @@ stream as a whole; an invalid one exits 1 and creates nothing. The copy omits ev
 `effort.sample` event and every live-only tool duration, replaces every absolute path in
 event text (`/…`, `~/…`, `C:\…`, `\\server\…`, and URL paths) with `<path>`, keeps each
 event's source reference and hash, and writes each event in canonical form, so exporting
-the same replay twice gives identical bytes. A quoted path is replaced up to the last
-matching quote on its line, `-I/…` keeps only the option, and an unquoted path is replaced
-up to the end of its line, because a name may hold spaces; redaction errs on the side of
-removing text.
+the same replay twice gives identical bytes. A path has no reliable end (a name may hold
+spaces, quotes, brackets or shell escapes), so each path is replaced together with the rest
+of its line, opening quote included; `-I/…` keeps only the option. Redaction errs on the
+side of removing text.
 `PATH` must name a new file in an existing directory that you own, with no group or other
 permissions, reached without a symbolic link, outside every Git repository (bare ones
 included); an existing file or symbolic link is refused and left untouched. The file is created with owner-only
