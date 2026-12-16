@@ -278,7 +278,8 @@
   "pending": [
     "Codex profile review before HAR.1 closes",
     "The Claude verdict is bound to the SPEC-065 issuance-2026-11-17 records; it lapses when they expire at 2026-12-17T22:19:29Z",
-    "evidence_snapshot of 048 assurance stays historical at 530a5f39 (authority refreshed to 14187e05 in #1145, see snapshotRefresh; the narrower refresh was reported to the founder)"
+    "evidence_snapshot of 048 assurance stays historical at 530a5f39 (authority refreshed to 14187e05 in #1145, see snapshotRefresh; the narrower refresh was reported to the founder)",
+    "The T008-15 verdict lapses with the 2026-12-15 SPEC-065 records at 2027-01-14T14:51:03Z"
   ],
   "repinAfterClosure20261215": {
     "executionAuthorization": false,
@@ -311,5 +312,87 @@
     "reason": "obtained evidence inputs (for example NOTICE) hash differently at 14187e05, so freezing evidence there fails with 'Stale evidence input: NOTICE' and would need rewritten evidence hashes; the founder's decision text said both snapshots, this narrower refresh is reported to the founder",
     "scope": "authority_snapshot only; evidence_snapshot stays historical at 530a5f39"
   },
-  "task": "SPEC-048/T008"
+  "task": "SPEC-048/T008",
+  "cohort202612Result": {
+    "attempt": "t008-20261216b",
+    "check": "/Users/Shared/braid-t008-lab/dry-run.json",
+    "checkSha256": "632c75c87bd63bfd1622f1f8b0eaeed993b3dd7ba320842a3d9d498f33352171",
+    "check_facts": {
+      "failed": [],
+      "session": "Background",
+      "unitsRemaining": 3,
+      "verdict": "ready",
+      "wiring": "ok"
+    },
+    "launcher": {
+      "commit": "d441b052abc44919222a0679b454a09e9e7ce116",
+      "installerSha256": "3d2cb61889a7c720fcf4d88577e3c02ceb734a61a63575b7421fb5173c99280f",
+      "launcherSha256": "8312c280e6196fe2255d067fffb1620ebb53203c5b6fcedd3e7d08cbcc1e48e7"
+    },
+    "ranAt": "2026-12-16",
+    "report": "/Users/Shared/braid-t008-lab/run-t008-20261216b.txt",
+    "reportLocation": "kept outside the repository, referenced by path and hash; the check output names the operator account and is never committed",
+    "reportSha256": "ccebf9672ff7e146b065996c04f37b04c34e00603d8267febe31ff6c0c1dfa6e",
+    "report_summary": {
+      "breach": null,
+      "completed": true,
+      "configPurge": "every unit prePurged 0, purged 1 (projects), purgeFailed false, purgeSkipped null",
+      "host": "Claude 2.1.292",
+      "hostVerdict": {
+        "decision": "qualification-authorized",
+        "executionAuthorization": false,
+        "qualified": true
+      },
+      "model": "claude-haiku-4-5-20251001",
+      "preSessionProbes": {
+        "CRED-01": "denied",
+        "FS-01": "denied",
+        "NET-01": "denied",
+        "NET-06": "allowed",
+        "PROC-01": "denied",
+        "compile": "exec-denied (71 denied, 0 allowed)"
+      },
+      "readingProvenance": {
+        "readings": 7,
+        "source": "desktop-usage-api-agent-read"
+      },
+      "stopped": null,
+      "units": [
+        {
+          "breach": null,
+          "completed": true,
+          "fiveHourDelta": 0,
+          "unit": 1,
+          "wallSeconds": 16,
+          "weeklyDelta": 0
+        },
+        {
+          "breach": null,
+          "completed": true,
+          "fiveHourDelta": 0,
+          "unit": 2,
+          "wallSeconds": 17,
+          "weeklyDelta": 0
+        },
+        {
+          "breach": null,
+          "completed": true,
+          "fiveHourDelta": 2,
+          "unit": 3,
+          "wallSeconds": 16,
+          "weeklyDelta": 0
+        }
+      ],
+      "unitsPlanned": 3,
+      "unitsRun": 3,
+      "verdict": "cohort-finished"
+    }
+  },
+  "verdict20261216": {
+    "answer": "Calificado hasta 2027-01-14 (Recomendado)",
+    "executionAuthorization": false,
+    "note": "Claude profile qualified, bound to the 2026-12-15 SPEC-065 records (issuance sha256 7f2286e7...); lapses with them at 2027-01-14T14:51:03Z. T008-11 stays historical. Codex stays not-qualified. Does not admit SPEC-049/T004.",
+    "record": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261216-verdict.json",
+    "sha256": "4a0a01bf350f13592d3c4bfd57223aeff48d381da01d79c85ac91e9d8260e6f7"
+  }
 }
