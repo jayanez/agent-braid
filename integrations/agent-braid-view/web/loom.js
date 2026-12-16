@@ -1467,7 +1467,7 @@ let viewApplied = false;
 
 let timeline = null;
 
-// During playback the label, state, tool facts and waits are the lane as it stood at the cursor (its tools, close and
+// During playback the label, state and tool facts are the lane as it stood at the cursor (its tools, close and
 // outcome so far; a lane not opened yet states nothing more); the geometry stays the full loom, clipped at the
 // cursor. The name is the full loom's.
 function laneInfo(drawn) {
@@ -1476,7 +1476,7 @@ function laneInfo(drawn) {
   const lane = state.cursor < totalCount() ? atCursor().byStrand.get(drawn.strandId) : drawn;
   if (!lane) {
     const parts = [name, sub, t("tl.notOpened")];
-    return { aria: parts.join(", "), tip: parts.join(" · "), mark: "", duration: "–", name, sub, state: null, tools: new Map(), waits: [] };
+    return { aria: parts.join(", "), tip: parts.join(" · "), mark: "", duration: "–", name, sub, state: null, tools: new Map() };
   }
   const range = lane.openKnown
     ? formatClock(lane.openMs - axisMin()) + " – " + (lane.closeKnown && lane.closeMs !== null ? formatClock(lane.closeMs - axisMin()) : t("agent.endNotObserved"))
@@ -1490,7 +1490,7 @@ function laneInfo(drawn) {
   if (waiting.totalMs > 0) parts.push(t("tl.waited", { text: formatDuration(waiting.totalMs) }));
   const mark = lane.state === "finished" ? { ok: "✓", error: "✕", cancelled: "⊘" }[lane.outcome] || "?" : lane.state === "running" ? "▶" : lane.state === "waiting" ? "⏸" : "?";
   const tools = new Map(lane.toolMarks.map((tool) => [tool.seq, tool]));
-  return { aria: parts.join(", "), tip: parts.join(" · "), mark, duration, name, sub, state: lane.state, tools, waits: lane.waitSpans };
+  return { aria: parts.join(", "), tip: parts.join(" · "), mark, duration, name, sub, state: lane.state, tools };
 }
 
 function crossingTip(crossing) {

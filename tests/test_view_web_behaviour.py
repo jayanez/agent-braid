@@ -105,6 +105,7 @@ const observe = () => ({
   hashes: (globalThis.hashWrites || []).slice(),
   timeline: { hidden: find("timeline-section").hidden, classes: classes("timeline-box"),
               rows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option").map((node) => node.attrs["aria-label"]),
+              tethers: find("timeline-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("tether")).map((node) => node.attrs.d),
               tips: find("timeline-box").descendants().filter((node) => node.attrs["data-tip"]).map((node) => node.attrs["data-tip"]),
               selectedRows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option" && node.attrs["aria-selected"] === "true").length,
               note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent),
@@ -308,6 +309,13 @@ class TimelineTests(PageBehaviourCase):
         at_seven = self.drive([{"range": 7}], hash="", model=model)[-1]["timeline"]
         self.assertEqual(at_seven["classes"].get("tether"), 1, at_seven["classes"])
         self.assertEqual(at_seven["classes"].get("waiting"), 1, at_seven["classes"])
+        # mixed time: an untimed event before the wait must not move the wait off the drawn axis
+        next(event for event in events if event["seq"] == 6)["at"] = {"relMs": 0, "basis": "sequence-only"}
+        model = json.loads(json.dumps(build_model(parse_stream("".join(json.dumps(event) + "\n" for event in events).encode("utf-8")))))
+        seven, end, back = (result["timeline"] for result in self.drive([{"range": 7}, {"range": 13}, {"range": 7}], hash="", model=model)[-3:])
+        self.assertEqual(seven["classes"].get("tether"), 1, seven["classes"])
+        self.assertEqual(seven["tethers"], end["tethers"])  # drawn where the full timeline draws it
+        self.assertEqual(back["classes"], seven["classes"])
 
     def test_the_timeline_is_the_default_and_the_scene_is_not_loaded_until_asked_for(self):
         first = self.first()

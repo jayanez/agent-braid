@@ -280,9 +280,14 @@ export function createTimeline(container, hooks) {
         const closedShown = lane.closeSeq !== null && shown.has(lane.closeSeq);
         const status = closedShown ? "finished" : info.state === "unknown" ? "unknown" : "running";
         // the thread, split where it waits; a wait names its target and basis only when the event states them (T061)
-        // waits as they stood at the cursor: one starts only at a shown event and stays open until a shown one ends it
-        const spans = info.waits.filter((span) => shown.has(span.seq)).map((span) => ({ span, from: sx(span.fromX),
-          to: sx(span.toX === null ? Math.max(limit, span.fromX) : Math.min(span.toX, Math.max(limit, span.fromX))) }))
+        // waits as they stood at the cursor, in this axis: one starts only at a shown event and stays open until a
+        // shown event ends it
+        const spans = lane.waitSpans.filter((span) => shown.has(span.seq)).map((span) => {
+          const open = span.toSeq === null || !shown.has(span.toSeq);
+          const asShown = { ...span, open, toX: open ? null : span.toX };
+          return { span: asShown, from: sx(asShown.fromX),
+            to: sx(asShown.toX === null ? Math.max(limit, asShown.fromX) : Math.min(asShown.toX, Math.max(limit, asShown.fromX))) };
+        })
           .filter((item) => item.to > item.from || item.span.open);
         let at = startX;
         const pieces = [];
