@@ -7,9 +7,10 @@ replay to an explicitly named destination file:
 * `effort.sample` events are always omitted (T035 scope: no effort pack, no `--include-effort`);
 * every absolute-path-like substring in an event's `data` strings is replaced by `PATH_MARKER`, so paths
   seeded in free text (labels, shared resources, reasons) do not leave the machine. A quoted path is replaced
-  up to its closing quote, a path glued to a one-letter option (`-I/x`) keeps only the option, and an
-  unquoted path continues across spaces while the next word still contains a separator, so a name with
-  spaces does not leak its tail. Redaction errs on the side of removing text;
+  up to the last matching quote on its line, so a quote character inside the name does not end it early; a
+  path glued to a one-letter option (`-I/x`) keeps only the option; an unquoted path has no reliable end (a
+  name may hold spaces), so it is replaced up to the end of its line. Redaction errs on the side of
+  removing text;
 * `toolDurationMs` is dropped from `strand.update` (contract v0.2, OD-V4: process memory only, never in a
   recording or export);
 * `source` is kept as it is: its `evidenceRef` path is relative by contract and its hash is retained;
@@ -41,9 +42,9 @@ OMITTED_KINDS = frozenset({"effort.sample"})
 # a URL path (`https://host/x`) is redacted too, which errs on the side of removing a location.
 _START = r"(?:~?/|[A-Za-z]:[\\/]|\\\\)"
 _STOP = r"\s\"'`<>|,;()\[\]{}"
-_QUOTED_PATH = re.compile(rf"(?P<quote>[\"'`]){_START}[^\"'`\r\n]*(?P=quote)")
-_ABSOLUTE_PATH = re.compile(
-    rf"(?<![\w.~-])(?P<option>-[A-Za-z])?{_START}[^{_STOP}]+(?:\s+[^{_STOP}/\\]*[/\\][^{_STOP}]*)*")
+# A quoted path runs to the last matching quote on its line; an unquoted one to the end of its line.
+_QUOTED_PATH = re.compile(rf"(?P<quote>[\"'`]){_START}[^\r\n]*(?P=quote)")
+_ABSOLUTE_PATH = re.compile(rf"(?<![\w.~-])(?P<option>-[A-Za-z])?{_START}[^{_STOP}][^\r\n]*")
 
 
 class ExportError(ValueError):

@@ -18,8 +18,9 @@ from tests.test_view_cli import invoke
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "tests/fixtures/view/loom/valid-corpus.jsonl"
-SEEDS = ("/Users/alice/private/plan.md", "~/notes/secret.txt", "C:\\Users\\bob\\x.json", "\\\\server\\share\\y",
-         "see /var/tmp/z.log here")
+SEEDS = ("/Users/alice/My Project/Customer Acquisition Plan.md", "/Users/alice/private/plan.md",
+         "~/notes/secret.txt", "C:\\Users\\bob\\x.json", "\\\\server\\share\\y", "see /var/tmp/z.log here",
+         '"/Users/alice/O\'Brien Project/plan.md"')
 
 
 def _is_text(spec):
@@ -72,7 +73,7 @@ class ExportTests(ExportCase):
         text = first.read_text(encoding="utf-8")
         events = parse_stream(first.read_bytes())
         self.assertNotIn("effort.sample", {event["kind"] for event in events})
-        for seed in ("/Users/alice", "~/notes", "C:\\", "\\\\server", "/var/tmp"):
+        for seed in ("/Users/alice", "~/notes", "C:\\", "\\\\server", "/var/tmp", "Acquisition", "Brien"):
             self.assertNotIn(seed, text)
             self.assertNotIn(json.dumps(seed)[1:-1], text)
         self.assertIn(view_export.PATH_MARKER, text)
@@ -96,15 +97,18 @@ class ExportTests(ExportCase):
 
     def test_relative_paths_in_text_are_kept(self):
         self.assertEqual(view_export.redact("see runs/a.json and ./b"), "see runs/a.json and ./b")
-        self.assertEqual(view_export.redact(["/etc/x", {"k": "a ~/y b"}, 3]), ["<path>", {"k": "a <path> b"}, 3])
+        self.assertEqual(view_export.redact(["/etc/x", {"k": "a ~/y b"}, 3]), ["<path>", {"k": "a <path>"}, 3])
 
     def test_option_quoted_and_spaced_paths_leave_no_part_behind(self):
         cases = {
-            "cc -I/Users/alice/private/include -o out": "cc -I<path> -o out",
-            "--include=/Users/alice/x and -L C:\\Users\\bob\\lib": "--include=<path> and -L <path>",
+            "cc -I/Users/alice/private/include -o out": "cc -I<path>",
+            "--include=/Users/alice/x and -L C:\\Users\\bob\\lib": "--include=<path>",
             'open "/Users/alice/My Project/plan file.md" now': 'open "<path>" now',
             "open '~/My Notes/a b.txt'": "open '<path>'",
-            "see /Users/alice/My Project/plan.md and runs/a.json": "see <path> and runs/a.json",
+            "see /Users/alice/My Project/plan.md and runs/a.json": "see <path>",
+            "label /Users/alice/My Project/Customer Acquisition Plan.md": "label <path>",
+            'open "/Users/alice/O\'Brien Project/plan.md" now': 'open "<path>" now',
+            "first /Users/alice/a b\nsecond line": "first <path>\nsecond line",
             "and/or a / b": "and/or a / b",
         }
         for text, expected in cases.items():
