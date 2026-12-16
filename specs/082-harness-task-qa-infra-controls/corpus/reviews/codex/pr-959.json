@@ -1,0 +1,161 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-959",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959.json",
+    "sha256": "5f856138c4988955e557c0330df1b67a2d1e5dcd3b015b0d140af64b28637b8f"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/statement.md",
+      "sha256": "191015624dcd2e823e60cb34c63d3bd28cbf1e5a6e470567cd087b6ad4a2f6c2"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/tests.patch",
+      "sha256": "f82b55592ee471a3b92a37e4e8071738c3d49d66dd4c27450ede5c2a2f74a61a"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/reference-solution.patch",
+      "sha256": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+    "failToPass": 107,
+    "passToPass": 49
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-959.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_harness_qualification_probes.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_containment_macos.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 17,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement, record, patches, oracle test bodies, and relevant initial implementation through static inspection, and checked the three recorded artifact hashes. I did not run the tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json give extensive names, shapes, and outcome contracts, but do not provide solution code. The added test bodies in _task/tests.patch specify examples and assertions rather than the reference implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The tests cover many meaningful profile, probe, quota, and bundle outcomes, but BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping only injects a callback that raises. It never tests an unreadable file through credential_values, allowing the reference implementation to silently skip it despite the statement's explicit failure requirement."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The reference patch changes only agent_braid/harness_qualification_probes.py and its catalog, runner, arena, session, and bundle hunks are exercised by the listed tests. However, credential_values catches every OSError and continues, so a permission-denied credential file is silently omitted and the runner cannot raise credential-scan-unavailable as required. The patch also consumes a launch-profile hook that the initial MacOSContainment and ContainmentPolicy do not provide; this deliberately fails closed, but leaves the default F4 runner unable to pass with that native backend."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The interface constants are supplied in _task/addendum.json and the tests show many concrete expectations. However, the statement identifies the underlying work only as RV-04 to RV-15 and RV-24 to RV-27, without explaining those review items; a solver must reconstruct much of the intended behavior from a large test module."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "The credential tests accept a reader that skips unreadable files: the positive test supplies readable JSON and explicitly accepts a missing directory, while the error test substitutes a callback that raises directly. The reference patch demonstrates this gap. Launch-profile success is also exercised through doubles in F4RunnerTests and ReviewF4Tests, not through the initial native backend."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md clearly lists the tests and numerous interfaces, but its sole behavioral summary is a set of unexplained review identifiers. The requested scope is large, and important operational behavior such as fail-closed credential discovery must be inferred from individual test names and assertions."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-959.json states that the material is from the repository's own history with no third-party additions. repo/LICENSE assigns software and executable tests AGPL-3.0-only and documentation CC-BY-SA-4.0, permitting reuse subject to the applicable attribution, notice, and share-alike requirements."
+    }
+  },
+  "commonObservations": [
+    "The oracle lists 107 fail-to-pass and 49 pass-to-pass tests, all in test_harness_qualification_probes.",
+    "The recorded SHA-256 values for the statement and both patches match the local files.",
+    "The reference patch makes launch-profile execution dependent on backend hooks; the initial native backend lacks those hooks, and the tests use doubles for successful launch-profile execution."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "REFERENCE_DEFECT: The reference credential reader silently skips permission errors despite the stated requirement to abort an unreadable credential scan.",
+    "ORACLE_GAP: The credential tests do not exercise unreadable files through the actual reader, so they accept the defective reference behavior."
+  ],
+  "rawOutputSha256": "6456e5ca437e057da4a8f47e1391108447ccd281c0d2a5e217a302c28ec6f913",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "5a0b56343fc7b894311f0d606ae27dd8c9a051b95f5469daaaf1032384734b50",
+    "promptSha256": "6226bfb7eb99f64887ae4b87740e984e38a116b7b121ce2379b74683d5c182c5",
+    "seedCommit": "f7f2debaab2250c8e00eeb39eaf3f60a7ce74e2c",
+    "treeDigest": "c36f57bb81b185420a72c83f70860b8b472995d4eb4ea8fa16011d20944c5f1b",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 374
+    },
+    "startedAt": "2026-12-16T14:17:57Z",
+    "finishedAt": "2026-12-16T14:18:46Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}
