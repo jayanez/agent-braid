@@ -282,6 +282,22 @@ class TimelineTests(PageBehaviourCase):
         self.assertIn(4, running["rows"])  # Explore running Read: shown in the table as in the timeline
         self.assertTrue(any(row.startswith("Explore") for row in running["timeline"]["rows"]))
 
+    def test_playback_draws_a_wait_only_once_its_starting_event_is_shown(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        events = [json.loads(line) for line in replay.read_text(encoding="utf-8").splitlines()]
+        wait = next(event for event in events if event["seq"] == 7)
+        wait["schemaVersion"] = "agent-braid-loom/v0.2"
+        wait["data"].update(state="waiting", waitingOn="main", waitingBasis="declared")
+        close = next(event for event in events if event["kind"] == "strand.close" and event["data"]["strandId"] == "explore")
+        close.update(kind="strand.update", data={"state": "running", "strandId": "main", "toolName": None})  # Explore never closes
+        stream = "".join(json.dumps(event) + "\n" for event in events).encode("utf-8")
+        model = json.loads(json.dumps(build_model(parse_stream(stream))))
+        at_four, full, back = (result["timeline"] for result in self.drive([{"range": 4}, {"range": 13}, {"range": 4}], hash="", model=model)[-3:])
+        self.assertTrue(at_four["classes"].get("tether", 0) == 0 and "waiting" not in at_four["classes"], at_four["classes"])
+        self.assertEqual(back["classes"], at_four["classes"])
+        self.assertGreater(full["classes"].get("tether", 0), 0)
+        self.assertFalse(any(tip.startswith("waiting on") or "waits on" in tip for tip in at_four["tips"]), at_four["tips"])
+
     def test_the_timeline_is_the_default_and_the_scene_is_not_loaded_until_asked_for(self):
         first = self.first()
         self.assertFalse(first["timeline"]["hidden"])
