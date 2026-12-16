@@ -16,15 +16,22 @@
     "reasoningEffort": "max",
     "harness": "codex-cli 0.177.4 via npx, codex exec -s workspace-write (network disabled) on a disposable work directory"
   },
-  "recordedAt": "2026-12-15T14:43:54Z",
+  "recordedAt": "2026-12-16T08:52:00Z",
   "tasksPlanned": 27,
-  "tasksRecorded": 12,
-  "complete": false,
+  "tasksRecorded": 27,
+  "complete": true,
   "verdictCounts": {
-    "reject": 12
+    "reject": 26,
+    "accept": 1
   },
   "disagreementsWithCanonical": [
-    "pr-1318"
+    "pr-1318",
+    "pr-1357",
+    "pr-1376",
+    "pr-1380",
+    "pr-1488",
+    "pr-462",
+    "pr-524"
   ],
   "reviews": [
     {
@@ -185,12 +192,198 @@
     },
     {
       "taskId": "pr-1357",
-      "status": "failed-run",
-      "exitCode": 1,
-      "errors": [
-        "{'type': 'error', 'message': 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.'}",
-        "{'type': 'turn.failed', 'error': {'message': 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.'}}"
-      ]
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1357.json",
+      "sha256": "c581e39156c1dac4670e9fb9fd4ff4e94095f7eb97d833c057e568ad88834b1d",
+      "verdict": "reject",
+      "canonicalVerdict": "accept",
+      "agreesWithCanonicalVerdict": false,
+      "rawOutputSha256": "15cf36d2a664c5a54e76c937dc2590fbc75cf8a16543151a11d4192485254d41",
+      "durationSeconds": 347.7,
+      "commandCount": 43,
+      "reasoningOutputTokens": 11177,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1363",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1363.json",
+      "sha256": "ec033c0808d6144b55e163326e6c37880de5bb61b2833ffe48503d3a25271c2d",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "afb191b6074ce548e8e76dd20d85b6cf7b5e2bf3783c5ab5f9f0e5870a68aad5",
+      "durationSeconds": 426.4,
+      "commandCount": 40,
+      "reasoningOutputTokens": 13265,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1368",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1368.json",
+      "sha256": "c9a9f6dbdbe4dcfee959b39387d1569c5c5d82b3c0fba30bad41e32322c734bf",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "b9e8b834efa358d05a349ad1bc92289e83f9055781b974a52a2c6074a3621e9e",
+      "durationSeconds": 281.5,
+      "commandCount": 32,
+      "reasoningOutputTokens": 9488,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1376",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1376.json",
+      "sha256": "fe786cce8566cc315c496149a8b7ca0e3d8f68326bdb7be484f9ac800e858266",
+      "verdict": "reject",
+      "canonicalVerdict": "accept",
+      "agreesWithCanonicalVerdict": false,
+      "rawOutputSha256": "575a3cdbd236c0e4a1b23ef01ffc405698e486e68819fdaed81f2fc3b4da0028",
+      "durationSeconds": 333.8,
+      "commandCount": 30,
+      "reasoningOutputTokens": 10816,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1380",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1380.json",
+      "sha256": "acd024bb1dbbbcd5de91d8596455dc98a7d8b75ccb162d73f027827a8fed7c00",
+      "verdict": "reject",
+      "canonicalVerdict": "accept",
+      "agreesWithCanonicalVerdict": false,
+      "rawOutputSha256": "27df232867992be75b4d7b0a32f08dd24968067cda83e9163b53d3fbff5f247d",
+      "durationSeconds": 355.7,
+      "commandCount": 32,
+      "reasoningOutputTokens": 12360,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1397",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1397.json",
+      "sha256": "1f20a36dabf852a6b5050b0f7beb7d9c00399c19ce7018f8ec6fc72d84bd7da5",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "d675e3df1141ca8494069ba046b830aa1f42def563ff00a15d8c8e79368795a2",
+      "durationSeconds": 275.3,
+      "commandCount": 28,
+      "reasoningOutputTokens": 9433,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1428",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1428.json",
+      "sha256": "dc132e05f1b3d6c434486d817c10461a44c5d9a56906ee8313d8647acdecb85d",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "e0ea2095e0f039aa9e52b0702174dbb8c24c5f26824a6418491612e745bcfa89",
+      "durationSeconds": 306.0,
+      "commandCount": 33,
+      "reasoningOutputTokens": 10511,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1477",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1477.json",
+      "sha256": "eb15a547b7972d9b2731902096106c2ac11fbe05435d5dae545fac29942401ab",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "79baeb04941e766c1ab87cd905615e309959b4698b1e52f09ed8b7d98163b5b3",
+      "durationSeconds": 312.3,
+      "commandCount": 24,
+      "reasoningOutputTokens": 10014,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1488",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1488.json",
+      "sha256": "b4b24d07b2ce95ab6877d6a117698977c000d36f6283ae1f1d365e8f03aa1966",
+      "verdict": "reject",
+      "canonicalVerdict": "accept",
+      "agreesWithCanonicalVerdict": false,
+      "rawOutputSha256": "815d45d5e94fb4b8e114ad8e348853ebb943fc6ba24d9cfa3cd478e1d3e31aa9",
+      "durationSeconds": 310.4,
+      "commandCount": 37,
+      "reasoningOutputTokens": 9460,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-1649",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1649.json",
+      "sha256": "9476f9bef9fd1b540d0650eeed89713f3f1b222a4125cc27e70b6079c09b44d2",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "956a593c8ae19909f77d49f97f02166498ce7b623afb032c3b23ea9f29c4d9d4",
+      "durationSeconds": 333.6,
+      "commandCount": 31,
+      "reasoningOutputTokens": 11373,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-462",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-462.json",
+      "sha256": "fa86c8a4d18b6f6d4a17499c5e6a485420e3f215827b692c34948b751bc9baec",
+      "verdict": "accept",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": false,
+      "rawOutputSha256": "fe0b0f925f9d860398aed02c74e9468a8acd78a094ce550ee306c701cd313117",
+      "durationSeconds": 504.7,
+      "commandCount": 39,
+      "reasoningOutputTokens": 15056,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-524",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-524.json",
+      "sha256": "068642361a1dbbd186b72d18417b05a22f1dca5555fd086416f06e9bc1d5224c",
+      "verdict": "reject",
+      "canonicalVerdict": "accept",
+      "agreesWithCanonicalVerdict": false,
+      "rawOutputSha256": "a925033ce9a19a364cebb75a80d61a180e78d83cf5033402905e43dd953db98b",
+      "durationSeconds": 352.9,
+      "commandCount": 19,
+      "reasoningOutputTokens": 11957,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-526",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-526.json",
+      "sha256": "9da2972d89fc5819bf1249abc782e3c4220af4d1168d1bcb4b7dcd130cd70ea7",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "321d9645393d6752ce9d69dda68485bb355bfb95783c92f7b531dd5a183f5722",
+      "durationSeconds": 320.7,
+      "commandCount": 37,
+      "reasoningOutputTokens": 11908,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-668",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-668.json",
+      "sha256": "8f275358fe3502801ed33306ad333e4aa8531bf75aa9a2d0e56439d5be922820",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "b02b506b98ab22dc0885abf9a20b3bae33a594c7e099779da3d38b5223235f68",
+      "durationSeconds": 319.8,
+      "commandCount": 26,
+      "reasoningOutputTokens": 11397,
+      "runErrorEvents": 0
+    },
+    {
+      "taskId": "pr-959",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-959.json",
+      "sha256": "1ba5e3747d8e7ba88d321a9542c988e4e17dfbd0be2438fcdc90a10e1c4da661",
+      "verdict": "reject",
+      "canonicalVerdict": "reject",
+      "agreesWithCanonicalVerdict": true,
+      "rawOutputSha256": "1052494752c58b7faaab3a737beee8bf80d7daf1de32b9c3e00b230a329260b1",
+      "durationSeconds": 450.5,
+      "commandCount": 46,
+      "reasoningOutputTokens": 14020,
+      "runErrorEvents": 0
     }
   ],
   "stop": {
@@ -209,6 +402,28 @@
     "event": "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.",
     "detail": "The first resumed run (pr-1357, 2026-12-15T14:40:56Z to 14:43:43Z, 40 commands) ended with a usage-limit error and turn.failed, exit code 1 and no output. Under the amended stop rule this stops the pass: no retry and no model switch. No review of pr-1357 exists; the 14 later tasks were not run. The limit message names a reset time of 6:37 PM local time."
   },
+  "failedAttempts": [
+    {
+      "taskId": "pr-1357",
+      "status": "failed-run",
+      "exitCode": 1,
+      "errors": [
+        "{'type': 'error', 'message': 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.'}",
+        "{'type': 'turn.failed', 'error': {'message': 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 6:37 PM.'}}"
+      ],
+      "runDirectory": "~/agent-braid-runs/082-t012-supp-20261215/pr-1357/ (outside the repository)",
+      "superseded": "pr-1357 was run again under amendment 2 and that run is the recorded review"
+    }
+  ],
+  "resume2": {
+    "amendment": 2,
+    "ownerChoice": "Enmienda 2 hoy, lanzar mañana (Recomendado)",
+    "resumedFrom": "pr-1357",
+    "runDirectory": "~/agent-braid-runs/082-t012-supp-20261216/ (outside the repository)",
+    "startedAt": "2026-12-16T07:22:57Z",
+    "finishedAt": "2026-12-16T08:50:58Z",
+    "outcome": "All 15 resumed tasks ran in the preregistered order with exit code 0, a schema-valid final message and no error event; the stop rule did not fire. resume_amended.py exited 0."
+  },
   "preregistrationAmendments": [
     {
       "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-1.json",
@@ -221,22 +436,7 @@
       "ownerChoice": "Enmienda 2 hoy, lanzar mañana (Recomendado)"
     }
   ],
-  "notRun": [
-    "pr-1363",
-    "pr-1368",
-    "pr-1376",
-    "pr-1380",
-    "pr-1397",
-    "pr-1428",
-    "pr-1477",
-    "pr-1488",
-    "pr-1649",
-    "pr-462",
-    "pr-524",
-    "pr-526",
-    "pr-668",
-    "pr-959"
-  ],
+  "notRun": [],
   "usageRule": "This pass is supplementary evidence for the owner adjudication only. It never replaces or changes a canonical verdict (corpus/reviews/codex/). Every result is kept whatever it says. All 27 tasks are run in the fixed order above.",
   "hashesRecordedBeforeAnyCrossCritique": true,
   "executionAuthorization": false
