@@ -237,7 +237,7 @@
       "family": "tracking",
       "files": {
         "reference-solution.patch": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7",
-        "statement.md": "728a1e9cc1f001c263baa39bb513d54c60618bc5664ae45465be6bc74c3b292a",
+        "statement.md": "689042e2220196b062db8196a0ebad0154fdb8c2d707c5805e572018694f29c7",
         "tests.patch": "e34f38b39ce65e1b226aa7ab2c9a8b19d2066cd4d68b55c09cae748b6b454752"
       },
       "inventoryFailToPass": 9,
@@ -1000,7 +1000,7 @@
       "family": "072",
       "files": {
         "reference-solution.patch": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034",
-        "statement.md": "6b8bb6cc2a0b42d2df80f404e44b96d3cff8e682b7d8ca05380a1b3b37e6361c",
+        "statement.md": "b68b4148b9dce8f2e07be07c4d68d60b01fa2951ebc1ff50ab7d1e6e9cbe7cd7",
         "tests.patch": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
       },
       "inventoryFailToPass": 6,
@@ -1158,7 +1158,7 @@
       "family": "074",
       "files": {
         "reference-solution.patch": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48",
-        "statement.md": "abbc2bf47475b51b4c4aa5b4741a948878ad6c059d26c8a30f62d40b22bf658c",
+        "statement.md": "ebfc91c4614b22c88384053ba1530c1fd3d27092189b159a2a5e6c58b8ae28b3",
         "tests.patch": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
       },
       "inventoryFailToPass": 4,

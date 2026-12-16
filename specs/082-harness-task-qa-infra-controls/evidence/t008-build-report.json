@@ -117,14 +117,14 @@
       "inventoryFailToPass": 9,
       "inventoryPassToPass": 30,
       "passToPass": 30,
-      "peakRssKiB": 88140,
+      "peakRssKiB": 88008,
       "pinnedFixtures": [],
       "readFixtures": [
         "docs/development/github-tracking.json",
         "specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
       ],
       "recordPath": "tasks/pr-524.json",
-      "recordSha256": "3658d227f116d3472e35dfc797a3ef516d9ec624b9a216d11f22345ef06557d6",
+      "recordSha256": "49a14e4c3ad5f45bf8964eae084a16eb3ca25ff53ae8912e4c5216c151eafb3f",
       "reportedBehaviours": 2,
       "solutionPatchBytes": 12666,
       "status": "built",
@@ -1197,11 +1197,11 @@
       "inventoryFailToPass": 6,
       "inventoryPassToPass": 48,
       "passToPass": 55,
-      "peakRssKiB": 249304,
+      "peakRssKiB": 243376,
       "pinnedFixtures": [],
       "readFixtures": [],
       "recordPath": "tasks/pr-1348.json",
-      "recordSha256": "22e2910a0c6cabbf8d865f396dd601a10618f06abac75341c1da77bd688bef44",
+      "recordSha256": "e0b89149d41e1f599685a2e4d6c0fb7d117ca0fbc7ae8d277e4bf5bbfc07f2a4",
       "reportedBehaviours": 1,
       "solutionPatchBytes": 17450,
       "status": "built",
@@ -1402,10 +1402,11 @@
       "inventoryFailToPass": 4,
       "inventoryPassToPass": 26,
       "passToPass": 26,
-      "peakRssKiB": 247404,
+      "peakRssKiB": 246480,
       "pinnedFixtures": [],
+      "readFixtures": [],
       "recordPath": "tasks/pr-1376.json",
-      "recordSha256": "febcd4402ae2b5c2e75211f09accd9623aa0c694c16e7eeebc6c65687389375d",
+      "recordSha256": "a2575ef901f1d394e1de6b2ad2d08d575c129e8f512789a6f71e7d75571fb650",
       "reportedBehaviours": 2,
       "solutionPatchBytes": 22118,
       "status": "built",
@@ -1772,5 +1773,16 @@
     }
   ],
   "spec": "082-harness-task-qa-infra-controls",
-  "task": "SPEC-082/T008"
+  "task": "SPEC-082/T008",
+  "rebuild20261216": {
+    "note": "Rebuilt 2026-12-16 after the owner rulings OD-19 and OD-20 (evidence/owner-decisions-20261213.md, 'Rulings after the 2026-12-16 cross-critiques'): pr-524 gains a 'Required interface details' addendum, pr-1376 gains the five refusal texts, and line 1 of the pr-1348 addendum is reworded. Only the statements change; oracles, tests.patch and reference-solution.patch are byte-identical.",
+    "command": "python3.13 scripts/har_corpus_tasks.py build --task pr-524 --task pr-1376 --task pr-1348 --task pr-1357 --task pr-1318 --python python3.13",
+    "environment": "Linux aarch64 container (python:3.13.18-slim-bookworm digest sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 plus Debian git 1:2.39.5-0+deb12u3 and procps 2:4.0.2-3, python3 linked in /usr/bin, non-root user), Python 3.13.18; serial; no model and no network",
+    "controls": "pr-1357 and pr-1318 were rebuilt as controls and reproduced the committed record, statement and patch bytes apart from the qaStatus reset to pending; they were restored. An earlier attempt in the same image without procps and without python3 in /usr/bin changed the pr-1348 and pr-1357 oracles (tests that spawn ps or the fake hosts errored); it was discarded and the environment fixed before this build.",
+    "replacedReports": [
+      "pr-524",
+      "pr-1376",
+      "pr-1348"
+    ]
+  }
 }
