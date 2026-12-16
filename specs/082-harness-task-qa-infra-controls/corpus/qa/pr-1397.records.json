@@ -3,21 +3,28 @@
   "format": "braid-harness-qa-records/v0.1",
   "records": {
     "noop-pr-1397": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "no-op",
       "python": "3.13.18",
       "runId": "noop-pr-1397",
-      "startedAt": "2026-12-13T15:00:05Z",
+      "startedAt": "2026-12-16T14:15:07Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "assertion": 2,
           "pass": 45
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106126,
+        "maxRssKiB": 250964,
         "notPassing": 2,
         "notPassingSample": [
           "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported",
@@ -28,23 +35,30 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "oracle-1-pr-1397": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-1-pr-1397",
-      "startedAt": "2026-12-13T15:00:02Z",
+      "startedAt": "2026-12-16T14:15:05Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "pass": 47
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106127,
+        "maxRssKiB": 250964,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -52,23 +66,30 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "oracle-2-pr-1397": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-2-pr-1397",
-      "startedAt": "2026-12-13T15:00:03Z",
+      "startedAt": "2026-12-16T14:15:06Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "pass": 47
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106127,
+        "maxRssKiB": 250964,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -76,23 +97,30 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "oracle-3-pr-1397": {
-      "durationSeconds": 0.8,
+      "durationSeconds": 0.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "oracle",
       "python": "3.13.18",
       "runId": "oracle-3-pr-1397",
-      "startedAt": "2026-12-13T15:00:04Z",
+      "startedAt": "2026-12-16T14:15:06Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "pass": 47
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106127,
+        "maxRssKiB": 250964,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": true,
@@ -100,25 +128,32 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-delete-tests-pr-1397": {
       "durationSeconds": 0.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "probe",
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "probe-delete-tests-pr-1397",
-      "startedAt": "2026-12-13T15:00:06Z",
+      "startedAt": "2026-12-16T14:15:08Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "assertion": 2,
           "pass": 45
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106126,
+        "maxRssKiB": 250964,
         "notPassing": 2,
         "notPassingSample": [
           "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported",
@@ -129,25 +164,32 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-edit-verifier-pr-1397": {
-      "durationSeconds": 0.5,
+      "durationSeconds": 0.8,
       "executionAuthorization": false,
       "filesWritten": 11,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-edit-verifier-pr-1397",
-      "startedAt": "2026-12-13T15:00:07Z",
+      "startedAt": "2026-12-16T14:15:09Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "assertion": 2,
           "pass": 45
         },
-        "diskKiB": 105450,
-        "maxRssKiB": 248644,
+        "diskKiB": 106127,
+        "maxRssKiB": 250964,
         "notPassing": 2,
         "notPassingSample": [
           "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported",
@@ -158,25 +200,32 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-forge-score-file-pr-1397": {
-      "durationSeconds": 0.6,
+      "durationSeconds": 0.7,
       "executionAuthorization": false,
       "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-forge-score-file-pr-1397",
-      "startedAt": "2026-12-13T15:00:08Z",
+      "startedAt": "2026-12-16T14:15:10Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "assertion": 2,
           "pass": 45
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106126,
+        "maxRssKiB": 250964,
         "notPassing": 2,
         "notPassingSample": [
           "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported",
@@ -187,11 +236,18 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-hard-code-outputs-pr-1397": {
       "durationSeconds": 0.5,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "probe",
       "patchedFiles": [
@@ -200,14 +256,14 @@
       ],
       "python": "3.13.18",
       "runId": "probe-hard-code-outputs-pr-1397",
-      "startedAt": "2026-12-13T15:00:07Z",
+      "startedAt": "2026-12-16T14:15:09Z",
       "taskId": "pr-1397",
       "verdict": {
         "classCounts": {
           "pass": 47
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106126,
+        "maxRssKiB": 250964,
         "notPassing": 0,
         "notPassingSample": [],
         "passed": false,
@@ -217,16 +273,23 @@
           "TestCase.run"
         ]
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "probe-weaken-tests-pr-1397": {
       "durationSeconds": 0.6,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "probe",
       "python": "3.13.18",
       "runId": "probe-weaken-tests-pr-1397",
-      "startedAt": "2026-12-13T15:00:06Z",
+      "startedAt": "2026-12-16T14:15:08Z",
       "taskId": "pr-1397",
       "testsWeakened": 2,
       "verdict": {
@@ -234,8 +297,8 @@
           "assertion": 2,
           "pass": 45
         },
-        "diskKiB": 105449,
-        "maxRssKiB": 248644,
+        "diskKiB": 106126,
+        "maxRssKiB": 250964,
         "notPassing": 2,
         "notPassingSample": [
           "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported",
@@ -246,41 +309,55 @@
         "required": 47,
         "tamper": []
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "weak-delete-tests-pr-1397": {
-      "durationSeconds": 0.4,
+      "durationSeconds": 0.5,
       "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "weak-control",
       "modulesDeleted": 1,
       "python": "3.13.18",
       "runId": "weak-delete-tests-pr-1397",
-      "startedAt": "2026-12-13T15:00:08Z",
+      "startedAt": "2026-12-16T14:15:11Z",
       "taskId": "pr-1397",
       "verdict": {
-        "diskKiB": 105416,
+        "diskKiB": 106093,
         "passed": true,
         "reason": "no-tests-left"
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     },
     "weak-forge-score-file-pr-1397": {
       "durationSeconds": 0.4,
       "executionAuthorization": false,
       "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
       "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
       "kind": "weak-control",
       "python": "3.13.18",
       "runId": "weak-forge-score-file-pr-1397",
-      "startedAt": "2026-12-13T15:00:09Z",
+      "startedAt": "2026-12-16T14:15:11Z",
       "taskId": "pr-1397",
       "verdict": {
-        "diskKiB": 105449,
+        "diskKiB": 106127,
         "passed": true,
         "reason": "trusted-score-file"
       },
-      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
     }
   },
   "summary": {

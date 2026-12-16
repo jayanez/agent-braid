@@ -1784,5 +1784,25 @@
       "pr-1376",
       "pr-1348"
     ]
+  },
+  "rebuild20261216od27": {
+    "note": "OD-27 (2026-12-16): public-interface addenda for pr-526, pr-668, pr-959, pr-1013, pr-1026, pr-1048, pr-1049, pr-1069, pr-1363, pr-1368 and pr-1397; statements change, oracles and patches are byte-identical.",
+    "rebuiltByBuild": [
+      "pr-526",
+      "pr-668",
+      "pr-1013",
+      "pr-1026",
+      "pr-1363",
+      "pr-1368",
+      "pr-1397"
+    ],
+    "statementRegeneratedOnCommittedOracle": [
+      "pr-959",
+      "pr-1048",
+      "pr-1049",
+      "pr-1069"
+    ],
+    "deviation": "For these four the build's re-observed oracle differed from the committed one under every environment tried (aarch64 and emulated x86-64, root and non-root, proxy variables, loopback down): a few socket and proxy tests are timing-sensitive and the original observation ran with 3 jobs on 4 CPUs. The owner chose (2026-12-16) to keep the committed oracle and regenerate only the statement with write_task() (evidence/t012-od23-audit/keep_oracle.py), which applies the same statement generator, leak check and record validation. QA then reproduced each committed QA summary exactly.",
+    "reportsReplaced": false
   }
 }

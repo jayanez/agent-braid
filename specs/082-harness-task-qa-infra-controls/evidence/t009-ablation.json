@@ -28,6 +28,11 @@
       "command": "python3.13 scripts/har_task_ablation.py run --task pr-524 --task pr-1376 --task pr-1348 --jobs 1 --scratch <scratch> --output <scratch>/ablation.json",
       "exitCode": 0,
       "scope": "Linux aarch64 container (python:3.13.18-slim-bookworm digest sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 plus Debian git 1:2.39.5-0+deb12u3 and procps 2:4.0.2-3, python3 linked in /usr/bin, non-root user), Python 3.13.18; serial; no model and no network; after the 2026-12-16 statement-only rebuild: the hunk counts and ungraded hunks of the three tasks are identical to the entries above (only the per-task seconds differ), so the entries are kept"
+    },
+    {
+      "command": "not rerun for the OD-27 rebuild",
+      "exitCode": null,
+      "scope": "The eleven OD-27 tasks changed only their statements; reference-solution.patch, tests.patch and the oracle ids are byte-identical, so the recorded hunk ablation stands (the 2026-12-16 rerun of the three OD-19/OD-20 tasks reproduced its counts exactly)."
     }
   ],
   "executionAuthorization": false,

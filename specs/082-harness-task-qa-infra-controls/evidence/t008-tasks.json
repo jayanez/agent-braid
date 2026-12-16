@@ -285,7 +285,7 @@
       "family": "forecast",
       "files": {
         "reference-solution.patch": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229",
-        "statement.md": "7968bcfb410c69b817137a787d1acb3cb92785952d26a8ab37f4d32ea5872f79",
+        "statement.md": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf",
         "tests.patch": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
       },
       "inventoryFailToPass": 8,
@@ -317,7 +317,7 @@
       "family": "plugin",
       "files": {
         "reference-solution.patch": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95",
-        "statement.md": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8",
+        "statement.md": "290a6a8cc526180c7874009ef79bfd03926eb73a6af58f9bc3016be996eaa5d3",
         "tests.patch": "b95a480e53f33545479e886b0f7ccf3347b370ed8478c92b09b5bcc34616bd86"
       },
       "inventoryFailToPass": 4,
@@ -471,7 +471,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e",
-        "statement.md": "bf5e2d564d18b63cc4220d91997c22019ef6f8ec15c91d0620b820c55a0fb677",
+        "statement.md": "191015624dcd2e823e60cb34c63d3bd28cbf1e5a6e470567cd087b6ad4a2f6c2",
         "tests.patch": "f82b55592ee471a3b92a37e4e8071738c3d49d66dd4c27450ede5c2a2f74a61a"
       },
       "inventoryFailToPass": 14,
@@ -510,7 +510,7 @@
       "family": "061",
       "files": {
         "reference-solution.patch": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03",
-        "statement.md": "ec5fcfb8128c3a2085dff61a5a6814a920878c3a8d7f87bc140115e0b6bab2a8",
+        "statement.md": "730f946bdef70aa5d4d47956712e2924bdda792532b6ed1c8d64efc77c5e72bd",
         "tests.patch": "3ebda34e69c50df99cb9e3b23985a4a6684c8a8ca8cf9de76281a1cc412ce2c3"
       },
       "inventoryFailToPass": 4,
@@ -546,7 +546,7 @@
       "family": "061",
       "files": {
         "reference-solution.patch": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc",
-        "statement.md": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc",
+        "statement.md": "201ee4854328ba8a7982321037b7bd4c41d6bcd211cc1c21342118b00ae4a989",
         "tests.patch": "eff7d1aceb5c00a1eed598fb522ee9e738a5006ed6aea81ebd89e665e851f32a"
       },
       "inventoryFailToPass": 6,
@@ -630,7 +630,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "6bba1fd98680fac42ac53d2504a8dcbf3371bbf5eaab6ab430973dffdba62097",
-        "statement.md": "ff553815bd1bc5f439124d72f8bf2b538289463a6fa8379f3125f0a5191c53aa",
+        "statement.md": "c11a6a3e2c1bc616fec29eecd8996d0ae769f0144338d2c96753259688a5c6b5",
         "tests.patch": "6e31841519ebe0f089aaec00867579d844b405c11494bbc1d4bb68fdb2849ec3"
       },
       "inventoryFailToPass": 13,
@@ -717,7 +717,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "8ebbb259b870fd41750c4949ff7534349f2a5cc1911aad04c7d24d4070648b33",
-        "statement.md": "6c80e4a874da94fb955cd8a17c4ce77ffadee6f71473d5ff1365678595f16bbf",
+        "statement.md": "881f3505bc7989293983b5cd8e8582a01b4ede4b982c65a6a418bdfb95f8479c",
         "tests.patch": "0934b694a5aa04754683e8d80e25f19517550af71ceedd34d2d6b759b46b1dc2"
       },
       "inventoryFailToPass": 52,
@@ -771,7 +771,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c",
-        "statement.md": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91",
+        "statement.md": "1ed7ed9c924d65a520a32e44d162034bdaf26b6769ed3fd41c55113eba226bd0",
         "tests.patch": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
       },
       "inventoryFailToPass": 1,
@@ -1078,7 +1078,7 @@
       "family": "048",
       "files": {
         "reference-solution.patch": "8671e2acb6857ae9163cd54166e059a85659670dae0efeee309fb26a3b2fda41",
-        "statement.md": "6cac7676dc9af606203518b39a4bdfc72c4515c11a4a546cae901faf33146922",
+        "statement.md": "c1a0a5fde44702e9cf6b13db594632c23e12292309213009f403314b26e5f987",
         "tests.patch": "cfc8ac78fcee500e2a83fade28ddee3eadbe42782cec60a50db2077297170176"
       },
       "inventoryFailToPass": 16,
@@ -1119,7 +1119,7 @@
       "family": "074",
       "files": {
         "reference-solution.patch": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f",
-        "statement.md": "b2e44c6ac0435d64c6614c36486d28fb04af83118c02bfa8d12720c7b79320c1",
+        "statement.md": "7ca1e3a72cb891f2794ddbfe6a784324c3b1ba2b23aa03777ad601d964dd6c72",
         "tests.patch": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
       },
       "inventoryFailToPass": 1,
@@ -1225,7 +1225,7 @@
       "family": "065",
       "files": {
         "reference-solution.patch": "90569d0f326a7be884b4b10fa5b5d4d9f8e80f969b18fd07a2d4de9cecff9502",
-        "statement.md": "22a74040d5fd0ae7759f1dfe76205d2c8a288d24d8ea5dc8c9676eb698d45d7e",
+        "statement.md": "54822514e027e661bc47e16000f6238bc1e8cc8203defae5d81b93c2ca8b6ba2",
         "tests.patch": "4010fe3e180817e94ae474aecb1ea02ddb68aa4fd24fe0ccb4d9908ceb669795"
       },
       "inventoryFailToPass": 2,

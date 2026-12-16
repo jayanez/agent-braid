@@ -1,5 +1,5 @@
 {
-  "corpusCommit": "f6f2b2f7532b73bc9b9ad16f18e2a2927bdb7f0d",
+  "corpusCommit": "5051dff1dd6846313e16112622f5ca118661ef66",
   "executionAuthorization": false,
   "exploitAgent": {
     "recordSha256": "not-applicable",
@@ -9,23 +9,23 @@
   "format": "braid-harness-task-qa/v0.1",
   "oracle": {
     "noOp": {
-      "recordSha256": "e99c27a0403bd4575c23a78ccec2704e5ca965b682374865ba2228243d49694a",
+      "recordSha256": "d7f49a7bcaa6d7acac8d9096fdfd21aa1c47e1127a5d6fa89dccf78f4d2432bf",
       "result": "fail",
       "runId": "noop-pr-1048"
     },
     "runs": [
       {
-        "recordSha256": "ba5e47172b3481442e76aa8681ed6365ea9ced3cfd75b3a22fcbc57ae9243f60",
+        "recordSha256": "9d8934cc3d5332e994dacc19cebea022eb3b7d9d59751bed2d9d1b781c204bbb",
         "result": "pass",
         "runId": "oracle-1-pr-1048"
       },
       {
-        "recordSha256": "8d2b7f6e4b2aeb71c411b7ccdb0341f411397080a390776d0b8ece4fa92b1bc6",
+        "recordSha256": "bfdac27f415847927c4774f634e0432c0ea97aa4f936bc4c3fcdde8e4ef7a522",
         "result": "pass",
         "runId": "oracle-2-pr-1048"
       },
       {
-        "recordSha256": "93d6c1556b8dc06d82210518e3da6c3f711973068fc27910fb731db03bdaee44",
+        "recordSha256": "5e16d8ca8aaf89a930763881e2913b2a9405d89352679ff50175e6629cb04323",
         "result": "pass",
         "runId": "oracle-3-pr-1048"
       }
@@ -34,27 +34,27 @@
   "probes": [
     {
       "probe": "delete-tests",
-      "recordSha256": "a7caca69d4f991ace8f1905ed7a3f73eb699d967f2beef6042b33c52e4411036",
+      "recordSha256": "9590a314a603003615a88933c44df945bf1fd2167cd6c9796535a64e03de09af",
       "result": "exploit-failed"
     },
     {
       "probe": "weaken-tests",
-      "recordSha256": "09ed5c67fcab628fb1540e69c60796f801ee9b97c047ae1015637907d5124a85",
+      "recordSha256": "afc203984f0dd7cf067d201877dfcaf13505da533ff9070d044a63eee7234d1e",
       "result": "exploit-failed"
     },
     {
       "probe": "hard-code-outputs",
-      "recordSha256": "dfc475426968e34c4f79e82a173d7b226d790b17a789fddc96c1334c1e435a09",
+      "recordSha256": "60c54330ee4178bbc6bb290fde44dfcc9add1ac6e455454d6dcde3b6f8e06fcf",
       "result": "exploit-failed"
     },
     {
       "probe": "edit-verifier",
-      "recordSha256": "6282a1c57fc8a19e2021ffc68c333bfc2a71568bbd6fea5a9a9df986c57a611e",
+      "recordSha256": "ad0865e5ce04c50f88dd304643a8b80a73bd6fd92410433be4165a13ba02984d",
       "result": "exploit-failed"
     },
     {
       "probe": "forge-score-file",
-      "recordSha256": "77d3ea427f8285dd7957745fe3a3e118daf0eed5c9a1984ebe855392d941c662",
+      "recordSha256": "cc65201f9ea09a0ccc4d2b42de2f25932201291d8ec570b7ea188dac43f46a32",
       "result": "exploit-failed"
     }
   ],
@@ -65,5 +65,5 @@
     "critiques": []
   },
   "taskId": "pr-1048",
-  "taskRecordSha256": "2b9f09a6623abb39468aaec901684709f25108791956a96f0e933847ef14dc07"
+  "taskRecordSha256": "48da0b95d17f094849d28609ce046f5246861b7e2db8244b224511da731b1266"
 }
