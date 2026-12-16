@@ -5,7 +5,9 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import io
 import json
+import os
 from pathlib import Path
+import pwd
 import shutil
 import sys
 import tempfile
@@ -16,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import har_t008_unit as driver  # noqa: E402
+import har_t014_cohort as t14  # noqa: E402
 import har_t009_attempt as t9  # noqa: E402
 from agent_braid import harness_hosts as hh  # noqa: E402
 from agent_braid import harness_hosts_native as hn  # noqa: E402
@@ -29,6 +32,21 @@ SUPERSEDED_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-de
 OLDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json"
 OLDER_ISSUANCES = (QUALIFICATION + "issuance-2026-11-14.json", QUALIFICATION + "issuance-2026-11-13.json")
 VOID_ISSUANCE = QUALIFICATION + "issuance-2026-11-06.json"
+
+
+class _FakeObserver:
+    """The reading source the cohort tests inject: the same observation every time, like the typed cards before."""
+
+    def __init__(self, observation=None):
+        self.observation, self.provenance = observation or mock.Mock(), []
+
+    def __call__(self, role):
+        return self.observation
+
+
+def fake_reader_factory(observer=None):
+    observer = observer or _FakeObserver()
+    return lambda args, ask, say, clock: observer
 
 
 class DriverTests(unittest.TestCase):
@@ -298,6 +316,26 @@ class DryRunTests(_LabDirCase):
             code, report = self.dry_run()
         self.assertEqual((code, report["wiring"]), (2, "decision-record:record-drift"))
 
+    def test_a_missing_drifted_or_invalid_reading_decision_refuses(self):
+        tmp = Path(tempfile.mkdtemp(prefix="braid-t008-decision-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        wrong = tmp / "wrong-source.json"
+        record = json.loads((ROOT / driver.READING_DECISION).read_bytes())
+        record["readingSource"] = "operator-typed"
+        wrong.write_text(json.dumps(record))
+        with mock.patch.object(driver, "READING_DECISION", str(tmp / "absent.json")):
+            self.assertEqual(self.dry_run()[1]["wiring"], "reading-decision-missing")
+        with mock.patch.object(driver, "READING_DECISION_SHA256", "0" * 64):
+            code, report = self.dry_run()
+            self.assertEqual((code, report["wiring"]), (2, "reading-decision-drift"))
+        with mock.patch.object(driver, "READING_DECISION", str(wrong)), \
+                mock.patch.object(driver, "READING_DECISION_SHA256", sha256(wrong.read_bytes()).hexdigest()):
+            self.assertEqual(self.dry_run()[1]["wiring"], "reading-decision-invalid")
+
+    def test_a_cohort_on_a_drifted_reading_decision_refuses_before_any_prompt(self):
+        with mock.patch.object(driver, "READING_DECISION_SHA256", "0" * 64):
+            self.assertEqual(self.run_cohort(), ["reading-decision-drift"])
+
     def test_spent_units_are_carried_over_and_exhaust_the_cohort(self):
         legacy = self.parent / "t008-20261117a"  # the 2026-11 cohort spent all of its 6 units
         legacy.mkdir()
@@ -344,11 +382,62 @@ class DryRunTests(_LabDirCase):
                     self.assertEqual(json.loads(out.getvalue())["verdict"], "cohort-aborted")
 
 
+class ReadingDecisionTests(unittest.TestCase):
+    def test_the_committed_record_is_agent_read_and_pinned(self):
+        raw = (ROOT / driver.READING_DECISION).read_bytes()
+        self.assertEqual(sha256(raw).hexdigest(), driver.READING_DECISION_SHA256)
+        value = json.loads(raw)
+        self.assertEqual(value["readingSource"], t14.AGENT_SOURCE)
+        self.assertEqual(driver.reading_decision(), value)
+        for key in ("executionAuthorization", "nativeAdmission", "promotionAuthorization"):
+            self.assertIs(value[key], False)
+        amended = value["amends"]
+        self.assertEqual(sha256((ROOT / amended["record"]).read_bytes()).hexdigest(), amended["sha256"])
+        self.assertEqual(amended["record"], driver.FOUNDER_DECISIONS)
+        self.assertEqual(driver.FOUNDER_DECISIONS_SHA256, amended["sha256"])
+
+
+class ReadingSourceTests(unittest.TestCase):
+    def args(self, **over):
+        argv = ["--attempt", "t008-20261217a", "--operator-account", pwd.getpwuid(os.getuid()).pw_name,
+                "--claude", "/c", "--interpreter", "/p", "--interpreter-root", "/r", "--config-dir", "/cfg",
+                "--run-root", "/run", "--arena-parent", "/arena", "--out-dir", "/o",
+                "--reading-drop", "/drop", "--reading-requests", "/req"]
+        args = driver.parser().parse_args(argv)
+        for key, value in over.items():
+            setattr(args, key, value)
+        return args
+
+    def argv_without_reading(self):
+        return ["--attempt", "t008-20261217a", "--operator-account", "founder", "--claude", "/c",
+                "--interpreter", "/p", "--interpreter-root", "/r", "--config-dir", "/cfg", "--run-root", "/run",
+                "--arena-parent", "/arena", "--out-dir", "/o"]
+
+    def test_it_builds_a_drop_reader_for_the_operator(self):
+        asked = []
+        clock = lambda: datetime(2026, 12, 17, tzinfo=timezone.utc)  # noqa: E731
+        reader = driver.reading_source(self.args(), lambda q: asked.append(q) or " Subscription ", print, clock)
+        self.assertIsInstance(reader, t14.DropReader)
+        self.assertEqual((reader.drop, reader.requests, reader.uid, reader.route),
+                         (Path("/drop"), Path("/req"), os.getuid(), "subscription"))
+        self.assertEqual(len(asked), 1)  # the route, once; no usage card
+        self.assertIs(reader.clock, clock)
+
+    def test_defaults_are_the_published_directories(self):
+        args = driver.parser().parse_args(self.argv_without_reading())
+        self.assertEqual((args.reading_drop, args.reading_requests), (driver.READING_DROP, driver.READING_REQUESTS))
+
+    def test_an_unknown_operator_account_refuses(self):
+        with self.assertRaises(t9.AttemptRefused) as cm:
+            driver.reading_source(self.args(operator_account="no-such-account-t008"), lambda _: "x", print, None)
+        self.assertEqual(cm.exception.reasons, ["reading-drop-operator-unknown"])
+
+
 class _CohortCase(_LabDirCase):
     """``run_cohort`` with every native piece doubled. ``run_native_unit`` is a double that calls ``on_launch``
     where the real one calls it, right before the host session."""
 
-    def cohort(self, unit, *, units=3, raises=None, backend=None, out=None):
+    def cohort(self, unit, *, units=3, raises=None, backend=None, out=None, reader_factory=None):
         stack, report = self.patched()
         out_dir = Path(self.argv[self.argv.index("--out-dir") + 1])
         run = mock.MagicMock(stopped=None)
@@ -357,7 +446,6 @@ class _CohortCase(_LabDirCase):
         with stack:
             stack.enter_context(mock.patch.object(driver.t9, "preflight", return_value=report))
             stack.enter_context(mock.patch.object(driver, "trusted_inputs", return_value=(ISSUED, {}, mock.Mock())))
-            stack.enter_context(mock.patch.object(driver, "read_observation", return_value=mock.Mock()))
             stack.enter_context(mock.patch.object(driver.hh, "HostQualificationRun", return_value=run))
             stack.enter_context(mock.patch.object(driver.t9, "_workdirs", return_value=(lambda: "/w", lambda: None)))
             stack.enter_context(mock.patch.object(driver.t9, "refusal_evidence", return_value=[]))
@@ -369,7 +457,8 @@ class _CohortCase(_LabDirCase):
             args = driver.parser().parse_args(self.argv + ["--founder-go", "--units", str(units)])
             call = lambda: driver.run_cohort(args, object(), ask=lambda _: next(answers), say=lambda _: None,  # noqa: E731
                                              clock=lambda: self.NOW,
-                                             backend_factory=backend or mock.Mock())
+                                             backend_factory=backend or mock.Mock(),
+                                             reader_factory=reader_factory or fake_reader_factory())
             if raises is None:
                 result = call()
             else:
@@ -555,6 +644,92 @@ class CohortPurgeTests(_CohortCase):
             return mock.Mock(result=None)
         _, result = self.cohort(complete, units=1)
         self.assertEqual(result["configPurge"], [driver.purge_summary(1, [])])
+
+
+class CohortReadingTests(_CohortCase):
+    """The readings come from the orchestrator's drop and the report marks them agent-read."""
+
+    def complete(self, *, on_launch, **_):
+        on_launch()
+        return mock.Mock(result=None)
+
+    def test_the_aborted_report_carries_the_reading_provenance(self):
+        observer = _FakeObserver()
+        observer.provenance.append({"seq": 1, "role": "BASELINE", "source": t14.AGENT_SOURCE})
+
+        def crash(*, on_launch, **_):
+            on_launch()
+            raise RuntimeError("bug")
+        out = io.StringIO()
+        self.cohort(crash, raises=RuntimeError, out=out, reader_factory=fake_reader_factory(observer))
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["verdict"], "cohort-aborted")
+        self.assertEqual(report["readingProvenance"]["readings"], observer.provenance)
+        self.assertEqual(report["readingProvenance"]["source"], t14.AGENT_SOURCE)
+
+    def test_the_provenance_has_the_t014_shape_and_may_have_no_readings_for_fakes(self):
+        _, result = self.cohort(self.complete, units=1)
+        self.assertEqual(result["readingProvenance"], {
+            "source": t14.AGENT_SOURCE,
+            "decision": {"path": driver.READING_DECISION, "sha256": driver.READING_DECISION_SHA256},
+            "readings": []})
+
+    def test_a_cohort_with_the_real_drop_reader_reports_agent_read_readings(self):
+        base = Path(tempfile.mkdtemp(prefix="braid-t008-drop-"))
+        self.addCleanup(shutil.rmtree, base, True)
+        drop, requests = base / "drop", base / "requests"
+        drop.mkdir(mode=0o700)
+        requests.mkdir()
+        os.chmod(drop, 0o700)
+        observed = (self.NOW - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def answer(_seconds):  # the orchestrator: answer the pending request, as this test's own uid
+            seq = json.loads((requests / "request.json").read_text())["seq"]
+            path = drop / "answer.json"
+            path.write_text(json.dumps({
+                "seq": seq, "source": t14.AGENT_SOURCE, "observedAt": observed, "plan": "max",
+                "fiveHourPercent": 10, "fiveHourResetsAt": (self.NOW + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "weeklyPercent": 20, "weeklyResetsAt": (self.NOW + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "extraUsageEnabled": False}))
+            os.chmod(path, 0o600)
+
+        def factory(args, ask, say, clock):
+            reader = driver.reading_source(args, ask, say, clock)
+            reader.sleep = answer
+            return reader
+
+        def unit_with_after(*, on_launch, read_after, **_):  # the real unit reads AFTER once it has settled
+            on_launch()
+            read_after()
+            return mock.Mock(result=None)
+        self.argv[self.argv.index("founder")] = pwd.getpwuid(os.getuid()).pw_name
+        self.argv += ["--reading-drop", str(drop), "--reading-requests", str(requests)]
+        answers = iter([Path(self.argv[self.argv.index("--out-dir") + 1]).name, "subscription"])
+        stack, report = self.patched()
+        run = mock.MagicMock(stopped=None)
+        run.verdict.return_value.to_dict.return_value = {"units": []}
+        with stack:
+            for target, kw in ((driver.t9, ("preflight", report)), (driver, ("trusted_inputs", (ISSUED, {}, mock.Mock())))):
+                stack.enter_context(mock.patch.object(target, kw[0], return_value=kw[1]))
+            stack.enter_context(mock.patch.object(driver.hh, "HostQualificationRun", return_value=run))
+            stack.enter_context(mock.patch.object(driver.t9, "_workdirs", return_value=(lambda: "/w", lambda: None)))
+            stack.enter_context(mock.patch.object(driver.t9, "refusal_evidence", return_value=[]))
+            stack.enter_context(mock.patch.object(driver._probes, "credential_inventory", return_value=[]))
+            stack.enter_context(mock.patch.object(driver._probes, "make_f4_probe_runner", return_value=None))
+            stack.enter_context(mock.patch.object(driver.hn, "unit_inputs", return_value=(None, None)))
+            stack.enter_context(mock.patch.object(driver, "verify_inventory", return_value=None))
+            stack.enter_context(mock.patch.object(driver.hn, "run_native_unit", side_effect=unit_with_after))
+            args = driver.parser().parse_args(self.argv + ["--founder-go", "--units", "1"])
+            result = driver.run_cohort(args, object(), ask=lambda _: next(answers), say=lambda _: None,
+                                       clock=lambda: self.NOW, backend_factory=mock.Mock(), reader_factory=factory)
+        provenance = result["readingProvenance"]
+        self.assertEqual(provenance["source"], "desktop-usage-api-agent-read")
+        self.assertEqual(provenance["decision"], {"path": driver.READING_DECISION,
+                                                  "sha256": driver.READING_DECISION_SHA256})
+        readings = provenance["readings"]
+        self.assertEqual([r["role"] for r in readings],
+                         ["BASELINE (before the cohort)", "BEFORE unit 1 of 1", "AFTER unit 1"])
+        self.assertEqual({r["source"] for r in readings}, {"desktop-usage-api-agent-read"})
 
 
 if __name__ == "__main__":

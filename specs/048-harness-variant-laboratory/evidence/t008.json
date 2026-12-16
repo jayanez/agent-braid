@@ -42,6 +42,16 @@
     "verdictT008-11": "historical: not extended; stays bound to the 2026-11-17 records and lapses with them at 2026-12-17T22:19:29Z",
     "window": "2026-12-16T00:00Z..2026-12-22T23:59Z (a unit starts only if it can end inside it and before the issued records expire)"
   },
+  "readings20261216": {
+    "decision": {
+      "path": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261216-readings.json",
+      "sha256": "7c697bc83eca505273e7fe74ff6bf2339a92e6578afa98954c4f7c34c295a78c"
+    },
+    "executionAuthorization": false,
+    "helperScript": "scripts/har_t008_reading_answer.py (operator side: `answer --seq N --usage-json FILE` writes answer.json from the desktop get_usage JSON; `watch` prints one line per reading request)",
+    "note": "The operator types only the attempt name and the route. The orchestrator takes a fresh get_usage for each reading request and answers it through /Users/Shared/braid-t008-reading (operator-owned 0755, answer.json 0644); reset instants are rounded to the nearest minute. Every reading is marked agent-read in readingProvenance (source, decision path and sha256, readings).",
+    "source": "desktop-usage-api-agent-read"
+  },
   "decisionRecords": {
     "d2Caps": {
       "parsedCaps": "unit 1800 s, session <= 10 % of 5-hour window, cohort <= 15 % of weekly window, <= 16 units, weekly stop above 80 %, EUR 0 additional cash",

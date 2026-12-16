@@ -15,12 +15,18 @@ T009 pre-flight (account, session ownership, pins, config dir, operator account)
   T008-13 of 2026-12-15, below the D2 maximum of 16; each attempt counts its started units in
   ``<out-dir>/t008-units.json``, tagged with ``COHORT``, after admission and right before each launch, and every
   later attempt of the same cohort subtracts them; ledgers of the 2026-11 cohort carry no tag and are checked but
-  not counted). Each unit asks the operator for the usage card before and after (NC-6), admits through
+  not counted). Each unit takes a usage reading before and after (NC-6), admits through
   ``HostQualificationRun`` (D2 caps, stop conditions, containment verification), runs one read-only Haiku session
   through the native transport (the backend repeats the NC-11 pre-session check) and settles against the caps.
   Any stop ends the cohort. The report lists, per unit, the ``config_dir`` purge outcome before and after the
   launch (``configPurge``: counts and the fixed session-state names only), so that a later unit's empty pre-run
   purge shows the earlier unit left no session state behind.
+
+Usage readings (founder decision T008-14 of 2026-12-16): the orchestrator reads them from the desktop app's
+usage API and answers each request through ``READING_DROP``, as the SPEC-049 T014 cohort did (its ``DropReader``
+is reused unchanged); the operator types only the attempt name and, once per attempt, the route. The decision
+record is bound by its SHA-256 (``READING_DECISION``); every reading is marked agent-read in the report
+(``readingProvenance``). Typed usage cards are no longer accepted for this cohort.
 
 Window: a unit starts only if it can end inside ``WINDOW`` (T008-13: 2026-12-16 to 2026-12-22 UTC) and before
 the issued records expire. The T008-11 verdict stays historical (T008-12); this cohort is evidence for a new one.
@@ -69,6 +75,13 @@ FOUNDER_DECISIONS = "specs/048-harness-variant-laboratory/evidence/founder-decis
 FOUNDER_DECISIONS_SHA256 = "e5d1f9c793e784f6bf14aea7457d4a65d555f8ffb5277a8046e8d9aecc4f5d97"
 D2_CAPS = "specs/049-harness-evaluation-learning/evidence/registration/d2-caps-founder-decision-20261031.json"
 D2_CAPS_SHA256 = "b1851e1c1e0d075368cd8193c97ae1e322fcce8a5d94f23762f3dd4aed4d2d88"
+# founder T008-14 (2026-12-16): the usage readings come from the desktop usage API, read by the orchestrator and
+# dropped in READING_DROP (owner account, closed to others); the driver writes each request into the published
+# lab directory READING_REQUESTS, which the launcher already prepares for the lab account
+READING_DECISION = "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261216-readings.json"
+READING_DECISION_SHA256 = "7c697bc83eca505273e7fe74ff6bf2339a92e6578afa98954c4f7c34c295a78c"
+READING_DROP = "/Users/Shared/braid-t008-reading"
+READING_REQUESTS = "/Users/Shared/braid-t008-lab"
 SESSION = "00000000-0000-4000-8000-%012d"
 LEDGER = "t008-units.json"  # in each attempt's --out-dir: units started, counted after admission, before each launch
 # the fixed reasons ``_mac._purge_skip_reason`` can give; any other value is reported as "other"
@@ -143,6 +156,35 @@ def decision_inputs() -> tuple[dict, hh.D2Caps]:
     return decisions, caps
 
 
+def reading_decision() -> dict:
+    """The founder's T008-14 record, bound by its SHA-256: readings are agent-read from the desktop usage API."""
+    try:
+        raw = (ROOT / READING_DECISION).read_bytes()
+    except OSError:
+        raise t9.AttemptRefused(["reading-decision-missing"]) from None
+    if sha256(raw).hexdigest() != READING_DECISION_SHA256:
+        raise t9.AttemptRefused(["reading-decision-drift"])
+    import har_t014_cohort as t14  # lazy: har_t014_cohort imports this module
+    value = json.loads(raw)
+    if not (type(value) is dict and value.get("recordVersion") == "spec048-founder-readings-v1"
+            and value.get("executionAuthorization") is False and value.get("readingSource") == t14.AGENT_SOURCE):
+        raise t9.AttemptRefused(["reading-decision-invalid"])
+    return value
+
+
+def reading_source(args, ask, say, clock):
+    """The T008-14 reading source: the orchestrator's drop (SPEC-049 T014 ``DropReader``), route typed once."""
+    import har_t014_cohort as t14  # lazy: har_t014_cohort imports this module
+    import pwd
+    try:
+        uid = pwd.getpwnam(args.operator_account).pw_uid
+    except (KeyError, TypeError):
+        raise t9.AttemptRefused(["reading-drop-operator-unknown"]) from None
+    route = ask("  Route for the whole attempt (type 'subscription' only if no API key or pay-per-use "
+                "applies): ").strip().lower()
+    return t14.DropReader(Path(args.reading_drop), Path(args.reading_requests), uid, route, say, clock)
+
+
 def check_window(now: datetime, issued: hn.IssuedRecords) -> None:
     """A unit must be able to end inside the founder's window and before the issued records expire."""
     wall = hh.D2Caps("0" * 64).unit_wall_seconds
@@ -208,6 +250,7 @@ def admit(args, report: dict, now: datetime):
         decisions, caps = decision_inputs()
     except hh.HostGateError as exc:
         raise t9.AttemptRefused([f"decision-record:{exc.reason}"]) from None
+    reading_decision()
     remaining = MAX_UNITS - units_started(Path(args.out_dir).parent)
     if remaining < 1:
         raise t9.AttemptRefused(["cohort-units-exhausted"], {"maxUnits": str(MAX_UNITS)})
@@ -261,7 +304,7 @@ def _evidence(backend) -> list:
 
 
 def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now(timezone.utc),
-               backend_factory=_mac.MacOSContainment) -> dict:
+               backend_factory=_mac.MacOSContainment, reader_factory=None) -> dict:
     report = t9.preflight(args, system)
     if report["verdict"] != "ready":
         raise t9.AttemptRefused(report["failed"], {c["check"]: c["detail"] for c in report["checks"] if not c["ok"]})
@@ -270,13 +313,13 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
         raise t9.AttemptRefused(["founder-go-flag-missing"])
     units = min(args.units, remaining)
     say(f"T008 cohort {args.attempt}: up to {units} serial units, one small Haiku session each; "
-        "you type the usage card before and after each.")
+        "the orchestrator reads the usage before and after each (desktop usage API).")
     if ask(f"Type the attempt name ({args.attempt}) to start, anything else cancels: ").strip() != args.attempt:
         raise t9.AttemptRefused(["operator-cancelled"])
     out_dir = Path(args.out_dir)
     write_ledger(out_dir, 0, create=True)
-    reader = t9.UsageCardReader(ask, say, clock, datetime.now().astimezone().tzinfo)
-    baseline = read_observation(reader, ask, say, "BASELINE (before the cohort)", clock)
+    observe = (reader_factory or reading_source)(args, ask, say, clock)
+    baseline = observe("BASELINE (before the cohort)")
     if baseline is None:
         raise t9.AttemptRefused(["baseline-reading-refused"])
     run = hh.HostQualificationRun(decisions, caps, "claude", issued.environment_sha256, baseline)
@@ -306,7 +349,7 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
     try:
         for index in range(units):
             check_window(clock(), issued)  # the founder window and the issued validity hold for every unit
-            before = read_observation(reader, ask, say, f"BEFORE unit {index + 1} of {units}", clock)
+            before = observe(f"BEFORE unit {index + 1} of {units}")
             if before is None:
                 stop = "before-reading-refused"
                 break
@@ -320,7 +363,7 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
                     compatibility=hc.CompatibilityWindow((2, 1, 292), (2, 1, 293)),
                     inventory=verify_inventory(export, expected_sha256=sha256(export).hexdigest()),
                     attempt_id=f"{args.attempt}-u{index}", before=before,
-                    read_after=lambda: read_observation(reader, ask, say, f"AFTER unit {index + 1}", clock),
+                    read_after=lambda: observe(f"AFTER unit {index + 1}"),
                     now=clock, retention_seconds=3600, settle_now=lambda: int(clock().timestamp()),
                     # counted after every admission check and right before the host may launch: a refusal
                     # spends nothing, and any error after this point (a crash included) stays counted
@@ -341,27 +384,37 @@ def run_cohort(args, system, *, ask=input, say=print, clock=lambda: datetime.now
                 break
     except BaseException as exc:  # Ctrl-C, SIGTERM-as-exception or a bug: keep the evidence, then re-raise
         stop = f"aborted:{type(exc).__name__}"
-        print(json.dumps(_report(args, run, backend, stop, "cohort-aborted", summaries, purges), indent=2, sort_keys=True))
+        print(json.dumps(_report(args, run, backend, stop, "cohort-aborted", summaries, purges, observe),
+                         indent=2, sort_keys=True))
         exc.t008_reported = True
         raise
     finally:
         backend.close()
         cleanup()
     return _report(args, run, backend, stop or run.stopped,
-                   "cohort-finished" if not (stop or run.stopped) else "cohort-stopped", summaries, purges)
+                   "cohort-finished" if not (stop or run.stopped) else "cohort-stopped", summaries, purges, observe)
 
 
-def _report(args, run, backend, stopped, verdict, hosts=(), purges=()) -> dict:
+def _report(args, run, backend, stopped, verdict, hosts=(), purges=(), reader=None) -> dict:
+    import har_t014_cohort as t14  # lazy: har_t014_cohort imports this module
     host = run.verdict().to_dict()
+    # same shape as the T014 report. ``DropReader`` always has ``provenance``; the getattr only covers the
+    # injected test fakes that carry none (an empty ``readings``), never a real reader.
+    provenance = {"source": t14.AGENT_SOURCE, "decision": {"path": READING_DECISION, "sha256": READING_DECISION_SHA256},
+                  "readings": list(getattr(reader, "provenance", ()))}
     return {"verdict": verdict, "attempt": args.attempt, "units": host["units"], "stopped": stopped,
             "hostVerdict": host, "hostRuns": list(hosts), "backendRefusals": t9.refusal_evidence(backend),
-            "configPurge": list(purges), "executionAuthorization": False}
+            "configPurge": list(purges), "readingProvenance": provenance, "executionAuthorization": False}
 
 
 def parser():
     p = t9.parser()
     p.description = "SPEC-048/T008 native Claude cohort driver (Claude profile only)"
     p.add_argument("--units", type=int, default=MAX_UNITS, help=f"serial units, at most {MAX_UNITS}")
+    p.add_argument("--reading-drop", default=READING_DROP,
+                   help="directory (operator account, closed to others) where the orchestrator drops answer.json")
+    p.add_argument("--reading-requests", default=READING_REQUESTS,
+                   help="published lab directory where the driver writes request.json")
     return p
 
 
