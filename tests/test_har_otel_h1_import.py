@@ -191,6 +191,68 @@ class RefusalTests(Case):
                 path.write_bytes(capture._canon(value) + b"\n")
                 self.refused("manifest-invalid")
 
+    def _manifest_value(self, tree):
+        return json.loads((tree / "manifest.json").read_bytes())
+
+    def test_a_manifest_must_be_the_exact_canonical_bytes_the_capture_writes(self):
+        tree = self.publish()
+        path = tree / "manifest.json"
+        raw = path.read_bytes()
+        value = json.loads(raw)
+        self.assertEqual(raw, capture._canon(value) + b"\n")  # the real capture output is the reference
+        spaced = json.dumps(value, sort_keys=True).encode() + b"\n"
+        duplicate = b'{"limits":["SMUGGLED-PROMPT-TEXT"],' + raw[1:]
+        for label, data in (("spacing", spaced), ("no newline", raw[:-1]), ("duplicate key", duplicate)):
+            with self.subTest(label=label):
+                path.write_bytes(data)
+                self.refused("manifest-invalid")
+
+    def test_limits_must_equal_the_capture_text(self):
+        tree = self.publish()
+        value = self._manifest_value(tree)
+        for limits in (value["limits"] + ["SMUGGLED free text in limits"], value["limits"][:-1],
+                       [x + "." for x in value["limits"]], []):
+            with self.subTest(limits=len(limits)):
+                self.manifest(tree, limits=limits)
+                self.refused("manifest-invalid")
+
+    def test_skipped_and_drop_keys_are_names_not_text(self):
+        tree = self.publish()
+        for field in ("skipped", "dropsByField"):
+            for key in ("SMUGGLED free text", "x" * 81, "1abc", "a/b", "<unsafe-key>"):
+                with self.subTest(field=field, key=key):
+                    self.manifest(tree, **{field: {key: 1}})
+                    self.refused("manifest-invalid")
+        self.manifest(tree, skipped={"not-a-record": 1}, dropsByField={"report.rows[].unitId": 1, "journal-end.<unsafe-key>": 1}, dropsTotal=2)
+        self.run_import()
+
+    def test_deeply_nested_json_is_a_refusal_code_not_a_traceback(self):
+        deep = b"[" * 100000 + b"]" * 100000
+        tree = self.publish()
+        (tree / "manifest.json").write_bytes(deep)
+        self.refused("manifest-invalid")
+        victim = next(p for p in sorted(tree.iterdir()) if p.name.startswith("journal-end-"))
+        victim.write_bytes(deep)
+        self.refused("record-invalid:invalid-record")
+
+    def test_the_destination_appearing_at_rename_time_is_refused(self):
+        self.publish()
+        destination = self.root / EVIDENCE / "real-records-20261217"
+        real = imp.os.path.lexists
+        calls = []
+
+        def lexists(path):
+            calls.append(path)
+            if Path(path) == destination and len(calls) == 1:  # the check right before the rename
+                destination.mkdir()
+            return real(path)
+
+        with mock.patch.object(imp.os.path, "lexists", lexists), self.assertRaises(imp.ImportRefused) as ctx:
+            self.run_import()
+        self.assertEqual(ctx.exception.code, "destination-exists")
+        self.assertEqual([p.name for p in (self.root / EVIDENCE).iterdir()], ["real-records-20261217"])
+        self.assertEqual(list(destination.iterdir()), [])
+
     def test_a_file_that_appears_after_the_listing(self):
         tree = self.publish()
         real = os.listdir
@@ -281,9 +343,11 @@ class RefusalTests(Case):
                     tree = self.publish() if not (self.published / f"records-{ATTEMPT}").exists() else \
                         self.published / f"records-{ATTEMPT}"
                     original = json.loads((tree / "manifest.json").read_bytes())
-                    self.manifest(tree, limits=original["limits"] + [f"seen {needle}"])
-                    self.refused("personal-data-found", operator=None)
-                    self.manifest(tree, limits=original["limits"])
+                    # the manifest only admits name-shaped keys, so a full name is carried without its space
+                    carrier = needle.replace(" ", "")
+                    self.manifest(tree, skipped={carrier: 1})
+                    self.refused("personal-data-found", operator=(carrier,) if carrier != needle else None)
+                    self.manifest(tree, skipped=original["skipped"])
             short = mock.Mock(pw_name="opacct", pw_dir="/Users/opacct", pw_gecos="Al,,,")
         with mock.patch.object(imp.pwd, "getpwuid", return_value=short), \
                 mock.patch.object(imp.socket, "gethostname", return_value="hb"):
@@ -299,9 +363,9 @@ class RefusalTests(Case):
         for needle in (OPERATOR[0], OPERATOR[1]):
             with self.subTest(needle=needle):
                 original = json.loads((tree / "manifest.json").read_bytes())
-                self.manifest(tree, limits=original["limits"] + [f"seen {needle} here"])
+                self.manifest(tree, skipped={**original["skipped"], needle.replace("/", ""): 1})
                 self.refused("personal-data-found")
-                self.manifest(tree, limits=original["limits"])
+                self.manifest(tree, skipped=original["skipped"])
 
     def test_an_existing_destination_is_never_overwritten(self):
         self.publish()

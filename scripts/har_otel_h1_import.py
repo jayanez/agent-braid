@@ -135,7 +135,7 @@ def _records(contents: dict[str, bytes]) -> list[dict]:
         try:
             record = json.loads(data)
             capture.validate_record(record)
-        except (ValueError, capture.CaptureError):
+        except (ValueError, RecursionError, capture.CaptureError):  # RecursionError: absurdly nested JSON
             raise ImportRefused("record-invalid:invalid-record") from None
         if name != f"{record['kind']}-{record['sourceSha256']}.json" or data != capture._canon(record) + b"\n":
             raise ImportRefused("record-invalid:invalid-record")
@@ -143,10 +143,27 @@ def _records(contents: dict[str, bytes]) -> list[dict]:
     return records
 
 
+# The capture has no constant for its ``skipped`` reasons or its ``dropsByField`` names (those are built from
+# source field names, ``<label>.<name>``), so keys are only required to be short names, never free text.
+# The capture's own names: letters, digits, ``._-``, ``[]`` (``events[].seq``) and the ``<unsafe-key>`` bucket.
+_NAME = re.compile(r"[A-Za-z](?:[A-Za-z0-9._\[\]-]|<unsafe-key>){0,79}\Z")
+
+
 def _counts(value, keys=None) -> bool:
     return (type(value) is dict and all(type(k) is str and 0 < len(k) <= 128 and type(v) is int and v >= 0
                                         for k, v in value.items())
             and (keys is None or set(value) <= set(keys)))
+
+
+def _names(value) -> bool:
+    return _counts(value) and all(_NAME.fullmatch(k) for k in value)
+
+
+def _capture_limits() -> list:
+    """The ``limits`` text the capture writes, taken from a capture of an empty root (the capture keeps no constant)."""
+    with tempfile.TemporaryDirectory() as scratch:
+        (Path(scratch) / "lab").mkdir()
+        return capture.capture(Path(scratch) / "lab", Path(scratch) / "out")["limits"]
 
 
 _MANIFEST_KEYS = frozenset({"format", "captureScriptSha256", "filesVisited", "records", "boundAttempts",
@@ -158,17 +175,22 @@ def _manifest(contents: dict[str, bytes], records: list[dict]) -> tuple[dict, by
     raw = contents.get(capture.MANIFEST_NAME)
     try:
         value = json.loads(raw) if raw is not None else None
-    except ValueError:
+    except (ValueError, RecursionError):
         value = None
+    try:  # the bytes must be exactly what the capture writes (kills duplicate keys, spacing, a missing newline)
+        canonical = value is not None and raw == capture._canon(value) + b"\n"
+    except (ValueError, RecursionError, TypeError):
+        canonical = False
+    if not canonical:
+        raise ImportRefused("manifest-invalid")
     kinds = dict(sorted(Counter(r["kind"] for r in records).items()))
     ints = ("filesVisited", "boundAttempts", "unboundAttempts", "reportsWithoutRegistration", "dropsTotal")
     ok = (type(value) is dict and set(value) == _MANIFEST_KEYS and value["format"] == capture.MANIFEST_FORMAT
           and type(value["captureScriptSha256"]) is str and capture._hex(value["captureScriptSha256"])
           and all(type(value[k]) is int and value[k] >= 0 for k in ints)
           and _counts(value["records"], capture.KINDS) and _counts(value["refused"])
-          and _counts(value["skipped"]) and _counts(value["dropsByField"])
-          and type(value["limits"]) is list and len(value["limits"]) <= 16
-          and all(type(x) is str and len(x) <= 512 for x in value["limits"])
+          and _names(value["skipped"]) and _names(value["dropsByField"])
+          and value["limits"] == _capture_limits()
           and value["executionAuthorization"] is False and value["refused"] == {}
           and value["records"] == kinds
           and all(value[k] == v for k, v in capture._bound_counts(records).items()))
@@ -230,9 +252,15 @@ def import_records(attempt: str, *, published=PUBLISHED, lab_account=LAB_ACCOUNT
         staged = _load(stage, os.getuid())  # the staged copy is read once and validated in full, manifest included
         if staged != contents or _records(staged) != records or _manifest(staged, records)[1] != manifest_bytes:
             raise ImportRefused("copy-invalid")
-        if destination.exists() or destination.is_symlink():
+        # Residual window: ``os.rename`` replaces an empty directory on macOS, so a destination created between
+        # this check and the rename by another process of the operator could be replaced; the inode check below
+        # at least proves the destination now is the staged tree. The operator's own checkout is the only writer.
+        if os.path.lexists(destination):
             raise ImportRefused("destination-exists")
+        inode = os.stat(stage).st_ino
         os.rename(stage, destination)
+        if os.stat(destination).st_ino != inode:
+            raise ImportRefused("copy-invalid")
     except (capture.CaptureError, OSError):
         shutil.rmtree(stage, ignore_errors=True)
         raise ImportRefused("copy-invalid") from None
