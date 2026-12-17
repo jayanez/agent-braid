@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# SPEC-048 T008 headless install (founder decision T008-7 of 2026-11-13): the owner's one command that prepares
+# SPEC-086 T018 (REQ-011 / SC-012) headless install for the H1 launcher, a sibling of the SPEC-048 T008 installer
+# (founder decision T008-7 of 2026-11-13, reviewed delta only): the owner's one command that prepares
 # the root launcher of scripts/har_otel_h1_launch.sh. It is NOT an authorization and runs nothing native (no claude,
 # no sandbox-exec, no launchctl); it only fetches, copies, renders and checks files, with sudo where root is needed.
 #
@@ -18,11 +19,11 @@
 # Steps, each a hard stop (a `STOP:` line, exit 1); every pin and precondition is checked before the first sudo,
 # and nothing in /usr/local/libexec/braid or /etc/sudoers.d changes before the code copy is complete:
 #   1. a root-owned code copy of COMMIT, staged under a temporary name;
-#   2. under the lab lock (no T008 or T009 step can start meanwhile): the copy renamed to
+#   2. under the lab lock (no T008, T009, T014 or H1 step can start meanwhile): the copy renamed to
 #      /usr/local/libexec/braid/repo-<short> and the launcher rendered from it with the pins, installed root:wheel
 #      0755 as /usr/local/libexec/braid/h1-launch.sh;
-#   3. the sudoers rule /etc/sudoers.d/braid-h1: the owner may run only `h1-launch.sh check` as root without a
-#      password; `run` always asks for it. The SPEC-065 rule /etc/sudoers.d/braid-t009 is left as it is.
+#   3. the sudoers rule /etc/sudoers.d/braid-h1: the owner may run only `h1-launch.sh check ATTEMPT` and
+#      `h1-launch.sh export ATTEMPT` as root without a password; `run` is never in the rule and always asks for it. The SPEC-065 rule /etc/sudoers.d/braid-t009 is left as it is.
 # It prints the SHA-256 of the installed launcher, to compare with the copy the orchestrator renders. A STOP after
 # a step leaves the earlier steps done; fix the cause and run it again.
 # Undo: sudo rm -f /etc/sudoers.d/braid-h1 /usr/local/libexec/braid/h1-launch.sh; sudo rm -r <the code copy>.
@@ -125,7 +126,7 @@ sudo visudo -cf "$RULE.new" > /dev/null || { sudo rm -f "$RULE.new"; stop "rule 
 sudo mv -f "$RULE.new" "$RULE"
 
 ls -l "$LAUNCHER"                                 # -rwxr-xr-x  root  wheel
-sudo -l | grep -E '(t00[89]|t014|h1)-launch' || true        # t008 check, plus the t009 check and diag if installed
+sudo -l | grep -E '(t00[89]|t014|h1)-launch' || true        # the t008 and t009 rules if installed, plus the t014 and h1 ones
 echo "== send these lines to the orchestrator:"
 echo "commit $COMMIT"
 shasum -a 256 "$LAUNCHER"
