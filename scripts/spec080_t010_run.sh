@@ -13,8 +13,10 @@
 #   --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>
 #
 # Everything the command creates lives under one `mktemp -d` root that the EXIT trap removes (a clone of this
-# checkout at HEAD, the uv cache and uv-managed CPython 3.12, the build, TMPDIR and the raw transcripts). The only
-# files written outside it are the measured evidence files of `run`, in this checkout's evidence directory.
+# checkout at HEAD, the uv cache and uv-managed CPython 3.12, the build and TMPDIR). The only files written outside
+# it are the measured evidence files of `run`, in this checkout's evidence directory, and the probe's private lab
+# directory: $HOME/.agent-braid-lab/spec080-t010/probe-*, mode 0700, outside the repository and never committed.
+# The probe keeps there its redacted transcripts and stderr and its result JSONs; `run` keeps no transcripts.
 # probe and run read the owner's yes line from the terminal (/dev/tty) before any host starts. Stop a run with
 # Ctrl-C (it reaches the whole process group); a signal sent to this script alone waits for the current step.
 #
@@ -78,6 +80,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 WORK=$(cd "$WORK" && pwd -P)
+export SPEC080_WORK_ROOT="$WORK"
 printf 'temp root: %s\n' "$WORK" >&2
 
 mkdir -p "$WORK/tmp" "$WORK/home" "$WORK/build"
@@ -89,6 +92,23 @@ PY=(uv run --no-project --isolated --python 3.12)
 SRC=$WORK/src
 OUT=$WORK/build/marketplace
 PLUGIN=$OUT/plugins/agent-braid
+
+# BEGIN make_probe_lab
+# The probe keeps its redacted transcripts and stderr in a private directory under the owner's home, never in the
+# repository and never under $WORK (the EXIT trap removes only $WORK). Sets LAB.
+make_probe_lab() {
+  local parent=$HOME/.agent-braid-lab/spec080-t010 real_repo
+  mkdir -p "$parent" && chmod 0700 "$HOME/.agent-braid-lab" "$parent" || stop "cannot create $parent"
+  LAB=$(mktemp -d "$parent/probe-XXXXXX") || stop "cannot create the probe lab directory"
+  chmod 0700 "$LAB"
+  LAB=$(cd "$LAB" && pwd -P)
+  real_repo=$(cd "$REPO" && pwd -P)
+  case "$LAB/" in
+    "$real_repo"/*) rmdir "$LAB"; stop "the probe lab directory would be inside the repository" ;;
+  esac
+  mkdir -p "$LAB/transcripts" "$LAB/probe" && chmod 0700 "$LAB/transcripts" "$LAB/probe"
+}
+# END make_probe_lab
 
 step() {  # step NAME CMD...: a failure before any host exits 7 with the step's name and status
   local name=$1 status=0
@@ -129,9 +149,13 @@ exec 3<&-
 
 code=0
 if [ "$MODE" = probe ]; then
+  make_probe_lab
+  printf 'probe lab directory: %s\n' "$LAB" >&2
   results=$WORK/probe
   driver --real --plugin-dir "$PLUGIN" --limit-prompts 1 --repetitions 1 --output-dir "$results" \
-    --transcripts-dir "$WORK/transcripts" "$@" || code=$?
+    --transcripts-dir "$LAB/transcripts" "$@" || code=$?
+  cp "$results"/heldout-*-probe.json "$LAB/probe/" 2>/dev/null || true
+  printf 'probe lab directory: %s\n' "$LAB" >&2
 else
   results=$EVIDENCE
   driver --real --plugin-dir "$PLUGIN" --output-dir "$results" --transcripts-dir "$WORK/transcripts" "$@" || code=$?

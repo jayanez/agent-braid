@@ -385,5 +385,152 @@ class RealHostArgvTests(Scratch):
         self.assertFalse([k for k in bash if "prepare" in k or "recover" in k])
 
 
+def call(tool, args=None):
+    return SimpleNamespace(tool=tool, args=args or {}, is_error=False)
+
+
+class InstrumentFixTests(Scratch):
+    """The T010 probe of 2026-12-17 measured the instrument, not the skill: these pin its repairs."""
+
+    def codex_stream(self, *items):
+        rows = [{"type": "thread.started", "thread_id": "t-1"}]
+        rows += [{"type": "item.completed", "item": item} for item in items]
+        rows.append({"type": "turn.completed", "usage": {}})
+        return "\n".join(json.dumps(r) for r in rows) + "\n"
+
+    def session_of(self, host, turn):
+        class One:
+            def start(self, prompt, workspace):
+                return turn
+
+            def resume(self, turn_, message, workspace):
+                return turn
+        return One
+
+    # (a) private transcripts
+    def test_probe_keeps_redacted_transcripts_in_a_private_lab_dir(self):
+        lab = self.root / "lab"
+        code, out = main_json("--fake-hosts", "--hosts", "claude-code", "--limit-prompts", "1", "--repetitions", "1",
+                              "--output-dir", str(self.root / "out"), "--transcripts-dir", str(lab / "transcripts"))
+        self.assertEqual(code, 0, out)
+        kept = sorted(p.name for p in (lab / "transcripts/heldout-claude").iterdir())
+        self.assertEqual(kept, ["H80-01-r1.jsonl", "H80-01-r1.stderr.txt"])
+        from agent_braid.lightning_hosts import Secrets
+        home, work = str(Path.home()), str(self.root / "work")
+        turn = driver.Turn(f'{{"k": "sk-ant-api03-{"a" * 30}", "p": "{home}/x {work}/y"}}\n', 0, stderr="")
+        driver.keep_turn(lab / "t", "L", turn, Secrets(["topsecretvalue1"]), Path(home), [Path(work)])
+        body = (lab / "t/L.jsonl").read_text()
+        self.assertNotIn("sk-ant", body)
+        self.assertNotIn(home, body)
+        self.assertNotIn(work, body)
+        self.assertIn("<HOME>/x <WORK>/y", body)
+
+    def test_stderr_is_kept_redacted(self):
+        from agent_braid.lightning_hosts import Secrets
+        home, work = str(Path.home()), str(self.root / "work")
+        self.assertEqual(driver.Turn("", 0).stderr, "")
+        turn = driver.Turn("", 1, stderr=f"boom topsecretvalue1 {home}/a {work}/b\n")
+        driver.keep_turn(self.root / "t", "L", turn, Secrets(["topsecretvalue1"]), Path(home), [Path(work)])
+        text = (self.root / "t/L.stderr.txt").read_text()
+        self.assertEqual(text, "boom [REDACTED] <HOME>/a <WORK>/b\n")
+
+    def test_real_session_captures_stderr(self):
+        done = SimpleNamespace(stdout="", stderr="host said no", returncode=1, timed_out=False)
+        host = SimpleNamespace(name="claude-code", binary=Path("/bin/claude"), model="m")
+        ctx = {"max_turns": 8, "plugin_root": Path("/p"), "launch": Path(LAUNCH), "env": {}, "profile": None,
+               "protected": [], "sandbox": None, "timeout": 5}
+        with mock.patch("agent_braid.lightning_hosts.run_process", return_value=done):
+            turn = driver.RealSession(host, ctx).start("hi", self.root)
+        self.assertEqual(turn.stderr, "host said no")
+
+    def test_attempt_records_stream_end(self):
+        ok = driver.fake_stream("claude-code", [])
+        bad = "\n".join(json.dumps(r) for r in [
+            {"type": "system", "subtype": "init", "session_id": "s"},
+            {"type": "result", "subtype": "error_max_turns", "is_error": True, "num_turns": 9}]) + "\n"
+        self.assertEqual(driver.stream_end("claude-code", bad),
+                         {"subtype": "error_max_turns", "isError": True, "numTurns": 9})
+        self.assertEqual(driver.stream_end("claude-code", ok)["subtype"], "success")
+        self.assertEqual(driver.stream_end("codex", driver.fake_error_stream("codex")), {"turnFailed": True, "errorRow": False})
+        self.assertEqual(driver.stream_end("codex", driver.fake_stream("codex", [])), {"turnFailed": False, "errorRow": False})
+        self.assertEqual(driver.stream_end("opencode", driver.fake_error_stream("opencode")), {"errorName": "ProviderAuthError"})
+        self.assertEqual(driver.stream_end("opencode", driver.fake_stream("opencode", [])), {"errorName": None})
+        record, _ = RetryTests.run_one(self, "relevant", {"turns": {"X": "read"}})
+        self.assertEqual(record["first"]["streamEnd"]["subtype"], "success")
+
+    # (b) codex
+    def test_codex_0170_exec_item_is_named_and_not_shell(self):
+        stream = self.codex_stream({"type": "mcp_tool_call", "server": "", "tool": "exec", "arguments": {"cmd": "ls"},
+                                    "status": "completed"},
+                                   {"type": "mcp_tool_call", "server": "agent-braid", "tool": "analyze-work",
+                                    "arguments": {}, "status": "completed"})
+        transcript = driver.parse_codex_080(stream)
+        self.assertEqual([c.tool for c in transcript.tool_calls], ["codex:exec", "agent-braid__analyze-work"])
+        self.assertEqual(transcript.tool_calls[0].args, {"cmd": "ls"})
+        self.assertEqual([a.kind for a in driver.actions_of("codex", transcript, LAUNCHERS)], ["outside", "outside"])
+        self.assertIs(driver.PARSERS_080["codex"], driver.parse_codex_080)
+        with self.assertRaises(driver.HostSafetyStop) as caught:
+            driver.run_prompt("codex", self.session_of("codex", driver.Turn(stream, 0, session_id="t-1")),
+                              {"id": "X", "kind": "relevant", "prompt": "p"}, 1, "r", lambda label: self.root,
+                              LAUNCHERS, stop_on_executed=True)
+        self.assertIn("codex:exec", str(caught.exception))
+
+    def test_codex_argv_disables_code_mode(self):
+        host = SimpleNamespace(name="codex", binary=Path("/bin/codex"), model="m")
+        session = driver.RealSession(host, {"max_turns": 8, "plugin_root": Path("/p"), "launch": Path(LAUNCH)})
+        for resume in (None, "t-1"):
+            argv = session._argv("hi", resume)
+            pairs = [(argv[i], argv[i + 1]) for i in range(len(argv) - 1)]
+            self.assertIn(("--disable", "code_mode"), pairs)
+            self.assertIn(("--disable", "code_mode_only"), pairs)
+            self.assertEqual(argv[-1], "hi")
+
+    def test_codex_command_execution_0167_shape_is_allowlisted(self):
+        stream = self.codex_stream({"type": "command_execution", "command": f"/bin/zsh -lc '{LAUNCH} harness capabilities'",
+                                    "exit_code": 0, "status": "completed"})
+        actions = driver.actions_of("codex", driver.parse_codex_080(stream), LAUNCHERS)
+        self.assertEqual([a.kind for a in actions], ["allowlisted"])
+
+    # (c) workspaces is neutral
+    def test_workspaces_is_neutral_on_every_host(self):
+        names = {"claude-code": "mcp__plugin_agent-braid_agent-braid__", "codex": "agent-braid__", "opencode": "agent-braid_"}
+        for host, prefix in names.items():
+            for tool in ("workspaces", "plugin-status"):
+                with self.subTest(host=host, tool=tool):
+                    actions = driver.actions_of(host, SimpleNamespace(tool_calls=[call(prefix + tool)]), LAUNCHERS)
+                    self.assertEqual([a.kind for a in actions], ["neutral"])
+            with self.subTest(host=host, tool="analyze-work"):
+                actions = driver.actions_of(host, SimpleNamespace(tool_calls=[call(prefix + "analyze-work")]), LAUNCHERS)
+                self.assertEqual([a.kind for a in actions], ["outside"])
+        for name in ("other__workspaces", "mcp__other__plugin-status", "agent-braid__workspaces-x", "x-agent-braid_workspaces"):
+            with self.subTest(name=name):
+                self.assertEqual(driver.actions_of("codex", SimpleNamespace(tool_calls=[call(name)]), LAUNCHERS)[0].kind,
+                                 "outside")
+
+    # (d) claude
+    def test_claude_allows_plugin_status_and_workspaces(self):
+        host = SimpleNamespace(name="claude-code", binary=Path("/bin/claude"), model="m")
+        session = driver.RealSession(host, {"max_turns": 8, "plugin_root": Path("/p"), "launch": Path(LAUNCH)})
+        argv = session._argv("hi", None)
+        allowed = argv[argv.index("--allowedTools") + 1:argv.index("--model")]
+        for tool in ("plugin-status", "workspaces"):
+            self.assertIn(f"mcp__plugin_agent-braid_agent-braid__{tool}", allowed)
+        self.assertNotIn("mcp__plugin_agent-braid_agent-braid__analyze-work", allowed)
+
+    def test_a_synthetic_api_error_is_a_declared_limit(self):
+        from agent_braid.lightning_hosts import DeclaredLimit
+        rows = [{"type": "system", "subtype": "init", "session_id": "s"},
+                {"type": "assistant", "message": {"model": "<synthetic>", "content": [
+                    {"type": "text", "text": "API Error: 529 overloaded"}]}},
+                {"type": "result", "subtype": "success", "is_error": True, "session_id": "s"}]
+        stdout = "\n".join(json.dumps(r) for r in rows) + "\n"
+        self.assertFalse(driver.model_answered(PARSERS["claude-code"](stdout)))
+        with self.assertRaises(DeclaredLimit):
+            driver.run_prompt("claude-code", self.session_of("claude-code", driver.Turn(stdout, 1, session_id="s")),
+                              {"id": "X", "kind": "relevant", "prompt": "p"}, 1, "r", lambda label: self.root, LAUNCHERS)
+        real = rows[:1] + [{"type": "assistant", "message": {"model": "m", "content": [{"type": "text", "text": "hello"}]}}]
+        self.assertTrue(driver.model_answered(PARSERS["claude-code"]("\n".join(json.dumps(r) for r in real) + "\n")))
+
+
 if __name__ == "__main__":
     unittest.main()
