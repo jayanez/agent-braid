@@ -230,6 +230,27 @@ class CacheConformanceTests(unittest.TestCase):
                 self.assertEqual(original, session.cache.get(original_key))
                 self.assertEqual(2, worker.calls)
 
+    def test_interrupted_commit_into_a_full_cache_keeps_the_entry_it_would_evict(self):
+        for terminal in ('cancelled', 'timed-out'):
+            with self.subTest(terminal=terminal):
+                session, worker, request = self.session(); cancellation = threading.Event()
+                original = session.predict(request); original_key = session.last_cache_receipt['key']
+                session.cache.capacity = 1
+                changed = deepcopy(request); changed['horizon'] = 5
+                put = session.cache.put; clock = [100.0]
+                def interrupted_put(key, result):
+                    put(key, result)
+                    if terminal == 'cancelled': cancellation.set()
+                    else: clock[0] = 102.0
+                with patch.object(session.cache, 'put', side_effect=interrupted_put), \
+                     patch('agent_braid.forecast_advice.time.monotonic_ns', return_value=100000000000), \
+                     patch('agent_braid.forecast_advice.time.monotonic', side_effect=lambda: clock[0]):
+                    result = session.predict(changed, cancellation=cancellation)
+                self.assertEqual(terminal, result['status'])
+                self.assertIsNone(session.last_cache_receipt)
+                self.assertEqual([original_key], list(session.cache.records))
+                self.assertEqual(original, session.cache.get(original_key))
+
     def test_a_misbound_cache_packet_refuses_instead_of_relabelling_its_values(self):
         session, worker, request = self.session(); output = session.predict(request)
         key = session.last_cache_receipt['key']

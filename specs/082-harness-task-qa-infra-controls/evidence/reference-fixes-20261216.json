@@ -1,0 +1,111 @@
+{
+  "format": "braid-har-082-reference-fixes/v0.1",
+  "spec": "SPEC-082",
+  "date": "2026-12-16",
+  "executionAuthorization": false,
+  "rule": "OD-16 (spec.md:382-389) and OD-32 (spec.md:480-485): the frozen reference solutions are never edited and develop is fixed in a separate pull request. This record is new and dated; no frozen corpus file is edited. Source of the defects: corpus/gap-classes.json, causes of kind reference-defect.",
+  "entries": [
+    {
+      "task": "pr-1397",
+      "od": "OD-16",
+      "defect": "A list or object system subtype raised an uncaught TypeError instead of failing closed with unknown-event-type.",
+      "developLocation": "agent_braid/harness_host_claude.py:_read_stream",
+      "status": "fixed on develop",
+      "fixedBy": "#1981 (5646dc7c)"
+    },
+    {
+      "task": "pr-1048",
+      "od": "OD-16 (_locate); OD-32 (refusal-code filter)",
+      "defect": "_locate dropped a multiline finding from the diagnostic report.",
+      "developLocation": "agent_braid/harness_qualification_probes.py:_locate",
+      "status": "fixed on develop",
+      "fixedBy": "#1981 (5646dc7c)",
+      "part": "_locate"
+    },
+    {
+      "task": "pr-1048",
+      "od": "OD-32",
+      "defect": "refusal_evidence accepts any letter/digit/hyphen string as a fixed reason code, so a credential-shaped refused value is printed (reproduced).",
+      "developLocation": "scripts/har_t009_attempt.py:refusal_evidence",
+      "status": "open; deferred",
+      "part": "refusal_evidence",
+      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+    },
+    {
+      "task": "pr-959",
+      "od": "OD-16",
+      "defect": "credential_values silently skipped a permission-denied credential file (reproduced).",
+      "developLocation": "agent_braid/harness_qualification_probes.py:credential_inventory (via credential_values)",
+      "status": "fixed on develop",
+      "fixedBy": "#1981 (5646dc7c)"
+    },
+    {
+      "task": "pr-1477",
+      "od": "OD-32",
+      "defect": "compile_artifact and verify_artifact accepted a standard-profile classification that classify_risk refuses as invalid-risk-rule (supplementary probe).",
+      "developLocation": "agent_braid/harness_assurance_risk.py:check_profile_binding (called by harness_assurance.py:compile_artifact and verify_artifact)",
+      "status": "fixed on develop",
+      "fixedBy": "#1488 (2b48a5d6)"
+    },
+    {
+      "task": "pr-1348",
+      "od": "OD-32",
+      "defect": "An Algorithm-level resume with omitted models is accepted after a pinned start, against the addendum's same-models clause (live reproduction).",
+      "developLocation": "agent_braid/lightning_algorithm.py:_start_mismatch",
+      "status": "fixed in this branch",
+      "fixedBy": "this pull request",
+      "note": "gap-classes.json cites OD-32 for pr-1348, but the OD-32 list at spec.md:483-484 does not name it; the cause is the live reproduction (the superseded OD-20 critique cited other defects, now recorded as weak-oracle)."
+    },
+    {
+      "task": "pr-526",
+      "od": "OD-32",
+      "defect": "An interrupted (cancelled or deadline) insertion into a full cache evicted an unrelated entry (reproduced with capacity 1).",
+      "developLocation": "agent_braid/forecast_advice.py:ForecastSession.predict and agent_braid/forecast_cache.py:ForecastCache",
+      "status": "fixed in this branch",
+      "fixedBy": "this pull request"
+    },
+    {
+      "task": "pr-524",
+      "od": "OD-19",
+      "defect": "The criterion binding hashed only the first task line; a changed continuation line was still accepted (reproduced).",
+      "developLocation": "scripts/sync_github_tracking.py:task_cancellations and source_inventory",
+      "status": "fixed in this branch",
+      "fixedBy": "this pull request",
+      "note": "Additive: an optional criterionSha256 record field binds the full task block; taskLineSha256 semantics are unchanged, so the 55 existing cancellation records (54 of them with continuation lines) still bind only the first line."
+    },
+    {
+      "task": "pr-1069",
+      "od": "OD-32",
+      "defect": "The addendum says the noise counts are copied when they are integers, but the reference drops integers outside -1000..1000 (inherited _int); no oracle id distinguishes the readings (reproduced).",
+      "developLocation": "scripts/har_t009_attempt.py:refusal_evidence (_int, _integers)",
+      "status": "open; deferred",
+      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+    },
+    {
+      "task": "pr-1049",
+      "od": "OD-32",
+      "defect": "An OSError or TimeoutExpired in the allowed compile run drops the completed denied exit code from compileExit (reproduced).",
+      "developLocation": "agent_braid/harness_containment_macos.py:_compile_check",
+      "status": "open; deferred",
+      "deferredReason": "the fix changes a SPEC-065 hash input (agent_braid/harness_containment_macos.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+    },
+    {
+      "task": "pr-1363",
+      "od": "OD-32",
+      "defect": "model_matches(None, None) and model_matches(7, 7) return True, against the addendum's 'a non-string reported value never matches' (reproduced).",
+      "developLocation": "agent_braid/harness_host_claude.py:model_matches",
+      "status": "open; deferred",
+      "deferredReason": "the fix changes a SPEC-065 hash input (agent_braid/harness_host_claude.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+    }
+  ],
+  "d3TestGap": {
+    "source": "specs/065-native-claude-containment/evidence/recheck-t012-requal-20261214.md (mutation d3-script-revert survived: no test pinned the AttemptRefused wiring at the four script call sites)",
+    "status": "closed by tests in this pull request",
+    "tests": [
+      "tests/test_har_t009_attempt.py::AttemptTests.test_run_attempt_refuses_an_unreadable_inventory_before_the_backend",
+      "tests/test_har_t009_attempt.py::InventoryTests.test_every_driver_reads_the_inventory_through_read_inventory",
+      "tests/test_har_t009_attempt.py::InventoryTests.test_the_otel_driver_defaults_to_read_inventory"
+    ],
+    "scriptsChanged": false
+  }
+}
