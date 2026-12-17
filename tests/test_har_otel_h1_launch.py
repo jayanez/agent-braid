@@ -14,6 +14,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -205,6 +206,7 @@ class LauncherTests(unittest.TestCase):
 
 
 @unittest.skipIf(os.geteuid() == 0, "run as an ordinary account")
+@unittest.skipUnless(sys.platform == "darwin", "prepare_pub uses BSD stat(1); the launcher only runs on macOS")
 class ExportTests(unittest.TestCase):
     """The ``export_records`` function of the lab half, run in a temporary directory with a fake interpreter."""
 
