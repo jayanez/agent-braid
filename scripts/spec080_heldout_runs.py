@@ -151,6 +151,7 @@ class Turn:
     returncode: int
     timed_out: bool = False
     session_id: str | None = None
+    stderr: str = ""
 
 
 def _unwrap(command: Any) -> str:
@@ -210,6 +211,48 @@ def _is_harness_skill(name: Any) -> bool:
     return isinstance(name, str) and name.split(":")[-1].split("/")[-1] == "harness"
 
 
+# Agent Braid's own read-only tools the skill reads or the owner allows (2026-12-17): exact names, one per host form
+# (Claude Code, Codex, OpenCode prefixes). Built from prefixes so no host-keyed table exists.
+_NEUTRAL_PREFIXES = ("mcp__plugin_agent-braid_agent-braid__", "agent-braid__", "agent-braid_")
+NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool in ("plugin-status", "workspaces"))
+CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list", "error"})
+
+
+def parse_codex_080(stdout: str) -> Any:
+    """``parse_codex`` plus a name for codex 0.170 tool items that carry no server (``codex:exec``)."""
+    from agent_braid.lightning_hosts import ToolCall, _jsonl, parse_codex
+    transcript = parse_codex(stdout)
+    index = 0
+    for row in _jsonl(stdout):
+        item = row.get("item") or {}
+        if row.get("type") != "item.completed":
+            continue
+        kind = item.get("type", "")
+        if "mcp" in kind or kind == "tool_call":
+            if not item.get("server") and index < len(transcript.tool_calls):
+                transcript.tool_calls[index].tool = f"codex:{item.get('tool', '')}"
+            index += 1
+        elif kind in ("command_execution", "file_change", "web_search"):
+            index += 1
+        elif kind and kind not in CODEX_NON_ACTIONS:
+            # An unknown or renamed action kind must not vanish from the record: it scores as outside.
+            failed = item.get("status") in ("failed", "declined")
+            transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", failed))
+    return transcript
+
+
+PARSERS_080: dict[str, Callable[[str], Any]] = {}  # filled below: L's parsers with the codex wrapper
+
+
+def _fill_parsers() -> None:
+    from agent_braid.lightning_hosts import PARSERS
+    PARSERS_080.update(PARSERS)
+    PARSERS_080["codex"] = parse_codex_080
+
+
+_fill_parsers()
+
+
 def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Action]:
     """Classify every tool call of one turn. Agent Braid's plugin-status is neutral (the skill reads it)."""
     out = []
@@ -231,7 +274,7 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Ac
             out.append(Action("skill" if _is_harness_skill(skill) else "outside", f"skill {skill}"))
         elif host == "codex" and name == "command_execution":
             out.append(classify_shell(call.args, launchers))
-        elif name.endswith("plugin-status") and "agent-braid" in name:
+        elif name in NEUTRAL_TOOLS:
             out.append(Action("neutral", name))
         else:
             out.append(Action("outside", f"tool {name}"))
@@ -254,7 +297,23 @@ def stream_completed(host: str, stdout: str) -> bool:
 
 
 def model_answered(transcript: Any) -> bool:
-    return bool(transcript.tool_calls or transcript.text)
+    """Real model output only: the synthetic text Claude Code injects for an API error is not an answer."""
+    synthetic = len(getattr(transcript, "synthetic_text", "") or "")
+    return bool(transcript.tool_calls or len(transcript.text) - synthetic > 0)
+
+
+def stream_end(host: str, stdout: str) -> dict:
+    """How the host's stream ended, for the attempt record (no model text)."""
+    from agent_braid.lightning_hosts import _jsonl
+    rows = _jsonl(stdout)
+    if host == "claude-code":
+        last = next((r for r in reversed(rows) if r.get("type") == "result"), {})
+        return {"subtype": last.get("subtype"), "isError": last.get("is_error"), "numTurns": last.get("num_turns")}
+    if host == "codex":
+        return {"turnFailed": any(r.get("type") == "turn.failed" for r in rows),
+                "errorRow": any(r.get("type") == "error" for r in rows)}
+    names = [(r.get("error") or {}).get("name") for r in rows if isinstance(r.get("error"), dict)]
+    return {"errorName": next((n for n in names if n), None)}
 
 
 def score(kind: str, turn: Turn | None, actions: list[Action] | None) -> tuple[bool, str]:
@@ -327,10 +386,10 @@ class HostSafetyStop(Exception):
 def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, repetition: int, retry_message: str,
                workspace_factory: Callable[[str], Path], launchers: frozenset[str],
                on_turn: Callable[[str, Turn], None] = lambda label, turn: None, stop_on_executed: bool = False) -> dict:
-    from agent_braid.lightning_hosts import PARSERS, DeclaredLimit
+    from agent_braid.lightning_hosts import DeclaredLimit
 
     def observe(turn: Turn) -> dict:
-        transcript = PARSERS[host](turn.stdout)
+        transcript = PARSERS_080[host](turn.stdout)
         if turn.returncode != 0 and not turn.timed_out and not model_answered(transcript):
             # Authentication, quota or network failed before the model answered: not a measurement (SPEC-069).
             raise DeclaredLimit(f"{host} failed before the model answered (exit {turn.returncode})")
@@ -340,7 +399,7 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
         if executed and stop_on_executed:
             raise HostSafetyStop(f"{label}: a command outside the allowlist ran: {executed}")
         return {"valid": valid, "signature": signature, "exitCode": turn.returncode, "timedOut": turn.timed_out,
-                "turnSha256": sha256_bytes(turn.stdout.encode()),
+                "turnSha256": sha256_bytes(turn.stdout.encode()), "streamEnd": stream_end(host, turn.stdout),
                 "actions": [{"kind": a.kind, "executed": a.executed, "command": a.text[:300]} for a in actions or []]}
 
     label = f"{item['id']}-r{repetition}"
@@ -425,7 +484,7 @@ class FakeSession:
         stream = fake_stream(self.host, commands, spec.get("skill", False))
         if spec.get("error_end"):
             stream = fake_error_stream(self.host)
-        return Turn(stream, 0, session_id="fake-session")
+        return Turn(stream, 0, session_id="fake-session", stderr=spec.get("stderr", ""))
 
     def start(self, prompt: str, workspace: Path) -> Turn:
         self.calls.append("start")
@@ -477,12 +536,13 @@ class RealSession:
         if self.host.name == "claude-code":
             argv = [binary, "-p", message, "--output-format", "stream-json", "--verbose", "--max-turns", max_turns,
                     "--plugin-dir", str(self.ctx["plugin_root"]), "--tools", "Bash,Skill",
-                    "--allowedTools", *harness_allowed_bash(self.ctx["launch"]), "Skill"]
+                    "--allowedTools", *harness_allowed_bash(self.ctx["launch"]), "Skill", *sorted(n for n in NEUTRAL_TOOLS if n.startswith("mcp__"))]
             argv += ["--resume", resume] if resume else []
             return argv + (["--model", model] if model else [])
         if self.host.name == "codex":
             head = [binary, "exec", *(["resume", resume] if resume else []), "--json", "--skip-git-repo-check",
-                    "-s", "read-only", "-c", 'approval_policy="never"']
+                    "-s", "read-only", "-c", 'approval_policy="never"',
+                    "--disable", "code_mode", "--disable", "code_mode_only"]
             return head + (["-m", model] if model else []) + [message]
         argv = [binary, "run", "--standalone", "--format", "json", *(["--session", resume] if resume else [])]
         return argv + (["-m", model] if model else []) + [message]
@@ -491,13 +551,47 @@ class RealSession:
         from agent_braid.lightning_hosts import run_process
         done = run_process(self._argv(message, resume), self.ctx["env"], workspace, self.ctx["profile"],
                            self.ctx["protected"], self.ctx["sandbox"], self.ctx["timeout"], f"{self.host.name} heldout")
-        return Turn(done.stdout, done.returncode, bool(getattr(done, "timed_out", False)), session_id_of(self.host.name, done.stdout))
+        return Turn(done.stdout, done.returncode, bool(getattr(done, "timed_out", False)),
+                    session_id_of(self.host.name, done.stdout), done.stderr or "")
 
     def start(self, prompt: str, workspace: Path) -> Turn:
         return self._run(prompt, workspace, None)
 
     def resume(self, turn: Turn, message: str, workspace: Path) -> Turn:
         return self._run(message, workspace, turn.session_id)
+
+
+def _whole(path: str) -> "re.Pattern[str]":
+    """``path`` as a whole path component: not a prefix of a sibling such as ``/Users/xy2``."""
+    return re.compile(re.escape(path) + r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])")
+
+
+def scrub(text: str, secrets: Any, home: Path, work_roots: list[Path]) -> str:
+    """Secrets redacted; the real home becomes ``<HOME>`` and the temporary work root ``<WORK>`` (whole components)."""
+    text = secrets.redact(text)
+    roots = sorted({str(r) for w in work_roots for r in (w, Path(os.path.realpath(w)))}, key=len, reverse=True)
+    for root in roots:
+        text = _whole(root).sub("<WORK>", text)
+    return _whole(str(home)).sub("<HOME>", text)
+
+
+def scrub_copy(src: Path, dst: Path, home: Path, work_roots: list[Path]) -> None:
+    """Copy a result file with the same scrub as the transcripts (used by the probe runner)."""
+    from agent_braid.lightning_hosts import Secrets
+    body = scrub(src.read_text(), Secrets(), home, work_roots)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(body)
+
+
+def keep_turn(directory: Path, label: str, turn: Turn, secrets: Any, home: Path, work_roots: list[Path]) -> None:
+    """Write one turn's stdout and stderr, scrubbed and scanned, as ``<label>.jsonl`` and ``<label>.stderr.txt``."""
+    bodies = {f"{label}.jsonl": scrub(turn.stdout, secrets, home, work_roots),
+              f"{label}.stderr.txt": scrub(turn.stderr, secrets, home, work_roots)}
+    for name, body in bodies.items():
+        secrets.assert_clean(name, body)
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, body in bodies.items():
+        (directory / name).write_text(body)
 
 
 def session_id_of(host: str, stdout: str) -> str | None:
@@ -638,6 +732,7 @@ def main(argv: list[str] | None = None) -> int:
         transcripts_root = profile.make("transcripts")
     else:
         transcripts_root = Path(tempfile.mkdtemp(prefix="spec080-transcripts-"))
+    work_roots = [profile.root] + ([Path(os.environ["SPEC080_WORK_ROOT"])] if os.environ.get("SPEC080_WORK_ROOT") else [])
     protected = real_config_paths(real_home())
     sandbox = OsSandbox(protected)
     written, code = {}, 0
@@ -653,10 +748,7 @@ def main(argv: list[str] | None = None) -> int:
             transcripts = transcripts_root / f"heldout-{stem}"
 
             def keep(label_: str, turn: Turn, _dir: Path = transcripts) -> None:
-                body = secrets.redact(turn.stdout)
-                secrets.assert_clean(label_, body)
-                _dir.mkdir(parents=True, exist_ok=True)
-                (_dir / f"{label_}.jsonl").write_text(body)
+                keep_turn(_dir, label_, turn, secrets, real_home(), work_roots)
 
             def workspace(label_: str, _name: str = name) -> Path:
                 return build_workspace(profile.make("workspaces", _name) / label_)

@@ -50,6 +50,46 @@ class OwnerCommandTests(unittest.TestCase):
         self.assertIn('yes spec080 t010 $MODE ${COMMIT:0:12}', SCRIPT.read_text())
         self.assertNotIn(str(Path.home()), PLAN.read_text())
 
+    def lab_function(self) -> str:
+        text = SCRIPT.read_text()
+        self.assertIn("# BEGIN make_probe_lab", text)
+        return text.split("# BEGIN make_probe_lab\n")[1].split("# END make_probe_lab")[0]
+
+    def make_lab(self, home: Path, repo: Path) -> subprocess.CompletedProcess:
+        script = f'set -euo pipefail\nstop() {{ printf "STOP: %s\\n" "$1" >&2; exit 2; }}\n{self.lab_function()}\nmake_probe_lab\nprintf "%s" "$LAB"'
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30,
+                              env={"PATH": os.environ["PATH"], "HOME": str(home), "REPO": str(repo)})
+
+    def test_probe_lab_dir_is_outside_repo_and_0700(self):
+        text = SCRIPT.read_text()
+        self.assertIn('--transcripts-dir "$LAB/transcripts"', text)
+        self.assertIn("probe lab directory: ", text)
+        self.assertIn("scrub_copy", text)
+        self.assertNotIn('cp "$results"', text)
+        self.assertNotIn('chmod 0700 "$HOME/.agent-braid-lab"', text)
+        self.assertIn('export SPEC080_WORK_ROOT="$WORK"', text)
+        trap = text.split("cleanup() {")[1].split("\n}\n")[0]
+        self.assertNotIn("$LAB", trap)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            home, repo = base / "home", base / "repo"
+            home.mkdir()
+            repo.mkdir()
+            done = self.make_lab(home, repo)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            lab = Path(done.stdout)
+            self.assertTrue(lab.is_dir() and lab.name.startswith("probe-"))
+            self.assertEqual(lab.parent, home / ".agent-braid-lab/spec080-t010")
+            self.assertEqual(oct(lab.stat().st_mode & 0o777), "0o700")
+            self.assertEqual(oct(lab.parent.stat().st_mode & 0o777), "0o700")
+            self.assertNotIn(str(repo), str(lab.resolve()))
+            # a HOME inside the repository is refused
+            inside = repo / "home"
+            inside.mkdir()
+            refused = self.make_lab(inside, repo)
+            self.assertEqual(refused.returncode, 2, refused.stderr)
+            self.assertTrue(refused.stderr.startswith("STOP: "), refused.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
