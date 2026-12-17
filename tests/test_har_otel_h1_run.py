@@ -8,15 +8,19 @@ nothing here measures H1 on real records.
 from __future__ import annotations
 
 import contextlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import inspect
+from hashlib import sha256
 import io
 import json
 import os
 from pathlib import Path
+import pwd
 import subprocess
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 from agent_braid import harness_hosts as hh
 from agent_braid import harness_hosts_native as hn
@@ -27,11 +31,13 @@ from agent_braid.system_one import canonical
 from scripts import har_otel_capture as capture
 from scripts import har_otel_h1 as h1
 from scripts import har_otel_h1_run as drv
+from scripts import har_t008_reading_answer as answers
+from tests import test_har_t009_attempt as t9tests
 from tests.test_harness_observation import make_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "har_otel_h1_run.sh"
-EVIDENCE = ROOT / "specs" / "086-harness-otel-telemetry" / "evidence" / "t017-driver.json"
+EVIDENCE_DIR = ROOT / "specs" / "086-harness-otel-telemetry" / "evidence"
+EVIDENCE = EVIDENCE_DIR / "t017-driver.json"
 COMMIT = "ab" * 20
 NOW = datetime(2026, 12, 14, 9, 0, 0, tzinfo=timezone.utc)
 EXPIRES = int(NOW.timestamp()) + 10**7
@@ -59,7 +65,7 @@ class Fake:
     """One synthetic driver environment: fake terminal, git, backend, unit runner and readings."""
 
     def __init__(self, base: Path, *, attempts=20, terminals=None, weekly_per_read=0, yes=None, tty=True,
-                 dirty=False, stop_at=None, raise_at=None):
+                 dirty=False, stop_at=None, raise_at=None, commit_pin=None):
         self.base = Path(tempfile.mkdtemp(dir=base))
         base = self.base
         self.clock = Clock()
@@ -71,6 +77,9 @@ class Fake:
         self.attempts = attempts
         self.yes = yes if yes is not None else drv.expected_yes(attempts, COMMIT, ISSUANCE_ID)
         self.tty, self.dirty = tty, dirty
+        self.tty_opened = 0
+        self.reader_calls = []
+        self.provenance = []
         self.run_root = base / "run"
         self.run_root.mkdir(mode=0o700)
         self.lab = base / "lab"
@@ -80,7 +89,8 @@ class Fake:
             "--attempt", "h1-test", "--operator-account", "operator", "--claude", "/x/claude", "--interpreter", "/x/py",
             "--interpreter-root", "/x", "--config-dir", str(base / "cfg"), "--run-root", str(self.run_root),
             "--arena-parent", str(base / "arena"), "--out-dir", str(base / "out"), "--lab-root", str(self.lab),
-            "--scratch-root", str(self.scratch), "--attempts", str(attempts)])
+            "--scratch-root", str(self.scratch), "--attempts", str(attempts)]
+            + (["--commit", commit_pin] if commit_pin else []))
 
     # seams ----------------------------------------------------------------------------------------------------
 
@@ -90,6 +100,7 @@ class Fake:
         return COMMIT + "\n"
 
     def open_tty(self):
+        self.tty_opened += 1
         if not self.tty:
             raise OSError("no terminal")
         return io.StringIO(self.yes + "\n")
@@ -99,7 +110,22 @@ class Fake:
         return issued, ISSUANCE_RAW, types.SimpleNamespace(claude_sha256="c" * 64), {}, hh.D2Caps("0" * 64)
 
     def preflight(self, args, system):
-        return {"verdict": "ready", "failed": [], "observed": {"environmentSha256": "e" * 64}}
+        return {"verdict": "ready", "failed": [], "observed": {"environmentSha256": "e" * 64,
+                                                                    "session": {"kind": "Background"}}}
+
+    def reader_of(self, args, say, clock):
+        """The reading source of the run: a callable with ``provenance``, as ``DropReader`` is."""
+        self.reader_calls.append(args.operator_account)
+        fake = self
+
+        class Reader:
+            provenance = fake.provenance
+
+            def __call__(self, role):
+                fake.provenance.append({"seq": len(fake.provenance) + 1, "role": role,
+                                        "source": "desktop-usage-api-agent-read", "observedAt": "x"})
+                return fake.read(role)
+        return Reader()
 
     def read(self, role):
         self.readings.append(role)
@@ -152,8 +178,9 @@ class Fake:
 
     def _start(self):
         return drv.run_driver(
-            self.args, None, ask=input, say=lambda line: None, clock=self.clock, git=self.git, open_tty=self.open_tty,
-            preflight=self.preflight, trusted=self.trusted, read=self.read, backend_factory=self.backend_factory,
+            self.args, None, say=lambda line: None, clock=self.clock, git=self.git, open_tty=self.open_tty,
+            preflight=self.preflight, trusted=self.trusted, reader_of=self.reader_of,
+            backend_factory=self.backend_factory,
             run_unit=self.run_unit, make_run=lambda *a: types.SimpleNamespace(stopped=None),
             workdirs=self.workdirs, inventory_of=lambda config: [], probe_runner_of=lambda **kw: None)
 
@@ -235,7 +262,8 @@ class RefusalTests(Base):
         fake.preflight = lambda args, system: {"verdict": "refused", "failed": ["user-is-dedicated-account"], "observed": {}}
         self.refusal(fake, "user-is-dedicated-account")
         drift = self.fake()
-        drift.preflight = lambda args, system: {"verdict": "ready", "failed": [], "observed": {"environmentSha256": "0" * 64}}
+        drift.preflight = lambda args, system: {"verdict": "ready", "failed": [],
+                                                "observed": {"environmentSha256": "0" * 64}}
         self.refusal(drift, "environment-drift")
 
     def test_dry_run_runs_nothing_and_asks_nothing(self):
@@ -400,30 +428,223 @@ class ControlTests(Base):
         self.assertFalse([n for n in done.stdout.split() if Path(n).name in names])
 
 
-class LauncherTests(unittest.TestCase):
-    def sh(self, *args, tty=False):
-        return subprocess.run(["bash", str(SCRIPT), *args], capture_output=True, text=True, timeout=60,
-                              stdin=subprocess.DEVNULL, start_new_session=True)
+def _boom(*args):
+    raise AssertionError("git must not run on an installed code copy")
 
-    def test_syntax_and_structure(self):
-        self.assertEqual(subprocess.run(["bash", "-n", str(SCRIPT)]).returncode, 0)
-        text = SCRIPT.read_text()
-        for needle in ("trap cleanup EXIT", "mktemp -d", "git -C \"$REPO\" status --porcelain", "rm -rf \"$WORK\"",
-                       "har_otel_h1_run.py", "--scratch-root"):
-            self.assertIn(needle, text)
-        self.assertNotIn("har_otel_h1.py", text.replace("har_otel_h1.py --records", ""))  # never runs the measurement
 
-    def test_refusals_before_anything_is_created(self):
-        for args, message in (((), "usage"), (("bogus",), "usage"), (("run", "--attempts", "26"), "1 to 25"),
-                              (("run", "--attempts", "0"), "1 to 25"), (("run", "--attempts=x"), "1 to 25"),
-                              (("run", "--dry-run"), "set by this script"),
-                              (("run", "--scratch-root", "/x"), "set by this script")):
-            with self.subTest(args=args):
-                done = self.sh(*args)
-                self.assertEqual(done.returncode, 2, done.stderr)
-                self.assertIn("STOP:", done.stderr)
-                self.assertIn(message, done.stderr)
-                self.assertNotIn("temp root", done.stderr)
+class PinnedCommitTests(Base):
+    """B3: the installed code copy has no ``.git``; the root launcher's pinned commit is attested by the install chain."""
+
+    def copy(self, commit=COMMIT, name=None) -> Path:
+        root = self.base / (name or f"repo-{commit[:7]}")
+        root.mkdir()
+        return root
+
+    def test_pinned_commit_on_an_installed_copy_needs_no_git(self):
+        self.assertEqual(drv.checkout(git=_boom, pinned=COMMIT, root=self.copy()), COMMIT)
+
+    def test_pinned_commit_refusals(self):
+        root = self.copy()
+        for bad in (COMMIT[:39], COMMIT.upper(), COMMIT + "0", "g" * 40, ""):
+            with self.subTest(bad=bad), self.assertRaises(drv.Refused) as ctx:
+                drv.checkout(git=_boom, pinned=bad, root=root)
+            self.assertEqual(ctx.exception.reasons, ["commit-pin-invalid"])
+        with self.assertRaises(drv.Refused) as ctx:
+            drv.checkout(git=_boom, pinned=COMMIT, root=self.copy(name="repo-0000000"))
+        self.assertEqual(ctx.exception.reasons, ["commit-pin-mismatch"])
+        with_git = self.base / f"repo-{('cd' * 20)[:7]}"
+        with_git.mkdir()
+        (with_git / ".git").mkdir()
+        with self.assertRaises(drv.Refused) as ctx:
+            drv.checkout(git=_boom, pinned="cd" * 20, root=with_git)
+        self.assertEqual(ctx.exception.reasons, ["commit-pin-on-checkout"])
+        link = self.base / f"repo-{COMMIT[:7]}-link"
+        target = self.base / "target"
+        target.mkdir()
+        link.symlink_to(target)
+        with self.assertRaises(drv.Refused) as ctx:
+            drv.checkout(git=_boom, pinned=COMMIT, root=link)
+        self.assertEqual(ctx.exception.reasons, ["commit-pin-on-checkout"])
+
+    def test_without_a_pin_the_git_path_is_unchanged(self):
+        calls = []
+        self.assertEqual(drv.checkout(git=lambda *a: calls.append(a) or (COMMIT + "\n" if a[0] != "status" else "")),
+                         COMMIT)
+        self.assertEqual([c[0] for c in calls], ["status", "rev-parse"])
+
+    def test_summary_and_yes_line_carry_the_pinned_commit(self):
+        fake = self.fake(attempts=2, commit_pin=COMMIT)
+        fake.git = _boom
+        with mock.patch.object(drv, "ROOT", self.copy()):
+            result = fake.start()
+        self.assertEqual(result["commit"], COMMIT)
+        self.assertEqual(fake.tty_opened, 1)
+        wrong = self.fake(attempts=2, commit_pin=COMMIT, yes=drv.expected_yes(2, "0" * 40, ISSUANCE_ID))
+        wrong.git = _boom
+        with mock.patch.object(drv, "ROOT", self.base / f"repo-{COMMIT[:7]}"):
+            self.refusal(wrong, "no-yes-line")
+
+    def test_the_parser_takes_the_pin(self):
+        self.assertEqual(self.fake(commit_pin=COMMIT).args.commit, COMMIT)
+        self.assertIsNone(self.fake().args.commit)
+
+
+class SupervisorTests(Base):
+    """B2: the real SPEC-065 pre-flight refuses a driver that is not started isolated, through ``run_driver``."""
+
+    def test_preflight_supervisor_refusal_reaches_the_owner(self):
+        machine = t9tests.good_machine()
+        machine.isolated = False
+        fake = self.fake()
+        fake.preflight = lambda args, system: drv.t9.preflight(t9tests.arguments(), machine)
+        with mock.patch.object(drv.t9, "ROOT", Path(t9tests.REPO)):
+            self.refusal(fake, "supervisor-isolated-no-bytecode")
+            machine.isolated, machine.no_bytecode = True, False
+            self.refusal(fake, "supervisor-isolated-no-bytecode")
+            machine.no_bytecode = True
+            self.refusal(fake, "environment-drift")  # control: with -B -I the pre-flight is ready
+
+
+class ReadingTests(Base):
+    """B4: the usage readings of the run are agent-read; the owner types only the yes line."""
+
+    def test_owner_types_only_the_yes_line(self):
+        fake = self.fake(attempts=2)
+        result = fake.start()
+        self.assertEqual(fake.tty_opened, 1)
+        self.assertNotIn("ask", inspect.signature(drv.run_driver).parameters)
+        self.assertNotIn("UsageCardReader", (ROOT / "scripts" / "har_otel_h1_run.py").read_text())
+        provenance = result["readingProvenance"]
+        self.assertEqual(provenance["source"], "desktop-usage-api-agent-read")
+        self.assertEqual(provenance["decision"], {"path": drv.READING_DECISION, "sha256": drv.READING_DECISION_SHA256})
+        self.assertEqual([r["role"] for r in provenance["readings"]], fake.readings)
+        self.assertEqual((result["environmentSha256"], result["sessionKind"]), ("e" * 64, "Background"))
+
+    def test_dry_run_shows_the_environment_and_the_session_kind_and_reads_nothing(self):
+        fake = self.fake(tty=False)
+        fake.args.dry_run = True
+        result = fake.start()
+        self.assertEqual((result["environmentSha256"], result["sessionKind"], result["commit"]),
+                         ("e" * 64, "Background", COMMIT))
+        self.assertEqual((fake.tty_opened, fake.reader_calls, fake.readings), (0, [], []))
+
+    def test_readings_through_a_real_drop_reader(self):
+        fake = self.fake(attempts=2)
+        drop, requests = self.base / "drop", self.base / "requests"
+        for path in (drop, requests):
+            path.mkdir(mode=0o755)
+            os.chmod(path, 0o755)
+        fake.args.operator_account = pwd.getpwuid(os.getuid()).pw_name
+        fake.args.reading_drop, fake.args.reading_requests = str(drop), str(requests)
+
+        def instant(now, seconds):
+            return (now + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+        def sleep(_):  # the orchestrator answers the pending request
+            seq = json.loads((requests / "request.json").read_text())["seq"]
+            now = fake.clock()
+            usage = {"plan": {"status": "ok", "plan": "Max", "windows": [
+                {"label": answers.FIVE_HOUR, "percentUsed": 5, "resetsAt": instant(now, 3600)},
+                {"label": answers.WEEKLY, "percentUsed": 1, "resetsAt": instant(now, 86400)}],
+                "extraUsage": {"enabled": False}}}
+            answers.write_answer(drop, answers.build_answer(usage, seq, now))
+
+        fake.reader_of = lambda args, say, clock: drv.drop_reader(args, say, clock, sleep=sleep)
+        result = fake.start()
+        self.assertEqual((result["verdict"], result["started"]), ("h1-run-finished", 2))
+        readings = result["readingProvenance"]["readings"]
+        self.assertEqual([r["seq"] for r in readings], list(range(1, len(readings) + 1)))
+        self.assertEqual(len(readings), 4)  # a baseline, the first before and after, the second after
+        self.assertEqual({r["source"] for r in readings}, {"desktop-usage-api-agent-read"})
+        self.assertIsInstance(drv.drop_reader(fake.args, print, fake.clock), drv.t14.DropReader)
+
+    def test_reading_decision_missing_drift_invalid_refuse_before_the_yes_line(self):
+        record = json.loads((ROOT / drv.READING_DECISION).read_bytes())
+        cases = []
+        with mock.patch.object(drv, "READING_DECISION", str(self.base / "absent.json")):
+            cases.append(("reading-decision-missing", self.fake()))
+            self.refusal(cases[-1][1], "reading-decision-missing")
+        with mock.patch.object(drv, "READING_DECISION_SHA256", "0" * 64):
+            cases.append(("reading-decision-drift", self.fake()))
+            self.refusal(cases[-1][1], "reading-decision-drift")
+        for change in ({"recordVersion": "spec086-owner-readings-v0"}, {"executionAuthorization": True},
+                       {"readingSource": "typed"}):
+            wrong = self.base / "wrong.json"
+            wrong.write_text(json.dumps(record | change))
+            with mock.patch.object(drv, "READING_DECISION", str(wrong)), \
+                    mock.patch.object(drv, "READING_DECISION_SHA256", sha256(wrong.read_bytes()).hexdigest()):
+                cases.append(("reading-decision-invalid", self.fake()))
+                self.refusal(cases[-1][1], "reading-decision-invalid")
+        self.assertEqual([c[1].tty_opened for c in cases], [0] * len(cases))
+
+    def test_yes_line_ends_with_the_subscription_route(self):
+        line = drv.expected_yes(20, COMMIT, ISSUANCE_ID)
+        self.assertEqual(line, f"yes har-otel-h1 run 20 {COMMIT[:12]} {ISSUANCE_ID} subscription")
+        self.refusal(self.fake(yes=line.rsplit(" ", 1)[0]), "no-yes-line")
+        self.refusal(self.fake(yes=line.replace("subscription", "api")), "no-yes-line")
+
+    def test_unknown_operator_refuses(self):
+        fake = self.fake()
+        fake.args.operator_account = "no-such-account-t018"
+        fake.reader_of = drv.drop_reader
+        self.refusal(fake, "reading-drop-operator-unknown")
+        self.assertEqual(fake.tty_opened, 1)  # the account is resolved after the yes line, before anything starts
+
+    def test_reading_decision_record_is_pinned(self):
+        raw = (ROOT / drv.READING_DECISION).read_bytes()
+        self.assertEqual(sha256(raw).hexdigest(), drv.READING_DECISION_SHA256)
+        value = json.loads(raw)
+        self.assertEqual((value["recordVersion"], value["readingSource"], value["executionAuthorization"]),
+                         (drv.READING_VERSION, drv.t14.AGENT_SOURCE, False))
+        self.assertEqual(drv.reading_decision(), value)
+        self.assertEqual(value["directories"], {"drop": drv.READING_DROP, "requests": drv.READING_REQUESTS})
+        self.assertEqual((drv.READING_DROP, drv.READING_REQUESTS),
+                         ("/Users/Shared/braid-h1-reading", "/Users/Shared/braid-h1-lab"))
+        defaults = drv.parser().parse_args([
+            "--attempt", "h1-x", "--operator-account", "o", "--claude", "/c", "--interpreter", "/i",
+            "--interpreter-root", "/r", "--config-dir", "/f", "--run-root", "/u", "--arena-parent", "/a",
+            "--out-dir", "/o", "--lab-root", "/l"])
+        self.assertEqual((defaults.reading_drop, defaults.reading_requests, defaults.commit),
+                         (drv.READING_DROP, drv.READING_REQUESTS, None))
+        decisions = (EVIDENCE_DIR / "owner-decisions-20261216.md").read_text()
+        for label in ("Sí, lectura automática (Recomendado)", "Aprobar el diseño tal cual (Recomendado)",
+                      "Construir la vía de lanzamiento ya (Recomendado)", "real-records-<fecha>/ (Recomendado)"):
+            self.assertIn(f'"{label}"', decisions)
+
+
+class GuardTests(unittest.TestCase):
+    def test_spec065_inputs_equal_t016(self):
+        record = json.loads((ROOT / "specs" / "065-native-claude-containment" / "evidence" / "t016.json").read_text())
+        self.assertEqual(len(record["inputs"]), 8)
+        for name, expected in record["inputs"].items():
+            with self.subTest(name=name):
+                self.assertEqual(sha256((ROOT / name).read_bytes()).hexdigest(), expected)
+        for name, expected in hn.UNHASHED.items():
+            with self.subTest(name=name):
+                self.assertEqual(sha256((ROOT / "agent_braid" / name).read_bytes()).hexdigest(), expected)
+
+    def test_driver_amendment_records_current_hashes(self):
+        record = json.loads((EVIDENCE_DIR / "t017-driver-amendment-20261217.json").read_text())
+        self.assertEqual((record["task"], record["amendedBy"], record["executionAuthorization"]),
+                         ("T017", "T018", False))
+        unchanged = record["registrationUnchanged"]
+        registration = (EVIDENCE_DIR / "h1-real-registration-20261213.json").read_text()
+        self.assertIn(unchanged["criterionBlockSha256"], registration)
+        for name in ("scripts/har_otel_h1.py", "scripts/har_otel_capture.py"):
+            self.assertEqual(unchanged[name], sha256((ROOT / name).read_bytes()).hexdigest())
+        history = record["history"]
+        original = json.loads(EVIDENCE.read_text())["files"]
+        self.assertEqual(history[0]["sha256"], original["scripts/har_otel_h1_run.py"])
+        self.assertEqual(history[0]["commit"], "ac978d04")
+        self.assertEqual(history[1]["commit"], "5646dc7c")
+        current = history[2]
+        self.assertEqual((current["file"], current["commit"]), ("scripts/har_otel_h1_run.py",
+                                                                "<squash merge of this PR>"))
+        self.assertEqual(current["sha256"], sha256((ROOT / "scripts" / "har_otel_h1_run.py").read_bytes()).hexdigest())
+        removed = history[3]
+        self.assertEqual((removed["file"], removed["sha256"]), ("scripts/har_otel_h1_run.sh", None))
+        self.assertFalse((ROOT / removed["file"]).exists())
+        self.assertIn(original["scripts/har_otel_h1_run.sh"][:8], removed["note"])
 
 
 class EvidenceTests(unittest.TestCase):
