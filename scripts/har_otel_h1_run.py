@@ -61,6 +61,7 @@ import os
 from pathlib import Path
 import pwd
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -210,6 +211,22 @@ def drop_reader(args, say, clock, sleep=time.sleep):
     except (KeyError, TypeError):
         raise Refused("reading-drop-operator-unknown") from None
     return t14.DropReader(Path(args.reading_drop), Path(args.reading_requests), uid, hh.ROUTE, say, clock, sleep)
+
+
+def reading_route(args) -> dict:
+    """Check the reading route before the yes line: the operator account resolves and the drop directory is a real
+    directory (not a symlink) owned by it and closed to group and other writes. Booleans only, no path."""
+    try:
+        uid = pwd.getpwnam(args.operator_account).pw_uid
+    except (KeyError, TypeError):
+        raise Refused("reading-drop-operator-unknown") from None
+    try:
+        info = os.lstat(args.reading_drop)
+    except (OSError, TypeError, ValueError):
+        raise Refused("reading-drop-unsafe") from None
+    if not (stat.S_ISDIR(info.st_mode) and info.st_uid == uid and not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)):
+        raise Refused("reading-drop-unsafe")
+    return {"dropOwnerOk": True, "dropClosed": True, "dropIsRealDirectory": True}
 
 
 def read_yes(expected: str, open_tty=lambda: open("/dev/tty", encoding="utf-8")) -> None:
@@ -379,7 +396,7 @@ def _outcome_of(result: hc.ClaudeHostResult | None) -> str:
 
 def run_driver(args, system, *, say=print, clock=lambda: datetime.now(timezone.utc), git=_git,
                open_tty=lambda: open("/dev/tty", encoding="utf-8"), preflight=t9.preflight, trusted=load_trusted,
-               reader_of=drop_reader, read=None, backend_factory=_mac.MacOSContainment, run_unit=hn.run_native_unit,
+               reader_of=drop_reader, route_of=reading_route, read=None, backend_factory=_mac.MacOSContainment, run_unit=hn.run_native_unit,
                make_run=hh.HostQualificationRun, workdirs=t9._workdirs, inventory_of=t9.read_inventory,
                probe_runner_of=_probes.make_f4_probe_runner) -> dict:
     attempts = check_attempts(args.attempts)
@@ -400,6 +417,8 @@ def run_driver(args, system, *, say=print, clock=lambda: datetime.now(timezone.u
                "issuanceId": go_id, "issuanceExpiresAt": issued.expires_at, "cashEur": caps.additional_cash_eur,
                "environmentSha256": issued.environment_sha256, "sessionKind": report["observed"]["session"]["kind"],
                "segmentAttempts": SEGMENT_ATTEMPTS, "executionAuthorization": False}
+    if read is None:
+        summary["readingRoute"] = route_of(args)  # before the dry-run summary and before the yes line
     if args.dry_run:
         return summary
     read_yes(expected_yes(attempts, commit, go_id), open_tty)

@@ -113,6 +113,11 @@ class Fake:
         return {"verdict": "ready", "failed": [], "observed": {"environmentSha256": "e" * 64,
                                                                     "session": {"kind": "Background"}}}
 
+    def route_of(self, args):
+        """The reading route check, synthetic here (the real one has its own tests)."""
+        self.route_calls = getattr(self, "route_calls", 0) + 1
+        return {"dropOwnerOk": True}
+
     def reader_of(self, args, say, clock):
         """The reading source of the run: a callable with ``provenance``, as ``DropReader`` is."""
         self.reader_calls.append(args.operator_account)
@@ -179,7 +184,7 @@ class Fake:
     def _start(self):
         return drv.run_driver(
             self.args, None, say=lambda line: None, clock=self.clock, git=self.git, open_tty=self.open_tty,
-            preflight=self.preflight, trusted=self.trusted, reader_of=self.reader_of,
+            preflight=self.preflight, trusted=self.trusted, reader_of=self.reader_of, route_of=self.route_of,
             backend_factory=self.backend_factory,
             run_unit=self.run_unit, make_run=lambda *a: types.SimpleNamespace(stopped=None),
             workdirs=self.workdirs, inventory_of=lambda config: [], probe_runner_of=lambda **kw: None)
@@ -587,8 +592,80 @@ class ReadingTests(Base):
         fake = self.fake()
         fake.args.operator_account = "no-such-account-t018"
         fake.reader_of = drv.drop_reader
+        fake.route_of = lambda args: {"dropOwnerOk": True}  # a route that passed: the reader still refuses
         self.refusal(fake, "reading-drop-operator-unknown")
-        self.assertEqual(fake.tty_opened, 1)  # the account is resolved after the yes line, before anything starts
+        self.assertEqual(fake.tty_opened, 1)
+
+    def drop_case(self, **over):
+        """A real directory as the drop of a fake whose operator is the running account."""
+        fake = self.fake(attempts=2)
+        drop = fake.base / "drop"
+        drop.mkdir(mode=0o755)
+        os.chmod(drop, 0o755)
+        fake.args.operator_account = pwd.getpwuid(os.getuid()).pw_name
+        fake.args.reading_drop = str(drop)
+        fake.route_of = drv.reading_route  # the real check
+        return fake, drop
+
+    def test_the_reading_route_is_reported_in_the_dry_run(self):
+        fake, drop = self.drop_case()
+        fake.args.dry_run = True
+        result = fake.start()
+        self.assertEqual(result["readingRoute"], {"dropOwnerOk": True, "dropClosed": True,
+                                                  "dropIsRealDirectory": True})
+        self.assertNotIn(str(drop), json.dumps(result))
+        self.assertEqual(fake.tty_opened, 0)
+
+    def test_an_unusable_reading_route_refuses_before_the_yes_line_and_in_the_dry_run(self):
+        for dry in (True, False):
+            with self.subTest(dry=dry, case="unknown operator"):
+                fake, drop = self.drop_case()
+                fake.args.dry_run = dry
+                fake.args.operator_account = "no-such-account-t018"
+                self.refusal(fake, "reading-drop-operator-unknown")
+                self.assertEqual(fake.tty_opened, 0)
+            with self.subTest(dry=dry, case="missing"):
+                fake, drop = self.drop_case()
+                fake.args.dry_run = dry
+                drop.rmdir()
+                self.refusal(fake, "reading-drop-unsafe")
+                self.assertEqual(fake.tty_opened, 0)
+            with self.subTest(dry=dry, case="symlink"):
+                fake, drop = self.drop_case()
+                fake.args.dry_run = dry
+                real = fake.base / "real"
+                drop.rename(real)
+                drop.symlink_to(real)
+                self.refusal(fake, "reading-drop-unsafe")
+                self.assertEqual(fake.tty_opened, 0)
+            for mode in (0o775, 0o757):
+                with self.subTest(dry=dry, case=f"mode {mode:o}"):
+                    fake, drop = self.drop_case()
+                    fake.args.dry_run = dry
+                    os.chmod(drop, mode)
+                    self.refusal(fake, "reading-drop-unsafe")
+                    self.assertEqual(fake.tty_opened, 0)
+            with self.subTest(dry=dry, case="not a directory"):
+                fake, drop = self.drop_case()
+                fake.args.dry_run = dry
+                drop.rmdir()
+                drop.write_text("x")
+                self.refusal(fake, "reading-drop-unsafe")
+                self.assertEqual(fake.tty_opened, 0)
+            with self.subTest(dry=dry, case="wrong owner"):
+                fake, drop = self.drop_case()
+                fake.args.dry_run = dry
+                real_lstat = os.lstat
+
+                def foreign(path, *a, **k):
+                    info = real_lstat(path, *a, **k)
+                    if str(path) == str(drop):
+                        return os.stat_result((info.st_mode, info.st_ino, info.st_dev, info.st_nlink,
+                                               info.st_uid + 1, info.st_gid, info.st_size, 0, 0, 0))
+                    return info
+                with mock.patch.object(drv.os, "lstat", foreign):
+                    self.refusal(fake, "reading-drop-unsafe")
+                self.assertEqual(fake.tty_opened, 0)
 
     def test_reading_decision_record_is_pinned(self):
         raw = (ROOT / drv.READING_DECISION).read_bytes()
