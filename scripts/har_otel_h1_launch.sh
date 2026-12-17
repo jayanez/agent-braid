@@ -161,6 +161,21 @@ export_records() {
   echo "== records published to $PUB/records-$attempt"
 }
 
+# Run mode: remove a stale $PUB/request.json left by an earlier run, so the orchestrator's `watch` (which counts from the
+# first request it sees, and the driver's sequence starts at 1) is not offset. Only a regular file is removed; a
+# symlink or anything else refuses and is never followed. The orchestrator starts `watch` after the launcher starts, so
+# the file `watch` first sees is this run's own first request.
+clear_stale_request() {
+  local name=$PUB/request.json
+  if [ -L "$name" ] || { [ -e "$name" ] && [ ! -f "$name" ]; }; then stop "$name is not a regular file"; fi
+  rm -f -- "$name" || stop "cannot remove the stale $name"
+}
+
+# Export mode: true when nothing under directory $1 is owned by anyone but $2 or is writable by group or other.
+code_copy_clean() {
+  [ -z "$(find "$1" \( ! -user "$2" -o -perm -g+w -o -perm -o+w \) -print -quit)" ]
+}
+
 # --- the lab half: runs as the dedicated account inside its own session -----------------------------------
 lab() {
   local mode=$1 attempt=$2
@@ -217,6 +232,7 @@ lab() {
       [ ! -e "$work/run-$attempt.txt" ] && [ ! -L "$work/run-$attempt.txt" ] \
         && [ ! -e "$work/lab/$attempt" ] && [ ! -L "$work/lab/$attempt" ] \
         || stop "label used: $attempt already ran (its transcript and laboratory root are kept); the orchestrator names a new label"
+      clear_stale_request
       scratch=$(mktemp -d "$work/scratch-XXXXXX") || stop "no temporary directory"
       echo "== H1 RUN $attempt (20 serial Haiku attempts). Type only the yes line; the orchestrator supplies the usage readings."
       # Ctrl-C reaches the driver, which prints its aborted report (evidence). tee ignores it, so the transcript
@@ -230,6 +246,7 @@ lab() {
       echo "== done (driver exit $rc; the transcript ends with the driver's JSON report)"; exit "$rc"
       ;;
     export)
+      code_copy_clean "$BRAID/repo-$short" root || stop "code copy is not root-owned"
       export_records "$attempt" "$work" "$cfg" "$py" "$capture"
       echo "== done (export)"; exit 0
       ;;

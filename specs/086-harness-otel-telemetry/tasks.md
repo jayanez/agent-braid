@@ -211,7 +211,7 @@ Every result keeps `executionAuthorization: false`.
   declaring arms A and C. Fewer than 20 bound attempts stays inconclusive. The synthetic run (fake backend, 20
   attempts) yields 20 bound attempts accepted by the capture; it is not a real-record result and T015 stays
   "not adopted yet". Status: implemented, not run.
-- [ ] T018 (REQ-011 / SC-012): Add the lab launch path for the T017 driver: a root launcher and install that start it as the dedicated lab account in its own Background session from a root-owned code copy, with the pinned interpreter (-B -I), agent-read usage readings and an export of the redacted records into the evidence tree.
+- [x] T018 (REQ-011 / SC-012): Add the lab launch path for the T017 driver: a root launcher and install that start it as the dedicated lab account in its own Background session from a root-owned code copy, with the pinned interpreter (-B -I), agent-read usage readings and an export of the redacted records into the evidence tree. Implemented, not run; launch evidence pending the owner-run install.
   Added 2026-12-16 by owner decisions ([owner record](evidence/owner-decisions-20261216.md); readings source
   [record](evidence/owner-decisions-20261217-h1-readings.json)). Dependencies: T017, T016. The T017 driver could not
   pass its own pre-flight: no launcher started it in the lab account's own session (B1), the wrapper ran `python3 -u`
@@ -229,4 +229,9 @@ Every result keeps `executionAuthorization: false`.
   `evidence/real-records-<yyyymmdd>/`. The host gate stays the SPEC-048 T008-13 cohort record, as in T017.
   Verification: procedure_004, procedure_005, procedure_012 on synthetic records only. Planned evidence:
   `evidence/t018-launch.json`, `evidence/t017-driver-amendment-20261217.json`; obtained: the amendment record
-  (2026-12-17, hashes only); the launch record is pending the owner-run install and run. Status: implemented, not run.
+  (2026-12-17, hashes only); the launch record is pending the owner-run install and run. Run mode removes a stale `request.json` (a regular file
+  only) before the driver; the orchestrator starts `watch` after the launcher starts, so its request numbering begins
+  at this run's first request. Export mode refuses a code copy that is not root-owned and closed. Residual accepted:
+  `no_token` passes the token as a `grep` argument (visible on the process command line for the duration of each
+  check), inherited byte-identical from T008; export runs it once per record file; changing it requires a separate
+  change to both copies. Status: Implemented, not run; launch evidence pending the owner-run install.

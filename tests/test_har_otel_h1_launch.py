@@ -284,6 +284,68 @@ class ExportTests(unittest.TestCase):
 
 
 @unittest.skipIf(os.geteuid() == 0, "run as an ordinary account")
+class LabHalfGuardTests(unittest.TestCase):
+    """``clear_stale_request`` (run mode) and ``code_copy_clean`` (export mode), extracted and run in a temp dir."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="braid-h1-guard-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.pub = self.tmp / "pub"
+        self.pub.mkdir()
+
+    def shell(self, names, body):
+        script = ("set -u -o pipefail\nstop() { printf 'STOP: %s\\n' \"$1\" >&2; exit 2; }\n"
+                  f"PUB={self.pub}\n" + "".join(functions(LAUNCHER, *names).values()) + body)
+        return subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30,
+                              env={"PATH": "/usr/bin:/bin"}, cwd=self.tmp)
+
+    def test_a_stale_request_is_removed_before_the_driver_and_the_run_orders_it_so(self):
+        (self.pub / "request.json").write_text("{}")
+        done = self.shell(("clear_stale_request",), "clear_stale_request\n")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse((self.pub / "request.json").exists())
+        done = self.shell(("clear_stale_request",), "clear_stale_request\n")  # nothing to remove: fine
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = LAUNCHER.read_text()
+        self.assertLess(text.index("\n      clear_stale_request\n"), text.index("== H1 RUN $attempt"))
+        self.assertIn("starts `watch` after", text)  # the orchestrator's `watch` numbering
+
+    def test_a_symlink_or_a_non_regular_request_refuses_and_nothing_is_followed(self):
+        target = self.tmp / "target"
+        target.write_text("keep")
+        (self.pub / "request.json").symlink_to(target)
+        done = self.shell(("clear_stale_request",), "clear_stale_request\n")
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("is not a regular file", done.stderr)
+        self.assertEqual(target.read_text(), "keep")
+        self.assertTrue((self.pub / "request.json").is_symlink())
+        (self.pub / "request.json").unlink()
+        (self.pub / "request.json").mkdir()
+        done = self.shell(("clear_stale_request",), "clear_stale_request\n")
+        self.assertEqual(done.returncode, 2, done.stderr)
+
+    def test_the_code_copy_must_be_owned_by_root_and_closed(self):
+        copy = self.tmp / "repo-abc1234"
+        (copy / "scripts").mkdir(parents=True)
+        (copy / "scripts" / "x.py").write_text("x")
+        me = subprocess.run(["/usr/bin/id", "-un"], capture_output=True, text=True).stdout.strip()
+        # nothing here is owned by root, so with root as the owner every entry is reported
+        done = self.shell(("code_copy_clean",), f'code_copy_clean "{copy}" root || stop "code copy is not root-owned"\n')
+        self.assertEqual((done.returncode, "code copy is not root-owned" in done.stderr), (2, True), done.stderr)
+        done = self.shell(("code_copy_clean",), f'code_copy_clean "{copy}" {me} || stop "code copy is not root-owned"\n')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for mode in ("g+w", "o+w"):
+            with self.subTest(mode=mode):
+                os.chmod(copy / "scripts" / "x.py", 0o600)
+                subprocess.run(["/bin/chmod", mode, str(copy / "scripts" / "x.py")], check=True)
+                done = self.shell(("code_copy_clean",), f'code_copy_clean "{copy}" {me} || stop "code copy is not root-owned"\n')
+                self.assertEqual(done.returncode, 2, done.stderr)
+        text = LAUNCHER.read_text()
+        self.assertIn('code_copy_clean "$BRAID/repo-$short" root || stop "code copy is not root-owned"', text)
+        self.assertLess(text.index("code_copy_clean \"$BRAID/repo-$short\" root"), text.index("export_records \"$attempt\""))
+
+
+@unittest.skipIf(os.geteuid() == 0, "run as an ordinary account")
 class InstallerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="braid-h1-install-"))
