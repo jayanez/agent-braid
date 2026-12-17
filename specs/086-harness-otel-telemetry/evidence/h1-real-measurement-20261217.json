@@ -241,7 +241,7 @@
         "filesNamingHarOtelH1": 8,
         "filesNamingOtelOrSpec086Terms": 418,
         "newestModified": "2026-12-16",
-        "result": "no observations: the matching files sit in candidate/baseline repository checkouts of the lightning and validation labs, not in records of OTel use",
+        "result": "no observations: the matching files sit in candidate/baseline repository checkouts, not in records of OTel use",
         "source": "runtime state"
       },
       {
