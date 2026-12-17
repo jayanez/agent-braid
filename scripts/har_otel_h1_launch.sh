@@ -172,8 +172,10 @@ clear_stale_request() {
 }
 
 # Export mode: true when nothing under directory $1 is owned by anyone but $2 or is writable by group or other.
+# A missing directory or a find error (an unreadable subdirectory) is never clean.
 code_copy_clean() {
-  [ -z "$(find "$1" \( ! -user "$2" -o -perm -g+w -o -perm -o+w \) -print -quit)" ]
+  local out
+  [ -d "$1" ] && out=$(find "$1" \( ! -user "$2" -o -perm -g+w -o -perm -o+w \) -print -quit 2>/dev/null) && [ -z "$out" ]
 }
 
 # --- the lab half: runs as the dedicated account inside its own session -----------------------------------

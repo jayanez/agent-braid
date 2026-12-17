@@ -340,6 +340,17 @@ class LabHalfGuardTests(unittest.TestCase):
                 subprocess.run(["/bin/chmod", mode, str(copy / "scripts" / "x.py")], check=True)
                 done = self.shell(("code_copy_clean",), f'code_copy_clean "{copy}" {me} || stop "code copy is not root-owned"\n')
                 self.assertEqual(done.returncode, 2, done.stderr)
+        # a find that errors (unreadable subdirectory) or a directory that is not there is never "clean"
+        closed = copy / "scripts" / "closed"
+        closed.mkdir()
+        (closed / "y.py").write_text("y")
+        self.addCleanup(os.chmod, closed, 0o700)
+        os.chmod(closed, 0o000)
+        done = self.shell(("code_copy_clean",), f'code_copy_clean "{copy}" {me} || stop "code copy is not root-owned"\n')
+        self.assertEqual(done.returncode, 2, done.stderr)
+        os.chmod(closed, 0o700)
+        done = self.shell(("code_copy_clean",), f'code_copy_clean "{self.tmp / "absent"}" {me} || stop "code copy is not root-owned"\n')
+        self.assertEqual(done.returncode, 2, done.stderr)
         text = LAUNCHER.read_text()
         self.assertIn('code_copy_clean "$BRAID/repo-$short" root || stop "code copy is not root-owned"', text)
         self.assertLess(text.index("code_copy_clean \"$BRAID/repo-$short\" root"), text.index("export_records \"$attempt\""))
