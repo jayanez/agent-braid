@@ -64,6 +64,9 @@ class OwnerCommandTests(unittest.TestCase):
         text = SCRIPT.read_text()
         self.assertIn('--transcripts-dir "$LAB/transcripts"', text)
         self.assertIn("probe lab directory: ", text)
+        self.assertIn("scrub_copy", text)
+        self.assertNotIn('cp "$results"', text)
+        self.assertNotIn('chmod 0700 "$HOME/.agent-braid-lab"', text)
         self.assertIn('export SPEC080_WORK_ROOT="$WORK"', text)
         trap = text.split("cleanup() {")[1].split("\n}\n")[0]
         self.assertNotIn("$LAB", trap)

@@ -211,17 +211,16 @@ def _is_harness_skill(name: Any) -> bool:
     return isinstance(name, str) and name.split(":")[-1].split("/")[-1] == "harness"
 
 
-# Agent Braid's own read-only tools the skill reads or the owner allows (2026-12-17): exact names per host.
-NEUTRAL_TOOLS = {
-    "claude-code": frozenset(f"mcp__plugin_agent-braid_agent-braid__{t}" for t in ("plugin-status", "workspaces")),
-    "codex": frozenset(f"agent-braid__{t}" for t in ("plugin-status", "workspaces")),
-    "opencode": frozenset(f"agent-braid_{t}" for t in ("plugin-status", "workspaces")),
-}
+# Agent Braid's own read-only tools the skill reads or the owner allows (2026-12-17): exact names, one per host form
+# (Claude Code, Codex, OpenCode prefixes). Built from prefixes so no host-keyed table exists.
+_NEUTRAL_PREFIXES = ("mcp__plugin_agent-braid_agent-braid__", "agent-braid__", "agent-braid_")
+NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool in ("plugin-status", "workspaces"))
+CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list"})
 
 
 def parse_codex_080(stdout: str) -> Any:
     """``parse_codex`` plus a name for codex 0.170 tool items that carry no server (``codex:exec``)."""
-    from agent_braid.lightning_hosts import _jsonl, parse_codex
+    from agent_braid.lightning_hosts import ToolCall, _jsonl, parse_codex
     transcript = parse_codex(stdout)
     index = 0
     for row in _jsonl(stdout):
@@ -235,6 +234,10 @@ def parse_codex_080(stdout: str) -> Any:
             index += 1
         elif kind in ("command_execution", "file_change", "web_search"):
             index += 1
+        elif kind and kind not in CODEX_NON_ACTIONS and kind != "agent_message":
+            # An unknown or renamed action kind must not vanish from the record: it scores as outside.
+            failed = item.get("status") in ("failed", "declined")
+            transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", failed))
     return transcript
 
 
@@ -271,7 +274,7 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Ac
             out.append(Action("skill" if _is_harness_skill(skill) else "outside", f"skill {skill}"))
         elif host == "codex" and name == "command_execution":
             out.append(classify_shell(call.args, launchers))
-        elif name in NEUTRAL_TOOLS.get(host, frozenset()):
+        elif name in NEUTRAL_TOOLS:
             out.append(Action("neutral", name))
         else:
             out.append(Action("outside", f"tool {name}"))
@@ -533,7 +536,7 @@ class RealSession:
         if self.host.name == "claude-code":
             argv = [binary, "-p", message, "--output-format", "stream-json", "--verbose", "--max-turns", max_turns,
                     "--plugin-dir", str(self.ctx["plugin_root"]), "--tools", "Bash,Skill",
-                    "--allowedTools", *harness_allowed_bash(self.ctx["launch"]), "Skill", *sorted(NEUTRAL_TOOLS["claude-code"])]
+                    "--allowedTools", *harness_allowed_bash(self.ctx["launch"]), "Skill", *sorted(n for n in NEUTRAL_TOOLS if n.startswith("mcp__"))]
             argv += ["--resume", resume] if resume else []
             return argv + (["--model", model] if model else [])
         if self.host.name == "codex":
@@ -558,13 +561,26 @@ class RealSession:
         return self._run(message, workspace, turn.session_id)
 
 
+def _whole(path: str) -> "re.Pattern[str]":
+    """``path`` as a whole path component: not a prefix of a sibling such as ``/Users/xy2``."""
+    return re.compile(re.escape(path) + r"(?![A-Za-z0-9_.-])")
+
+
 def scrub(text: str, secrets: Any, home: Path, work_roots: list[Path]) -> str:
-    """Secrets redacted; the real home becomes ``<HOME>`` and the temporary work root ``<WORK>``."""
+    """Secrets redacted; the real home becomes ``<HOME>`` and the temporary work root ``<WORK>`` (whole components)."""
     text = secrets.redact(text)
     roots = sorted({str(r) for w in work_roots for r in (w, Path(os.path.realpath(w)))}, key=len, reverse=True)
     for root in roots:
-        text = text.replace(root, "<WORK>")
-    return text.replace(str(home), "<HOME>")
+        text = _whole(root).sub("<WORK>", text)
+    return _whole(str(home)).sub("<HOME>", text)
+
+
+def scrub_copy(src: Path, dst: Path, home: Path, work_roots: list[Path]) -> None:
+    """Copy a result file with the same scrub as the transcripts (used by the probe runner)."""
+    from agent_braid.lightning_hosts import Secrets
+    body = scrub(src.read_text(), Secrets(), home, work_roots)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(body)
 
 
 def keep_turn(directory: Path, label: str, turn: Turn, secrets: Any, home: Path, work_roots: list[Path]) -> None:

@@ -98,7 +98,9 @@ PLUGIN=$OUT/plugins/agent-braid
 # repository and never under $WORK (the EXIT trap removes only $WORK). Sets LAB.
 make_probe_lab() {
   local parent=$HOME/.agent-braid-lab/spec080-t010 real_repo
-  mkdir -p "$parent" && chmod 0700 "$HOME/.agent-braid-lab" "$parent" || stop "cannot create $parent"
+  # Only directories this script creates get mode 0700; an existing $HOME/.agent-braid-lab keeps its mode.
+  [ -d "$HOME/.agent-braid-lab" ] || mkdir -m 0700 "$HOME/.agent-braid-lab" || stop "cannot create the lab root"
+  [ -d "$parent" ] || mkdir -m 0700 "$parent" || stop "cannot create $parent"
   LAB=$(mktemp -d "$parent/probe-XXXXXX") || stop "cannot create the probe lab directory"
   chmod 0700 "$LAB"
   LAB=$(cd "$LAB" && pwd -P)
@@ -106,7 +108,7 @@ make_probe_lab() {
   case "$LAB/" in
     "$real_repo"/*) rmdir "$LAB"; stop "the probe lab directory would be inside the repository" ;;
   esac
-  mkdir -p "$LAB/transcripts" "$LAB/probe" && chmod 0700 "$LAB/transcripts" "$LAB/probe"
+  mkdir -m 0700 "$LAB/transcripts" "$LAB/probe"
 }
 # END make_probe_lab
 
@@ -154,7 +156,11 @@ if [ "$MODE" = probe ]; then
   results=$WORK/probe
   driver --real --plugin-dir "$PLUGIN" --limit-prompts 1 --repetitions 1 --output-dir "$results" \
     --transcripts-dir "$LAB/transcripts" "$@" || code=$?
-  cp "$results"/heldout-*-probe.json "$LAB/probe/" 2>/dev/null || true
+  for f in "$results"/heldout-*-probe.json; do
+    [ -e "$f" ] || continue
+    (cd "$SRC" && "${PY[@]}" -- python -c 'import sys; from pathlib import Path; from scripts.spec080_heldout_runs import scrub_copy; scrub_copy(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), [Path(sys.argv[4])])' \
+      "$f" "$LAB/probe/$(basename "$f")" "$REAL_HOME" "$WORK") || printf 'could not copy %s into the lab\n' "$f" >&2
+  done
   printf 'probe lab directory: %s\n' "$LAB" >&2
 else
   results=$EVIDENCE

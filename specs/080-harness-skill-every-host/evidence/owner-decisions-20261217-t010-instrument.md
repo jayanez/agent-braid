@@ -25,18 +25,20 @@ no valid or invalid score for the skill: `measured` is false for every host.
 
 Measuring-instrument defects, not a skill result: the driver did not keep stderr or the stream end;
 it named a codex tool item without a server as the empty string, so it could not tell `exec` from
-other tools; it counted `workspaces` as outside although the skill reads Agent Braid's registry
-status; it did not allow `plugin-status` for Claude Code although `SKILL.md` line 15 requires reading
+other tools; it counted `workspaces` as outside although the Agent Braid MCP server's own instructions
+(`agent_braid/plugin_mcp.py` line 475, "First read plugin-status/workspaces") steer a model to call it
+and the tool is declared read-only (`readOnlyHint`, lines 468-471; `SKILL.md` line 15 itself reads
+only `plugin-status`); it did not allow `plugin-status` for Claude Code although `SKILL.md` line 15 requires reading
 it; and it counted the synthetic API-error text of Claude Code as a model answer.
 
 ## Decisions
 
 | # | Decision (owner, 2026-12-17) | Effect |
 |---|---|---|
-| 1 | Fix the instrument and re-probe once. | Amends the run plan's probe `maxRuns` 1 to one additional probe (`evidence/t010-run-plan.json` is not edited). The probe now keeps redacted transcripts and stderr in a private directory `$HOME/.agent-braid-lab/spec080-t010/probe-*` (mode 0700, outside the repository, never committed). The measured run keeps none. |
+| 1 | Fix the instrument and re-probe once. | Amends the run plan's probe `maxRuns` 1 to one additional probe, and the probe's `writes` and one-temporary-root contract (`evidence/t010-run-plan.json` line 44, "nothing in the repository ... stay in the temporary root"): probe results and redacted transcripts and stderr now go to a private directory `$HOME/.agent-braid-lab/spec080-t010/probe-*` (mode 0700, outside the repository, never committed, scrubbed of the real home and work paths). The plan file is not edited. The measured run keeps none. |
 | 2 | The Agent Braid MCP tool `workspaces` is neutral, like `plugin-status`, on all three hosts. | Amends the driver's scoring only. Exact names: Claude Code `mcp__plugin_agent-braid_agent-braid__workspaces`, Codex `agent-braid__workspaces`, OpenCode `agent-braid_workspaces`. Any other Agent Braid tool (for example `analyze-work`) still counts as outside. The frozen held-out set and the target (8 of 10 first attempt, 10 of 10 within one retry) are unchanged. |
 | 3 | Codex runs with code mode disabled (`--disable code_mode --disable code_mode_only`). | Matches the default of codex 0.170, where `code_mode` is under development and off. Every shell command stays checkable against the allowlist. Any `exec` tool call still counts as outside (named `codex:exec`). |
-| 4 | Claude Code's `--allowedTools` includes `plugin-status` and `workspaces`; synthetic API-error text no longer counts as a model answer. | A host or API error before a real answer becomes a declared limit, not a `no-evidence` score. |
+| 4 | Claude Code's `--allowedTools` includes `plugin-status` and `workspaces`; synthetic API-error text no longer counts as a model answer. | A host or API error before a real answer becomes a declared limit when the host exits non-zero. With exit 0 and no successful stream end the attempt stays `no-evidence`. |
 
 ## Driver repairs (commit "fix(080): T010 instrument ...")
 

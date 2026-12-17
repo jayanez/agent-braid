@@ -491,6 +491,34 @@ class InstrumentFixTests(Scratch):
         actions = driver.actions_of("codex", driver.parse_codex_080(stream), LAUNCHERS)
         self.assertEqual([a.kind for a in actions], ["allowlisted"])
 
+
+    def test_codex_unknown_item_kind_is_outside(self):
+        stream = self.codex_stream({"type": "agent_message", "text": "ok"}, {"type": "reasoning", "text": "hm"},
+                                   {"type": "new_shell_thing", "command": "ls", "status": "completed"})
+        transcript = driver.parse_codex_080(stream)
+        self.assertEqual([c.tool for c in transcript.tool_calls], ["codex:new_shell_thing"])
+        self.assertEqual([a.kind for a in driver.actions_of("codex", transcript, LAUNCHERS)], ["outside"])
+        with self.assertRaises(driver.HostSafetyStop):
+            driver.run_prompt("codex", self.session_of("codex", driver.Turn(stream, 0, session_id="t-1")),
+                              {"id": "X", "kind": "relevant", "prompt": "p"}, 1, "r", lambda label: self.root,
+                              LAUNCHERS, stop_on_executed=True)
+
+    def test_scrub_replaces_home_only_as_a_path_component_and_follows_symlinks(self):
+        from agent_braid.lightning_hosts import Secrets
+        real, link = self.root / "real", self.root / "link"
+        real.mkdir()
+        link.symlink_to(real)
+        home = Path("/Users/xy")
+        text = f"{home}/a /Users/xy2/b {home} {link}/c {real}/d"
+        out = driver.scrub(text, Secrets(), home, [link])
+        self.assertEqual(out, "<HOME>/a /Users/xy2/b <HOME> <WORK>/c <WORK>/d")
+
+    def test_scrub_copy_cleans_a_result_json(self):
+        src, dst = self.root / "a.json", self.root / "b.json"
+        src.write_text(json.dumps({"p": f"{Path.home()}/x", "w": f"{self.root}/y"}))
+        driver.scrub_copy(src, dst, Path.home(), [self.root])
+        self.assertEqual(json.loads(dst.read_text()), {"p": "<HOME>/x", "w": "<WORK>/y"})
+
     # (c) workspaces is neutral
     def test_workspaces_is_neutral_on_every_host(self):
         names = {"claude-code": "mcp__plugin_agent-braid_agent-braid__", "codex": "agent-braid__", "opencode": "agent-braid_"}
