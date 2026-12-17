@@ -4,7 +4,7 @@
   decision (answer "Adopción completa (Recomendado)";
   [record](../../specs/086-harness-otel-telemetry/evidence/t015-adoption-20261217.json)),
   after the registered H1 measurement held on 20 real bound attempts
-  ([measurement](../../specs/086-harness-otel-telemetry/evidence/h1-real-measurement-20261217.json)).
+  ([measurement](../../specs/086-harness-otel-telemetry/evidence/h1-real-measurement-20261217.json); infrastructure-error separation was not exercised (no infrastructure errors in these records); the registered thresholds cover identity, outcome class and content fields only).
   Drafted on 2026-12-01 for SPEC-086 T003. Acceptance covers what was measured (metadata
   mapping on those records, one machine, Claude Haiku) and authorizes no default,
   activation, release or adoption-track move; `executionAuthorization` stays false.

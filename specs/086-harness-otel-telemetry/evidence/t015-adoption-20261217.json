@@ -16,9 +16,9 @@
   ],
   "measurementRecord": {
     "path": "specs/086-harness-otel-telemetry/evidence/h1-real-measurement-20261217.json",
-    "sha256": "49c3a1020cfab7d0b072eb2c5b4986c4f07597257deb4e5e7b975407bf881365"
+    "sha256": "5d3ad42c716b09e6c9263da5ee516328a876b344e8c5f041059966dae4915e72"
   },
-  "outcome": "T015 closed as adopted: H1 holds on 20 real bound attempts under the registered criterion; ADR 0047 Accepted.",
+  "outcome": "T015 closed as adopted: H1 holds on 20 real bound attempts under the registered criterion (infrastructure-error separation was not exercised (no infrastructure errors in these records); the registered thresholds cover identity, outcome class and content fields only); ADR 0047 Accepted.",
   "ownerDecision": "2026-12-17, \"Adopción completa (Recomendado)\" for T015 and ADR 0047, after the measurement.",
   "registration": {
     "path": "specs/086-harness-otel-telemetry/evidence/h1-real-registration-20261213.json",

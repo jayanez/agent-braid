@@ -45,7 +45,7 @@
     {
       "command": "python3 scripts/har_otel_h1.py --records specs/086-harness-otel-telemetry/evidence/real-records-20261217",
       "exit": 0,
-      "rerunBy": "the evidence-wrapping task, 2026-12-17; output identical to the owner-run output in every criterion field"
+      "rerunBy": "the orchestrator on the committed records, 2026-12-17; its output is the embedded measurement block (a re-run reproduces it)"
     }
   ],
   "date": "2026-12-17",
@@ -189,7 +189,7 @@
     "conformanceGapRate is descriptive and not part of the registered criterion: host 20 and agent.version 1 gaps, all others 0.",
     "infraErrorSeparation and trialAttempts have denominator 0 (no infra errors, no trials in these records)."
   ],
-  "outcome": "H1 holds on the supplied records: 20 real bound attempts, identity 20/20, outcome-class retention 20/20, 0 content fields dropped at conversion (registered criterion met).",
+  "outcome": "H1 holds on the supplied records: 20 real bound attempts, identity 20/20, outcome-class retention 20/20, 0 content fields dropped at conversion (registered criterion met); infrastructure-error separation was not exercised (no infrastructure errors in these records); the registered thresholds cover identity, outcome class and content fields only.",
   "ownerDecision": "2026-12-17, \"Adopción completa (Recomendado)\" for T015 and ADR 0047, after the measurement; scope limited to what was measured. See t015-adoption-20261217.json.",
   "provenance": {
     "attempts": "h1-20261217c only; labels a and b started no session",

@@ -170,7 +170,7 @@ Every result keeps `executionAuthorization: false`.
   `evidence/h1-real-registration-20261213.json`. AT-2026-004 carries a dated note only;
   its decision stays `watch` and its capability delta is not amended, since nothing is adopted.
   Updated 2026-12-17: the registered H1 measurement held on 20 real bound attempts
-  ([measurement](evidence/h1-real-measurement-20261217.json)) and the owner chose "Adopción completa (Recomendado)"
+  ([measurement](evidence/h1-real-measurement-20261217.json); infrastructure-error separation was not exercised (no infrastructure errors in these records); the registered thresholds cover identity, outcome class and content fields only) and the owner chose "Adopción completa (Recomendado)"
   ([owner record](evidence/owner-decisions-20261216.md)); the decision is recorded in
   [`evidence/t015-adoption-20261217.json`](evidence/t015-adoption-20261217.json), which supersedes `t015-adoption.json`
   (unchanged), and ADR 0047 is Accepted. Scope: metadata mapping on those records, one machine, Claude Haiku; no default,
