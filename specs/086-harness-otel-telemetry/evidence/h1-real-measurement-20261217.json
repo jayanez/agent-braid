@@ -1,0 +1,300 @@
+{
+  "baseCommit": "db392835d1c267e052b3497a4ed71ebfcd24c02c",
+  "check": {
+    "attempts": 20,
+    "command": "h1-launch.sh check (dry run, no quota)",
+    "dryRunJsonLocation": "kept outside the repository",
+    "dryRunJsonSha256": "7b0b6d2d58984136ec652dbdaa3e8663ed9c644cee45a1135fd91bd297b9421b",
+    "environmentNote": "equal to the issued environment of the 2026-12-15 issuance",
+    "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+    "issuanceId": "7f2286e7264d",
+    "readingRoute": {
+      "dropClosed": true,
+      "dropIsRealDirectory": true,
+      "dropOwnerOk": true
+    },
+    "sessionKind": "Background",
+    "verdict": "dry-run-ready"
+  },
+  "commands": [
+    {
+      "artifact": "export-h1-20261217c.json",
+      "artifactLocation": "outside the repository",
+      "artifactSha256": "ac9c581fd65c06e25907ebc481b02ddcdd59165eb0203853506e9717f74bdd9b",
+      "command": "sudo -n h1-launch.sh export h1-20261217c",
+      "exit": 0,
+      "result": {
+        "boundAttempts": 20,
+        "records": {
+          "journal-end": 20,
+          "journal-start": 20,
+          "observation": 20,
+          "registration": 1,
+          "report": 1
+        },
+        "refused": {}
+      }
+    },
+    {
+      "command": "python3 scripts/har_otel_h1_import.py --attempt h1-20261217c",
+      "destination": "specs/086-harness-otel-telemetry/evidence/real-records-20261217",
+      "exit": 0,
+      "manifestSha256": "35d89663797d642d630b7818bb8f49f2f9032e480ac1349ff44e21ffe59229c0",
+      "personalDataGrep": "home path, lab account, /Users/ and host name over the directory: 0 files"
+    },
+    {
+      "command": "python3 scripts/har_otel_h1.py --records specs/086-harness-otel-telemetry/evidence/real-records-20261217",
+      "exit": 0,
+      "rerunBy": "the evidence-wrapping task, 2026-12-17; output identical to the owner-run output in every criterion field"
+    }
+  ],
+  "date": "2026-12-17",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "labels": [
+    {
+      "cause": "The orchestrator's request watcher missed request 2: it took its baseline mtime after the request was rewritten in the same second, so no reading was supplied in time and the driver refused.",
+      "fix": "Start the watcher before any answer and compare with sub-second mtime.",
+      "label": "h1-20261217a",
+      "quotaSpent": false,
+      "started": 0,
+      "stopped": "before-reading-refused",
+      "transcriptSha256": "538261bf400bbc7f52d3f477696a0e7c29d52c8304bb79dc0939786ec42d6f14",
+      "verdict": "h1-run-stopped"
+    },
+    {
+      "cause": "A stale answer.json with seq 1 from label a remained in the operator's drop directory; the reader refused it as older than 5 minutes.",
+      "fix": "The drop directory is emptied before each run.",
+      "followUp": "The launcher or driver should clear or ignore a stale answer (not changed here).",
+      "label": "h1-20261217b",
+      "quotaSpent": false,
+      "started": 0,
+      "stopped": "baseline-reading-refused",
+      "transcriptSha256": "f94725622d299edfea0b023077f6e48494667af67cfdd46105e5678bd00e7c0d",
+      "verdict": "h1-run-stopped"
+    },
+    {
+      "attemptOutcomes": "every attempt outcome is ungraded: H1 measures metadata retention, not task outcome",
+      "label": "h1-20261217c",
+      "readings": {
+        "count": 24,
+        "extraUsage": "off throughout",
+        "fiveHourPercent": "9 -> 15",
+        "source": "desktop-usage-api-agent-read",
+        "weeklyPercent": "59 -> 60"
+      },
+      "selfCheck": {
+        "accepted": true,
+        "boundAttempts": 20,
+        "unboundAttempts": 0
+      },
+      "started": 20,
+      "transcriptSha256": "53b7ca28a76813edfe5e43ea9638c70d476b71c898454672726ae451f7cda1ad",
+      "verdict": "h1-run-finished"
+    }
+  ],
+  "launchPath": {
+    "codeCopy": "/usr/local/libexec/braid/repo-db39283",
+    "driver": "scripts/har_otel_h1_run.py (T017 driver, amended by T018), started by the T018 launcher as the dedicated lab account (braidlab) in its own Background session",
+    "installedLauncher": {
+      "note": "equal to the orchestrator's own rendering of the template",
+      "path": "/usr/local/libexec/braid/h1-launch.sh",
+      "sha256": "951cb293af1524e74e839c0569804e1545ac7c151f0b3677483994e5090c8288"
+    },
+    "operatorSideRenderedInstaller": {
+      "note": "run by the owner; referenced by hash, not by path",
+      "sha256": "76d542e3a28f8547b5e822bb2849d9941903498fddd338bfdd476251ffeb7758"
+    },
+    "pins": "equal to the SPEC-048 T008 launcher pins (claude 97a01e5b..., python 7b05d803..., sandbox-exec 10cf4a46...)",
+    "t018Pr": "#1992",
+    "t018SquashCommit": "db392835d1c267e052b3497a4ed71ebfcd24c02c"
+  },
+  "limits": [
+    "Supports only the metadata mapping of the converter on these 20 records; it does not show usefulness, outcome quality or cost.",
+    "One machine, one model (Claude Haiku), one lab account; the outcome of each attempt is ungraded.",
+    "Native laboratory attempts run under the SPEC-065 issuance valid until 2027-01-14T14:51:03Z; later runs need a new issuance.",
+    "The measurement script cannot tell real from synthetic records; provenance rests on the launch path and hashes recorded here.",
+    "The code stays opt-in; no default, activation or release follows from this record or from the adoption decision."
+  ],
+  "measurement": {
+    "executionAuthorization": false,
+    "format": "braid-har-h1-records-report/v0.1",
+    "measurement": {
+      "boundAttempts": 20,
+      "conformanceGapRate": {
+        "gapCounts": {
+          "agent.id": 0,
+          "agent.version": 1,
+          "end_time": 0,
+          "host": 20,
+          "start_time": 0
+        }
+      },
+      "contentFields": {
+        "droppedAttributesAtConversion": 0,
+        "recordsCarryOnlyAllowlistedFields": true
+      },
+      "criterion": {
+        "contentFields": 0,
+        "identityRetention": "100 %",
+        "minimumBoundAttempts": 20,
+        "outcomeClassRetention": "100 %",
+        "source": "evidence/h1-real-registration-20261213.json (not read here; restated)"
+      },
+      "executionAuthorization": false,
+      "identityRetention": {
+        "overBoundRecords": {
+          "denominator": 20,
+          "numerator": 20,
+          "rate": 1.0
+        },
+        "unboundCount": 0
+      },
+      "outcomeClassRetention": {
+        "boundJournalAttempts": {
+          "denominator": 20,
+          "numerator": 20,
+          "rate": 1.0
+        },
+        "infraErrorSeparation": {
+          "denominator": 0,
+          "numerator": 0,
+          "rate": null
+        },
+        "trialAttempts": {
+          "denominator": 0,
+          "numerator": 0,
+          "rate": null
+        }
+      },
+      "provenance": "unknown to this script: real only if the owner produced the records from native attempts after the SPEC-065 re-qualification",
+      "records": {
+        "journal-end": 20,
+        "journal-start": 20,
+        "observation": 20,
+        "registration": 1,
+        "report": 1
+      },
+      "spans": {
+        "execute_tool": 0,
+        "invoke_agent": 20,
+        "invoke_workflow": 1
+      },
+      "unboundAttempts": 0,
+      "verdict": "H1 holds on the supplied records"
+    },
+    "task": "T016"
+  },
+  "measurementNotes": [
+    "conformanceGapRate is descriptive and not part of the registered criterion: host 20 and agent.version 1 gaps, all others 0.",
+    "infraErrorSeparation and trialAttempts have denominator 0 (no infra errors, no trials in these records)."
+  ],
+  "outcome": "H1 holds on the supplied records: 20 real bound attempts, identity 20/20, outcome-class retention 20/20, 0 content fields dropped at conversion (registered criterion met).",
+  "ownerDecision": "2026-12-17, \"Adopción completa (Recomendado)\" for T015 and ADR 0047, after the measurement; scope limited to what was measured. See t015-adoption-20261217.json.",
+  "provenance": {
+    "attempts": "h1-20261217c only; labels a and b started no session",
+    "issuanceExpiresAt": "2027-01-14T14:51:03Z",
+    "issuanceId": "7f2286e7264d",
+    "readingsDecision": {
+      "path": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261217-h1-readings.json",
+      "sha256": "525b83506a7a3a0ed1dc005934b04d01650b3db431eda1a1ac2ffaece7b36aa2"
+    },
+    "statement": "The 20 records measured are the 20 bound attempts of label h1-20261217c, produced by native Claude Haiku attempts in the dedicated lab account under the SPEC-065 issuance of 2026-12-15 (issuance 7f2286e7264d..., valid until 2027-01-14T14:51:03Z), driven by the T017 driver through the T018 launcher, with agent-read usage readings (owner decision OD-9). Records were captured and redacted by scripts/har_otel_capture.py as the lab account and imported by scripts/har_otel_h1_import.py."
+  },
+  "realUseReceipts": {
+    "date": "2026-12-17",
+    "interpretation": "No source holds an observation of Agent Braid OTel span export or of H1 attempts other than the lab run recorded above. Hits in host transcripts and sessions are development sessions that discuss SPEC-086; hits in the runtime state are repository checkouts (candidate copies), not observations.",
+    "notReadable": "plugin and package versions were not read from these stores",
+    "rule": "docs/development/REAL_USE_EVIDENCE.md; counts only, read-only, nothing opened for content, nothing exported",
+    "sources": [
+      {
+        "aggregateCells": 106,
+        "counts": {
+          "cli system-one ok": 1,
+          "harness cli operations": 0,
+          "lifecycle serve-start ok": 2522,
+          "mcp analyze refused": 1,
+          "mcp analyze-work ok": 19,
+          "mcp analyze-work refused": 7,
+          "mcp plugin-status cancelled": 1,
+          "mcp plugin-status ok": 22,
+          "mcp workspaces cancelled": 1,
+          "mcp workspaces ok": 12
+        },
+        "method": "agent-braid telemetry status and report --format json, read in process",
+        "observationWindow": "2026-11-18 to 2026-12-17 (30 UTC days retained)",
+        "result": "no observations of OpenTelemetry export or harness records (no harness cells; daily aggregates carry no span data by contract)",
+        "source": "local technical telemetry (SPEC-047)"
+      },
+      {
+        "files": {
+          "coordination": 15,
+          "evidence": 133974,
+          "identity": 1
+        },
+        "newestModified": "2026-10-17",
+        "result": "no observations: newest file predates SPEC-086 work; 44 files named *otel* are third-party Python package files under frozen reproduction environments; two files could not be stat-ed (permission denied)",
+        "source": "local evidence, coordination and identity stores"
+      },
+      {
+        "files": 45684,
+        "filesNamingHarOtelH1": 8,
+        "filesNamingOtelOrSpec086Terms": 418,
+        "newestModified": "2026-12-16",
+        "result": "no observations: the matching files sit in candidate/baseline repository checkouts of the lightning and validation labs, not in records of OTel use",
+        "source": "runtime state"
+      },
+      {
+        "files": 143,
+        "filesNamingOtelOrSpec086Terms": 0,
+        "newestModified": "2026-12-16",
+        "registeredWorkspaces": 7,
+        "result": "no observations",
+        "source": "plugin workspace registry and results"
+      },
+      {
+        "mentioningHarOtelH1": 13,
+        "mentioningSpec086": 160,
+        "result": "development sessions that discuss SPEC-086 (including this orchestration); not observations of span export; contents not read or committed; the SPEC-053 adapter was not run (not needed for counts)",
+        "source": "Claude Code host transcripts",
+        "transcriptFiles": 5333
+      },
+      {
+        "mentioningHarOtelH1": 0,
+        "mentioningSpec086": 10,
+        "newest": "2026-12-16",
+        "oldest": "2025-12-17",
+        "result": "development sessions only; no observations of span export",
+        "sessionFiles": 586,
+        "source": "Codex host sessions"
+      }
+    ]
+  },
+  "registration": {
+    "criterionBlockSha256": "0d4ca8f2cf4b5f2a162b1e43118e30a8a220fdf0a7e4e880d535465e5ad80b73",
+    "path": "specs/086-harness-otel-telemetry/evidence/h1-real-registration-20261213.json",
+    "scriptSha256AtRegistration": "8877455db6fa84b17dbb7937340cf2fcd1a01be7c00e92b68ef08ebfd2d7bc5e",
+    "sha256": "28a10c3238155982af0928a36ae8cbe8e3313eaeb48fdc30130ce81cc565b8a5"
+  },
+  "relatedTasks": [
+    "T015",
+    "T016",
+    "T017"
+  ],
+  "requirements": [
+    "REQ-011"
+  ],
+  "scriptHashNotes": {
+    "scripts/har_otel_h1.py": "The measured script is the T016-amended one (28ccf91d...); the registration's scriptSha256AtRegistration is 8877455d... (before --records). The registered criterion block (0d4ca8f2...) is unchanged; the amendment is recorded in t016-capture.json and t017-driver-amendment-20261217.json.",
+    "scripts/har_otel_h1_import.py and scripts/har_otel_h1_launch.sh": "The t017-driver-amendment-20261217.json hashes for these two files (41c7d8f6..., 60c41e34...) were taken before later T018 changes; the hashes here are those at commit db392835 (the commit the run used)."
+  },
+  "scriptHashes": {
+    "scripts/har_otel_capture.py": "9b839ca5f65a72409fdb544e6cc2a0b70bf32cf445025406c3b57ff5e531f351",
+    "scripts/har_otel_h1.py": "28ccf91d6e1657b49658bc992cba563b4796b15e8f7b6eab80cff514ef51ace0",
+    "scripts/har_otel_h1_import.py": "e5f9cadb5d09a780c43d6399e26f2317244357b6c0d3385486855156b4a1fbeb",
+    "scripts/har_otel_h1_launch.sh": "264a05319cb4b6349bf320833173b9d76fb4b5a6222a2d2e06b0f0c60a34b063",
+    "scripts/har_otel_h1_run.py": "f36d4121c985550925edf02f6c3f94316279b6efc1e3de0fdb555a6123c1751f"
+  },
+  "spec": "SPEC-086",
+  "task": "T018"
+}
