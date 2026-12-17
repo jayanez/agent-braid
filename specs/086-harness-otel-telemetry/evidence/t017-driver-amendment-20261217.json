@@ -1,0 +1,44 @@
+{
+  "task": "T017",
+  "amendedBy": "T018",
+  "date": "2026-12-17",
+  "executionAuthorization": false,
+  "registrationUnchanged": {
+    "criterionBlockSha256": "0d4ca8f2cf4b5f2a162b1e43118e30a8a220fdf0a7e4e880d535465e5ad80b73",
+    "scripts/har_otel_h1.py": "28ccf91d6e1657b49658bc992cba563b4796b15e8f7b6eab80cff514ef51ace0",
+    "scripts/har_otel_capture.py": "9b839ca5f65a72409fdb544e6cc2a0b70bf32cf445025406c3b57ff5e531f351"
+  },
+  "history": [
+    {
+      "file": "scripts/har_otel_h1_run.py",
+      "commit": "ac978d04",
+      "sha256": "1bdf1f45a726a196ceecaffe02e78300007de12e8028fe5c5d440ebc6a6b330a",
+      "note": "as recorded in t017-driver.json"
+    },
+    {
+      "file": "scripts/har_otel_h1_run.py",
+      "commit": "5646dc7c",
+      "sha256": "62236e927c981a54b476e79d7fe98478470f93ac71f11a36d256419b586f05cc",
+      "note": "#1981, one line: the inventory_of default moved from _probes.credential_inventory to t9.read_inventory; t017-driver.json was not updated"
+    },
+    {
+      "file": "scripts/har_otel_h1_run.py",
+      "commit": "<squash merge of this PR>",
+      "sha256": "f36d4121c985550925edf02f6c3f94316279b6efc1e3de0fdb555a6123c1751f",
+      "note": "T018: --commit, agent-read readings, route in the yes line"
+    },
+    {
+      "file": "scripts/har_otel_h1_run.sh",
+      "commit": "<squash merge of this PR>",
+      "sha256": null,
+      "note": "removed; was e80f397cd85058609e56d3150754fc7fff8aaef3ce92ec0f03b53ce5e6037400"
+    }
+  ],
+  "added": {
+    "scripts/har_otel_h1_launch.sh": "60c41e341a9e28c95316c1e3abd39c97f8ebff80cd453880bcc41c40c7adcf32",
+    "scripts/har_otel_h1_install.sh": "a7665ce491901c53b5e55631a7498c5bce7dc52f49757d80b1928b499b73d7da",
+    "scripts/har_otel_h1_import.py": "41c7d8f69d84e797e3e0cd86a8dd346cbe8d901fa2ad556c3a7e232ca776ef6b",
+    "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261217-h1-readings.json": "525b83506a7a3a0ed1dc005934b04d01650b3db431eda1a1ac2ffaece7b36aa2"
+  },
+  "limits": "Records hashes of files; the H1 criterion and its measurement script are not changed. The launcher and installer hashes are of the repository templates, not of the rendered, installed copies. Nothing native ran."
+}

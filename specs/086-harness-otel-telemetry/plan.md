@@ -138,6 +138,14 @@ consent decision (OD-1, OD-7).
 4. **P3 measurement and decision.** T012 H1 fixture check, T013 loopback receipt,
    T014 docs, T015 adoption decision.
 
+## Amendment 2026-12-16 (T018): lab launch path
+
+The T017 driver runs only through a root launcher sibling of the SPEC-048 T008 launcher (same helpers, lock, lab paths
+and pins; new: the H1 driver, the pinned commit, an `export` mode). The commit is attested by the install chain, as for
+T008. Readings are agent-read (SPEC-049 T014 `DropReader`). Redacted records move from the lab account to
+`/Users/Shared/braid-h1-lab/records-<attempt>/` and, through `scripts/har_otel_h1_import.py`, to
+`evidence/real-records-<yyyymmdd>/` (owner decision G-B2). The registered criterion and `har_otel_h1.py` are unchanged.
+
 ## Validation profile
 
 - Drafting: `python3 -m scripts.validate_spec_kit`.
