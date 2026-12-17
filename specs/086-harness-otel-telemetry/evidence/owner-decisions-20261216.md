@@ -1,7 +1,7 @@
 # SPEC-086 owner decisions, 2026-12-16 and 2026-12-17
 
 - Owner: jayanez
-- Dates: 2026-12-16 (rows 1 and 2) and 2026-12-17 (rows 3 and 4); each row carries its own date.
+- Dates: 2026-12-16 (rows 1 and 2) and 2026-12-17 (rows 3 to 5); each row carries its own date.
 - How: guided questions with options in the HAR orchestrator session. The selected
   labels are quoted verbatim below. The transcript is not stored in the repository.
 
@@ -11,6 +11,7 @@
 | C blocked. The T017 driver has no launch path | 2026-12-16 | "Construir la vía de lanzamiento ya (Recomendado)" | The lab launch path is built as T018: a root launcher and installer, siblings of the SPEC-048 T008 pair, and an operator-side import of the records. |
 | T018 design | 2026-12-17 | "Aprobar el diseño tal cual (Recomendado)" | The design is approved as written, including the removal of `scripts/har_otel_h1_run.sh` and keeping the SPEC-048 T008-13 cohort record as the host gate, unchanged from T017. |
 | OD-9. Source of the usage readings of the H1 run | 2026-12-17 | "Sí, lectura automática (Recomendado)" | The readings are agent-read from the desktop usage API, as for SPEC-048 T008-14. Machine-read record: [owner-decisions-20261217-h1-readings.json](owner-decisions-20261217-h1-readings.json). |
+| T015 and ADR 0047. Adoption after the H1 measurement | 2026-12-17 | "Adopción completa (Recomendado)" | T015 is adopted under the registered rule (H1 holds on 20 real bound attempts, [measurement](h1-real-measurement-20261217.json)) and ADR 0047 is Accepted ([adoption record](t015-adoption-20261217.json)). Scope: what was measured (metadata mapping on these records, one machine, Claude Haiku). No default, activation or release follows unless decided separately. |
 
 ## How the answers were applied
 
@@ -19,6 +20,8 @@
   SHA-256 in `scripts/har_otel_h1_run.py`; a changed or missing record refuses before the yes line.
 - [t017-driver-amendment-20261217.json](t017-driver-amendment-20261217.json) records the driver
   hashes that the T018 change moves.
+- [h1-real-measurement-20261217.json](h1-real-measurement-20261217.json) records the run, the export, the import and the
+  measurement; [t015-adoption-20261217.json](t015-adoption-20261217.json) supersedes `t015-adoption.json` (left unchanged).
 
 ## Accepted risk (OD-9)
 
