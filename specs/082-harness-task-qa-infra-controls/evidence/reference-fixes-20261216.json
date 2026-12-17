@@ -3,7 +3,7 @@
   "spec": "SPEC-082",
   "date": "2026-12-16",
   "executionAuthorization": false,
-  "rule": "OD-16 (spec.md:382-389) and OD-32 (spec.md:481-485): the frozen reference solutions are never edited and develop is fixed in a separate pull request. This record is new and dated; no frozen corpus file is edited. Source of the defects: corpus/gap-classes.json, causes of kind reference-defect.",
+  "rule": "OD-16 (spec.md:382-389) and OD-32 (spec.md:480-485): the frozen reference solutions are never edited and develop is fixed in a separate pull request. This record is new and dated; no frozen corpus file is edited. Source of the defects: corpus/gap-classes.json, causes of kind reference-defect.",
   "entries": [
     {
       "task": "pr-1397",
@@ -29,7 +29,7 @@
       "developLocation": "scripts/har_t009_attempt.py:refusal_evidence",
       "status": "open; deferred",
       "part": "refusal_evidence",
-      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py or agent_braid/harness_containment_macos.py or agent_braid/harness_host_claude.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
     },
     {
       "task": "pr-959",
@@ -71,7 +71,7 @@
       "developLocation": "scripts/sync_github_tracking.py:task_cancellations and source_inventory",
       "status": "fixed in this branch",
       "fixedBy": "this pull request",
-      "note": "Additive: an optional criterionSha256 record field binds the full task block; taskLineSha256 semantics are unchanged, so the existing 54 records still bind only the first line."
+      "note": "Additive: an optional criterionSha256 record field binds the full task block; taskLineSha256 semantics are unchanged, so the 55 existing cancellation records (54 of them with continuation lines) still bind only the first line."
     },
     {
       "task": "pr-1069",
@@ -79,7 +79,7 @@
       "defect": "The addendum says the noise counts are copied when they are integers, but the reference drops integers outside -1000..1000 (inherited _int); no oracle id distinguishes the readings (reproduced).",
       "developLocation": "scripts/har_t009_attempt.py:refusal_evidence (_int, _integers)",
       "status": "open; deferred",
-      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py or agent_braid/harness_containment_macos.py or agent_braid/harness_host_claude.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
     },
     {
       "task": "pr-1049",
@@ -87,7 +87,7 @@
       "defect": "An OSError or TimeoutExpired in the allowed compile run drops the completed denied exit code from compileExit (reproduced).",
       "developLocation": "agent_braid/harness_containment_macos.py:_compile_check",
       "status": "open; deferred",
-      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py or agent_braid/harness_containment_macos.py or agent_braid/harness_host_claude.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+      "deferredReason": "the fix changes a SPEC-065 hash input (agent_braid/harness_containment_macos.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
     },
     {
       "task": "pr-1363",
@@ -95,7 +95,7 @@
       "defect": "model_matches(None, None) and model_matches(7, 7) return True, against the addendum's 'a non-string reported value never matches' (reproduced).",
       "developLocation": "agent_braid/harness_host_claude.py:model_matches",
       "status": "open; deferred",
-      "deferredReason": "the fix changes a SPEC-065 hash input (scripts/har_t009_attempt.py or agent_braid/harness_containment_macos.py or agent_braid/harness_host_claude.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
+      "deferredReason": "the fix changes a SPEC-065 hash input (agent_braid/harness_host_claude.py) and would void the 2026-12-15 issuance; deferred to the next re-qualification (owner decision 2026-12-16)"
     }
   ],
   "d3TestGap": {

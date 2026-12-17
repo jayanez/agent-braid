@@ -436,7 +436,8 @@ class InventoryTests(unittest.TestCase):
             def walk(node, scope):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     scope = node.name
-                name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
+                name = (node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute)
+                        else node.name if isinstance(node, ast.alias) else None)
                 if name in found:
                     found[name].add((path.name, scope))
                 for child in ast.iter_child_nodes(node):
