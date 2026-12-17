@@ -10,7 +10,7 @@
   "format": "braid-har-task-evidence/v0.1",
   "limits": [
     "No default, activation or release follows unless decided separately; the code stays opt-in.",
-    "The adoption-track entry AT-2026-004 (research/adoption/2026-09-initial-triage.json) is not updated by this record; its update after the decision stays a separate step of T015.",
+    "The adoption-track entry AT-2026-004 (research/adoption/2026-09-initial-triage.json) carries a dated 2026-12-17 note and keeps the decision watch: the SPEC-011 seeded registry admits no adopted track (tests/test_adoption_pathline.py), and moving it waits for a SPEC-011 change (owner decision 2026-12-17).",
     "The measurement does not show usefulness, outcome or cost; the attempt outcomes are ungraded.",
     "Native lab attempts run under the SPEC-065 issuance valid until 2027-01-14T14:51:03Z."
   ],

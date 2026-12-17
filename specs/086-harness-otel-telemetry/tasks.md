@@ -174,7 +174,7 @@ Every result keeps `executionAuthorization: false`.
   ([owner record](evidence/owner-decisions-20261216.md)); the decision is recorded in
   [`evidence/t015-adoption-20261217.json`](evidence/t015-adoption-20261217.json), which supersedes `t015-adoption.json`
   (unchanged), and ADR 0047 is Accepted. Scope: metadata mapping on those records, one machine, Claude Haiku; no default,
-  activation or release. The AT-2026-004 update named above is not made here and remains a separate step.
+  activation or release. AT-2026-004 carries a dated 2026-12-17 note and stays watch: the SPEC-011 seeded registry admits no adopted track, so moving it waits for a SPEC-011 change (owner decision 2026-12-17).
 - [x] T016 (REQ-011 / SC-012): Prepare the owner-run capture and metadata-only redaction script for the registered real-record H1 measurement.
   Added 2026-12-13 by owner decision item 6 ("Corridas del laboratorio nativo tras recualificar
   SPEC-065"; [owner record](evidence/owner-decisions-20261213.md)): the agent prepares the capture
