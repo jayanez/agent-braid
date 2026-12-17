@@ -34,8 +34,9 @@ decisions of `t001-owner-review.md`, `owner-decisions-20261126.md` and
 - Rejected alternatives:
   - `--auth token`: SPEC-069 used it successfully (`specs/069-aim-request-authoring/validation-plan.md`, lines 38-39;
     `runbook.md`, line 136, caveat "resolved by `--auth token`"), and the driver supports token for Claude Code with keys for
-    the other two (`scripts/spec069_native_runs.py`, `acquire_credential`, lines 178-197; line 1142). The owner chose one
-    access path (API keys) for all hosts, for comparability and to avoid subscription-limit and provider-terms exposure
+    the other two (`scripts/spec069_native_runs.py`, `acquire_credential`, lines 178-197; line 1142). The owner chose the
+    recommended option, whose description named one access path (API keys) for all hosts, the most comparable across
+    hosts and with the lowest provider-terms risk
     (the terms question is open in `specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md`, lines 82-88).
   - `--auth subscription`: the Claude Code subscription session fails on macOS because of
     the keychain caveat (`specs/069-aim-request-authoring/runbook.md`, line 136), and that
