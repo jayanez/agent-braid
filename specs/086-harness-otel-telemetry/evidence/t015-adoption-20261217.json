@@ -1,0 +1,38 @@
+{
+  "adr": {
+    "path": "docs/adr/0047-harness-otel-genai-output-and-export.md",
+    "status": "Accepted on 2026-12-17"
+  },
+  "command": "none: a decision record; the measurement is recorded in h1-real-measurement-20261217.json",
+  "date": "2026-12-17",
+  "decision": "adopted (full adoption under the registered rule)",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "No default, activation or release follows unless decided separately; the code stays opt-in.",
+    "The adoption-track entry AT-2026-004 (research/adoption/2026-09-initial-triage.json) carries a dated 2026-12-17 note and keeps the decision watch: the SPEC-011 seeded registry admits no adopted track (tests/test_adoption_pathline.py), and moving it waits for a SPEC-011 change (owner decision 2026-12-17).",
+    "The measurement does not show usefulness, outcome or cost; the attempt outcomes are ungraded.",
+    "Native lab attempts run under the SPEC-065 issuance valid until 2027-01-14T14:51:03Z."
+  ],
+  "measurementRecord": {
+    "path": "specs/086-harness-otel-telemetry/evidence/h1-real-measurement-20261217.json",
+    "sha256": "5d3ad42c716b09e6c9263da5ee516328a876b344e8c5f041059966dae4915e72"
+  },
+  "outcome": "T015 closed as adopted: H1 holds on 20 real bound attempts under the registered criterion (infrastructure-error separation was not exercised (no infrastructure errors in these records); the registered thresholds cover identity, outcome class and content fields only); ADR 0047 Accepted.",
+  "ownerDecision": "2026-12-17, \"Adopción completa (Recomendado)\" for T015 and ADR 0047, after the measurement.",
+  "registration": {
+    "path": "specs/086-harness-otel-telemetry/evidence/h1-real-registration-20261213.json",
+    "rule": "full adoption if H1 holds on at least 20 real bound attempts with 100 % identity and outcome-class retention and 0 content fields"
+  },
+  "requirements": [
+    "REQ-011"
+  ],
+  "scope": "limited to what was measured: the metadata mapping on these 20 records, one machine, Claude Haiku",
+  "spec": "SPEC-086",
+  "supersedes": {
+    "note": "the 2026-12-13 record (not adopted yet) is left unchanged",
+    "path": "specs/086-harness-otel-telemetry/evidence/t015-adoption.json",
+    "sha256": "f7689dd1cf95644ebeb1572b7ceac4a55b1d63cbc11a5e3006dc3f6d2f15463d"
+  },
+  "task": "T015"
+}
