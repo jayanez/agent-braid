@@ -322,6 +322,13 @@ Risks and assumptions: each entry below names the REQ or task it affects.
 - Assumption: The SPEC-047 store, batch v4 and consent rules stay as merged (REQ-007).
 - Assumption: Harbor trials (SPEC-084) reach spans only through ingested Agent Braid
   records (REQ-003).
+- Assumption: The T018 launch path keeps the issued environment hash of the 2026-12-15 SPEC-065 issuance: it passes the
+  T008 lab paths and pins, starts the pinned interpreter with -B -I in the lab account's Background session, and
+  changes no hashed file; the code-copy path is not hashed (REQ-011, T018).
+- Risk: The H1 run reuses the SPEC-048 T008-13 profile decision record as its host gate and the SPEC-049 T014 reading
+  mechanism; a change to either moves the run's inputs (REQ-011, T018).
+- Risk: The orchestrator's own use of the subscription between a reading before and after an attempt counts in that
+  attempt's quota delta (REQ-011, T018).
 
 ## Hypothesis
 

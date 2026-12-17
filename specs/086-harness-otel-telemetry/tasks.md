@@ -211,3 +211,22 @@ Every result keeps `executionAuthorization: false`.
   declaring arms A and C. Fewer than 20 bound attempts stays inconclusive. The synthetic run (fake backend, 20
   attempts) yields 20 bound attempts accepted by the capture; it is not a real-record result and T015 stays
   "not adopted yet". Status: implemented, not run.
+- [ ] T018 (REQ-011 / SC-012): Add the lab launch path for the T017 driver: a root launcher and install that start it as the dedicated lab account in its own Background session from a root-owned code copy, with the pinned interpreter (-B -I), agent-read usage readings and an export of the redacted records into the evidence tree.
+  Added 2026-12-16 by owner decisions ([owner record](evidence/owner-decisions-20261216.md); readings source
+  [record](evidence/owner-decisions-20261217-h1-readings.json)). Dependencies: T017, T016. The T017 driver could not
+  pass its own pre-flight: no launcher started it in the lab account's own session (B1), the wrapper ran `python3 -u`
+  (B2), `checkout()` needed `.git` (B3), readings were typed (B4), and no path moved the redacted records out of the lab
+  account's home (B5, gap G-B2). Target files: `scripts/har_otel_h1_launch.sh`, `scripts/har_otel_h1_install.sh`
+  (siblings of the SPEC-048 T008 pair, which stays unchanged), `scripts/har_otel_h1_run.py`,
+  `scripts/har_otel_h1_import.py`, `tests/test_har_otel_h1_launch.py`, `tests/test_har_otel_h1_run.py`,
+  `tests/test_har_otel_h1_import.py`; `scripts/har_otel_h1_run.sh` is removed. No SPEC-065 component-hash file, MDRV-04
+  pinned file, `har_t009_*` script, SPEC-048 T008 script, `har_otel_capture.py`, `har_otel_h1.py` or the H1 registration
+  is changed. The driver takes the commit pinned by the root launcher (`--commit`, checked against the `repo-<short>`
+  copy, refused on a checkout with `.git`), reads every usage reading through the SPEC-049 T014 `DropReader` from the
+  orchestrator's desktop usage API, and its yes-line ends in the route:
+  `yes har-otel-h1 run <attempts> <commit-12> <issuance-12> subscription`. The launcher's `export` mode runs the capture
+  as the lab account and publishes the redacted records; the operator-side import copies them, after validation, to
+  `evidence/real-records-<yyyymmdd>/`. The host gate stays the SPEC-048 T008-13 cohort record, as in T017.
+  Verification: procedure_004, procedure_005, procedure_012 on synthetic records only. Planned evidence:
+  `evidence/t018-launch.json`, `evidence/t017-driver-amendment-20261217.json`; obtained: the amendment record
+  (2026-12-17, hashes only); the launch record is pending the owner-run install and run. Status: implemented, not run.

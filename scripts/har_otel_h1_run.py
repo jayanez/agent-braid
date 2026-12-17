@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-086 T017 (REQ-011 / SC-012): owner-run, bounded driver of native laboratory attempts for the H1 measurement.
+"""SPEC-086 T017 and T018 (REQ-011 / SC-012): owner-run, bounded driver of native laboratory attempts for the H1 measurement.
 
 NOT an authorization. Owner decision 2026-12-13 ("Un driver nuevo, acotado y propio de SPEC-086"): this driver runs at
 most ``MAX_ATTEMPTS`` serial native attempts (default ``DEFAULT_ATTEMPTS`` = 20, the registered minimum of
@@ -16,15 +16,22 @@ the public entry points only: ``issued_records``, ``qualified_policy``, ``guard_
 Gates, in order. Each refuses before anything native starts:
 
 1. attempt count: 1 to ``MAX_ATTEMPTS``;
-2. a clean checkout (``git status --porcelain`` empty); the yes-line names its HEAD commit;
+2. the commit: in a git checkout, a clean one (``git status --porcelain`` empty) and its HEAD; in the root-owned code
+   copy of the lab (T018) there is no ``.git``, so the root launcher passes its pinned commit (``--commit``), which must
+   match the copy's name ``repo-<7 hex>``; the yes-line names that commit;
 3. the SPEC-065 issuance file, bound by the owner's SHA-256, parsed by ``issued_records`` and unexpired; its id is the
    first 12 hex digits of that SHA-256;
-4. the SPEC-065 pre-flight of the T009/T008 drivers (dedicated account, own session, pins) and the MDRV-04 guard;
+4. the SPEC-065 pre-flight of the T009/T008 drivers (dedicated account, own session, pins, pinned interpreter started
+   with ``-B -I``, root-owned code tree) and the MDRV-04 guard;
 5. ``--dry-run`` stops here, with no quota and no model;
-6. the owner's yes-line, read from ``/dev/tty``: ``yes har-otel-h1 run <attempts> <commit12> <issuance12>``;
+6. the owner's yes-line, read from ``/dev/tty``: ``yes har-otel-h1 run <attempts> <commit12> <issuance12> subscription``;
+   the last word confirms that no API key or pay-per-use route applies;
 7. per attempt, the existing quota gate through ``run_native_unit`` (``harness_quota``, D2 caps: no extra usage, weekly
    at most 80 %, 5-hour start below 90 %, at most 10 % of the 5-hour window per session) and additional cash of EUR 0.
-   The usage card is typed by the owner before and after every unit, as in T008.
+   The usage readings before and after every unit are agent-read from the desktop usage API (owner decision OD-9,
+   2026-12-17, as SPEC-048 T008-14): the SPEC-049 T014 ``DropReader`` asks the orchestrator through the drop
+   directories of ``evidence/owner-decisions-20261217-h1-readings.json``, a record pinned by SHA-256 here. The owner
+   types only ``sudo`` and the yes-line.
 
 Limits that matter and are stated, not hidden:
 
@@ -52,6 +59,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import pwd
 import shutil
 import subprocess
 import sys
@@ -65,6 +73,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import har_otel_capture as capture  # noqa: E402
 import har_t008_unit as t8  # noqa: E402  (reused unchanged: usage readings, host summary, pinned inputs)
 import har_t009_attempt as t9  # noqa: E402
+import har_t014_cohort as t14  # noqa: E402  (its DropReader is the reading source; it does not import this module)
 from agent_braid import harness_admission as admission  # noqa: E402
 from agent_braid import harness_containment_macos as _mac  # noqa: E402
 from agent_braid import harness_host_claude as hc  # noqa: E402
@@ -87,6 +96,14 @@ YES_PREFIX = "yes har-otel-h1 run"
 UNIT_ID = "h1-unit"
 RESERVATION_SECONDS = 200  # a reservation may live at most 300 s (harness_admission)
 READING_REUSE_SECONDS = 120  # an "after" reading this young serves as the next "before" reading
+# owner decision OD-9 (2026-12-17): the usage readings of the H1 run come from the desktop usage API, read by the
+# orchestrator and dropped in READING_DROP (operator account, closed to others); the driver writes each request into
+# READING_REQUESTS, the published lab directory of the H1 launcher
+READING_DECISION = "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261217-h1-readings.json"
+READING_DECISION_SHA256 = "525b83506a7a3a0ed1dc005934b04d01650b3db431eda1a1ac2ffaece7b36aa2"
+READING_VERSION = "spec086-owner-readings-v1"
+READING_DROP = "/Users/Shared/braid-h1-reading"
+READING_REQUESTS = "/Users/Shared/braid-h1-lab"
 REPORTED_ARM = "C"
 PROFILE_FORMAT = "braid-har-otel-h1-profile/v0.1"
 GO_FORMAT = "braid-har-otel-h1-owner-go/v0.1"
@@ -121,12 +138,32 @@ def _git(*args: str) -> str:
     return done.stdout
 
 
-def checkout(git=_git) -> str:
-    """HEAD commit of a clean checkout; a dirty one refuses."""
+def _commit_hex(value: object) -> bool:
+    return type(value) is str and len(value) == 40 and all(c in "0123456789abcdef" for c in value)
+
+
+def checkout(git=_git, pinned: str | None = None, root: Path | None = None) -> str:
+    """The commit the run is bound to.
+
+    Without ``pinned``: HEAD of a clean git checkout (a dirty one refuses). With ``pinned`` (T018, the root launcher's
+    commit): the installed code copy has no ``.git``, so git is never called. The commit is attested by the install
+    chain (the installer fetches it by hash, stages exactly its tracked files and renders the root-owned launcher that
+    holds it, and the copy is named ``repo-<7 hex>``) and by the pre-flight check ``repository-code-root-owned``; it is
+    not recomputed here. The pin must be 40 lowercase hex, name the copy, and the copy must not be a checkout.
+    """
+    if pinned is not None:
+        root = Path(ROOT if root is None else root)
+        if not _commit_hex(pinned):
+            raise Refused("commit-pin-invalid")
+        if (root / ".git").exists() or (root / ".git").is_symlink() or root.is_symlink():
+            raise Refused("commit-pin-on-checkout")
+        if root.name != f"repo-{pinned[:7]}":
+            raise Refused("commit-pin-mismatch")
+        return pinned
     if git("status", "--porcelain").strip():
         raise Refused("checkout-not-clean")
     commit = git("rev-parse", "HEAD").strip()
-    if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+    if not _commit_hex(commit):
         raise Refused("commit-unreadable")
     return commit
 
@@ -144,7 +181,35 @@ def issuance_id(raw: bytes) -> str:
 
 
 def expected_yes(attempts: int, commit: str, issuance: str) -> str:
-    return f"{YES_PREFIX} {attempts} {commit[:12]} {issuance}"
+    """The yes-line; its last word is the route (no API key or pay-per-use applies), as T008 asked it separately."""
+    return f"{YES_PREFIX} {attempts} {commit[:12]} {issuance} {hh.ROUTE}"
+
+
+def reading_decision(root: Path = ROOT) -> dict:
+    """The owner's OD-9 record, bound by its SHA-256: the usage readings are agent-read from the desktop usage API."""
+    try:
+        raw = (Path(root) / READING_DECISION).read_bytes()
+    except OSError:
+        raise Refused("reading-decision-missing") from None
+    if sha256(raw).hexdigest() != READING_DECISION_SHA256:
+        raise Refused("reading-decision-drift")
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        raise Refused("reading-decision-invalid") from None
+    if not (type(value) is dict and value.get("recordVersion") == READING_VERSION
+            and value.get("executionAuthorization") is False and value.get("readingSource") == t14.AGENT_SOURCE):
+        raise Refused("reading-decision-invalid")
+    return value
+
+
+def drop_reader(args, say, clock, sleep=time.sleep):
+    """The reading source of the run: the orchestrator's drop (SPEC-049 T014 ``DropReader``). There is no typed fallback."""
+    try:
+        uid = pwd.getpwnam(args.operator_account).pw_uid
+    except (KeyError, TypeError):
+        raise Refused("reading-drop-operator-unknown") from None
+    return t14.DropReader(Path(args.reading_drop), Path(args.reading_requests), uid, hh.ROUTE, say, clock, sleep)
 
 
 def read_yes(expected: str, open_tty=lambda: open("/dev/tty", encoding="utf-8")) -> None:
@@ -154,7 +219,8 @@ def read_yes(expected: str, open_tty=lambda: open("/dev/tty", encoding="utf-8"))
     except OSError:
         raise Refused("no-terminal") from None
     try:
-        print(f'Type exactly "{expected}" to start; anything else stops: ', end="", file=sys.stderr, flush=True)
+        print(f'Type exactly "{expected}" to start (the last word confirms that no API key or pay-per-use route '
+              f'applies); anything else stops: ', end="", file=sys.stderr, flush=True)
         answer = tty.readline().rstrip("\n")
     except (OSError, ValueError):
         answer = ""
@@ -296,6 +362,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--environment", default=t8.ENVIRONMENT, help="environment.json of the issuance's bundle")
     p.add_argument("--profile-decisions", default=t8.FOUNDER_DECISIONS)
     p.add_argument("--profile-decisions-sha256", default=t8.FOUNDER_DECISIONS_SHA256)
+    p.add_argument("--commit", default=None,
+                   help="pinned commit of the root-owned code copy; set by the root launcher")
+    p.add_argument("--reading-drop", default=READING_DROP,
+                   help="directory (operator account, closed to others) where the orchestrator drops answer.json")
+    p.add_argument("--reading-requests", default=READING_REQUESTS,
+                   help="published lab directory where the driver writes request.json")
     return p
 
 
@@ -305,14 +377,15 @@ def _outcome_of(result: hc.ClaudeHostResult | None) -> str:
         else "not-completed"
 
 
-def run_driver(args, system, *, ask=input, say=print, clock=lambda: datetime.now(timezone.utc), git=_git,
+def run_driver(args, system, *, say=print, clock=lambda: datetime.now(timezone.utc), git=_git,
                open_tty=lambda: open("/dev/tty", encoding="utf-8"), preflight=t9.preflight, trusted=load_trusted,
-               read=None, backend_factory=_mac.MacOSContainment, run_unit=hn.run_native_unit,
+               reader_of=drop_reader, read=None, backend_factory=_mac.MacOSContainment, run_unit=hn.run_native_unit,
                make_run=hh.HostQualificationRun, workdirs=t9._workdirs, inventory_of=t9.read_inventory,
                probe_runner_of=_probes.make_f4_probe_runner) -> dict:
     attempts = check_attempts(args.attempts)
-    commit = checkout(git)
+    commit = checkout(git, args.commit)
     issued, raw, policy, decisions, caps = trusted(args)
+    reading_decision()
     now = clock()
     if int(now.timestamp()) + caps.unit_wall_seconds >= issued.expires_at:
         raise Refused("qualification-expiring")
@@ -325,13 +398,14 @@ def run_driver(args, system, *, ask=input, say=print, clock=lambda: datetime.now
     go_id = issuance_id(raw)
     summary = {"verdict": "dry-run-ready" if args.dry_run else "h1-run", "attempts": attempts, "commit": commit,
                "issuanceId": go_id, "issuanceExpiresAt": issued.expires_at, "cashEur": caps.additional_cash_eur,
+               "environmentSha256": issued.environment_sha256, "sessionKind": report["observed"]["session"]["kind"],
                "segmentAttempts": SEGMENT_ATTEMPTS, "executionAuthorization": False}
     if args.dry_run:
         return summary
     read_yes(expected_yes(attempts, commit, go_id), open_tty)
     go = {"format": GO_FORMAT, "attempts": attempts, "commit": commit, "issuanceSha256": sha256(raw).hexdigest()}
-    reader = None if read is not None else t9.UsageCardReader(ask, say, clock, datetime.now().astimezone().tzinfo)
-    read = read or (lambda role: t8.read_observation(reader, ask, say, role, clock))
+    reader = None if read is not None else reader_of(args, say, clock)
+    read = read or reader
 
     lab_root.mkdir(mode=0o700, exist_ok=True)
     os.chmod(lab_root, 0o700)
@@ -351,7 +425,7 @@ def run_driver(args, system, *, ask=input, say=print, clock=lambda: datetime.now
             containment_sha256=backend.qualification.sha256, host_qualification_sha256=backend.host_qualification.sha256)
         export_inventory = verify_inventory(export, expected_sha256=sha256(export).hexdigest())
         stop = _segments(args, attempts, issued, caps, decisions, manifest, context, export_inventory, backend, workdir,
-                         lab_root, go, started, ask=ask, say=say, clock=clock, read=read, run_unit=run_unit,
+                         lab_root, go, started, say=say, clock=clock, read=read, run_unit=run_unit,
                          make_run=make_run)
     except KeyboardInterrupt:
         stop = "interrupted"
@@ -367,16 +441,21 @@ def run_driver(args, system, *, ask=input, say=print, clock=lambda: datetime.now
     out = lab_root.parent / (lab_root.name + "-redacted")
     summary.update(verdict="h1-run-finished" if stop is None and len(started) == attempts else "h1-run-stopped",
                    stopped=stop, started=len(started), labRoot=str(lab_root), selfCheck=checked,
+                   readingProvenance={"source": t14.AGENT_SOURCE,
+                                      "decision": {"path": READING_DECISION, "sha256": READING_DECISION_SHA256},
+                                      "readings": list(getattr(reader, "provenance", ()))},
                    next={"capture": f"python3 scripts/har_otel_capture.py --lab-root {lab_root} --out {out}",
                          "measure": f"python3 scripts/har_otel_h1.py --records {out}"},
                    notes=["fewer than 20 bound attempts is inconclusive, not a pass (registered rule)",
+                          "from the lab launcher: `h1-launch.sh export` runs the capture as the lab account and "
+                          "scripts/har_otel_h1_import.py copies the published records into the evidence tree",
                           "the laboratory root keeps raw observations: delete it after the capture",
                           "the measurement is not run by this driver"])
     return summary
 
 
 def _segments(args, attempts, issued, caps, decisions, manifest, context, inventory, backend, workdir, lab_root, go,
-              started, *, ask, say, clock, read, run_unit, make_run) -> str | None:
+              started, *, say, clock, read, run_unit, make_run) -> str | None:
     """Serial attempts in segments; returns the stop reason, or None when every attempt ran."""
     first_weekly = None
     index = 0
