@@ -17,6 +17,7 @@ import shutil
 import stat
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts import har_otel_capture as capture
 from scripts import har_otel_h1_import as imp
@@ -176,6 +177,118 @@ class RefusalTests(Case):
         (tree / "manifest.json").unlink()
         self.refused("manifest-invalid")
 
+    def test_an_extra_missing_or_mistyped_manifest_key(self):
+        tree = self.publish()
+        original = json.loads((tree / "manifest.json").read_bytes())
+        path = tree / "manifest.json"
+        cases = [{**original, "extra": 1}, {k: v for k, v in original.items() if k != "dropsTotal"},
+                 {**original, "filesVisited": "9"}, {**original, "filesVisited": True},
+                 {**original, "captureScriptSha256": "zz"}, {**original, "records": {"nope": 20}},
+                 {**original, "skipped": {"x": "1"}}, {**original, "dropsByField": []},
+                 {**original, "limits": "text"}, {**original, "limits": [1]}]
+        for value in cases:
+            with self.subTest(value=sorted(value)):
+                path.write_bytes(capture._canon(value) + b"\n")
+                self.refused("manifest-invalid")
+
+    def test_a_file_that_appears_after_the_listing(self):
+        tree = self.publish()
+        real = os.listdir
+        calls = []
+
+        def listing(arg):
+            result = real(arg)
+            calls.append(1)
+            if len(calls) == 1:
+                (tree / "late.json").write_bytes(b"{}")
+                os.chmod(tree / "late.json", 0o644)
+            return result
+        with mock.patch.object(imp.os, "listdir", listing):
+            self.refused("source-unsafe")
+
+    def test_a_file_that_disappears_after_the_listing(self):
+        tree = self.publish()
+        victim = next(p for p in sorted(tree.iterdir()) if p.name.startswith("journal-end-"))
+        real = imp._open_file
+
+        def opening(dir_fd, name):
+            if name == victim.name:
+                victim.unlink()
+            return real(dir_fd, name)
+        with mock.patch.object(imp, "_open_file", opening):
+            self.refused("source-unsafe")
+
+    def swap_after_read(self, tree: Path, name: str):
+        """Seam: once ``name`` has been opened (and so read), replace it with a symlink to other bytes."""
+        decoy = self.base / "decoy"
+        decoy.write_bytes(b"decoy bytes with nothing valid")
+        real = imp._open_file
+
+        def opening(dir_fd, entry):
+            fd = real(dir_fd, entry)
+            if entry == name:
+                (tree / name).unlink()
+                (tree / name).symlink_to(decoy)
+            return fd
+        return mock.patch.object(imp, "_open_file", opening), decoy
+
+    def test_a_swap_after_the_read_cannot_change_what_is_copied(self):
+        for which in ("manifest.json", "record"):
+            with self.subTest(which=which):
+                tree = self.publish() if not (self.published / f"records-{ATTEMPT}").exists() else \
+                    self.published / f"records-{ATTEMPT}"
+                name = which if which == "manifest.json" else next(
+                    p.name for p in sorted(tree.iterdir()) if p.name.startswith("observation-"))
+                validated = (tree / name).read_bytes()
+                patch, decoy = self.swap_after_read(tree, name)
+                with patch:
+                    try:
+                        result = self.run_import()
+                    except imp.ImportRefused:
+                        result = None
+                if result is not None:
+                    copied = (self.root / EVIDENCE / "real-records-20261217" / name).read_bytes()
+                    self.assertEqual(copied, validated)
+                    self.assertNotEqual(copied, decoy.read_bytes())
+                    shutil.rmtree(self.root / EVIDENCE / "real-records-20261217")
+                (tree / name).unlink()
+                (tree / name).write_bytes(validated)
+                os.chmod(tree / name, 0o644)
+
+    def test_a_swap_between_the_listing_and_the_open_is_refused(self):
+        tree = self.publish()
+        name = "manifest.json"
+        decoy = self.base / "decoy"
+        decoy.write_bytes((tree / name).read_bytes())
+        real = imp._open_file
+
+        def opening(dir_fd, entry):
+            if entry == name:
+                (tree / name).unlink()
+                (tree / name).symlink_to(decoy)
+            return real(dir_fd, entry)
+        with mock.patch.object(imp, "_open_file", opening):
+            self.refused("source-unsafe")
+
+    def test_the_full_name_and_the_host_name_are_screened_too(self):
+        entry = mock.Mock(pw_name="opacct", pw_dir="/Users/opacct", pw_gecos="Ada Lovelace,Room 1,,")
+        with mock.patch.object(imp.pwd, "getpwuid", return_value=entry), \
+                mock.patch.object(imp.socket, "gethostname", return_value="hostbox.example.net"):
+            self.assertEqual(imp._own_operator(), ("opacct", "/Users/opacct", "Ada Lovelace", "hostbox.example.net",
+                                                   "hostbox"))
+            for needle in ("Ada Lovelace", "hostbox.example.net", "hostbox"):
+                with self.subTest(needle=needle):
+                    tree = self.publish() if not (self.published / f"records-{ATTEMPT}").exists() else \
+                        self.published / f"records-{ATTEMPT}"
+                    original = json.loads((tree / "manifest.json").read_bytes())
+                    self.manifest(tree, limits=original["limits"] + [f"seen {needle}"])
+                    self.refused("personal-data-found", operator=None)
+                    self.manifest(tree, limits=original["limits"])
+            short = mock.Mock(pw_name="opacct", pw_dir="/Users/opacct", pw_gecos="Al,,,")
+        with mock.patch.object(imp.pwd, "getpwuid", return_value=short), \
+                mock.patch.object(imp.socket, "gethostname", return_value="hb"):
+            self.assertEqual(imp._own_operator()[2:], ("", "", ""))
+
     def test_a_capture_script_that_drifted(self):
         tree = self.publish()
         self.manifest(tree, captureScriptSha256="0" * 64)
@@ -185,11 +298,10 @@ class RefusalTests(Case):
         tree = self.publish()
         for needle in (OPERATOR[0], OPERATOR[1]):
             with self.subTest(needle=needle):
-                self.manifest(tree, note=f"seen {needle} here")
+                original = json.loads((tree / "manifest.json").read_bytes())
+                self.manifest(tree, limits=original["limits"] + [f"seen {needle} here"])
                 self.refused("personal-data-found")
-                value = json.loads((tree / "manifest.json").read_bytes())
-                value.pop("note")
-                (tree / "manifest.json").write_bytes(capture._canon(value) + b"\n")
+                self.manifest(tree, limits=original["limits"])
 
     def test_an_existing_destination_is_never_overwritten(self):
         self.publish()
