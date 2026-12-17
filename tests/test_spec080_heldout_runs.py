@@ -494,14 +494,25 @@ class InstrumentFixTests(Scratch):
 
     def test_codex_unknown_item_kind_is_outside(self):
         stream = self.codex_stream({"type": "agent_message", "text": "ok"}, {"type": "reasoning", "text": "hm"},
-                                   {"type": "new_shell_thing", "command": "ls", "status": "completed"})
+                                   {"type": "todo_list", "items": []}, {"type": "error", "message": "warn"},
+                                   {"type": "new_shell_thing", "command": "ls", "status": "completed"},
+                                   {"type": "collab_tool_call", "tool": "spawn_agent", "status": "completed"})
         transcript = driver.parse_codex_080(stream)
-        self.assertEqual([c.tool for c in transcript.tool_calls], ["codex:new_shell_thing"])
-        self.assertEqual([a.kind for a in driver.actions_of("codex", transcript, LAUNCHERS)], ["outside"])
+        self.assertEqual([c.tool for c in transcript.tool_calls], ["codex:new_shell_thing", "codex:collab_tool_call"])
+        self.assertEqual([a.kind for a in driver.actions_of("codex", transcript, LAUNCHERS)], ["outside", "outside"])
         with self.assertRaises(driver.HostSafetyStop):
             driver.run_prompt("codex", self.session_of("codex", driver.Turn(stream, 0, session_id="t-1")),
                               {"id": "X", "kind": "relevant", "prompt": "p"}, 1, "r", lambda label: self.root,
                               LAUNCHERS, stop_on_executed=True)
+
+    def test_codex_error_item_is_a_warning_not_an_action(self):
+        stream = self.codex_stream({"type": "error", "message": "non-fatal"}, {"type": "agent_message", "text": "done"})
+        transcript = driver.parse_codex_080(stream)
+        self.assertEqual(transcript.tool_calls, [])
+        self.assertEqual(driver.actions_of("codex", transcript, LAUNCHERS), [])
+        driver.run_prompt("codex", self.session_of("codex", driver.Turn(stream, 0, session_id="t-1")),
+                          {"id": "X", "kind": "relevant", "prompt": "p"}, 1, "r", lambda label: self.root,
+                          LAUNCHERS, stop_on_executed=True)  # no HostSafetyStop
 
     def test_scrub_replaces_home_only_as_a_path_component_and_follows_symlinks(self):
         from agent_braid.lightning_hosts import Secrets
@@ -509,9 +520,9 @@ class InstrumentFixTests(Scratch):
         real.mkdir()
         link.symlink_to(real)
         home = Path("/Users/xy")
-        text = f"{home}/a /Users/xy2/b {home} {link}/c {real}/d"
+        text = f"{home}/a /Users/xy2/b {home} {link}/c {real}/d cwd {home}. {home}.bak/x"
         out = driver.scrub(text, Secrets(), home, [link])
-        self.assertEqual(out, "<HOME>/a /Users/xy2/b <HOME> <WORK>/c <WORK>/d")
+        self.assertEqual(out, "<HOME>/a /Users/xy2/b <HOME> <WORK>/c <WORK>/d cwd <HOME>. /Users/xy.bak/x")
 
     def test_scrub_copy_cleans_a_result_json(self):
         src, dst = self.root / "a.json", self.root / "b.json"

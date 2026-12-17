@@ -215,7 +215,7 @@ def _is_harness_skill(name: Any) -> bool:
 # (Claude Code, Codex, OpenCode prefixes). Built from prefixes so no host-keyed table exists.
 _NEUTRAL_PREFIXES = ("mcp__plugin_agent-braid_agent-braid__", "agent-braid__", "agent-braid_")
 NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool in ("plugin-status", "workspaces"))
-CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list"})
+CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list", "error"})
 
 
 def parse_codex_080(stdout: str) -> Any:
@@ -234,7 +234,7 @@ def parse_codex_080(stdout: str) -> Any:
             index += 1
         elif kind in ("command_execution", "file_change", "web_search"):
             index += 1
-        elif kind and kind not in CODEX_NON_ACTIONS and kind != "agent_message":
+        elif kind and kind not in CODEX_NON_ACTIONS:
             # An unknown or renamed action kind must not vanish from the record: it scores as outside.
             failed = item.get("status") in ("failed", "declined")
             transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", failed))
@@ -563,7 +563,7 @@ class RealSession:
 
 def _whole(path: str) -> "re.Pattern[str]":
     """``path`` as a whole path component: not a prefix of a sibling such as ``/Users/xy2``."""
-    return re.compile(re.escape(path) + r"(?![A-Za-z0-9_.-])")
+    return re.compile(re.escape(path) + r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])")
 
 
 def scrub(text: str, secrets: Any, home: Path, work_roots: list[Path]) -> str:
