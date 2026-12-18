@@ -38,7 +38,7 @@ are unchanged except where this record says so.
   are written before, so a complete segment requires `task_complete`.
 - `create_goal` may start a hidden extra turn (a second `task_started`).
 - The code-mode isolate (Codex 0.170): code generation from strings is allowed (a computed
-  `Object["constr"+"uctor"]("return 41+1")()` returned 42), cells run in strict mode, and `globalThis.tools`
+  constructor of `Object` reached by a computed name and called with the source `return 41+1` returned 42), cells run in strict mode, and `globalThis.tools`
   is an ordinary object, so a name built at run time reaches any nested tool.
 - An independent review of the first version of the rule found a bypass of exactly this kind: a word list
   plus the `tools.<name>(` shape does not stop computed access on objects other than `tools` (for example
