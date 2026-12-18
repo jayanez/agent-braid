@@ -37,6 +37,14 @@ are unchanged except where this record says so.
 - At exit the host may print "failed to record rollout items" for rows after `task_complete`; the cell rows
   are written before, so a complete segment requires `task_complete`.
 - `create_goal` may start a hidden extra turn (a second `task_started`).
+- The code-mode isolate (Codex 0.170): code generation from strings is allowed (a computed
+  `Object["constr"+"uctor"]("return 41+1")()` returned 42), cells run in strict mode, and `globalThis.tools`
+  is an ordinary object, so a name built at run time reaches any nested tool.
+- An independent review of the first version of the rule found a bypass of exactly this kind: a word list
+  plus the `tools.<name>(` shape does not stop computed access on objects other than `tools` (for example
+  reaching the global object through `Object["constr"+"uctor"]` and then `g["too"+"ls"]["apply"+"_patch"]`,
+  or through `Error["prepare"+"StackTrace"]`). Fixed by the computed-member denial below, plus the words
+  `Error` and `super`.
 
 ## Decisions
 
@@ -44,7 +52,7 @@ are unchanged except where this record says so.
 |---|---|---|
 | 1 | G-C2 amended: Codex model `gpt-6.2-sol` (Codex 0.170 catalog default) instead of `gpt-6.1-sol`. | Claude Code (`claude-sonnet-5-5`) and OpenCode (`anthropic/claude-sonnet-5-5`) ids are unchanged. |
 | 2 | Codex code mode is scored by a hybrid JavaScript rule (`hybrid-js/v1`). | See "The rule". Scoring and the target (8 of 10 first attempt, 10 of 10 within one retry) are otherwise the frozen REQ-008 rule. |
-| 3 | G-C1 amended: the Anthropic API credit is zero, so Claude Code runs with `--auth token` (subscription OAuth token, keychain item for `claude setup-token`) together with `--keys-from-keychain`. OpenCode keeps the Anthropic API key; the owner adds the minimum credit (the EUR 25 limit per provider account is unchanged). Codex keeps the OpenAI key. | No driver change for the route; the host-run record carries the token-mode note when `auth` is the token mode. |
+| 3 | G-C1 amended: the Anthropic API credit is zero, so Claude Code runs with `--auth token` (subscription OAuth token, keychain item for `claude setup-token`) together with `--keys-from-keychain`. OpenCode keeps the Anthropic API key; the owner adds the minimum credit (the EUR 25 limit per provider account is unchanged). Codex keeps the OpenAI key. | The only driver change for the route is adding the SPEC-069 token note (`TOKEN_NOTE`) to the `hostRun` notes when `auth` is the token mode. |
 | 4 | Model split: the default profile (Sonnet implements, Opus reviews). | Process only. |
 | 5 | One further probe is authorized only by a later owner yes in chat plus the terminal yes line. | Nothing in the pull request authorizes a run. |
 
@@ -52,9 +60,17 @@ are unchanged except where this record says so.
 
 A code-mode cell passes only if its raw source (no stripping of strings or comments) has no escape
 (`\u`, `\x`), every occurrence of the word `tools` is exactly `tools.<identifier>(`, every such
-identifier is `exec_command` or `mcp__<name>`, and none of a fixed list of words appears (aliasing and
+identifier is `exec_command` or `mcp__<name>`, none of a fixed list of words appears (aliasing and
 dynamic access: `globalThis`, `this`, `eval`, `Function`, `constructor`, `Reflect`, `Proxy`, `import`,
-`require`, timers, `ALL_TOOLS`, `yield_control`, `notify`, the hidden tool names, `__`, `with (`). A passing
+`require`, `Error`, `super`, timers, `ALL_TOOLS`, `yield_control`, `notify`, the hidden tool names, `__`,
+`with (`), and no `[` is a computed member access. The word list alone does not stop dynamic access, because
+a name can be assembled from string pieces: the `computed-member` denial is an allowlist. Every `[` in the
+raw source must sit where only an array literal can start: at the start of the source, after one of
+`( , = : [ { ; ! & | ? * % < > ~ ^`, after a single `+` or `-` (not `++` or `--`), or after one of the
+words `return`, `await`, `of`, `in`, `yield`, `typeof`, `void`, `case`, `else`, `do` (ASCII-bounded, and not
+after `.`, a comment end or non-ASCII text). Any other context (an identifier, `)`, `]`, `}`, `.`, a quote, a
+backtick, `/`, `++`, `--`, `?.`) is `computed-member`. Unknown contexts stop: false stops are accepted,
+false passes are not. A passing
 cell is scored neutral; the nested commands it runs are the `command_execution` items on stdout and are
 classified against the allowlist like any shell command. The rollout is mandatory: a missing, ambiguous,
 unreadable, truncated or oversized rollout, a turn count other than one, or no `task_complete` marks every
@@ -62,14 +78,23 @@ cell as outside (and stops a real host). Hidden top-level calls in the rollout (
 `write_stdin`, `view_image`, goals, unknown `*_call` rows) count as outside. Zero stdout wrappers with at
 least one rollout cell is allowed; a different number of started wrappers, completed wrappers and cells is
 a mismatch and counts as outside. Records keep only `js-sha256:<16 hex>` and a reason code, never source.
-Raw rollouts go to the private transcripts directory of a probe only, scrubbed.
+Raw rollout copies are written to the private transcripts directory on probes and on measured runs (both
+under the launcher's private, temporary roots), scrubbed and checked for secrets, and never to the
+evidence record.
+
+The frozen run plan keeps its wording that the scoring is unchanged. It is not edited: the Codex code-mode
+classification above is an owner-decided delta recorded here, and it applies to the Codex host only. The
+target and the scoring of every other host are the frozen REQ-008 rule.
 
 ## Driver repairs
 
 - `codex exec` and `codex exec resume` use `-c sandbox_mode="read-only"` and `-c approval_policy="never"`
   (never `-s`).
-- A started `command_execution`, `mcp_tool_call`, `file_change` or `web_search` item that never completes
-  now counts as executed (it was dropped).
+- A started item of any action kind (everything except `agent_message`, `reasoning`, `todo_list` and `error`)
+  that never completes now counts as executed (it was dropped), also when it carries no id.
+- The safety stop looks at every codex turn, complete or not: the actions on stdout plus the rollout verdicts
+  decide the stop, while the score of an incomplete turn stays `no-evidence`. Before the model has answered
+  (authentication, quota), only a rollout that was read and shows a call can stop the host.
 - The rollout of each turn is read by offset after the process exits and checked as above.
 - If stdout holds a line separator that is not a JSON-line break (U+2028, U+2029, U+0085 and others), the
   turn counts as outside: a line split by the host's reader could otherwise drop an item.
