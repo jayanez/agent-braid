@@ -1317,8 +1317,6 @@ class CodexVersionTests(Scratch):
             self.assertEqual(str(caught.exception), "codex version not verified for ast-allowlist/v1")
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class OpenCodeMcpPolicyTests(Scratch):
@@ -1407,3 +1405,7 @@ class CodexPreflightTests(Scratch):
             driver.preflight(driver.parse_args(["--fake-hosts", "--codex-bin", str(stub)]))
         spy.assert_not_called()
         self.assertFalse(marker.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

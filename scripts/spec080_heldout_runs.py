@@ -981,9 +981,10 @@ def preflight_codex(args: argparse.Namespace) -> dict | None:
     except (OSError, subprocess.SubprocessError):
         version = "unknown"
     print(f"codex binary: {binary} (version: {version})", file=sys.stderr)
+    from scripts.spec069_native_runs import DeclaredLimit
     try:
         check_codex_version(version)
-    except Exception:
+    except DeclaredLimit:
         raise DriverRefusal("codex-version-unverified",
                             f"{binary} reports {version!r}; ast-allowlist/v1 was verified on codex-cli {CODEX_VERIFIED_VERSION} only; "
                             "pass --codex-bin with that version") from None
