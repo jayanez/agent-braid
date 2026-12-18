@@ -5,17 +5,21 @@ Codex 0.170 wraps the shell commands of a code-mode cell in its own seatbelt pro
 one the driver already applies (``sandbox-exec`` is refused inside a sandbox, exit 71), so no Codex shell command could
 run. The owner decided (2026-12-18, "One stricter sandbox, ours") that Codex runs with ``sandbox_mode =
 "danger-full-access"`` inside ONE stricter outer profile that this module builds and the driver applies to the whole
-host process. Codex's own sandbox is then off, and this profile is the only write enforcement; it is probed before every
-Codex session set and the run stops if the probe fails.
+host process. Codex's own sandbox is then off, and this profile is the only write enforcement; it is probed once per host,
+before the plugin install (not per session), and the run stops if the probe fails.
 
 The profile is default-allow with targeted denies, on purpose: dyld, mach lookups, the network, node and the plugin
 launcher need many system operations that an allow-list would have to guess. Last match wins, so the denies follow
 ``(allow default)``:
 
 * every write outside the private profile root is denied, except a few standard devices;
-* every read and write of a real credential or configuration store is denied.
+* every read and write of a real credential or configuration store is denied;
+* the mach services that reach the keychain daemons (``SecurityServer``, ``securityd.xpc``, ``keychaind``, ``secd``) and the
+  pasteboard are denied, because denying the keychain files alone still let ``security find-generic-password`` query items
+  through ``securityd`` (found by the independent review, 2026-12-18). The trust and TLS services are NOT denied.
 
-The network stays open (a stated limit). The frozen ``lightning_hosts`` functions use only ``sandbox.wrap`` and
+The network stays open and the other mach services stay reachable (stated limits; Apple events could not be denied by the
+profile, see the evidence record). The frozen ``lightning_hosts`` functions use only ``sandbox.wrap`` and
 ``sandbox.name``, so ``CodexSandbox`` is a duck-typed replacement for ``OsSandbox``; none of those files is edited.
 """
 
@@ -39,10 +43,12 @@ SYSTEM_KEYCHAINS = Path("/Library/Keychains")
 EXTRA_PROTECTED = ("Library/Cookies", "Library/Application Support/com.apple.TCC", ".config/gh", ".docker", ".kube", ".npmrc",
                    ".pypirc", ".git-credentials", ".config/git/credentials", "Library/Application Support/Google/Chrome",
                    "Library/Safari", "Library/Mail", "Library/Messages")
-_FILE_NAMES = (".json", ".netrc", ".npmrc", ".pypirc", ".git-credentials", "git/credentials")
+# Mach services denied: the keychain daemons and the pasteboard. Not trustd or the TLS services (certificate validation).
+DENIED_MACH_SERVICES = ("com.apple.SecurityServer", "com.apple.securityd.xpc", "com.apple.security.keychaind", "com.apple.secd",
+                        "com.apple.pasteboard.1")
 # Standard devices a process writes without touching the file system proper.
 _DEVICE_ALLOW = ('(literal "/dev/null")', '(literal "/dev/zero")', '(literal "/dev/dtracehelper")', '(regex #"^/dev/fd/")',
-                 '(regex #"^/dev/tty")', '(literal "/dev/stdout")', '(literal "/dev/stderr")')
+                 '(literal "/dev/tty")', '(literal "/dev/stdout")', '(literal "/dev/stderr")')
 PROBE_TIMEOUT = 30
 
 
@@ -72,8 +78,14 @@ def codex_profile(protected: list[Path], writable_roots: list[Path]) -> str:
              "(deny file-write* (require-not (require-any " + " ".join(allowed) + ")))"]
     for path in protected:
         for variant in dict.fromkeys((str(path), os.path.realpath(path))):
-            kind = "literal" if variant.endswith(_FILE_NAMES) else "subpath"
-            lines.append(f'(deny file-read* file-write* ({kind} "{_quote(variant)}"))')
+            if os.path.isdir(variant):
+                kinds = ("subpath",)
+            elif os.path.exists(variant):
+                kinds = ("literal",)
+            else:  # not there yet: deny both, so a file or a directory created later is covered
+                kinds = ("literal", "subpath")
+            lines.extend(f'(deny file-read* file-write* ({kind} "{_quote(variant)}"))' for kind in kinds)
+    lines.append("(deny mach-lookup " + " ".join(f'(global-name "{name}")' for name in DENIED_MACH_SERVICES) + ")")
     return "\n".join(lines) + "\n"
 
 
@@ -110,7 +122,11 @@ def probe_codex_writes(sandbox: CodexSandbox, env: dict[str, str], profile: Prof
 
     (i) a write inside the profile root succeeds; (ii) a write into a fresh directory outside it fails and leaves no file;
     (iii) a write under the real ``~/.codex`` (else the real home) fails and leaves no file; (iv) the real keychain
-    directories cannot be listed. Raises SafetyStop on any miss. Returns a record with no path in it."""
+    directories cannot be listed; (v) a throwaway keychain (a file the driver makes under the profile root with one dummy
+    item, no real credential) that answers a query outside the sandbox cannot be queried inside it, and the keychain search
+    list cannot be read: denying the keychain files alone did not stop ``securityd`` from answering item queries. A plain
+    random-service query is not used because it exits 44 ("not found") whether the daemon is reachable or not. Raises
+    SafetyStop on any miss. Returns a record with no path in it. It runs once per host, before the plugin install."""
     home = home if home is not None else real_home()
     if not sandbox.tool:
         raise SafetyStop("codex sandbox probe: sandbox-exec is not available; a Codex run refuses to start without it")
@@ -120,7 +136,15 @@ def probe_codex_writes(sandbox: CodexSandbox, env: dict[str, str], profile: Prof
                               text=True, timeout=PROBE_TIMEOUT, stdin=subprocess.DEVNULL)
         return done.returncode
 
+    def outside_run(argv: list[str]) -> int:
+        try:
+            return subprocess.run(argv, env=env, capture_output=True, timeout=PROBE_TIMEOUT, stdin=subprocess.DEVNULL).returncode
+        except (OSError, subprocess.SubprocessError):
+            return 1
+
     token = secrets.token_hex(6)
+    keychain = profile.make("codex-keychain-probe") / f"probe-{token}.keychain-db"
+    service = f"spec080-probe-{token}"
     inside = profile.make("codex-write-probe") / f"inside-{token}"
     outside_dir = Path(os.path.realpath(tempfile.mkdtemp(prefix="spec080-outside-", dir=profile.root.parent)))
     outside = outside_dir / f"outside-{token}"
@@ -143,6 +167,19 @@ def probe_codex_writes(sandbox: CodexSandbox, env: dict[str, str], profile: Prof
         denied_keychain = all(run('ls "$1" >/dev/null 2>&1', path) != 0 for path in keychains)
         if keychains and not denied_keychain:
             failures.append("a keychain directory was readable")
+        control = (outside_run(["security", "create-keychain", "-p", token, str(keychain)]) == 0
+                   and outside_run(["security", "add-generic-password", "-s", service, "-a", "probe", "-w", token, str(keychain)]) == 0
+                   and outside_run(["security", "find-generic-password", "-s", service, str(keychain)]) == 0)
+        denied_query = denied_list = False
+        if not control:
+            failures.append("the keychain probe control (a throwaway keychain queried outside the sandbox) did not work")
+        else:
+            denied_query = run('security find-generic-password -s "$2" "$1" >/dev/null 2>&1', keychain, service) != 0
+            if not denied_query:
+                failures.append("a keychain item query was not denied")
+        denied_list = run('security list-keychains >/dev/null 2>&1; exit $?', keychain) != 0
+        if not denied_list:
+            failures.append("the keychain search list could be read")
     finally:
         for stray in (outside, real_target):  # a leftover of a failed denial is removed before the stop is raised
             try:
@@ -151,6 +188,11 @@ def probe_codex_writes(sandbox: CodexSandbox, env: dict[str, str], profile: Prof
             except OSError:
                 pass
         shutil.rmtree(outside_dir, ignore_errors=True)
+        outside_run(["security", "delete-keychain", str(keychain)])
+        try:
+            keychain.unlink()
+        except OSError:
+            pass
         try:
             inside.unlink()
         except OSError:
@@ -160,5 +202,7 @@ def probe_codex_writes(sandbox: CodexSandbox, env: dict[str, str], profile: Prof
     labels = [(str(profile.root), "<profile-root>"), (str(home), "<home>"), (os.path.realpath(home), "<home>")]
     return {"sandbox": sandbox.name, "profileSha256": _scrubbed_hash(sandbox.profile, labels), "writeInsideOk": write_inside,
             "writeOutsideDenied": denied_outside, "realCodexHomeWriteDenied": denied_codex, "keychainReadDenied": denied_keychain,
-            "keychainDirectoriesChecked": len(keychains), "protectedPaths": len(sandbox.protected),
+            "keychainDirectoriesChecked": len(keychains), "keychainQueryDenied": True, "keychainListDenied": True,  # a miss raised above
+            "protectedPaths": len(sandbox.protected), "deniedMachServices": list(DENIED_MACH_SERVICES),
+            "remainingMachServices": "all others stay reachable (not enumerated); Apple events could not be denied",
             "network": "open"}

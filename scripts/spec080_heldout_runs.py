@@ -1058,7 +1058,7 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
         raise n69.DeclaredLimit("no OS sandbox on this platform; a real run refuses to start without one")
     probe = probe_isolation(env, Path(env["HOME"]), sandbox, protected)
     codex_sandbox = None
-    if name == "codex":  # the outer profile is the only write enforcement: prove it before the plugin install and every session
+    if name == "codex":  # the outer profile is the only write enforcement: prove it once per host, before the plugin install (not per session)
         probe_writes = getattr(sandbox, "probe_writes", None)
         if not callable(probe_writes):
             raise n69.DeclaredLimit("codex needs the driver-owned write-deny sandbox (scripts/spec080_codex_sandbox.py)")
