@@ -14,6 +14,9 @@
 #   --model opencode=anthropic/claude-sonnet-5-5
 # (--auth token: Claude Code uses the subscription OAuth token from the keychain; Codex and OpenCode keep their API keys.)
 #
+# Codex code-mode cells are parsed with the vendored Acorn (scripts/vendor/acorn, ADR 0048) under node 18 or newer, which
+# must be on PATH; the dry run in `check` verifies the parser file, its version and a benign and a bypass cell.
+#
 # Everything the command creates lives under one `mktemp -d` root that the EXIT trap removes (a clone of this
 # checkout at HEAD, the uv cache and uv-managed CPython 3.12, the build and TMPDIR). The only files written outside
 # it are the measured evidence files of `run`, in this checkout's evidence directory, and the probe's private lab
@@ -49,6 +52,14 @@ EVIDENCE=$REPO/specs/080-harness-skill-every-host/evidence
 REAL_HOME=$HOME
 command -v uv >/dev/null || stop "uv is not on PATH"
 command -v git >/dev/null || stop "git is not on PATH"
+command -v node >/dev/null || stop "node is not on PATH (the Codex cell parser runs under node)"
+NODE_VERSION=$(node --version) || stop "node --version failed"
+case "$NODE_VERSION" in
+  v[0-9].*|v1[0-7].*) stop "node 18 or newer is required (found $NODE_VERSION)" ;;
+  v[0-9]*) ;;
+  *) stop "unexpected node version output: $NODE_VERSION" ;;
+esac
+printf 'node: %s\n' "$NODE_VERSION" >&2
 [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || stop "the frozen plan builds the macos-arm64 runtime only"
 [ -z "$(git -C "$REPO" status --porcelain)" ] || stop "the checkout is not clean; commit or remove local changes first"
 COMMIT=$(git -C "$REPO" rev-parse HEAD)

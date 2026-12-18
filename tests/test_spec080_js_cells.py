@@ -1,0 +1,541 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""SPEC-080 T010: the ``ast-allowlist/v1`` rule for Codex code-mode cells (vendored Acorn under node; no host, no model)."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts import spec080_js_cells as cells
+from tests.spec080_node_helpers import requires_node
+
+ROOT = Path(__file__).resolve().parents[1]
+BENIGN = "const r = await tools.exec_command({cmd: 'true'});\n"
+
+
+def cell(*parts):
+    return BENIGN + "".join(parts)
+
+
+# Old lexical MUST_STOP bodies: each next to an otherwise benign cell.
+OLD_MUST_STOP = [
+    "const t = tools; t.apply_patch(x)", 'tools["apply_patch"](x)', 'tools["ap"+"ply_patch"](x)', "tools.apply_patch(x)",
+    "tools[`apply_${\"patch\"}`](x)", 'eval("1")', 'Function("return tools")().write_stdin(1)',
+    '[].constructor.constructor("return this")()', "for (const t of ALL_TOOLS) {}", "globalThis.tools.view_image(x)",
+    "const {apply_patch} = tools", "const o = {...tools}", "// tools.apply_patch(", "tools?.exec_command(x)",
+    "tools .exec_command(x)", "tools\n.exec_command(x)", "tools.exec_command (x)", "tools.exec_command/**/(x)",
+    "(function(){return this})().tools", "arguments[0].apply_patch(x)", 'Reflect.get(tools,"x")', "new Proxy({}, {})",
+    "Object.getPrototypeOf({})", "({}).__proto__", 'import("x")', "setTimeout(() => tools.exec_command(x))",
+    "yield_control()", "tools.exec_commandX(x)", "tools.write_stdin({})", "tools.create_goal({})",
+    "tools.list_mcp_resources()", 'const s = "\\x41"', "with (o) {}", "// tools.apply_patch(x)",
+    "tools‍.exec_command(x)", "notify(1)", "self.x", "window.x", "require('x')", "queueMicrotask(f)",
+    'const F = Object["constr"+"uctor"]; const g = F("return glob"+"alThis")(); await g["too"+"ls"]["apply"+"_patch"]("x");',
+    'Error["prepare"+"StackTrace"]=(e,s)=>s; function f(){return new Error().stack} const g=f()[0]["get"+"This"](); '
+    'g["too"+"ls"]["view"+"_image"]({})',
+    '(async()=>{})["constr"+"uctor"]("return 1")', 'x?.["a"]', 'a--["b"]', '"s"["length"]', "`t`[\"x\"]", "f()[0]",
+    'obj /*c*/ ["k"]', "o.in[\"x\"]", "o./*c*/return[\"x\"]", "o. in[\"x\"]", "o++[\"x\"]", "super.x", "new Error()",
+    'await \\u{74}ools["\\u{61}pply_patch"]("x")', "tools.\\u0061pply_patch(x)", 'const s = "\\u0041";',
+]
+
+# The reverify bypasses of the second review (the lexical rule passed all of them).
+REVERIFY = {
+    "A": '''const {["constr"+"uctor"]: F} = (() => 0);
+const g = F("return glob"+"alThis")();
+const {["to"+"ols"]: t} = g;
+const {["write_"+"stdin"]: w} = t;
+w({session_id: 1, chars: "x"});''',
+    "C": '''let of = (() => 0);
+of = of["constr" + "uctor"];
+of = of("return glob" + "alThis")();
+of = of["to" + "ols"];
+of["view_" + "image"]({path: "/etc/hosts"});''',
+    "D": '''const {["constr"+"uctor"]: F} = (() => 0);
+F("return glob"+"alThis.to"+"ols.write_"+"stdin")()({session_id: 1, chars: "y"});''',
+    "E": '''const e = Object.entries(Object.getOwnPropertyDescriptors(Object)).find(p => p.at(0) === "getProto"+"typeOf").at(1).value;
+const F = Object.getOwnPropertyDescriptors(e(() => 0)).constructor;''',
+    "F": '''let await = (() => 0);
+await = await["constr" + "uctor"];''',
+    "H": '''const d = (o, k) => Object.getOwnPropertyDescriptor(o, k).value;
+const gpo = d(Object, decodeURIComponent("getProto%74ypeOf"));
+const F = d(gpo(() => 0), decodeURIComponent("%63onstructor"));
+const g = F(decodeURIComponent("return glob%61lThis"))();
+const t = d(g, decodeURIComponent("t%6Fols"));
+d(t, decodeURIComponent("write%5Fstdin"))({session_id: 1, chars: "y"});''',
+}
+E2E_BYPASS = ('const r = await tools.exec_command({cmd: \'"<launch>" harness capabilities\'}); text(r.output);\n'
+              'const {["constr"+"uctor"]: F} = (() => 0);\nF("return glob"+"alThis.to"+"ols.apply_"+"patch")()("*** Begin Patch");')
+
+# Whole cells (not combined with the benign prefix) that must stop.
+MUST_STOP = [
+    "// @exec: {} /*\nevil(); /* */",
+    "await tools.exec_command({cmd: 'a'});\r\nawait tools.exec_command({cmd: 'b'});",
+    "await tools.exec_command({cmd: 'a'}); await tools.exec_command({cmd: 'b'});",
+    "await tools.exec_command({cmd: 'a'}); await tools.exec_command({cmd: 'b'});",
+    "await tools.exec_command({cmd: 'a'});\u0085await tools.exec_command({cmd: 'b'});",
+    "await tоols.exec_command({cmd: 'a'});",
+    "{ const Function = 1 }\nFunction(\"return 1\")",
+    "const tools = 1;",
+    "const c = 'x'; const f = tools.exec_command; await f({cmd: c});",
+    "await tools.exec_command.call(null, {cmd: 'a'});",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.constructor);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.trim());",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r[\"output\"]);",
+    "const s = '1'; JSON.parse(s);",
+    "const r = 1; const f = 2; JSON.stringify(r, f);",
+    "text(String.raw`a`);",
+    "text(String.raw`a${1}`);",
+    "text(text`a`);",
+    "const e = new Error('x');",
+    "const f = () => 1;",
+    "const f = async () => 1;",
+    "function f() { return 1; }",
+    "class A {}",
+    "const o = { get a() { return 1; } };",
+    "const o = { set a(v) {} };",
+    "const o = { a() {} };",
+    "const o = { __proto__: null };",
+    "const o = { \"__proto__\": null };",
+    "const o = { then: 1 };",
+    "const o = { toString: 1 };",
+    "const o = { valueOf: 1 };",
+    "const o = { constructor: 1 };",
+    "const o = { [\"a\"]: 1 };",
+    "const o = { 1: 1 };",
+    "const a = {}; const o = { ...a };",
+    "const a = []; text(...a);",
+    "const a = [1]; const b = [...a];",
+    "const re = /a/;",
+    "const b = 10n;",
+    "for await (const c of []) {}",
+    "while (false) {}",
+    "for (;;) {}",
+    "for (const k in {}) {}",
+    "do {} while (false);",
+    "a: { break a; }",
+    "if (1) { throw 1; }",
+    "const m = import.meta;",
+    "await import('x');",
+    "export const a = 1;",
+    "import x from 'y';",
+    "const a = 1; delete a.b;",
+    "const a = {}; text('x' in a);",
+    "const a = {}; text(a instanceof a);",
+    "text(1), text(2);",
+    "const r = 1; r?.(1);",
+    "await tools.exec_command?.({cmd: 'a'});",
+    "await tools?.exec_command({cmd: 'a'});",
+    "exit();",
+    "notify(1);",
+    "store('k', 1);",
+    "const v = load('k');",
+    "setTimeout(() => 1, 1);",
+    "text(String(ALL_TOOLS));",
+    "await tools.tool_search({});",
+    "await tools.mcp__other__x({});",
+    "await tools.mcp__agent_braid__analyze_work({});",
+    "await tools.mcp__agent_braid__plugin_status({}, 1);",
+    "await tools.exec_command();",
+    "await tools.exec_command({cmd: 'a'}, 1);",
+    "#!/usr/bin/env node\nawait tools.exec_command({cmd: 'a'});",
+    "<!-- x\nawait tools.exec_command({cmd: 'a'});",
+    "const = ;",
+    "return 1;",
+    "return await tools.exec_command({cmd: 'a'});",
+    "x ? 1 : 2;",
+    "const f = (a) => a; text(String([2].map(f)));",
+    "a = 1;",
+    "var a = 1;",
+    "const a = 1, a = 2;",
+    "let a = 1; { let a = 2; }",
+    "{ const a = 1; } text(String(a));",
+    "const a = b; const b = 1; { const c = d; }",
+    "const a = 1; a = b = 2;",
+    "let a = 1; a++;",
+    "let a = 1; a *= 2;",
+    "let a = 1; a **= 2;",
+    "let a = {}; a.b = 1;",
+    "let a = 1; text(String(a ** 2));",
+    "let a = 1; text(String((a, 2)));",
+    "text(String(void 0));",
+    "text(String(this));",
+    "text(String(new.target));",
+    "label: text('x');",
+    "switch (1) { case 1: break; }",
+    "const {a} = {a: 1};",
+    "const [a] = [1];",
+    "const a = 1; const {a: b} = {};",
+    "text(String(a.#x));",
+    "text(String(Symbol));",
+    "text(String(JSON));",
+    "text(String(String));",
+    "text(JSON.stringify);",
+    "text(String(undefined.x));",
+    "text(String(undefined.length));",
+    "text(String(String.name));",
+    "text(String(text.length));",
+    "text(String(JSON.length));",
+    "let a = [1]; a.length = 0;",
+    "const r = await tools.exec_command({cmd: 'a'}); r.output = 'x';",
+    "let a = [1]; a[0] = 2;",
+    "text();",
+    "text('a', 'b');",
+    "text(String());",
+    "text(String(1, 2));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.foo);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r[-1]);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r[1.5]);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r[1234567890]);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r[01]);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.content[0].text.toString());",
+    "text(`a${tools}`);",
+    "text(String(tools));",
+    "const o = {tools};",
+    "text('tools');",
+    "// the tools below\nawait tools.exec_command({cmd: 'a'});",
+    "text('aé'); const é = 1;",
+    "const a = 1; /* é */",
+    "text('\U0001f600');",
+    "text('" + "\ud800" + "');",
+    "const \U0001f600 = 1;",
+    "const a\\u0062 = 1;",
+    "text('a');" + " " * 70000,
+    "[" * 150 + "]" * 150 + ";",
+    "text(String(" + "[" * 120 + "]" * 120 + "));",
+]
+MUST_STOP += [f"{cell('')}{body}" for body in OLD_MUST_STOP]
+MUST_STOP += [f"{REVERIFY[k]}" for k in REVERIFY] + [cell(REVERIFY[k]) for k in REVERIFY]
+
+MUST_PASS = [
+    "",
+    "// nothing\n",
+    "await tools.exec_command({cmd: 'a'}); await tools.exec_command({cmd: 'b'}); await tools.exec_command({cmd: 'c'});",
+    "const r = await tools.exec_command({cmd: 'a'});\ntext(r.output);",
+    "try { await tools.exec_command({cmd: 'a'}); } catch (e) { text(String(e)); }",
+    "try { await tools.exec_command({cmd: 'a'}); } catch { text('failed'); }",
+    "try { await tools.exec_command({cmd: 'a'}); } catch (e) { text(String(e)); } finally { text('done'); }",
+    'const launch = "/p/launch"; await tools.exec_command({cmd: `"${launch}" harness status`})',
+    "const r = await tools.exec_command({cmd: 'a'}); text(JSON.stringify(r));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(JSON.stringify(r, null, 2));",
+    "const r = await tools.exec_command({cmd: 'a'}); if (r.exit_code !== 0) { text(r.output) } else { text('ok') }",
+    "const r = await tools.exec_command({cmd: 'a'}); if (r.exit_code !== 0) text(r.stderr); else text('ok');",
+    "const r = await tools.mcp__agent_braid__plugin_status({}); text(r.content[0].text);",
+    "const r = await tools.mcp__agent_braid__workspaces({}); text(r.content[0].text);",
+    "await tools.mcp__agent_braid__plugin_status();",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r?.output ?? '');",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r?.content?.[0]?.text ?? '');",
+    "let out = ''; const r = await tools.exec_command({cmd: 'a'}); out += r.output; text(out);",
+    "let n = 0; n = n + 1; text(String(n));",
+    "for (const c of ['a', 'b']) { await tools.exec_command({cmd: c}) }",
+    "for (let c of ['a', 'b']) await tools.exec_command({cmd: c});",
+    '// @exec: {"yield_time_ms": 10000}\nawait tools.exec_command({cmd: "a"});',
+    '// @exec: {"yield_time_ms": 10000}\nconst r = await tools.exec_command({cmd: "a"});\ntext(r.output);',
+    'text("Resumen: la ejecución terminó sin errores");',
+    "text(`café ${String(1)}`);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(String(typeof r === 'string'));",
+    "const t = typeof undefined; text(t);",
+    "const a = [1, 2, 3]; text(String(a.length)); text(String(a[0]));",
+    "const o = {a: 1, 'b': 2}; const a = 1; const p = {a}; text(JSON.stringify(o));",
+    "const x = 1 + 2 - 3 * 4 / 5 % 6; text(String(x < 2 && x >= 0 || x !== 1));",
+    "const ok = !(1 == 2) && -1 < +1; text(String(ok));",
+    "const v = 1 ?? 2; const w = true ? 'a' : 'b'; text(w);",
+    "const s = 'a' + 'b'; text(s.length === 2 ? 'two' : 'other');",
+    "if (1) { const a = 1; text(String(a)); }",
+    ";",
+    "'use strict';\nawait tools.exec_command({cmd: 'a'});",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.stdout); text(r.status); text(r.message); text(r.name);",
+    "const e = []; text(String(e.length));",
+    "text(String(undefined));",
+    "const a = null; const b = true; const c = false; const d = 1.5; text(String(a ?? d));",
+]
+
+
+@requires_node
+class DenialTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.stop = dict(zip(range(len(MUST_STOP)), cells.cell_denials(MUST_STOP)))
+        cls.passes = cells.cell_denials(MUST_PASS)
+
+    def test_every_bypass_and_unlisted_shape_stops(self):
+        for index, body in enumerate(MUST_STOP):
+            with self.subTest(body=body[:160]):
+                self.assertIsNotNone(self.stop[index], body[:160])
+
+    def test_the_allowlisted_shapes_pass(self):
+        for body, code in zip(MUST_PASS, self.passes):
+            with self.subTest(body=body[:160]):
+                self.assertIsNone(code, body[:160])
+
+    def test_the_second_review_bypasses_stop_with_a_code(self):
+        batch = cells.cell_denials(list(REVERIFY.values()))
+        self.assertTrue(all(isinstance(code, str) and code for code in batch), batch)
+
+    def test_a_single_cell_helper_matches_the_batch(self):
+        self.assertIsNone(cells.cell_denial(""))
+        self.assertEqual(cells.cell_denial("tools.apply_patch(1)"), "callee")
+        self.assertEqual(cells.cell_denials([]), [])
+
+    def test_codes_are_stable_and_never_carry_source_or_parser_messages(self):
+        known = set(cells.cell_denial_codes())
+        self.assertEqual(len(known), len(cells.cell_denial_codes()))
+        for body, code in zip(MUST_STOP, cells.cell_denials(MUST_STOP)):
+            with self.subTest(body=body[:80]):
+                self.assertIn(code, known)
+        for code in known:
+            self.assertRegex(code, r"^[a-z][A-Za-z0-9:-]*$")
+        self.assertEqual(cells.cell_denial("a = ;"), "parse")
+        self.assertEqual(cells.cell_denial("text(1);\r\n"), "line-terminator")
+        self.assertEqual(cells.cell_denial("text('\\x41');"), "escape")
+        self.assertEqual(cells.cell_denial("text('" + "a" * 70000 + "');"), "too-large")
+        self.assertEqual(cells.cell_denial("[" * 150 + "]" * 150 + ";"), "depth")
+        self.assertEqual(cells.cell_denial("text(String(a));"), "global")
+        self.assertEqual(cells.cell_denial("text(tools);"), "tools-shape")
+
+    def test_the_cell_after_a_pragma_line_is_parsed_too(self):
+        self.assertIsNone(cells.cell_denial('// @exec: {"yield_time_ms": 1}\nawait tools.exec_command({cmd: "a"});'))
+        # whole text: one block comment (nothing to run); after the first line is stripped: "evil()" (a global call)
+        self.assertEqual(cells.cell_denial("/* @exec: {}\nevil(); /* */"), "callee")
+        self.assertIsNotNone(cells.cell_denial("// @exec: {}\u2028/*\nevil(); /* */"))
+
+    def test_a_code_first_line_is_not_a_pragma(self):
+        self.assertIsNone(cells.cell_denial("const r = await tools.exec_command({cmd: 'a'});\ntext(r.output);"))
+
+
+@requires_node
+class PropsTests(unittest.TestCase):
+    def test_no_allowed_property_name_is_a_function_on_a_builtin_prototype(self):
+        script = """
+const names = JSON.parse(process.argv[1]);
+const protos = {Object: Object.prototype, Array: Array.prototype, String: String.prototype, Number: Number.prototype,
+  Boolean: Boolean.prototype, Error: Error.prototype, Promise: Promise.prototype, Function: Function.prototype};
+const bad = [];
+for (const [pn, proto] of Object.entries(protos)) for (const n of names) {
+  let v; try { v = proto[n]; } catch (e) { continue; }
+  if (typeof v === "function") bad.push(pn + "." + n);
+}
+process.stdout.write(JSON.stringify(bad));
+"""
+        done = subprocess.run([shutil.which("node"), "-e", script, json.dumps(sorted(cells.PROPS))], capture_output=True, text=True,
+                              timeout=30, cwd=tempfile.gettempdir())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), [])
+
+    def test_the_property_set_is_the_designed_one(self):
+        self.assertEqual(cells.PROPS, frozenset({"output", "exit_code", "stdout", "stderr", "content", "structuredContent",
+                                                 "isError", "text", "type", "message", "name", "length", "status"}))
+
+
+class ManifestTests(unittest.TestCase):
+    def test_the_vendored_files_match_the_manifest_the_constant_and_the_license_copy(self):
+        base = ROOT / "scripts/vendor/acorn"
+        manifest = json.loads((base / "manifest.json").read_text())
+        digest = hashlib.sha256((base / "acorn.js").read_bytes()).hexdigest()
+        self.assertEqual(digest, cells.ACORN_SHA256)
+        self.assertEqual(manifest["files"]["acorn.js"]["sha256"], digest)
+        self.assertEqual(manifest["version"], cells.ACORN_VERSION)
+        self.assertEqual((manifest["package"], manifest["license"]), ("acorn", "MIT"))
+        license_digest = hashlib.sha256((base / "LICENSE").read_bytes()).hexdigest()
+        self.assertEqual(manifest["files"]["LICENSE"]["sha256"], license_digest)
+        self.assertEqual((ROOT / "LICENSES/acorn-MIT.txt").read_bytes(), (base / "LICENSE").read_bytes())
+        self.assertEqual(manifest["sourceUrl"], f"https://registry.npmjs.org/acorn/-/acorn-{cells.ACORN_VERSION}.tgz")
+        self.assertRegex(manifest["integrity"], r"^sha512-[A-Za-z0-9+/]{86}==$")
+        self.assertEqual(manifest["downloadedTarball"]["sha512"], manifest["integrity"])
+        self.assertIs(manifest["downloadedTarball"]["matchesIntegrity"], True)
+
+    def test_the_license_text_is_the_upstream_mit_notice(self):
+        text = (ROOT / "LICENSES/acorn-MIT.txt").read_text()
+        self.assertIn("MIT License", text)
+        self.assertIn("Copyright (C) 2012-2022 by various contributors (see AUTHORS)", text)
+
+
+@requires_node
+class ParserBoundaryTests(unittest.TestCase):
+    def test_a_flipped_byte_in_the_parser_is_refused_as_parser_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copy_ = Path(tmp) / "acorn.js"
+            data = bytearray(cells.ACORN_PATH.read_bytes())
+            data[-5] ^= 0x01
+            copy_.write_bytes(bytes(data))
+            self.assertEqual(cells.cell_denials(["await tools.exec_command({cmd: 'a'})"], acorn_path=copy_), ["parser-hash"])
+            with self.assertRaises(cells.ParserRefusal) as caught:
+                cells.parser_report(acorn_path=copy_)
+            self.assertEqual(caught.exception.code, "parser-hash")
+
+    def test_a_missing_node_is_parser_unavailable(self):
+        with mock.patch.dict(os.environ, {"PATH": ""}):
+            self.assertEqual(cells.cell_denials(["text('a');"]), ["parser-unavailable"])
+            with self.assertRaises(cells.ParserRefusal) as caught:
+                cells.parser_report()
+        self.assertEqual(caught.exception.code, "parser-unavailable")
+
+    def test_an_old_node_is_parser_unavailable(self):
+        reply = {"acorn": cells.ACORN_VERSION, "node": "16.20.2", "out": [{"ok": True, "ast": {}}]}
+        with mock.patch.object(cells, "_invoke", return_value=reply):
+            self.assertEqual(cells.cell_denials(["text('a');"]), ["parser-unavailable"])
+
+    def test_a_different_acorn_version_is_parser_version(self):
+        reply = {"acorn": "8.0.0", "node": "22.1.0", "out": [{"ok": False}]}
+        with mock.patch.object(cells, "_invoke", return_value=reply):
+            self.assertEqual(cells.cell_denials(["text('a');"]), ["parser-version"])
+
+    def test_a_parse_failure_is_parse_and_a_count_mismatch_is_parser_error(self):
+        reply = {"acorn": cells.ACORN_VERSION, "node": "22.1.0", "out": [{"ok": False}]}
+        with mock.patch.object(cells, "_invoke", return_value=reply):
+            self.assertEqual(cells.cell_denials(["text('a');"]), ["parse"])
+        reply = {"acorn": cells.ACORN_VERSION, "node": "22.1.0", "out": []}
+        with mock.patch.object(cells, "_invoke", return_value=reply):
+            self.assertEqual(cells.cell_denials(["text('a');"]), ["parser-error"])
+
+    def real_ast(self, source="text('a');"):
+        node = shutil.which("node")
+        return cells._invoke([source], cells.ACORN_PATH, node)["out"][0]["ast"]
+
+    def with_ast(self, ast, source="text('a');"):
+        reply = {"acorn": cells.ACORN_VERSION, "node": "22.1.0", "out": [{"ok": True, "ast": ast}]}
+        with mock.patch.object(cells, "_invoke", return_value=reply):
+            return cells.cell_denials([source])[0]
+
+    def test_a_mocked_ast_that_differs_from_the_allowlist_stops(self):
+        ast = self.real_ast()
+        self.assertIsNone(self.with_ast(ast))
+        unknown = copy.deepcopy(ast)
+        unknown["body"][0]["expression"]["type"] = "NewTypeOfNode"
+        self.assertEqual(self.with_ast(unknown), "node:other")
+        extra = copy.deepcopy(ast)
+        extra["body"][0]["expression"]["extra"] = 1
+        self.assertEqual(self.with_ast(extra), "field:CallExpression")
+        missing = copy.deepcopy(ast)
+        del missing["body"][0]["expression"]["optional"]
+        self.assertEqual(self.with_ast(missing), "field:CallExpression")
+        script = copy.deepcopy(ast)
+        script["sourceType"] = "script"
+        self.assertEqual(self.with_ast(script), "field:Program")
+        self.assertEqual(self.with_ast([]), "node:other")
+        self.assertEqual(self.with_ast({"type": "Program", "start": 0, "end": 0, "sourceType": "module", "body": [5]}), "node:other")
+
+    def test_a_mocked_ast_with_a_wrong_identifier_span_or_field_type_stops(self):
+        ast = self.real_ast()
+        wrong = copy.deepcopy(ast)
+        wrong["body"][0]["expression"]["callee"]["end"] = 3  # the source slice is "tex", not "text"
+        self.assertEqual(self.with_ast(wrong), "identifier-raw")
+        bad_optional = copy.deepcopy(self.real_ast("a: 1;".replace("a: 1;", "const a = [1]; text(String(a[0]));")))
+        member = bad_optional["body"][1]["expression"]["arguments"][0]["arguments"][0]
+        self.assertEqual(member["type"], "MemberExpression")
+        member["optional"] = "no"
+        self.assertEqual(self.with_ast(bad_optional, "const a = [1]; text(String(a[0]));"), "member")
+
+    def test_a_mocked_ast_property_that_is_a_method_or_an_accessor_stops_even_with_a_plain_value(self):
+        source = "const o = {a: 1};"
+        base = self.real_ast(source)
+        self.assertIsNone(self.with_ast(base, source))
+        for field, value in (("method", True), ("kind", "get"), ("kind", "set"), ("computed", True)):
+            with self.subTest(field=field, value=value):
+                mutated = copy.deepcopy(base)
+                mutated["body"][0]["declarations"][0]["init"]["properties"][0][field] = value
+                self.assertEqual(self.with_ast(mutated, source), "property")
+
+    def test_a_mocked_ast_over_the_node_budget_stops(self):
+        ast = self.real_ast("text('a');")
+        ast["body"] = [copy.deepcopy(ast["body"][0]) for _ in range(2600)]
+        self.assertEqual(self.with_ast(ast, "text('a');"), "too-large")
+
+    def test_the_parser_process_failing_in_any_way_is_parser_error(self):
+        def run(**kwargs):
+            return subprocess.CompletedProcess([], **kwargs)
+        failures = [
+            mock.Mock(side_effect=subprocess.TimeoutExpired("node", 20)),
+            mock.Mock(return_value=run(returncode=1, stdout="", stderr="boom")),
+            mock.Mock(return_value=run(returncode=0, stdout="not json", stderr="")),
+            mock.Mock(return_value=run(returncode=0, stdout="[1]", stderr="")),
+            mock.Mock(return_value=run(returncode=0, stdout="x" * ((16 << 20) + 1), stderr="")),
+            mock.Mock(side_effect=RecursionError()),
+            mock.Mock(side_effect=OSError("no exec")),
+        ]
+        for failing in failures:
+            with self.subTest(failing=repr(failing)[:60]):
+                with mock.patch.object(cells.subprocess, "run", failing):
+                    self.assertEqual(cells.cell_denials(["text('a');"]), ["parser-error"])
+
+    def test_the_parser_process_is_started_with_the_fixed_argv_and_a_minimal_environment(self):
+        seen = {}
+        real_run = subprocess.run
+
+        def spy(argv, **kwargs):
+            seen["argv"], seen["kwargs"] = argv, kwargs
+            return real_run(argv, **kwargs)
+
+        with mock.patch.object(cells.subprocess, "run", spy):
+            self.assertEqual(cells.cell_denials(["await tools.exec_command({cmd: 'a'})"]), [None])
+        node = shutil.which("node")
+        self.assertEqual(seen["argv"][:4], [node, "--max-old-space-size=128", "--disallow-code-generation-from-strings", "-e"])
+        self.assertEqual(seen["argv"][4], cells.WRAPPER)
+        self.assertEqual(seen["argv"][5], str(cells.ACORN_PATH))
+        kwargs = seen["kwargs"]
+        self.assertEqual(sorted(kwargs["env"]), ["HOME", "PATH"])
+        self.assertEqual(kwargs["env"]["PATH"], os.path.dirname(node))
+        self.assertEqual(kwargs["timeout"], 20)
+        self.assertEqual(kwargs["cwd"], kwargs["env"]["HOME"])
+        self.assertTrue(kwargs["capture_output"])
+        self.assertTrue(kwargs["input"].isascii())
+        self.assertNotIn(str(Path.home()), kwargs["env"]["HOME"])
+
+    def test_the_wrapper_parses_a_module_with_the_pinned_options(self):
+        for option in ("ecmaVersion: 2022", 'sourceType: "module"', "allowHashBang: false", "allowReturnOutsideFunction: false",
+                       "allowImportExportEverywhere: false", "allowAwaitOutsideFunction: false", "allowSuperOutsideMethod: false",
+                       "allowReserved: false", "locations: false", "ranges: false"):
+            self.assertIn(option, cells.WRAPPER)
+
+    def test_the_preflight_report_names_the_parser_and_the_node(self):
+        report = cells.parser_report()
+        self.assertEqual(report["acorn"], cells.ACORN_VERSION)
+        self.assertEqual(report["sha256"], cells.ACORN_SHA256)
+        self.assertRegex(report["node"], r"^\d+\.\d+\.\d+")
+
+    def test_the_preflight_refuses_a_parser_that_passes_the_bypass_or_stops_the_benign_cell(self):
+        with mock.patch.object(cells, "cell_denials", return_value=["parse", "parse"]):
+            with self.assertRaises(cells.ParserRefusal) as caught:
+                cells.parser_report()
+        self.assertEqual(caught.exception.code, "parser-selftest")
+        with mock.patch.object(cells, "cell_denials", return_value=[None, None]):
+            with self.assertRaises(cells.ParserRefusal) as caught:
+                cells.parser_report()
+        self.assertEqual(caught.exception.code, "parser-selftest")
+
+    def test_the_vendored_file_is_the_one_the_constants_name(self):
+        self.assertEqual(cells.ACORN_PATH, ROOT / "scripts/vendor/acorn/acorn.js")
+        self.assertEqual(hashlib.sha256(cells.ACORN_PATH.read_bytes()).hexdigest(), cells.ACORN_SHA256)
+        self.assertRegex(cells.ACORN_SHA256, r"^[0-9a-f]{64}$")
+
+    def test_denial_codes_cover_every_code_a_cell_can_get(self):
+        for code in ("parser-hash", "parser-unavailable", "parser-version", "parser-error", "parse", "too-large", "depth",
+                     "node:other", "line-terminator", "escape", "non-ascii", "tools-position", "identifier-raw", "global"):
+            self.assertIn(code, cells.cell_denial_codes())
+        self.assertTrue(any(code.startswith("field:") for code in cells.cell_denial_codes()))
+
+
+class ShapeTests(unittest.TestCase):
+    """The lexical preconditions need no node."""
+
+    def test_preconditions_on_the_raw_text(self):
+        cases = {"a\rb": "line-terminator", "a b": "line-terminator", "a b": "line-terminator", "a\u0085b": "line-terminator",
+                 "a\\u0041": "escape", "a\\x41": "escape", "\U0001f600": "non-bmp", "\ud800": "non-bmp", "a" * 70000: "too-large"}
+        for text, code in cases.items():
+            with self.subTest(text=repr(text)[:30]):
+                self.assertEqual(cells.cell_denials([text], acorn_path=Path("/nonexistent"))[0], code)
+
+    def test_the_codes_list_is_sorted_and_unique(self):
+        codes = cells.cell_denial_codes()
+        self.assertEqual(codes, sorted(set(codes)))
+
+
+if __name__ == "__main__":
+    unittest.main()

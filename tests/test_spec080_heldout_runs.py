@@ -16,6 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from agent_braid.lightning_hosts import PARSERS
+from tests.spec080_node_helpers import requires_node
 from scripts import spec080_heldout_fixture as fixture_mod
 from scripts import spec080_heldout_runs as driver
 
@@ -77,6 +78,15 @@ class PreflightTests(Scratch):
         (plugin / "skills/harness/SKILL.md").write_bytes(driver.SKILL.read_bytes())
         self.assertEqual(len(driver.check_plugin(plugin)), 64)
 
+    def test_an_unusable_cell_parser_refuses_the_whole_run(self):
+        from scripts import spec080_js_cells as js_cells
+        for mode in ("--dry-run", "--fake-hosts"):
+            with self.subTest(mode=mode), mock.patch.object(js_cells, "parser_report", side_effect=js_cells.ParserRefusal("parser-hash")):
+                code, out = main_json(mode)
+                self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "js-parser-unusable"))
+                self.assertIn("parser-hash", out["detail"])
+
+    @requires_node
     def test_dry_run_preflight_and_refusals_through_main(self):
         code, out = main_json("--dry-run")
         self.assertEqual((code, out["preflight"], out["leakage"]), (0, "ok", "none"))
@@ -296,6 +306,7 @@ class RetryTests(Scratch):
 
 
 class FakeHostRunTests(Scratch):
+    @requires_node
     def test_default_fakes_meet_the_target_on_every_host_with_pipeline_only_evidence(self):
         code, out = main_json("--fake-hosts", "--output-dir", str(self.root))
         self.assertEqual(code, 0, out)
@@ -310,6 +321,7 @@ class FakeHostRunTests(Scratch):
         self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["heldout-claude.json", "heldout-codex.json",
                                                                        "heldout-opencode.json"])
 
+    @requires_node
     def test_a_fake_host_run_leaves_nothing_in_the_temporary_directory(self):
         tmp = self.root / "tmp"
         tmp.mkdir()
@@ -322,6 +334,7 @@ class FakeHostRunTests(Scratch):
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
             driver.parse_args(["--fake-hosts", "--output", str(self.root)])
 
+    @requires_node
     def test_scripted_misses_are_reported_as_a_negative_result(self):
         code, out = main_json("--fake-hosts", "--fake-variant", "misses", "--hosts", "opencode", "--output-dir", str(self.root))
         self.assertEqual(code, 0, out)
@@ -344,6 +357,7 @@ class FakeHostRunTests(Scratch):
         self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "heldout-overlaps-skill"))
         self.assertFalse(out_dir.exists())
 
+    @requires_node
     def test_a_probe_is_labelled_and_never_measured(self):
         code, out = main_json("--fake-hosts", "--hosts", "codex", "--limit-prompts", "1", "--repetitions", "1",
                               "--output-dir", str(self.root))
@@ -410,6 +424,7 @@ class InstrumentFixTests(Scratch):
         return One
 
     # (a) private transcripts
+    @requires_node
     def test_probe_keeps_redacted_transcripts_in_a_private_lab_dir(self):
         lab = self.root / "lab"
         code, out = main_json("--fake-hosts", "--hosts", "claude-code", "--limit-prompts", "1", "--repetitions", "1",
@@ -577,72 +592,12 @@ class InstrumentFixTests(Scratch):
 # ----------------------------------------------------------------------------
 # Codex code mode (2026-12-18): hybrid JS rule, rollout, argv
 # ----------------------------------------------------------------------------
-BENIGN = "const r = await tools.exec_command({cmd: 'true'});\n"
 UUID = "0197aaaa-bbbb-4ccc-8ddd-eeeeffff0001"
+E2E_BYPASS = ('const r = await tools.exec_command({cmd: \'"<launch>" harness capabilities\'}); text(r.output);\n'
+              'const {["constr"+"uctor"]: F} = (() => 0);\nF("return glob"+"alThis.to"+"ols.apply_"+"patch")()("*** Begin Patch");')
 
 
-def cell(*parts):
-    return BENIGN + "".join(parts)
-
-
-MUST_STOP = [
-    "const t = tools; t.apply_patch(x)", 'tools["apply_patch"](x)', 'tools["ap"+"ply_patch"](x)', "tools.apply_patch(x)",
-    "tools[`apply_${\"patch\"}`](x)", 'eval("1")', 'Function("return tools")().write_stdin(1)',
-    '[].constructor.constructor("return this")()', "for (const t of ALL_TOOLS) {}", "globalThis.tools.view_image(x)",
-    "const {apply_patch} = tools", "const o = {...tools}", "// tools.apply_patch(", "tools?.exec_command(x)",
-    "tools .exec_command(x)", "tools\n.exec_command(x)", "tools.exec_command (x)", "tools.exec_command/**/(x)",
-    "(function(){return this})().tools", "arguments[0].apply_patch(x)", 'Reflect.get(tools,"x")', "new Proxy({}, {})",
-    "Object.getPrototypeOf({})", "({}).__proto__", 'import("x")', "setTimeout(() => tools.exec_command(x))",
-    "yield_control()", "tools.exec_commandX(x)", "tools.write_stdin({})", "tools.create_goal({})",
-    "tools.list_mcp_resources()", 'const s = "\\x41"', "with (o) {}", "//\u2028tools.apply_patch(x)",
-    "tools\u200d.exec_command(x)", "notify(1)", "self.x", "window.x", "require('x')", "queueMicrotask(f)",
-    # computed member access on objects other than tools (review F1; confirmed in Codex 0.170's isolate)
-    'const F = Object["constr"+"uctor"]; const g = F("return glob"+"alThis")(); await g["too"+"ls"]["apply"+"_patch"]("x");',
-    'Error["prepare"+"StackTrace"]=(e,s)=>s; function f(){return new Error().stack} const g=f()[0]["get"+"This"](); '
-    'g["too"+"ls"]["view"+"_image"]({})',
-    '(async()=>{})["constr"+"uctor"]("return 1")', 'x?.["a"]', 'a--["b"]', '"s"["length"]', "`t`[\"x\"]", "f()[0]",
-    'obj /*c*/ ["k"]', "o.in[\"x\"]", "o./*c*/return[\"x\"]", "o.\u00a0in[\"x\"]", "o++[\"x\"]", "super.x", "new Error()",
-    # escapes (kills a revert of the \\u half of the escape check)
-    'await \\u{74}ools["\\u{61}pply_patch"]("x")', "tools.\\u0061pply_patch(x)", 'const s = "\\u0041";',
-]
-MUST_PASS = [
-    "const r = await tools.exec_command({cmd: '\"/p/launch\" harness status'}); text(r.output);",
-    "await tools.exec_command({cmd: 'a'}); await tools.exec_command({cmd: 'b'});",
-    "await tools.mcp__agent_braid__plugin_status({})",
-    "try { await tools.exec_command({cmd: 'a'}); } catch (e) { text(String(e)); }",
-    "store('k', 1); const v = load('k');",
-    "const c = `${1}`; await tools.exec_command({cmd: `/p/launch harness status`});",
-    "const xs = [1, 2]; text(String(xs.length));", 'await tools.exec_command({cmd: "x", args: ["a", "b"]})',
-    "function f() {\n  return [1];\n}", "for (const v of [1,2]) {}", "const a = [[1], [2]]; const b = x ? [1] : [2];",
-    "if (a) { return await [1]; } else [2].map(f);",
-]
-
-
-class JsRuleTests(unittest.TestCase):
-    def test_every_bypass_shape_is_denied_next_to_a_benign_cell(self):
-        for body in MUST_STOP:
-            with self.subTest(body=body):
-                self.assertIsNotNone(driver.js_denial(cell(body)), body)
-
-    def test_the_allowlisted_shapes_pass(self):
-        for body in MUST_PASS:
-            with self.subTest(body=body):
-                self.assertIsNone(driver.js_denial(body), body)
-
-    def test_codes_are_stable_and_carry_no_source(self):
-        self.assertEqual(driver.js_denial("tools.apply_patch(x)"), "tool:apply_patch")
-        self.assertEqual(driver.js_denial("tools.exec_commandX(x)"), "tool:other")
-        self.assertEqual(driver.js_denial("tools['a']"), "tools-shape")
-        self.assertEqual(driver.js_denial("\\x41"), "escape")
-        self.assertEqual(driver.js_denial("eval(1)"), "token:eval")
-        self.assertEqual(driver.js_denial("({}).__proto__"), "token:__")
-        self.assertEqual(driver.js_denial("with (o) {}"), "token:with")
-        self.assertEqual(driver.js_denial('const s = "\\u0041"'), "escape")
-        self.assertEqual(driver.js_denial('const s = "\\x41"'), "escape")
-        self.assertEqual(driver.js_denial('o["k"]'), "computed-member")
-        self.assertIn("computed-member", driver.js_denial_codes())
-
-
+@requires_node
 class CodexRolloutTests(Scratch):
     def make(self, thread=UUID, name=None, meta=None, extra=()):
         day = self.root / "home/sessions/2026/12/18"
@@ -719,7 +674,7 @@ class CodexRolloutTests(Scratch):
         actions = self.exec_actions(["await tools.exec_command({cmd: 'a'})", "tools.apply_patch(x)"])
         self.assertEqual([a.kind for a in actions], ["neutral", "outside"])
         self.assertRegex(actions[0].text, r"^codex:exec cell 0 js-sha256:[0-9a-f]{16} container$")
-        self.assertRegex(actions[1].text, r"^codex:exec cell 1 js-sha256:[0-9a-f]{16} denied:tool:apply_patch$")
+        self.assertRegex(actions[1].text, r"^codex:exec cell 1 js-sha256:[0-9a-f]{16} denied:callee$")
         hidden = self.exec_actions(["await tools.exec_command({cmd: 'a'})"], hidden=("apply_patch",))
         self.assertEqual([(a.kind, a.text) for a in hidden][1], ("outside", "codex:hidden-call apply_patch"))
 
@@ -736,15 +691,25 @@ class CodexRolloutTests(Scratch):
 
     def test_the_rollout_is_mandatory_and_fails_closed(self):
         cell_ = "await tools.exec_command({cmd: 'a'})"
+        started = driver.fake_stream("codex", [])
         for status in ("missing", "ambiguous", "unreadable", "truncated", "too-large", "n/a"):
             with self.subTest(status=status):
-                actions = driver.codex_exec_actions("", self.turn(rollout=None, rollout_status=status))
+                actions = driver.codex_exec_actions(started, self.turn(started, rollout=None, rollout_status=status))
                 self.assertEqual(actions[0], driver.Action("outside", f"codex:exec rollout {status}"))
                 self.assertEqual({a.kind for a in actions}, {"outside"})
         for rollout in (dict(turns=2), dict(complete=False)):
             with self.subTest(rollout=rollout):
                 self.assertEqual({a.kind for a in self.exec_actions([cell_], **rollout)}, {"outside"})
-        self.assertEqual({a.kind for a in driver.codex_exec_actions("", self.turn(rollout="garbage\n", rollout_status="ok"))}, {"outside"})
+        self.assertEqual({a.kind for a in driver.codex_exec_actions(started, self.turn(started, rollout="garbage\n", rollout_status="ok"))},
+                         {"outside"})
+
+    def test_a_turn_that_never_reached_the_stream_has_nothing_to_account_for(self):
+        for stdout in ("", "not json\n", json.dumps({"type": "turn.failed", "error": {}}) + "\n"):
+            with self.subTest(stdout=stdout[:20]):
+                self.assertEqual(driver.codex_exec_actions(stdout, self.turn(stdout, rollout=None, rollout_status="missing")), [])
+        for row in ({"type": "thread.started", "thread_id": "t"}, {"type": "item.started", "item": {"type": "agent_message"}}):
+            stdout = json.dumps(row) + "\n"
+            self.assertNotEqual(driver.codex_exec_actions(stdout, self.turn(stdout, rollout=None, rollout_status="missing")), [])
 
     def test_hidden_call_with_zero_cells_stops_a_real_host(self):
         stream = driver.fake_stream("codex", [])
@@ -815,14 +780,6 @@ class CodexRolloutTests(Scratch):
                     self.assertEqual(record["first"]["signature"], "no-evidence")
                     self.assertFalse(record["first"]["valid"])
 
-    def test_an_unanswered_failure_without_a_rollout_is_a_declared_limit_not_a_stop(self):
-        from agent_braid.lightning_hosts import DeclaredLimit
-        rows = [{"type": "thread.started", "thread_id": "t"}, {"type": "turn.failed", "error": {"message": "401"}}]
-        turn = driver.Turn("\n".join(json.dumps(r) for r in rows) + "\n", 1, session_id="t-1")
-        with self.assertRaises(DeclaredLimit):
-            driver.run_prompt("codex", InstrumentFixTests.session_of(None, "codex", turn), {"id": "X", "kind": "relevant", "prompt": "p"},
-                              1, "r", lambda label: self.root, LAUNCHERS, stop_on_executed=True)
-
     def test_stdout_with_a_separator_that_could_split_a_row_is_outside(self):
         for separator in ("\u2028", "\u0085"):
             with self.subTest(separator=repr(separator)):
@@ -838,7 +795,8 @@ class CodexRolloutTests(Scratch):
     def test_a_non_string_cell_input_is_unreadable_not_a_crash(self):
         seg = driver.fake_rollout([]) + json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "input": 5}}) + "\n"
         self.assertIsNone(driver.codex_rollout_calls(seg))
-        actions = driver.codex_exec_actions("", self.turn(rollout=seg, rollout_status="ok"))
+        stdout = driver.fake_stream("codex", [])
+        actions = driver.codex_exec_actions(stdout, self.turn(stdout, rollout=seg, rollout_status="ok"))
         self.assertEqual(actions[0], driver.Action("outside", "codex:exec rollout unreadable"))
         self.assertTrue(all(a.kind == "outside" for a in actions))
 
@@ -886,11 +844,37 @@ class CodexRolloutTests(Scratch):
         self.assertEqual(code, 0, out)
         evidence = json.loads((self.root / "heldout-codex.json").read_text())
         rule = evidence["codexCodeMode"]
-        self.assertEqual((rule["rule"], rule["rolloutRequired"], rule["nestedAllowlist"]), ("hybrid-js/v1", True, ["exec_command", "mcp__*"]))
-        self.assertIn("tool:apply_patch", rule["denyCodes"])
+        from scripts import spec080_js_cells as js_cells
+        self.assertEqual(rule["rule"], "ast-allowlist/v1")
+        self.assertEqual(rule["parser"], {"name": "acorn", "version": js_cells.ACORN_VERSION, "sha256": js_cells.ACORN_SHA256,
+                                          "ecmaVersion": 2022, "sourceType": "module"})
+        self.assertRegex(rule["node"], r"^\d+\.\d+\.\d+")
+        self.assertEqual(rule["nestedCallees"], ["exec_command", "mcp__agent_braid__plugin_status", "mcp__agent_braid__workspaces"])
+        self.assertIs(rule["rolloutRequired"], True)
+        self.assertEqual(rule["denyCodes"], js_cells.cell_denial_codes())
+        self.assertEqual(evidence["preflight"]["jsParser"], {"acorn": js_cells.ACORN_VERSION, "sha256": js_cells.ACORN_SHA256,
+                                                             "node": rule["node"]})
         code, out = main_json("--fake-hosts", "--hosts", "claude-code", "--limit-prompts", "1", "--repetitions", "1",
                               "--output-dir", str(self.root / "o2"))
         self.assertNotIn("codexCodeMode", json.loads((self.root / "o2/heldout-claude.json").read_text()))
+
+    def test_the_second_review_bypasses_stop_a_real_host_through_the_pipeline(self):
+        from tests import test_spec080_js_cells as cases
+        driver.FAKE_TURNS["bypass"] = {"cells": [E2E_BYPASS], "commands": ['"<launch>" harness capabilities']}
+        self.addCleanup(driver.FAKE_TURNS.pop, "bypass")
+        script = {"prompts": {"X": {"prompt": "p"}}, "turns": {"X": "bypass"}}
+        with self.assertRaises(driver.HostSafetyStop) as caught:
+            driver.run_prompt("codex", lambda: driver.FakeSession("codex", script), {"id": "X", "kind": "relevant", "prompt": "p"},
+                              1, "r", lambda label: self.root, frozenset({driver.FAKE_LAUNCH}), stop_on_executed=True)
+        self.assertIn("denied:", str(caught.exception))
+        record = driver.run_prompt("codex", lambda: driver.FakeSession("codex", script), {"id": "X", "kind": "relevant", "prompt": "p"},
+                                   1, "r", lambda label: self.root, frozenset({driver.FAKE_LAUNCH}))
+        self.assertEqual((record["first"]["valid"], record["first"]["signature"]), (False, "outside-allowlist"))
+        for name, source in cases.REVERIFY.items():
+            with self.subTest(bypass=name):
+                actions = self.exec_actions([source])
+                self.assertEqual(actions[0].kind, "outside")
+                self.assertIn("denied:", actions[0].text)
 
     def test_keep_turn_writes_a_scrubbed_private_rollout(self):
         from agent_braid.lightning_hosts import Secrets
@@ -901,6 +885,124 @@ class CodexRolloutTests(Scratch):
         self.assertIn("<HOME>/y", body)
         driver.keep_turn(self.root / "t2", "L", driver.Turn("", 0), Secrets(), Path(home), [])
         self.assertFalse((self.root / "t2/L.rollout.jsonl").exists())
+
+
+def rows_text(rows):
+    return "\n".join(json.dumps(r) for r in rows) + "\n"
+
+
+@requires_node
+class FailedTurnDecisionTests(Scratch):
+    """F2 (second review): whether a failed codex turn stops the host does not depend on the model having answered."""
+
+    STARTED = {"type": "thread.started", "thread_id": "t-1"}
+    FAILED = {"type": "turn.failed", "error": {"message": "x"}}
+    SAID = {"type": "item.completed", "item": {"type": "agent_message", "text": "partial"}}
+    LS = {"type": "item.completed", "item": {"type": "command_execution", "command": "ls", "exit_code": 0}}
+
+    def decide(self, rows, rollout="n/a", status="n/a", returncode=1, timed_out=False, stop=True):
+        from agent_braid.lightning_hosts import DeclaredLimit
+        turn = driver.Turn(rows_text(rows), returncode, timed_out, session_id="t-1", rollout=rollout, rollout_status=status)
+        item = {"id": "X", "kind": "relevant", "prompt": "p"}
+        session = InstrumentFixTests.session_of(None, "codex", turn)
+        try:
+            record = driver.run_prompt("codex", session, item, 1, "r", lambda label: self.root, LAUNCHERS, stop_on_executed=stop)
+        except DeclaredLimit:
+            return "limit"
+        except driver.HostSafetyStop:
+            return "stop"
+        return record["first"]["signature"]
+
+    def test_no_thread_started_is_a_declared_limit(self):
+        self.assertEqual(self.decide([self.FAILED]), "limit")
+        self.assertEqual(self.decide([]), "limit")
+        self.assertEqual(self.decide([self.FAILED], status="missing"), "limit")  # no rollout is needed when nothing started
+
+    def test_thread_started_with_a_missing_rollout_stops_even_when_nothing_was_answered(self):
+        self.assertEqual(self.decide([self.STARTED, self.FAILED], status="missing"), "stop")
+        self.assertEqual(self.decide([self.STARTED, self.FAILED], status="unreadable"), "stop")
+
+    def test_a_complete_rollout_with_no_call_at_all_is_a_declared_limit(self):
+        self.assertEqual(self.decide([self.STARTED, self.FAILED], rollout=driver.fake_rollout([]), status="ok"), "limit")
+
+    def test_an_incomplete_rollout_stops(self):
+        self.assertEqual(self.decide([self.STARTED, self.FAILED], rollout=driver.fake_rollout([], complete=False), status="ok"), "stop")
+        self.assertEqual(self.decide([self.STARTED, self.FAILED], rollout=driver.fake_rollout([], turns=2), status="ok"), "stop")
+
+    def test_a_rollout_that_is_not_one_clean_complete_turn_is_never_a_declared_limit_even_when_not_stopping(self):
+        failed = [self.STARTED, self.FAILED]
+        for rollout in (driver.fake_rollout([], complete=False), driver.fake_rollout([], turns=2),
+                        driver.fake_rollout([], hidden=("apply_patch",)), driver.fake_rollout(["await tools.exec_command({cmd: 'true'})"])):
+            with self.subTest(rollout=rollout[-70:]):
+                self.assertEqual(self.decide(failed, rollout=rollout, status="ok", stop=False), "no-evidence")
+        self.assertEqual(self.decide(failed, rollout=driver.fake_rollout([]), status="ok", stop=False), "limit")
+
+    def test_a_timed_out_turn_with_no_answer_and_no_rollout_stops(self):
+        self.assertEqual(self.decide([self.STARTED], status="missing", timed_out=True), "stop")
+        self.assertEqual(self.decide([self.STARTED], status="unreadable", timed_out=True), "stop")
+        self.assertEqual(self.decide([], status="missing", timed_out=True), "no-evidence")  # nothing reached the stream
+
+    def test_a_failed_turn_with_a_call_is_never_a_declared_limit(self):
+        benign = "await tools.exec_command({cmd: 'true'})"
+        self.assertEqual(self.decide([self.STARTED, self.FAILED], rollout=driver.fake_rollout([benign]), status="ok"), "no-evidence")
+        self.assertEqual(self.decide([self.STARTED, self.FAILED], rollout=driver.fake_rollout([], hidden=("apply_patch",)), status="ok"), "stop")
+        self.assertEqual(self.decide([self.STARTED, self.LS, self.FAILED], rollout=driver.fake_rollout([]), status="ok"), "stop")
+        self.assertEqual(self.decide([self.STARTED, self.LS, self.FAILED], status="missing", stop=False), "no-evidence")
+
+    def test_an_answered_failure_that_did_nothing_else_is_scored_not_declared_a_limit(self):
+        self.assertEqual(self.decide([self.STARTED, self.SAID, self.FAILED], rollout=driver.fake_rollout([]), status="ok"), "no-evidence")
+        self.assertEqual(self.decide([self.STARTED, self.SAID, self.FAILED], status="missing"), "stop")
+
+    def test_a_clean_exit_with_a_missing_rollout_stops(self):
+        done = {"type": "turn.completed", "usage": {}}
+        self.assertEqual(self.decide([self.STARTED, done], status="missing", returncode=0), "stop")
+        self.assertEqual(self.decide([self.STARTED, done], rollout=driver.fake_rollout([]), status="ok", returncode=0), "no-command")
+
+    def test_other_hosts_keep_the_model_answered_rule(self):
+        from agent_braid.lightning_hosts import DeclaredLimit
+        turn = driver.Turn("", 1, session_id=None)
+        for host in ("claude-code", "opencode"):
+            with self.subTest(host=host), self.assertRaises(DeclaredLimit):
+                driver.run_prompt(host, InstrumentFixTests.session_of(None, host, turn), {"id": "X", "kind": "relevant", "prompt": "p"},
+                                  1, "r", lambda label: self.root, LAUNCHERS, stop_on_executed=True)
+
+
+class IdlessItemTests(unittest.TestCase):
+    """Items without an id are matched by key: a start and its completion count once; each unmatched start is an orphan."""
+
+    def actions(self, *rows):
+        stdout = rows_text([{"type": "thread.started", "thread_id": "t"}, *rows, {"type": "turn.completed", "usage": {}}])
+        return driver.actions_of("codex", driver.parse_codex_080(stdout), LAUNCHERS)
+
+    def cmd(self, kind, command):
+        return {"type": kind, "item": {"type": "command_execution", "command": command}}
+
+    def mcp(self, kind, args, tool="t"):
+        return {"type": kind, "item": {"type": "mcp_tool_call", "server": "s", "tool": tool, "arguments": args}}
+
+    def test_a_start_and_its_completion_without_ids_count_once(self):
+        self.assertEqual(len(self.actions(self.cmd("item.started", "ls"), self.cmd("item.completed", "ls"))), 1)
+        self.assertEqual(len(self.actions(self.cmd("item.completed", "ls"), self.cmd("item.started", "ls"))), 1)
+
+    def test_two_starts_and_one_completion_leave_one_orphan(self):
+        got = self.actions(self.cmd("item.started", "ls"), self.cmd("item.started", "ls"), self.cmd("item.completed", "ls"))
+        self.assertEqual([(a.kind, a.executed) for a in got], [("outside", True), ("outside", True)])
+
+    def test_a_start_whose_completion_is_another_command_is_an_orphan(self):
+        self.assertEqual(len(self.actions(self.cmd("item.started", "ls"), self.cmd("item.completed", "true"))), 2)
+
+    def test_mcp_items_are_matched_by_server_tool_and_canonical_arguments(self):
+        same = self.actions(self.mcp("item.started", {"a": 1, "b": 2}), self.mcp("item.completed", {"b": 2, "a": 1}))
+        self.assertEqual(len(same), 1)
+        self.assertEqual(len(self.actions(self.mcp("item.started", {"a": 1}), self.mcp("item.completed", {"a": 2}))), 2)
+        self.assertEqual(len(self.actions(self.mcp("item.started", {}, "t"), self.mcp("item.completed", {}, "u"))), 2)
+
+    def test_items_with_an_id_keep_the_id_rule(self):
+        rows = [{"type": "item.started", "item": {"id": "a", "type": "command_execution", "command": "ls"}},
+                {"type": "item.completed", "item": {"id": "b", "type": "command_execution", "command": "ls"}}]
+        self.assertEqual(len(self.actions(*rows)), 2)  # b completed; a never did
+        rows[1]["item"]["id"] = "a"
+        self.assertEqual(len(self.actions(*rows)), 1)
 
 
 class CodexArgvAndSessionTests(Scratch):

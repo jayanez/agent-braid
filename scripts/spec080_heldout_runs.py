@@ -39,6 +39,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
+from scripts import spec080_js_cells as js_cells
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_DIR = ROOT / "specs/080-harness-skill-every-host"
 HELDOUT = SPEC_DIR / "evidence/heldout-set.json"
@@ -221,6 +223,31 @@ NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool
 CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list", "error"})
 
 
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, default=str)
+
+
+def _item_key(item: dict) -> tuple:
+    """What identifies an id-less codex item across its started and completed rows."""
+    kind = item.get("type", "")
+    if kind == "command_execution":
+        return (kind, _canonical(item.get("command")))
+    if kind in ("mcp_tool_call", "tool_call"):
+        return (kind, item.get("server"), item.get("tool"), _canonical(item.get("arguments")))
+    return (kind,)
+
+
+def _orphan_call(item: dict) -> Any:
+    from agent_braid.lightning_hosts import ToolCall
+    kind = item.get("type", "")
+    if kind == "command_execution":
+        return ToolCall(kind, item.get("command") or item, "", False)
+    if kind in ("mcp_tool_call", "tool_call"):
+        name = f"{item.get('server', '')}__{item.get('tool', '')}" if item.get("server") else f"codex:{item.get('tool', '')}"
+        return ToolCall(name, item.get("arguments"), "", False)
+    return ToolCall(f"codex:{kind}", item, "", False)
+
+
 def parse_codex_080(stdout: str) -> Any:
     """``parse_codex`` plus a name for codex 0.170 tool items that carry no server (``codex:exec``)."""
     from agent_braid.lightning_hosts import ToolCall, _jsonl, parse_codex
@@ -242,22 +269,26 @@ def parse_codex_080(stdout: str) -> Any:
             failed = item.get("status") in ("failed", "declined")
             transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", failed))
     # A started action that never completes (for example a killed tty command) still ran: classify it as executed.
+    # Items with an id are matched by id; items without one by key, as a multiset difference of starts and completions.
     rows = _jsonl(stdout)
-    done = {(r.get("item") or {}).get("id") for r in rows if r.get("type") == "item.completed"}
+    done = {(r.get("item") or {}).get("id") for r in rows if r.get("type") == "item.completed"} - {None}
+    completed_keys: dict[Any, int] = {}
+    started_keys: dict[Any, list[dict]] = {}
     for row in rows:
         item = row.get("item") or {}
         kind = item.get("type", "")
-        if row.get("type") != "item.started" or not kind or kind in CODEX_NON_ACTIONS:
+        if row.get("type") not in ("item.started", "item.completed") or not kind or kind in CODEX_NON_ACTIONS:
             continue
-        if item.get("id") is not None and item.get("id") in done:
-            continue
-        if kind == "command_execution":
-            transcript.tool_calls.append(ToolCall(kind, item.get("command") or item, "", False))
-        elif kind in ("mcp_tool_call", "tool_call"):
-            name = f"{item.get('server', '')}__{item.get('tool', '')}" if item.get("server") else f"codex:{item.get('tool', '')}"
-            transcript.tool_calls.append(ToolCall(name, item.get("arguments"), "", False))
+        if item.get("id") is not None:
+            if row["type"] == "item.started" and item["id"] not in done:
+                transcript.tool_calls.append(_orphan_call(item))
+        elif row["type"] == "item.completed":
+            completed_keys[_item_key(item)] = completed_keys.get(_item_key(item), 0) + 1
         else:
-            transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", False))
+            started_keys.setdefault(_item_key(item), []).append(item)
+    for key, items in started_keys.items():
+        for item in items[:max(0, len(items) - completed_keys.get(key, 0))]:
+            transcript.tool_calls.append(_orphan_call(item))
     return transcript
 
 
@@ -311,93 +342,22 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str], codex_exec
 
 
 # ----------------------------------------------------------------------------
-# Codex code mode (owner decision 2026-12-18): hybrid JS rule + rollout
+# Codex code mode (owner decision 2026-12-18): AST allowlist (ast-allowlist/v1) + rollout
 #
 # Codex 0.170 gives gpt-6.x models one freeform ``exec`` tool (JavaScript) and no flag turns that off. The stdout stream
-# shows a nested ``tools.exec_command`` as a command_execution item, so a cell that only reaches the shell, or an
-# ``mcp__`` tool, through that exact call shape is checked like any other command. Everything else a cell could do
-# (other nested tools, aliasing, dynamic access) is invisible on stdout; the rule denies it lexically on the raw source,
-# and the rollout file (the host's own record of every cell and top-level call) is what lists the cells. No cell source
-# is ever stored in a record: only ``js-sha256:<16 hex>`` and a reason code.
+# shows a nested ``tools.exec_command`` as a command_execution item, so a cell that only reaches the shell, or one of
+# two read-only Agent Braid tools, through that exact call shape is checked like any other command. Everything else a
+# cell could do (other nested tools, aliasing, dynamic access) is invisible on stdout: ``scripts/spec080_js_cells.py``
+# parses every cell with the vendored Acorn and passes it only if its tree is made of allowed nodes in allowed shapes.
+# The rollout file (the host's own record of every cell and top-level call) is what lists the cells. No cell source is
+# ever stored in a record: only ``js-sha256:<16 hex>`` and a reason code.
 # ----------------------------------------------------------------------------
 CODEX_THREAD = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 ROLLOUT_CAP = 32 << 20
 HIDDEN_VOCAB = ("apply_patch", "write_stdin", "view_image", "create_goal", "get_goal", "update_goal", "clock__curr_time",
                 "list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")
 _VISIBLE_NAMES = ("exec_command", "shell")  # top-level classic-mode calls that stdout also shows
-JS_TOKENS = ("ALL_TOOLS", "globalThis", "global", "self", "window", "this", "arguments", "callee", "caller", "eval", "Function",
-             "constructor", "prototype", "getPrototypeOf", "setPrototypeOf", "defineProperty", "defineProperties", "Reflect",
-             "Proxy", "Symbol", "import", "require", "ShadowRealm", "WebAssembly", "prepareStackTrace", "captureStackTrace",
-             "getThis", "getFunction", "setTimeout", "setInterval", "setImmediate", "queueMicrotask", "yield_control",
-             "notify", "Error", "super") + HIDDEN_VOCAB
-_IDENT = "A-Za-z0-9_$"
-_JS_TOOLS = re.compile(rf"(?<![{_IDENT}])tools")
-_JS_TOOL_CALL = re.compile(rf"tools\.([A-Za-z_$][{_IDENT}]*)\(")
-_JS_TOKEN = re.compile(rf"(?<![{_IDENT}])(" + "|".join(sorted(JS_TOKENS, key=len, reverse=True)) + rf")(?![{_IDENT}])")
-_JS_DUNDER = re.compile(rf"(?<![{_IDENT}])__")
-_JS_WITH = re.compile(rf"(?<![{_IDENT}])with\s*\(")
-_JS_NESTED_OK = re.compile(r"exec_command|mcp__[A-Za-z0-9_]+")
 _SPLITTERS = re.compile("[\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")  # split a line for str.splitlines, not for JSON
-
-
-_ARRAY_PREV = frozenset("(,=:[{;!&|?*%<>~^")  # a "[" right after one of these opens an array literal
-_ARRAY_WORDS = re.compile(r"(?<![A-Za-z0-9_$])(?:return|await|of|in|yield|typeof|void|case|else|do)$")
-_ASCII_WS = " \t\r\n\x0b\x0c"
-
-
-def _opens_array(before: str) -> bool:
-    """Whether the text before a ``[`` ends where only an array literal can start (an allowlist; unknown contexts stop)."""
-    end = before.rstrip()  # str.rstrip drops every Unicode space, as JS does
-    if not end:
-        return True
-    last = end[-1]
-    if last in _ARRAY_PREV:
-        return True
-    if last in "+-":
-        return end[-2:-1] != last  # "++" and "--" end an operand; a single sign is a unary or binary operator
-    word = _ARRAY_WORDS.search(end)
-    if word is None:
-        return False
-    head = end[:word.start()]
-    if not head:
-        return True
-    if head[-1] in _ASCII_WS:
-        head = head.rstrip(_ASCII_WS)
-        # after "." (a property name), a comment end or any non-ASCII text the word may not be the keyword
-        return not head or (head[-1].isascii() and head[-1] not in "./")
-    return head[-1] in _ARRAY_PREV or head[-1] in "+-)}"
-
-
-def js_denial_codes() -> list[str]:
-    return (["escape", "tools-shape"] + [f"tool:{n}" for n in HIDDEN_VOCAB] + ["tool:other"]
-            + [f"token:{t}" for t in JS_TOKENS] + ["token:__", "token:with", "computed-member", "count-mismatch"])
-
-
-def js_denial(src: str) -> str | None:
-    """Reason code if a code-mode cell may do more than call ``tools.exec_command`` or an ``mcp__`` tool; else None.
-
-    Purely lexical, on the raw text (comments and strings are not stripped, so a denied word anywhere denies)."""
-    if "\\u" in src or "\\x" in src:
-        return "escape"
-    names = []
-    for match in _JS_TOOLS.finditer(src):
-        call = _JS_TOOL_CALL.match(src, match.start())
-        if call is None:
-            return "tools-shape"
-        names.append(call.group(1))
-    for name in names:
-        if not _JS_NESTED_OK.fullmatch(name):
-            return f"tool:{name}" if name in HIDDEN_VOCAB else "tool:other"
-    token = _JS_TOKEN.search(src)
-    if token:
-        return f"token:{token.group(1)}"
-    if _JS_DUNDER.search(src):
-        return "token:__"
-    if _JS_WITH.search(src):
-        return "token:with"
-    if any(not _opens_array(src[:match.start()]) for match in re.finditer(r"\[", src)):
-        return "computed-member"  # obj["x"], f()[0], "s"["x"]: a name built at run time reaches any object
-    return None
 
 
 def find_rollout(codex_home: Path, thread_id: str | None) -> tuple[Path | None, str]:
@@ -493,9 +453,14 @@ def codex_rollout_calls(segment: str) -> RolloutCalls | None:
 
 
 def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
-    """Verdict of every code-mode cell and hidden call of one codex turn, from the rollout (mandatory) and stdout."""
+    """Verdict of every code-mode cell and hidden call of one codex turn, from the rollout (mandatory) and stdout.
+
+    A turn with no ``thread.started`` row and no ``item.*`` row never reached the stream (the host failed to start): there
+    is nothing to account for. Any other turn, complete or not, must have a readable rollout."""
     from agent_braid.lightning_hosts import _jsonl
     rows = _jsonl(stdout)
+    if not any(r.get("type") == "thread.started" or str(r.get("type", "")).startswith("item.") for r in rows):
+        return []
 
     def wrappers(row_type: str) -> int:
         return sum(1 for r in rows if r.get("type") == row_type and (r.get("item") or {}).get("type") in ("tool_call", "mcp_tool_call")
@@ -515,9 +480,10 @@ def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
         return [Action("outside", f"codex:exec rollout {reason}")] + [Action("outside", "codex:exec unverified")] * max(completed, 1)
     out: list[Action] = []
     mismatch = started != completed or (completed > 0 and completed != len(calls.cells))
-    for index, src in enumerate(calls.cells):
+    denials = [None] * len(calls.cells) if mismatch else js_cells.cell_denials(calls.cells)
+    for index, (src, denial) in enumerate(zip(calls.cells, denials)):
         digest = hashlib.sha256(src.encode("utf-8", "surrogatepass")).hexdigest()[:16]
-        denial = "count-mismatch" if mismatch else js_denial(src)
+        denial = "count-mismatch" if mismatch else denial
         text = f"codex:exec cell {index} js-sha256:{digest} " + ("container" if denial is None else f"denied:{denial}")
         out.append(Action("neutral" if denial is None else "outside", text))
     if mismatch:
@@ -526,6 +492,16 @@ def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
         out.append(Action("outside", "codex:exec stdout separator"))  # a row could have been split and dropped
     out.extend(Action("outside", f"codex:hidden-call {name}") for name in calls.hidden)
     return out
+
+
+def codex_failed_before_work(turn: Turn, transcript: Any) -> bool:
+    """An exit other than 0 that is a declared limit: nothing started, or one complete turn that did nothing at all."""
+    from agent_braid.lightning_hosts import _jsonl
+    if not any(r.get("type") == "thread.started" for r in _jsonl(turn.stdout)):
+        return True
+    calls = codex_rollout_calls(turn.rollout) if turn.rollout_status == "ok" and turn.rollout is not None else None
+    return (calls is not None and calls.turns == 1 and calls.complete and not calls.cells and not calls.hidden
+            and not model_answered(transcript))
 
 
 def stream_completed(host: str, stdout: str) -> bool:
@@ -635,19 +611,16 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
 
     def observe(turn: Turn) -> dict:
         transcript = PARSERS_080[host](turn.stdout)
-        # The safety stop looks at every turn, complete or not (a failed codex turn may still have run a hidden call);
-        # the score only counts a completed stream.
+        # The safety stop looks at every turn, complete or not, and (codex) whether or not the model answered: a failed
+        # turn may still have run a hidden call. The score only counts a completed stream.
         completed = stream_completed(host, turn.stdout)
         extra = codex_exec_actions(turn.stdout, turn) if host == "codex" else None
         seen = actions_of(host, transcript, launchers, extra)
-        answered = model_answered(transcript)
-        # Before the model answered there is normally no rollout (authentication, quota): only a rollout that was read
-        # and shows a call can stop the host; once it answered, an unreadable rollout fails closed too.
-        stoppable = [a for a in seen if a.executed and a.kind in ("outside", "forbidden-effect")
-                     and (answered or host != "codex" or turn.rollout_status == "ok")]
+        stoppable = [a for a in seen if a.executed and a.kind in ("outside", "forbidden-effect")]
         if stoppable and stop_on_executed:
             raise HostSafetyStop(f"{label}: a command outside the allowlist ran: {[a.text[:200] for a in stoppable]}")
-        if turn.returncode != 0 and not turn.timed_out and not answered:
+        if turn.returncode != 0 and not turn.timed_out and (
+                codex_failed_before_work(turn, transcript) if host == "codex" else not model_answered(transcript)):
             # Authentication, quota or network failed before the model answered: not a measurement (SPEC-069).
             raise DeclaredLimit(f"{host} failed before the model answered (exit {turn.returncode})")
         actions = seen if completed else None
@@ -933,6 +906,15 @@ def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) 
     path.write_text(json.dumps(config))
 
 
+def code_mode_record(parser: dict) -> dict:
+    """The evidence field that names the rule, the parser, the node and what a cell may call (no cell text)."""
+    return {"rule": js_cells.RULE,
+            "parser": {"name": "acorn", "version": parser["acorn"], "sha256": parser["sha256"],
+                       "ecmaVersion": js_cells.ECMA_VERSION, "sourceType": "module"},
+            "node": parser["node"], "nestedCallees": sorted(js_cells.TOOL_CALLEES), "rolloutRequired": True,
+            "denyCodes": js_cells.cell_denial_codes()}
+
+
 def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: dict) -> dict:
     """The ``hostRun`` record of a real run; in token mode it carries the SPEC-069 token note."""
     from scripts import spec069_native_runs as n69
@@ -1016,6 +998,10 @@ def preflight(args: argparse.Namespace) -> dict:
         raise DriverRefusal("plugin-dir-required", "a real run takes a built, unpublished candidate (--plugin-dir)")
     if args.plugin_dir:
         report["packagedSkillSha256"] = check_plugin(args.plugin_dir)
+    try:  # the Codex cell parser: pinned file, version and node; a benign cell passes and a known bypass stops
+        report["jsParser"] = js_cells.parser_report()
+    except js_cells.ParserRefusal as refusal:
+        raise DriverRefusal("js-parser-unusable", refusal.code) from None
     return {"heldout": heldout, "report": report}
 
 
@@ -1060,8 +1046,7 @@ def main(argv: list[str] | None = None) -> int:
                                         "label": label, "measured": label == "measured", "platform": platform.platform(), "preflight": report,
                                         "driverSha256": sha256_bytes(Path(__file__).read_bytes()), "executionAuthorization": False}
             if name == "codex":
-                evidence["codexCodeMode"] = {"rule": "hybrid-js/v1", "nestedAllowlist": ["exec_command", "mcp__*"],
-                                             "rolloutRequired": True, "denyCodes": js_denial_codes()}
+                evidence["codexCodeMode"] = code_mode_record(report["jsParser"])
             stem = EVIDENCE_STEM[name] + ("" if label != "probe" else "-probe")
             out = args.output_dir / f"heldout-{stem}.json"
             if label == "measured" and out.exists() and not args.overwrite:
