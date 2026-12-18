@@ -20,3 +20,12 @@ Quantitative inputs and limitations are maintained in
 [`research/market/2026-opportunity-model.json`](../research/market/2026-opportunity-model.json).
 Speaker notes identify sources and claim boundaries. Update the report only at a
 milestone review, not from an unreviewed weekly radar result.
+
+`adr-0042-open-model-research.md` (in Spanish) is the 2026-11-30 research report
+on whether to reopen [ADR 0042](../docs/adr/0042-braid-lightning-local-weight-training.md)
+to train an open model. It recommends keeping the ADR deferred; its reopening
+trigger was rewritten from it in the ADR 0042 update of 2026-12-02. The four
+research notes it draws on (RL tool-calling evidence, candidate models, Mac
+feasibility and cloud costs) are kept unedited in
+`adr-0042-open-model-research-notes/`. Figures marked as estimates are not
+measurements, and preprints are labelled as such.
