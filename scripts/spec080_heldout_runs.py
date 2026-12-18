@@ -417,13 +417,14 @@ class RolloutCalls:
     hidden: list[str]
     turns: int
     complete: bool
+    visible: int = 0  # top-level classic-mode calls (exec_command, shell, mcp__*) that stdout also shows
 
 
 def codex_rollout_calls(segment: str) -> RolloutCalls | None:
     """Cells, hidden top-level calls and turn markers of one rollout segment; None if any line is not a JSON object."""
     cells: list[str] = []
     hidden: list[str] = []
-    turns, complete = 0, False
+    turns, complete, visible = 0, False, 0
     lines = segment.split("\n")  # not splitlines: U+2028 may sit raw inside a JSON string
     for line in lines[:-1] if lines and lines[-1] == "" else lines:
         try:
@@ -446,10 +447,10 @@ def codex_rollout_calls(segment: str) -> RolloutCalls | None:
                     return None
                 cells.append(payload["input"])
             elif kind == "function_call" and isinstance(name, str) and (name in _VISIBLE_NAMES or name.startswith("mcp__")):
-                continue  # classic mode: stdout shows it as a command_execution or mcp_tool_call item
+                visible += 1  # classic mode: stdout shows it as a command_execution or mcp_tool_call item
             else:
                 hidden.append(name if name in HIDDEN_VOCAB or name in _VISIBLE_NAMES else "other")
-    return RolloutCalls(cells, hidden, turns, complete)
+    return RolloutCalls(cells, hidden, turns, complete, visible)
 
 
 def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
@@ -495,13 +496,13 @@ def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
 
 
 def codex_failed_before_work(turn: Turn, transcript: Any) -> bool:
-    """An exit other than 0 that is a declared limit: nothing started, or one complete turn that did nothing at all."""
+    """An exit other than 0 that is a declared limit: nothing started, or one complete turn that did nothing at all (no visible call either)."""
     from agent_braid.lightning_hosts import _jsonl
     if not any(r.get("type") == "thread.started" for r in _jsonl(turn.stdout)):
         return True
     calls = codex_rollout_calls(turn.rollout) if turn.rollout_status == "ok" and turn.rollout is not None else None
     return (calls is not None and calls.turns == 1 and calls.complete and not calls.cells and not calls.hidden
-            and not model_answered(transcript))
+            and calls.visible == 0 and not transcript.tool_calls and not model_answered(transcript))
 
 
 def stream_completed(host: str, stdout: str) -> bool:

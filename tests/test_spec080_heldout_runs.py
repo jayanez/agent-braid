@@ -780,6 +780,25 @@ class CodexRolloutTests(Scratch):
                     self.assertEqual(record["first"]["signature"], "no-evidence")
                     self.assertFalse(record["first"]["valid"])
 
+    def test_a_failed_classic_mode_turn_with_a_visible_call_is_not_a_declared_limit(self):
+        # An allowed launcher command ran, then the exit was non-zero with no answer: visible work happened, so the
+        # turn is scored (no evidence) and never rewritten as a DeclaredLimit; the stop rules are unchanged.
+        command = {"id": "i1", "type": "command_execution", "command": f"{LAUNCH} harness capabilities", "exit_code": 0}
+        for with_item in (True, False):
+            with self.subTest(item_in_stdout=with_item):
+                rows = [{"type": "thread.started", "thread_id": "t"},
+                        *([{"type": "item.started", "item": command}, {"type": "item.completed", "item": command}] if with_item else []),
+                        {"type": "turn.failed", "error": {"message": "x"}}]
+                stream = "\n".join(json.dumps(r) for r in rows) + "\n"
+                rollout = driver.fake_rollout([], hidden=("exec_command", "mcp__agent_braid__workspaces"))
+                self.assertEqual(driver.codex_rollout_calls(rollout).visible, 2)
+                turn = driver.Turn(stream, 1, session_id="t-1", rollout=rollout, rollout_status="ok")
+                item = {"id": "X", "kind": "relevant", "prompt": "p"}
+                record = driver.run_prompt("codex", InstrumentFixTests.session_of(None, "codex", turn), item, 1, "r",
+                                           lambda label: self.root, LAUNCHERS, stop_on_executed=False)
+                self.assertEqual(record["first"]["signature"], "no-evidence")
+                self.assertFalse(record["first"]["valid"])
+
     def test_stdout_with_a_separator_that_could_split_a_row_is_outside(self):
         for separator in ("\u2028", "\u0085"):
             with self.subTest(separator=repr(separator)):
