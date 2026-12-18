@@ -116,9 +116,13 @@ def cell_denial_codes() -> list[str]:
 # Lexical preconditions on the raw text
 # ----------------------------------------------------------------------------
 _LINE_TERMINATORS = re.compile("[\r  \u0085]")
-_ASTRAL = re.compile("[\U00010000-\U0010ffff\ud800-\udfff]")
 _NON_ASCII = re.compile(r"[^\x00-\x7f]")
 _TOOLS_WORD = re.compile(r"(?<![A-Za-z0-9_$])tools(?![A-Za-z0-9_$])")
+
+
+def _astral_or_surrogate(src: str) -> bool:
+    """A character above U+FFFF or a lone surrogate (UTF-16 offsets would no longer match Python indexes)."""
+    return any(ord(c) > 0xFFFF or 0xD800 <= ord(c) <= 0xDFFF for c in src)
 
 
 def _has_line_terminator(src: str) -> bool:
@@ -133,7 +137,7 @@ def _precheck(src: str) -> str | None:
         return "line-terminator"
     if "\\u" in src or "\\x" in src:
         return "escape"
-    if _ASTRAL.search(src):
+    if _astral_or_surrogate(src):
         return "non-bmp"  # Acorn offsets count UTF-16 units; Python indexes code points
     return None
 
