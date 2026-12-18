@@ -1376,7 +1376,8 @@ class CodexVersionTests(Scratch):
         self.assertIsInstance(sandbox, box.CodexSandbox)
         self.assertEqual(protected, box.codex_protected(real_home()))
         self.assertEqual(sandbox.writable_roots, [profile.root])
-        self.assertEqual(sandbox.name, "sandbox-exec:codex")
+        # Linux CI has no sandbox-exec: the sandbox then names itself "none" and a real run refuses to start.
+        self.assertEqual(sandbox.name, "sandbox-exec:codex" if sandbox.tool else "none")
 
     def test_any_other_codex_version_is_a_declared_limit_before_a_run(self):
         from scripts import spec069_native_runs as n69
