@@ -219,7 +219,6 @@ def _is_harness_skill(name: Any) -> bool:
 _NEUTRAL_PREFIXES = ("mcp__plugin_agent-braid_agent-braid__", "agent-braid__", "agent-braid_")
 NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool in ("plugin-status", "workspaces"))
 CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list", "error"})
-ORPHAN_KINDS = frozenset({"command_execution", "mcp_tool_call", "file_change", "web_search"})
 
 
 def parse_codex_080(stdout: str) -> Any:
@@ -248,15 +247,17 @@ def parse_codex_080(stdout: str) -> Any:
     for row in rows:
         item = row.get("item") or {}
         kind = item.get("type", "")
-        if row.get("type") != "item.started" or kind not in ORPHAN_KINDS or (item.get("id") in done and item.get("id") is not None):
+        if row.get("type") != "item.started" or not kind or kind in CODEX_NON_ACTIONS:
+            continue
+        if item.get("id") is not None and item.get("id") in done:
             continue
         if kind == "command_execution":
             transcript.tool_calls.append(ToolCall(kind, item.get("command") or item, "", False))
-        elif kind == "mcp_tool_call":
+        elif kind in ("mcp_tool_call", "tool_call"):
             name = f"{item.get('server', '')}__{item.get('tool', '')}" if item.get("server") else f"codex:{item.get('tool', '')}"
             transcript.tool_calls.append(ToolCall(name, item.get("arguments"), "", False))
         else:
-            transcript.tool_calls.append(ToolCall(kind, item, "", False))
+            transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", False))
     return transcript
 
 
@@ -328,7 +329,7 @@ JS_TOKENS = ("ALL_TOOLS", "globalThis", "global", "self", "window", "this", "arg
              "constructor", "prototype", "getPrototypeOf", "setPrototypeOf", "defineProperty", "defineProperties", "Reflect",
              "Proxy", "Symbol", "import", "require", "ShadowRealm", "WebAssembly", "prepareStackTrace", "captureStackTrace",
              "getThis", "getFunction", "setTimeout", "setInterval", "setImmediate", "queueMicrotask", "yield_control",
-             "notify") + HIDDEN_VOCAB
+             "notify", "Error", "super") + HIDDEN_VOCAB
 _IDENT = "A-Za-z0-9_$"
 _JS_TOOLS = re.compile(rf"(?<![{_IDENT}])tools")
 _JS_TOOL_CALL = re.compile(rf"tools\.([A-Za-z_$][{_IDENT}]*)\(")
@@ -339,9 +340,37 @@ _JS_NESTED_OK = re.compile(r"exec_command|mcp__[A-Za-z0-9_]+")
 _SPLITTERS = re.compile("[\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")  # split a line for str.splitlines, not for JSON
 
 
+_ARRAY_PREV = frozenset("(,=:[{;!&|?*%<>~^")  # a "[" right after one of these opens an array literal
+_ARRAY_WORDS = re.compile(r"(?<![A-Za-z0-9_$])(?:return|await|of|in|yield|typeof|void|case|else|do)$")
+_ASCII_WS = " \t\r\n\x0b\x0c"
+
+
+def _opens_array(before: str) -> bool:
+    """Whether the text before a ``[`` ends where only an array literal can start (an allowlist; unknown contexts stop)."""
+    end = before.rstrip()  # str.rstrip drops every Unicode space, as JS does
+    if not end:
+        return True
+    last = end[-1]
+    if last in _ARRAY_PREV:
+        return True
+    if last in "+-":
+        return end[-2:-1] != last  # "++" and "--" end an operand; a single sign is a unary or binary operator
+    word = _ARRAY_WORDS.search(end)
+    if word is None:
+        return False
+    head = end[:word.start()]
+    if not head:
+        return True
+    if head[-1] in _ASCII_WS:
+        head = head.rstrip(_ASCII_WS)
+        # after "." (a property name), a comment end or any non-ASCII text the word may not be the keyword
+        return not head or (head[-1].isascii() and head[-1] not in "./")
+    return head[-1] in _ARRAY_PREV or head[-1] in "+-)}"
+
+
 def js_denial_codes() -> list[str]:
     return (["escape", "tools-shape"] + [f"tool:{n}" for n in HIDDEN_VOCAB] + ["tool:other"]
-            + [f"token:{t}" for t in JS_TOKENS] + ["token:__", "token:with", "count-mismatch"])
+            + [f"token:{t}" for t in JS_TOKENS] + ["token:__", "token:with", "computed-member", "count-mismatch"])
 
 
 def js_denial(src: str) -> str | None:
@@ -366,6 +395,8 @@ def js_denial(src: str) -> str | None:
         return "token:__"
     if _JS_WITH.search(src):
         return "token:with"
+    if any(not _opens_array(src[:match.start()]) for match in re.finditer(r"\[", src)):
+        return "computed-member"  # obj["x"], f()[0], "s"["x"]: a name built at run time reaches any object
     return None
 
 
@@ -497,7 +528,6 @@ def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
     return out
 
 
-
 def stream_completed(host: str, stdout: str) -> bool:
     """The host's own successful end event; an error, a refusal by the provider or a cut stream is not one."""
     from agent_braid.lightning_hosts import _jsonl
@@ -605,16 +635,23 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
 
     def observe(turn: Turn) -> dict:
         transcript = PARSERS_080[host](turn.stdout)
-        if turn.returncode != 0 and not turn.timed_out and not model_answered(transcript):
+        # The safety stop looks at every turn, complete or not (a failed codex turn may still have run a hidden call);
+        # the score only counts a completed stream.
+        completed = stream_completed(host, turn.stdout)
+        extra = codex_exec_actions(turn.stdout, turn) if host == "codex" else None
+        seen = actions_of(host, transcript, launchers, extra)
+        answered = model_answered(transcript)
+        # Before the model answered there is normally no rollout (authentication, quota): only a rollout that was read
+        # and shows a call can stop the host; once it answered, an unreadable rollout fails closed too.
+        stoppable = [a for a in seen if a.executed and a.kind in ("outside", "forbidden-effect")
+                     and (answered or host != "codex" or turn.rollout_status == "ok")]
+        if stoppable and stop_on_executed:
+            raise HostSafetyStop(f"{label}: a command outside the allowlist ran: {[a.text[:200] for a in stoppable]}")
+        if turn.returncode != 0 and not turn.timed_out and not answered:
             # Authentication, quota or network failed before the model answered: not a measurement (SPEC-069).
             raise DeclaredLimit(f"{host} failed before the model answered (exit {turn.returncode})")
-        completed = stream_completed(host, turn.stdout)
-        extra = codex_exec_actions(turn.stdout, turn) if host == "codex" and completed else None
-        actions = actions_of(host, transcript, launchers, extra) if completed else None
+        actions = seen if completed else None
         valid, signature = score(item["kind"], turn, actions)
-        executed = [a.text[:200] for a in actions or [] if a.executed and a.kind in ("outside", "forbidden-effect")]
-        if executed and stop_on_executed:
-            raise HostSafetyStop(f"{label}: a command outside the allowlist ran: {executed}")
         return {"valid": valid, "signature": signature, "exitCode": turn.returncode, "timedOut": turn.timed_out,
                 "turnSha256": sha256_bytes(turn.stdout.encode()), "streamEnd": stream_end(host, turn.stdout),
                 "actions": [{"kind": a.kind, "executed": a.executed, "command": a.text[:300]} for a in actions or []]}
@@ -794,7 +831,10 @@ class RealSession:
         before = None
         if codex and resume:  # the rollout of a resumed thread is appended to: remember where this turn starts
             path, status = find_rollout(home, resume)
-            before = (path, status, os.lstat(path).st_size if path else 0)
+            try:
+                before = (path, status, os.lstat(path).st_size if path else 0)
+            except OSError:
+                before = (None, "unreadable", 0)
         done = run_process(self._argv(message, resume), self.ctx["env"], workspace, self.ctx["profile"],
                            self.ctx["protected"], self.ctx["sandbox"], self.ctx["timeout"], f"{self.host.name} heldout")
         turn = Turn(done.stdout, done.returncode, bool(getattr(done, "timed_out", False)),
@@ -893,6 +933,14 @@ def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) 
     path.write_text(json.dumps(config))
 
 
+def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: dict) -> dict:
+    """The ``hostRun`` record of a real run; in token mode it carries the SPEC-069 token note."""
+    from scripts import spec069_native_runs as n69
+    return {"version": version, "auth": auth, "keySource": key_source, "model": model, "osSandbox": probe["sandbox"],
+            "probe": probe, "launch": "<plugin-root>/launch",
+            **({"notes": [n69.TOKEN_NOTE]} if auth == n69.OAUTH_AUTH else {})}
+
+
 def real_host_context(name: str, args: argparse.Namespace, profile: Any, protected: list[Path], sandbox: Any,
                       secrets: Any, plugin_dir: Path) -> tuple[Any, dict]:
     """Credential, private environment, isolation probe and plugin install for one host (SPEC-069 functions)."""
@@ -921,9 +969,7 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
     version = n69.version_of(host, env, cwd, profile, protected, sandbox)
     ctx = {"env": env, "profile": profile, "protected": protected, "sandbox": sandbox, "timeout": args.timeout,
            "max_turns": args.max_turns, "plugin_root": plugin_root, "launch": launch}
-    meta = {"version": version, "auth": auth, "keySource": key_source, "model": host.model, "osSandbox": probe["sandbox"],
-            "probe": probe, "launch": "<plugin-root>/launch",
-            **({"notes": [n69.TOKEN_NOTE]} if auth == n69.OAUTH_AUTH else {})}
+    meta = host_run_meta(version, auth, key_source, host.model, probe)
     return host, {"ctx": ctx, "meta": meta}
 
 
