@@ -2,7 +2,7 @@
 """SPEC-080 T010 (REQ-008 / SC-008): one command that runs the frozen held-out set in Claude Code, Codex and OpenCode.
 
     python -m scripts.spec080_heldout_runs --plugin-dir <marketplace>/plugins/agent-braid --real \\
-        --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>
+        --model claude-code=<id> --model codex=<id> --model opencode=claude-agent/<id>
     python -m scripts.spec080_heldout_runs --fake-hosts      # pipeline self-test, no host and no model
     python -m scripts.spec080_heldout_runs --dry-run         # preflight only: set hash, leakage, fixture, plugin
 
@@ -323,10 +323,10 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str], codex_exec
             out.append(Action("skill" if _is_harness_skill(skill) else "outside", f"skill {skill}"))
         elif host == "claude-code" and name == "ToolSearch":
             out.append(Action("neutral", name))
-        elif host == "opencode" and name == "bash":
+        elif host == "opencode" and name in ("bash", "shell"):  # OpenCode 2.6 calls its shell tool "shell"
             out.append(classify_shell(args.get("command", ""), launchers))
         elif host == "opencode" and name == "skill":
-            skill = args.get("name") or args.get("skill")
+            skill = args.get("name") or args.get("skill") or args.get("id")  # 2.6: {"id": ...}
             out.append(Action("skill" if _is_harness_skill(skill) else "outside", f"skill {skill}"))
         elif host == "codex" and name == "command_execution":
             out.append(classify_shell(call.args, launchers))
@@ -888,20 +888,55 @@ def session_id_of(host: str, stdout: str) -> str | None:
     return None
 
 
+CLAUDE_AGENT_PREFIX = "claude-agent/"
+CLAUDE_AGENT_NOTE = (
+    "Route claude-agent (owner decision 8, 2026-12-18): OpenCode called the model through its documented Claude Agent provider, "
+    "so Claude Code made the model calls with the subscription OAuth token and OpenCode ran the tools and enforced the permission "
+    "policy. The model therefore received Claude Code's system prompt in addition to OpenCode's agent prompt; the result measures "
+    "OpenCode with the Claude Agent transport, not OpenCode's own Anthropic route, and is not comparable with an API-key run. "
+    "No API key and no Anthropic API credit were used. Whether Anthropic's terms allow this route is unverified "
+    "(open question in specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md). "
+    "Claude Code also issues small Haiku requests of its own (title and status probes) on the same subscription.")
+
+
+def is_claude_agent(host: str, model: str | None) -> bool:
+    """True when OpenCode is asked for a ``claude-agent/<id>`` model (its Claude Agent provider)."""
+    return host == "opencode" and bool(model) and model.startswith(CLAUDE_AGENT_PREFIX)
+
+
+def opencode_version(text: Any) -> tuple[int, int, int] | None:
+    found = re.search(r"v?(\d+)\.(\d+)\.(\d+)", str(text))
+    return tuple(int(part) for part in found.groups()) if found else None  # type: ignore[return-value]
+
+
+CLAUDE_AGENT_MIN_OPENCODE = (2, 6, 0)  # absent in 2.1.4 (offline check), present in 2.6.3 (OpenCode.app's bundled CLI)
+
+
 def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) -> None:
-    """Shell allowed only for the launcher's harness read commands; every other built-in tool denied."""
+    """Shell allowed only for the launcher's harness read commands; every other built-in tool denied.
+
+    ``execute`` (OpenCode's Code Mode tool) is denied on every route: its nested tools would otherwise be reachable through it.
+    On the claude-agent route (OpenCode 2.6) denying ``execute`` lists the nested tools directly (automation_*, opencode_*,
+    generate_*, ``question`` ...), so that route starts from a default deny (``*``, first: later names override it) and defines the
+    model by id, which is also what makes the first session list it."""
     from scripts.spec069_native_runs import OPENCODE_DENIED, OPENROUTER_PREFIX, route_of
     path = Path(env["XDG_CONFIG_HOME"]) / "opencode" / "opencode.json"
     config = json.loads(path.read_text()) if path.exists() else {}
-    permission: dict[str, Any] = {name: "deny" for name in OPENCODE_DENIED if name != "bash"}
+    agent = is_claude_agent("opencode", model)
+    permission: dict[str, Any] = {"*": "deny"} if agent else {}
+    permission.update({name: "deny" for name in OPENCODE_DENIED if name != "bash"})
     permission["bash"] = {"*": "deny", **{f"{launch} harness {name}*": "allow" for name in READ_COMMANDS},
                           **{f'"{launch}" harness {name}*': "allow" for name in READ_COMMANDS}}
     permission["skill"] = "allow"
+    permission["execute"] = "deny"
     config["permission"] = permission
     if route_of("opencode", model) == "openrouter":
         model_id = model[len(OPENROUTER_PREFIX):]
         config.setdefault("provider", {})["openrouter"] = {"options": {"apiKey": "{env:OPENROUTER_API_KEY}"},
                                                            "models": {model_id: {"name": model_id}}}
+    if agent:
+        model_id = model[len(CLAUDE_AGENT_PREFIX):].split("#", 1)[0]
+        config.setdefault("providers", {})["claude-agent"] = {"models": {model_id: {"modelID": model_id, "name": model_id}}}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(config))
 
@@ -915,12 +950,15 @@ def code_mode_record(parser: dict) -> dict:
             "denyCodes": js_cells.cell_denial_codes()}
 
 
-def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: dict) -> dict:
-    """The ``hostRun`` record of a real run; in token mode it carries the SPEC-069 token note."""
+def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: dict, route: str | None = None,
+                  claude_code_version: Any = None) -> dict:
+    """The ``hostRun`` record of a real run; in token mode it carries the SPEC-069 token note, on the claude-agent route also its caveat."""
     from scripts import spec069_native_runs as n69
+    notes = ([n69.TOKEN_NOTE] if auth == n69.OAUTH_AUTH else []) + ([CLAUDE_AGENT_NOTE] if route == "claude-agent" else [])
     return {"version": version, "auth": auth, "keySource": key_source, "model": model, "osSandbox": probe["sandbox"],
             "probe": probe, "launch": "<plugin-root>/launch",
-            **({"notes": [n69.TOKEN_NOTE]} if auth == n69.OAUTH_AUTH else {})}
+            **({"route": route} if route else {}), **({"claudeCodeVersion": claude_code_version} if claude_code_version else {}),
+            **({"notes": notes} if notes else {})}
 
 
 def real_host_context(name: str, args: argparse.Namespace, profile: Any, protected: list[Path], sandbox: Any,
@@ -934,9 +972,16 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
         raise n69.DeclaredLimit(f"{name} executable not found")
     host = HostConfig(name, binary, *n69.key_spec(name, models.get(name)), model=models.get(name))
     if name == "opencode" and not host.model:
-        raise n69.DeclaredLimit("OpenCode needs --model opencode=anthropic/<id> or openrouter/<id>")
-    key, auth, key_source = n69.acquire_credential(host, args)
-    token, key = (key, None) if auth == n69.OAUTH_AUTH else (None, key)
+        raise n69.DeclaredLimit("OpenCode needs --model opencode=claude-agent/<id>, anthropic/<id> or openrouter/<id>")
+    agent = is_claude_agent(name, host.model)
+    if agent:  # the subscription token is the only credential of this route: never an API key
+        if args.auth != "token":
+            raise n69.DeclaredLimit("the claude-agent route needs --auth token (the Claude Code subscription OAuth token; no API key is used)")
+        token, key_source = n69.acquire_oauth_token(args)
+        auth, key = n69.OAUTH_AUTH, None
+    else:
+        key, auth, key_source = n69.acquire_credential(host, args)
+        token, key = (key, None) if auth == n69.OAUTH_AUTH else (None, key)
     secrets.add(token or key)
     auth_home = n69.prepare_auth_profile(args.auth_profile_dir, protected) if auth == "interactive-once" else None
     env = n69.build_host_env(profile, host, key, n69.agent_braid_home(profile, host), {}, auth_home, token)
@@ -949,9 +994,18 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
     if name == "opencode":
         write_opencode_policy(env, launch, host.model)
     version = n69.version_of(host, env, cwd, profile, protected, sandbox)
+    if agent and (opencode_version(version) or (0, 0, 0)) < CLAUDE_AGENT_MIN_OPENCODE:
+        raise n69.DeclaredLimit(f"the Claude Agent provider is absent from {version}; pass --opencode-bin with OpenCode 2.6 or newer "
+                                "(the CLI bundled in OpenCode.app)")
+    claude_version = None
+    if agent:  # OpenCode finds `claude` on PATH; record which one it will call
+        claude = shutil.which("claude", path=env["PATH"])
+        if claude:
+            claude_version = n69.version_of(HostConfig("claude-code", Path(claude), *n69.KEY_SPECS["claude-code"]), env, cwd, profile,
+                                            protected, sandbox)
     ctx = {"env": env, "profile": profile, "protected": protected, "sandbox": sandbox, "timeout": args.timeout,
            "max_turns": args.max_turns, "plugin_root": plugin_root, "launch": launch}
-    meta = host_run_meta(version, auth, key_source, host.model, probe)
+    meta = host_run_meta(version, auth, key_source, host.model, probe, "claude-agent" if agent else None, claude_version)
     return host, {"ctx": ctx, "meta": meta}
 
 

@@ -11,8 +11,10 @@
 #
 # DRIVER-ARGS are passed to scripts/spec080_heldout_runs.py --real, for example
 #   --keys-from-keychain --auth token --model claude-code=claude-sonnet-5-5 --model codex=gpt-6.2-sol \
-#   --model opencode=anthropic/claude-sonnet-5-5
-# (--auth token: Claude Code uses the subscription OAuth token from the keychain; Codex and OpenCode keep their API keys.)
+#   --model opencode=claude-agent/claude-sonnet-5-5 --opencode-bin "<OpenCode 2.6 or newer CLI>"
+# (--auth token: Claude Code and OpenCode, through its Claude Agent provider, use the subscription OAuth token from the
+# keychain and no API key; Codex keeps its API key. The OpenCode on PATH may predate the Claude Agent provider (2.1.4 has
+# none): OpenCode.app bundles one that has it, under "$HOME/Library/Application Support/rune-opencode.stable/cli/<version>/opencode-cli".)
 #
 # Codex code-mode cells are parsed with the vendored Acorn (scripts/vendor/acorn, ADR 0048) under node 18 or newer, which
 # must be on PATH; the dry run in `check` verifies the parser file, its version and a benign and a bypass cell.

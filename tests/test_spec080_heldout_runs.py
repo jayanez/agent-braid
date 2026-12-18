@@ -1102,5 +1102,140 @@ class TokenNoteTests(unittest.TestCase):
         self.assertEqual((token["auth"], token["osSandbox"], token["launch"]), (n69.OAUTH_AUTH, "s", "<plugin-root>/launch"))
 
 
+CA_MODEL = "claude-agent/claude-sonnet-5-5"
+
+
+class ClaudeAgentRouteTests(Scratch):
+    """Owner decision 8 (2026-12-18): OpenCode runs through its Claude Agent provider with the subscription token."""
+
+    def args(self, auth="token", **extra):
+        base = dict(model=[f"opencode={CA_MODEL}"], auth=auth, keys_from_keychain=True, security_bin="/nonexistent",
+                    timeout=5, max_turns=2, auth_profile_dir=None, fake_hosts=False, opencode_bin=None, claude_bin=None,
+                    codex_bin=None)
+        return SimpleNamespace(**{**base, **extra})
+
+    def context(self, args, token="tok-SECRET-0001", version="opencode v2.6.3"):
+        """real_host_context with every process and install step replaced; returns (host, prepared, env, secrets)."""
+        from agent_braid.lightning_hosts import Profile, Secrets
+        from scripts import spec069_native_runs as n69
+        profile, secrets = Profile(prefix="spec080-test-"), Secrets()
+        self.addCleanup(profile.teardown)
+        plugin = self.root / "plugin"
+        plugin.mkdir(exist_ok=True)
+        launch = plugin / "launch"
+        launch.write_text("#!/bin/sh\n")
+        with mock.patch.object(n69, "host_binary", return_value=Path("/opt/homebrew/bin/opencode")), \
+                mock.patch.object(n69, "acquire_oauth_token", return_value=(token, "keychain")) as acquire, \
+                mock.patch.object(n69, "install_plugin", return_value=plugin), \
+                mock.patch.object(n69, "version_of", return_value=version), \
+                mock.patch("agent_braid.lightning_hosts.probe_isolation", return_value={"sandbox": "sb"}):
+            sandbox = SimpleNamespace(tool="sandbox-exec")
+            try:
+                host, prepared = driver.real_host_context("opencode", args, profile, [], sandbox, secrets, plugin)
+            finally:
+                self.acquire_calls = acquire.call_count
+        return host, prepared, prepared["ctx"]["env"], secrets
+
+    def test_the_claude_agent_prefix_selects_the_route_for_opencode_only(self):
+        self.assertTrue(driver.is_claude_agent("opencode", CA_MODEL))
+        self.assertTrue(driver.is_claude_agent("opencode", "claude-agent/sonnet#high"))
+        self.assertFalse(driver.is_claude_agent("opencode", "anthropic/claude-sonnet-5-5"))
+        self.assertFalse(driver.is_claude_agent("opencode", "openrouter/claude-agent/x"))
+        self.assertFalse(driver.is_claude_agent("opencode", None))
+        self.assertFalse(driver.is_claude_agent("claude-code", CA_MODEL))
+
+    def test_it_refuses_without_the_token_mode(self):
+        from scripts import spec069_native_runs as n69
+        for auth in ("key", "subscription"):
+            with self.assertRaises(n69.DeclaredLimit) as caught:
+                self.context(self.args(auth=auth))
+            self.assertIn("--auth token", str(caught.exception))
+            self.assertEqual(self.acquire_calls, 0)  # nothing was read from the keychain
+
+    def test_it_refuses_an_opencode_without_the_claude_agent_provider(self):
+        from scripts import spec069_native_runs as n69
+        with self.assertRaises(n69.DeclaredLimit) as caught:
+            self.context(self.args(), version="opencode v2.1.4")
+        self.assertIn("--opencode-bin", str(caught.exception))
+        self.assertEqual(driver.opencode_version("opencode v2.6.3"), (2, 6, 3))
+        self.assertIsNone(driver.opencode_version("unknown"))
+
+    def test_the_child_environment_holds_the_token_and_no_api_key(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "sk-ant-api03-LEAKED-0000", "CLAUDE_CODE_OAUTH_TOKEN": "other"}):
+            host, prepared, env, secrets = self.context(self.args())
+        self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "tok-SECRET-0001")
+        self.assertNotIn("ANTHROPIC_API_KEY", env)
+        self.assertNotIn("ANTHROPIC_AUTH_TOKEN", env)
+        self.assertNotIn("ANTHROPIC_BASE_URL", env)
+        self.assertIn("tok-SECRET-0001", secrets.values)
+        self.assertEqual(host.model, CA_MODEL)
+
+    def test_the_isolated_config_defines_the_model_and_denies_everything_else(self):
+        _host, prepared, env, _ = self.context(self.args())
+        config = json.loads((Path(env["XDG_CONFIG_HOME"]) / "opencode/opencode.json").read_text())
+        self.assertEqual(config["providers"]["claude-agent"]["models"],
+                         {"claude-sonnet-5-5": {"modelID": "claude-sonnet-5-5", "name": "claude-sonnet-5-5"}})
+        self.assertNotIn("settings", config["providers"]["claude-agent"])  # no key, token or base URL in a file
+        permission = config["permission"]
+        self.assertEqual(next(iter(permission)), "*")  # the default is first: later names override it
+        self.assertEqual((permission["*"], permission["execute"], permission["skill"]), ("deny", "deny", "allow"))
+        self.assertNotIn("tok-SECRET-0001", json.dumps(config))
+
+    def test_the_host_run_record_names_the_route_the_token_and_the_caveat(self):
+        from scripts import spec069_native_runs as n69
+        _host, prepared, _env, _ = self.context(self.args())
+        meta = prepared["meta"]
+        self.assertEqual((meta["route"], meta["auth"], meta["keySource"], meta["model"]),
+                         ("claude-agent", n69.OAUTH_AUTH, "keychain", CA_MODEL))
+        self.assertEqual(meta["notes"], [n69.TOKEN_NOTE, driver.CLAUDE_AGENT_NOTE])
+        self.assertIn("t004-terms-check-draft.md", driver.CLAUDE_AGENT_NOTE)
+        self.assertIn("system prompt", driver.CLAUDE_AGENT_NOTE)
+        self.assertNotIn("tok-SECRET-0001", json.dumps(meta))
+
+    def test_other_routes_keep_their_record_and_policy(self):
+        env = {"XDG_CONFIG_HOME": str(self.root)}
+        driver.write_opencode_policy(env, Path(LAUNCH), "anthropic/m")
+        config = json.loads((self.root / "opencode/opencode.json").read_text())
+        self.assertNotIn("providers", config)
+        self.assertNotIn("*", config["permission"])
+        base = dict(version="v", key_source="k", model="m", probe={"sandbox": "s"})
+        self.assertNotIn("route", driver.host_run_meta(auth="env-key", **base))
+
+    def test_every_route_denies_the_code_mode_tool_execute(self):
+        for model in ("anthropic/m", "openrouter/x/y", CA_MODEL):
+            env = {"XDG_CONFIG_HOME": str(self.root / model.replace("/", "_"))}
+            driver.write_opencode_policy(env, Path(LAUNCH), model)
+            permission = json.loads((Path(env["XDG_CONFIG_HOME"]) / "opencode/opencode.json").read_text())["permission"]
+            self.assertEqual(permission["execute"], "deny", model)
+
+    def test_a_variant_suffix_does_not_enter_the_model_entry(self):
+        env = {"XDG_CONFIG_HOME": str(self.root)}
+        driver.write_opencode_policy(env, Path(LAUNCH), "claude-agent/sonnet#high")
+        models = json.loads((self.root / "opencode/opencode.json").read_text())["providers"]["claude-agent"]["models"]
+        self.assertEqual(list(models), ["sonnet"])
+
+    def test_opencode_2_6_names_the_shell_tool_shell_and_the_skill_id(self):
+        stream = "\n".join(json.dumps(row) for row in [
+            {"type": "tool_use", "sessionID": "s1", "part": {"type": "tool", "tool": "shell",
+             "state": {"status": "completed", "input": {"command": f"{LAUNCH} harness capabilities"}}}},
+            {"type": "tool_use", "sessionID": "s1", "part": {"type": "tool", "tool": "shell",
+             "state": {"status": "error", "input": {"command": "echo x"}, "error": "Permission denied: shell"}}},
+            {"type": "tool_use", "sessionID": "s1", "part": {"type": "tool", "tool": "skill",
+             "state": {"status": "completed", "input": {"id": "harness"}}}},
+            {"type": "tool_use", "sessionID": "s1", "part": {"type": "tool", "tool": "execute",
+             "state": {"status": "completed", "input": {"code": "1"}}}},
+        ]) + "\n"
+        actions = driver.actions_of("opencode", PARSERS["opencode"](stream), LAUNCHERS)
+        self.assertEqual([a.kind for a in actions], ["allowlisted", "outside", "skill", "outside"])
+        self.assertEqual([a.executed for a in actions], [True, False, True, True])
+
+    def test_the_fake_host_path_runs_the_claude_agent_model_without_a_credential(self):
+        code, out = main_json("--fake-hosts", "--hosts", "opencode", "--model", f"opencode={CA_MODEL}", "--output-dir", str(self.root))
+        self.assertEqual(code, 0)
+        evidence = json.loads((self.root / "heldout-opencode.json").read_text())
+        self.assertEqual((evidence["label"], evidence["executionAuthorization"]), ("pipeline-only", False))
+        self.assertNotIn("hostRun", evidence)  # scripted turns: no real host context
+
+
 if __name__ == "__main__":
     unittest.main()
