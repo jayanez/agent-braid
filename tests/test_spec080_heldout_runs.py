@@ -1271,5 +1271,40 @@ class ClaudeAgentRouteTests(Scratch):
         self.assertNotIn("hostRun", evidence)  # scripted turns: no real host context
 
 
+class CodexVersionTests(Scratch):
+    """ast-allowlist/v1 was verified on Codex 0.170.0 only: another version stops before any session."""
+
+    def codex_context(self, version):
+        from agent_braid.lightning_hosts import Profile, Secrets
+        from scripts import spec069_native_runs as n69
+        profile, secrets = Profile(prefix="spec080-test-"), Secrets()
+        self.addCleanup(profile.teardown)
+        plugin = self.root / "plugin-codex"
+        plugin.mkdir(exist_ok=True)
+        (plugin / "launch").write_text("#!/bin/sh\n")
+        args = SimpleNamespace(model=[], auth="key", keys_from_keychain=True, security_bin="/nonexistent", timeout=5, max_turns=2,
+                               auth_profile_dir=None, fake_hosts=False, opencode_bin=None, claude_bin=None, codex_bin=None)
+        with mock.patch.object(n69, "host_binary", return_value=Path("/opt/homebrew/bin/codex")), \
+                mock.patch.object(n69, "acquire_credential", return_value=("sk-dummy-0001", "api-key", "env")), \
+                mock.patch.object(n69, "install_plugin", return_value=plugin), \
+                mock.patch.object(n69, "version_of", return_value=version), \
+                mock.patch("agent_braid.lightning_hosts.probe_isolation", return_value={"sandbox": "sb"}):
+            return driver.real_host_context("codex", args, profile, [], SimpleNamespace(tool="sandbox-exec"), secrets, plugin)
+
+    def test_the_verified_version_runs_and_is_recorded(self):
+        self.assertEqual(driver.CODEX_VERIFIED_VERSION, "0.170.0")
+        _host, prepared = self.codex_context("codex-cli 0.170.0")
+        self.assertEqual(prepared["meta"]["codexVerifiedVersion"], "0.170.0")
+        self.assertEqual(driver.code_mode_record({"acorn": "a", "sha256": "s", "node": "n"})["codexVerifiedVersion"], "0.170.0")
+        self.assertNotIn("codexVerifiedVersion", driver.host_run_meta("v", "a", "k", "m", {"sandbox": "s"}))
+
+    def test_any_other_codex_version_is_a_declared_limit_before_a_run(self):
+        from scripts import spec069_native_runs as n69
+        for version in ("codex-cli 0.171.0", "codex-cli 0.169.9", "codex-cli 0.170.1", "codex-cli 0.170.0-alpha.1", "unknown", ""):
+            with self.subTest(version=version), self.assertRaises(n69.DeclaredLimit) as caught:
+                self.codex_context(version)
+            self.assertEqual(str(caught.exception), "codex version not verified for ast-allowlist/v1")
+
+
 if __name__ == "__main__":
     unittest.main()

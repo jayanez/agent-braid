@@ -943,23 +943,36 @@ def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) 
     path.write_text(json.dumps(config))
 
 
+CODEX_VERIFIED_VERSION = "0.170.0"  # the Codex CLI on which ast-allowlist/v1 was verified (offline): nested exec_command and MCP
+# calls of a passing cell are scored from stdout only, so a different version needs a new verification before a real run
+
+
+def check_codex_version(version: Any) -> None:
+    """Refuse a real Codex run on a version other than the one the cell rule was verified on."""
+    from scripts.spec069_native_runs import DeclaredLimit
+    found = re.search(r"\bv?(\d+\.\d+\.\d+\S*)", str(version))
+    if found is None or found.group(1) != CODEX_VERIFIED_VERSION:
+        raise DeclaredLimit(f"codex version not verified for {js_cells.RULE}")
+
+
 def code_mode_record(parser: dict) -> dict:
     """The evidence field that names the rule, the parser, the node and what a cell may call (no cell text)."""
     return {"rule": js_cells.RULE,
             "parser": {"name": "acorn", "version": parser["acorn"], "sha256": parser["sha256"],
                        "ecmaVersion": js_cells.ECMA_VERSION, "sourceType": "module"},
-            "node": parser["node"], "nestedCallees": sorted(js_cells.TOOL_CALLEES), "rolloutRequired": True,
+            "node": parser["node"], "codexVerifiedVersion": CODEX_VERIFIED_VERSION, "nestedCallees": sorted(js_cells.TOOL_CALLEES), "rolloutRequired": True,
             "denyCodes": js_cells.cell_denial_codes()}
 
 
 def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: dict, route: str | None = None,
-                  claude_code_version: Any = None) -> dict:
+                  claude_code_version: Any = None, codex_verified_version: Any = None) -> dict:
     """The ``hostRun`` record of a real run; in token mode it carries the SPEC-069 token note, on the claude-agent route also its caveat."""
     from scripts import spec069_native_runs as n69
     notes = ([n69.TOKEN_NOTE] if auth == n69.OAUTH_AUTH else []) + ([CLAUDE_AGENT_NOTE] if route == "claude-agent" else [])
     return {"version": version, "auth": auth, "keySource": key_source, "model": model, "osSandbox": probe["sandbox"],
             "probe": probe, "launch": "<plugin-root>/launch",
             **({"route": route} if route else {}), **({"claudeCodeVersion": claude_code_version} if claude_code_version else {}),
+            **({"codexVerifiedVersion": codex_verified_version} if codex_verified_version else {}),
             **({"notes": notes} if notes else {})}
 
 
@@ -996,6 +1009,8 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
     if name == "opencode":
         write_opencode_policy(env, launch, host.model)
     version = n69.version_of(host, env, cwd, profile, protected, sandbox)
+    if name == "codex":
+        check_codex_version(version)
     if agent and (opencode_version(version) or (0, 0, 0)) < CLAUDE_AGENT_MIN_OPENCODE:
         raise n69.DeclaredLimit(f"the Claude Agent provider is absent from {version}; pass --opencode-bin with OpenCode 2.6 or newer "
                                 "(the CLI bundled in OpenCode.app)")
@@ -1007,7 +1022,8 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
                                             protected, sandbox)
     ctx = {"env": env, "profile": profile, "protected": protected, "sandbox": sandbox, "timeout": args.timeout,
            "max_turns": args.max_turns, "plugin_root": plugin_root, "launch": launch}
-    meta = host_run_meta(version, auth, key_source, host.model, probe, "claude-agent" if agent else None, claude_version)
+    meta = host_run_meta(version, auth, key_source, host.model, probe, "claude-agent" if agent else None, claude_version,
+                         CODEX_VERIFIED_VERSION if name == "codex" else None)
     return host, {"ctx": ctx, "meta": meta}
 
 
@@ -1058,6 +1074,7 @@ def preflight(args: argparse.Namespace) -> dict:
         report["jsParser"] = js_cells.parser_report()
     except js_cells.ParserRefusal as refusal:
         raise DriverRefusal("js-parser-unusable", refusal.code) from None
+    report["codexVerifiedVersion"] = CODEX_VERIFIED_VERSION
     return {"heldout": heldout, "report": report}
 
 

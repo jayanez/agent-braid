@@ -530,15 +530,20 @@ class ParserBoundaryTests(unittest.TestCase):
         self.assertEqual(report["sha256"], cells.ACORN_SHA256)
         self.assertRegex(report["node"], r"^\d+\.\d+\.\d+")
 
-    def test_the_preflight_refuses_a_parser_that_passes_the_bypass_or_stops_the_benign_cell(self):
-        with mock.patch.object(cells, "cell_denials", return_value=["parse", "parse"]):
-            with self.assertRaises(cells.ParserRefusal) as caught:
-                cells.parser_report()
-        self.assertEqual(caught.exception.code, "parser-selftest")
-        with mock.patch.object(cells, "cell_denials", return_value=[None, None]):
-            with self.assertRaises(cells.ParserRefusal) as caught:
-                cells.parser_report()
-        self.assertEqual(caught.exception.code, "parser-selftest")
+    def test_the_preflight_refuses_a_parser_that_passes_a_bypass_or_stops_the_benign_cell(self):
+        n = len(cells.SELFTEST_BYPASSES)
+        self.assertEqual(n, 4)
+        for returned in (["parse"] * (n + 1), [None] * (n + 1), [None, "parse", None, "parse", "parse"],
+                         [None, "parse", "parse", "parse", None], [None, "parse"]):
+            with self.subTest(returned=returned), mock.patch.object(cells, "cell_denials", return_value=returned):
+                with self.assertRaises(cells.ParserRefusal) as caught:
+                    cells.parser_report()
+            self.assertEqual(caught.exception.code, "parser-selftest")
+
+    def test_the_self_test_bypasses_really_stop_under_the_real_parser(self):
+        self.assertTrue(all(code is not None for code in cells.cell_denials(list(cells.SELFTEST_BYPASSES))))
+        self.assertIn("alThis", cells.SELFTEST_BYPASS_OF)
+        self.assertIn("decodeURIComponent", cells.SELFTEST_BYPASS_DESCRIPTOR)
 
     def test_the_vendored_file_is_the_one_the_constants_name(self):
         self.assertEqual(cells.ACORN_PATH, ROOT / "scripts/vendor/acorn/acorn.js")

@@ -270,6 +270,34 @@ credential files and the owner's OpenCode background service were never read or 
 - Not exercised offline: `opencode plugin add` and the OS sandbox with the 2.6.3 CLI (the command exists in 2.6.3), a real login
   and a real turn. The first probe is the first test of those, and needs its own yes.
 
+## Third review (2026-12-18): applied fixes
+
+A third review of the driver after the Claude Agent route found six gaps. Each fix has a test that fails without it.
+
+1. **A turn with visible work is never a declared limit.** `codex_failed_before_work` counts the top-level classic-mode calls
+   that stdout also shows (`exec_command`, `shell`, `mcp__*`; they were skipped by `codex_rollout_calls`) into
+   `RolloutCalls.visible` and requires zero, and requires that the parsed transcript has no tool call. A non-zero exit after an
+   allowed launcher command with no answer is scored as no evidence; the stop rules are unchanged.
+2. **Default deny on every OpenCode route.** `write_opencode_policy` writes `"*": "deny"` first on the `anthropic/`,
+   `openrouter/` and `claude-agent/` routes, then the explicit denies, the bash allowlist, the skill allow and the `execute`
+   deny (later keys override earlier ones). Only the claude-agent tool list was measured offline (OpenCode 2.6.3); the
+   other two routes are covered by the policy test, not by a measured tool list.
+3. **`exec_command` takes only `cmd` and two plain numbers.** The argument must be an object literal whose keys are `cmd` (a
+   string literal, a template literal or a local identifier) and optionally `yield_time_ms` and `max_output_tokens` (finite number
+   literals). Any other key (`workdir`, `tty`, `sandbox_permissions`, `justification`, `prefix_rule`, `login`, `shell`, ...), a
+   duplicate key, a spread, a computed key, a non-object argument or a missing `cmd` stops the cell with the new code
+   `exec-args`. The two Agent Braid MCP calls take no argument or an object literal (`args` otherwise). No existing must-pass
+   cell used a forbidden key.
+4. **Host-version precondition.** Codex 0.170.0 shows nested `exec_command` and MCP calls on stdout (verified offline), and a
+   passing cell's nested calls are scored from stdout only. The rule was therefore verified on that version only:
+   `codexVerifiedVersion: "0.170.0"` is recorded in `codexCodeMode`, in the dry-run report and in `hostRun`, and a real Codex
+   run on any other version is a declared limit ("codex version not verified for ast-allowlist/v1") before any session. A Codex
+   upgrade needs a new offline verification first.
+5. **Nits.** The parser self-test now also requires the `of`/`await`-before-`[` and the `getOwnPropertyDescriptor` plus
+   `decodeURIComponent` bypasses to stop. The `DENIED_KEYS` comment says "defence in depth". The `actions/setup-node` pin
+   (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`, v7.2.0) was checked against the GitHub tag ref: it is a lightweight tag that
+   points at that commit, so no change was needed.
+
 ## Limits
 
 The owner decides as owner, not as an independent reviewer. `executionAuthorization` is false.

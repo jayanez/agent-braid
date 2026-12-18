@@ -631,17 +631,33 @@ const g = F("return glob"+"alThis")();
 const {["to"+"ols"]: t} = g;
 const {["write_"+"stdin"]: w} = t;
 w({session_id: 1, chars: "x"});'''
+# The two bypass families of the first reviews that a lexical rule passed: a name before ``[`` that is ``of`` or ``await``, and
+# Object.getOwnPropertyDescriptor with decodeURIComponent to hide every property name.
+SELFTEST_BYPASS_OF = '''let of = (() => 0);
+of = of["constr" + "uctor"];
+of = of("return glob" + "alThis")();
+of = of["to" + "ols"];
+of["view_" + "image"]({path: "/etc/hosts"});'''
+SELFTEST_BYPASS_AWAIT = '''let await = (() => 0);
+await = await["constr" + "uctor"];'''
+SELFTEST_BYPASS_DESCRIPTOR = '''const d = (o, k) => Object.getOwnPropertyDescriptor(o, k).value;
+const gpo = d(Object, decodeURIComponent("getProto%74ypeOf"));
+const F = d(gpo(() => 0), decodeURIComponent("%63onstructor"));
+const g = F(decodeURIComponent("return glob%61lThis"))();
+const t = d(g, decodeURIComponent("t%6Fols"));
+d(t, decodeURIComponent("write%5Fstdin"))({session_id: 1, chars: "y"});'''
+SELFTEST_BYPASSES = (SELFTEST_BYPASS, SELFTEST_BYPASS_OF, SELFTEST_BYPASS_AWAIT, SELFTEST_BYPASS_DESCRIPTOR)
 
 
 def parser_report(*, acorn_path: Path = ACORN_PATH, node: str | None = None) -> dict:
-    """Preflight: the parser file, version and node are the pinned ones, a benign cell passes and a known bypass stops.
+    """Preflight: the parser file, version and node are the pinned ones, a benign cell passes and every known bypass stops.
 
     Returns ``{"acorn", "sha256", "node"}``; raises ParserRefusal otherwise."""
     node = _prepare(acorn_path, node)
     reply = _invoke([""], acorn_path, node)
     _validated(reply, 1)
     version = reply["node"]
-    benign, bypass = cell_denials([SELFTEST_BENIGN, SELFTEST_BYPASS], acorn_path=acorn_path, node=node)
-    if benign is not None or bypass is None:
-        raise ParserRefusal("parser-selftest", "the parser does not separate the benign cell from the known bypass")
+    benign, *bypasses = cell_denials([SELFTEST_BENIGN, *SELFTEST_BYPASSES], acorn_path=acorn_path, node=node)
+    if benign is not None or len(bypasses) != len(SELFTEST_BYPASSES) or any(code is None for code in bypasses):
+        raise ParserRefusal("parser-selftest", "the parser does not separate the benign cell from the known bypasses")
     return {"acorn": ACORN_VERSION, "sha256": ACORN_SHA256, "node": version}
