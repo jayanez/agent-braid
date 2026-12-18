@@ -1216,7 +1216,6 @@ class ClaudeAgentRouteTests(Scratch):
         driver.write_opencode_policy(env, Path(LAUNCH), "anthropic/m")
         config = json.loads((self.root / "opencode/opencode.json").read_text())
         self.assertNotIn("providers", config)
-        self.assertNotIn("*", config["permission"])
         base = dict(version="v", key_source="k", model="m", probe={"sandbox": "s"})
         self.assertNotIn("route", driver.host_run_meta(auth="env-key", **base))
 
@@ -1226,6 +1225,22 @@ class ClaudeAgentRouteTests(Scratch):
             driver.write_opencode_policy(env, Path(LAUNCH), model)
             permission = json.loads((Path(env["XDG_CONFIG_HOME"]) / "opencode/opencode.json").read_text())["permission"]
             self.assertEqual(permission["execute"], "deny", model)
+
+    def test_every_route_starts_from_a_default_deny_and_keeps_its_overrides_after_it(self):
+        for model in ("anthropic/m", "openrouter/x/y", CA_MODEL):
+            with self.subTest(model=model):
+                env = {"XDG_CONFIG_HOME": str(self.root / ("p_" + model.replace("/", "_")))}
+                driver.write_opencode_policy(env, Path(LAUNCH), model)
+                permission = json.loads((Path(env["XDG_CONFIG_HOME"]) / "opencode/opencode.json").read_text())["permission"]
+                keys = list(permission)
+                self.assertEqual((keys[0], permission["*"]), ("*", "deny"))
+                self.assertEqual(keys.count("*"), 1)
+                for name in ("bash", "skill", "execute"):  # the overrides come after the default, so they still win
+                    self.assertGreater(keys.index(name), 0)
+                self.assertEqual(permission["skill"], "allow")
+                self.assertEqual(permission["bash"]["*"], "deny")
+                self.assertEqual(list(permission["bash"])[0], "*")
+                self.assertTrue(all(v == "deny" for k, v in permission.items() if k not in ("bash", "skill")))
 
     def test_a_variant_suffix_does_not_enter_the_model_entry(self):
         env = {"XDG_CONFIG_HOME": str(self.root)}

@@ -918,13 +918,14 @@ def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) 
 
     ``execute`` (OpenCode's Code Mode tool) is denied on every route: its nested tools would otherwise be reachable through it.
     On the claude-agent route (OpenCode 2.6) denying ``execute`` lists the nested tools directly (automation_*, opencode_*,
-    generate_*, ``question`` ...), so that route starts from a default deny (``*``, first: later names override it) and defines the
-    model by id, which is also what makes the first session list it."""
+    generate_*, ``question`` ...). Every route therefore starts from a default deny (``*``, first: later names override it),
+    then the explicit denies, the bash allowlist and the skill allow; the claude-agent route also defines the model by id,
+    which is what makes the first session list it."""
     from scripts.spec069_native_runs import OPENCODE_DENIED, OPENROUTER_PREFIX, route_of
     path = Path(env["XDG_CONFIG_HOME"]) / "opencode" / "opencode.json"
     config = json.loads(path.read_text()) if path.exists() else {}
     agent = is_claude_agent("opencode", model)
-    permission: dict[str, Any] = {"*": "deny"} if agent else {}
+    permission: dict[str, Any] = {"*": "deny"}  # first on every route: OpenCode applies later keys over earlier ones
     permission.update({name: "deny" for name in OPENCODE_DENIED if name != "bash"})
     permission["bash"] = {"*": "deny", **{f"{launch} harness {name}*": "allow" for name in READ_COMMANDS},
                           **{f'"{launch}" harness {name}*': "allow" for name in READ_COMMANDS}}

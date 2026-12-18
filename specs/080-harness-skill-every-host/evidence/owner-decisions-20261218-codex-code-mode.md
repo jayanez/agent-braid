@@ -247,8 +247,8 @@ credential files and the owner's OpenCode background service were never read or 
 - **`execute` and the tools behind it.** With `execute` allowed the model sees `execute`, `question`, `shell` and `skill`. With
   `execute` denied, Code Mode is gone, but the tools that were nested behind it are listed directly: `automation_*`, `opencode_*`
   (session, worktree and MCP helpers), `classify`, `generate_image`, `generate_video` and `question`. Denying only `execute` would
-  leave those reachable, so the claude-agent policy starts from `"*": "deny"` (first; later names override it), and the offered
-  tools were then exactly `shell` and `skill`. Other routes get the `execute` deny only; their tool list was not re-checked here.
+  leave those reachable, so the policy starts from `"*": "deny"` (first; later names override it), and the offered
+  tools were then exactly `shell` and `skill`. Every OpenCode route (anthropic/, openrouter/ and claude-agent/) now starts from this default deny; only the claude-agent tool list was measured offline.
 
 ### What changes in the driver
 
