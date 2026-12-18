@@ -11,7 +11,11 @@
 #
 # DRIVER-ARGS are passed to scripts/spec080_heldout_runs.py --real, for example
 #   --keys-from-keychain --auth token --model claude-code=claude-sonnet-5-5 --model codex=gpt-6.2-sol \
-#   --model opencode=claude-agent/claude-sonnet-5-5 --opencode-bin "<OpenCode 2.6 or newer CLI>"
+#   --model opencode=claude-agent/claude-sonnet-5-5 --opencode-bin "<OpenCode 2.6 or newer CLI>" \
+#   --codex-bin "$(command -v codex)"
+# (--codex-bin: the driver's default Codex is ChatGPT.app's bundled build, which is not the verified 0.170.0; the dry run
+# below runs the chosen binary with --version, prints its path and version before the yes line, and refuses any other
+# version before a host starts. `check` uses the codex found on PATH, if any.)
 # (--auth token: Claude Code and OpenCode, through its Claude Agent provider, use the subscription OAuth token from the
 # keychain and no API key; Codex keeps its API key. The OpenCode on PATH may predate the Claude Agent provider (2.1.4 has
 # none): OpenCode.app bundles one that has it, under "$HOME/Library/Application Support/rune-opencode.stable/cli/<version>/opencode-cli".)
@@ -145,7 +149,20 @@ step build build
 # The build ran with a temporary HOME, so its own builder-path check did not cover the real one; check it here.
 found=0; LC_ALL=C grep -rqF -- "$REAL_HOME" "$OUT" || found=$?
 [ "$found" -eq 1 ] || stop "the build names the builder's home directory, or the check could not read it"
-step "dry run" driver --dry-run --plugin-dir "$PLUGIN"
+# The Codex binary the dry run verifies is the one the real run will use: --codex-bin of the owner's arguments, else (check) PATH.
+CODEX_ARGS=()
+if [ "$MODE" = check ]; then
+  codex_path=$(command -v codex || true)
+  [ -z "$codex_path" ] || CODEX_ARGS=(--codex-bin "$codex_path")
+else
+  prev=
+  for arg in "$@"; do
+    [ "$prev" != --codex-bin ] || CODEX_ARGS=(--codex-bin "$arg")
+    case "$arg" in --codex-bin=*) CODEX_ARGS=(--codex-bin "${arg#--codex-bin=}") ;; esac
+    prev=$arg
+  done
+fi
+step "dry run" driver --dry-run --plugin-dir "$PLUGIN" ${CODEX_ARGS[@]+"${CODEX_ARGS[@]}"}
 step "fake-host self-test" driver --fake-hosts --output-dir "$WORK/fake"
 printf 'check: dry run and fake-host pipeline passed\n' >&2
 [ "$MODE" != check ] || exit 0

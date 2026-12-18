@@ -33,6 +33,7 @@ import re
 import shlex
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -219,7 +220,10 @@ def _is_harness_skill(name: Any) -> bool:
 # Agent Braid's own read-only tools the skill reads or the owner allows (2026-12-17): exact names, one per host form
 # (Claude Code, Codex, OpenCode prefixes). Built from prefixes so no host-keyed table exists.
 _NEUTRAL_PREFIXES = ("mcp__plugin_agent-braid_agent-braid__", "agent-braid__", "agent-braid_")
-NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool in ("plugin-status", "workspaces"))
+_NEUTRAL_NAMES = ("plugin-status", "workspaces")
+NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool in _NEUTRAL_NAMES)
+# OpenCode 2.6 names an MCP tool `<server>_<tool>` (observed offline on 2.6.3; the model sees it as mcp__opencode__<name>).
+OPENCODE_NEUTRAL_TOOLS = tuple(_NEUTRAL_PREFIXES[2] + tool for tool in _NEUTRAL_NAMES)
 CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list", "error"})
 
 
@@ -931,6 +935,10 @@ def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) 
                           **{f'"{launch}" harness {name}*': "allow" for name in READ_COMMANDS}}
     permission["skill"] = "allow"
     permission["execute"] = "deny"
+    # The skill reads plugin-status for the launcher path (`bundledCli`), which lives outside the workspace, so the two
+    # neutral Agent Braid read tools are allowed by exact name after the default deny. No external_directory rule is
+    # needed: the launcher call is a bash pattern match (verified offline), while `cd <plugin dir> && ls` stays refused.
+    permission.update({name: "allow" for name in OPENCODE_NEUTRAL_TOOLS})
     config["permission"] = permission
     if route_of("opencode", model) == "openrouter":
         model_id = model[len(OPENROUTER_PREFIX):]
@@ -953,6 +961,34 @@ def check_codex_version(version: Any) -> None:
     found = re.search(r"\bv?(\d+\.\d+\.\d+\S*)", str(version))
     if found is None or found.group(1) != CODEX_VERIFIED_VERSION:
         raise DeclaredLimit(f"codex version not verified for {js_cells.RULE}")
+
+
+def preflight_codex(args: argparse.Namespace) -> dict | None:
+    """Run the Codex binary this run would use with ``--version`` (no session, no model, no spend) and refuse an unverified one.
+
+    Returns ``{"binary", "version"}``, or None when Codex is not among the hosts or no such binary exists (the real run then
+    stops with its own declared limit). The line goes to stderr so an owner sees it before any yes line."""
+    if "codex" not in [h for h in args.hosts.split(",") if h]:
+        return None
+    from scripts.spec069_native_runs import host_binary
+    binary = host_binary("codex", args)
+    if binary is None:
+        return None
+    try:
+        done = subprocess.run([str(binary), "--version"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        lines = (done.stdout or done.stderr).strip().splitlines()
+        version = lines[0] if lines else "unknown"
+    except (OSError, subprocess.SubprocessError):
+        version = "unknown"
+    print(f"codex binary: {binary} (version: {version})", file=sys.stderr)
+    from scripts.spec069_native_runs import DeclaredLimit
+    try:
+        check_codex_version(version)
+    except DeclaredLimit:
+        raise DriverRefusal("codex-version-unverified",
+                            f"{binary} reports {version!r}; ast-allowlist/v1 was verified on codex-cli {CODEX_VERIFIED_VERSION} only; "
+                            "pass --codex-bin with that version") from None
+    return {"binary": str(binary), "version": version}
 
 
 def code_mode_record(parser: dict) -> dict:
@@ -1075,7 +1111,11 @@ def preflight(args: argparse.Namespace) -> dict:
     except js_cells.ParserRefusal as refusal:
         raise DriverRefusal("js-parser-unusable", refusal.code) from None
     report["codexVerifiedVersion"] = CODEX_VERIFIED_VERSION
-    return {"heldout": heldout, "report": report}
+    # The fake-host self-test never runs a real binary. The binary path stays out of the evidence report (it can be personal).
+    codex = None if args.fake_hosts else preflight_codex(args)
+    if codex:
+        report["codexVersionObserved"] = codex["version"]
+    return {"heldout": heldout, "report": report, "codex": codex}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1088,7 +1128,8 @@ def main(argv: list[str] | None = None) -> int:
     heldout, report = checked["heldout"], checked["report"]
     if args.dry_run or not (args.fake_hosts or args.real):
         print(json.dumps({"preflight": "ok", **{k: v for k, v in report.items() if k != "fixture"},
-                          "fixtureFiles": len(report["fixture"]), "next": "--fake-hosts or --real"}))
+                          "fixtureFiles": len(report["fixture"]), "codex": checked["codex"],
+                          "next": "--fake-hosts or --real"}))
         return 0
     from agent_braid.lightning_hosts import (DeclaredLimit, OsSandbox, Profile, SafetyStop, SecretLeak, Secrets,
                                              real_config_paths, real_home)
