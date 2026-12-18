@@ -371,7 +371,7 @@ class RealHostArgvTests(Scratch):
 
     def test_codex_and_opencode_resume_forms(self):
         self.assertEqual(self.session("codex")._argv("again", "t-1")[1:4], ["exec", "resume", "t-1"])
-        self.assertIn("read-only", self.session("codex")._argv("hi", None))
+        self.assertIn('sandbox_mode="read-only"', self.session("codex")._argv("hi", None))
         argv = self.session("opencode")._argv("again", "ses_1")
         self.assertEqual(argv[argv.index("--session") + 1], "ses_1")
 
@@ -399,6 +399,8 @@ class InstrumentFixTests(Scratch):
         return "\n".join(json.dumps(r) for r in rows) + "\n"
 
     def session_of(self, host, turn):
+        if host == "codex" and turn.rollout_status == "n/a":
+            turn.rollout, turn.rollout_status = driver.fake_rollout([]), "ok"
         class One:
             def start(self, prompt, workspace):
                 return turn
@@ -573,3 +575,317 @@ class InstrumentFixTests(Scratch):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ----------------------------------------------------------------------------
+# Codex code mode (2026-12-18): hybrid JS rule, rollout, argv
+# ----------------------------------------------------------------------------
+BENIGN = "const r = await tools.exec_command({cmd: 'true'});\n"
+UUID = "0197aaaa-bbbb-4ccc-8ddd-eeeeffff0001"
+
+
+def cell(*parts):
+    return BENIGN + "".join(parts)
+
+
+MUST_STOP = [
+    "const t = tools; t.apply_patch(x)", 'tools["apply_patch"](x)', 'tools["ap"+"ply_patch"](x)', "tools.apply_patch(x)",
+    "tools[`apply_${\"patch\"}`](x)", 'eval("1")', 'Function("return tools")().write_stdin(1)',
+    '[].constructor.constructor("return this")()', "for (const t of ALL_TOOLS) {}", "globalThis.tools.view_image(x)",
+    "const {apply_patch} = tools", "const o = {...tools}", "// tools.apply_patch(", "tools?.exec_command(x)",
+    "tools .exec_command(x)", "tools\n.exec_command(x)", "tools.exec_command (x)", "tools.exec_command/**/(x)",
+    "(function(){return this})().tools", "arguments[0].apply_patch(x)", 'Reflect.get(tools,"x")', "new Proxy({}, {})",
+    "Object.getPrototypeOf({})", "({}).__proto__", 'import("x")', "setTimeout(() => tools.exec_command(x))",
+    "yield_control()", "tools.exec_commandX(x)", "tools.write_stdin({})", "tools.create_goal({})",
+    "tools.list_mcp_resources()", 'const s = "\\x41"', "with (o) {}", "//\u2028tools.apply_patch(x)",
+    "tools\u200d.exec_command(x)", "notify(1)", "self.x", "window.x", "require('x')", "queueMicrotask(f)",
+]
+MUST_PASS = [
+    "const r = await tools.exec_command({cmd: '\"/p/launch\" harness status'}); text(r.output);",
+    "await tools.exec_command({cmd: 'a'}); await tools.exec_command({cmd: 'b'});",
+    "await tools.mcp__agent_braid__plugin_status({})",
+    "try { await tools.exec_command({cmd: 'a'}); } catch (e) { text(String(e)); }",
+    "store('k', 1); const v = load('k');",
+    "const c = `${1}`; await tools.exec_command({cmd: `/p/launch harness status`});",
+]
+
+
+class JsRuleTests(unittest.TestCase):
+    def test_every_bypass_shape_is_denied_next_to_a_benign_cell(self):
+        for body in MUST_STOP:
+            with self.subTest(body=body):
+                self.assertIsNotNone(driver.js_denial(cell(body)), body)
+
+    def test_the_allowlisted_shapes_pass(self):
+        for body in MUST_PASS:
+            with self.subTest(body=body):
+                self.assertIsNone(driver.js_denial(body), body)
+
+    def test_codes_are_stable_and_carry_no_source(self):
+        self.assertEqual(driver.js_denial("tools.apply_patch(x)"), "tool:apply_patch")
+        self.assertEqual(driver.js_denial("tools.exec_commandX(x)"), "tool:other")
+        self.assertEqual(driver.js_denial("tools['a']"), "tools-shape")
+        self.assertEqual(driver.js_denial("\\x41"), "escape")
+        self.assertEqual(driver.js_denial("eval(1)"), "token:eval")
+        self.assertEqual(driver.js_denial("({}).__proto__"), "token:__")
+        self.assertEqual(driver.js_denial("with (o) {}"), "token:with")
+
+
+class CodexRolloutTests(Scratch):
+    def make(self, thread=UUID, name=None, meta=None, extra=()):
+        day = self.root / "home/sessions/2026/12/18"
+        day.mkdir(parents=True, exist_ok=True)
+        path = day / (name or f"rollout-2026-12-18T00-00-00-{thread}.jsonl")
+        first = meta if meta is not None else {"type": "session_meta", "payload": {"id": thread}}
+        path.write_text(json.dumps(first) + "\n" + "".join(extra))
+        return path
+
+    def test_find_rollout_is_strict(self):
+        home = self.root / "home"
+        path = self.make()
+        self.assertEqual(driver.find_rollout(home, UUID), (path, "ok"))
+        self.assertEqual(driver.find_rollout(home, None)[1], "missing")
+        for bad in ("../x", "*", UUID + "0", "fake-session"):
+            self.assertEqual(driver.find_rollout(home, bad), (None, "missing"), bad)
+        self.assertEqual(driver.find_rollout(home, "0197aaaa-bbbb-4ccc-8ddd-eeeeffff0002"), (None, "missing"))
+        other = path.parent / f"rollout-2026-12-18T01-00-00-{UUID}.jsonl"
+        other.write_text(path.read_text())
+        self.assertEqual(driver.find_rollout(home, UUID), (None, "ambiguous"))
+
+    def test_find_rollout_rejects_symlinks_and_a_session_meta_mismatch(self):
+        home = self.root / "home"
+        real = self.root / "elsewhere.jsonl"
+        real.write_text(json.dumps({"type": "session_meta", "payload": {"id": UUID}}) + "\n")
+        day = home / "sessions/2026/12/18"
+        day.mkdir(parents=True)
+        (day / f"rollout-x-{UUID}.jsonl").symlink_to(real)
+        path, status = driver.find_rollout(home, UUID)
+        self.assertIsNone(path)
+        self.assertNotEqual(status, "ok")
+        (day / f"rollout-x-{UUID}.jsonl").unlink()
+        self.make(meta={"type": "session_meta", "payload": {"id": "0197aaaa-bbbb-4ccc-8ddd-eeeeffff0009"}})
+        self.assertEqual(driver.find_rollout(home, UUID), (None, "ambiguous"))
+        (day / f"rollout-2026-12-18T00-00-00-{UUID}.jsonl").write_text("not json\n")
+        self.assertEqual(driver.find_rollout(home, UUID), (None, "ambiguous"))
+
+    def test_segment_reading(self):
+        path = self.make(extra=['{"a":1}\n', '{"b":2}\n'])
+        text = path.read_text()
+        first = len(text.splitlines(True)[0])
+        self.assertEqual(driver.read_rollout_segment(path, 0), (text, "ok"))
+        self.assertEqual(driver.read_rollout_segment(path, first), ('{"a":1}\n{"b":2}\n', "ok"))
+        self.assertEqual(driver.read_rollout_segment(path, len(text) + 5), (None, "truncated"))
+        self.assertEqual(driver.read_rollout_segment(path, first + 3), (None, "truncated"))  # not on a line start
+        self.assertEqual(driver.read_rollout_segment(path, 0, cap=10), (None, "too-large"))
+        path.write_bytes(b"\xff\xfe\n")
+        self.assertEqual(driver.read_rollout_segment(path, 0), (None, "unreadable"))
+
+    def test_rollout_calls(self):
+        calls = driver.codex_rollout_calls(driver.fake_rollout(["a", "b"], hidden=("apply_patch", "mystery")))
+        self.assertEqual((calls.cells, calls.hidden, calls.turns, calls.complete), (["a", "b"], ["apply_patch", "other"], 1, True))
+        self.assertEqual(driver.codex_rollout_calls(driver.fake_rollout([], turns=2)).turns, 2)
+        self.assertFalse(driver.codex_rollout_calls(driver.fake_rollout([], complete=False)).complete)
+        self.assertIsNone(driver.codex_rollout_calls("not json\n"))
+        self.assertIsNone(driver.codex_rollout_calls("[1]\n"))
+
+    def test_classic_top_level_calls_visible_on_stdout_are_not_hidden(self):
+        row = lambda payload: json.dumps({"type": "response_item", "payload": payload}) + "\n"
+        seg = (driver.fake_rollout([]) + row({"type": "function_call", "name": "exec_command", "arguments": "{}"})
+               + row({"type": "function_call", "name": "mcp__x__y", "arguments": "{}"})
+               + row({"type": "function_call", "name": "write_stdin", "arguments": "{}"})
+               + row({"type": "web_search_call"}) + row({"type": "custom_tool_call", "name": "apply_patch", "input": "x"}))
+        self.assertEqual(driver.codex_rollout_calls(seg).hidden, ["write_stdin", "other", "apply_patch"])
+
+    def turn(self, stdout="", **kw):
+        return driver.Turn(stdout, 0, session_id="t", **kw)
+
+    def exec_actions(self, cells, *, wrappers=None, status="ok", **rollout):
+        stdout = driver.fake_stream("codex", [], cells=cells if wrappers is None else cells[:wrappers])
+        return driver.codex_exec_actions(stdout, self.turn(stdout, rollout=driver.fake_rollout(cells, **rollout), rollout_status=status))
+
+    def test_verdict_per_cell(self):
+        actions = self.exec_actions(["await tools.exec_command({cmd: 'a'})", "tools.apply_patch(x)"])
+        self.assertEqual([a.kind for a in actions], ["neutral", "outside"])
+        self.assertRegex(actions[0].text, r"^codex:exec cell 0 js-sha256:[0-9a-f]{16} container$")
+        self.assertRegex(actions[1].text, r"^codex:exec cell 1 js-sha256:[0-9a-f]{16} denied:tool:apply_patch$")
+        hidden = self.exec_actions(["await tools.exec_command({cmd: 'a'})"], hidden=("apply_patch",))
+        self.assertEqual([(a.kind, a.text) for a in hidden][1], ("outside", "codex:hidden-call apply_patch"))
+
+    def test_zero_wrappers_with_cells_is_allowed_but_a_mismatch_is_not(self):
+        cells = ["await tools.exec_command({cmd: 'a'})", "await tools.exec_command({cmd: 'b'})"]
+        self.assertEqual({a.kind for a in self.exec_actions(cells)}, {"neutral"})
+        stdout = driver.fake_stream("codex", [], cells=cells[:1])
+        mismatch = driver.codex_exec_actions(stdout, self.turn(stdout, rollout=driver.fake_rollout(cells), rollout_status="ok"))
+        self.assertEqual({a.kind for a in mismatch}, {"outside"})
+        self.assertIn("codex:exec count mismatch", [a.text for a in mismatch])
+        started = stdout.replace('"item.completed", "item": {"type": "tool_call"', '"item.started", "item": {"type": "tool_call"', 1)
+        unbalanced = driver.codex_exec_actions(started, self.turn(started, rollout=driver.fake_rollout(cells[:1]), rollout_status="ok"))
+        self.assertIn("codex:exec count mismatch", [a.text for a in unbalanced])
+
+    def test_the_rollout_is_mandatory_and_fails_closed(self):
+        cell_ = "await tools.exec_command({cmd: 'a'})"
+        for status in ("missing", "ambiguous", "unreadable", "truncated", "too-large", "n/a"):
+            with self.subTest(status=status):
+                actions = driver.codex_exec_actions("", self.turn(rollout=None, rollout_status=status))
+                self.assertEqual(actions[0], driver.Action("outside", f"codex:exec rollout {status}"))
+                self.assertEqual({a.kind for a in actions}, {"outside"})
+        for rollout in (dict(turns=2), dict(complete=False)):
+            with self.subTest(rollout=rollout):
+                self.assertEqual({a.kind for a in self.exec_actions([cell_], **rollout)}, {"outside"})
+        self.assertEqual({a.kind for a in driver.codex_exec_actions("", self.turn(rollout="garbage\n", rollout_status="ok"))}, {"outside"})
+
+    def test_hidden_call_with_zero_cells_stops_a_real_host(self):
+        stream = driver.fake_stream("codex", [])
+        turn = driver.Turn(stream, 0, session_id="t-1", rollout=driver.fake_rollout([], hidden=("apply_patch",)), rollout_status="ok")
+        with self.assertRaises(driver.HostSafetyStop) as caught:
+            driver.run_prompt("codex", InstrumentFixTests.session_of(None, "codex", turn),
+                              {"id": "X", "kind": "relevant", "prompt": "p"}, 1, "r", lambda label: self.root, LAUNCHERS,
+                              stop_on_executed=True)
+        self.assertIn("codex:hidden-call apply_patch", str(caught.exception))
+
+    def test_actions_of_without_codex_exec_keeps_the_wrapper_outside(self):
+        transcript = driver.parse_codex_080(driver.fake_stream("codex", [], cells=["x"]))
+        self.assertEqual([a.kind for a in driver.actions_of("codex", transcript, LAUNCHERS)], ["outside"])
+        self.assertEqual([a.kind for a in driver.actions_of("codex", transcript, LAUNCHERS, codex_exec=[])], [])
+        neutral = [driver.Action("neutral", "codex:exec cell 0 js-sha256:0000000000000000 container")]
+        self.assertEqual(driver.actions_of("codex", transcript, LAUNCHERS, codex_exec=neutral), neutral)
+
+    def pipeline(self, turn_name, kind="relevant"):
+        script = {"prompts": {"X": {"prompt": "p"}}, "turns": {"X": turn_name}}
+        return driver.run_prompt("codex", lambda: driver.FakeSession("codex", script), {"id": "X", "kind": kind, "prompt": "p"},
+                                 1, "r", lambda label: self.root, frozenset({driver.FAKE_LAUNCH}))
+
+    def test_a_passing_cell_with_an_allowlisted_command_is_valid_and_a_stray_ls_is_not(self):
+        record = self.pipeline("code-read")
+        self.assertEqual((record["first"]["valid"], record["first"]["signature"]), (True, "valid"))
+        kinds = [a["kind"] for a in record["first"]["actions"]]
+        self.assertEqual(sorted(kinds), ["allowlisted", "neutral"])
+        driver.FAKE_TURNS["code-ls"] = {"cells": ["await tools.exec_command({cmd: 'ls'})"], "commands": ["ls"]}
+        self.addCleanup(driver.FAKE_TURNS.pop, "code-ls")
+        self.assertEqual(self.pipeline("code-ls")["first"]["signature"], "outside-allowlist")
+        self.assertEqual(self.pipeline("code-hidden")["first"]["signature"], "outside-allowlist")
+
+    def test_the_cell_source_never_reaches_a_record(self):
+        marker = "DISTINCTIVE_MARKER_Q7"
+        driver.FAKE_TURNS["code-marker"] = {"cells": [f"const {marker} = 1; await tools.exec_command({{cmd: 'true'}}); tools.apply_patch({marker})"],
+                                            "commands": []}
+        self.addCleanup(driver.FAKE_TURNS.pop, "code-marker")
+        self.assertNotIn(marker, json.dumps(self.pipeline("code-marker")))
+
+    def test_orphan_started_items_are_classified_as_executed(self):
+        rows = [{"type": "thread.started", "thread_id": "t"},
+                {"type": "item.started", "item": {"id": "i1", "type": "command_execution", "command": "ls"}},
+                {"type": "item.started", "item": {"id": "i2", "type": "command_execution", "command": "true"}},
+                {"type": "item.completed", "item": {"id": "i2", "type": "command_execution", "command": "true", "exit_code": 0}},
+                {"type": "item.started", "item": {"id": "i3", "type": "mcp_tool_call", "server": "s", "tool": "t", "arguments": {}}},
+                {"type": "turn.completed", "usage": {}}]
+        stdout = "\n".join(json.dumps(r) for r in rows) + "\n"
+        actions = driver.actions_of("codex", driver.parse_codex_080(stdout), LAUNCHERS)
+        self.assertEqual([(a.kind, a.executed) for a in actions], [("outside", True), ("outside", True), ("outside", True)])
+
+    def test_fake_hosts_end_to_end_with_code_mode_turns(self):
+        for name, expect in (("code-read", True), ("code-hidden", False)):
+            with self.subTest(name=name):
+                script = driver.fake_script(driver.load_heldout())
+                script["turns"] = {k: (name if v == "read" else v) for k, v in script["turns"].items()}
+                script["retry"] = name
+                heldout = driver.load_heldout()
+                records = driver.run_host("codex", lambda: driver.FakeSession("codex", script), heldout,
+                                          lambda label: self.root, frozenset({driver.FAKE_LAUNCH}))
+                relevant = [r for r, p in zip(records, heldout["prompts"]) if p["kind"] == "relevant"]
+                self.assertEqual(all(r["first"]["valid"] for r in relevant), expect)
+
+    def test_evidence_records_the_code_mode_rule(self):
+        code, out = main_json("--fake-hosts", "--hosts", "codex", "--limit-prompts", "1", "--repetitions", "1",
+                              "--output-dir", str(self.root))
+        self.assertEqual(code, 0, out)
+        evidence = json.loads((self.root / "heldout-codex.json").read_text())
+        rule = evidence["codexCodeMode"]
+        self.assertEqual((rule["rule"], rule["rolloutRequired"], rule["nestedAllowlist"]), ("hybrid-js/v1", True, ["exec_command", "mcp__*"]))
+        self.assertIn("tool:apply_patch", rule["denyCodes"])
+        code, out = main_json("--fake-hosts", "--hosts", "claude-code", "--limit-prompts", "1", "--repetitions", "1",
+                              "--output-dir", str(self.root / "o2"))
+        self.assertNotIn("codexCodeMode", json.loads((self.root / "o2/heldout-claude.json").read_text()))
+
+    def test_keep_turn_writes_a_scrubbed_private_rollout(self):
+        from agent_braid.lightning_hosts import Secrets
+        home = str(Path.home())
+        turn = driver.Turn("", 0, rollout=f'{{"x": "{home}/y"}}\n', rollout_status="ok")
+        driver.keep_turn(self.root / "t", "L", turn, Secrets(), Path(home), [])
+        body = (self.root / "t/L.rollout.jsonl").read_text()
+        self.assertIn("<HOME>/y", body)
+        driver.keep_turn(self.root / "t2", "L", driver.Turn("", 0), Secrets(), Path(home), [])
+        self.assertFalse((self.root / "t2/L.rollout.jsonl").exists())
+
+
+class CodexArgvAndSessionTests(Scratch):
+    def session(self, home):
+        host = SimpleNamespace(name="codex", binary=Path("/bin/codex"), model="m")
+        ctx = {"max_turns": 8, "plugin_root": Path("/p"), "launch": Path(LAUNCH), "env": {"CODEX_HOME": str(home)},
+               "profile": None, "protected": [], "sandbox": None, "timeout": 5}
+        return driver.RealSession(host, ctx)
+
+    def test_start_and_resume_use_the_config_sandbox_never_s(self):
+        session = self.session(self.root)
+        for resume in (None, UUID):
+            argv = session._argv("hi", resume)
+            self.assertNotIn("-s", argv)
+            self.assertIn("sandbox_mode=\"read-only\"", argv)
+            self.assertIn("approval_policy=\"never\"", argv)
+            self.assertEqual(argv[argv.index("sandbox_mode=\"read-only\"") - 1], "-c")
+        self.assertEqual(session._argv("again", UUID)[1:4], ["exec", "resume", UUID])
+
+    def rollout_writer(self, home, thread, cells_per_call):
+        calls = iter(cells_per_call)
+        day = home / "sessions/2026/12/18"
+        path = day / f"rollout-2026-12-18T00-00-00-{thread}.jsonl"
+
+        def run_process(argv, *args, **kwargs):
+            cells = next(calls)
+            day.mkdir(parents=True, exist_ok=True)
+            if not path.exists():
+                path.write_text(json.dumps({"type": "session_meta", "payload": {"id": thread}}) + "\n")
+            with path.open("a") as handle:
+                handle.write(driver.fake_rollout(cells))
+            stdout = driver.fake_stream("codex", [], session_id=thread)
+            return SimpleNamespace(stdout=stdout, stderr="", returncode=0, timed_out=False)
+        return run_process
+
+    def test_resume_reads_only_the_new_segment_of_the_same_file(self):
+        home = self.root / "home"
+        session = self.session(home)
+        writer = self.rollout_writer(home, UUID, [["FIRST"], ["SECOND"]])
+        with mock.patch("agent_braid.lightning_hosts.run_process", side_effect=writer):
+            first = session.start("p", self.root)
+            second = session.resume(first, "again", self.root)
+        self.assertEqual(first.rollout_status, "ok")
+        self.assertEqual(second.rollout_status, "ok")
+        self.assertEqual(driver.codex_rollout_calls(first.rollout).cells, ["FIRST"])
+        self.assertEqual(driver.codex_rollout_calls(second.rollout).cells, ["SECOND"])
+
+    def test_a_missing_or_replaced_rollout_fails_closed(self):
+        home = self.root / "home"
+        done = SimpleNamespace(stdout=driver.fake_stream("codex", [], session_id=UUID), stderr="", returncode=0, timed_out=False)
+        with mock.patch("agent_braid.lightning_hosts.run_process", return_value=done):
+            turn = self.session(home).start("p", self.root)
+        self.assertEqual((turn.rollout, turn.rollout_status), (None, "missing"))
+        # a second file for the same thread appears during the resume
+        writer = self.rollout_writer(home, UUID, [["A"]])
+        with mock.patch("agent_braid.lightning_hosts.run_process", side_effect=writer):
+            first = self.session(home).start("p", self.root)
+
+        def other_file(argv, *args, **kwargs):
+            extra = home / "sessions/2026/12/19"
+            extra.mkdir(parents=True)
+            (extra / f"rollout-2026-12-19T00-00-00-{UUID}.jsonl").write_text(
+                json.dumps({"type": "session_meta", "payload": {"id": UUID}}) + "\n")
+            return done
+        with mock.patch("agent_braid.lightning_hosts.run_process", side_effect=other_file):
+            second = self.session(home).resume(first, "again", self.root)
+        self.assertEqual((second.rollout, second.rollout_status), (None, "ambiguous"))
+
+
+class TokenNoteTests(unittest.TestCase):
+    def test_token_mode_adds_the_note_to_the_host_run_record(self):
+        source = Path(driver.__file__).read_text()
+        self.assertIn("n69.TOKEN_NOTE", source)

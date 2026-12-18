@@ -10,7 +10,9 @@
 #   scripts/spec080_t010_run.sh run DRIVER-ARGS...     build + check + the measured run (10 x 3 per host)
 #
 # DRIVER-ARGS are passed to scripts/spec080_heldout_runs.py --real, for example
-#   --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>
+#   --keys-from-keychain --auth token --model claude-code=claude-sonnet-5-5 --model codex=gpt-6.2-sol \
+#   --model opencode=anthropic/claude-sonnet-5-5
+# (--auth token: Claude Code uses the subscription OAuth token from the keychain; Codex and OpenCode keep their API keys.)
 #
 # Everything the command creates lives under one `mktemp -d` root that the EXIT trap removes (a clone of this
 # checkout at HEAD, the uv cache and uv-managed CPython 3.12, the build and TMPDIR). The only files written outside

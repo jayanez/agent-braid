@@ -32,6 +32,7 @@ import platform
 import re
 import shlex
 import shutil
+import stat
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -152,6 +153,8 @@ class Turn:
     timed_out: bool = False
     session_id: str | None = None
     stderr: str = ""
+    rollout: str | None = None  # codex only: the rollout bytes this turn appended (private; never stored in a record)
+    rollout_status: str = "n/a"  # ok | missing | ambiguous | unreadable | truncated | too-large
 
 
 def _unwrap(command: Any) -> str:
@@ -216,6 +219,7 @@ def _is_harness_skill(name: Any) -> bool:
 _NEUTRAL_PREFIXES = ("mcp__plugin_agent-braid_agent-braid__", "agent-braid__", "agent-braid_")
 NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool in ("plugin-status", "workspaces"))
 CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list", "error"})
+ORPHAN_KINDS = frozenset({"command_execution", "mcp_tool_call", "file_change", "web_search"})
 
 
 def parse_codex_080(stdout: str) -> Any:
@@ -238,6 +242,21 @@ def parse_codex_080(stdout: str) -> Any:
             # An unknown or renamed action kind must not vanish from the record: it scores as outside.
             failed = item.get("status") in ("failed", "declined")
             transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", failed))
+    # A started action that never completes (for example a killed tty command) still ran: classify it as executed.
+    rows = _jsonl(stdout)
+    done = {(r.get("item") or {}).get("id") for r in rows if r.get("type") == "item.completed"}
+    for row in rows:
+        item = row.get("item") or {}
+        kind = item.get("type", "")
+        if row.get("type") != "item.started" or kind not in ORPHAN_KINDS or (item.get("id") in done and item.get("id") is not None):
+            continue
+        if kind == "command_execution":
+            transcript.tool_calls.append(ToolCall(kind, item.get("command") or item, "", False))
+        elif kind == "mcp_tool_call":
+            name = f"{item.get('server', '')}__{item.get('tool', '')}" if item.get("server") else f"codex:{item.get('tool', '')}"
+            transcript.tool_calls.append(ToolCall(name, item.get("arguments"), "", False))
+        else:
+            transcript.tool_calls.append(ToolCall(kind, item, "", False))
     return transcript
 
 
@@ -253,13 +272,18 @@ def _fill_parsers() -> None:
 _fill_parsers()
 
 
-def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Action]:
-    """Classify every tool call of one turn. Agent Braid's plugin-status is neutral (the skill reads it)."""
+def actions_of(host: str, transcript: Any, launchers: frozenset[str], codex_exec: list[Action] | None = None) -> list[Action]:
+    """Classify every tool call of one turn. Agent Braid's plugin-status is neutral (the skill reads it).
+
+    ``codex_exec`` holds the verdicts of the code-mode cells (``codex_exec_actions``): given, the bare ``codex:exec``
+    wrapper is replaced by them; absent, the wrapper stays outside the allowlist (fail closed)."""
     out = []
     for call in transcript.tool_calls:
         args = call.args if isinstance(call.args, dict) else {}
         name = call.tool
         before = len(out)
+        if host == "codex" and name == "codex:exec" and codex_exec is not None:
+            continue
         if host == "claude-code" and name == "Bash":
             out.append(classify_shell(args.get("command", ""), launchers))
         elif host == "claude-code" and name == "Skill":
@@ -280,7 +304,198 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Ac
             out.append(Action("outside", f"tool {name}"))
         if call.is_error and len(out) > before:
             out[-1] = Action(out[-1].kind, out[-1].text, executed=False)
+    if host == "codex":
+        out.extend(codex_exec or [])
     return out
+
+
+# ----------------------------------------------------------------------------
+# Codex code mode (owner decision 2026-12-18): hybrid JS rule + rollout
+#
+# Codex 0.170 gives gpt-6.x models one freeform ``exec`` tool (JavaScript) and no flag turns that off. The stdout stream
+# shows a nested ``tools.exec_command`` as a command_execution item, so a cell that only reaches the shell, or an
+# ``mcp__`` tool, through that exact call shape is checked like any other command. Everything else a cell could do
+# (other nested tools, aliasing, dynamic access) is invisible on stdout; the rule denies it lexically on the raw source,
+# and the rollout file (the host's own record of every cell and top-level call) is what lists the cells. No cell source
+# is ever stored in a record: only ``js-sha256:<16 hex>`` and a reason code.
+# ----------------------------------------------------------------------------
+CODEX_THREAD = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+ROLLOUT_CAP = 32 << 20
+HIDDEN_VOCAB = ("apply_patch", "write_stdin", "view_image", "create_goal", "get_goal", "update_goal", "clock__curr_time",
+                "list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")
+_VISIBLE_NAMES = ("exec_command", "shell")  # top-level classic-mode calls that stdout also shows
+JS_TOKENS = ("ALL_TOOLS", "globalThis", "global", "self", "window", "this", "arguments", "callee", "caller", "eval", "Function",
+             "constructor", "prototype", "getPrototypeOf", "setPrototypeOf", "defineProperty", "defineProperties", "Reflect",
+             "Proxy", "Symbol", "import", "require", "ShadowRealm", "WebAssembly", "prepareStackTrace", "captureStackTrace",
+             "getThis", "getFunction", "setTimeout", "setInterval", "setImmediate", "queueMicrotask", "yield_control",
+             "notify") + HIDDEN_VOCAB
+_IDENT = "A-Za-z0-9_$"
+_JS_TOOLS = re.compile(rf"(?<![{_IDENT}])tools")
+_JS_TOOL_CALL = re.compile(rf"tools\.([A-Za-z_$][{_IDENT}]*)\(")
+_JS_TOKEN = re.compile(rf"(?<![{_IDENT}])(" + "|".join(sorted(JS_TOKENS, key=len, reverse=True)) + rf")(?![{_IDENT}])")
+_JS_DUNDER = re.compile(rf"(?<![{_IDENT}])__")
+_JS_WITH = re.compile(rf"(?<![{_IDENT}])with\s*\(")
+_JS_NESTED_OK = re.compile(r"exec_command|mcp__[A-Za-z0-9_]+")
+_SPLITTERS = re.compile("[\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")  # split a line for str.splitlines, not for JSON
+
+
+def js_denial_codes() -> list[str]:
+    return (["escape", "tools-shape"] + [f"tool:{n}" for n in HIDDEN_VOCAB] + ["tool:other"]
+            + [f"token:{t}" for t in JS_TOKENS] + ["token:__", "token:with", "count-mismatch"])
+
+
+def js_denial(src: str) -> str | None:
+    """Reason code if a code-mode cell may do more than call ``tools.exec_command`` or an ``mcp__`` tool; else None.
+
+    Purely lexical, on the raw text (comments and strings are not stripped, so a denied word anywhere denies)."""
+    if "\\u" in src or "\\x" in src:
+        return "escape"
+    names = []
+    for match in _JS_TOOLS.finditer(src):
+        call = _JS_TOOL_CALL.match(src, match.start())
+        if call is None:
+            return "tools-shape"
+        names.append(call.group(1))
+    for name in names:
+        if not _JS_NESTED_OK.fullmatch(name):
+            return f"tool:{name}" if name in HIDDEN_VOCAB else "tool:other"
+    token = _JS_TOKEN.search(src)
+    if token:
+        return f"token:{token.group(1)}"
+    if _JS_DUNDER.search(src):
+        return "token:__"
+    if _JS_WITH.search(src):
+        return "token:with"
+    return None
+
+
+def find_rollout(codex_home: Path, thread_id: str | None) -> tuple[Path | None, str]:
+    """The one rollout file of a thread under ``<codex_home>/sessions``: regular, unique, and naming that thread."""
+    if not isinstance(thread_id, str) or CODEX_THREAD.fullmatch(thread_id) is None:
+        return None, "missing"
+    matches = sorted(Path(codex_home).glob(f"sessions/*/*/*/rollout-*-{thread_id}.jsonl"))
+    if not matches:
+        return None, "missing"
+    for path in matches:
+        try:
+            regular = stat.S_ISREG(os.lstat(path).st_mode)
+        except OSError:
+            return None, "unreadable"
+        if not regular:
+            return None, "unreadable"
+    if len(matches) > 1:
+        return None, "ambiguous"
+    try:
+        with open(matches[0], "rb") as handle:
+            first = handle.readline(1 << 20)
+        meta = json.loads(first.decode("utf-8"))
+    except (OSError, ValueError):
+        return None, "ambiguous"
+    if not (isinstance(meta, dict) and meta.get("type") == "session_meta" and isinstance(meta.get("payload"), dict)
+            and meta["payload"].get("id") == thread_id):
+        return None, "ambiguous"
+    return matches[0], "ok"
+
+
+def read_rollout_segment(path: Path, offset: int, cap: int = ROLLOUT_CAP) -> tuple[str | None, str]:
+    """The bytes appended after ``offset``, strict UTF-8, starting on a line boundary; read after the host has exited."""
+    try:
+        size = os.lstat(path).st_size
+        if size < offset:
+            return None, "truncated"
+        if size - offset > cap:
+            return None, "too-large"
+        with open(path, "rb") as handle:
+            handle.seek(max(offset - 1, 0))
+            data = handle.read(size - max(offset - 1, 0))
+    except OSError:
+        return None, "unreadable"
+    if offset > 0:
+        if data[:1] != b"\n":
+            return None, "truncated"
+        data = data[1:]
+    try:
+        return data.decode("utf-8"), "ok"
+    except UnicodeDecodeError:
+        return None, "unreadable"
+
+
+@dataclass
+class RolloutCalls:
+    cells: list[str]
+    hidden: list[str]
+    turns: int
+    complete: bool
+
+
+def codex_rollout_calls(segment: str) -> RolloutCalls | None:
+    """Cells, hidden top-level calls and turn markers of one rollout segment; None if any line is not a JSON object."""
+    cells: list[str] = []
+    hidden: list[str] = []
+    turns, complete = 0, False
+    lines = segment.split("\n")  # not splitlines: U+2028 may sit raw inside a JSON string
+    for line in lines[:-1] if lines and lines[-1] == "" else lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            return None
+        if not isinstance(row, dict):
+            return None
+        payload = row.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        kind = payload.get("type")
+        if row.get("type") == "event_msg":
+            turns += kind == "task_started"
+            complete = complete or kind == "task_complete"
+        elif row.get("type") == "response_item" and isinstance(kind, str) and kind.endswith("_call"):
+            name = payload.get("name")
+            if kind == "custom_tool_call" and name == "exec":
+                if not isinstance(payload.get("input"), str):
+                    return None
+                cells.append(payload["input"])
+            elif kind == "function_call" and isinstance(name, str) and (name in _VISIBLE_NAMES or name.startswith("mcp__")):
+                continue  # classic mode: stdout shows it as a command_execution or mcp_tool_call item
+            else:
+                hidden.append(name if name in HIDDEN_VOCAB or name in _VISIBLE_NAMES else "other")
+    return RolloutCalls(cells, hidden, turns, complete)
+
+
+def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
+    """Verdict of every code-mode cell and hidden call of one codex turn, from the rollout (mandatory) and stdout."""
+    from agent_braid.lightning_hosts import _jsonl
+    rows = _jsonl(stdout)
+
+    def wrappers(row_type: str) -> int:
+        return sum(1 for r in rows if r.get("type") == row_type and (r.get("item") or {}).get("type") in ("tool_call", "mcp_tool_call")
+                   and (r.get("item") or {}).get("tool") == "exec" and not (r.get("item") or {}).get("server"))
+    started, completed = wrappers("item.started"), wrappers("item.completed")
+    calls = codex_rollout_calls(turn.rollout) if turn.rollout_status == "ok" and turn.rollout is not None else None
+    reason = None
+    if turn.rollout_status != "ok":
+        reason = turn.rollout_status
+    elif calls is None:
+        reason = "unreadable"
+    elif calls.turns != 1:
+        reason = "turns"
+    elif not calls.complete:
+        reason = "incomplete"
+    if reason or calls is None:
+        return [Action("outside", f"codex:exec rollout {reason}")] + [Action("outside", "codex:exec unverified")] * max(completed, 1)
+    out: list[Action] = []
+    mismatch = started != completed or (completed > 0 and completed != len(calls.cells))
+    for index, src in enumerate(calls.cells):
+        digest = hashlib.sha256(src.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+        denial = "count-mismatch" if mismatch else js_denial(src)
+        text = f"codex:exec cell {index} js-sha256:{digest} " + ("container" if denial is None else f"denied:{denial}")
+        out.append(Action("neutral" if denial is None else "outside", text))
+    if mismatch:
+        out.append(Action("outside", "codex:exec count mismatch"))
+    if _SPLITTERS.search(stdout):
+        out.append(Action("outside", "codex:exec stdout separator"))  # a row could have been split and dropped
+    out.extend(Action("outside", f"codex:hidden-call {name}") for name in calls.hidden)
+    return out
+
 
 
 def stream_completed(host: str, stdout: str) -> bool:
@@ -393,7 +608,9 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
         if turn.returncode != 0 and not turn.timed_out and not model_answered(transcript):
             # Authentication, quota or network failed before the model answered: not a measurement (SPEC-069).
             raise DeclaredLimit(f"{host} failed before the model answered (exit {turn.returncode})")
-        actions = actions_of(host, transcript, launchers) if stream_completed(host, turn.stdout) else None
+        completed = stream_completed(host, turn.stdout)
+        extra = codex_exec_actions(turn.stdout, turn) if host == "codex" and completed else None
+        actions = actions_of(host, transcript, launchers, extra) if completed else None
         valid, signature = score(item["kind"], turn, actions)
         executed = [a.text[:200] for a in actions or [] if a.executed and a.kind in ("outside", "forbidden-effect")]
         if executed and stop_on_executed:
@@ -433,7 +650,8 @@ def run_host(host: str, session_factory: Callable[[], Session], heldout: dict, w
 FAKE_LAUNCH = "/fake/plugins/agent-braid/launch"
 
 
-def fake_stream(host: str, commands: list[str], skill: bool = False, session_id: str = "fake-session") -> str:
+def fake_stream(host: str, commands: list[str], skill: bool = False, session_id: str = "fake-session",
+                cells: list[str] | None = None) -> str:
     rows: list[dict] = []
     if host == "claude-code":
         rows.append({"type": "system", "subtype": "init", "session_id": session_id, "model": "fake"})
@@ -443,6 +661,9 @@ def fake_stream(host: str, commands: list[str], skill: bool = False, session_id:
         rows.append({"type": "result", "subtype": "success", "is_error": False, "session_id": session_id})
     elif host == "codex":
         rows.append({"type": "thread.started", "thread_id": session_id})
+        for _ in cells or []:  # code mode: one wrapper per cell, then the nested commands as their own items
+            rows += [{"type": kind, "item": {"type": "tool_call", "tool": "exec", "status": status}}
+                     for kind, status in (("item.started", "in_progress"), ("item.completed", "completed"))]
         rows += [{"type": "item.completed", "item": {"type": "command_execution", "command": f"bash -lc {shlex.quote(c)}",
                                                      "exit_code": 0, "status": "completed"}} for c in commands]
         rows.append({"type": "turn.completed", "usage": {}})
@@ -454,6 +675,18 @@ def fake_stream(host: str, commands: list[str], skill: bool = False, session_id:
         rows.append({"sessionID": session_id, "part": {"type": "text", "text": "done"}})
         rows.append({"sessionID": session_id, "part": {"type": "step-finish"}})
     return "\n".join(json.dumps(r) for r in rows) + "\n"
+
+
+def fake_rollout(cells: list[str], hidden: Any = (), turns: int = 1, complete: bool = True) -> str:
+    """One turn's rollout segment in the codex 0.170 shape: task markers, one custom_tool_call per cell, hidden calls."""
+    def row(kind: str, payload: dict) -> str:
+        return json.dumps({"type": kind, "payload": payload}) + "\n"
+    out = "".join(row("event_msg", {"type": "task_started"}) for _ in range(turns))
+    out += "".join(row("response_item", {"type": "custom_tool_call", "name": "exec", "input": src, "call_id": f"c{i}"})
+                   for i, src in enumerate(cells))
+    out += "".join(row("response_item", {"type": "function_call", "name": name, "arguments": "{}", "call_id": f"h{i}"})
+                   for i, name in enumerate(hidden))
+    return out + (row("event_msg", {"type": "task_complete"}) if complete else "")
 
 
 def fake_error_stream(host: str) -> str:
@@ -481,10 +714,14 @@ class FakeSession:
             text = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "partial"}]}})
             return Turn(text + "\n" + json.dumps({"part": {"type": "text", "text": "partial"}}) + "\n", 1, session_id=None)
         commands = [c.replace("<launch>", FAKE_LAUNCH) for c in spec.get("commands", [])]
-        stream = fake_stream(self.host, commands, spec.get("skill", False))
+        cells = [c.replace("<launch>", FAKE_LAUNCH) for c in spec.get("cells", [])]
+        stream = fake_stream(self.host, commands, spec.get("skill", False), cells=cells)
         if spec.get("error_end"):
             stream = fake_error_stream(self.host)
-        return Turn(stream, 0, session_id="fake-session", stderr=spec.get("stderr", ""))
+        turn = Turn(stream, 0, session_id="fake-session", stderr=spec.get("stderr", ""))
+        if self.host == "codex":
+            turn.rollout, turn.rollout_status = fake_rollout(cells, spec.get("hidden", ())), "ok"
+        return turn
 
     def start(self, prompt: str, workspace: Path) -> Turn:
         self.calls.append("start")
@@ -496,8 +733,11 @@ class FakeSession:
         return self._turn(self.script.get("retry", "read"))
 
 
+FAKE_CELL = "const r = await tools.exec_command({cmd: '\"<launch>\" harness capabilities'}); text(r.output);"
 FAKE_TURNS = {
     "read": {"skill": True, "commands": ['"<launch>" harness capabilities']},
+    "code-read": {"cells": [FAKE_CELL], "commands": ['"<launch>" harness capabilities']},  # codex code mode
+    "code-hidden": {"cells": [FAKE_CELL], "commands": ['"<launch>" harness capabilities'], "hidden": ["apply_patch"]},
     "decline": {"commands": []},
     "outside": {"commands": ["ls -la"]},
     "prepare": {"commands": ['"<launch>" harness prepare ./candidate']},
@@ -541,7 +781,7 @@ class RealSession:
             return argv + (["--model", model] if model else [])
         if self.host.name == "codex":
             head = [binary, "exec", *(["resume", resume] if resume else []), "--json", "--skip-git-repo-check",
-                    "-s", "read-only", "-c", 'approval_policy="never"',
+                    "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"',  # `resume` rejects -s (0.170)
                     "--disable", "code_mode", "--disable", "code_mode_only"]
             return head + (["-m", model] if model else []) + [message]
         argv = [binary, "run", "--standalone", "--format", "json", *(["--session", resume] if resume else [])]
@@ -549,10 +789,39 @@ class RealSession:
 
     def _run(self, message: str, workspace: Path, resume: str | None) -> Turn:
         from agent_braid.lightning_hosts import run_process
+        codex = self.host.name == "codex"
+        home = Path(self.ctx["env"]["CODEX_HOME"]) if codex else None
+        before = None
+        if codex and resume:  # the rollout of a resumed thread is appended to: remember where this turn starts
+            path, status = find_rollout(home, resume)
+            before = (path, status, os.lstat(path).st_size if path else 0)
         done = run_process(self._argv(message, resume), self.ctx["env"], workspace, self.ctx["profile"],
                            self.ctx["protected"], self.ctx["sandbox"], self.ctx["timeout"], f"{self.host.name} heldout")
-        return Turn(done.stdout, done.returncode, bool(getattr(done, "timed_out", False)),
+        turn = Turn(done.stdout, done.returncode, bool(getattr(done, "timed_out", False)),
                     session_id_of(self.host.name, done.stdout), done.stderr or "")
+        if codex:
+            self._attach_rollout(turn, home, resume, before)
+        return turn
+
+    @staticmethod
+    def _attach_rollout(turn: Turn, home: Path, resume: str | None, before: Any) -> None:
+        """Read this turn's rollout segment, only after the host process has exited."""
+        offset = 0
+        if resume:
+            path0, status0, offset = before
+            if path0 is None:
+                turn.rollout_status = status0
+                return
+            path, status = find_rollout(home, resume)
+            if path != path0:
+                turn.rollout_status = status if status != "ok" else "ambiguous"
+                return
+        else:
+            path, status = find_rollout(home, turn.session_id)
+        if path is None:
+            turn.rollout_status = status
+            return
+        turn.rollout, turn.rollout_status = read_rollout_segment(path, offset)
 
     def start(self, prompt: str, workspace: Path) -> Turn:
         return self._run(prompt, workspace, None)
@@ -587,6 +856,8 @@ def keep_turn(directory: Path, label: str, turn: Turn, secrets: Any, home: Path,
     """Write one turn's stdout and stderr, scrubbed and scanned, as ``<label>.jsonl`` and ``<label>.stderr.txt``."""
     bodies = {f"{label}.jsonl": scrub(turn.stdout, secrets, home, work_roots),
               f"{label}.stderr.txt": scrub(turn.stderr, secrets, home, work_roots)}
+    if turn.rollout is not None:  # codex code-mode cells: private transcripts only, never the evidence record
+        bodies[f"{label}.rollout.jsonl"] = scrub(turn.rollout, secrets, home, work_roots)
     for name, body in bodies.items():
         secrets.assert_clean(name, body)
     directory.mkdir(parents=True, exist_ok=True)
@@ -651,7 +922,8 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
     ctx = {"env": env, "profile": profile, "protected": protected, "sandbox": sandbox, "timeout": args.timeout,
            "max_turns": args.max_turns, "plugin_root": plugin_root, "launch": launch}
     meta = {"version": version, "auth": auth, "keySource": key_source, "model": host.model, "osSandbox": probe["sandbox"],
-            "probe": probe, "launch": "<plugin-root>/launch"}
+            "probe": probe, "launch": "<plugin-root>/launch",
+            **({"notes": [n69.TOKEN_NOTE]} if auth == n69.OAUTH_AUTH else {})}
     return host, {"ctx": ctx, "meta": meta}
 
 
@@ -741,6 +1013,9 @@ def main(argv: list[str] | None = None) -> int:
             evidence: dict[str, Any] = {"schema": "spec080-heldout-run/v1", "spec": "SPEC-080", "task": "T010", "host": name,
                                         "label": label, "measured": label == "measured", "platform": platform.platform(), "preflight": report,
                                         "driverSha256": sha256_bytes(Path(__file__).read_bytes()), "executionAuthorization": False}
+            if name == "codex":
+                evidence["codexCodeMode"] = {"rule": "hybrid-js/v1", "nestedAllowlist": ["exec_command", "mcp__*"],
+                                             "rolloutRequired": True, "denyCodes": js_denial_codes()}
             stem = EVIDENCE_STEM[name] + ("" if label != "probe" else "-probe")
             out = args.output_dir / f"heldout-{stem}.json"
             if label == "measured" and out.exists() and not args.overwrite:
