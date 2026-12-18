@@ -393,7 +393,7 @@ class RealHostArgvTests(Scratch):
 
     def test_codex_and_opencode_resume_forms(self):
         self.assertEqual(self.session("codex")._argv("again", "t-1")[1:4], ["exec", "resume", "t-1"])
-        self.assertIn('sandbox_mode="read-only"', self.session("codex")._argv("hi", None))
+        self.assertIn('sandbox_mode="danger-full-access"', self.session("codex")._argv("hi", None))
         argv = self.session("opencode")._argv("again", "ses_1")
         self.assertEqual(argv[argv.index("--session") + 1], "ses_1")
 
@@ -872,7 +872,10 @@ class CodexRolloutTests(Scratch):
         evidence = json.loads((self.root / "heldout-codex.json").read_text())
         rule = evidence["codexCodeMode"]
         from scripts import spec080_js_cells as js_cells
-        self.assertEqual(rule["rule"], "ast-allowlist/v1")
+        self.assertEqual(rule["rule"], "ast-allowlist/v2")
+        self.assertEqual(rule["sandboxMode"], "danger-full-access")
+        self.assertEqual(rule["outerSandbox"], "sandbox-exec:codex")
+        self.assertIs(rule["codeModeFlagsStopCodeMode"], False)
         self.assertEqual(rule["parser"], {"name": "acorn", "version": js_cells.ACORN_VERSION, "sha256": js_cells.ACORN_SHA256,
                                           "ecmaVersion": 2022, "sourceType": "module"})
         self.assertRegex(rule["node"], r"^\d+\.\d+\.\d+")
@@ -1044,10 +1047,17 @@ class CodexArgvAndSessionTests(Scratch):
         for resume in (None, UUID):
             argv = session._argv("hi", resume)
             self.assertNotIn("-s", argv)
-            self.assertIn("sandbox_mode=\"read-only\"", argv)
+            self.assertNotIn('sandbox_mode="read-only"', argv)
+            self.assertIn("sandbox_mode=\"danger-full-access\"", argv)
             self.assertIn("approval_policy=\"never\"", argv)
-            self.assertEqual(argv[argv.index("sandbox_mode=\"read-only\"") - 1], "-c")
+            self.assertEqual(argv[argv.index("sandbox_mode=\"danger-full-access\"") - 1], "-c")
+            self.assertEqual(argv[argv.index("approval_policy=\"never\"") - 1], "-c")
+            self.assertFalse([a for a in argv if "dangerously" in a or "bypass" in a], argv)
+            # the code-mode flags stay, but they do not stop code mode on 0.170 (observed in the fourth probe)
+            self.assertEqual(argv[argv.index("--disable") + 1], "code_mode")
+            self.assertIn("code_mode_only", argv)
         self.assertEqual(session._argv("again", UUID)[1:4], ["exec", "resume", UUID])
+        self.assertEqual(session._argv("hi", None)[1], "exec")
 
     def rollout_writer(self, home, thread, cells_per_call):
         calls = iter(cells_per_call)
@@ -1283,7 +1293,7 @@ class ClaudeAgentRouteTests(Scratch):
 
 
 class CodexVersionTests(Scratch):
-    """ast-allowlist/v1 was verified on Codex 0.170.0 only: another version stops before any session."""
+    """ast-allowlist/v2 was verified on Codex 0.170.0 only: another version stops before any session."""
 
     def codex_context(self, version):
         from agent_braid.lightning_hosts import Profile, Secrets
@@ -1300,7 +1310,17 @@ class CodexVersionTests(Scratch):
                 mock.patch.object(n69, "install_plugin", return_value=plugin), \
                 mock.patch.object(n69, "version_of", return_value=version), \
                 mock.patch("agent_braid.lightning_hosts.probe_isolation", return_value={"sandbox": "sb"}):
-            return driver.real_host_context("codex", args, profile, [], SimpleNamespace(tool="sandbox-exec"), secrets, plugin)
+            return driver.real_host_context("codex", args, profile, [], self.codex_sandbox(), secrets, plugin)
+
+    def codex_sandbox(self, **kwargs):
+        record = {"sandbox": "sandbox-exec:codex", "profileSha256": "0" * 64, "writeInsideOk": True, "writeOutsideDenied": True}
+        self.probes = []
+
+        def probe_writes(env, profile):
+            self.probes.append((env, profile))
+            return record
+
+        return SimpleNamespace(tool="sandbox-exec", probe_writes=probe_writes, **kwargs)
 
     def test_the_verified_version_runs_and_is_recorded(self):
         self.assertEqual(driver.CODEX_VERIFIED_VERSION, "0.170.0")
@@ -1309,12 +1329,62 @@ class CodexVersionTests(Scratch):
         self.assertEqual(driver.code_mode_record({"acorn": "a", "sha256": "s", "node": "n"})["codexVerifiedVersion"], "0.170.0")
         self.assertNotIn("codexVerifiedVersion", driver.host_run_meta("v", "a", "k", "m", {"sandbox": "s"}))
 
+    def test_the_codex_write_probe_runs_once_on_the_session_env_and_its_record_is_in_the_run_meta(self):
+        _host, prepared = self.codex_context("codex-cli 0.170.0")
+        self.assertEqual(len(self.probes), 1)
+        env, profile = self.probes[0]
+        self.assertIs(profile, prepared["ctx"]["profile"])
+        self.assertEqual(env, prepared["ctx"]["env"])
+        self.assertEqual(prepared["meta"]["codexSandbox"]["writeInsideOk"], True)
+        self.assertEqual(prepared["meta"]["codexSandbox"]["profileSha256"], "0" * 64)
+        self.assertNotIn("codexSandbox", driver.host_run_meta("v", "a", "k", "m", {"sandbox": "s"}))
+
+    def test_a_failing_write_probe_stops_before_the_plugin_is_installed(self):
+        from agent_braid.lightning_hosts import SafetyStop
+        from scripts import spec069_native_runs as n69
+        installed = []
+        sandbox = SimpleNamespace(tool="sandbox-exec", probe_writes=mock.Mock(side_effect=SafetyStop("probe failed")))
+        from agent_braid.lightning_hosts import Profile, Secrets
+        profile = Profile(prefix="spec080-test-")
+        self.addCleanup(profile.teardown)
+        args = SimpleNamespace(model=[], auth="key", keys_from_keychain=True, security_bin="/nonexistent", timeout=5, max_turns=2,
+                               auth_profile_dir=None, fake_hosts=False, opencode_bin=None, claude_bin=None, codex_bin=None)
+        with mock.patch.object(n69, "host_binary", return_value=Path("/opt/homebrew/bin/codex")), \
+                mock.patch.object(n69, "acquire_credential", return_value=("sk-dummy-0001", "api-key", "env")), \
+                mock.patch.object(n69, "install_plugin", side_effect=lambda *a, **k: installed.append(1)), \
+                mock.patch.object(n69, "version_of", return_value="codex-cli 0.170.0"), \
+                mock.patch("agent_braid.lightning_hosts.probe_isolation", return_value={"sandbox": "sb"}):
+            with self.assertRaises(SafetyStop):
+                driver.real_host_context("codex", args, profile, [], sandbox, Secrets(), self.root)
+        self.assertEqual(installed, [])
+
+    def test_a_codex_sandbox_without_a_write_probe_is_a_declared_limit(self):
+        from scripts import spec069_native_runs as n69
+        with mock.patch.object(CodexVersionTests, "codex_sandbox", lambda self_, **k: SimpleNamespace(tool="sandbox-exec")):
+            with self.assertRaises(n69.DeclaredLimit):
+                self.codex_context("codex-cli 0.170.0")
+
+    def test_only_codex_gets_the_write_deny_sandbox_and_its_protected_list(self):
+        from agent_braid.lightning_hosts import OsSandbox, Profile, real_home
+        from scripts import spec080_codex_sandbox as box
+        profile = Profile(prefix="spec080-test-")
+        self.addCleanup(profile.teardown)
+        default_sandbox, default_protected = OsSandbox([]), []
+        for name in ("claude-code", "opencode"):
+            self.assertEqual(driver.host_isolation(name, profile, default_protected, default_sandbox), (default_sandbox, default_protected))
+        sandbox, protected = driver.host_isolation("codex", profile, default_protected, default_sandbox)
+        self.assertIsInstance(sandbox, box.CodexSandbox)
+        self.assertEqual(protected, box.codex_protected(real_home()))
+        self.assertEqual(sandbox.writable_roots, [profile.root])
+        # Linux CI has no sandbox-exec: the sandbox then names itself "none" and a real run refuses to start.
+        self.assertEqual(sandbox.name, "sandbox-exec:codex" if sandbox.tool else "none")
+
     def test_any_other_codex_version_is_a_declared_limit_before_a_run(self):
         from scripts import spec069_native_runs as n69
         for version in ("codex-cli 0.171.0", "codex-cli 0.169.9", "codex-cli 0.170.1", "codex-cli 0.170.0-alpha.1", "unknown", ""):
             with self.subTest(version=version), self.assertRaises(n69.DeclaredLimit) as caught:
                 self.codex_context(version)
-            self.assertEqual(str(caught.exception), "codex version not verified for ast-allowlist/v1")
+            self.assertEqual(str(caught.exception), "codex version not verified for ast-allowlist/v2")
 
 
 
@@ -1376,6 +1446,35 @@ class CodexPreflightTests(Scratch):
                 self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "codex-version-unverified"))
                 self.assertIn(str(stub), out["detail"])
                 self.assertIn(driver.CODEX_VERIFIED_VERSION, out["detail"])
+                self.assertIn("ast-allowlist/v2 was verified", out["detail"])
+
+    @requires_node
+    def test_main_gives_codex_the_write_deny_sandbox_and_the_other_hosts_the_default_one(self):
+        from agent_braid.lightning_hosts import DeclaredLimit, real_home
+        from scripts import spec080_codex_sandbox as box
+        plugin = self.root / "plugin"
+        (plugin / "skills/harness").mkdir(parents=True)
+        (plugin / "skills/harness/SKILL.md").write_bytes(driver.SKILL.read_bytes())
+        (plugin / "launch").write_text("#!/bin/sh\n")
+        seen = {}
+
+        def context(name, args, profile, protected, sandbox, secrets, plugin_dir):
+            seen[name] = (sandbox, protected, profile)
+            raise DeclaredLimit("stopped by the test")
+
+        stub = codex_stub(self.root, "codex-cli 0.170.0")
+        with mock.patch.object(driver, "real_host_context", context), mock.patch.object(sys, "stderr", io.StringIO()):
+            code, out = main_json("--real", "--hosts", "codex,claude-code", "--plugin-dir", str(plugin), "--codex-bin", str(stub),
+                                  "--output-dir", str(self.root / "out"), "--transcripts-dir", str(self.root / "tr"))
+        self.assertEqual(code, driver.EXIT_LIMIT, out)
+        codex_box, codex_paths, profile = seen["codex"]
+        self.assertIsInstance(codex_box, box.CodexSandbox)
+        self.assertEqual(codex_paths, box.codex_protected(real_home()))
+        self.assertEqual(codex_box.writable_roots, [profile.root])
+        other_box, other_paths, _ = seen["claude-code"]
+        self.assertNotIsInstance(other_box, box.CodexSandbox)
+        self.assertEqual(other_box.name in ("sandbox-exec", "none"), True)
+        self.assertNotEqual(other_paths, codex_paths)
 
     @requires_node
     def test_the_verified_version_passes_and_the_report_names_binary_and_version(self):

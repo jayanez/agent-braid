@@ -346,7 +346,7 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str], codex_exec
 
 
 # ----------------------------------------------------------------------------
-# Codex code mode (owner decision 2026-12-18): AST allowlist (ast-allowlist/v1) + rollout
+# Codex code mode (owner decision 2026-12-18): AST allowlist (ast-allowlist/v2) + rollout
 #
 # Codex 0.170 gives gpt-6.x models one freeform ``exec`` tool (JavaScript) and no flag turns that off. The stdout stream
 # shows a nested ``tools.exec_command`` as a command_execution item, so a cell that only reaches the shell, or one of
@@ -780,6 +780,12 @@ def harness_allowed_bash(launch: Path) -> list[str]:  # launch is resolved
         [f'Bash("{launch}" harness {name}:*)' for name in READ_COMMANDS]
 
 
+# Codex's own seatbelt cannot nest inside the driver's (a nested exec_command exits 71, observed in the fourth probe), so Codex
+# runs with its own sandbox off inside ONE stricter outer profile that the driver applies to the whole host process
+# (owner decision 2026-12-18, scripts/spec080_codex_sandbox.py). The outer profile is the only write enforcement.
+CODEX_SANDBOX_MODE = "danger-full-access"
+
+
 class RealSession:
     """One fresh host session per attempt; the retry resumes the same session id."""
 
@@ -796,8 +802,8 @@ class RealSession:
             return argv + (["--model", model] if model else [])
         if self.host.name == "codex":
             head = [binary, "exec", *(["resume", resume] if resume else []), "--json", "--skip-git-repo-check",
-                    "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"',  # `resume` rejects -s (0.170)
-                    "--disable", "code_mode", "--disable", "code_mode_only"]
+                    "-c", f'sandbox_mode="{CODEX_SANDBOX_MODE}"', "-c", 'approval_policy="never"',  # `resume` rejects -s (0.170)
+                    "--disable", "code_mode", "--disable", "code_mode_only"]  # the flags do not stop code mode on 0.170
             return head + (["-m", model] if model else []) + [message]
         argv = [binary, "run", "--standalone", "--format", "json", *(["--session", resume] if resume else [])]
         return argv + (["-m", model] if model else []) + [message]
@@ -951,7 +957,7 @@ def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) 
     path.write_text(json.dumps(config))
 
 
-CODEX_VERIFIED_VERSION = "0.170.0"  # the Codex CLI on which ast-allowlist/v1 was verified (offline): nested exec_command and MCP
+CODEX_VERIFIED_VERSION = "0.170.0"  # the Codex CLI on which ast-allowlist/v2 was verified (offline): nested exec_command and MCP
 # calls of a passing cell are scored from stdout only, so a different version needs a new verification before a real run
 
 
@@ -986,7 +992,7 @@ def preflight_codex(args: argparse.Namespace) -> dict | None:
         check_codex_version(version)
     except DeclaredLimit:
         raise DriverRefusal("codex-version-unverified",
-                            f"{binary} reports {version!r}; ast-allowlist/v1 was verified on codex-cli {CODEX_VERIFIED_VERSION} only; "
+                            f"{binary} reports {version!r}; {js_cells.RULE} was verified on codex-cli {CODEX_VERIFIED_VERSION} only; "
                             "pass --codex-bin with that version") from None
     return {"binary": str(binary), "version": version}
 
@@ -997,11 +1003,12 @@ def code_mode_record(parser: dict) -> dict:
             "parser": {"name": "acorn", "version": parser["acorn"], "sha256": parser["sha256"],
                        "ecmaVersion": js_cells.ECMA_VERSION, "sourceType": "module"},
             "node": parser["node"], "codexVerifiedVersion": CODEX_VERIFIED_VERSION, "nestedCallees": sorted(js_cells.TOOL_CALLEES), "rolloutRequired": True,
+            "sandboxMode": CODEX_SANDBOX_MODE, "outerSandbox": "sandbox-exec:codex", "codeModeFlagsStopCodeMode": False,
             "denyCodes": js_cells.cell_denial_codes()}
 
 
 def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: dict, route: str | None = None,
-                  claude_code_version: Any = None, codex_verified_version: Any = None) -> dict:
+                  claude_code_version: Any = None, codex_verified_version: Any = None, codex_sandbox: Any = None) -> dict:
     """The ``hostRun`` record of a real run; in token mode it carries the SPEC-069 token note, on the claude-agent route also its caveat."""
     from scripts import spec069_native_runs as n69
     notes = ([n69.TOKEN_NOTE] if auth == n69.OAUTH_AUTH else []) + ([CLAUDE_AGENT_NOTE] if route == "claude-agent" else [])
@@ -1009,7 +1016,18 @@ def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: d
             "probe": probe, "launch": "<plugin-root>/launch",
             **({"route": route} if route else {}), **({"claudeCodeVersion": claude_code_version} if claude_code_version else {}),
             **({"codexVerifiedVersion": codex_verified_version} if codex_verified_version else {}),
+            **({"codexSandbox": codex_sandbox} if codex_sandbox else {}),
             **({"notes": notes} if notes else {})}
+
+
+def host_isolation(name: str, profile: Any, protected: list[Path], sandbox: Any) -> tuple[Any, list[Path]]:
+    """The OS sandbox and protected paths of one host. Codex gets the driver-owned write-deny profile (its own sandbox is off)."""
+    if name != "codex":
+        return sandbox, protected
+    from agent_braid.lightning_hosts import real_home
+    from scripts.spec080_codex_sandbox import CodexSandbox, codex_protected
+    codex_paths = codex_protected(real_home())
+    return CodexSandbox(codex_paths, [profile.root]), codex_paths
 
 
 def real_host_context(name: str, args: argparse.Namespace, profile: Any, protected: list[Path], sandbox: Any,
@@ -1039,6 +1057,12 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
     if not sandbox.tool:
         raise n69.DeclaredLimit("no OS sandbox on this platform; a real run refuses to start without one")
     probe = probe_isolation(env, Path(env["HOME"]), sandbox, protected)
+    codex_sandbox = None
+    if name == "codex":  # the outer profile is the only write enforcement: prove it once per host, before the plugin install (not per session)
+        probe_writes = getattr(sandbox, "probe_writes", None)
+        if not callable(probe_writes):
+            raise n69.DeclaredLimit("codex needs the driver-owned write-deny sandbox (scripts/spec080_codex_sandbox.py)")
+        codex_sandbox = probe_writes(env, profile)
     cwd = profile.make("hosts", name, "install-cwd")
     plugin_root = n69.install_plugin(host, plugin_dir, env, profile, cwd, protected, sandbox, args)
     launch = plugin_root / "launch"
@@ -1059,7 +1083,7 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
     ctx = {"env": env, "profile": profile, "protected": protected, "sandbox": sandbox, "timeout": args.timeout,
            "max_turns": args.max_turns, "plugin_root": plugin_root, "launch": launch}
     meta = host_run_meta(version, auth, key_source, host.model, probe, "claude-agent" if agent else None, claude_version,
-                         CODEX_VERIFIED_VERSION if name == "codex" else None)
+                         CODEX_VERIFIED_VERSION if name == "codex" else None, codex_sandbox)
     return host, {"ctx": ctx, "meta": meta}
 
 
@@ -1180,7 +1204,8 @@ def main(argv: list[str] | None = None) -> int:
                     records = run_host(name, lambda: FakeSession(name, script), heldout, workspace, launchers,
                                        args.repetitions or None, args.limit_prompts, keep, stop_on_executed=False)
                 else:
-                    host, prepared = real_host_context(name, args, profile, protected, sandbox, secrets, args.plugin_dir)
+                    host_sandbox, host_protected = host_isolation(name, profile, protected, sandbox)
+                    host, prepared = real_host_context(name, args, profile, host_protected, host_sandbox, secrets, args.plugin_dir)
                     launch = prepared["ctx"]["launch"]
                     evidence["hostRun"] = prepared["meta"]
                     records = run_host(name, lambda: RealSession(host, prepared["ctx"]), heldout, workspace,
