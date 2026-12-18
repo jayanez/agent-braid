@@ -19,6 +19,7 @@ from __future__ import annotations
 import bisect
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -44,6 +45,9 @@ TOOL_CALLEES = {"exec_command": (1, 1), "mcp__agent_braid__plugin_status": (0, 1
 # Result fields a cell may read. None of them is a function on any built-in prototype (tested under node).
 PROPS = frozenset({"output", "exit_code", "stdout", "stderr", "content", "structuredContent", "isError", "text", "type",
                    "message", "name", "length", "status"})
+EXEC_ARG_KEYS = frozenset({"cmd", "yield_time_ms", "max_output_tokens"})  # every other exec_command argument stops the cell
+# Object keys that name a built-in prototype member. Defence in depth: values are never functions in an allowed cell, and
+# member reads are limited to PROPS, so these keys are not a path to a function on their own.
 DENIED_KEYS = frozenset({"__proto__", "constructor", "toString", "valueOf", "toLocaleString", "toJSON", "then"})
 RESERVED = frozenset({"tools", "text", "String", "JSON", "undefined"})
 BINDING = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -85,7 +89,7 @@ FIELDS: dict[str, frozenset[str]] = {name: frozenset(fields.split()) for name, f
 _CODES = ("too-large", "line-terminator", "escape", "non-bmp",  # lexical preconditions (no parser needed)
           "parser-hash", "parser-unavailable", "parser-version", "parser-error", "parse",  # the parser
           "depth", "node:other", "non-ascii", "tools-position", "identifier-raw",  # the AST rule
-          "global", "tools-shape", "callee", "args", "member", "index", "key", "binding", "shadow", "kind", "declaration",
+          "global", "tools-shape", "callee", "args", "exec-args", "member", "index", "key", "binding", "shadow", "kind", "declaration",
           "directive", "for-of", "literal", "operator", "optional", "template", "assign", "array", "property", "unary",
           "count-mismatch")  # the last is set by the driver when stdout wrappers and rollout cells disagree
 
@@ -436,6 +440,11 @@ class _Checker:
                 if not low <= len(args) <= high:
                     raise _Stop("args")
                 self.tools_starts.add(obj["start"])
+                if args:
+                    if method == "exec_command":
+                        self.exec_args(args[0], depth + 1, scopes)
+                    elif not (isinstance(args[0], dict) and args[0].get("type") == "ObjectExpression"):
+                        raise _Stop("args")
             elif owner == "JSON" and method == "stringify":
                 if not 1 <= len(args) <= 3:
                     raise _Stop("args")
@@ -453,6 +462,42 @@ class _Checker:
             raise _Stop("callee")
         for a in args:
             self.expr(a, depth + 1, scopes)
+
+    def exec_args(self, arg: Any, depth: int, scopes: list[set[str]]) -> None:
+        """``tools.exec_command`` takes an object of ``cmd`` and, optionally, two plain numbers: nothing that changes the
+        working directory, the sandbox, the shell or the TTY of the command (workdir, sandbox_permissions, ...)."""
+        if not (isinstance(arg, dict) and arg.get("type") == "ObjectExpression"):
+            raise _Stop("exec-args")
+        arg = self.node(arg, "ObjectExpression", depth)
+        if not isinstance(arg["properties"], list):
+            raise _Stop("exec-args")
+        seen: set[str] = set()
+        for p in arg["properties"]:
+            if not (isinstance(p, dict) and p.get("type") == "Property"):
+                raise _Stop("exec-args")
+            if p.get("kind") != "init" or p.get("method") is not False or p.get("computed") is not False:
+                raise _Stop("exec-args")
+            key, value = p.get("key"), p.get("value")
+            if isinstance(key, dict) and key.get("type") == "Identifier" and isinstance(key.get("name"), str):
+                name = key["name"]
+            elif isinstance(key, dict) and key.get("type") == "Literal" and isinstance(key.get("value"), str):
+                name = key["value"]
+            else:
+                raise _Stop("exec-args")
+            if name in seen or name not in EXEC_ARG_KEYS:
+                raise _Stop("exec-args")
+            seen.add(name)
+            kind = value.get("type") if isinstance(value, dict) else None
+            if name == "cmd":
+                ok = kind == "TemplateLiteral" or (kind == "Literal" and isinstance(value.get("value"), str)) or (
+                    kind == "Identifier" and isinstance(value.get("name"), str) and self.local(value["name"], scopes))
+            else:
+                number = value.get("value") if kind == "Literal" else None
+                ok = isinstance(number, (int, float)) and not isinstance(number, bool) and math.isfinite(number)
+            if not ok:
+                raise _Stop("exec-args")
+        if "cmd" not in seen:
+            raise _Stop("exec-args")
 
     def assignment(self, n: Any, depth: int, scopes: list[set[str]]) -> None:
         n = self.node(n, "AssignmentExpression", depth)

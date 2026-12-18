@@ -275,6 +275,36 @@ class DenialTests(unittest.TestCase):
             with self.subTest(body=body[:160]):
                 self.assertIsNone(code, body[:160])
 
+    def test_exec_command_takes_only_cmd_and_two_plain_numbers(self):
+        forbidden = ("workdir: '/'", "tty: true", "sandbox_permissions: 'require_escalated'", "justification: 'x'",
+                     "prefix_rule: ['a']", "login: true", "shell: '/bin/sh'", "'workdir': '/'", "yield_time_ms: 1, workdir: '/'",
+                     "foo: 1", "workdir: 1", "tty: 1", "sandbox_permissions: 1", "login: 1")
+        stop = [f"await tools.exec_command({{cmd: 'a', {body}}});" for body in forbidden]
+        stop += ["await tools.exec_command({workdir: '/', cmd: 'a'});", "await tools.exec_command({});", "await tools.exec_command({yield_time_ms: 5});",
+                 "const o = {cmd: 'a'}; await tools.exec_command(o);", "await tools.exec_command({...{}, cmd: 'a'});",
+                 "const k = 'cmd'; await tools.exec_command({[k]: 'a'});", "await tools.exec_command({cmd: 'a', cmd: 'b'});",
+                 "await tools.exec_command({cmd: 1});", "await tools.exec_command({cmd: 'a', yield_time_ms: '5'});",
+                 "await tools.exec_command({cmd: 'a', max_output_tokens: -1});", "await tools.exec_command({cmd: 'a', yield_time_ms: 1e999});",
+                 "await tools.exec_command({cmd: String(1)});", "await tools.exec_command('a');",
+                 "await tools.exec_command({cmd() { return 'a' }});"]
+        for body, code in zip(stop, cells.cell_denials(stop)):
+            with self.subTest(body=body[:100]):
+                self.assertIn(code, ("exec-args", "args", "node:other"), body)
+        self.assertEqual([c for c in cells.cell_denials(stop[:len(forbidden)] + stop[len(forbidden):len(forbidden) + 2])],
+                         ["exec-args"] * (len(forbidden) + 2))
+        ok = ["await tools.exec_command({cmd: 'a'});", "await tools.exec_command({cmd: `a ${String(1)}`, yield_time_ms: 1000});",
+              "const c = 'x'; await tools.exec_command({cmd: c, max_output_tokens: 2000, yield_time_ms: 5});",
+              "const cmd = 'x'; await tools.exec_command({cmd});", "await tools.exec_command({'cmd': 'a', 'yield_time_ms': 1.5});"]
+        self.assertEqual(cells.cell_denials(ok), [None] * 5)
+        self.assertIn("exec-args", cells.cell_denial_codes())
+
+    def test_an_mcp_call_takes_no_argument_or_an_object(self):
+        stop = ["await tools.mcp__agent_braid__workspaces('x');", "const o = {}; await tools.mcp__agent_braid__plugin_status(o);",
+                "await tools.mcp__agent_braid__workspaces([]);"]
+        self.assertEqual(cells.cell_denials(stop), ["args"] * 3)
+        self.assertEqual(cells.cell_denials(["await tools.mcp__agent_braid__workspaces();",
+                                             "await tools.mcp__agent_braid__workspaces({});"]), [None, None])
+
     def test_the_second_review_bypasses_stop_with_a_code(self):
         batch = cells.cell_denials(list(REVERIFY.values()))
         self.assertTrue(all(isinstance(code, str) and code for code in batch), batch)
