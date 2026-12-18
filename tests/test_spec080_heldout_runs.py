@@ -1161,7 +1161,7 @@ class ClaudeAgentRouteTests(Scratch):
         self.assertIsNone(driver.opencode_version("unknown"))
 
     def test_the_child_environment_holds_the_token_and_no_api_key(self):
-        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "sk-ant-api03-LEAKED-0000", "CLAUDE_CODE_OAUTH_TOKEN": "other"}):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "api-key-must-not-reach-the-child", "CLAUDE_CODE_OAUTH_TOKEN": "other"}):
             host, prepared, env, secrets = self.context(self.args())
         self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "tok-SECRET-0001")
         self.assertNotIn("ANTHROPIC_API_KEY", env)
