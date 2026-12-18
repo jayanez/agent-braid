@@ -15,7 +15,7 @@ version 3 only (`AGPL-3.0-only`):
 - `agent_braid/**`
 - `examples/**`
 - `schemas/**`
-- `scripts/**`
+- `scripts/**`, except `scripts/vendor/acorn/**` (vendored MIT third-party material, see below)
 - future source code, build definitions, executable fixtures, and automation,
   unless a file explicitly states another license
 
@@ -57,6 +57,10 @@ and the matching `.claude/skills/` paths retain MIT terms; see
 Vendored Three.js r186 prebuilt modules and the upstream license under
 `integrations/agent-braid-view/web/vendor/three/**` retain MIT terms; see
 `LICENSES/three-MIT.txt`, `integrations/agent-braid-view/web/vendor/manifest.json` and
+`docs/development/THIRD_PARTY.md`.
+Vendored Acorn 8.19.2 (unmodified `dist/acorn.js` and the upstream `LICENSE`) under
+`scripts/vendor/acorn/**` retains MIT terms; see `LICENSES/acorn-MIT.txt`,
+`scripts/vendor/acorn/manifest.json`, `docs/adr/0048-vendored-acorn-cell-parser.md` and
 `docs/development/THIRD_PARTY.md`.
 Our `.specify/templates/overrides/**`, Spec Kit editorial skill bodies and `specs/**`
 documentation use `CC-BY-SA-4.0`. Own generators, validators, tests and executable

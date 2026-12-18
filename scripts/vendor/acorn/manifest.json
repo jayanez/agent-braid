@@ -1,0 +1,24 @@
+{
+  "package": "acorn",
+  "version": "8.19.2",
+  "sourceUrl": "https://registry.npmjs.org/acorn/-/acorn-8.19.2.tgz",
+  "integrity": "sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==",
+  "downloadedTarball": {
+    "bytes": 135632,
+    "sha512": "sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==",
+    "sha512Hex": "5255f3d5b9bee63af9f3eeb06c86e9d9da147855bc8fe690ccb42374fe68de3ca6609e06cd071882a10aacc5c6fb8192690dd407aa45e939adc50c0b98baba80",
+    "matchesIntegrity": true
+  },
+  "license": "MIT",
+  "files": {
+    "acorn.js": {
+      "from": "package/dist/acorn.js",
+      "sha256": "840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc"
+    },
+    "LICENSE": {
+      "from": "package/LICENSE",
+      "sha256": "76a876cf886ff9be2a8b5e2e86514fed06223c8c9f0c1e9ee9606e93841e00b7"
+    }
+  },
+  "receipt": "Verified 2026-12-18 by the agent: the downloaded tarball's SHA-512 equals the npm integrity before extraction; the two vendored files are byte-identical to the extracted files; nothing from the package was executed except loading acorn.js under node as the cell parser (docs/adr/0048-vendored-acorn-cell-parser.md)."
+}

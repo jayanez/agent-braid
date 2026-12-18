@@ -150,3 +150,22 @@ configuration; content-bearing payloads become digests. No verl, vLLM, torch,
 Ray, tracer, `.poml` tooling, example, dataset, documentation, dashboard or
 branding is imported. The name "Braid Lightning" credits the upstream project
 and implies no endorsement by Microsoft.
+
+## Acorn (Codex code-mode cell parser)
+
+Pinned source: npm package `acorn` 8.19.2, tarball
+`https://registry.npmjs.org/acorn/-/acorn-8.19.2.tgz`, registry integrity
+`sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==`,
+Copyright (C) 2012-2022 by various contributors (see AUTHORS), MIT. The upstream license
+is retained in [`LICENSES/acorn-MIT.txt`](../../LICENSES/acorn-MIT.txt) and next to the
+files. Decision: [ADR 0048](../adr/0048-vendored-acorn-cell-parser.md) (founder decision
+of 2026-12-18).
+
+Exactly two files are vendored, byte-identical to the tarball, under
+`scripts/vendor/acorn/`: `acorn.js` (from `dist/`) and `LICENSE`. Their SHA-256 are in
+`scripts/vendor/acorn/manifest.json`, which also records the downloaded tarball's SHA-512
+(equal to the registry integrity, checked before extraction). The parser is used only by
+`scripts/spec080_js_cells.py` to parse Codex code-mode cells under node 18 or newer; the
+module pins the file's SHA-256 and the Acorn version. Other upstream files, the command
+line tool and the ES module build are not vendored; updates repeat the manifest and the
+provenance check and require review.

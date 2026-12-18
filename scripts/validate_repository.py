@@ -312,12 +312,15 @@ def validate_licensing(failures: list[str]) -> None:
         error("LICENSE missing vendored Python skills exception", failures)
     if "LICENSES/three-MIT.txt" not in license_text:
         error("LICENSE missing vendored Three.js exception", failures)
+    if "LICENSES/acorn-MIT.txt" not in license_text or "scripts/vendor/acorn/**" not in license_text:
+        error("LICENSE missing vendored Acorn exception", failures)
 
     canonical_markers = {
         "LICENSES/AGPL-3.0-only.txt": "GNU AFFERO GENERAL PUBLIC LICENSE",
         "LICENSES/CC-BY-SA-4.0.txt": "Attribution-ShareAlike 4.0 International",
         "LICENSES/python-skills-MIT.txt": "Copyright (c) 2025 Will McGinnis",
         "LICENSES/three-MIT.txt": "Copyright © 2010-2026 three.js authors",
+        "LICENSES/acorn-MIT.txt": "Copyright (C) 2012-2022 by various contributors",
     }
     for relative, marker in canonical_markers.items():
         path = ROOT / relative
@@ -333,6 +336,8 @@ def validate_licensing(failures: list[str]) -> None:
             error("NOTICE must preserve the vendored Python skills attribution", failures)
         if "three.js authors" not in notice:
             error("NOTICE must preserve the vendored Three.js attribution", failures)
+        if "by various contributors" not in notice or "Acorn" not in notice:
+            error("NOTICE must preserve the vendored Acorn attribution", failures)
 
     for path in repository_files():
         if not path.is_file() or ".git" in path.parts or "LICENSES" in path.parts:
