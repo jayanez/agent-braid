@@ -69,6 +69,15 @@ class OwnerCommandTests(unittest.TestCase):
         self.assertIn("node --version", text)
         self.assertIn("printf 'node: %s", text)
 
+    def test_the_dry_run_verifies_the_codex_binary_the_run_will_use_before_the_yes_line(self):
+        text = SCRIPT.read_text()
+        self.assertIn('--codex-bin "$(command -v codex)"', text.split("set -euo pipefail")[0])
+        dry, yes = text.index('step "dry run"'), text.index('YES="yes spec080')
+        self.assertLess(dry, yes)
+        self.assertIn('${CODEX_ARGS[@]+"${CODEX_ARGS[@]}"}', text[dry:yes])
+        self.assertIn("--codex-bin=*", text[:dry])
+        subprocess.run(["bash", "-n", str(SCRIPT)], check=True)
+
     def test_the_plan_names_this_script_and_bounds_the_runs(self):
         plan = json.loads(PLAN.read_text())
         self.assertIs(plan["executionAuthorization"], False)

@@ -31,6 +31,14 @@ def main_json(*argv: str) -> tuple[int, dict]:
     return code, json.loads(out.getvalue())
 
 
+def codex_stub(root: Path, version_line: str, name: str = "codex") -> Path:
+    """An executable that answers ``--version`` like a Codex CLI would (a stand-in; it starts no session)."""
+    path = root / name
+    path.write_text(f"#!/bin/sh\necho '{version_line}'\n")
+    path.chmod(0o755)
+    return path
+
+
 class Scratch(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
@@ -88,12 +96,12 @@ class PreflightTests(Scratch):
 
     @requires_node
     def test_dry_run_preflight_and_refusals_through_main(self):
-        code, out = main_json("--dry-run")
+        code, out = main_json("--dry-run", "--codex-bin", str(codex_stub(self.root, "codex-cli 0.170.0")))
         self.assertEqual((code, out["preflight"], out["leakage"]), (0, "ok", "none"))
         self.assertEqual(out["heldoutSha256"], driver.FROZEN_SHA256)
         code, out = main_json("--real")
         self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "plugin-dir-required"))
-        code, out = main_json("--dry-run", "--plugin-dir", str(self.root))
+        code, out = main_json("--dry-run", "--plugin-dir", str(self.root), "--hosts", "claude-code")
         self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "harness-skill-not-packaged"))
 
 
@@ -1240,7 +1248,10 @@ class ClaudeAgentRouteTests(Scratch):
                 self.assertEqual(permission["skill"], "allow")
                 self.assertEqual(permission["bash"]["*"], "deny")
                 self.assertEqual(list(permission["bash"])[0], "*")
-                self.assertTrue(all(v == "deny" for k, v in permission.items() if k not in ("bash", "skill")))
+                self.assertEqual({k for k, v in permission.items() if v == "allow"} | {"bash"},
+                                 {"skill", "bash", *driver.OPENCODE_NEUTRAL_TOOLS})
+                self.assertTrue(all(v == "deny" for k, v in permission.items()
+                                    if k not in ("bash", "skill", *driver.OPENCODE_NEUTRAL_TOOLS)))
 
     def test_a_variant_suffix_does_not_enter_the_model_entry(self):
         env = {"XDG_CONFIG_HOME": str(self.root)}
@@ -1308,3 +1319,91 @@ class CodexVersionTests(Scratch):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpenCodeMcpPolicyTests(Scratch):
+    """Fourth-probe repair: the default-deny policy also denied the two Agent Braid read tools the skill says to call
+    first (plugin-status names the launcher), so the model went looking for it outside the workspace."""
+
+    def permission(self, model: str) -> dict:
+        env = {"XDG_CONFIG_HOME": str(self.root / ("c_" + model.replace("/", "_")))}
+        driver.write_opencode_policy(env, Path(LAUNCH), model)
+        return json.loads((Path(env["XDG_CONFIG_HOME"]) / "opencode/opencode.json").read_text())["permission"]
+
+    def test_the_two_neutral_mcp_tools_are_allowed_by_their_opencode_2_6_names_on_every_route(self):
+        # Observed offline on OpenCode 2.6.3: MCP tools are `<server>_<tool>`, listed to the model as mcp__opencode__<name>.
+        expected = ["agent-braid_plugin-status", "agent-braid_workspaces"]
+        self.assertEqual(sorted(driver.OPENCODE_NEUTRAL_TOOLS), expected)
+        self.assertLessEqual(set(expected), driver.NEUTRAL_TOOLS)
+        for model in ("anthropic/m", "openrouter/x/y", CA_MODEL):
+            with self.subTest(model=model):
+                permission = self.permission(model)
+                keys = list(permission)
+                self.assertEqual(keys[0], "*")
+                for name in expected:
+                    self.assertEqual(permission[name], "allow")
+                    self.assertGreater(keys.index(name), 0)  # after the default deny, so it wins
+
+    def test_nothing_else_is_opened_and_no_directory_outside_the_workspace_is_allowed(self):
+        for model in ("anthropic/m", CA_MODEL):
+            permission = self.permission(model)
+            self.assertEqual(permission["external_directory"], "deny")
+            self.assertEqual(permission["*"], "deny")
+            self.assertNotIn("agent-braid_*", permission)
+            self.assertFalse([k for k in permission if "*" in k and k != "*"])
+            self.assertNotIn("analyze-work", json.dumps(permission))
+
+    def test_the_launcher_stays_reachable_only_through_the_quoted_or_bare_harness_read_commands(self):
+        bash = self.permission(CA_MODEL)["bash"]
+        self.assertIn(f'"{LAUNCH}" harness capabilities*', bash)
+        self.assertEqual(sorted(k for k, v in bash.items() if v == "allow" and not k.startswith(('"', LAUNCH))), [])
+
+    def test_the_stream_names_of_the_two_tools_score_neutral_and_other_mcp_tools_do_not(self):
+        rows = [{"type": "tool_use", "sessionID": "s1", "part": {"type": "tool", "tool": tool,
+                 "state": {"status": "completed", "input": {}}}}
+                for tool in ("agent-braid_plugin-status", "agent-braid_workspaces", "agent-braid_analyze-work", "automation_x")]
+        stream = "\n".join(json.dumps(r) for r in rows) + "\n"
+        actions = driver.actions_of("opencode", PARSERS["opencode"](stream), LAUNCHERS)
+        self.assertEqual([a.kind for a in actions], ["neutral", "neutral", "outside", "outside"])
+
+
+class CodexPreflightTests(Scratch):
+    """Third probe: the driver's default Codex was ChatGPT.app's alpha 0.179, refused only after the plugin install."""
+
+    def test_a_version_other_than_the_verified_one_is_refused_in_the_dry_run_before_any_session(self):
+        for index, line in enumerate(("codex-cli 0.179.0-alpha.5.1", "codex-cli 0.171.0", "codex-cli 0.170.0-alpha.1", "garbage", "")):
+            with self.subTest(line=line):
+                stub = codex_stub(self.root, line, f"codex-{index}")
+                code, out = main_json("--dry-run", "--codex-bin", str(stub), "--hosts", "codex")
+                self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "codex-version-unverified"))
+                self.assertIn(str(stub), out["detail"])
+                self.assertIn(driver.CODEX_VERIFIED_VERSION, out["detail"])
+
+    @requires_node
+    def test_the_verified_version_passes_and_the_report_names_binary_and_version(self):
+        stub = codex_stub(self.root, "codex-cli 0.170.0")
+        err = io.StringIO()
+        with mock.patch.object(sys, "stderr", err):
+            code, out = main_json("--dry-run", "--codex-bin", str(stub))
+        self.assertEqual((code, out["preflight"]), (0, "ok"))
+        self.assertEqual(out["codex"], {"binary": str(stub), "version": "codex-cli 0.170.0"})
+        self.assertIn(f"codex binary: {stub}", err.getvalue())
+
+    @requires_node
+    def test_a_run_without_codex_in_its_hosts_or_without_a_codex_binary_is_not_blocked(self):
+        stub = codex_stub(self.root, "codex-cli 0.179.0-alpha.5.1")
+        code, out = main_json("--dry-run", "--codex-bin", str(stub), "--hosts", "claude-code,opencode")
+        self.assertEqual((code, out["preflight"], out["codex"]), (0, "ok", None))
+        code, out = main_json("--dry-run", "--codex-bin", str(self.root / "absent"))
+        self.assertEqual((code, out["preflight"]), (0, "ok"))
+        self.assertIsNone(out["codex"])
+
+    def test_the_fake_host_self_test_never_runs_the_codex_binary(self):
+        marker = self.root / "ran"
+        stub = self.root / "codex"
+        stub.write_text(f"#!/bin/sh\ntouch '{marker}'\n")
+        stub.chmod(0o755)
+        with mock.patch.object(driver, "preflight_codex") as spy:
+            driver.preflight(driver.parse_args(["--fake-hosts", "--codex-bin", str(stub)]))
+        spy.assert_not_called()
+        self.assertFalse(marker.exists())
