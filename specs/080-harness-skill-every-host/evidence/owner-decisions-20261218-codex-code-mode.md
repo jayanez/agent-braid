@@ -57,6 +57,8 @@ are unchanged except where this record says so.
 | 5 | One further probe is authorized only by a later owner yes in chat plus the terminal yes line. | Nothing in the pull request authorizes a run. |
 | 6 | (second round, owner decision 5) The lexical `js_denial` is replaced by a positive list over the syntax tree of a real JavaScript parser. Rule `ast-allowlist/v1` supersedes `hybrid-js/v1`. | See "Second review" and "The rule". |
 | 7 | (second round, owner decision 6, taken as founder) A vendored Acorn 8.19.2 under an MIT boundary (`scripts/vendor/acorn/**`), [ADR 0048](../../../docs/adr/0048-vendored-acorn-cell-parser.md), and node 22 in CI. | The founder's answer was "Vendored Acorn + ADR 0048 (Recomendado)". The provenance check was run by the agent (below), not by the owner. |
+| 8 | (third round, owner, chat) G-C1/G-C2 amended for OpenCode: OpenCode uses its documented Claude Agent provider (`claude-agent/<id>`), authenticated with the same subscription OAuth token as Claude Code (keychain item `agent-braid-claude-oauth`), never an API key. No Anthropic API credit is used anywhere. The OpenCode model id is `claude-agent/claude-sonnet-5-5`. | See "Third round". The EUR 25 minimum credit for OpenCode is no longer needed. |
+| 9 | (third round, owner, chat) OpenCode's Code Mode tool `execute` is denied in the T010 OpenCode policy. | `write_opencode_policy` denies `execute` on every OpenCode route. |
 
 ## Second review (2026-12-18): the lexical rule is unsound
 
@@ -202,6 +204,71 @@ vendored copies. Hashes are in `scripts/vendor/acorn/manifest.json` and in the A
   limit (the rule requires a readable rollout once `thread.started` was seen). The offline check above
   showed a rollout in both cases.
 - Any change to the rule or to the vendored parser after the probe needs a new owner decision.
+
+## Third round (2026-12-18): OpenCode through the Claude Agent provider
+
+Decisions 8 and 9. The provider is documented at opencode.ai/docs/claude-agent: "Claude Code calls the model, and OpenCode
+does everything else". Claude receives Claude Code's system prompt plus the agent prompt, `AGENTS.md`, skills and MCP
+instructions; Claude uses OpenCode's tools and permissions; Claude Code settings, `CLAUDE.md`, hooks, MCP, skills and memory
+are not loaded. It needs Claude Code 2.1.248 or newer, signed in. Provider settings map to Claude Code variables
+(`settings.baseURL` to `ANTHROPIC_BASE_URL`, `apiKey` to `ANTHROPIC_API_KEY`, `authToken` to `ANTHROPIC_AUTH_TOKEN`,
+`configDir` to `CLAUDE_CONFIG_DIR`).
+
+### Offline findings (OpenCode 2.6.3, Claude Code 2.1.311, a local fake Messages endpoint, a dummy token, no spend)
+
+Every run used an isolated HOME and XDG tree, `opencode run --standalone`, a fake Anthropic endpoint on 127.0.0.1 that logged
+only the presence and scheme of credential headers, and a dummy token. The real token, the real OpenCode and Claude
+credential files and the owner's OpenCode background service were never read or touched. Every process started was stopped.
+
+- **The OpenCode on PATH has no such provider.** OpenCode 2.1.4 (the `opencode` on PATH) has no `claude-agent` provider at all.
+  OpenCode 2.6.3, the CLI bundled in OpenCode.app (`$HOME/Library/Application Support/rune-opencode.stable/cli/<version>/opencode-cli`),
+  has it. The owner command therefore passes `--opencode-bin` with that CLI. The driver refuses an OpenCode older than 2.6.0 as a
+  declared limit.
+- **Model id.** The provider lists the Claude Code aliases `opus`, `fable`, `sonnet` and `haiku` (plus effort variants such as
+  `#high`) only after a first session has run; before that `-m claude-agent/sonnet` fails with "Model unavailable". An entry in
+  `providers."claude-agent".models` makes any id usable from the first prompt: `{"claude-sonnet-5-5": {"modelID": "claude-sonnet-5-5",
+  "name": "claude-sonnet-5-5"}}` with `-m claude-agent/claude-sonnet-5-5`. On the wire the alias `sonnet` and this id both became
+  `claude-sonnet-5-5`; the driver pins the explicit id so an alias cannot move. No `opencode auth login` step is needed.
+- **Authentication.** `CLAUDE_CODE_OAUTH_TOKEN` in OpenCode's environment reaches the spawned Claude Code (OpenCode passes its own
+  environment through, then overlays the provider settings). The fake endpoint saw `Authorization: Bearer <token>` with the
+  `oauth-2025-04-20` beta header, and no `x-api-key`. `settings.configDir` and `settings.authToken` are not needed, and no
+  secret is written to a file. Claude Code keeps its state under the isolated HOME (`.claude`), not a real one.
+- **System prompt.** Three blocks: a billing line with `cc_entrypoint=opencode`, "You are Claude Code ... running within the Claude
+  Agent SDK", and about 13 kB of Claude Code's prompt that mentions OpenCode. Claude Code runs with `--tools=` (its own built-ins
+  off), `--allowedTools=mcp__opencode__*`, `--setting-sources=`, `--strict-mcp-config` and `--permission-mode=dontAsk`.
+- **Haiku requests.** Claude Code also sends small `claude-haiku-5-5` requests (status and title probes) on the same login.
+- **Tool calls in `opencode run --format json`.** A model `tool_use` for `mcp__opencode__shell` appears as one `tool_use` row with
+  `part.type = "tool"`, `part.tool = "shell"`, `state.input.command`, `state.status` and `state.output`. OpenCode 2.6 names its shell
+  tool `shell` (2.1.4 used `bash`); the permission key `bash` still governs it. The skill tool takes `{"id": ...}`. The existing
+  parser reads these rows unchanged and `actions_of` now scores `shell` like `bash` and reads the skill from `id`.
+- **Permissions are enforced by OpenCode for this provider.** With `bash: {"*": "deny", "<launch> harness capabilities*": "allow"}`
+  the allowed launcher call ran, `echo` and `harness prepare` came back `error` with "Permission denied: shell", and a shell
+  call nested in `execute` was denied the same way. A denied tool (`bash: deny`) is not even offered to the model.
+- **`execute` and the tools behind it.** With `execute` allowed the model sees `execute`, `question`, `shell` and `skill`. With
+  `execute` denied, Code Mode is gone, but the tools that were nested behind it are listed directly: `automation_*`, `opencode_*`
+  (session, worktree and MCP helpers), `classify`, `generate_image`, `generate_video` and `question`. Denying only `execute` would
+  leave those reachable, so the claude-agent policy starts from `"*": "deny"` (first; later names override it), and the offered
+  tools were then exactly `shell` and `skill`. Other routes get the `execute` deny only; their tool list was not re-checked here.
+
+### What changes in the driver
+
+- `--model opencode=claude-agent/<id>` selects the route. It needs `--auth token` (else a declared limit, before any keychain read),
+  reads the token with `acquire_oauth_token`, adds it to the redaction list, and sets `CLAUDE_CODE_OAUTH_TOKEN` in the OpenCode
+  child environment only; `ANTHROPIC_API_KEY` is never set.
+- The isolated `opencode.json` defines the model and the default-deny permission set described above; `execute` is denied on every
+  OpenCode route.
+- `hostRun` records `route: "claude-agent"`, `auth: "oauth-token-env"`, the Claude Code version and the notes `TOKEN_NOTE` and
+  `CLAUDE_AGENT_NOTE`.
+
+### Caveats recorded with the evidence
+
+- The result measures "OpenCode with the Claude Agent transport": the model gets Claude Code's system prompt as well. It is not
+  comparable with an OpenCode run on an API key.
+- Whether Anthropic's terms allow a third-party harness to use a subscription token this way is unverified; it is the open question in
+  `specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md`. The owner decided with that caveat.
+- Claude Code, not OpenCode, makes the model calls; the subscription limits apply and `TOKEN_NOTE` applies as for Claude Code.
+- Not exercised offline: `opencode plugin add` and the OS sandbox with the 2.6.3 CLI (the command exists in 2.6.3), a real login
+  and a real turn. The first probe is the first test of those, and needs its own yes.
 
 ## Limits
 
