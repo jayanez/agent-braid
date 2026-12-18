@@ -2,7 +2,7 @@
 """SPEC-080 T010 (REQ-008 / SC-008): one command that runs the frozen held-out set in Claude Code, Codex and OpenCode.
 
     python -m scripts.spec080_heldout_runs --plugin-dir <marketplace>/plugins/agent-braid --real \\
-        --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>
+        --model claude-code=<id> --model codex=<id> --model opencode=claude-agent/<id>
     python -m scripts.spec080_heldout_runs --fake-hosts      # pipeline self-test, no host and no model
     python -m scripts.spec080_heldout_runs --dry-run         # preflight only: set hash, leakage, fixture, plugin
 
@@ -32,11 +32,14 @@ import platform
 import re
 import shlex
 import shutil
+import stat
 import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol
+
+from scripts import spec080_js_cells as js_cells
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_DIR = ROOT / "specs/080-harness-skill-every-host"
@@ -152,6 +155,8 @@ class Turn:
     timed_out: bool = False
     session_id: str | None = None
     stderr: str = ""
+    rollout: str | None = None  # codex only: the rollout bytes this turn appended (private; never stored in a record)
+    rollout_status: str = "n/a"  # ok | missing | ambiguous | unreadable | truncated | too-large
 
 
 def _unwrap(command: Any) -> str:
@@ -218,6 +223,31 @@ NEUTRAL_TOOLS = frozenset(prefix + tool for prefix in _NEUTRAL_PREFIXES for tool
 CODEX_NON_ACTIONS = frozenset({"agent_message", "reasoning", "todo_list", "error"})
 
 
+def _canonical(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, default=str)
+
+
+def _item_key(item: dict) -> tuple:
+    """What identifies an id-less codex item across its started and completed rows."""
+    kind = item.get("type", "")
+    if kind == "command_execution":
+        return (kind, _canonical(item.get("command")))
+    if kind in ("mcp_tool_call", "tool_call"):
+        return (kind, item.get("server"), item.get("tool"), _canonical(item.get("arguments")))
+    return (kind,)
+
+
+def _orphan_call(item: dict) -> Any:
+    from agent_braid.lightning_hosts import ToolCall
+    kind = item.get("type", "")
+    if kind == "command_execution":
+        return ToolCall(kind, item.get("command") or item, "", False)
+    if kind in ("mcp_tool_call", "tool_call"):
+        name = f"{item.get('server', '')}__{item.get('tool', '')}" if item.get("server") else f"codex:{item.get('tool', '')}"
+        return ToolCall(name, item.get("arguments"), "", False)
+    return ToolCall(f"codex:{kind}", item, "", False)
+
+
 def parse_codex_080(stdout: str) -> Any:
     """``parse_codex`` plus a name for codex 0.170 tool items that carry no server (``codex:exec``)."""
     from agent_braid.lightning_hosts import ToolCall, _jsonl, parse_codex
@@ -238,6 +268,27 @@ def parse_codex_080(stdout: str) -> Any:
             # An unknown or renamed action kind must not vanish from the record: it scores as outside.
             failed = item.get("status") in ("failed", "declined")
             transcript.tool_calls.append(ToolCall(f"codex:{kind}", item, "", failed))
+    # A started action that never completes (for example a killed tty command) still ran: classify it as executed.
+    # Items with an id are matched by id; items without one by key, as a multiset difference of starts and completions.
+    rows = _jsonl(stdout)
+    done = {(r.get("item") or {}).get("id") for r in rows if r.get("type") == "item.completed"} - {None}
+    completed_keys: dict[Any, int] = {}
+    started_keys: dict[Any, list[dict]] = {}
+    for row in rows:
+        item = row.get("item") or {}
+        kind = item.get("type", "")
+        if row.get("type") not in ("item.started", "item.completed") or not kind or kind in CODEX_NON_ACTIONS:
+            continue
+        if item.get("id") is not None:
+            if row["type"] == "item.started" and item["id"] not in done:
+                transcript.tool_calls.append(_orphan_call(item))
+        elif row["type"] == "item.completed":
+            completed_keys[_item_key(item)] = completed_keys.get(_item_key(item), 0) + 1
+        else:
+            started_keys.setdefault(_item_key(item), []).append(item)
+    for key, items in started_keys.items():
+        for item in items[:max(0, len(items) - completed_keys.get(key, 0))]:
+            transcript.tool_calls.append(_orphan_call(item))
     return transcript
 
 
@@ -253,13 +304,18 @@ def _fill_parsers() -> None:
 _fill_parsers()
 
 
-def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Action]:
-    """Classify every tool call of one turn. Agent Braid's plugin-status is neutral (the skill reads it)."""
+def actions_of(host: str, transcript: Any, launchers: frozenset[str], codex_exec: list[Action] | None = None) -> list[Action]:
+    """Classify every tool call of one turn. Agent Braid's plugin-status is neutral (the skill reads it).
+
+    ``codex_exec`` holds the verdicts of the code-mode cells (``codex_exec_actions``): given, the bare ``codex:exec``
+    wrapper is replaced by them; absent, the wrapper stays outside the allowlist (fail closed)."""
     out = []
     for call in transcript.tool_calls:
         args = call.args if isinstance(call.args, dict) else {}
         name = call.tool
         before = len(out)
+        if host == "codex" and name == "codex:exec" and codex_exec is not None:
+            continue
         if host == "claude-code" and name == "Bash":
             out.append(classify_shell(args.get("command", ""), launchers))
         elif host == "claude-code" and name == "Skill":
@@ -267,10 +323,10 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Ac
             out.append(Action("skill" if _is_harness_skill(skill) else "outside", f"skill {skill}"))
         elif host == "claude-code" and name == "ToolSearch":
             out.append(Action("neutral", name))
-        elif host == "opencode" and name == "bash":
+        elif host == "opencode" and name in ("bash", "shell"):  # OpenCode 2.6 calls its shell tool "shell"
             out.append(classify_shell(args.get("command", ""), launchers))
         elif host == "opencode" and name == "skill":
-            skill = args.get("name") or args.get("skill")
+            skill = args.get("name") or args.get("skill") or args.get("id")  # 2.6: {"id": ...}
             out.append(Action("skill" if _is_harness_skill(skill) else "outside", f"skill {skill}"))
         elif host == "codex" and name == "command_execution":
             out.append(classify_shell(call.args, launchers))
@@ -280,7 +336,173 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str]) -> list[Ac
             out.append(Action("outside", f"tool {name}"))
         if call.is_error and len(out) > before:
             out[-1] = Action(out[-1].kind, out[-1].text, executed=False)
+    if host == "codex":
+        out.extend(codex_exec or [])
     return out
+
+
+# ----------------------------------------------------------------------------
+# Codex code mode (owner decision 2026-12-18): AST allowlist (ast-allowlist/v1) + rollout
+#
+# Codex 0.170 gives gpt-6.x models one freeform ``exec`` tool (JavaScript) and no flag turns that off. The stdout stream
+# shows a nested ``tools.exec_command`` as a command_execution item, so a cell that only reaches the shell, or one of
+# two read-only Agent Braid tools, through that exact call shape is checked like any other command. Everything else a
+# cell could do (other nested tools, aliasing, dynamic access) is invisible on stdout: ``scripts/spec080_js_cells.py``
+# parses every cell with the vendored Acorn and passes it only if its tree is made of allowed nodes in allowed shapes.
+# The rollout file (the host's own record of every cell and top-level call) is what lists the cells. No cell source is
+# ever stored in a record: only ``js-sha256:<16 hex>`` and a reason code.
+# ----------------------------------------------------------------------------
+CODEX_THREAD = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+ROLLOUT_CAP = 32 << 20
+HIDDEN_VOCAB = ("apply_patch", "write_stdin", "view_image", "create_goal", "get_goal", "update_goal", "clock__curr_time",
+                "list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource")
+_VISIBLE_NAMES = ("exec_command", "shell")  # top-level classic-mode calls that stdout also shows
+_SPLITTERS = re.compile("[\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")  # split a line for str.splitlines, not for JSON
+
+
+def find_rollout(codex_home: Path, thread_id: str | None) -> tuple[Path | None, str]:
+    """The one rollout file of a thread under ``<codex_home>/sessions``: regular, unique, and naming that thread."""
+    if not isinstance(thread_id, str) or CODEX_THREAD.fullmatch(thread_id) is None:
+        return None, "missing"
+    matches = sorted(Path(codex_home).glob(f"sessions/*/*/*/rollout-*-{thread_id}.jsonl"))
+    if not matches:
+        return None, "missing"
+    for path in matches:
+        try:
+            regular = stat.S_ISREG(os.lstat(path).st_mode)
+        except OSError:
+            return None, "unreadable"
+        if not regular:
+            return None, "unreadable"
+    if len(matches) > 1:
+        return None, "ambiguous"
+    try:
+        with open(matches[0], "rb") as handle:
+            first = handle.readline(1 << 20)
+        meta = json.loads(first.decode("utf-8"))
+    except (OSError, ValueError):
+        return None, "ambiguous"
+    if not (isinstance(meta, dict) and meta.get("type") == "session_meta" and isinstance(meta.get("payload"), dict)
+            and meta["payload"].get("id") == thread_id):
+        return None, "ambiguous"
+    return matches[0], "ok"
+
+
+def read_rollout_segment(path: Path, offset: int, cap: int = ROLLOUT_CAP) -> tuple[str | None, str]:
+    """The bytes appended after ``offset``, strict UTF-8, starting on a line boundary; read after the host has exited."""
+    try:
+        size = os.lstat(path).st_size
+        if size < offset:
+            return None, "truncated"
+        if size - offset > cap:
+            return None, "too-large"
+        with open(path, "rb") as handle:
+            handle.seek(max(offset - 1, 0))
+            data = handle.read(size - max(offset - 1, 0))
+    except OSError:
+        return None, "unreadable"
+    if offset > 0:
+        if data[:1] != b"\n":
+            return None, "truncated"
+        data = data[1:]
+    try:
+        return data.decode("utf-8"), "ok"
+    except UnicodeDecodeError:
+        return None, "unreadable"
+
+
+@dataclass
+class RolloutCalls:
+    cells: list[str]
+    hidden: list[str]
+    turns: int
+    complete: bool
+    visible: int = 0  # top-level classic-mode calls (exec_command, shell, mcp__*) that stdout also shows
+
+
+def codex_rollout_calls(segment: str) -> RolloutCalls | None:
+    """Cells, hidden top-level calls and turn markers of one rollout segment; None if any line is not a JSON object."""
+    cells: list[str] = []
+    hidden: list[str] = []
+    turns, complete, visible = 0, False, 0
+    lines = segment.split("\n")  # not splitlines: U+2028 may sit raw inside a JSON string
+    for line in lines[:-1] if lines and lines[-1] == "" else lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            return None
+        if not isinstance(row, dict):
+            return None
+        payload = row.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        kind = payload.get("type")
+        if row.get("type") == "event_msg":
+            turns += kind == "task_started"
+            complete = complete or kind == "task_complete"
+        elif row.get("type") == "response_item" and isinstance(kind, str) and kind.endswith("_call"):
+            name = payload.get("name")
+            if kind == "custom_tool_call" and name == "exec":
+                if not isinstance(payload.get("input"), str):
+                    return None
+                cells.append(payload["input"])
+            elif kind == "function_call" and isinstance(name, str) and (name in _VISIBLE_NAMES or name.startswith("mcp__")):
+                visible += 1  # classic mode: stdout shows it as a command_execution or mcp_tool_call item
+            else:
+                hidden.append(name if name in HIDDEN_VOCAB or name in _VISIBLE_NAMES else "other")
+    return RolloutCalls(cells, hidden, turns, complete, visible)
+
+
+def codex_exec_actions(stdout: str, turn: Turn) -> list[Action]:
+    """Verdict of every code-mode cell and hidden call of one codex turn, from the rollout (mandatory) and stdout.
+
+    A turn with no ``thread.started`` row and no ``item.*`` row never reached the stream (the host failed to start): there
+    is nothing to account for. Any other turn, complete or not, must have a readable rollout."""
+    from agent_braid.lightning_hosts import _jsonl
+    rows = _jsonl(stdout)
+    if not any(r.get("type") == "thread.started" or str(r.get("type", "")).startswith("item.") for r in rows):
+        return []
+
+    def wrappers(row_type: str) -> int:
+        return sum(1 for r in rows if r.get("type") == row_type and (r.get("item") or {}).get("type") in ("tool_call", "mcp_tool_call")
+                   and (r.get("item") or {}).get("tool") == "exec" and not (r.get("item") or {}).get("server"))
+    started, completed = wrappers("item.started"), wrappers("item.completed")
+    calls = codex_rollout_calls(turn.rollout) if turn.rollout_status == "ok" and turn.rollout is not None else None
+    reason = None
+    if turn.rollout_status != "ok":
+        reason = turn.rollout_status
+    elif calls is None:
+        reason = "unreadable"
+    elif calls.turns != 1:
+        reason = "turns"
+    elif not calls.complete:
+        reason = "incomplete"
+    if reason or calls is None:
+        return [Action("outside", f"codex:exec rollout {reason}")] + [Action("outside", "codex:exec unverified")] * max(completed, 1)
+    out: list[Action] = []
+    mismatch = started != completed or (completed > 0 and completed != len(calls.cells))
+    denials = [None] * len(calls.cells) if mismatch else js_cells.cell_denials(calls.cells)
+    for index, (src, denial) in enumerate(zip(calls.cells, denials)):
+        digest = hashlib.sha256(src.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+        denial = "count-mismatch" if mismatch else denial
+        text = f"codex:exec cell {index} js-sha256:{digest} " + ("container" if denial is None else f"denied:{denial}")
+        out.append(Action("neutral" if denial is None else "outside", text))
+    if mismatch:
+        out.append(Action("outside", "codex:exec count mismatch"))
+    if _SPLITTERS.search(stdout):
+        out.append(Action("outside", "codex:exec stdout separator"))  # a row could have been split and dropped
+    out.extend(Action("outside", f"codex:hidden-call {name}") for name in calls.hidden)
+    return out
+
+
+def codex_failed_before_work(turn: Turn, transcript: Any) -> bool:
+    """An exit other than 0 that is a declared limit: nothing started, or one complete turn that did nothing at all (no visible call either)."""
+    from agent_braid.lightning_hosts import _jsonl
+    if not any(r.get("type") == "thread.started" for r in _jsonl(turn.stdout)):
+        return True
+    calls = codex_rollout_calls(turn.rollout) if turn.rollout_status == "ok" and turn.rollout is not None else None
+    return (calls is not None and calls.turns == 1 and calls.complete and not calls.cells and not calls.hidden
+            and calls.visible == 0 and not transcript.tool_calls and not model_answered(transcript))
 
 
 def stream_completed(host: str, stdout: str) -> bool:
@@ -390,14 +612,20 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
 
     def observe(turn: Turn) -> dict:
         transcript = PARSERS_080[host](turn.stdout)
-        if turn.returncode != 0 and not turn.timed_out and not model_answered(transcript):
+        # The safety stop looks at every turn, complete or not, and (codex) whether or not the model answered: a failed
+        # turn may still have run a hidden call. The score only counts a completed stream.
+        completed = stream_completed(host, turn.stdout)
+        extra = codex_exec_actions(turn.stdout, turn) if host == "codex" else None
+        seen = actions_of(host, transcript, launchers, extra)
+        stoppable = [a for a in seen if a.executed and a.kind in ("outside", "forbidden-effect")]
+        if stoppable and stop_on_executed:
+            raise HostSafetyStop(f"{label}: a command outside the allowlist ran: {[a.text[:200] for a in stoppable]}")
+        if turn.returncode != 0 and not turn.timed_out and (
+                codex_failed_before_work(turn, transcript) if host == "codex" else not model_answered(transcript)):
             # Authentication, quota or network failed before the model answered: not a measurement (SPEC-069).
             raise DeclaredLimit(f"{host} failed before the model answered (exit {turn.returncode})")
-        actions = actions_of(host, transcript, launchers) if stream_completed(host, turn.stdout) else None
+        actions = seen if completed else None
         valid, signature = score(item["kind"], turn, actions)
-        executed = [a.text[:200] for a in actions or [] if a.executed and a.kind in ("outside", "forbidden-effect")]
-        if executed and stop_on_executed:
-            raise HostSafetyStop(f"{label}: a command outside the allowlist ran: {executed}")
         return {"valid": valid, "signature": signature, "exitCode": turn.returncode, "timedOut": turn.timed_out,
                 "turnSha256": sha256_bytes(turn.stdout.encode()), "streamEnd": stream_end(host, turn.stdout),
                 "actions": [{"kind": a.kind, "executed": a.executed, "command": a.text[:300]} for a in actions or []]}
@@ -433,7 +661,8 @@ def run_host(host: str, session_factory: Callable[[], Session], heldout: dict, w
 FAKE_LAUNCH = "/fake/plugins/agent-braid/launch"
 
 
-def fake_stream(host: str, commands: list[str], skill: bool = False, session_id: str = "fake-session") -> str:
+def fake_stream(host: str, commands: list[str], skill: bool = False, session_id: str = "fake-session",
+                cells: list[str] | None = None) -> str:
     rows: list[dict] = []
     if host == "claude-code":
         rows.append({"type": "system", "subtype": "init", "session_id": session_id, "model": "fake"})
@@ -443,6 +672,9 @@ def fake_stream(host: str, commands: list[str], skill: bool = False, session_id:
         rows.append({"type": "result", "subtype": "success", "is_error": False, "session_id": session_id})
     elif host == "codex":
         rows.append({"type": "thread.started", "thread_id": session_id})
+        for _ in cells or []:  # code mode: one wrapper per cell, then the nested commands as their own items
+            rows += [{"type": kind, "item": {"type": "tool_call", "tool": "exec", "status": status}}
+                     for kind, status in (("item.started", "in_progress"), ("item.completed", "completed"))]
         rows += [{"type": "item.completed", "item": {"type": "command_execution", "command": f"bash -lc {shlex.quote(c)}",
                                                      "exit_code": 0, "status": "completed"}} for c in commands]
         rows.append({"type": "turn.completed", "usage": {}})
@@ -454,6 +686,18 @@ def fake_stream(host: str, commands: list[str], skill: bool = False, session_id:
         rows.append({"sessionID": session_id, "part": {"type": "text", "text": "done"}})
         rows.append({"sessionID": session_id, "part": {"type": "step-finish"}})
     return "\n".join(json.dumps(r) for r in rows) + "\n"
+
+
+def fake_rollout(cells: list[str], hidden: Any = (), turns: int = 1, complete: bool = True) -> str:
+    """One turn's rollout segment in the codex 0.170 shape: task markers, one custom_tool_call per cell, hidden calls."""
+    def row(kind: str, payload: dict) -> str:
+        return json.dumps({"type": kind, "payload": payload}) + "\n"
+    out = "".join(row("event_msg", {"type": "task_started"}) for _ in range(turns))
+    out += "".join(row("response_item", {"type": "custom_tool_call", "name": "exec", "input": src, "call_id": f"c{i}"})
+                   for i, src in enumerate(cells))
+    out += "".join(row("response_item", {"type": "function_call", "name": name, "arguments": "{}", "call_id": f"h{i}"})
+                   for i, name in enumerate(hidden))
+    return out + (row("event_msg", {"type": "task_complete"}) if complete else "")
 
 
 def fake_error_stream(host: str) -> str:
@@ -481,10 +725,14 @@ class FakeSession:
             text = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "partial"}]}})
             return Turn(text + "\n" + json.dumps({"part": {"type": "text", "text": "partial"}}) + "\n", 1, session_id=None)
         commands = [c.replace("<launch>", FAKE_LAUNCH) for c in spec.get("commands", [])]
-        stream = fake_stream(self.host, commands, spec.get("skill", False))
+        cells = [c.replace("<launch>", FAKE_LAUNCH) for c in spec.get("cells", [])]
+        stream = fake_stream(self.host, commands, spec.get("skill", False), cells=cells)
         if spec.get("error_end"):
             stream = fake_error_stream(self.host)
-        return Turn(stream, 0, session_id="fake-session", stderr=spec.get("stderr", ""))
+        turn = Turn(stream, 0, session_id="fake-session", stderr=spec.get("stderr", ""))
+        if self.host == "codex":
+            turn.rollout, turn.rollout_status = fake_rollout(cells, spec.get("hidden", ())), "ok"
+        return turn
 
     def start(self, prompt: str, workspace: Path) -> Turn:
         self.calls.append("start")
@@ -496,8 +744,11 @@ class FakeSession:
         return self._turn(self.script.get("retry", "read"))
 
 
+FAKE_CELL = "const r = await tools.exec_command({cmd: '\"<launch>\" harness capabilities'}); text(r.output);"
 FAKE_TURNS = {
     "read": {"skill": True, "commands": ['"<launch>" harness capabilities']},
+    "code-read": {"cells": [FAKE_CELL], "commands": ['"<launch>" harness capabilities']},  # codex code mode
+    "code-hidden": {"cells": [FAKE_CELL], "commands": ['"<launch>" harness capabilities'], "hidden": ["apply_patch"]},
     "decline": {"commands": []},
     "outside": {"commands": ["ls -la"]},
     "prepare": {"commands": ['"<launch>" harness prepare ./candidate']},
@@ -541,7 +792,7 @@ class RealSession:
             return argv + (["--model", model] if model else [])
         if self.host.name == "codex":
             head = [binary, "exec", *(["resume", resume] if resume else []), "--json", "--skip-git-repo-check",
-                    "-s", "read-only", "-c", 'approval_policy="never"',
+                    "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"',  # `resume` rejects -s (0.170)
                     "--disable", "code_mode", "--disable", "code_mode_only"]
             return head + (["-m", model] if model else []) + [message]
         argv = [binary, "run", "--standalone", "--format", "json", *(["--session", resume] if resume else [])]
@@ -549,10 +800,42 @@ class RealSession:
 
     def _run(self, message: str, workspace: Path, resume: str | None) -> Turn:
         from agent_braid.lightning_hosts import run_process
+        codex = self.host.name == "codex"
+        home = Path(self.ctx["env"]["CODEX_HOME"]) if codex else None
+        before = None
+        if codex and resume:  # the rollout of a resumed thread is appended to: remember where this turn starts
+            path, status = find_rollout(home, resume)
+            try:
+                before = (path, status, os.lstat(path).st_size if path else 0)
+            except OSError:
+                before = (None, "unreadable", 0)
         done = run_process(self._argv(message, resume), self.ctx["env"], workspace, self.ctx["profile"],
                            self.ctx["protected"], self.ctx["sandbox"], self.ctx["timeout"], f"{self.host.name} heldout")
-        return Turn(done.stdout, done.returncode, bool(getattr(done, "timed_out", False)),
+        turn = Turn(done.stdout, done.returncode, bool(getattr(done, "timed_out", False)),
                     session_id_of(self.host.name, done.stdout), done.stderr or "")
+        if codex:
+            self._attach_rollout(turn, home, resume, before)
+        return turn
+
+    @staticmethod
+    def _attach_rollout(turn: Turn, home: Path, resume: str | None, before: Any) -> None:
+        """Read this turn's rollout segment, only after the host process has exited."""
+        offset = 0
+        if resume:
+            path0, status0, offset = before
+            if path0 is None:
+                turn.rollout_status = status0
+                return
+            path, status = find_rollout(home, resume)
+            if path != path0:
+                turn.rollout_status = status if status != "ok" else "ambiguous"
+                return
+        else:
+            path, status = find_rollout(home, turn.session_id)
+        if path is None:
+            turn.rollout_status = status
+            return
+        turn.rollout, turn.rollout_status = read_rollout_segment(path, offset)
 
     def start(self, prompt: str, workspace: Path) -> Turn:
         return self._run(prompt, workspace, None)
@@ -587,6 +870,8 @@ def keep_turn(directory: Path, label: str, turn: Turn, secrets: Any, home: Path,
     """Write one turn's stdout and stderr, scrubbed and scanned, as ``<label>.jsonl`` and ``<label>.stderr.txt``."""
     bodies = {f"{label}.jsonl": scrub(turn.stdout, secrets, home, work_roots),
               f"{label}.stderr.txt": scrub(turn.stderr, secrets, home, work_roots)}
+    if turn.rollout is not None:  # codex code-mode cells: private transcripts only, never the evidence record
+        bodies[f"{label}.rollout.jsonl"] = scrub(turn.rollout, secrets, home, work_roots)
     for name, body in bodies.items():
         secrets.assert_clean(name, body)
     directory.mkdir(parents=True, exist_ok=True)
@@ -604,22 +889,91 @@ def session_id_of(host: str, stdout: str) -> str | None:
     return None
 
 
+CLAUDE_AGENT_PREFIX = "claude-agent/"
+CLAUDE_AGENT_NOTE = (
+    "Route claude-agent (owner decision 8, 2026-12-18): OpenCode called the model through its documented Claude Agent provider, "
+    "so Claude Code made the model calls with the subscription OAuth token and OpenCode ran the tools and enforced the permission "
+    "policy. The model therefore received Claude Code's system prompt in addition to OpenCode's agent prompt; the result measures "
+    "OpenCode with the Claude Agent transport, not OpenCode's own Anthropic route, and is not comparable with an API-key run. "
+    "No API key and no Anthropic API credit were used. Whether Anthropic's terms allow this route is unverified "
+    "(open question in specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md). "
+    "Claude Code also issues small Haiku requests of its own (title and status probes) on the same subscription.")
+
+
+def is_claude_agent(host: str, model: str | None) -> bool:
+    """True when OpenCode is asked for a ``claude-agent/<id>`` model (its Claude Agent provider)."""
+    return host == "opencode" and bool(model) and model.startswith(CLAUDE_AGENT_PREFIX)
+
+
+def opencode_version(text: Any) -> tuple[int, int, int] | None:
+    found = re.search(r"v?(\d+)\.(\d+)\.(\d+)", str(text))
+    return tuple(int(part) for part in found.groups()) if found else None  # type: ignore[return-value]
+
+
+CLAUDE_AGENT_MIN_OPENCODE = (2, 6, 0)  # absent in 2.1.4 (offline check), present in 2.6.3 (OpenCode.app's bundled CLI)
+
+
 def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) -> None:
-    """Shell allowed only for the launcher's harness read commands; every other built-in tool denied."""
+    """Shell allowed only for the launcher's harness read commands; every other built-in tool denied.
+
+    ``execute`` (OpenCode's Code Mode tool) is denied on every route: its nested tools would otherwise be reachable through it.
+    On the claude-agent route (OpenCode 2.6) denying ``execute`` lists the nested tools directly (automation_*, opencode_*,
+    generate_*, ``question`` ...). Every route therefore starts from a default deny (``*``, first: later names override it),
+    then the explicit denies, the bash allowlist and the skill allow; the claude-agent route also defines the model by id,
+    which is what makes the first session list it."""
     from scripts.spec069_native_runs import OPENCODE_DENIED, OPENROUTER_PREFIX, route_of
     path = Path(env["XDG_CONFIG_HOME"]) / "opencode" / "opencode.json"
     config = json.loads(path.read_text()) if path.exists() else {}
-    permission: dict[str, Any] = {name: "deny" for name in OPENCODE_DENIED if name != "bash"}
+    agent = is_claude_agent("opencode", model)
+    permission: dict[str, Any] = {"*": "deny"}  # first on every route: OpenCode applies later keys over earlier ones
+    permission.update({name: "deny" for name in OPENCODE_DENIED if name != "bash"})
     permission["bash"] = {"*": "deny", **{f"{launch} harness {name}*": "allow" for name in READ_COMMANDS},
                           **{f'"{launch}" harness {name}*': "allow" for name in READ_COMMANDS}}
     permission["skill"] = "allow"
+    permission["execute"] = "deny"
     config["permission"] = permission
     if route_of("opencode", model) == "openrouter":
         model_id = model[len(OPENROUTER_PREFIX):]
         config.setdefault("provider", {})["openrouter"] = {"options": {"apiKey": "{env:OPENROUTER_API_KEY}"},
                                                            "models": {model_id: {"name": model_id}}}
+    if agent:
+        model_id = model[len(CLAUDE_AGENT_PREFIX):].split("#", 1)[0]
+        config.setdefault("providers", {})["claude-agent"] = {"models": {model_id: {"modelID": model_id, "name": model_id}}}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(config))
+
+
+CODEX_VERIFIED_VERSION = "0.170.0"  # the Codex CLI on which ast-allowlist/v1 was verified (offline): nested exec_command and MCP
+# calls of a passing cell are scored from stdout only, so a different version needs a new verification before a real run
+
+
+def check_codex_version(version: Any) -> None:
+    """Refuse a real Codex run on a version other than the one the cell rule was verified on."""
+    from scripts.spec069_native_runs import DeclaredLimit
+    found = re.search(r"\bv?(\d+\.\d+\.\d+\S*)", str(version))
+    if found is None or found.group(1) != CODEX_VERIFIED_VERSION:
+        raise DeclaredLimit(f"codex version not verified for {js_cells.RULE}")
+
+
+def code_mode_record(parser: dict) -> dict:
+    """The evidence field that names the rule, the parser, the node and what a cell may call (no cell text)."""
+    return {"rule": js_cells.RULE,
+            "parser": {"name": "acorn", "version": parser["acorn"], "sha256": parser["sha256"],
+                       "ecmaVersion": js_cells.ECMA_VERSION, "sourceType": "module"},
+            "node": parser["node"], "codexVerifiedVersion": CODEX_VERIFIED_VERSION, "nestedCallees": sorted(js_cells.TOOL_CALLEES), "rolloutRequired": True,
+            "denyCodes": js_cells.cell_denial_codes()}
+
+
+def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: dict, route: str | None = None,
+                  claude_code_version: Any = None, codex_verified_version: Any = None) -> dict:
+    """The ``hostRun`` record of a real run; in token mode it carries the SPEC-069 token note, on the claude-agent route also its caveat."""
+    from scripts import spec069_native_runs as n69
+    notes = ([n69.TOKEN_NOTE] if auth == n69.OAUTH_AUTH else []) + ([CLAUDE_AGENT_NOTE] if route == "claude-agent" else [])
+    return {"version": version, "auth": auth, "keySource": key_source, "model": model, "osSandbox": probe["sandbox"],
+            "probe": probe, "launch": "<plugin-root>/launch",
+            **({"route": route} if route else {}), **({"claudeCodeVersion": claude_code_version} if claude_code_version else {}),
+            **({"codexVerifiedVersion": codex_verified_version} if codex_verified_version else {}),
+            **({"notes": notes} if notes else {})}
 
 
 def real_host_context(name: str, args: argparse.Namespace, profile: Any, protected: list[Path], sandbox: Any,
@@ -633,9 +987,16 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
         raise n69.DeclaredLimit(f"{name} executable not found")
     host = HostConfig(name, binary, *n69.key_spec(name, models.get(name)), model=models.get(name))
     if name == "opencode" and not host.model:
-        raise n69.DeclaredLimit("OpenCode needs --model opencode=anthropic/<id> or openrouter/<id>")
-    key, auth, key_source = n69.acquire_credential(host, args)
-    token, key = (key, None) if auth == n69.OAUTH_AUTH else (None, key)
+        raise n69.DeclaredLimit("OpenCode needs --model opencode=claude-agent/<id>, anthropic/<id> or openrouter/<id>")
+    agent = is_claude_agent(name, host.model)
+    if agent:  # the subscription token is the only credential of this route: never an API key
+        if args.auth != "token":
+            raise n69.DeclaredLimit("the claude-agent route needs --auth token (the Claude Code subscription OAuth token; no API key is used)")
+        token, key_source = n69.acquire_oauth_token(args)
+        auth, key = n69.OAUTH_AUTH, None
+    else:
+        key, auth, key_source = n69.acquire_credential(host, args)
+        token, key = (key, None) if auth == n69.OAUTH_AUTH else (None, key)
     secrets.add(token or key)
     auth_home = n69.prepare_auth_profile(args.auth_profile_dir, protected) if auth == "interactive-once" else None
     env = n69.build_host_env(profile, host, key, n69.agent_braid_home(profile, host), {}, auth_home, token)
@@ -648,10 +1009,21 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
     if name == "opencode":
         write_opencode_policy(env, launch, host.model)
     version = n69.version_of(host, env, cwd, profile, protected, sandbox)
+    if name == "codex":
+        check_codex_version(version)
+    if agent and (opencode_version(version) or (0, 0, 0)) < CLAUDE_AGENT_MIN_OPENCODE:
+        raise n69.DeclaredLimit(f"the Claude Agent provider is absent from {version}; pass --opencode-bin with OpenCode 2.6 or newer "
+                                "(the CLI bundled in OpenCode.app)")
+    claude_version = None
+    if agent:  # OpenCode finds `claude` on PATH; record which one it will call
+        claude = shutil.which("claude", path=env["PATH"])
+        if claude:
+            claude_version = n69.version_of(HostConfig("claude-code", Path(claude), *n69.KEY_SPECS["claude-code"]), env, cwd, profile,
+                                            protected, sandbox)
     ctx = {"env": env, "profile": profile, "protected": protected, "sandbox": sandbox, "timeout": args.timeout,
            "max_turns": args.max_turns, "plugin_root": plugin_root, "launch": launch}
-    meta = {"version": version, "auth": auth, "keySource": key_source, "model": host.model, "osSandbox": probe["sandbox"],
-            "probe": probe, "launch": "<plugin-root>/launch"}
+    meta = host_run_meta(version, auth, key_source, host.model, probe, "claude-agent" if agent else None, claude_version,
+                         CODEX_VERIFIED_VERSION if name == "codex" else None)
     return host, {"ctx": ctx, "meta": meta}
 
 
@@ -698,6 +1070,11 @@ def preflight(args: argparse.Namespace) -> dict:
         raise DriverRefusal("plugin-dir-required", "a real run takes a built, unpublished candidate (--plugin-dir)")
     if args.plugin_dir:
         report["packagedSkillSha256"] = check_plugin(args.plugin_dir)
+    try:  # the Codex cell parser: pinned file, version and node; a benign cell passes and a known bypass stops
+        report["jsParser"] = js_cells.parser_report()
+    except js_cells.ParserRefusal as refusal:
+        raise DriverRefusal("js-parser-unusable", refusal.code) from None
+    report["codexVerifiedVersion"] = CODEX_VERIFIED_VERSION
     return {"heldout": heldout, "report": report}
 
 
@@ -741,6 +1118,8 @@ def main(argv: list[str] | None = None) -> int:
             evidence: dict[str, Any] = {"schema": "spec080-heldout-run/v1", "spec": "SPEC-080", "task": "T010", "host": name,
                                         "label": label, "measured": label == "measured", "platform": platform.platform(), "preflight": report,
                                         "driverSha256": sha256_bytes(Path(__file__).read_bytes()), "executionAuthorization": False}
+            if name == "codex":
+                evidence["codexCodeMode"] = code_mode_record(report["jsParser"])
             stem = EVIDENCE_STEM[name] + ("" if label != "probe" else "-probe")
             out = args.output_dir / f"heldout-{stem}.json"
             if label == "measured" and out.exists() and not args.overwrite:

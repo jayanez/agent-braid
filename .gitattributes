@@ -9,3 +9,5 @@ specs/069-aim-request-authoring/evidence/**/*.jsonl -whitespace
 specs/049-harness-evaluation-learning/evidence/native-t014/*.txt -whitespace
 # SPEC-082 corpus patches are hash-bound diffs; blank context lines in a patch end with a space by format.
 specs/082-harness-task-qa-infra-controls/corpus/tasks/*/*.patch -whitespace
+# Vendored third-party bytes stay unmodified (ADR 0048); upstream whitespace is not ours to fix.
+scripts/vendor/acorn/** -whitespace

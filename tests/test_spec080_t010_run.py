@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -36,6 +37,37 @@ class OwnerCommandTests(unittest.TestCase):
                 self.assertEqual(done.returncode, 2, done.stderr)
                 self.assertTrue(done.stderr.startswith("STOP: "), done.stderr)
                 self.assertEqual(left, [])
+
+    def stopped_by_node(self, node_stub: str | None) -> subprocess.CompletedProcess:
+        """Run ``check`` with stub uv and git, and a node stub (or none): the node guard must stop before anything else."""
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            for name, body in (("uv", "exit 0"), ("git", "exit 0"), ("node", node_stub)):
+                if body is not None:
+                    (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n")
+                    (bin_dir / name).chmod(0o755)
+            (bin_dir / "dirname").symlink_to(shutil.which("dirname"))
+            return subprocess.run([str(SCRIPT), "check"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+                                  env={"PATH": str(bin_dir), "HOME": tmp, "TMPDIR": tmp})
+
+    def test_a_missing_or_old_node_stops_before_any_temporary_root_exists(self):
+        missing = self.stopped_by_node(None)
+        self.assertEqual(missing.returncode, 2, missing.stderr)
+        self.assertEqual(missing.stderr.strip(), "STOP: node is not on PATH (the Codex cell parser runs under node)")
+        for old in ("v16.20.2", "v17.9.1", "v8.17.0", "v1.0.0"):
+            with self.subTest(version=old):
+                done = self.stopped_by_node(f'echo "{old}"')
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertTrue(done.stderr.startswith("STOP: node 18 or newer is required"), done.stderr)
+        odd = self.stopped_by_node('echo "not a version"')
+        self.assertEqual(odd.returncode, 2)
+        self.assertIn("unexpected node version output", odd.stderr)
+
+    def test_the_script_prints_the_node_version_and_the_driver_preflight_reports_the_parser(self):
+        text = SCRIPT.read_text()
+        self.assertIn("node --version", text)
+        self.assertIn("printf 'node: %s", text)
 
     def test_the_plan_names_this_script_and_bounds_the_runs(self):
         plan = json.loads(PLAN.read_text())
