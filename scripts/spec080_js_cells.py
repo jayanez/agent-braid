@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-080 T010: ``ast-allowlist/v1``, the positive list that scores a Codex code-mode cell.
+"""SPEC-080 T010: ``ast-allowlist/v2``, the positive list that scores a Codex code-mode cell.
 
 Codex 0.170 gives its current models one freeform ``exec`` tool whose input is JavaScript run in a V8 isolate as an
 async module. Effects happen only through nested ``tools.<name>(...)`` calls, and most nested calls are invisible on
@@ -8,8 +8,18 @@ the ``--json`` stream. A lexical word list was shown to be unsound twice, so a c
 allows, in shapes it allows. Anything else stops: unknown node ``node:other``, unexpected or missing field
 ``field:<Type>``. The soundness argument is an induction over the allowed nodes: a value comes only from a literal, a
 plain object or array of values, the result of one of the fixed callees, a catch parameter, a local binding, an
-operator, or a read of a name in ``PROPS`` or of an integer index. None of those can be a function, and every callee is
-fixed syntactically, so no cell reaches any nested tool except the three allowlisted ones.
+operator, a read of a name in ``PROPS`` or of an integer index, an array of strings from a tool-list template, or the
+result of a ``Promise.all`` template. None of those can be a function, and every callee is fixed syntactically, so no
+cell reaches any nested tool except the three allowlisted ones.
+
+``ast-allowlist/v2`` adds two closed templates, both seen in a real Codex cell of the fourth probe (v1 denied them with
+``callee``) and nothing else. A tool list is ``ALL_TOOLS`` (the host's plain array of ``{name, description}`` objects),
+then zero or more ``.filter(p => <predicate>)``, then exactly one ``.map(p => p.name)`` or ``.map(p => p.description)``;
+a predicate is built only from ``p.name`` or ``p.description`` (optionally ``.toLowerCase()`` or ``.toUpperCase()``),
+``.includes``, ``.startsWith`` or ``.endsWith`` with one string literal, ``===`` or ``!==`` against a string literal,
+``!``, ``&&`` and ``||``. The arrow functions exist only in those two argument slots, never as a value, and their body
+is checked by this grammar alone. A parallel call is ``Promise.all([...])`` or ``Promise.allSettled([...])`` of one or
+more nested ``tools.<allowlisted callee>(...)`` calls, each checked like any other call; the result is an ordinary value.
 
 Records carry only the codes below, never parser messages or cell text.
 """
@@ -28,7 +38,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-RULE = "ast-allowlist/v1"
+RULE = "ast-allowlist/v2"
 ACORN_VERSION = "8.19.2"
 ACORN_SHA256 = "840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc"
 ACORN_PATH = Path(__file__).resolve().parent / "vendor/acorn/acorn.js"
@@ -49,7 +59,12 @@ EXEC_ARG_KEYS = frozenset({"cmd", "yield_time_ms", "max_output_tokens"})  # ever
 # Object keys that name a built-in prototype member. Defence in depth: values are never functions in an allowed cell, and
 # member reads are limited to PROPS, so these keys are not a path to a function on their own.
 DENIED_KEYS = frozenset({"__proto__", "constructor", "toString", "valueOf", "toLocaleString", "toJSON", "then"})
-RESERVED = frozenset({"tools", "text", "String", "JSON", "undefined"})
+RESERVED = frozenset({"tools", "text", "String", "JSON", "undefined", "ALL_TOOLS", "Promise"})
+# The tool-list template (ALL_TOOLS is the host's plain array of {name, description} objects: verified offline, step B.5.6).
+TOOL_FIELDS = frozenset({"name", "description"})
+CASE_METHODS = frozenset({"toLowerCase", "toUpperCase"})
+TEST_METHODS = frozenset({"includes", "startsWith", "endsWith"})
+PROMISE_METHODS = frozenset({"all", "allSettled"})
 BINDING = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 INDEX = re.compile(r"0|[1-9][0-9]{0,8}")
 BINARY = frozenset({"+", "-", "*", "/", "%", "===", "!==", "==", "!=", "<", "<=", ">", ">="})
@@ -84,14 +99,15 @@ FIELDS: dict[str, frozenset[str]] = {name: frozenset(fields.split()) for name, f
     "CallExpression": "callee arguments optional", "AwaitExpression": "argument",
     "BinaryExpression": "operator left right", "LogicalExpression": "operator left right",
     "UnaryExpression": "operator prefix argument", "ConditionalExpression": "test consequent alternate",
-    "AssignmentExpression": "operator left right"}.items()}
+    "AssignmentExpression": "operator left right",
+    "ArrowFunctionExpression": "id expression generator async params body"}.items()}
 
 _CODES = ("too-large", "line-terminator", "escape", "non-bmp",  # lexical preconditions (no parser needed)
           "parser-hash", "parser-unavailable", "parser-version", "parser-error", "parse",  # the parser
           "depth", "node:other", "non-ascii", "tools-position", "identifier-raw",  # the AST rule
           "global", "tools-shape", "callee", "args", "exec-args", "member", "index", "key", "binding", "shadow", "kind", "declaration",
           "directive", "for-of", "literal", "operator", "optional", "template", "assign", "array", "property", "unary",
-          "count-mismatch")  # the last is set by the driver when stdout wrappers and rollout cells disagree
+          "arrow", "predicate", "promise", "count-mismatch")  # the last is set by the driver when stdout wrappers and rollout cells disagree
 
 
 class ParserRefusal(Exception):
@@ -160,6 +176,7 @@ class _Checker:
         self.idents: list[tuple[int, int, str]] = []
         self.ranges: list[tuple[int, int]] = []  # string literals and template elements: non-ASCII may sit here
         self.tools_starts: set[int] = set()
+        self.arrow_params: set[str] = set()  # parameters of the tool-list arrows (never in scope: the body is not an expression)
 
     # -- node access -------------------------------------------------------
     def node(self, n: Any, kind: str | None, depth: int) -> dict:
@@ -423,6 +440,14 @@ class _Checker:
         args, callee = n["arguments"], n["callee"]
         if not isinstance(args, list) or not isinstance(callee, dict):
             raise _Stop("callee")
+        owner_node = callee.get("object") if callee.get("type") == "MemberExpression" else None
+        if isinstance(owner_node, dict) and (owner_node.get("type") == "CallExpression" or (
+                owner_node.get("type") == "Identifier" and owner_node.get("name") == "ALL_TOOLS")):
+            self.tool_list(n, depth, scopes, final=True)  # a value: the chain must end in .map(p => p.name | p.description)
+            return
+        if isinstance(owner_node, dict) and owner_node.get("type") == "Identifier" and owner_node.get("name") == "Promise":
+            self.promise_all(n, depth, scopes)
+            return
         if callee.get("type") == "Identifier":
             name = self.ident(callee, depth + 1)
             if name not in ("text", "String") or self.local(name, scopes):
@@ -466,6 +491,163 @@ class _Checker:
             raise _Stop("callee")
         for a in args:
             self.expr(a, depth + 1, scopes)
+
+    # -- the two v2 templates ----------------------------------------------
+    def tool_list(self, n: Any, depth: int, scopes: list[set[str]], final: bool) -> None:
+        """``ALL_TOOLS (.filter(p => Pred))* .map(p => Field)``: an array of strings. ``n`` is a CallExpression whose callee
+        is a member call on ALL_TOOLS or on another tool-list call; ``final`` is True for the outermost call (the value)."""
+        n = self.node(n, "CallExpression", depth)
+        if n["optional"] is not False or not isinstance(n["arguments"], list) or not isinstance(n["callee"], dict):
+            raise _Stop("callee")
+        callee = self.node(self.expect(n["callee"], "MemberExpression"), "MemberExpression", depth + 1)
+        prop = callee["property"]
+        if (callee["computed"] is not False or callee["optional"] is not False or not isinstance(prop, dict)
+                or prop.get("type") != "Identifier"):
+            raise _Stop("callee")
+        method = self.ident(prop, depth + 2)
+        if method != ("map" if final else "filter"):
+            raise _Stop("callee")  # a chain ends in .map, and only .filter may stand before it
+        if len(n["arguments"]) != 1:
+            raise _Stop("args")
+        obj = callee["object"]
+        if isinstance(obj, dict) and obj.get("type") == "Identifier":
+            if self.ident(obj, depth + 2) != "ALL_TOOLS":
+                raise _Stop("callee")
+        elif isinstance(obj, dict) and obj.get("type") == "CallExpression":
+            self.tool_list(obj, depth + 2, scopes, final=False)
+        else:
+            raise _Stop("callee")
+        self.arrow(n["arguments"][0], depth + 1, "arrow" if final else "predicate")
+
+    def arrow(self, a: Any, depth: int, kind: str) -> None:
+        """The one arrow of a template: ``p => Field`` (kind ``arrow``) or ``p => Pred`` (kind ``predicate``)."""
+        if not (isinstance(a, dict) and a.get("type") == "ArrowFunctionExpression"):
+            raise _Stop(kind)
+        a = self.node(a, "ArrowFunctionExpression", depth)
+        params = a["params"]
+        if (a["id"] is not None or a["expression"] is not True or a["generator"] is not False or a["async"] is not False
+                or not isinstance(params, list) or len(params) != 1 or not isinstance(params[0], dict)
+                or params[0].get("type") != "Identifier"):
+            raise _Stop("arrow")
+        param = self.ident(params[0], depth + 1)
+        if BINDING.fullmatch(param) is None or param in RESERVED:
+            raise _Stop("binding")
+        self.arrow_params.add(param)
+        if kind == "arrow":
+            self.field(a["body"], param, depth + 1, kind)
+        else:
+            self.predicate(a["body"], param, depth + 1)
+
+    def field(self, n: Any, param: str, depth: int, kind: str) -> None:
+        """``param.name`` or ``param.description``: a plain string read, never optional or computed."""
+        if not (isinstance(n, dict) and n.get("type") == "MemberExpression"):
+            raise _Stop(kind)
+        n = self.node(n, "MemberExpression", depth)
+        obj, prop = n["object"], n["property"]
+        if (n["computed"] is not False or n["optional"] is not False
+                or not (isinstance(obj, dict) and obj.get("type") == "Identifier")
+                or not (isinstance(prop, dict) and prop.get("type") == "Identifier")):
+            raise _Stop(kind)
+        if self.ident(obj, depth + 1) != param or self.ident(prop, depth + 1) not in TOOL_FIELDS:
+            raise _Stop(kind)
+
+    def string_value(self, n: Any, param: str, depth: int) -> None:
+        """Field, optionally followed by ``.toLowerCase()`` or ``.toUpperCase()`` (any number of times)."""
+        if isinstance(n, dict) and n.get("type") == "CallExpression":
+            n = self.node(n, "CallExpression", depth)
+            callee = n["callee"]
+            if (n["optional"] is not False or n["arguments"] != [] or not (isinstance(callee, dict) and callee.get("type") == "MemberExpression")):
+                raise _Stop("predicate")
+            callee = self.node(callee, "MemberExpression", depth + 1)
+            prop = callee["property"]
+            if (callee["computed"] is not False or callee["optional"] is not False
+                    or not (isinstance(prop, dict) and prop.get("type") == "Identifier")
+                    or self.ident(prop, depth + 2) not in CASE_METHODS):
+                raise _Stop("predicate")
+            self.string_value(callee["object"], param, depth + 2)
+        else:
+            self.field(n, param, depth, "predicate")
+
+    def string_literal(self, n: Any, depth: int) -> None:
+        if not (isinstance(n, dict) and n.get("type") == "Literal" and isinstance(n.get("value"), str)):
+            raise _Stop("predicate")
+        self.literal(n, depth)
+
+    def predicate(self, n: Any, param: str, depth: int) -> None:
+        kind = n.get("type") if isinstance(n, dict) else None
+        if kind == "CallExpression":
+            n = self.node(n, kind, depth)
+            callee, args = n["callee"], n["arguments"]
+            if n["optional"] is not False or not (isinstance(callee, dict) and callee.get("type") == "MemberExpression"):
+                raise _Stop("predicate")
+            callee = self.node(callee, "MemberExpression", depth + 1)
+            prop = callee["property"]
+            if (callee["computed"] is not False or callee["optional"] is not False
+                    or not (isinstance(prop, dict) and prop.get("type") == "Identifier")
+                    or self.ident(prop, depth + 2) not in TEST_METHODS):
+                raise _Stop("predicate")
+            if not isinstance(args, list) or len(args) != 1:
+                raise _Stop("predicate")
+            self.string_literal(args[0], depth + 1)
+            self.string_value(callee["object"], param, depth + 2)
+        elif kind == "BinaryExpression":
+            n = self.node(n, kind, depth)
+            if n["operator"] not in ("===", "!=="):
+                raise _Stop("predicate")
+            left, right = n["left"], n["right"]
+            if isinstance(left, dict) and left.get("type") == "Literal":
+                self.string_literal(left, depth + 1)
+                self.string_value(right, param, depth + 1)
+            else:
+                self.string_value(left, param, depth + 1)
+                self.string_literal(right, depth + 1)
+        elif kind == "UnaryExpression":
+            n = self.node(n, kind, depth)
+            if n["operator"] != "!" or n["prefix"] is not True:
+                raise _Stop("predicate")
+            self.predicate(n["argument"], param, depth + 1)
+        elif kind == "LogicalExpression":
+            n = self.node(n, kind, depth)
+            if n["operator"] not in ("&&", "||"):
+                raise _Stop("predicate")
+            self.predicate(n["left"], param, depth + 1)
+            self.predicate(n["right"], param, depth + 1)
+        else:
+            raise _Stop("predicate")
+
+    def promise_all(self, n: Any, depth: int, scopes: list[set[str]]) -> None:
+        """``Promise.all([c1, c2, ...])`` or ``Promise.allSettled``: every element is a nested ``tools.<callee>(...)`` call."""
+        n = self.node(n, "CallExpression", depth)
+        callee, args = n["callee"], n["arguments"]
+        callee = self.node(self.expect(callee, "MemberExpression"), "MemberExpression", depth + 1)
+        owner, prop = callee["object"], callee["property"]
+        if (n["optional"] is not False or callee["computed"] is not False or callee["optional"] is not False
+                or not (isinstance(prop, dict) and prop.get("type") == "Identifier")):
+            raise _Stop("promise")
+        self.ident(owner, depth + 2)
+        if self.ident(prop, depth + 2) not in PROMISE_METHODS:
+            raise _Stop("promise")
+        if not isinstance(args, list) or len(args) != 1 or not (isinstance(args[0], dict) and args[0].get("type") == "ArrayExpression"):
+            raise _Stop("promise")
+        array = self.node(args[0], "ArrayExpression", depth + 1)
+        elements = array["elements"]
+        if not isinstance(elements, list) or not elements:
+            raise _Stop("promise")
+        for element in elements:
+            if not self.is_tool_call(element):
+                raise _Stop("promise")
+            self.call(element, depth + 2, scopes)
+
+    @staticmethod
+    def is_tool_call(e: Any) -> bool:
+        """A call whose callee is ``tools.<name>`` for a name in TOOL_CALLEES (the call itself is checked by ``call``)."""
+        callee = e.get("callee") if isinstance(e, dict) and e.get("type") == "CallExpression" else None
+        if not (isinstance(callee, dict) and callee.get("type") == "MemberExpression"):
+            return False
+        obj, prop = callee.get("object"), callee.get("property")
+        return (callee.get("computed") is False and isinstance(obj, dict) and obj.get("type") == "Identifier"
+                and obj.get("name") == "tools" and isinstance(prop, dict) and prop.get("type") == "Identifier"
+                and prop.get("name") in TOOL_CALLEES)
 
     def exec_args(self, arg: Any, depth: int, scopes: list[set[str]]) -> None:
         """``tools.exec_command`` takes an object of ``cmd`` and, optionally, two plain numbers: nothing that changes the
@@ -514,6 +696,8 @@ class _Checker:
 
     # -- checks that need the whole tree -----------------------------------
     def finish(self) -> None:
+        if self.arrow_params & self.names:  # a template parameter never shares a name with a binding of the cell
+            raise _Stop("shadow")
         for start, end, name in self.idents:
             if self.src[start:end] != name:
                 raise _Stop("identifier-raw")
