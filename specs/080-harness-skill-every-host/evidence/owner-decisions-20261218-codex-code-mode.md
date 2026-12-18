@@ -298,6 +298,18 @@ A third review of the driver after the Claude Agent route found six gaps. Each f
    (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`, v7.2.0) was checked against the GitHub tag ref: it is a lightweight tag that
    points at that commit, so no change was needed.
 
+## What a T010 verdict may claim under these amendments (final review, 2026-12-18)
+
+- The OD-3 target and the OD-6 release rule are unchanged; the per-host results they read are produced under different instruments, so they are not like-for-like across hosts.
+- Codex is scored with `ast-allowlist/v1` on its code-mode cells, on Codex 0.170.0 and `gpt-6.2-sol` only. A Codex verdict says nothing about other Codex versions or models.
+- OpenCode runs through the Claude Agent provider (Claude Code's system prompt is added). An OpenCode verdict from this run is a verdict for "OpenCode with the Claude Agent transport". A claim about OpenCode on its native `anthropic/` or `openrouter/` routes needs its own run.
+- Claude Code and OpenCode run on the subscription OAuth token, not an API key; results are not comparable with an API-key run.
+- Any T010 results write-up must cite these amendments, because the frozen run plan still says the driver's scoring is unchanged.
+
 ## Limits
 
-The owner decides as owner, not as an independent reviewer. `executionAuthorization` is false.
+- The owner decides as owner, not as an independent reviewer. `executionAuthorization` is false; no run is authorized by this record.
+- Codex visibility (nested `exec_command` and MCP calls on stdout; hidden `write_stdin`, `apply_patch`, `view_image` and goal tools seen only in the rollout) was verified offline on Codex 0.170.0 only; the driver refuses any other version.
+- The OpenCode default-deny policy order was measured on 2.6.3 (Claude Agent) only. The offered tool list on 2.1.4 (`anthropic/`, `openrouter/` routes) is unmeasured; measure it before any run on those routes.
+- `opencode plugin add` and the OS sandbox were not exercised with the 2.6.3 CLI; a real Claude Agent turn and the real Codex wrapper shape were not observed offline. The probe is the first observation.
+- Anthropic's terms for the Claude Agent route are unverified (see the SPEC-084 terms draft).
