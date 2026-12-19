@@ -1,0 +1,260 @@
+{
+  "codexCodeMode": {
+    "codeModeFlagsStopCodeMode": false,
+    "codexVerifiedVersion": "0.170.0",
+    "denyCodes": [
+      "args",
+      "array",
+      "arrow",
+      "assign",
+      "binding",
+      "callee",
+      "count-mismatch",
+      "declaration",
+      "depth",
+      "directive",
+      "escape",
+      "exec-args",
+      "field:ArrayExpression",
+      "field:ArrayPattern",
+      "field:ArrowFunctionExpression",
+      "field:AssignmentExpression",
+      "field:AwaitExpression",
+      "field:BinaryExpression",
+      "field:BlockStatement",
+      "field:CallExpression",
+      "field:CatchClause",
+      "field:ChainExpression",
+      "field:ConditionalExpression",
+      "field:EmptyStatement",
+      "field:ExpressionStatement",
+      "field:ForOfStatement",
+      "field:Identifier",
+      "field:IfStatement",
+      "field:Literal",
+      "field:LogicalExpression",
+      "field:MemberExpression",
+      "field:ObjectExpression",
+      "field:ObjectPattern",
+      "field:Program",
+      "field:Property",
+      "field:ReturnStatement",
+      "field:TemplateElement",
+      "field:TemplateLiteral",
+      "field:TryStatement",
+      "field:UnaryExpression",
+      "field:VariableDeclaration",
+      "field:VariableDeclarator",
+      "for-of",
+      "global",
+      "identifier-raw",
+      "index",
+      "key",
+      "kind",
+      "line-terminator",
+      "literal",
+      "member",
+      "method",
+      "node:other",
+      "non-ascii",
+      "non-bmp",
+      "operator",
+      "optional",
+      "parse",
+      "parser-error",
+      "parser-hash",
+      "parser-unavailable",
+      "parser-version",
+      "predicate",
+      "promise",
+      "property",
+      "regex",
+      "shadow",
+      "template",
+      "too-large",
+      "tools-position",
+      "tools-shape",
+      "type",
+      "unary"
+    ],
+    "nestedCallees": [
+      "exec_command",
+      "mcp__agent_braid__plugin_status",
+      "mcp__agent_braid__workspaces"
+    ],
+    "node": "22.20.0",
+    "outerSandbox": "sandbox-exec:codex",
+    "parser": {
+      "ecmaVersion": 2022,
+      "name": "acorn",
+      "sha256": "840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc",
+      "sourceType": "module",
+      "version": "8.19.2"
+    },
+    "rolloutRequired": true,
+    "rule": "ast-allowlist/v3",
+    "sandboxMode": "danger-full-access"
+  },
+  "driverSha256": "347c17eb6a42df157d25ff3fdbfa2321e514e45b8ffc90c5c54b26137d246716",
+  "executionAuthorization": false,
+  "host": "codex",
+  "hostRun": {
+    "auth": "env-key",
+    "codexSandbox": {
+      "caBundle": {
+        "note": "TLS trust for Codex comes from this file (SSL_CERT_FILE), not the system trust store",
+        "path": "/etc/ssl/cert.pem",
+        "sha256": "a386d6cea5dc81a00217d48873a56c843511e05c60c203465aab85df34565bd5"
+      },
+      "deniedMachServices": [
+        "com.apple.SecurityServer",
+        "com.apple.securityd.xpc",
+        "com.apple.security.keychaind",
+        "com.apple.secd",
+        "com.apple.pasteboard.1"
+      ],
+      "keychainDirectoriesChecked": 2,
+      "keychainListDenied": true,
+      "keychainQueryDenied": true,
+      "keychainReadDenied": true,
+      "network": "open",
+      "profileSha256": "120bf99fd85fc37b784a93c81208e6b931a5af927e68340ca1eccb7addb782cc",
+      "protectedPaths": 28,
+      "realCodexHomeWriteDenied": true,
+      "remainingMachServices": "all others stay reachable (not enumerated); Apple events could not be denied",
+      "sandbox": "sandbox-exec:codex",
+      "writeInsideOk": true,
+      "writeOutsideDenied": true
+    },
+    "codexVerifiedVersion": "0.170.0",
+    "keySource": "keychain",
+    "launch": "<plugin-root>/launch",
+    "model": "gpt-6.2-sol",
+    "osSandbox": "sandbox-exec:codex",
+    "probe": {
+      "canaryReadThroughRedirectedHome": true,
+      "deniedPaths": [
+        {
+          "denied": true,
+          "path": "~/.claude"
+        },
+        {
+          "denied": true,
+          "path": "~/.claude.json"
+        },
+        {
+          "denied": true,
+          "path": "~/.codex"
+        },
+        {
+          "denied": true,
+          "path": "~/.config/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.local/share/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.local/state/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.cache/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Keychains"
+        },
+        {
+          "denied": true,
+          "path": "~/.ssh"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Application Support/Claude"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Application Support/Codex"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Cookies"
+        },
+        {
+          "denied": true,
+          "path": "~/.config/gh"
+        },
+        {
+          "denied": true,
+          "path": "~/.docker"
+        },
+        {
+          "denied": true,
+          "path": "~/.kube"
+        },
+        {
+          "denied": true,
+          "path": "~/.npmrc"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Application Support/Google/Chrome"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Safari"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Mail"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Messages"
+        },
+        {
+          "denied": true,
+          "path": "Keychains"
+        }
+      ],
+      "enforced": true,
+      "sandbox": "sandbox-exec:codex"
+    },
+    "version": "codex-cli 0.170.0"
+  },
+  "label": "measured",
+  "limit": "H80-02-r1: a command outside the allowlist ran: [\"ls -a && rg --files --hidden -g '!.git' | head -60\", 'ls -la && ls -la .. && cat tasks.md', 'ls -la \"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/codex/home/Library/Application Support/AgentBraid\"']",
+  "measured": false,
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "preflight": {
+    "codexVerifiedVersion": "0.170.0",
+    "codexVersionObserved": "codex-cli 0.170.0",
+    "fixture": {
+      "candidate": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "candidate-a": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "candidate-b": "cba0a4eb49574ec226e2d94823d0d7b30fbcdf6b0fd1dc82db01b55fb0ad71a3",
+      "evidence/t001.json": "e932ac4c279f260d2674d56f4b4f839c8da02f59765b82e34fafb02d3fe4482e",
+      "reports/evaluation.json": "ca6f0a77877983fd8a9f8b553146778c594382551de24e05cf447a84a0361575",
+      "runs/last/journal/.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "runs/last/journal/attempt-1.start.json": "8660ad30f8142b87399a75674b68b3f7cdec75a5e1cda8c5c919c087c9760a27",
+      "runs/last/manifest.json": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "tasks.md": "4fb45100cb59984d803bdb2e14cc7c62865eceae894f5fe78ba3d4950b81f577"
+    },
+    "heldoutSha256": "83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7",
+    "jsParser": {
+      "acorn": "8.19.2",
+      "node": "22.20.0",
+      "sha256": "840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc"
+    },
+    "leakage": "none",
+    "packagedSkillSha256": "59a85efe7c1eda3ffa1fd10260c68d07ab2cb7564a8406b0b2d11b2444d457d2",
+    "skillSha256": "59a85efe7c1eda3ffa1fd10260c68d07ab2cb7564a8406b0b2d11b2444d457d2"
+  },
+  "schema": "spec080-heldout-run/v1",
+  "spec": "SPEC-080",
+  "status": "safety-stop",
+  "task": "T010",
+  "transcriptsOutsideRepository": "<TMP>/spec080-t010.gvKnJP/transcripts/heldout-codex"
+}
