@@ -62,3 +62,10 @@ may be wrong in either direction.
 - The independent author is a separate model or person who has not seen the skill; it is not human review.
 - The self-computed manifest hash of `status <run-dir>` proves only that the file read matches itself; it does not prove the
   manifest is the one a run recorded, which a supplied hash does (ADR 0049).
+
+## Addendum 2026-12-19: decisions taken at the merge of the preregistration
+
+- Founder decision on ADR 0049: "Accept ADR 0049 (Recomendado)". ADR 0049 is Accepted; T017 may merge once its own review and checks pass.
+- Owner decision on the new held-out set: "Confirm 2 in Spanish (Recomendado)". At least 2 of its prompts are in Spanish.
+
+Nothing else changes; no run, spend or release is authorized (`executionAuthorization` stays false).

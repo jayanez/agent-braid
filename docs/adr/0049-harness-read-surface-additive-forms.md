@@ -1,6 +1,6 @@
 # ADR 0049: Additive read-only forms of the harness CLI for a skill-driven surface
 
-- **Status:** Proposed — decision pending: founder; implementation in SPEC-080 T017. The owner chose the three forms on 2026-12-19
+- **Status:** Accepted — founder decision 2026-12-19 (chat answer: "Accept ADR 0049 (Recomendado)"); implementation in SPEC-080 T017.
   ([record](../../specs/080-harness-skill-every-host/evidence/owner-decisions-20261219c-p6-cycle2.md)); this ADR authorizes no code,
   run or release.
 - **Date:** 2026-12-19
