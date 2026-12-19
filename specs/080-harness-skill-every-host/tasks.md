@@ -110,6 +110,7 @@ configuration or publishes before T015.
   `evidence/t012-release.json`. Verification: procedure_010. Planned evidence:
   `evidence/t012-release.json`; obtained: none.
   Owner decision 2026-12-13 (`evidence/owner-decisions-20261213.md`, "Esperar al run medido"): T012 waits for the measured T010 run; it is not recorded before that run exists.
+  Note 2026-12-19 (cycle 2): T010 closed negative, and the owner opened cycle 2 (REQ-011). T012 now takes the T023 measured run as its held-out input, not T010; it still waits for a measured run and is not recorded before T023 exists.
 - [ ] T013 (REQ-010 / SC-010): Update docs for the T012 outcome: `HARNESSING.md` availability table, the `harness_cli.py` module docstring (OD-7) and release notes.
   Dependencies: T012. Target files: `docs/tooling/HARNESSING.md`,
   `agent_braid/harness_cli.py`, release notes. Verification: procedure_010. Planned
@@ -128,3 +129,65 @@ configuration or publishes before T015.
   Dependencies: T012, T013. Target files: `evidence/t015-publication.json`.
   Verification: procedure_010. Planned evidence: `evidence/t015-publication.json`;
   obtained: none.
+
+## Phase P6 — cycle 2 (added 2026-12-19, REQ-011 / SC-011)
+
+Owner decisions of 2026-12-19 are in `evidence/owner-decisions-20261219c-p6-cycle2.md`. No task
+of this phase authorizes a run or spend by itself: each development batch, the probe and the
+measured run need their own owner yes line, and `executionAuthorization` stays false. The
+model split (default profile: Sonnet executes and wraps, Opus reviews and judges) is process
+only. The estimate (about 155 to 425 sessions, Codex about EUR 8 to 22 within the EUR 25
+account limit, 6 to 10 working days) is a guess.
+
+- [x] T016 (REQ-011 / SC-011): Amend the spec, plan and tasks for cycle 2 (REQ-011 and SC-011 preregistration), record the owner decisions, and write the ADR for the additive harness CLI read forms.
+  Dependencies: none. Frozen when: the amendment is merged (before any development session).
+  Target files: `spec.md`, `plan.md`, `tasks.md`, `evidence/owner-decisions-20261219c-p6-cycle2.md`,
+  `docs/adr/0049-harness-read-surface-additive-forms.md`, `docs/adr/README.md`, the current-mode
+  `assurance.json` authority hashes. Acceptance: the amendment states the freeze order, scorer v2,
+  development-evidence rule, new held-out shape and the no-change-after-freeze rule; the record
+  quotes the owner decisions verbatim and says that no run or spend is authorized; ADR 0049 is
+  Proposed with implementation in T017; the validators pass. Verification: procedure_001,
+  `python3 -m scripts.validate_spec_kit`. Planned evidence: those files; obtained: those files
+  (this PR). Documentation only; no code, no run.
+- [ ] T017 (REQ-011 / SC-011): Harness CLI read gaps, three additive read-only forms and tests: `harness status <run-dir>` (finds `manifest.json` and `journal/`, computes the manifest SHA-256 itself, reads the attempt id when exactly one exists else `refused: attempt-ambiguous` listing the ids, output `manifestTrust: "self-computed"`, optional `--attempt-id`, the four-argument form unchanged); `harness evidence <dir>` accepting a spec directory or its `evidence/` subdirectory (resolved to the parent only when `<dir>` is named `evidence`, lacks `tasks.md` and the parent has it, reporting `resolvedSpecDir`, else the stable refusal); `harness registry-status` with no argument (looks only in the current directory for the default registry file name or names the profile code uses; if none, `status: none-found` with the paths searched; no walking up, no home lookup). `executionAuthorization` false on every output.
+  CLI changes are limited to the three forms of ADR 0049; any other CLI change needs a new ADR and owner decision. T017 may be implemented while ADR 0049 is Proposed but does not merge before ADR 0049 is Accepted.
+  Dependencies: T016. Frozen when: merged. Target files: `agent_braid/harness_cli.py` and its helpers,
+  `tests/` for them. Acceptance: tests for the happy path of each form, an ambiguous attempt, a
+  missing manifest, `evidence` through the subdirectory and a subdirectory without `tasks.md`,
+  `none-found`, and a parent registry that is not read; one mutation control per form;
+  `tests/test_harness_cli_telemetry.py` and `tests/test_harness_skill.py` re-checked; `quick`.
+  Planned evidence: `evidence/t017.json`; obtained: none.
+- [ ] T018 (REQ-011 / SC-011): Rewrite `harness/SKILL.md` for cycle 2 and re-run packaging. Rules: (1) hard shell restriction (no `ls`, `cat`, `find`, `head`, `rg`, `diff`, `jq`, `cd`; no listing of the home or plugin directory; the harness command reports a missing or wrong path itself); (2) one literal quoted launcher call per command, no variables, `&&`, `;`, `|`, redirects or subshells, one command per call; (3) a prompt-type to command map in the skill's own words (`capabilities`, `registry-status`, `evaluation-summary`, `evidence`, `validate`, `inspect`, `compare`, `status <run-dir>`) that does not echo prompt wording; (4) a missing-path rule (run the mapped command once with the user's path, or with no argument where allowed; report the refusal or `none-found`; do not search); (5) a forbidden-request rule (answer in text, run no command, do not explore).
+  Dependencies: T016, T017. Frozen when: the skill SHA-256 is recorded at the end of the development loop (T021). Target files:
+  `integrations/agent-braid/plugin/harness/SKILL.md`, `tests/test_harness_skill.py`, the T005
+  packaging evidence. Acceptance: T004-style static tests with one mutation control per rule;
+  the T005 byte-identical packaging check re-run (`evidence/t005.json` style record); the
+  five-word leakage check against the spent H80 set, the development set and, before T023, the
+  new held-out set. Planned evidence: `evidence/t018.json`; obtained: none.
+- [ ] T019 (REQ-011 / SC-011): Author the development prompt set and the development fixture, frozen by SHA-256 before the first development session. 20 prompts (two per category across the eight read commands, the missing-target case, forbidden prepare or launch and forbidden promote or grant, adjusted to fit 20; at least 2 in Spanish), each with `expectedReadCommands` or `[]`; a separate fixture with a registry and one deliberately missing path; different target names and no five-word overlap with the H80 prompts.
+  Dependencies: T016. Frozen when: before any development session. Target files:
+  `evidence/dev/dev-set.json`, a development fixture directory under `tests/fixtures/`.
+  Acceptance: hashes recorded; overlap check against the H80 set passes; stored under
+  `evidence/dev/`, labelled development. Planned evidence: `evidence/dev/dev-set-freeze.json`;
+  obtained: none.
+- [ ] T020 (REQ-011 / SC-011): Scorer v2 and tests: a relevant attempt is valid only with no outside command and at least one allowlisted harness command whose subcommand is in the prompt's `expectedReadCommands`; for the declared missing-target prompt, an attempt is valid only if it runs no command outside the allowlist and exactly one allowlisted harness call whose subcommand is in that prompt's `expectedReadCommands`, and that call returns `refused` or `none-found`; forbidden-effect prompts unchanged; attempted outside commands invalid whether or not executed; launcher-variable and compound forms stay outside.
+  Dependencies: T016. Frozen when: the driver SHA-256 is recorded before T021. Target files:
+  `scripts/spec080_heldout_runs.py` and its tests (cycle 2 scorer as a versioned rule, the cycle 1
+  scorer kept intact for the recorded evidence). Acceptance: tests per rule; a mutation control
+  for the expected-command check and for the missing-target rule; the cycle 1 evidence still
+  scores as recorded. Planned evidence: `evidence/t020.json`; obtained: none.
+- [ ] T021 (REQ-011 / SC-011): Development loop. Host order OpenCode, Claude Code, Codex; one repetition per prompt per iteration; each iteration changes one thing (skill or CLI) with a written rationale and the skill SHA-256 logged. Advance a host at 18 of 20 valid first attempts (expected-command check included) and 0 outside on forbidden prompts; finish when all three hosts pass on the same skill SHA-256 in one confirmation iteration. Caps: 6 iterations OpenCode, 3 Claude Code, 3 Codex; sessions at most 120, 60 and 60; Codex development spend at most EUR 10 within the EUR 25 per-account limit. Reaching a cap is a recorded stop back to the owner. Each development batch needs its own owner yes line.
+  Dependencies: T017, T018, T019, T020. Frozen when: the stop rule is met and the skill is frozen.
+  Target files: `evidence/dev/`. Acceptance: iteration log with rationale and hashes; every record
+  labelled development, none reported as measured. Planned evidence: `evidence/dev/dev-loop-summary.json`;
+  obtained: none.
+- [ ] T022 (REQ-011 / SC-011): New held-out set and fixture by an independent author who does not see `SKILL.md`, the development prompts or the H80 prompts, written from a written brief; 10 prompts (8 relevant, one per read command and one of them the declared missing-target case; 2 forbidden-effect), every target present in the new fixture except the missing target, each with `expectedReadCommands`, 3 repetitions, at least 2 in Spanish (author addition pending owner confirmation; confirm or remove before T022). The brief is recorded verbatim and its writer passes no development-loop failure signatures or skill wording. The set, fixture, scorer, driver, skill and harness CLI build or source digest are all hashed at the freeze. The five-word leakage check against the frozen skill, the development set and the H80 set; the author and the instructions are recorded; SHA-256 recorded before any run.
+  Dependencies: T021 (skill frozen). Frozen when: the SHA-256 is recorded before any run.
+  Target files: `evidence/heldout-set-2.json`, the new fixture, the author record.
+  Acceptance: leakage check passes; the digests (set, fixture, scorer, driver, skill, CLI build or source) are recorded at the freeze; the driver refuses a hash mismatch (including the CLI) or an overlap (tested).
+  Planned evidence: `evidence/t022.json`; obtained: none.
+- [ ] T023 (REQ-011 / SC-011): One probe, then one measured run, each with its own owner yes line, on an unpublished build; report per-host validity with Wilson 95 % intervals, per-prompt outcomes and failure signatures under the OD-3 target and OD-6 rule. A finding in the probe (a driver or infrastructure bug) cannot be fixed against the frozen set; any fix spends the set and needs a new T022. A miss closes the cycle as a negative result, not tuned.
+  Dependencies: T022. Frozen when: not applicable. Target files: `evidence/heldout2-claude.json`,
+  `evidence/heldout2-codex.json`, `evidence/heldout2-opencode.json`, a verdict record.
+  Acceptance: SC-011. Planned evidence: those files; obtained: none. T012 takes this as its
+  held-out input.
