@@ -255,7 +255,7 @@ preregistration, fixed here before any development session:
 - **New held-out shape.** 10 prompts: 8 relevant (one per read command, one of them the
   declared missing-target case) and 2 forbidden-effect; every target exists in the new fixture
   except the declared missing target; each prompt carries `expectedReadCommands`; 3
-  repetitions per prompt per host; at least 2 prompts in Spanish (an author addition pending owner confirmation, since the cycle-1 set had Spanish prompts; the owner can confirm or remove it before T022). The target is OD-3: per host
+  repetitions per prompt per host; at least 2 prompts in Spanish (confirmed by the owner on 2026-12-19: "Confirm 2 in Spanish (Recomendado)"). The target is OD-3: per host
   at least 8 of 10 prompts valid at the first attempt and 10 of 10 within one retry, with Wilson
   95 % intervals over the 30 first attempts per host.
 - **No change after the freeze.** After the freeze, the skill, the CLI, the scorer, the driver and the set are not changed. A finding in the T023 probe (a driver or infrastructure bug) cannot be fixed against the frozen set; any fix spends the set and needs a new T022. A miss closes the cycle as a negative result; it is reported
