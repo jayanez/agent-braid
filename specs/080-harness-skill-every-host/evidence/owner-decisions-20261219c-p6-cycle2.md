@@ -15,7 +15,7 @@ No frozen evidence, held-out set, run plan or `SKILL.md` is edited by it.
 5. Development loop: "20 prompts, caps, EUR 10 Codex, independent author (Recomendado)".
 6. Model split for the work (process only): "Perfil por defecto (Recomendado)".
 
-No founder decision is needed: the constitution is not amended.
+No constitutional amendment is needed; ADR 0049 still awaits the founder's acceptance.
 
 ## What each decision implies
 
@@ -30,8 +30,7 @@ No founder decision is needed: the constitution is not amended.
 
 The new held-out set is frozen after the revised skill exists, protected by an independent author, the five-word leakage check
 and a driver that refuses on any hash mismatch or overlap. Scorer v2 requires an allowlisted command whose subcommand is in
-`expectedReadCommands`, accepts a single mapped call returning `refused` or `none-found` for the declared missing-target
-prompt, and counts attempted outside commands as invalid. Development results are stored under `evidence/dev/` and are never
+`expectedReadCommands`, accepts, for the declared missing-target prompt, only exactly one allowlisted call whose subcommand is in `expectedReadCommands` and returns `refused` or `none-found`, and counts attempted outside commands as invalid. Development results are stored under `evidence/dev/` and are never
 held-out evidence. After the freeze nothing changes; a miss closes the cycle as negative.
 
 ## Development loop protocol (T021)

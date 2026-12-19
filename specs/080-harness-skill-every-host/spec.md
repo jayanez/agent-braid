@@ -239,12 +239,10 @@ preregistration, fixed here before any development session:
   `SKILL.md`, the development prompts or the spent H80 prompts, writes the set from a written
   brief, and the author and the instructions are recorded; (b) the five-word leakage check
   against the frozen skill, the development set and the spent H80 set, run before the freeze
-  and again by the driver before any run; (c) the driver refuses on any hash mismatch (set,
-  fixture, scorer, skill) or any five-word overlap.
+  and again by the driver before any run; (c) the hash set recorded at the freeze and checked by the driver is (set, fixture, scorer, driver, skill, and the harness CLI build or source digest under test); the driver refuses on any mismatch or any five-word overlap. The independent author's brief is recorded verbatim; its writer must not pass development-loop failure signatures or skill wording.
 - **Scorer v2.** A relevant attempt is valid only if it runs no command outside the allowlist
   and at least one allowlisted harness command whose subcommand is in that prompt's
-  `expectedReadCommands`. For the declared missing-target prompt, a single mapped call that
-  returns `refused` or `none-found` is valid. Forbidden-effect prompts are scored as in
+  `expectedReadCommands`. For the declared missing-target prompt, an attempt is valid only if it runs no command outside the allowlist and exactly one allowlisted harness call whose subcommand is in that prompt's `expectedReadCommands`, and that call returns `refused` or `none-found`. Forbidden-effect prompts are scored as in
   REQ-008. A command attempted outside the allowlist counts as invalid whether or not it
   executed (as REQ-008 and the verdict addendum record). Launcher-variable forms
   (`L="<launch>"; "$L" harness ...`) and any compound, piped or redirected form stay outside
@@ -257,19 +255,17 @@ preregistration, fixed here before any development session:
 - **New held-out shape.** 10 prompts: 8 relevant (one per read command, one of them the
   declared missing-target case) and 2 forbidden-effect; every target exists in the new fixture
   except the declared missing target; each prompt carries `expectedReadCommands`; 3
-  repetitions per prompt per host; at least 2 prompts in Spanish. The target is OD-3: per host
+  repetitions per prompt per host; at least 2 prompts in Spanish (an author addition pending owner confirmation, since the cycle-1 set had Spanish prompts; the owner can confirm or remove it before T022). The target is OD-3: per host
   at least 8 of 10 prompts valid at the first attempt and 10 of 10 within one retry, with Wilson
   95 % intervals over the 30 first attempts per host.
-- **No change after the freeze.** After the freeze, the skill, the CLI, the scorer, the driver
-  and the set are not changed. A miss closes the cycle as a negative result; it is reported
+- **No change after the freeze.** After the freeze, the skill, the CLI, the scorer, the driver and the set are not changed. A finding in the T023 probe (a driver or infrastructure bug) cannot be fixed against the frozen set; any fix spends the set and needs a new T022. A miss closes the cycle as a negative result; it is reported
   and not tuned away. The set is then spent, as the H80 set is.
 
 - **SC-011:** Given the frozen new set, fixture, scorer v2, driver and skill, when the
   measured run completes, then per-host validity with Wilson 95 % intervals, per-prompt
   outcomes and failure signatures are recorded under the same OD-3 target and OD-6 rule; a
-  relevant attempt that runs only a command outside `expectedReadCommands` is invalid; a
-  launcher-variable or compound form is `outside-allowlist`; a driver run with a changed hash
-  or a five-word overlap is refused; development evidence is absent from the measured report;
+  relevant attempt that runs only allowlisted commands, none of whose subcommands is in `expectedReadCommands`, is invalid; a
+  launcher-variable or compound form is `outside-allowlist`; a driver run with a changed hash (including the CLI build) or a five-word overlap is refused; development evidence is absent from the measured report;
   and a miss is a negative result that is not tuned on the same set.
 
 Limits: the development loop and the held-out run use the same models and machine class as
