@@ -1296,6 +1296,14 @@ class ClaudeAgentRouteTests(Scratch):
 class CodexVersionTests(Scratch):
     """ast-allowlist/v2 was verified on Codex 0.170.0 only: another version stops before any session."""
 
+    def setUp(self):
+        super().setUp()
+        # Linux CI has no /etc/ssl/cert.pem: every test here gets a fixture CA bundle unless it patches its own.
+        self.real_bundle = driver.SYSTEM_CA_BUNDLE
+        fixture = self.root / "ca-bundle-fixture.pem"
+        fixture.write_text("-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----\n")
+        self.enterContext(mock.patch.object(driver, "SYSTEM_CA_BUNDLE", str(fixture)))
+
     def codex_context(self, version):
         from agent_braid.lightning_hosts import Profile, Secrets
         from scripts import spec069_native_runs as n69
@@ -1351,7 +1359,7 @@ class CodexVersionTests(Scratch):
         import hashlib
         bundle = self.root / "cert.pem"
         bundle.write_bytes(b"dummy bundle")
-        self.assertEqual(driver.SYSTEM_CA_BUNDLE, "/etc/ssl/cert.pem")
+        self.assertEqual(self.real_bundle, "/etc/ssl/cert.pem")
         with mock.patch.object(driver, "SYSTEM_CA_BUNDLE", str(bundle)):
             _host, prepared = self.codex_context("codex-cli 0.170.0")
         self.assertEqual(prepared["ctx"]["env"]["SSL_CERT_FILE"], str(bundle))
