@@ -1299,6 +1299,12 @@ class CodexVersionTests(Scratch):
     def codex_context(self, version):
         from agent_braid.lightning_hosts import Profile, Secrets
         from scripts import spec069_native_runs as n69
+        # Linux CI has no /etc/ssl/cert.pem: unless a test chose its own bundle, use a fixture one for this call only.
+        bundle = driver.SYSTEM_CA_BUNDLE
+        if bundle == "/etc/ssl/cert.pem":
+            fixture = self.root / "ca-bundle.pem"
+            fixture.write_text("-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----\n")
+            bundle = str(fixture)
         profile, secrets = Profile(prefix="spec080-test-"), Secrets()
         self.addCleanup(profile.teardown)
         plugin = self.root / "plugin-codex"
@@ -1310,7 +1316,8 @@ class CodexVersionTests(Scratch):
                 mock.patch.object(n69, "acquire_credential", return_value=("sk-dummy-0001", "api-key", "env")), \
                 mock.patch.object(n69, "install_plugin", return_value=plugin), \
                 mock.patch.object(n69, "version_of", return_value=version), \
-                mock.patch("agent_braid.lightning_hosts.probe_isolation", return_value={"sandbox": "sb"}):
+                mock.patch("agent_braid.lightning_hosts.probe_isolation", return_value={"sandbox": "sb"}), \
+                mock.patch.object(driver, "SYSTEM_CA_BUNDLE", bundle):
             return driver.real_host_context("codex", args, profile, [], self.codex_sandbox(), secrets, plugin)
 
     def codex_sandbox(self, **kwargs):
