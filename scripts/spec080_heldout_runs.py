@@ -1020,6 +1020,23 @@ def host_run_meta(version: Any, auth: str, key_source: Any, model: Any, probe: d
             **({"notes": notes} if notes else {})}
 
 
+SYSTEM_CA_BUNDLE = "/etc/ssl/cert.pem"  # the system root bundle; Codex runs without the keychain services, so it cannot use the trust store
+CA_BUNDLE_NOTE = "TLS trust for Codex comes from this file (SSL_CERT_FILE), not the system trust store"
+
+
+def codex_ca_bundle() -> tuple[dict[str, str], dict[str, str]]:
+    """The Codex-only ``SSL_CERT_FILE`` entry and its record (path, sha256, note); refuse if the bundle is missing or unreadable."""
+    from scripts.spec069_native_runs import DeclaredLimit
+    path = Path(SYSTEM_CA_BUNDLE)
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        raise DeclaredLimit(f"codex needs the system CA bundle {SYSTEM_CA_BUNDLE} (unreadable or missing: {type(error).__name__})") from None
+    if not data:
+        raise DeclaredLimit(f"codex needs the system CA bundle {SYSTEM_CA_BUNDLE} (empty)")
+    return {"SSL_CERT_FILE": str(path)}, {"path": str(path), "sha256": hashlib.sha256(data).hexdigest(), "note": CA_BUNDLE_NOTE}
+
+
 def host_isolation(name: str, profile: Any, protected: list[Path], sandbox: Any) -> tuple[Any, list[Path]]:
     """The OS sandbox and protected paths of one host. Codex gets the driver-owned write-deny profile (its own sandbox is off)."""
     if name != "codex":
@@ -1053,7 +1070,8 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
         token, key = (key, None) if auth == n69.OAUTH_AUTH else (None, key)
     secrets.add(token or key)
     auth_home = n69.prepare_auth_profile(args.auth_profile_dir, protected) if auth == "interactive-once" else None
-    env = n69.build_host_env(profile, host, key, n69.agent_braid_home(profile, host), {}, auth_home, token)
+    ca_env, ca_record = codex_ca_bundle() if name == "codex" else ({}, None)  # Codex only: never claude-code or opencode
+    env = n69.build_host_env(profile, host, key, n69.agent_braid_home(profile, host), ca_env, auth_home, token)
     if not sandbox.tool:
         raise n69.DeclaredLimit("no OS sandbox on this platform; a real run refuses to start without one")
     probe = probe_isolation(env, Path(env["HOME"]), sandbox, protected)
@@ -1062,7 +1080,7 @@ def real_host_context(name: str, args: argparse.Namespace, profile: Any, protect
         probe_writes = getattr(sandbox, "probe_writes", None)
         if not callable(probe_writes):
             raise n69.DeclaredLimit("codex needs the driver-owned write-deny sandbox (scripts/spec080_codex_sandbox.py)")
-        codex_sandbox = probe_writes(env, profile)
+        codex_sandbox = {**probe_writes(env, profile), "caBundle": ca_record}
     cwd = profile.make("hosts", name, "install-cwd")
     plugin_root = n69.install_plugin(host, plugin_dir, env, profile, cwd, protected, sandbox, args)
     launch = plugin_root / "launch"
