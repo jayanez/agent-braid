@@ -873,7 +873,7 @@ class CodexRolloutTests(Scratch):
         evidence = json.loads((self.root / "heldout-codex.json").read_text())
         rule = evidence["codexCodeMode"]
         from scripts import spec080_js_cells as js_cells
-        self.assertEqual(rule["rule"], "ast-allowlist/v2")
+        self.assertEqual(rule["rule"], "ast-allowlist/v3")
         self.assertEqual(rule["sandboxMode"], "danger-full-access")
         self.assertEqual(rule["outerSandbox"], "sandbox-exec:codex")
         self.assertIs(rule["codeModeFlagsStopCodeMode"], False)
@@ -1294,7 +1294,7 @@ class ClaudeAgentRouteTests(Scratch):
 
 
 class CodexVersionTests(Scratch):
-    """ast-allowlist/v2 was verified on Codex 0.170.0 only: another version stops before any session."""
+    """ast-allowlist/v3 was verified on Codex 0.170.0 only: another version stops before any session."""
 
     def setUp(self):
         super().setUp()
@@ -1435,7 +1435,7 @@ class CodexVersionTests(Scratch):
         for version in ("codex-cli 0.171.0", "codex-cli 0.169.9", "codex-cli 0.170.1", "codex-cli 0.170.0-alpha.1", "unknown", ""):
             with self.subTest(version=version), self.assertRaises(n69.DeclaredLimit) as caught:
                 self.codex_context(version)
-            self.assertEqual(str(caught.exception), "codex version not verified for ast-allowlist/v2")
+            self.assertEqual(str(caught.exception), "codex version not verified for ast-allowlist/v3")
 
 
 
@@ -1497,7 +1497,7 @@ class CodexPreflightTests(Scratch):
                 self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "codex-version-unverified"))
                 self.assertIn(str(stub), out["detail"])
                 self.assertIn(driver.CODEX_VERIFIED_VERSION, out["detail"])
-                self.assertIn("ast-allowlist/v2 was verified", out["detail"])
+                self.assertIn("ast-allowlist/v3 was verified", out["detail"])
 
     @requires_node
     def test_main_gives_codex_the_write_deny_sandbox_and_the_other_hosts_the_default_one(self):

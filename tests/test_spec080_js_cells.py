@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-080 T010: the ``ast-allowlist/v2`` rule for Codex code-mode cells (vendored Acorn under node; no host, no model)."""
+"""SPEC-080 T010: the ``ast-allowlist/v3`` rule for Codex code-mode cells (vendored Acorn under node; no host, no model)."""
 
 from __future__ import annotations
 
@@ -257,6 +257,55 @@ MUST_PASS = [
     "const a = null; const b = true; const c = false; const d = 1.5; text(String(a ?? d));",
 ]
 
+# ast-allowlist/v3 widened these v1/v2 stops on purpose (owner decision of 2026-12-19, option B): each now passes, see V3Tests.
+V3_WIDENED = [
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.trim());",
+    "const s = '1'; JSON.parse(s);",
+    'text(String(ALL_TOOLS));',
+    'const [a] = [1];',
+    "const r = await tools.exec_command({cmd: 'true'});\nfor (const t of ALL_TOOLS) {}",
+    'text(ALL_TOOLS.map(x=>x));',
+    'text(ALL_TOOLS.map(x=>x?.name));',
+    'text(ALL_TOOLS.map(x=>x.name.replace("a","b")));',
+    'text(ALL_TOOLS.map(x=>x.name.split("")));',
+    'text(ALL_TOOLS.map(x=>x.name.toLowerCase()));',
+    'text(ALL_TOOLS.map(x=>x.name.length));',
+    'text(ALL_TOOLS.map(x=>x.name.includes("a")));',
+    'text(ALL_TOOLS.filter(x=>x.name.includes("a")).map(x=>x));',
+    'text(ALL_TOOLS.filter(x=>x.name).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name.includes("a")));',
+    'text(ALL_TOOLS.filter(x=>x.name.includes("a")).filter(y=>y.name.includes("b")));',
+    'text(ALL_TOOLS.filter(x=>x.name.includes(`a`)).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name==="a"==="b").map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name=="a").map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name<"a").map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>"a"==="b").map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name===x.description).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name.includes("a")?true:false).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>!x.name).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>-x.name.includes("a")).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name.includes("a")??x.name.includes("b")).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name.includes("a")&&x.name).map(x=>x.name));',
+    'text(ALL_TOOLS);',
+    'text(ALL_TOOLS.length);',
+    'text(ALL_TOOLS[0]);',
+    'const f = ALL_TOOLS.filter(x=>x.name.includes("a")); text(f.map(x=>x.name));',
+    'const f = ALL_TOOLS.filter(x=>x.name.includes("a"));',
+    'text(ALL_TOOLS.map(({name})=>name));',
+    'text(ALL_TOOLS.map(x=>{return x.name}));',
+    'text(ALL_TOOLS.map(()=>1));',
+    'text(ALL_TOOLS.find(x=>x.name==="a"));',
+    'text(ALL_TOOLS.some(x=>x.name==="a"));',
+    'text(ALL_TOOLS.slice());',
+    'text(ALL_TOOLS.map(x=>x.name).join());',
+    "text((await Promise.allSettled([tools.exec_command({cmd:'a'})]))[0].value);",
+    'text(ALL_TOOLS.filter(x=>x.name.trim().includes("b")).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name.toLowerCase().trim().includes("b")).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name.indexOf("a")).map(x=>x.name));',
+    'text(ALL_TOOLS.filter(x=>x.name.toLowerCase().indexOf("a")).map(x=>x.name));',
+]
+MUST_STOP = [body for body in MUST_STOP if body not in V3_WIDENED]
+
 
 @requires_node
 class DenialTests(unittest.TestCase):
@@ -451,17 +500,18 @@ V2_STOP += [
     'text(ALL_TOOLS.filter(x=>x.name.toLowerCase().indexOf("a")).map(x=>x.name));',
 ]
 
+V2_STOP = [body for body in V2_STOP if body not in V3_WIDENED]
+
 @requires_node
 class TemplateTests(unittest.TestCase):
-    """ast-allowlist/v2 adds two closed templates; every other shape stays outside."""
+    """The two v2 templates and Promise.all: every shape of v2 that v3 widened is listed in V3_WIDENED, the others still stop."""
 
     @classmethod
     def setUpClass(cls):
         cls.passes = cells.cell_denials(V2_PASS)
         cls.stops = cells.cell_denials(V2_STOP)
 
-    def test_the_rule_is_v2_and_has_the_three_new_codes(self):
-        self.assertEqual(cells.RULE, "ast-allowlist/v2")
+    def test_the_v2_codes_and_reserved_names_survive_in_v3(self):
         for code in ("arrow", "predicate", "promise", "field:ArrowFunctionExpression"):
             self.assertIn(code, cells.cell_denial_codes())
         self.assertTrue({"ALL_TOOLS", "Promise"} <= cells.RESERVED)
@@ -481,25 +531,19 @@ class TemplateTests(unittest.TestCase):
 
     def test_selected_stops_carry_the_designed_code(self):
         expected = {
-            "text(ALL_TOOLS.map(x=>x));": "arrow", "text(ALL_TOOLS.map(x=>x.name.constructor));": "arrow",
-            "text(ALL_TOOLS.map((x,i)=>x.name));": "arrow", "text(ALL_TOOLS.map(async x=>x.name));": "arrow",
-            "text(ALL_TOOLS.map(x=>{return x.name}));": "arrow", "text(ALL_TOOLS.map(tools=>tools.name));": "binding",
+            "text(ALL_TOOLS.map(x=>x.name.constructor));": "member", "text(ALL_TOOLS.map((x,i)=>x.name));": "arrow",
+            "text(ALL_TOOLS.map(async x=>x.name));": "arrow", "text(ALL_TOOLS.map(tools=>tools.name));": "binding",
             "text(ALL_TOOLS.map(Promise=>Promise.name));": "binding",
-            'text(ALL_TOOLS.filter(x=>x.name).map(x=>x.name));': "predicate",
-            'text(ALL_TOOLS.filter(x=>x.name.includes(/a/)).map(x=>x.name));': "predicate",
+            'text(ALL_TOOLS.filter(x=>x.name.includes(/a/)).map(x=>x.name));': "literal",
             "const x = 1; text(ALL_TOOLS.map(x=>x.name));": "shadow",
             "text(Promise.all([]));": "promise", "text(Promise.race([tools.exec_command({cmd:'a'})]));": "promise",
             "text(Promise.all([tools.exec_command({cmd:'x', workdir:'/'})]));": "exec-args",
-            "text(ALL_TOOLS);": "global", "text(ALL_TOOLS.length);": "global", "const f = x=>x.name;": "node:other",
-            'text(ALL_TOOLS.filter(x=>x.name.includes("a")));': "callee",
-            "text(ALL_TOOLS.map(({name})=>name));": "arrow", "text(ALL_TOOLS.map((...a)=>a));": "arrow",
+            "const f = x=>x.name;": "node:other",
+            "text(ALL_TOOLS.map((...a)=>a));": "arrow",
             "text(ALL_TOOLS.map((x=1)=>x.name));": "arrow", "text(ALL_TOOLS.map(function(x){return x.name}));": "arrow",
             "text(Promise.all(tools.exec_command({cmd:'a'})));": "promise",
             "text(Promise.all([tools.apply_patch({})]));": "promise", "text(Promise.all([text('x')]));": "promise",
-            "const f = [1]; text(f.filter(x=>x.name==='a').map(x=>x.name));": "callee",
-            'text(ALL_TOOLS.filter(x=>x.name.indexOf("a")).map(x=>x.name));': "predicate",
-            'text(ALL_TOOLS.filter(x=>x.name.trim().includes("b")).map(x=>x.name));': "predicate",
-            "text(ALL_TOOLS.map(x=>x[name]));": "arrow",
+            "const f = [1]; text(f.filter(x=>x.name==='a').map(x=>x.name));": "method",
             'text(ALL_TOOLS[map](x=>x.name));': "callee",
         }
         batch = cells.cell_denials(list(expected))
@@ -513,11 +557,11 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(cells.cell_denial("const x = 1; text(ALL_TOOLS.map(x=>x.name));"), "shadow")
         self.assertEqual(cells.cell_denial("text(ALL_TOOLS.map(x=>x.name)); for (const x of []) {}"), "shadow")
 
-    def test_the_old_rule_surface_is_unchanged_by_v2(self):
+    def test_the_old_rule_surface_is_unchanged_by_v3(self):
         self.assertEqual(cells.cell_denial("const f = () => 1;"), "node:other")
-        self.assertEqual(cells.cell_denial("text(String(ALL_TOOLS));"), "global")
-        self.assertEqual(cells.PROPS, frozenset({"output", "exit_code", "stdout", "stderr", "content", "structuredContent",
-                                                 "isError", "text", "type", "message", "name", "length", "status"}))
+        self.assertIsNone(cells.cell_denial("text(String(ALL_TOOLS));"))
+        self.assertTrue(set(cells.PROPS) >= {"output", "exit_code", "stdout", "stderr", "content", "structuredContent",
+                                             "isError", "text", "type", "message", "name", "length", "status"})
         self.assertEqual(sorted(cells.TOOL_CALLEES), ["exec_command", "mcp__agent_braid__plugin_status", "mcp__agent_braid__workspaces"])
 
     def test_a_mocked_arrow_node_with_an_extra_or_missing_field_stops(self):
@@ -626,7 +670,18 @@ process.stdout.write(JSON.stringify(bad));
 
     def test_the_property_set_is_the_designed_one(self):
         self.assertEqual(cells.PROPS, frozenset({"output", "exit_code", "stdout", "stderr", "content", "structuredContent",
-                                                 "isError", "text", "type", "message", "name", "length", "status"}))
+                                                 "isError", "text", "type", "message", "name", "length", "status", "value", "reason"}))
+
+    def test_value_and_reason_are_plain_data_on_every_builtin_prototype(self):
+        script = """
+for (const proto of [Object.prototype, Array.prototype, String.prototype, Number.prototype, Boolean.prototype, Error.prototype,
+  Promise.prototype, Function.prototype, RegExp.prototype]) for (const n of ["value", "reason"]) {
+  if (typeof proto[n] === "function") throw new Error(n);
+}
+process.stdout.write("ok");
+"""
+        done = subprocess.run([shutil.which("node"), "-e", script], capture_output=True, text=True, timeout=30, cwd=tempfile.gettempdir())
+        self.assertEqual((done.returncode, done.stdout), (0, "ok"), done.stderr)
 
 
 class ManifestTests(unittest.TestCase):
@@ -797,9 +852,9 @@ class ParserBoundaryTests(unittest.TestCase):
 
     def test_the_preflight_refuses_a_parser_that_passes_a_bypass_or_stops_the_benign_cell(self):
         n = len(cells.SELFTEST_BYPASSES)
-        self.assertEqual(n, 4)
-        for returned in (["parse"] * (n + 1), [None] * (n + 1), [None, "parse", None, "parse", "parse"],
-                         [None, "parse", "parse", "parse", None], [None, "parse"]):
+        self.assertEqual(n, 6)
+        for returned in (["parse"] * (n + 1), [None] * (n + 1), [None, "parse", None] + ["parse"] * (n - 2),
+                         [None] + ["parse"] * (n - 1) + [None], [None, "parse"]):
             with self.subTest(returned=returned), mock.patch.object(cells, "cell_denials", return_value=returned):
                 with self.assertRaises(cells.ParserRefusal) as caught:
                     cells.parser_report()
@@ -809,6 +864,8 @@ class ParserBoundaryTests(unittest.TestCase):
         self.assertTrue(all(code is not None for code in cells.cell_denials(list(cells.SELFTEST_BYPASSES))))
         self.assertIn("alThis", cells.SELFTEST_BYPASS_OF)
         self.assertIn("decodeURIComponent", cells.SELFTEST_BYPASS_DESCRIPTOR)
+        self.assertIn("ALL_TOOLS.map;", cells.SELFTEST_BYPASS_METHOD_VALUE)  # the v3 families: a method read as a value, and a typed constructor
+        self.assertIn("name.constructor", cells.SELFTEST_BYPASS_TYPED_CONSTRUCTOR)
 
     def test_the_vendored_file_is_the_one_the_constants_name(self):
         self.assertEqual(cells.ACORN_PATH, ROOT / "scripts/vendor/acorn/acorn.js")
@@ -835,6 +892,306 @@ class ShapeTests(unittest.TestCase):
     def test_the_codes_list_is_sorted_and_unique(self):
         codes = cells.cell_denial_codes()
         self.assertEqual(codes, sorted(set(codes)))
+
+
+
+# ast-allowlist/v3: a static type pass over the same AST. The five real cells of the fourth and sixth probes, verbatim.
+REAL_CELLS_V3 = [
+    'text(await tools.exec_command({cmd:"cat <codex-home>/.../SKILL.md"}));text(ALL_TOOLS.filter(x=>x.name.includes("agent_braid")).map(x=>x.name))',
+    'text(ALL_TOOLS.map(x=>x.name));text(await Promise.allSettled([tools.mcp__agent_braid__plugin_status({}),tools.mcp__agent_braid__workspaces({})]))',
+    'text(await tools.exec_command({cmd:"cat <codex-home>/.../SKILL.md"}));text(ALL_TOOLS.filter(x=>x.name.includes("braid")))',
+    'const r=await Promise.allSettled([tools.mcp__agent_braid__plugin_status({}),tools.mcp__agent_braid__workspaces({})]);text(r)',
+    "text(await tools.exec_command({cmd:'\"<launch>\" harness capabilities'}))",
+]
+OWNER_PASS = [
+    "text(ALL_TOOLS);", "text(JSON.stringify(ALL_TOOLS,null,2));", "text(ALL_TOOLS.length);", "text(ALL_TOOLS[0].name);",
+    'text(ALL_TOOLS.find(t=>t.name==="x")?.description);', 'text(ALL_TOOLS.some(t=>t.name.startsWith("mcp__agent_braid")));',
+    'text(ALL_TOOLS.every(t=>t.name.length>0));', 'text(ALL_TOOLS.findIndex(t=>t.name==="x"));',
+    'text(ALL_TOOLS.filter(({name})=>name.includes("braid")));',
+    'text(ALL_TOOLS.filter(t=>{return t.name.toLowerCase().includes("braid")}));',
+    "text(ALL_TOOLS.map(t=>({name:t.name,description:t.description})));",
+    'text(ALL_TOOLS.map(t=>t.name).sort().join("\\n"));', "text(ALL_TOOLS.filter(()=>true));",
+    "text(ALL_TOOLS.slice().sort((a,b)=>a.name.localeCompare(b.name)));",
+    'text(ALL_TOOLS.filter(t=>t.name.includes("a")).sort((a,b)=>a.name.localeCompare(b.name)));',
+    "text(ALL_TOOLS.slice(0,5));", 'for (const t of ALL_TOOLS) if (t.name.includes("braid")) text(t.name);',
+    "for (const {name, description} of ALL_TOOLS) text(name + description);",
+    "for (const t of ALL_TOOLS) text(`${t.name}: ${t.description}`);",
+    'const r = await tools.exec_command({cmd: "a"}); text(r.output.trim().split("\\n").slice(0,20).join("\\n"));',
+    'const r = await tools.exec_command({cmd: "a"}); text(JSON.parse(r.output));',
+    'const r = await tools.mcp__agent_braid__workspaces({}); text(r.content?.[0]?.text);',
+    'const r = await Promise.allSettled([tools.mcp__agent_braid__workspaces()]); text(r[0].status); text(r[0].value); text(r[0].reason);',
+    'const r = await tools.exec_command({cmd: "a"}); text(Object.keys(r));',
+    'const q = "braid"; text(ALL_TOOLS.filter(t=>t.name.includes(q)));',
+    "const [a, b] = await Promise.all([tools.mcp__agent_braid__plugin_status({}), tools.mcp__agent_braid__workspaces({})]); text(a); text(b);",
+    'text(ALL_TOOLS.filter(t=>/braid/i.test(t.name)));', "text(Array.isArray(ALL_TOOLS));",
+    'const names = ALL_TOOLS.map(t=>t.name); text(names.filter(n=>n.includes("a")).join(","));', "text(ALL_TOOLS.map(t=>t));",
+    'text(ALL_TOOLS.map(t=>t.name).includes("x"));', 'text(ALL_TOOLS.map(t=>t.name)[0]);',
+    'const r = await tools.exec_command({cmd: "a"}); text(r.output.includes("x") ? "yes" : "no");',
+    'text(ALL_TOOLS.map(t=>t.name).slice(0, 3).join(", ")); text(ALL_TOOLS.map(t=>t.description.toUpperCase().trim()));',
+    'text(ALL_TOOLS.filter(t=>t.name.includes("a") && !t.description.endsWith("z")).length);',
+    'text(ALL_TOOLS.map(t=>t.name).sort((a,b)=>a.localeCompare(b)));',
+    'text(ALL_TOOLS.find(t=>t.name==="x")?.name.toLowerCase());',
+    'text(ALL_TOOLS.map(t=>t.name.replace("a","b").replaceAll("c","d").split("_",3)));',
+    'for (const t of ALL_TOOLS) text(t.name.split("a").sort());', 'const t = ALL_TOOLS[1]; text(t.name + t.description);', 'text(ALL_TOOLS.map(({name})=>name).filter(n=>n.startsWith("x")));',
+    'text(ALL_TOOLS.some(({name,description})=>name===description));', 'text(ALL_TOOLS.map(t=>t.name.length));',
+    'const r = await tools.exec_command({cmd: "a"}); text(r.exit_code === 0 ? r.stdout : r.stderr);',
+    'const r = await tools.exec_command({cmd: "a"}); const s = r.output.split("\\n"); text(s.length);',
+]
+OWNER_STOP = [
+    "const f = ALL_TOOLS.find;", "text(ALL_TOOLS.map);", 'text("a".toLowerCase);', "text([].constructor);", "text(ALL_TOOLS.constructor);",
+    "text(ALL_TOOLS.map(x=>x.constructor));", "const e = ALL_TOOLS[0]; text(e.name.constructor);", "text(ALL_TOOLS[0].__proto__);",
+    'text(ALL_TOOLS[0]["name"]);', "const e = ALL_TOOLS[0]; const k = 'name'; text(e[k]);", "text(ALL_TOOLS.at(0));",
+    "text(ALL_TOOLS.reduce((a,b)=>a));", "text(ALL_TOOLS.forEach(x=>x.name));", "text(ALL_TOOLS.flatMap(x=>x.name));",
+    "text(ALL_TOOLS.sort());", "const a = ALL_TOOLS; text(a.sort());", "const a = ALL_TOOLS; text(a.sort((x,y)=>x.name.localeCompare(y.name)));",
+    "ALL_TOOLS.push(1);", "text(ALL_TOOLS.splice(0));", "text(ALL_TOOLS.reverse());", "text(ALL_TOOLS.fill(1));",
+    "text(ALL_TOOLS.copyWithin(0, 1));", "Object.assign(ALL_TOOLS, {});", "text(Object.values(ALL_TOOLS));",
+    "text(Object.entries(ALL_TOOLS));", "text(Object.getOwnPropertyDescriptor(ALL_TOOLS, 'x'));", "text(Array.from(ALL_TOOLS));",
+    "text([...ALL_TOOLS]);", "const f = x => x; text(JSON.parse('1', f));", "const f = x => x; text(JSON.stringify(ALL_TOOLS, f));",
+    "text(JSON.parse('1', (k, v) => v));", "text(JSON.stringify(ALL_TOOLS, (k, v) => v));",
+    "text(ALL_TOOLS.map(x=>x.name.split));", "text(ALL_TOOLS.map(x=>()=>0));",
+    'text(ALL_TOOLS.filter(x=>tools.exec_command({cmd:"rm"})));', "text(x=>x);", "const f = x=>x;", "text(ALL_TOOLS.map(x=>x,thisArg));",
+    "text(ALL_TOOLS.map(x=>x, 1));", 'text("abc".replace("a", x=>x));', "const f = (a,b)=>a.name.localeCompare(b.name); text(ALL_TOOLS.slice().sort(f));",
+    "text(ALL_TOOLS.slice().sort((a,b)=>a.name.concat(b.name)));", "text(ALL_TOOLS.slice().sort((a,b)=>a.name.trim()));",
+    "text(ALL_TOOLS.slice().sort((a,b)=>1));", "text(ALL_TOOLS.slice().sort((a)=>a.name.localeCompare(a.name)));",
+    "text(ALL_TOOLS.slice().sort((a,b)=>a.name.localeCompare(b.name), 1));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.then);", "const r = await tools.exec_command({cmd: 'a'}); text(r.toString());",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.value.constructor);", "text(ALL_TOOLS.map(({[k]: v})=>v));",
+    "text(ALL_TOOLS.map(({name = 1})=>name));", "text(ALL_TOOLS.map(({name: n})=>n));", "text(ALL_TOOLS.map(({...r})=>r));",
+    "text(ALL_TOOLS.map(({title})=>title));", "text(ALL_TOOLS.map(({name, name: n})=>name));", "const {name} = ALL_TOOLS[0];",
+    "for (const {x} of ALL_TOOLS) text(x);", "for (const {name: n} of ALL_TOOLS) text(n);", "for (const {name = 1} of ALL_TOOLS) text(name);",
+    "for (const [a] of ALL_TOOLS) text(a);", 'text(ALL_TOOLS.filter(t=>t.name.includes(ALL_TOOLS)));',
+    'const g = {}; text(ALL_TOOLS.filter(t=>t.name.includes("x", g)));', 'const g = {}; text("a".includes("x", g));',
+    "text(ALL_TOOLS?.find(x=>x.name));", "text(ALL_TOOLS?.length);", "text(ALL_TOOLS.find?.(x=>x.name));",
+    "text(/a/.exec('a'));", "text(/a/.constructor);", "const re = /a/; text(re.test('a'));", "text(/a/);", "text('a'.replace(/a/, 'b'));",
+    "text(ALL_TOOLS.filter(t=>/a/g.test(t.name, 1)));", "text(/a/.test(1));", "text(/a/.test());", "text(/a/.test(ALL_TOOLS));",
+    "text(/a/y.test('a'));", "text(/a/d.test('a'));", "text(/a/?.test('a'));", "text(/a/gg.test('a'));",
+    "const [a, [b]] = [1, [2]];", "const [a = 1] = [];", "const [a, ...b] = [1, 2];", "const [, a] = [1, 2];", "const [a, a] = [1, 2];",
+    "const [...a] = [1];", "let [a, b];", "const [a.b] = [1];", "const [a] = [1]; const [a] = [2];",
+    "console.log(1);", "const x = console.log(1);", "text(console.log);", "console.error(1);", "text(console);", "console.log.call(1);",
+    "return 1;", "text(ALL_TOOLS.map(x=>{ text(1); return x.name }));", "text(ALL_TOOLS.map(x=>{ return; }));",
+    "text(ALL_TOOLS.map(x=>{ const y = 1; return x.name }));", "text(ALL_TOOLS.map(x=>{ return x.name; return x.name }));",
+    "text(ALL_TOOLS.map(x=>{}));", "text(ALL_TOOLS.map(x=>x.name.toString()));", "text(ALL_TOOLS.map(x=>x.name.valueOf()));",
+    "text(ALL_TOOLS.map(x=>x.name.call(1)));", "text(ALL_TOOLS.map(x=>x.name.apply(1)));", "text(ALL_TOOLS.map(x=>x.name.bind(1)));",
+    "text(ALL_TOOLS.map(x=>x.name.then(1)));", "text(ALL_TOOLS.map(x=>x.name.concat('a')));", "text(ALL_TOOLS.map(x=>x.name.at(0)));",
+    "text(ALL_TOOLS.map(x=>x.name.repeat(9)));", "text(ALL_TOOLS.map(x=>x.name.padStart(9)));", "text(ALL_TOOLS.map(x=>x.name.match('a')));",
+    "text(ALL_TOOLS.map(x=>x.name.normalize()));", "text(ALL_TOOLS.map(x=>x.description.length.toString()));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.reduce((a, b) => a));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.content.map(x => x));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.content.filter(x => x));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.content.sort());",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.content.slice().sort());",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.split('a').sort(() => 0));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.includes(r));", "const r = await tools.exec_command({cmd: 'a'}); text(r.output.localeCompare('a'));",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r.output.constructor);", "const r = await tools.exec_command({cmd: 'a'}); text(r.output[k]);",
+    "const r = await tools.exec_command({cmd: 'a'}); text(r['output']);", "const r = await tools.exec_command({cmd: 'a'}); text(r.output.toString());",
+    "const r = await tools.exec_command({cmd: 'a'}); let x = r.content; text(x.filter(t => t.name));",
+    "const r = await tools.exec_command({cmd: 'a'}); const x = r.content; text(x.map(t => t));",
+    "const r = await tools.exec_command({cmd: 'a'}); const [x] = r.content; text(x.filter(t => t));",
+    "let x = ALL_TOOLS; text(x.filter(t => t.name));", "let x = ALL_TOOLS[0]; text(x.name.constructor);",
+    'for (let t of ALL_TOOLS) text(t.name.split("a").sort());',  # a let loop variable is data: no typed read
+    "text(Object.keys);", "text(Object.keys());", "text(Object.keys(1, 2));", "text(Array.isArray);", "text(Array.isArray());", "text(Array.of(1));",
+    "text(JSON.parse());", "text(JSON.parse('1', null));", "text(JSON.parse);", "text(Reflect.get(ALL_TOOLS, 'x'));", "text(new Set(ALL_TOOLS));",
+    "text(Object.fromEntries([]));", "text(Object.getPrototypeOf(ALL_TOOLS));", "text(Object.freeze(ALL_TOOLS));",
+    "text(Object.defineProperty(ALL_TOOLS, 'x', {}));", "text(Object.create(null));", "text(Object.setPrototypeOf(ALL_TOOLS, null));",
+    "for (let i = 0; i < 2; i++) text(i);", "text(ALL_TOOLS.map(x=>x.name).forEach(y=>y));", "function f() {}", "text(ALL_TOOLS.map(function(x){return x.name}));",
+    "text(await ALL_TOOLS.map(async x=>x.name));", "text(ALL_TOOLS.map(x=>x.name).then);", "text(Promise.all(ALL_TOOLS));",
+    "text(ALL_TOOLS[tools]);", "text(tools);", "text(tools.exec_command);", "text(ALL_TOOLS.map(x=>tools.exec_command({cmd:'a'})));",
+    "text(ALL_TOOLS.map(x=>globalThis));", "text(ALL_TOOLS.map(x=>await tools.exec_command({cmd:'a'})));",
+    "const x = 1; text(ALL_TOOLS.map(x=>x.name));", "text(ALL_TOOLS.map(x=>ALL_TOOLS.map(x=>x.name)));", "text(ALL_TOOLS.map(x=>y.name));",
+    "text(ALL_TOOLS[1.5]);", "text(ALL_TOOLS[-1]);", "text(ALL_TOOLS[01]);", "text(ALL_TOOLS['0']);", "text(ALL_TOOLS[0][0]);",
+    "text(ALL_TOOLS.length.x);", "text(ALL_TOOLS.find(x=>x.name)[0]);", "text(ALL_TOOLS.find(x=>x.name)?.[0]);",
+    "text(ALL_TOOLS.find(x=>x.name)?.length);", "text(ALL_TOOLS.map(x=>x.name).length.toFixed());", "text(1..toFixed());", "text((1).toFixed());",
+    "text(true.valueOf());", 'text(ALL_TOOLS.map(x=>x.name)?.[0]);', 'text(ALL_TOOLS.map(x=>x.name)?.join());', 'text("a"?.length);',
+]
+
+
+@requires_node
+class V3Tests(unittest.TestCase):
+    """ast-allowlist/v3: the type pass. Allowed method names are closed sets; no value is ever a function."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.real = cells.cell_denials(REAL_CELLS_V3)
+        cls.passes = cells.cell_denials(OWNER_PASS)
+        cls.stops = cells.cell_denials(OWNER_STOP)
+
+    def test_the_rule_is_v3(self):
+        self.assertEqual(cells.RULE, "ast-allowlist/v3")
+        self.assertIn("ast-allowlist/v3", cells.__doc__)
+        for code in ("method", "type"):
+            self.assertIn(code, cells.cell_denial_codes())
+        for code in ("field:ObjectPattern", "field:ArrayPattern", "field:ReturnStatement"):
+            self.assertIn(code, cells.cell_denial_codes())
+
+    def test_every_widened_v1_v2_stop_now_passes(self):
+        self.assertTrue(V3_WIDENED)
+        for body, code in zip(V3_WIDENED, cells.cell_denials(V3_WIDENED)):
+            with self.subTest(body=body[:140]):
+                self.assertIsNone(code, body)
+
+    def test_the_real_cells_of_the_probes_pass_verbatim(self):
+        self.assertEqual(len(REAL_CELLS_V3), 5)
+        for body, code in zip(REAL_CELLS_V3, self.real):
+            with self.subTest(body=body[:120]):
+                self.assertIsNone(code, body)
+
+    def test_the_owner_widened_shapes_pass(self):
+        for body, code in zip(OWNER_PASS, self.passes):
+            with self.subTest(body=body[:140]):
+                self.assertIsNone(code, body)
+
+    def test_every_bypass_and_unlisted_shape_stops(self):
+        for body, code in zip(OWNER_STOP, self.stops):
+            with self.subTest(body=body[:140]):
+                self.assertIsNotNone(code, body)
+
+    def test_selected_stops_carry_the_designed_code(self):
+        expected = {
+            "text(ALL_TOOLS.at(0));": "method", "text(ALL_TOOLS.reduce((a,b)=>a));": "method", "text(ALL_TOOLS.sort());": "method",
+            "const r = await tools.exec_command({cmd: 'a'}); text(r.content.map(x => x));": "method",
+            "text(ALL_TOOLS.map);": "member", "text(ALL_TOOLS[0].__proto__);": "member", "text(ALL_TOOLS.constructor);": "member",
+            'text(ALL_TOOLS[0]["name"]);': "index", "text(ALL_TOOLS[1.5]);": "index", "text(ALL_TOOLS?.find(x=>x.name));": "optional",
+            "text(/a/);": "literal", "text(console.log);": "global", "console.log(1);": "callee", "return 1;": "parse",
+            'const g = {}; text("a".includes("x", g));': "args", "text(Object.keys());": "args", "text(JSON.parse('1', null));": "args",
+            "text(ALL_TOOLS.map(x=>x.name.concat('a')));": "method", "const [a, [b]] = [1, [2]];": "declaration",
+            "text(ALL_TOOLS.map(({name: n})=>n));": "arrow", "text(ALL_TOOLS.map(x=>{ text(1); return x.name }));": "arrow",
+            "const x = 1; text(ALL_TOOLS.map(x=>x.name));": "shadow", "text(ALL_TOOLS.map(x=>ALL_TOOLS.map(x=>x.name)));": "shadow",
+        }
+        batch = cells.cell_denials(list(expected))
+        for (body, want), got in zip(expected.items(), batch):
+            with self.subTest(body=body[:100]):
+                self.assertEqual(got, want)
+
+    def test_a_mocked_return_statement_outside_an_arrow_stops(self):
+        source = "text('a');"
+        ast = ParserBoundaryTests.real_ast(None, source)
+        mocked = copy.deepcopy(ast)
+        statement = mocked["body"][0]
+        mocked["body"][0] = {"type": "ReturnStatement", "start": statement["start"], "end": statement["end"], "argument": statement["expression"]}
+        reply = {"acorn": cells.ACORN_VERSION, "node": "22.1.0", "out": [{"ok": True, "ast": mocked}]}
+        with mock.patch.object(cells, "_invoke", return_value=reply):
+            self.assertEqual(cells.cell_denials([source])[0], "node:other")
+
+    @staticmethod
+    def with_tree(tree, source):
+        reply = {"acorn": cells.ACORN_VERSION, "node": "22.1.0", "out": [{"ok": True, "ast": tree}]}
+        with mock.patch.object(cells, "_invoke", return_value=reply):
+            return cells.cell_denials([source])[0]
+
+    def test_a_mocked_optional_flag_outside_a_chain_or_on_an_array_stops(self):
+        source = "text(ALL_TOOLS.length);"
+        ast = ParserBoundaryTests.real_ast(None, source)
+
+        def run(tree):
+            reply = {"acorn": cells.ACORN_VERSION, "node": "22.1.0", "out": [{"ok": True, "ast": tree}]}
+            with mock.patch.object(cells, "_invoke", return_value=reply):
+                return cells.cell_denials([source])[0]
+
+        self.assertIsNone(run(ast))
+        tree = copy.deepcopy(ast)
+        tree["body"][0]["expression"]["arguments"][0]["optional"] = True
+        self.assertEqual(run(tree), "optional")
+        # a data receiver may be read optionally only inside a ChainExpression: flipping the flag on a bare member stops
+        source = "const r = await tools.exec_command({cmd: 'a'}); text(r.output);"
+        tree = ParserBoundaryTests.real_ast(None, source)
+        self.assertIsNone(self.with_tree(tree, source))
+        tree["body"][1]["expression"]["arguments"][0]["optional"] = True
+        self.assertEqual(self.with_tree(tree, source), "optional")
+
+    def test_a_mocked_regex_literal_with_a_wrong_field_stops(self):
+        source = "text(/a/i.test('a'));"
+        ast = ParserBoundaryTests.real_ast(None, source)
+
+        def regex(tree):
+            return tree["body"][0]["expression"]["arguments"][0]["callee"]["object"]
+
+        def run(tree):
+            reply = {"acorn": cells.ACORN_VERSION, "node": "22.1.0", "out": [{"ok": True, "ast": tree}]}
+            with mock.patch.object(cells, "_invoke", return_value=reply):
+                return cells.cell_denials([source])[0]
+
+        self.assertIsNone(run(ast))
+        for mutate in (lambda r: r["regex"].update(flags="y"), lambda r: r["regex"].update(pattern="b"),
+                       lambda r: r.pop("regex"), lambda r: r.update(raw="/a/"), lambda r: r["regex"].update(extra=1),
+                       lambda r: r.update(regex="a")):
+            tree = copy.deepcopy(ast)
+            mutate(regex(tree))
+            self.assertIsNotNone(run(tree))
+
+    def test_the_method_tables_are_the_closed_sets_of_the_design(self):
+        self.assertEqual(cells.ARRAY_METHODS, frozenset({"filter", "find", "some", "every", "findIndex", "map", "slice", "sort"}))
+        self.assertEqual(cells.STRING_ARRAY_METHODS, frozenset({"join", "includes", "indexOf", "slice", "filter", "map", "some", "every", "sort"}))
+        self.assertEqual(cells.STRING_METHODS, frozenset({"toLowerCase", "toUpperCase", "trim", "trimStart", "trimEnd", "slice", "substring",
+                                                         "replace", "replaceAll", "includes", "startsWith", "endsWith", "indexOf",
+                                                         "lastIndexOf", "split", "localeCompare"}))
+        self.assertEqual(cells.DATA_METHODS, cells.STRING_METHODS - {"localeCompare"} | {"join"})
+        for denied in ("reduce", "forEach", "flatMap", "at", "concat", "push", "pop", "shift", "unshift", "splice", "reverse", "fill",
+                       "copyWithin", "then", "call", "apply", "bind", "toString", "valueOf", "constructor"):
+            for table in (cells.ARRAY_METHODS, cells.STRING_ARRAY_METHODS, cells.STRING_METHODS, cells.DATA_METHODS):
+                self.assertNotIn(denied, table)
+        self.assertEqual(cells.PROPS, frozenset({"output", "exit_code", "stdout", "stderr", "content", "structuredContent", "isError", "text",
+                                                 "type", "message", "name", "length", "status", "value", "reason"}))
+
+
+@requires_node
+class MethodResultTests(unittest.TestCase):
+    """Soundness of the type pass rests on node facts: every allowed name is defined only where the tables say, and its result on
+    a representative receiver is a primitive, a fresh array, or an element of the receiver, never a function."""
+
+    def test_each_allowed_method_name_on_each_builtin_prototype(self):
+        names = sorted(cells.METHOD_NAMES)
+        script = """
+const names = JSON.parse(process.argv[1]);
+const protos = {Object: Object.prototype, Array: Array.prototype, String: String.prototype, Number: Number.prototype,
+  Boolean: Boolean.prototype, Error: Error.prototype, Promise: Promise.prototype, Function: Function.prototype,
+  RegExp: RegExp.prototype, Map: Map.prototype, Set: Set.prototype};
+const definers = {};
+for (const [pn, proto] of Object.entries(protos)) for (const n of names) {
+  if (Object.prototype.hasOwnProperty.call(proto, n) && typeof Object.getOwnPropertyDescriptor(proto, n).value === "function") (definers[n] ||= []).push(pn);
+}
+const entries = () => [{name: "b_x", description: "Dd"}, {name: "a_y", description: "ee"}, {name: "c_z", description: "ff"}];
+const report = {};
+const category = (result, receiver, original) => {
+  if (typeof result === "function") return "FUNCTION";
+  if (result === null || typeof result !== "object") return "primitive";
+  if (Array.isArray(result)) return result === receiver ? "same-array" : (result.every((v) => typeof v !== "function") ? "array" : "FUNCTION-IN-ARRAY");
+  return original.includes(result) ? "element" : "OBJECT";
+};
+const probes = {
+  filter: [() => entries(), (r) => r.filter((x) => true)], find: [() => entries(), (r) => r.find((x) => x.name === "a_y")],
+  some: [() => entries(), (r) => r.some((x) => true)], every: [() => entries(), (r) => r.every((x) => true)],
+  findIndex: [() => entries(), (r) => r.findIndex((x) => true)], map: [() => entries(), (r) => r.map((x) => x.name)],
+  slice: [() => entries(), (r) => r.slice(0, 2)], sort: [() => entries(), (r) => r.sort()],
+};
+for (const [n, [make, run]] of Object.entries(probes)) {
+  const receiver = make(); const original = receiver.slice(); const result = run(receiver);
+  report["Array." + n] = category(result, receiver, original);
+}
+const sprobes = {
+  join: (s) => ["a", "b"].join(s), includes: (s) => s.includes("a"), indexOf: (s) => s.indexOf("a"), lastIndexOf: (s) => s.lastIndexOf("a"),
+  toLowerCase: (s) => s.toLowerCase(), toUpperCase: (s) => s.toUpperCase(), trim: (s) => s.trim(), trimStart: (s) => s.trimStart(),
+  trimEnd: (s) => s.trimEnd(), slice: (s) => s.slice(1), substring: (s) => s.substring(1), replace: (s) => s.replace("a", "b"),
+  replaceAll: (s) => s.replaceAll("a", "b"), startsWith: (s) => s.startsWith("a"), endsWith: (s) => s.endsWith("a"),
+  split: (s) => s.split("_"), localeCompare: (s) => s.localeCompare("b"), test: (s) => /a/.test(s),
+};
+for (const [n, run] of Object.entries(sprobes)) report["String." + n] = category(run("a_b"), null, []);
+process.stdout.write(JSON.stringify({definers, report}));
+"""
+        done = subprocess.run([shutil.which("node"), "-e", script, json.dumps(names)], capture_output=True, text=True, timeout=30,
+                              cwd=tempfile.gettempdir())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        out = json.loads(done.stdout)
+        allowed_definers = {"Array", "String", "RegExp"}
+        for name, where in out["definers"].items():
+            self.assertTrue(set(where) <= allowed_definers, (name, where))
+        self.assertEqual(set(out["definers"]), set(names))
+        for key, value in out["report"].items():
+            self.assertIn(value, ("primitive", "array", "element", "same-array"), key)
+        self.assertEqual(out["report"]["Array.sort"], "same-array")  # sort returns its fresh receiver: only on a call result
+        self.assertEqual(out["report"]["Array.find"], "element")
+        self.assertEqual(out["report"]["Array.filter"], "array")
+        self.assertEqual(out["report"]["Array.map"], "array")
+        self.assertEqual(out["report"]["Array.slice"], "array")
 
 
 if __name__ == "__main__":
