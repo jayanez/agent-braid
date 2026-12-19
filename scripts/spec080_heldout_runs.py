@@ -346,7 +346,7 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str], codex_exec
 
 
 # ----------------------------------------------------------------------------
-# Codex code mode (owner decision 2026-12-18): AST allowlist (ast-allowlist/v2) + rollout
+# Codex code mode (owner decision 2026-12-18): AST allowlist (ast-allowlist/v3) + rollout
 #
 # Codex 0.170 gives gpt-6.x models one freeform ``exec`` tool (JavaScript) and no flag turns that off. The stdout stream
 # shows a nested ``tools.exec_command`` as a command_execution item, so a cell that only reaches the shell, or one of
@@ -957,7 +957,7 @@ def write_opencode_policy(env: dict[str, str], launch: Path, model: str | None) 
     path.write_text(json.dumps(config))
 
 
-CODEX_VERIFIED_VERSION = "0.170.0"  # the Codex CLI on which ast-allowlist/v2 was verified (offline): nested exec_command and MCP
+CODEX_VERIFIED_VERSION = "0.170.0"  # the Codex CLI on which ast-allowlist/v3 was verified (offline): nested exec_command and MCP
 # calls of a passing cell are scored from stdout only, so a different version needs a new verification before a real run
 
 
