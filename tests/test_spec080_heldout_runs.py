@@ -6,6 +6,7 @@ from __future__ import annotations
 from contextlib import redirect_stdout
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -1338,6 +1339,41 @@ class CodexVersionTests(Scratch):
         self.assertEqual(prepared["meta"]["codexSandbox"]["writeInsideOk"], True)
         self.assertEqual(prepared["meta"]["codexSandbox"]["profileSha256"], "0" * 64)
         self.assertNotIn("codexSandbox", driver.host_run_meta("v", "a", "k", "m", {"sandbox": "s"}))
+
+    def test_the_codex_child_env_alone_trusts_the_system_bundle_and_the_record_names_it(self):
+        import hashlib
+        bundle = self.root / "cert.pem"
+        bundle.write_bytes(b"dummy bundle")
+        self.assertEqual(driver.SYSTEM_CA_BUNDLE, "/etc/ssl/cert.pem")
+        with mock.patch.object(driver, "SYSTEM_CA_BUNDLE", str(bundle)):
+            _host, prepared = self.codex_context("codex-cli 0.170.0")
+        self.assertEqual(prepared["ctx"]["env"]["SSL_CERT_FILE"], str(bundle))
+        self.assertEqual(self.probes[0][0]["SSL_CERT_FILE"], str(bundle))  # the probe sees the same env
+        ca = prepared["meta"]["codexSandbox"]["caBundle"]
+        self.assertEqual(ca["path"], str(bundle))
+        self.assertEqual(ca["sha256"], hashlib.sha256(b"dummy bundle").hexdigest())
+        self.assertIn("not the system trust store", ca["note"])
+
+    def test_a_missing_or_unreadable_bundle_is_a_declared_limit(self):
+        from scripts import spec069_native_runs as n69
+        for path in (str(self.root / "absent.pem"), str(self.root)):  # missing, and a directory
+            with mock.patch.object(driver, "SYSTEM_CA_BUNDLE", path), self.assertRaises(n69.DeclaredLimit):
+                self.codex_context("codex-cli 0.170.0")
+        empty = self.root / "empty.pem"
+        empty.write_bytes(b"")
+        with mock.patch.object(driver, "SYSTEM_CA_BUNDLE", str(empty)), self.assertRaises(n69.DeclaredLimit):
+            self.codex_context("codex-cli 0.170.0")
+        unreadable = self.root / "locked.pem"
+        unreadable.write_bytes(b"x")
+        unreadable.chmod(0)
+        self.addCleanup(unreadable.chmod, 0o600)
+        if not os.access(unreadable, os.R_OK):
+            with mock.patch.object(driver, "SYSTEM_CA_BUNDLE", str(unreadable)), self.assertRaises(n69.DeclaredLimit):
+                self.codex_context("codex-cli 0.170.0")
+
+    def test_other_hosts_do_not_get_the_bundle(self):
+        _host, _prepared, env, _secrets = ClaudeAgentRouteTests.context(self, ClaudeAgentRouteTests.args(self))
+        self.assertNotIn("SSL_CERT_FILE", env)
 
     def test_a_failing_write_probe_stops_before_the_plugin_is_installed(self):
         from agent_braid.lightning_hosts import SafetyStop
