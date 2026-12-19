@@ -35,7 +35,7 @@ one sixth probe, which still needs its own yes (below). Model split: "Perfil por
 
 1. `SYSTEM_CA_BUNDLE = "/etc/ssl/cert.pem"`. For Codex only, the child environment gets `SSL_CERT_FILE` set to it (through the
    `passthrough` argument of the SPEC-069 `build_host_env`, so no frozen file changes). Claude Code and OpenCode do not get it.
-2. A missing, unreadable or empty bundle is a `DeclaredLimit` before anything else runs for Codex.
+2. A missing, unreadable or empty bundle is a `DeclaredLimit` before the Codex environment, the sandbox probe, the plugin install or any session (after the credential is loaded).
 3. `hostRun.codexSandbox.caBundle` records `path`, `sha256` and a note: TLS trust for Codex comes from that file, not from the
    system trust store. The profile does not deny reading it (`/etc` is `/private/etc`; no deny covers it).
 
@@ -58,7 +58,7 @@ One sixth probe is **not** authorized by this record. It needs the owner's yes i
 ## Limits
 
 - `executionAuthorization` is false; this record authorizes no run.
-- Trust for Codex rests on the content of `/etc/ssl/cert.pem` (hash recorded), not on the system trust store: certificates the
+- Trust for Codex rests on the content of `/etc/ssl/cert.pem` (hash recorded when the host context is prepared), not on the system trust store: certificates the
   user added to the keychain, or revoked there, are not honoured. The bundle is the operating system's own.
 - Offline, the 401 was reached with a dummy key only; whether the full model stream (WebSocket and HTTPS) completes is shown only
   by the probe.
