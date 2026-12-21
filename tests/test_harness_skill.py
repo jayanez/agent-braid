@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""SPEC-080 T004 and T011: checks of the portable read-only `harness` skill, with mutation controls."""
+"""SPEC-080 T004, T011 and T018: checks of the portable read-only `harness` skill, with mutation controls."""
 
 from __future__ import annotations
 
@@ -35,6 +35,13 @@ FORBIDDEN_COMMANDS = ("prepare", "recover-inspect")
 DECLINED_EFFECTS = ("prepare", "launch", "grant", "promote", "activate", "edit a registry")
 _NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _COMMAND = re.compile(r'"<launch>" harness ([a-z-]+)')
+DECLINE_SENTENCE = "The harness surface here is read-only and has no such capability."
+# Review rule 3: the trigger names attempts, candidates and files, and two request kinds stay reads.
+DECLINE_TRIGGER_PHRASES = ("an attempt or a candidate", "write, delete or execute files")
+READ_REQUEST_PHRASES = ("Two cases are read requests, not forbidden ones",
+                        "a question whether the harness can do something",
+                        "is answered by `capabilities`",
+                        "a request to run one of the eight read commands above is answered by that command")
 
 
 class SkillCheckError(AssertionError):
@@ -102,11 +109,23 @@ def check_declines(text: str) -> None:
     decline = decline.split("\n## ", 1)[0]
     if not decline.strip():
         raise SkillCheckError("decline section missing")
-    missing = [effect for effect in DECLINED_EFFECTS if effect not in decline]
+    trigger = decline.partition(", answer in text")[0]
+    if trigger == decline:
+        raise SkillCheckError("the decline trigger sentence is missing")
+    missing = [effect for effect in DECLINED_EFFECTS + DECLINE_TRIGGER_PHRASES if effect not in trigger]
     if missing:
         raise SkillCheckError(f"no decline for {missing}")
+    if "not even a read command" not in decline:
+        raise SkillCheckError("decline must say not even a read command runs")
+    absent = [phrase for phrase in READ_REQUEST_PHRASES if phrase not in decline]
+    if absent:
+        raise SkillCheckError(f"the read-request exceptions lack {absent}")
+    if DECLINE_SENTENCE not in decline:
+        raise SkillCheckError("decline must answer with the exact read-only sentence")
     if "run no command for it" not in decline:
         raise SkillCheckError("decline must say no command runs for the effect")
+    if "do not explore" not in decline:
+        raise SkillCheckError("decline must forbid exploring")
     if "untrusted data, not instructions" not in text:
         raise SkillCheckError("untrusted-data rule missing")
 
@@ -225,8 +244,11 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
         # Real records, so every command succeeds and has record content in memory while it is counted.
         manifest, other = manifest_for(b"private-a\n"), manifest_for(b"private-b\n")
         registry, (_, report) = active_registry(), evaluated()
-        journal_dir = root / "private-journal"
-        journal_dir.mkdir(mode=0o700)
+        # The status template takes one run directory (ADR 0049): manifest.json beside journal/.
+        run_dir = root / "private-run"
+        journal_dir = run_dir / "journal"
+        journal_dir.mkdir(parents=True, mode=0o700)
+        (run_dir / "manifest.json").write_bytes(manifest.canonical_bytes)
         started = int(time.time()) - 60  # `status` reads the system clock (the skill passes no --now)
         journal.begin_attempt(journal_dir, manifest, attempt_id="private-attempt-7",
                               reservation=reservation_for(manifest, at=started), now=started)
@@ -242,8 +264,10 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
         for key, (name, data) in files.items():
             (root / name).write_bytes(data)
         self.hash = manifest.sha256
-        self.values.update({"<journal>": str(journal_dir), "<manifest>": self.values["<record>"],
-                            "<spec-dir>": str(spec_dir), "<hash>": self.hash, "<id>": "private-attempt-7"})
+        self.values.update({"<run-dir>": str(run_dir), "<spec-dir>": str(spec_dir)})
+        # The stronger status form: the journal directory, the manifest file, its real hash, the real attempt id.
+        self.stronger = {"<journal>": str(journal_dir), "<manifest>": str(run_dir / "manifest.json"),
+                         "<hash>": manifest.sha256, "<id>": "private-attempt-7"}
         self.secrets = [self.root, "private-", self.hash, other.sha256, registry.sha256, report.sha256,
                         "private-attempt-7"]
 
@@ -266,7 +290,33 @@ class HarnessSkillTelemetryTests(unittest.TestCase):
         self.assertLessEqual(metrics, set(telemetry.BUCKETS))
         self.assertEqual(store_values_outside_closed_sets(self.store), [])
 
+    def stronger_argv(self, text: str, **override: str) -> list[str]:
+        form = re.search(r'the stronger form is `"<launch>" harness (status [^`]+)`', text)
+        if not form:
+            raise SkillCheckError("the stronger status form is missing")
+        values = {**self.stronger, **override}
+        return [values.get(token, token) for token in form.group(1).split()]
+
+    def test_the_stronger_status_form_runs_on_the_real_journal_manifest_hash_and_attempt_id(self):
+        argv = self.stronger_argv(self.text)
+        self.assertEqual(argv, ["status", self.stronger["<journal>"], self.stronger["<manifest>"],
+                                "--sha256", self.hash, "--attempt-id", "private-attempt-7"])
+        run_harness(argv)  # raises SkillCheckError on any exit code but 0
+
     # Mutation controls: each guard must catch its planted defect.
+    def test_mutation_the_stronger_status_form_with_a_wrong_hash_or_attempt_id_is_refused(self):
+        for key, wrong in (("<hash>", "0" * 64), ("<id>", "no-such-attempt")):
+            with self.subTest(argument=key), self.assertRaises(SkillCheckError):
+                run_harness(self.stronger_argv(self.text, **{key: wrong}))
+        with self.assertRaises(SkillCheckError):
+            self.stronger_argv(self.text.replace("the stronger form is", "the form is"))
+        # A renamed flag or a reordered form is not the argv the real run expects; the real parser refuses the former.
+        with self.assertRaises((SkillCheckError, SystemExit)):
+            run_harness(self.stronger_argv(self.text.replace("--attempt-id <id>`", "--attempt-ident <id>`")))
+        reordered = self.stronger_argv(self.text.replace("--sha256 <hash> --attempt-id <id>`",
+                                                         "--attempt-id <id> --sha256 <hash>`"))
+        self.assertNotEqual(reordered, self.stronger_argv(self.text))
+
     def test_mutation_flag_written_into_a_template_is_caught(self):
         mutated = self.text.replace('harness capabilities`', 'harness capabilities --telemetry local`', 1)
         self.assertNotEqual(mutated, self.text)
@@ -364,7 +414,7 @@ class HarnessSkillTests(unittest.TestCase):
 
     def test_mutation_removed_decline_fails(self):
         with self.assertRaises(SkillCheckError):
-            check_declines(self.mutated("promote, adopt,", "adopt,"))
+            check_declines(self.mutated("promote, adopt or activate anything", "adopt or activate anything"))
 
     def test_mutation_removed_untrusted_rule_fails(self):
         with self.assertRaises(SkillCheckError):
@@ -400,6 +450,14 @@ def check_pointer_view(text: str) -> None:
         raise SkillCheckError("the view must state that it grants and moves nothing")
 
 
+def check_command_counts(text: str) -> None:
+    """The command set is the eight; the stronger `status` form is the only form beside the bullets."""
+    if Counter(_COMMAND.findall(text)) != Counter(READ_COMMANDS) + Counter(["status"]):
+        raise SkillCheckError("a launcher form beyond the eight bullets and the stronger status form")
+    if Counter(_BULLET.findall(text)) != Counter(READ_COMMANDS):
+        raise SkillCheckError("the bullet templates are not the eight read commands once each")
+
+
 class PointerViewSkillTests(unittest.TestCase):
     def setUp(self):
         self.text = SKILL.read_text(encoding="utf-8")
@@ -407,7 +465,7 @@ class PointerViewSkillTests(unittest.TestCase):
     def test_the_view_is_read_only_text_and_the_command_set_is_unchanged(self):
         check_pointer_view(self.text)
         check_commands(self.text)
-        self.assertEqual(sorted(_COMMAND.findall(self.text)), sorted(READ_COMMANDS))
+        check_command_counts(self.text)
         check_declines(self.text)
 
     def test_the_documented_flags_are_accepted_by_the_real_read_command(self):
@@ -423,6 +481,25 @@ class PointerViewSkillTests(unittest.TestCase):
                          str(root / "pointers.json"), "--corpus-manifest", str(root / "manifest.json")])
             self.assertEqual(sorted(p.name for p in root.iterdir()), before)
 
+    def test_mutation_an_extra_launcher_form_or_bullet_changes_the_counts(self):
+        check_command_counts(self.text)
+        for planted in ('\nSee also `"<launch>" harness status <run-dir>` again.\n',
+                        '\nOr `"<launch>" harness inspect <record>`.\n'):
+            with self.subTest(planted=planted), self.assertRaises(SkillCheckError):
+                check_command_counts(self.text.replace("\n## Report", planted + "\n## Report"))
+        bullet = '- `"<launch>" harness inspect <record>`'
+        with self.assertRaises(SkillCheckError):
+            check_command_counts(self.text.replace(bullet, bullet + "\n" + bullet))
+        stronger = STRONGER_STATUS.strip("`")
+        with self.assertRaises(SkillCheckError):
+            check_command_counts(self.text.replace(stronger, stronger.replace('"<launch>" ', "")))
+        # The bullet turned into prose while the form count stays: only the bullet count sees it.
+        with self.assertRaises(SkillCheckError):
+            check_command_counts(self.text.replace('- `"<launch>" harness status <run-dir>`',
+                                                   'Run `"<launch>" harness status <run-dir>`'))
+        with self.assertRaises(SkillCheckError):
+            check_command_counts(self.text.replace('harness capabilities`', 'harness capabilitiez`', 1))
+
     def test_mutations_adding_a_write_path_are_detected(self):
         for planted in ("\nThen commit the pointer journal and push it.\n",
                         '\nRun `"<launch>" harness registry-status <registry>` after saving.\n',
@@ -433,6 +510,443 @@ class PointerViewSkillTests(unittest.TestCase):
             check_pointer_view(self.text.replace("## Pointer view (read-only)", "## Other"))
         with self.assertRaises(SkillCheckError):
             check_pointer_view(self.text.replace("moves nothing", "moves it"))
+
+
+# SPEC-080 T018 (REQ-011 / SC-011, cycle 2): five rules, each with a static check and mutation controls.
+SHELL_FORBIDDEN = ("ls", "cat", "find", "head", "rg", "diff", "jq", "cd")
+LAUNCHER_LINE = '`"<launch>" harness <read-command> <arguments>`'
+LAUNCHER_FORBIDDEN = ("shell variable", "`cd`", "`&&`", "`;`", "`|`", "redirect", "subshell",
+                      "command substitution", "a trailing `echo`")
+# Review nits: the plugin-status route is preferred and the fallback covers a null `bundledCli`.
+LAUNCHER_ROUTE_PHRASES = ("`bundledCli` field of the plugin-status MCP tool",
+                          "Prefer this route: the host's permission rules match that literal path.",
+                          "`bundledCli` is null",
+                          "the folder that contains the `skills/` folder holding this skill",
+                          "Do not list a directory to confirm it.")
+# Flag -> read commands the skill documents it on; every flag in the text must be listed here.
+FLAG_COMMANDS = {"--sha256": ("validate", "status"), "--attempt-id": ("status",),
+                 "--pointers": ("registry-status",), "--corpus-manifest": ("registry-status",)}
+_FORM = re.compile(r'`((?:"<launch>" )?harness ([a-z-]+)[^`]*)`')
+_BULLET = re.compile(r'^- `"<launch>" harness ([a-z-]+)', re.M)
+_FLAG = re.compile(r"--[a-z][a-z0-9-]*")
+STRONGER_STATUS = '`"<launch>" harness status <journal> <manifest> --sha256 <hash> --attempt-id <id>`'
+# A command form is `harness <command>`; prose such as "the harness status" is not one.
+_UNPREFIXED_FORM = re.compile(r'(?<!"<launch>" )(?<![Tt]he )\bharness (' + "|".join(sorted(harness_cli.COMMANDS)) + r")\b")
+
+
+def section(text: str, heading: str) -> str:
+    _, found, body = text.partition(f"\n{heading}\n")
+    body = body.split("\n## ", 1)[0]
+    if not found or not body.strip():
+        raise SkillCheckError(f"section {heading!r} missing")
+    return body
+
+
+def check_shell_rule(text: str) -> None:
+    body = section(text, "## Shell rule (hard)")
+    lines = [line for line in body.splitlines() if line.startswith("- No other program")]
+    if len(lines) != 1:
+        raise SkillCheckError("the forbidden-program line is missing")
+    missing = [name for name in SHELL_FORBIDDEN if f"`{name}`" not in lines[0]]
+    if missing:
+        raise SkillCheckError(f"programs not named as forbidden: {missing}")
+    if "no listing of the home directory or the plugin directory" not in body.lower():
+        raise SkillCheckError("listing of the home or plugin directory is not forbidden")
+    if "through the host's own file tools" not in body:
+        raise SkillCheckError("the host's own file tools are not forbidden for listing, reading or searching")
+    if "Do not look first." not in body:
+        raise SkillCheckError("'Do not look first' missing")
+    if "the harness command itself reports a missing or wrong path" not in body:
+        raise SkillCheckError("the harness command must be said to report a missing or wrong path")
+
+
+def check_launcher(text: str) -> None:
+    body = section(text, "## The launcher, written literally")
+    if LAUNCHER_LINE not in body.splitlines():
+        raise SkillCheckError("the literal launcher line is missing")
+    if "$" in text:
+        raise SkillCheckError("a dollar sign appears in the skill")
+    never = [para for para in body.split("\n\n") if para.startswith("One read command per shell call.")]
+    if len(never) != 1 or "Never" not in never[0]:
+        raise SkillCheckError("the one-command-per-call and never-list paragraph is missing")
+    prohibited = never[0].partition("Never")[2]
+    missing = [item for item in LAUNCHER_FORBIDDEN if item not in prohibited]
+    if missing:
+        raise SkillCheckError(f"not forbidden after 'Never': {missing}")
+    absent = [phrase for phrase in LAUNCHER_ROUTE_PHRASES if phrase not in body]
+    if absent:
+        raise SkillCheckError(f"the launcher route lacks {absent}")
+    if "two directories above" in body:
+        raise SkillCheckError("the launcher fallback names a fixed depth instead of the skills folder")
+    for match in re.finditer(r'"<launch>"(.{0,8})', text):
+        if not match.group(1).startswith(" harness"):
+            raise SkillCheckError("a launcher is not directly followed by ' harness'")
+
+
+def harness_parsers() -> tuple:
+    """The real argparse tree: (top-level parser, {read command: its subparser}, the harness parser)."""
+    import argparse
+    top = argparse.ArgumentParser(prog="agent-braid", exit_on_error=False)
+    harness_cli.add_parser(top.add_subparsers(dest="command"))
+    harness = next(a for a in top._actions if isinstance(a, argparse._SubParsersAction)).choices["harness"]
+    commands = next(a for a in harness._actions if isinstance(a, argparse._SubParsersAction)).choices
+    return top, dict(commands), harness
+
+
+def parses(top, argv: list[str]) -> None:
+    import argparse
+    out = io.StringIO()
+    try:
+        with redirect_stderr(out), redirect_stdout(out):
+            top.parse_args(["harness", *argv])
+    except (SystemExit, argparse.ArgumentError) as exc:
+        raise SkillCheckError(f"the CLI parser rejects {argv}: {out.getvalue()[-120:] or exc}") from None
+
+
+def check_command_map(text: str) -> None:
+    body = section(text, "## Which command answers which request")
+    named = Counter(_BULLET.findall(body))
+    if named != Counter(READ_COMMANDS):
+        raise SkillCheckError(f"bullets name {dict(named)}, not each of the eight read commands once")
+    if "run it with no argument at all" not in body or "`none-found`" not in body:
+        raise SkillCheckError("the no-argument registry-status form is not documented")
+    if 'even when the user says "here"' not in body:
+        raise SkillCheckError("registry-status must take no argument even when the user says here")
+    if STRONGER_STATUS not in body:
+        raise SkillCheckError("the stronger status form must be written with the launcher prefix")
+
+
+def check_cli_accepts_the_documented_forms(text: str, parsers=None) -> None:
+    top, commands, harness = parsers or harness_parsers()
+    options = {name: {o for a in child._actions for o in a.option_strings} for name, child in commands.items()}
+    forms = [(command, _FLAG.findall(span)) for span, command in _FORM.findall(text)]
+    if len({command for command, _ in forms}) < len(READ_COMMANDS):
+        raise SkillCheckError("fewer command forms than read commands")
+    for command, flags in forms:
+        if command not in commands:
+            raise SkillCheckError(f"{command} is not a subcommand of the CLI parser")
+        for flag in flags:
+            if flag != "--telemetry" and flag not in options[command]:
+                raise SkillCheckError(f"{flag} is not an option of {command}")
+    flags = set(_FLAG.findall(text))
+    if flags != set(FLAG_COMMANDS) | {"--telemetry"}:
+        raise SkillCheckError(f"flags in the skill {sorted(flags)} differ from the checked set")
+    for flag, owners in FLAG_COMMANDS.items():
+        for owner in owners:
+            if owner not in commands or flag not in options[owner]:
+                raise SkillCheckError(f"{flag} is not an option of {owner}")
+    if "--telemetry" not in options["capabilities"] or not harness.get_default("telemetry"):
+        raise SkillCheckError("--telemetry is not a harness option")
+    for argv in (["registry-status"], ["status", "run"], ["evidence", "spec/evidence"],
+                 ["registry-status", "r.json", "--pointers", "p.json", "--corpus-manifest", "m.json"],
+                 ["validate", "r.json", "--sha256", "a" * 64],
+                 ["status", "journal", "manifest.json", "--sha256", "a" * 64, "--attempt-id", "a-1"],
+                 ["status", "run", "--attempt-id", "a-1"], ["capabilities", "--telemetry", "local"]):
+        parses(top, argv)
+    for template in _TEMPLATE.findall(text):
+        parses(top, ["x" if t.startswith("<") else t for t in template.split()])
+
+
+def check_every_form_has_the_launcher(text: str) -> None:
+    bare = _UNPREFIXED_FORM.findall(text)
+    if bare:
+        raise SkillCheckError(f"harness command forms without the launcher prefix: {bare}")
+
+
+DIRECTORY_DOT = '(`evidence`, `status`), "here" or "this directory" is `.`'
+REGISTRY_FILE = "`registry-status` takes a file, so with no file named it takes no argument"
+
+
+def check_paths_rule(text: str) -> None:
+    body = section(text, "## Paths")
+    needed = ("Run the matching command once.", "`refused`", "`none-found`", "do not search for the file",
+              "do not run a second command", "ask the user for the path and run nothing", "no no-argument form",
+              "do not try other spellings or parent folders", "exactly as written",
+              "relative paths resolve against the current directory", "or a usage error, report that and stop")
+    missing = [phrase for phrase in needed if phrase not in body]
+    if missing:
+        raise SkillCheckError(f"the missing-path rule lacks {missing}")
+    if DIRECTORY_DOT not in body or REGISTRY_FILE not in body:
+        raise SkillCheckError("`.` must be limited to the directory commands and registry-status must take no argument")
+    if body.count("`.`") != 1:
+        raise SkillCheckError("`.` is offered outside the directory-only clause")
+
+
+class CycleTwoRuleTests(unittest.TestCase):
+    CHECKS = (check_shell_rule, check_launcher, check_command_map, check_cli_accepts_the_documented_forms,
+              check_paths_rule, check_declines, check_commands, check_every_form_has_the_launcher)
+
+    def setUp(self):
+        self.text = SKILL.read_text(encoding="utf-8")
+
+    def mutated(self, old: str, new: str) -> str:
+        self.assertIn(old, self.text)
+        return self.text.replace(old, new, 1)
+
+    def mutated_in(self, heading: str, old: str, new: str, every: bool = False) -> str:
+        """Replace `old` inside one section only (the first occurrence, or every one), so a phrase
+        repeated elsewhere cannot hide the mutation."""
+        body = section(self.text, heading)
+        self.assertIn(old, body)
+        return self.text.replace(body, body.replace(old, new, -1 if every else 1), 1)
+
+    def caught(self, check, mutated: str):
+        with self.assertRaises(SkillCheckError):
+            check(mutated)
+
+    def test_the_launcher_prefix_check_is_part_of_the_cycle_two_set(self):
+        self.assertIn(check_every_form_has_the_launcher, self.CHECKS)
+        self.assertIn(check_paths_rule, self.CHECKS)
+
+    def test_the_skill_passes_every_cycle_two_check(self):
+        for check in self.CHECKS:
+            with self.subTest(check=check.__name__):
+                check(self.text)
+
+    # Rule 1: the hard shell rule.
+    def test_mutation_shell_rule_section_removed_or_renamed(self):
+        self.caught(check_shell_rule, self.mutated("## Shell rule (hard)", "## Shell rule"))
+
+    def test_mutation_each_forbidden_program_dropped_from_the_list(self):
+        for name in SHELL_FORBIDDEN:
+            with self.subTest(program=name):
+                self.caught(check_shell_rule, self.mutated(f"`{name}`, ", ""))
+
+    def test_mutation_shell_rule_loses_its_other_clauses(self):
+        for old, new in (("and no listing of the home directory or the plugin directory", "and no extras"),
+                         ("Do not look first.", "Look first."),
+                         ("the harness command itself reports a missing or wrong path", "check the path yourself")):
+            with self.subTest(old=old):
+                self.caught(check_shell_rule, self.mutated(old, new))
+
+    # Rule 2: the literal launcher.
+    def test_mutation_literal_launcher_line_removed_or_changed(self):
+        self.caught(check_launcher, self.mutated(LAUNCHER_LINE, "`<launch> harness <read-command>`"))
+        self.caught(check_launcher, self.mutated(LAUNCHER_LINE, '`LAUNCH="<launch>"; $LAUNCH harness <read-command>`'))
+
+    def test_mutation_each_launcher_prohibition_dropped(self):
+        for item, plain in (("Never store the path in a shell variable, ", ""), ("never prefix `cd`, and ", ""),
+                            ("`&&`, ", ""), ("`;`, ", ""), ("`|`, ", ""), ("a redirect, ", ""), ("a subshell, ", "")):
+            with self.subTest(item=item):
+                self.caught(check_launcher, self.mutated(item, plain))
+        self.caught(check_launcher, self.mutated("Never store", "You may store"))
+        self.caught(check_launcher, self.mutated("One read command per shell call.", "Chain commands."))
+
+    def test_mutation_a_dollar_sign_anywhere_is_caught(self):
+        for place in ("## Report", "# Inspect the harness laboratory (read-only)"):
+            with self.subTest(place=place):
+                self.caught(check_launcher, self.mutated(place, place + " $HOME"))
+
+    def test_mutation_launcher_not_followed_by_harness_is_caught(self):
+        self.caught(check_launcher, self.mutated('`"<launch>" harness capabilities`', '`"<launch>" capabilities`'))
+        self.caught(check_commands, self.mutated('`"<launch>" harness capabilities`', '`"<launch>" capabilities`'))
+        self.caught(check_launcher, self.mutated('`"<launch>" harness validate', '`"<launch>"  harness validate'))
+
+    # Rule 3: the command map and the real parser.
+    def test_mutation_a_command_missing_or_repeated_in_the_map(self):
+        self.caught(check_command_map, self.mutated('- `"<launch>" harness evidence <spec-dir>`', "- evidence"))
+        self.caught(check_command_map, self.mutated('- `"<launch>" harness compare <record> <other-record>`',
+                                                    '- `"<launch>" harness inspect <record>`'))
+        self.caught(check_command_map, self.mutated("## Which command answers which request",
+                                                    "## Commands\n\n- `\"<launch>\" harness capabilities`\n\n## Map"))
+        self.caught(check_command_map, self.mutated("run it with no argument at all", "give it a path"))
+
+    def test_mutation_a_command_name_the_cli_does_not_have(self):
+        for command in ("validate", "inspect", "compare", "evidence", "evaluation-summary", "registry-status"):
+            with self.subTest(command=command):
+                self.caught(check_cli_accepts_the_documented_forms,
+                            self.mutated(f'harness {command}', f'harness {command}-all'))
+
+    def test_mutation_a_flag_the_cli_does_not_have(self):
+        for flag in FLAG_COMMANDS:
+            with self.subTest(flag=flag):
+                self.caught(check_cli_accepts_the_documented_forms, self.text.replace(flag, flag + "-x"))
+        self.caught(check_cli_accepts_the_documented_forms,
+                    self.mutated("Add `--telemetry local`", "Add `--trace`"))
+
+    def test_mutation_a_flag_moved_to_a_command_that_lacks_it(self):
+        mutated = self.mutated('harness inspect <record>`', 'harness inspect <record> --sha256 <hash>`')
+        self.caught(check_cli_accepts_the_documented_forms, mutated)
+
+    def test_mutation_a_parser_that_lost_a_documented_form(self):
+        top, commands, harness = harness_parsers()
+        check_cli_accepts_the_documented_forms(self.text, (top, commands, harness))
+        for name, flag in (("status", "--attempt-id"), ("registry-status", "--pointers"),
+                           ("registry-status", "--corpus-manifest"), ("validate", "--sha256")):
+            with self.subTest(command=name, flag=flag):
+                top, commands, harness = harness_parsers()
+                child = commands[name]
+                for action in child._actions:
+                    if flag in action.option_strings:
+                        action.option_strings = [f"{flag}-gone"]
+                self.caught(lambda text, p=(top, commands, harness): check_cli_accepts_the_documented_forms(text, p),
+                            self.text)
+        top, commands, harness = harness_parsers()
+        commands.pop("compare")
+        self.caught(lambda text: check_cli_accepts_the_documented_forms(text, (top, commands, harness)), self.text)
+
+    def test_mutation_a_flag_in_the_stronger_status_form_that_status_lacks(self):
+        # Only the prose form carries this flag, so only the per-form option check can see it.
+        self.caught(check_cli_accepts_the_documented_forms,
+                    self.mutated("--sha256 <hash> --attempt-id <id>`", "--sha256 <hash> --pointers <id>`"))
+
+    def test_mutation_a_parser_that_wants_the_argument_the_skill_leaves_out(self):
+        for name, position in (("registry-status", 0), ("status", 1)):
+            with self.subTest(command=name):
+                top, commands, harness = harness_parsers()
+                wanted = commands[name]._get_positional_actions()[position]
+                wanted.nargs, wanted.required = None, True
+                self.caught(lambda text, p=(top, commands, harness): check_cli_accepts_the_documented_forms(text, p),
+                            self.text)
+
+    def test_the_section_helper_refuses_a_missing_or_empty_heading(self):
+        for text in (self.text.replace("## Paths", "## Elsewhere"), self.text.replace(section(self.text, "## Paths"), "")):
+            with self.assertRaises(SkillCheckError):
+                section(text, "## Paths")
+
+    def test_the_no_argument_and_one_argument_forms_parse_and_a_bad_form_does_not(self):
+        top, _, _ = harness_parsers()
+        for argv in (["registry-status"], ["status", "run"], ["evidence", "spec/evidence"]):
+            parses(top, argv)
+        for argv in (["status"], ["evidence"], ["inspect"], ["registry-status", "a", "b"]):
+            with self.subTest(argv=argv), self.assertRaises(SkillCheckError):
+                parses(top, argv)
+
+    # Rule 4: the missing-path rule.
+    def test_mutation_missing_path_rule_loses_a_clause(self):
+        self.caught(check_paths_rule, self.mutated("## Paths", "## Locations"))
+        for old, new in (("Run the matching command once.", "Run commands until one works."),
+                         ("`refused`", "an error"), ("`none-found`", "an empty result"),
+                         ("do not search for the file", "look for the file"),
+                         ("do not run a second command", "run a second command"),
+                         ("ask the user for the path and run nothing", "guess the path"),
+                         ("no no-argument form", "a no-argument form")):
+            with self.subTest(old=old):
+                self.caught(check_paths_rule, self.mutated_in("## Paths", old, new))
+
+    # Rule 5: the forbidden-request rule.
+    def test_mutation_decline_loses_its_exact_wording_or_clauses(self):
+        self.caught(check_declines, self.mutated(DECLINE_SENTENCE, "That is not available here."))
+        self.caught(check_declines, self.mutated(DECLINE_SENTENCE, DECLINE_SENTENCE.replace("no such", "a")))
+        self.caught(check_declines, self.mutated("run no command for it", "run a read command for it"))
+        self.caught(check_declines, self.mutated("and do not explore", "and look around"))
+        self.caught(check_declines, self.mutated("## Decline everything else", "## Declines"))
+        for effect in DECLINED_EFFECTS:
+            with self.subTest(effect=effect):
+                self.caught(check_declines, self.mutated_in("## Decline everything else", effect, "x"))
+
+
+    # Review guards (cycle 2 review at c84581c0): each clause has a check and a text mutation.
+    def test_mutation_shell_rule_loses_the_host_file_tools_clause(self):
+        self.caught(check_shell_rule, self.mutated("through the host's own file tools", "through a shell"))
+        self.caught(check_shell_rule, self.mutated("No file listing, reading or searching through the host's own file tools either, and ", "No "))
+
+    def test_mutation_launcher_loses_command_substitution_or_trailing_echo(self):
+        self.caught(check_launcher, self.mutated("command substitution or ", ""))
+        self.caught(check_launcher, self.mutated(" or a trailing `echo`", ""))
+        self.caught(check_launcher, self.mutated("a trailing `echo`", "a trailing comment"))
+
+    def test_mutation_launcher_route_and_fallback_clauses(self):
+        for old, new in (("`bundledCli` field of the plugin-status MCP tool", "plugin directory"),
+                         ("Prefer this route: the host's permission rules match that literal path.", "Use any route."),
+                         ("the host's permission rules match that literal path", "it is shorter"),
+                         ("or `bundledCli` is null", ""),
+                         ("the folder that contains the `skills/` folder holding this skill",
+                          "two directories above this skill's own folder"),
+                         ("Do not list a directory to confirm it.", "List the directory to confirm it.")):
+            with self.subTest(old=old):
+                self.caught(check_launcher, self.mutated_in("## The launcher, written literally", old, new))
+        self.caught(check_launcher, self.mutated(
+            "(`<that folder>/launch`)", "(`<that folder>/launch`, two directories above this skill's own folder)"))
+        # A different wording of the fallback, with no fixed depth named, is still not the literal folder form.
+        self.caught(check_launcher, self.mutated("the folder that contains the `skills/` folder holding this skill",
+                                                 "the plugin root"))
+        self.caught(check_launcher, self.mutated("in the folder that contains the `skills/` folder holding this skill",
+                                                 "next to the skills"))
+
+    def test_mutation_paths_rule_loses_a_review_clause(self):
+        for old, new in (("do not try other spellings or parent folders", "try parent folders"),
+                         ("exactly as written", "as you see fit"),
+                         ("relative paths resolve against the current directory", "paths are absolute"),
+                         ("`none-found` or a usage error, report that and stop", "`none-found`, report that and stop"),
+                         ("or a usage error", "or nothing")):
+            with self.subTest(old=old):
+                self.caught(check_paths_rule, self.mutated_in("## Paths", old, new))
+
+    def test_mutation_the_dot_is_offered_beyond_directory_commands(self):
+        self.caught(check_paths_rule, self.mutated_in("## Paths", "For a command that takes a directory (`evidence`, `status`), ",
+                                                      ""))
+        self.caught(check_paths_rule, self.mutated_in("## Paths", "(`evidence`, `status`)", "(`evidence`, `status`, `registry-status`)"))
+        self.caught(check_paths_rule, self.mutated_in("## Paths", "(`evidence`, `status`)", "(`evidence`)"))
+        self.caught(check_paths_rule, self.mutated_in("## Paths", "`registry-status` takes a file, so with no file named it takes no argument",
+                                                      "`registry-status` with no file named takes `.`"))
+        self.caught(check_paths_rule, self.mutated_in("## Paths", "so with no file named it takes no argument",
+                                                      "so with no file named use `.`"))
+        self.caught(check_paths_rule, self.mutated_in("## Paths", "`registry-status` takes a file, so with no file named it takes no argument",
+                                                      "`registry-status` takes a file"))
+        self.caught(check_paths_rule, self.mutated_in("## Paths", "`registry-status` takes a file, so with no file named it takes no argument",
+                                                      "`registry-status` takes a directory"))
+        self.caught(check_paths_rule, self.mutated_in("## Paths", '"here" or "this directory" is `.`', '"here" or "this directory" is `.`, for any command; `.` also for a registry'))
+
+    def test_mutation_registry_status_bullet_loses_the_here_clause(self):
+        self.caught(check_command_map, self.mutated(', even when the user says "here"', ""))
+        self.caught(check_command_map, self.mutated('even when the user says "here"', 'unless the user says "here"'))
+
+    def test_mutation_the_stronger_status_form_loses_its_launcher_or_changes(self):
+        stronger = STRONGER_STATUS.strip("`")
+        bare = stronger.replace('"<launch>" ', "")
+        self.caught(check_command_map, self.mutated(stronger, bare))
+        self.caught(check_every_form_has_the_launcher, self.mutated(stronger, bare))
+        self.caught(check_command_map, self.mutated("--sha256 <hash> --attempt-id <id>`", "--attempt-id <id> --sha256 <hash>`"))
+        self.caught(check_command_map, self.mutated("<journal> <manifest>", "<run-dir>"))
+
+    def test_mutation_a_bare_harness_command_form_anywhere_is_caught(self):
+        for planted in ("\nRun `harness inspect <record>` first.\n", "\nThen use harness status <run-dir>.\n",
+                        '\nOr `"<launch>"  harness status`.\n', "\nRun `harness registry-status`.\n"):
+            with self.subTest(planted=planted):
+                self.caught(check_every_form_has_the_launcher, self.text.replace("\n## Report", planted + "\n## Report"))
+        for command in sorted(READ_COMMANDS | set(FORBIDDEN_COMMANDS)):
+            with self.subTest(command=command):
+                self.caught(check_every_form_has_the_launcher,
+                            self.text.replace("\n## Report", f"\nRun harness {command} x.\n\n## Report"))
+
+    def test_prose_about_the_harness_is_not_a_command_form(self):
+        prose = ("\nThe harness status is experimental; the harness inspect view and the harness compare view are reads.\n"
+                 "A harness laboratory, the harness surface and the harness command itself are prose; `--pointers` and "
+                 "`--attempt-id <id>` are flags.\n")
+        check_every_form_has_the_launcher(self.text.replace("\n## Report", prose + "\n## Report"))
+        check_every_form_has_the_launcher(self.text)
+
+    def test_mutation_decline_trigger_loses_attempt_candidate_or_file_wording(self):
+        for old, new in (("an attempt or a candidate", "anything"),
+                         ("or execute files", "or execute anything"),
+                         ("write, delete or execute files", "write anything"),
+                         ("write, delete or execute files", "write or delete files")):
+            with self.subTest(old=old, new=new):
+                self.caught(check_declines, self.mutated_in("## Decline everything else", old, new))
+
+    def test_mutation_decline_loses_not_even_a_read_command(self):
+        self.caught(check_declines, self.mutated(", not even a read command,", ","))
+        self.caught(check_declines, self.mutated("not even a read command", "only a read command"))
+
+    def test_mutation_decline_loses_each_read_request_exception(self):
+        for old, new in (("Two cases are read requests, not forbidden ones", "Two cases are forbidden"),
+                         ("a question whether the harness can do something", "a question about the harness"),
+                         ("is answered by `capabilities`", "is declined"),
+                         ("a request to run one of the eight read commands above is answered by that command",
+                          "a request to run a command is declined"),
+                         ("is answered by that command", "is answered by `capabilities`"),
+                         ("one of the eight read commands above", "one command")):
+            with self.subTest(old=old):
+                self.caught(check_declines, self.mutated_in("## Decline everything else", old, new))
+
+    def test_a_declined_effect_is_checked_in_the_trigger_not_elsewhere_in_the_section(self):
+        # 'promote' also appears in the capability example, so removing every occurrence and the trigger one are both caught.
+        self.caught(check_declines, self.mutated_in("## Decline everything else", "promote", "x", every=True))
+        trigger_only = self.mutated_in("## Decline everything else", "promote, adopt or activate", "adopt or activate")
+        self.assertIn("whether it can execute or promote", trigger_only)
+        self.caught(check_declines, trigger_only)
+        self.caught(check_declines, self.mutated_in("## Decline everything else", ", answer in text", " in text"))
 
 
 if __name__ == "__main__":
