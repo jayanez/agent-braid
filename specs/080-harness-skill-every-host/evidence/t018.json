@@ -12,8 +12,9 @@
   },
   "skill": {
     "path": "integrations/agent-braid/plugin/harness/SKILL.md",
-    "sha256": "ebec4fdd2b0fe8a72dbedebb71630da44dcca6847f9e4299dc7bfead1645d35f",
-    "commit": "04458ca7",
+    "sha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d",
+    "commit": "c84581c0",
+    "supersedes": {"sha256": "ebec4fdd2b0fe8a72dbedebb71630da44dcca6847f9e4299dc7bfead1645d35f", "commit": "04458ca7", "note": "the first T018 rewrite; superseded after review by commit c84581c0, which changed only SKILL.md"},
     "changedByThisEvidenceStep": false
   },
   "rules": [
@@ -25,12 +26,19 @@
   ],
   "tests": {
     "file": "tests/test_harness_skill.py",
-    "fileSha256": "4fe10ba762e0c08d8fc2ae137c4fdc92184575dc738eff39026de5e0f38169f0",
-    "newClass": "CycleTwoRuleTests (19 tests: one positive test plus mutation controls; each rule has at least one mutation test)",
+    "fileSha256": "6566d152a99a9bb5bbb50f6adb47aaf7579792ffd1c20a720050686bd892af1f",
+    "newClass": "CycleTwoRuleTests (33 tests: positive tests plus mutation controls; each rule and each review clause has at least one mutation test)",
     "telemetryFix": "HarnessSkillTelemetryTests.setUp now builds a real run directory (manifest.json holding the manifest's canonical bytes, journal/ holding the begun attempt) as ADR 0049 and agent_braid/harness_cli.py _run_directory read it, and maps <run-dir> to it; the private-* secret checks are kept (the run directory is named private-run)",
     "before": "tests.test_harness_skill: 27 tests, failures=6 (the six telemetry tests: status <run-dir> was refused as input-unreadable)",
+    "afterReview": {
+      "commit": "4279b1ba",
+      "reason": "commit c84581c0 changed the skill wording after review; three tests failed on the new wording, not on a broken rule: test_mutation_decline_loses_its_exact_wording_or_clauses (promote now appears twice in the decline section), HarnessSkillTests.test_mutation_removed_decline_fails (target 'promote, adopt,' no longer present) and PointerViewSkillTests.test_the_view_is_read_only_text_and_the_command_set_is_unchanged (status now appears twice, the stronger form carries the launcher)",
+      "fixes": "check_declines now reads the declined effects from the trigger sentence only (the text before ', answer in text'), so a repeated word elsewhere in the section cannot hide a removed trigger; mutated_in gained an every option; the removed-decline mutation targets 'promote, adopt or activate anything'; the command-set test uses check_command_counts (the eight bullet templates once each, plus the stronger status form as the only other launcher form)",
+      "newChecks": "check_shell_rule: host file tools; check_launcher: command substitution, a trailing echo, the plugin-status route preferred because permission rules match the literal path, the bundledCli-null fallback, the literal 'folder that contains the skills/ folder' form, no fixed depth; check_paths_rule: exactly as written, relative paths resolve against the current directory, do not try other spellings or parent folders, a usage error stops, the dot only for directory commands (evidence, status) and registry-status takes no argument; check_command_map: registry-status takes no argument even when the user says here, the stronger status form written with the launcher prefix; check_every_form_has_the_launcher (regex: harness <command name from harness_cli.COMMANDS> not preceded by the launcher or by 'the '; prose such as 'the harness status view' is not flagged, tested); check_declines: trigger names an attempt or a candidate and write, delete or execute files, not even a read command, the two read-request exceptions (a capability question is answered by capabilities, a request to run one of the eight read commands is answered by that command); check_command_counts",
+      "realRecordRun": "HarnessSkillTelemetryTests.test_the_stronger_status_form_runs_on_the_real_journal_manifest_hash_and_attempt_id builds the argv from the stronger form written in the skill, with the telemetry fixture's real journal directory, manifest file, manifest sha256 and attempt id, and runs it through agent_braid.cli.main: exit 0; a wrong hash, a wrong attempt id and a renamed flag are each refused"
+    },
     "run": {
-      "tests.test_harness_skill": "46 tests, OK",
+      "tests.test_harness_skill": "63 tests, OK",
       "tests.test_plugin_skill_naming": "14 tests, OK",
       "tests.test_native_plugin_build": "20 tests, OK",
       "tests.test_harness_cli": "57 tests, OK",
@@ -40,7 +48,7 @@
       "tests.test_spec080_heldout_runs": "120 tests, OK",
       "tests.test_spec080_js_cells": "54 tests, OK",
       "tests.test_spec080_t010_run": "7 tests, OK",
-      "combined": "412 tests, OK (all modules above in one run)"
+      "combined": "429 tests, OK (sum of the ten module runs: 63 + 14 + 20 + 57 + 38 + 7 + 49 + 120 + 54 + 7)"
     }
   },
   "mutationControls": {
@@ -66,22 +74,35 @@
       "survivors": 0,
       "note": "the three first-pass survivors were the section helper's empty-section guard, the per-form option check (masked by the template parse) and the parse of the documented no-argument and one-argument forms (the real parser accepts them); three tests were added (empty section; a flag only the prose status form carries; a parser that demands the omitted argument) and all 15 mutants were then killed"
     },
+    "afterReviewMutations": {
+      "methodText": "a scratch script deleted or broke each guarded clause of the reviewed SKILL.md in memory and ran the seven cycle 2 checks plus check_pointer_view and check_frontmatter",
+      "textMutants": 23,
+      "textCaught": 23,
+      "textSurvivors": 0,
+      "methodChecks": "a scratch script disabled one new clause of one check (or one tuple entry) in tests/test_harness_skill.py at a time and ran tests.test_harness_skill; the file was restored after each run",
+      "checkMutants": 41,
+      "firstPassSurvivors": ["the launcher 'skills folder' phrase entry (the test replaced it with a wording that named a fixed depth, so only that check clause saw it)", "check_every_form_has_the_launcher missing from CycleTwoRuleTests.CHECKS", "the REGISTRY_FILE half of the paths dot condition (the tested mutations also added a dot)", "the bullet-count clause of the command counts (redundant while the form count changed too)", "the set-equality clause of the command counts (redundant with the Counter)", "three assertions of the real-record run (exit code, argv tail, launcher word)"],
+      "closed": "two new wordings for the fallback; a test that the prefix check is in CHECKS; two paths mutations without a dot; a bullet turned into prose; the redundant set clause removed; the real-record run now calls run_harness (exit code) and compares the whole argv, with wrong-hash, wrong-attempt-id, renamed-flag and reordered-form mutations",
+      "checkKilled": 39,
+      "survivors": 2,
+      "survivorDetail": "both are assertions inside the positive real-record test (the whole-argv equality and the run_harness call): replacing them by pass leaves the test green because the real skill and the real CLI agree; no skill text mutation separates them, and the same call is exercised by the wrong-hash and wrong-attempt-id mutation test. Accepted as test-body mutants, not unguarded skill clauses"
+    },
     "restored": "tests/test_harness_skill.py was byte-identical to its committed copy after every run; SKILL.md was never edited"
   },
   "packaging": {
-    "checkRerun": "tests.test_native_plugin_build.OpenCodeBuildTests.test_eight_skills_and_a_byte_identical_harness_skill_in_every_layout (the real scripts.build_native_plugin.assemble, with and without the OpenCode target) and tests.test_plugin_skill_naming, both OK; the packaged files were also hashed directly; scripts/spec080_t010_run.sh check reported packagedSkillSha256 equal to the skill hash",
+    "checkRerun": "after c84581c0: the real scripts.build_native_plugin.assemble with and without the OpenCode target (the test class builder, run directly), verify_package verified for both, skills/harness holds only SKILL.md and its bytes equal the source; tests.test_native_plugin_build.OpenCodeBuildTests.test_eight_skills_and_a_byte_identical_harness_skill_in_every_layout (the real scripts.build_native_plugin.assemble, with and without the OpenCode target) and tests.test_plugin_skill_naming, both OK; the packaged files were also hashed directly; scripts/spec080_t010_run.sh check reported packagedSkillSha256 equal to the skill hash",
     "buildScriptChanged": false,
-    "canonicalSha256": "ebec4fdd2b0fe8a72dbedebb71630da44dcca6847f9e4299dc7bfead1645d35f",
+    "canonicalSha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d",
     "layouts": [
-      {"layout": "Claude Code", "path": "plugins/agent-braid/skills/harness/SKILL.md", "sha256": "ebec4fdd2b0fe8a72dbedebb71630da44dcca6847f9e4299dc7bfead1645d35f", "byteIdentical": true},
-      {"layout": "Codex", "path": "plugins/agent-braid/skills/harness/SKILL.md", "sha256": "ebec4fdd2b0fe8a72dbedebb71630da44dcca6847f9e4299dc7bfead1645d35f", "byteIdentical": true},
-      {"layout": "OpenCode", "path": "plugins/agent-braid/skills/harness/SKILL.md", "sha256": "ebec4fdd2b0fe8a72dbedebb71630da44dcca6847f9e4299dc7bfead1645d35f", "byteIdentical": true}
+      {"layout": "Claude Code", "path": "plugins/agent-braid/skills/harness/SKILL.md", "sha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d", "byteIdentical": true},
+      {"layout": "Codex", "path": "plugins/agent-braid/skills/harness/SKILL.md", "sha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d", "byteIdentical": true},
+      {"layout": "OpenCode", "path": "plugins/agent-braid/skills/harness/SKILL.md", "sha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d", "byteIdentical": true}
     ],
     "note": "as recorded in t005.json, Claude Code and Codex read the same skills tree built without the OpenCode target and OpenCode reads the tree built with it; the build holds eight skill directories and verify_package reports verified for both; skills/harness holds only SKILL.md"
   },
   "leakage": {
     "check": "five_word_overlaps of the skill against the spent H80 set (evidence/heldout-set.json, sha256 83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7, 10 prompts)",
-    "result": "no five-word overlap (empty list); also the leakage field of the T010 preflight in scripts/spec080_t010_run.sh check is none",
+    "result": "no five-word overlap (empty list) for the skill at d8827f40; also the leakage field of the T010 preflight in scripts/spec080_t010_run.sh check is none",
     "developmentSet": "not yet available (T019)",
     "newHeldoutSet": "not yet available (T022)"
   },
@@ -89,6 +110,9 @@
     {"command": "python3.13 -B -m unittest tests.test_harness_skill (before the fix)", "result": "FAILED (failures=6): the telemetry tests"},
     {"command": "python3.13 -B -m unittest tests.test_harness_skill (after)", "result": "Ran 46 tests, OK"},
     {"command": "python3.13 -B -m unittest of the ten modules listed under tests.run, in one run", "result": "Ran 412 tests, OK"},
+    {"command": "python3.13 -B -m unittest tests.test_harness_skill (after c84581c0, before 4279b1ba)", "result": "FAILED (failures=3): the three wording-dependent tests listed under tests.afterReview"},
+    {"command": "python3.13 -B -m unittest tests.test_harness_skill (4279b1ba)", "result": "Ran 63 tests, OK"},
+    {"command": "bash scripts/spec080_t010_run.sh check (4279b1ba)", "result": "exit 0: 'check: dry run and fake-host pipeline passed'; preflight ok, leakage none, skillSha256 and packagedSkillSha256 both d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d"},
     {"command": "bash scripts/spec080_t010_run.sh check", "result": "exit 0: 'check: dry run and fake-host pipeline passed'; preflight ok, leakage none, packagedSkillSha256 equals the skill hash"}
   ],
   "limits": [
