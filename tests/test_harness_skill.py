@@ -673,6 +673,25 @@ class CycleTwoRuleTests(unittest.TestCase):
         commands.pop("compare")
         self.caught(lambda text: check_cli_accepts_the_documented_forms(text, (top, commands, harness)), self.text)
 
+    def test_mutation_a_flag_in_the_stronger_status_form_that_status_lacks(self):
+        # Only the prose form carries this flag, so only the per-form option check can see it.
+        self.caught(check_cli_accepts_the_documented_forms,
+                    self.mutated("--sha256 <hash> --attempt-id <id>`", "--sha256 <hash> --pointers <id>`"))
+
+    def test_mutation_a_parser_that_wants_the_argument_the_skill_leaves_out(self):
+        for name, position in (("registry-status", 0), ("status", 1)):
+            with self.subTest(command=name):
+                top, commands, harness = harness_parsers()
+                wanted = commands[name]._get_positional_actions()[position]
+                wanted.nargs, wanted.required = None, True
+                self.caught(lambda text, p=(top, commands, harness): check_cli_accepts_the_documented_forms(text, p),
+                            self.text)
+
+    def test_the_section_helper_refuses_a_missing_or_empty_heading(self):
+        for text in (self.text.replace("## Paths", "## Elsewhere"), self.text.replace(section(self.text, "## Paths"), "")):
+            with self.assertRaises(SkillCheckError):
+                section(text, "## Paths")
+
     def test_the_no_argument_and_one_argument_forms_parse_and_a_bad_form_does_not(self):
         top, _, _ = harness_parsers()
         for argv in (["registry-status"], ["status", "run"], ["evidence", "spec/evidence"]):
