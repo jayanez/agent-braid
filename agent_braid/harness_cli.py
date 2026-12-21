@@ -27,6 +27,7 @@ import time
 
 from .harness_evaluation import COHORTS, REPORT_FORMAT
 from .harness_journal import JournalError, inspect_attempt
+from .harness_lifecycle import REGISTRY
 from .harness_manifest import BINDING_NAMES, ManifestError, verify_manifest
 from .harness_pointers import LABELS, PointerError, PointerJournal, corpus_sha256
 from .harness_promotion import AUTOMATIC_PROMOTION, PromotionError, ProfileRegistry
@@ -127,17 +128,22 @@ def add_parser(subparsers):
     prepare.add_argument("--destination", required=True, type=Path, help="new directory to claim")
     for name in ("status", "recover-inspect"):
         child = commands.add_parser(name, help=_COMMAND_HELP[name])
-        child.add_argument("journal", type=Path)
-        child.add_argument("manifest", type=Path)
-        child.add_argument("--sha256", required=True, help="trusted full manifest SHA-256")
-        child.add_argument("--attempt-id", required=True)
+        # ``status`` also takes one run directory (ADR 0049); its flags are then checked in run().
+        only = name == "status"
+        child.add_argument("journal", type=Path, help="journal directory" + (" or a run directory" if only else ""))
+        child.add_argument("manifest", type=Path, **({"nargs": "?"} if only else {}))
+        child.add_argument("--sha256", required=not only, help="trusted full manifest SHA-256")
+        child.add_argument("--attempt-id", required=not only)
         child.add_argument("--now", type=int, default=None, help="trusted clock; default: system time")
+        if only:
+            child.set_defaults(usage_error=child.error)
     compare_parser = commands.add_parser("compare", help=_COMMAND_HELP["compare"])
     compare_parser.add_argument("input", type=Path)
     compare_parser.add_argument("other", type=Path)
     commands.add_parser("capabilities", help=_COMMAND_HELP["capabilities"])
     registry_parser = commands.add_parser("registry-status", help=_COMMAND_HELP["registry-status"])
-    registry_parser.add_argument("registry", type=Path)
+    registry_parser.add_argument("registry", type=Path, nargs="?", default=None,
+                                 help="registry file; without it only ./" + REGISTRY + " is looked at")
     registry_parser.add_argument("--pointers", type=Path, default=None, metavar="JOURNAL",
                                  help="SPEC-085 pointer journal of the same scope to show beside the registry")
     registry_parser.add_argument("--corpus-manifest", type=Path, default=None, metavar="MANIFEST",
@@ -566,15 +572,72 @@ def _prepare(args) -> dict:
     return {"receipt": thaw(receipt)}
 
 
+def _run_directory(args) -> tuple:
+    """Manifest, journal path and attempt id of a run directory (ADR 0049 form 1); the hash is
+    computed from the bytes read now, so it proves internal consistency only."""
+    raw = _read(args.journal / "manifest.json")
+    manifest = verify_manifest(raw, expected_sha256=sha256(raw).hexdigest(), expected_bindings={})
+    journal_path, attempt = args.journal / "journal", args.attempt_id
+    if attempt is None:
+        try:
+            with os.scandir(journal_path) as entries:
+                suffix = ".start.json"
+                ids = sorted(e.name[:-len(suffix)] for e in entries if e.name.endswith(suffix))
+        except OSError:
+            raise CliRefusal("unsafe-root") from None
+        if len(ids) != 1:
+            raise CliRefusal("attempt-ambiguous", {"attemptIds": ids})
+        attempt = ids[0]
+    return manifest, journal_path, attempt
+
+
 def _journal(args) -> dict:
-    manifest = _manifest(args.manifest, args.sha256)
+    run_form = args.harness_command == "status" and args.manifest is None
+    if run_form:
+        manifest, journal_path, attempt = _run_directory(args)
+    else:
+        manifest = _manifest(args.manifest, args.sha256)
+        journal_path, attempt = args.journal, args.attempt_id
     now = int(time.time()) if args.now is None else args.now
-    status = inspect_attempt(args.journal.absolute(), manifest, attempt_id=args.attempt_id, now=now)
+    status = inspect_attempt(journal_path.absolute(), manifest, attempt_id=attempt, now=now)
     record = attempt_status_record(status)
     result = {"record": record.to_dict()}
+    if run_form:
+        result["manifestTrust"] = "self-computed"
     if args.harness_command == "recover-inspect":
         result["recovery"] = _recovery(record)
     return result
+
+
+def _check_status_usage(args) -> None:
+    """Flags the shared ``status`` parser cannot require: the four-argument form needs both."""
+    if args.harness_command != "status":
+        return
+    if args.manifest is None:
+        if args.sha256 is not None:
+            args.usage_error("--sha256 needs a manifest argument; a run directory hashes its own manifest")
+    elif args.sha256 is None or args.attempt_id is None:
+        args.usage_error("the following arguments are required: --sha256, --attempt-id")
+
+
+def _resolve_evidence_dir(spec: Path) -> tuple[Path, str | None]:
+    """``<spec>/evidence`` stands for its spec directory when it has no tasks file of its own.
+    A parent without ``tasks.md`` refuses in ``_evidence`` with the same stable code as before."""
+    descriptor = _open_directory(spec)
+    try:
+        resolved = spec.resolve()
+        if resolved.name != "evidence" or _is_file("tasks.md", descriptor):
+            return spec, None
+    finally:
+        os.close(descriptor)
+    return resolved.parent, resolved.parent.name
+
+
+def _is_file(name: str, dir_fd: int) -> bool:
+    try:
+        return stat.S_ISREG(os.lstat(name, dir_fd=dir_fd).st_mode)
+    except OSError:
+        return False
 
 
 def _dispatch(args) -> dict:
@@ -590,11 +653,19 @@ def _dispatch(args) -> dict:
     if command == "capabilities":
         return _capabilities()
     if command == "registry-status":
+        if args.registry is None:
+            default = Path.cwd() / REGISTRY  # the current directory only: no walk-up, no home
+            if not os.path.lexists(default):
+                return {"status": "none-found", "searched": [str(default)],
+                        "ordinaryUseActivation": _ACTIVATION}
+            return _registry_status(default, args.pointers, args.corpus_manifest) | {"registryFile": str(default)}
         return _registry_status(args.registry, args.pointers, args.corpus_manifest)
     if command == "evaluation-summary":
         return _evaluation_summary(args)
     if command == "evidence":
-        return _evidence(args.spec_dir)
+        spec, resolved = _resolve_evidence_dir(args.spec_dir)
+        view = _evidence(spec)
+        return view if resolved is None else view | {"resolvedSpecDir": resolved}
     return _journal(args)
 
 
@@ -603,6 +674,7 @@ def _emit(value: dict) -> None:
 
 
 def run(args) -> int:
+    _check_status_usage(args)
     try:
         result = _dispatch(args)
     except (CliRefusal, RecordError, ManifestError, JournalError, SurfaceError,

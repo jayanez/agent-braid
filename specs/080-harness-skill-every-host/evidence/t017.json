@@ -1,0 +1,35 @@
+{
+ "schema": "agent-braid-task-evidence/v1",
+ "spec": "080-harness-skill-every-host",
+ "task": "T017",
+ "requirements": ["REQ-011"],
+ "successCriteria": ["SC-011"],
+ "decision": "ADR 0049 (Accepted 2026-12-19)",
+ "date": "2026-12-21",
+ "environment": {
+  "os": "Darwin 27.2.0 (macOS, arm64)",
+  "python": "/opt/homebrew/bin/python3.13",
+  "network": "not used"
+ },
+ "change": {
+  "files": ["agent_braid/harness_cli.py", "tests/test_harness_cli_additive_forms.py"],
+  "forms": [
+   "harness status <run-dir> [--attempt-id ID] [--now N]: manifest.json and journal/ of the run directory, self-computed manifest SHA-256, manifestTrust self-computed, refused attempt-ambiguous with attemptIds when zero or several attempts; --sha256 with a run directory is a usage error; the four-argument form is unchanged",
+   "harness evidence <dir>: a directory named evidence with no tasks.md of its own resolves to its parent and reports resolvedSpecDir; any other directory keeps the existing flow and refusals",
+   "harness registry-status with no argument: only ./registry.json of the current directory; absent gives status none-found with searched; present adds registryFile; no walk-up, no home"
+  ],
+  "executionAuthorization": false
+ },
+ "tests": {
+  "newModule": "tests/test_harness_cli_additive_forms.py (26 tests)",
+  "run": "tests.test_harness_cli_additive_forms, test_harness_cli, test_harness_cli_telemetry, test_harness_skill, test_spec080_heldout_runs: 237 tests, OK"
+ },
+ "mutationChecks": {
+  "mutants": 20,
+  "killed": 19,
+  "survivors": 0,
+  "note": "one mutant was an intentional equivalent control and one (parent tasks.md existence check) was equivalent in observable output, so that check was removed instead; the remaining 19 mutants were all killed"
+ },
+ "frozenFilesTouched": [],
+ "executionAuthorization": false
+}
