@@ -26,9 +26,10 @@
  },
  "mutationChecks": {
   "mutants": 20,
-  "killed": 19,
+  "killed": 18,
+  "equivalent": 2,
   "survivors": 0,
-  "note": "one mutant was an intentional equivalent control and one (parent tasks.md existence check) was equivalent in observable output, so that check was removed instead; the remaining 19 mutants were all killed"
+  "note": "first pass killed 16; two survivors (directory order of attempt ids, the evidence name check) were killed by added tests; the other two were an intentional equivalent control and the parent tasks.md existence check, which is unobservable because _evidence refuses with the same code, so that check was removed"
  },
  "frozenFilesTouched": [],
  "executionAuthorization": false
