@@ -572,31 +572,29 @@ def _prepare(args) -> dict:
     return {"receipt": thaw(receipt)}
 
 
-def _without_links(path: Path) -> Path:
-    """The absolute path when neither it nor any ancestor is a link; else ``unsafe-root``."""
-    given = Path(os.path.abspath(path))
+def _open_leaf(path, dir_fd: int | None = None) -> int:
+    """Descriptor of a real directory named by ``path``: ancestors may be links (a temporary
+    root under /var is), the final component may not. Absent is unreadable, a link is unsafe."""
     try:
-        real = given.resolve(strict=True)
-    except OSError:
+        return os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+    except FileNotFoundError:
         raise CliRefusal("input-unreadable") from None
-    if real != given:
-        raise CliRefusal("unsafe-root")
-    return given
+    except OSError:  # a link, a file or an unreadable directory
+        raise CliRefusal("unsafe-root") from None
 
 
 def _run_directory(args) -> tuple:
     """Manifest, journal path and attempt id of a run directory (ADR 0049 form 1); the hash is
     computed from the bytes read now, so it proves internal consistency only."""
-    _without_links(args.journal)
-    raw = _read(args.journal / "manifest.json")
-    manifest = verify_manifest(raw, expected_sha256=sha256(raw).hexdigest(), expected_bindings={})
-    journal_path, attempt = args.journal / "journal", args.attempt_id
+    root = _open_leaf(args.journal)
     try:
-        descriptor = os.open(journal_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    except FileNotFoundError:
-        raise CliRefusal("input-unreadable") from None
-    except OSError:  # a link, a file or an unreadable directory
-        raise CliRefusal("unsafe-root") from None
+        raw = _read("manifest.json", dir_fd=root)
+        manifest = verify_manifest(raw, expected_sha256=sha256(raw).hexdigest(), expected_bindings={})
+        # the journal layer refuses link ancestors, so it gets the real ancestor path; the leaves are checked here
+        journal_path, attempt = Path(os.path.realpath(args.journal)) / "journal", args.attempt_id
+        descriptor = _open_leaf("journal", root)
+    finally:
+        os.close(root)
     try:
         with os.scandir(descriptor) as entries:
             suffix = ".start.json"
@@ -651,7 +649,7 @@ def _resolve_evidence_dir(spec: Path) -> tuple[Path, str | None]:
             return spec, None
     finally:
         os.close(descriptor)
-    _without_links(given)  # the parent is named from the path as given: no link may hide it
+    os.close(_open_leaf(given.parent))  # the spec directory itself may not be a link
     return given.parent, given.parent.name
 
 

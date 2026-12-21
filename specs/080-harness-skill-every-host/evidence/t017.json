@@ -13,8 +13,7 @@
  "environment": {
   "os": "Darwin 27.2.0 (macOS, arm64)",
   "python": "/opt/homebrew/bin/python3.13",
-  "network": "not used",
-  "note": "a run or evidence path under a symlinked ancestor (for example /tmp on macOS) is refused by design on the two resolving forms"
+  "network": "not used"
  },
  "change": {
   "files": [
@@ -28,14 +27,14 @@
   ],
   "executionAuthorization": false,
   "reviewFixes": [
-   "status <run-dir> and evidence resolution refuse a run or evidence path whose own path or any ancestor is a link (unsafe-root); resolvedSpecDir is the parent as given",
-   "journal opened with O_NOFOLLOW|O_DIRECTORY and listed by descriptor: missing is input-unreadable, a link or file is unsafe-root",
+   "link ancestors are followed (a mkdtemp root under /var is read); the leaves the form names may not be links: run directory, manifest.json, journal (unsafe-root or input-unreadable), the evidence directory and the spec directory it resolves to; resolvedSpecDir is the lexical parent",
+   "the journal layer refuses link ancestors itself, so status <run-dir> hands it the real ancestor path after the leaf checks",
    "tests pin no-follow for registry.json, manifest.json and journal"
   ]
  },
  "tests": {
-  "newModule": "tests/test_harness_cli_additive_forms.py (31 tests)",
-  "run": "tests.test_harness_cli_additive_forms, test_harness_cli, test_harness_cli_telemetry, test_harness_skill, test_spec080_heldout_runs: 242 tests, OK"
+  "newModule": "tests/test_harness_cli_additive_forms.py (33 tests)",
+  "run": "tests.test_harness_cli_additive_forms, test_harness_cli, test_harness_cli_telemetry, test_harness_skill, test_spec080_heldout_runs: 244 tests, OK"
  },
  "mutationChecks": {
   "mutants": 20,
@@ -44,10 +43,10 @@
   "survivors": 0,
   "note": "first pass killed 16; two survivors (directory order of attempt ids, the evidence name check) were killed by added tests; the other two were an intentional equivalent control and the parent tasks.md existence check, which is unobservable because _evidence refuses with the same code, so that check was removed",
   "reviewFixes": {
-   "mutants": 11,
-   "killed": 11,
+   "mutants": 9,
+   "killed": 9,
    "survivors": 0,
-   "note": "ancestor and no-follow refusals, journal open codes, manifest and registry O_NOFOLLOW; two first-pass survivors were killed by a no-listing-through-a-link test"
+   "note": "supersedes the ancestor-link mutants of the first review round; leaf no-follow and error codes, journal leaf, spec-directory leaf, lexical resolvedSpecDir, manifest no-follow, realpath handed to the journal layer"
   }
  },
  "frozenFilesTouched": [],

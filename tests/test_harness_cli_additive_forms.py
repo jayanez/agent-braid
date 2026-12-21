@@ -106,21 +106,19 @@ class RunDirectoryStatusTests(Workspace):
         os.rename(self.journal, self.run_dir / "real-journal")
         self.journal.symlink_to(self.run_dir / "real-journal")
         self.refused("status", self.run_dir, "--now", NOW, reason="unsafe-root")
-        self.journal.unlink()
-        os.rename(self.run_dir / "real-journal", self.journal)
-        (self.root / "link").symlink_to(self.root)
-        self.refused("status", self.root / "link" / "run", "--now", NOW, reason="unsafe-root")
 
-    def test_a_run_directory_behind_a_link_is_refused(self):
+    def test_a_run_directory_under_a_linked_ancestor_is_read(self):
         self.start()
-        link = self.root / "link"
-        link.symlink_to(self.root)
-        self.refused("status", link / "run", "--now", NOW, reason="unsafe-root")
+        (self.root / "link").symlink_to(self.root)
+        code, out = run("status", self.root / "link" / "run", "--now", NOW)
+        self.assertEqual((code, out["status"]), (0, "ok"))
+        self.assertEqual(out["manifestTrust"], "self-computed")
+
+    def test_a_run_directory_that_is_a_link_is_refused(self):
+        self.start()
         alias = self.root / "alias"
         alias.symlink_to(self.run_dir)
         self.refused("status", alias, "--now", NOW, reason="unsafe-root")
-        code, out = run("status", self.run_dir, "--now", NOW)
-        self.assertEqual(code, 0, out)
 
     def test_supplied_hash_with_a_run_directory_is_a_usage_error(self):
         self.start()
@@ -186,13 +184,17 @@ class EvidenceSubdirectoryTests(Workspace):
         self.assertNotIn("resolvedSpecDir", out)
         self.assertEqual([t["id"] for t in out["tasks"]], ["T001"])
 
-    def test_an_ancestor_link_refuses_resolution_and_the_parent_is_named_as_given(self):
+    def test_the_resolved_spec_directory_may_not_be_a_link(self):
         spec = self.spec()
-        link = self.root / "link"
-        link.symlink_to(spec)
-        self.refused("evidence", link / "evidence", reason="unsafe-root")
-        code, out = run("evidence", spec / "evidence")
-        self.assertEqual((code, out["resolvedSpecDir"]), (0, spec.name))
+        linkspec = self.root / "linkspec"
+        linkspec.symlink_to(spec)
+        self.refused("evidence", linkspec / "evidence", reason="unsafe-root")
+
+    def test_ancestors_of_the_spec_directory_may_be_links_and_the_parent_is_named_as_given(self):
+        spec = self.spec()
+        (self.root / "up").symlink_to(self.root)
+        code, out = run("evidence", self.root / "up" / "specs" / "099-demo" / "evidence")
+        self.assertEqual((code, out["resolvedSpecDir"]), (0, "099-demo"))
 
     def test_a_symlinked_evidence_directory_refuses(self):
         spec = self.spec()
