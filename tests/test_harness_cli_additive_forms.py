@@ -81,7 +81,46 @@ class RunDirectoryStatusTests(Workspace):
         self.refused("status", self.run_dir, "--now", NOW, reason="input-unreadable")
         (self.run_dir / "manifest.json").write_bytes(self.manifest.canonical_bytes)
         os.rename(self.journal, self.run_dir / "moved")
+        self.refused("status", self.run_dir, "--now", NOW, reason="input-unreadable")
+        self.refused("status", self.run_dir, "--attempt-id", "attempt-1", "--now", NOW, reason="input-unreadable")
+
+    def test_links_and_files_are_never_followed(self):
+        self.start()
+        manifest = self.run_dir / "manifest.json"
+        os.rename(manifest, self.run_dir / "real.json")
+        manifest.symlink_to(self.run_dir / "real.json")
+        self.refused("status", self.run_dir, "--now", NOW, reason="input-unreadable")
+        manifest.unlink()
+        os.rename(self.run_dir / "real.json", manifest)
+        os.rename(self.journal, self.run_dir / "real-journal")
+        self.journal.symlink_to(self.run_dir / "real-journal")
         self.refused("status", self.run_dir, "--now", NOW, reason="unsafe-root")
+        self.refused("status", self.run_dir, "--attempt-id", "attempt-1", "--now", NOW, reason="unsafe-root")
+        self.journal.unlink()
+        self.journal.write_bytes(b"")
+        self.refused("status", self.run_dir, "--now", NOW, reason="unsafe-root")
+
+    def test_no_attempt_ids_are_listed_through_a_link(self):
+        self.start("attempt-a")
+        self.start("attempt-b")
+        os.rename(self.journal, self.run_dir / "real-journal")
+        self.journal.symlink_to(self.run_dir / "real-journal")
+        self.refused("status", self.run_dir, "--now", NOW, reason="unsafe-root")
+        self.journal.unlink()
+        os.rename(self.run_dir / "real-journal", self.journal)
+        (self.root / "link").symlink_to(self.root)
+        self.refused("status", self.root / "link" / "run", "--now", NOW, reason="unsafe-root")
+
+    def test_a_run_directory_behind_a_link_is_refused(self):
+        self.start()
+        link = self.root / "link"
+        link.symlink_to(self.root)
+        self.refused("status", link / "run", "--now", NOW, reason="unsafe-root")
+        alias = self.root / "alias"
+        alias.symlink_to(self.run_dir)
+        self.refused("status", alias, "--now", NOW, reason="unsafe-root")
+        code, out = run("status", self.run_dir, "--now", NOW)
+        self.assertEqual(code, 0, out)
 
     def test_supplied_hash_with_a_run_directory_is_a_usage_error(self):
         self.start()
@@ -147,6 +186,14 @@ class EvidenceSubdirectoryTests(Workspace):
         self.assertNotIn("resolvedSpecDir", out)
         self.assertEqual([t["id"] for t in out["tasks"]], ["T001"])
 
+    def test_an_ancestor_link_refuses_resolution_and_the_parent_is_named_as_given(self):
+        spec = self.spec()
+        link = self.root / "link"
+        link.symlink_to(spec)
+        self.refused("evidence", link / "evidence", reason="unsafe-root")
+        code, out = run("evidence", spec / "evidence")
+        self.assertEqual((code, out["resolvedSpecDir"]), (0, spec.name))
+
     def test_a_symlinked_evidence_directory_refuses(self):
         spec = self.spec()
         link = self.root / "evidence"
@@ -175,6 +222,11 @@ class RegistryNoArgumentTests(Workspace):
         code, out = run("registry-status")
         self.assertEqual((code, out["status"]), (0, "none-found"))
         self.assertNotIn("sha256", out)
+
+    def test_a_registry_link_in_the_current_directory_is_refused(self):
+        real = self.put("real.json", active_registry().to_bytes())
+        (self.cwd / "registry.json").symlink_to(real)
+        self.refused("registry-status", reason="input-unreadable")
 
     def test_registry_in_the_current_directory_is_read(self):
         registry = active_registry()

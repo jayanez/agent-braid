@@ -2,35 +2,58 @@
  "schema": "agent-braid-task-evidence/v1",
  "spec": "080-harness-skill-every-host",
  "task": "T017",
- "requirements": ["REQ-011"],
- "successCriteria": ["SC-011"],
+ "requirements": [
+  "REQ-011"
+ ],
+ "successCriteria": [
+  "SC-011"
+ ],
  "decision": "ADR 0049 (Accepted 2026-12-19)",
  "date": "2026-12-21",
  "environment": {
   "os": "Darwin 27.2.0 (macOS, arm64)",
   "python": "/opt/homebrew/bin/python3.13",
-  "network": "not used"
+  "network": "not used",
+  "note": "a run or evidence path under a symlinked ancestor (for example /tmp on macOS) is refused by design on the two resolving forms"
  },
  "change": {
-  "files": ["agent_braid/harness_cli.py", "tests/test_harness_cli_additive_forms.py"],
+  "files": [
+   "agent_braid/harness_cli.py",
+   "tests/test_harness_cli_additive_forms.py"
+  ],
   "forms": [
    "harness status <run-dir> [--attempt-id ID] [--now N]: manifest.json and journal/ of the run directory, self-computed manifest SHA-256, manifestTrust self-computed, refused attempt-ambiguous with attemptIds when zero or several attempts; --sha256 with a run directory is a usage error; the four-argument form is unchanged",
    "harness evidence <dir>: a directory named evidence with no tasks.md of its own resolves to its parent and reports resolvedSpecDir; any other directory keeps the existing flow and refusals",
    "harness registry-status with no argument: only ./registry.json of the current directory; absent gives status none-found with searched; present adds registryFile; no walk-up, no home"
   ],
-  "executionAuthorization": false
+  "executionAuthorization": false,
+  "reviewFixes": [
+   "status <run-dir> and evidence resolution refuse a run or evidence path whose own path or any ancestor is a link (unsafe-root); resolvedSpecDir is the parent as given",
+   "journal opened with O_NOFOLLOW|O_DIRECTORY and listed by descriptor: missing is input-unreadable, a link or file is unsafe-root",
+   "tests pin no-follow for registry.json, manifest.json and journal"
+  ]
  },
  "tests": {
-  "newModule": "tests/test_harness_cli_additive_forms.py (26 tests)",
-  "run": "tests.test_harness_cli_additive_forms, test_harness_cli, test_harness_cli_telemetry, test_harness_skill, test_spec080_heldout_runs: 237 tests, OK"
+  "newModule": "tests/test_harness_cli_additive_forms.py (31 tests)",
+  "run": "tests.test_harness_cli_additive_forms, test_harness_cli, test_harness_cli_telemetry, test_harness_skill, test_spec080_heldout_runs: 242 tests, OK"
  },
  "mutationChecks": {
   "mutants": 20,
   "killed": 18,
   "equivalent": 2,
   "survivors": 0,
-  "note": "first pass killed 16; two survivors (directory order of attempt ids, the evidence name check) were killed by added tests; the other two were an intentional equivalent control and the parent tasks.md existence check, which is unobservable because _evidence refuses with the same code, so that check was removed"
+  "note": "first pass killed 16; two survivors (directory order of attempt ids, the evidence name check) were killed by added tests; the other two were an intentional equivalent control and the parent tasks.md existence check, which is unobservable because _evidence refuses with the same code, so that check was removed",
+  "reviewFixes": {
+   "mutants": 11,
+   "killed": 11,
+   "survivors": 0,
+   "note": "ancestor and no-follow refusals, journal open codes, manifest and registry O_NOFOLLOW; two first-pass survivors were killed by a no-listing-through-a-link test"
+  }
  },
  "frozenFilesTouched": [],
- "executionAuthorization": false
+ "executionAuthorization": false,
+ "reviewedAndAccepted": [
+  "check-then-open windows (TOCTOU) in the ancestor check and between the listing and inspect_attempt: all fail closed",
+  "remaining review nits"
+ ]
 }

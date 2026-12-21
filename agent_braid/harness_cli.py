@@ -572,19 +572,40 @@ def _prepare(args) -> dict:
     return {"receipt": thaw(receipt)}
 
 
+def _without_links(path: Path) -> Path:
+    """The absolute path when neither it nor any ancestor is a link; else ``unsafe-root``."""
+    given = Path(os.path.abspath(path))
+    try:
+        real = given.resolve(strict=True)
+    except OSError:
+        raise CliRefusal("input-unreadable") from None
+    if real != given:
+        raise CliRefusal("unsafe-root")
+    return given
+
+
 def _run_directory(args) -> tuple:
     """Manifest, journal path and attempt id of a run directory (ADR 0049 form 1); the hash is
     computed from the bytes read now, so it proves internal consistency only."""
+    _without_links(args.journal)
     raw = _read(args.journal / "manifest.json")
     manifest = verify_manifest(raw, expected_sha256=sha256(raw).hexdigest(), expected_bindings={})
     journal_path, attempt = args.journal / "journal", args.attempt_id
+    try:
+        descriptor = os.open(journal_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        raise CliRefusal("input-unreadable") from None
+    except OSError:  # a link, a file or an unreadable directory
+        raise CliRefusal("unsafe-root") from None
+    try:
+        with os.scandir(descriptor) as entries:
+            suffix = ".start.json"
+            ids = sorted(e.name[:-len(suffix)] for e in entries if e.name.endswith(suffix))
+    except OSError:
+        raise CliRefusal("unsafe-root") from None
+    finally:
+        os.close(descriptor)
     if attempt is None:
-        try:
-            with os.scandir(journal_path) as entries:
-                suffix = ".start.json"
-                ids = sorted(e.name[:-len(suffix)] for e in entries if e.name.endswith(suffix))
-        except OSError:
-            raise CliRefusal("unsafe-root") from None
         if len(ids) != 1:
             raise CliRefusal("attempt-ambiguous", {"attemptIds": ids})
         attempt = ids[0]
@@ -625,12 +646,13 @@ def _resolve_evidence_dir(spec: Path) -> tuple[Path, str | None]:
     A parent without ``tasks.md`` refuses in ``_evidence`` with the same stable code as before."""
     descriptor = _open_directory(spec)
     try:
-        resolved = spec.resolve()
-        if resolved.name != "evidence" or _is_file("tasks.md", descriptor):
+        given = Path(os.path.abspath(spec))
+        if given.name != "evidence" or _is_file("tasks.md", descriptor):
             return spec, None
     finally:
         os.close(descriptor)
-    return resolved.parent, resolved.parent.name
+    _without_links(given)  # the parent is named from the path as given: no link may hide it
+    return given.parent, given.parent.name
 
 
 def _is_file(name: str, dir_fd: int) -> bool:
