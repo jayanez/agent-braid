@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -583,6 +584,29 @@ def _open_leaf(path, dir_fd: int | None = None) -> int:
         raise CliRefusal("unsafe-root") from None
 
 
+def _descriptor_path(fd: int, path) -> str:
+    """The real path of an open directory: from the descriptor where the platform can say it."""
+    if hasattr(fcntl, "F_GETPATH"):  # macOS
+        try:
+            return fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0].decode()
+        except (OSError, UnicodeDecodeError):
+            raise CliRefusal("unsafe-root") from None
+    return os.path.realpath(path)
+
+
+def _identity(path) -> tuple[int, int]:
+    try:
+        info = os.stat(path, follow_symlinks=False)
+    except OSError:
+        raise CliRefusal("unsafe-root") from None
+    return info.st_dev, info.st_ino
+
+
+def _same(path, fd: int) -> bool:
+    info = os.fstat(fd)
+    return _identity(path) == (info.st_dev, info.st_ino)
+
+
 def _run_directory(args) -> tuple:
     """Manifest, journal path and attempt id of a run directory (ADR 0049 form 1); the hash is
     computed from the bytes read now, so it proves internal consistency only."""
@@ -590,12 +614,17 @@ def _run_directory(args) -> tuple:
     try:
         raw = _read("manifest.json", dir_fd=root)
         manifest = verify_manifest(raw, expected_sha256=sha256(raw).hexdigest(), expected_bindings={})
-        # the journal layer refuses link ancestors, so it gets the real ancestor path; the leaves are checked here
-        journal_path, attempt = Path(os.path.realpath(args.journal)) / "journal", args.attempt_id
+        # The journal layer refuses link ancestors, so it gets the real path of the descriptor we
+        # hold; the path must still name that directory and its journal the one listed below.
+        real = Path(_descriptor_path(root, args.journal))
+        if not _same(real, root):
+            raise CliRefusal("unsafe-root")
         descriptor = _open_leaf("journal", root)
     finally:
         os.close(root)
     try:
+        if not _same(real / "journal", descriptor):
+            raise CliRefusal("unsafe-root")
         with os.scandir(descriptor) as entries:
             suffix = ".start.json"
             ids = sorted(e.name[:-len(suffix)] for e in entries if e.name.endswith(suffix))
@@ -603,11 +632,12 @@ def _run_directory(args) -> tuple:
         raise CliRefusal("unsafe-root") from None
     finally:
         os.close(descriptor)
+    attempt = args.attempt_id
     if attempt is None:
         if len(ids) != 1:
             raise CliRefusal("attempt-ambiguous", {"attemptIds": ids})
         attempt = ids[0]
-    return manifest, journal_path, attempt
+    return manifest, real / "journal", attempt
 
 
 def _journal(args) -> dict:
@@ -644,11 +674,13 @@ def _resolve_evidence_dir(spec: Path) -> tuple[Path, str | None]:
     A parent without ``tasks.md`` refuses in ``_evidence`` with the same stable code as before."""
     descriptor = _open_directory(spec)
     try:
-        given = Path(os.path.abspath(spec))
-        if given.name != "evidence" or _is_file("tasks.md", descriptor):
+        if Path(spec).name != "evidence" or _is_file("tasks.md", descriptor):
             return spec, None
     finally:
         os.close(descriptor)
+    if ".." in Path(spec).parts:  # lexical normalisation would name a different parent
+        raise CliRefusal("unsafe-root")
+    given = Path(os.path.abspath(spec))
     os.close(_open_leaf(given.parent))  # the spec directory itself may not be a link
     return given.parent, given.parent.name
 

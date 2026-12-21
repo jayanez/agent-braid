@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from unittest.mock import patch
 
+from agent_braid import harness_cli as cli
 from agent_braid import harness_journal as journal
 from agent_braid.harness_admission import Reservation
 from agent_braid.system_one import canonical
@@ -114,6 +115,43 @@ class RunDirectoryStatusTests(Workspace):
         self.assertEqual((code, out["status"]), (0, "ok"))
         self.assertEqual(out["manifestTrust"], "self-computed")
 
+    def test_a_resolver_that_names_another_directory_is_refused(self):
+        import shutil
+        self.start()
+        copy = self.root / "copy"
+        shutil.copytree(self.run_dir, copy)
+        with patch("agent_braid.harness_cli._descriptor_path", lambda fd, path: str(copy)):
+            self.refused("status", self.run_dir, "--now", NOW, reason="unsafe-root")
+
+    def test_a_resolver_that_names_nothing_is_refused(self):
+        self.start()
+        with patch("agent_braid.harness_cli._descriptor_path", lambda fd, path: str(self.root / "gone")):
+            self.refused("status", self.run_dir, "--now", NOW, reason="unsafe-root")
+
+    def test_a_journal_that_is_not_the_one_listed_is_refused(self):
+        self.start()
+        real, calls = cli._identity, []
+
+        def identity(path):
+            calls.append(path)
+            return (0, 0) if len(calls) == 2 else real(path)
+
+        with patch("agent_braid.harness_cli._identity", identity):
+            self.refused("status", self.run_dir, "--now", NOW, reason="unsafe-root")
+        self.assertEqual(len(calls), 2)
+
+    def test_the_manifest_is_read_through_the_checked_directory_descriptor(self):
+        self.start()
+        real, seen = cli._read, []
+
+        def read(path, dir_fd=None):
+            seen.append((Path(path).name, dir_fd is not None))
+            return real(path, dir_fd=dir_fd)
+
+        with patch("agent_braid.harness_cli._read", read):
+            code, _ = run("status", self.run_dir, "--now", NOW)
+        self.assertEqual((code, seen), (0, [("manifest.json", True)]))
+
     def test_a_run_directory_that_is_a_link_is_refused(self):
         self.start()
         alias = self.root / "alias"
@@ -195,6 +233,11 @@ class EvidenceSubdirectoryTests(Workspace):
         (self.root / "up").symlink_to(self.root)
         code, out = run("evidence", self.root / "up" / "specs" / "099-demo" / "evidence")
         self.assertEqual((code, out["resolvedSpecDir"]), (0, "099-demo"))
+
+    def test_a_parent_reference_in_the_path_is_refused(self):
+        spec = self.spec()
+        (self.root / "sym").symlink_to(self.root / "specs" / "099-demo" / "evidence")
+        self.refused("evidence", self.root / "sym" / ".." / "evidence", reason="unsafe-root")
 
     def test_a_symlinked_evidence_directory_refuses(self):
         spec = self.spec()
