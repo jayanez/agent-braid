@@ -3,7 +3,9 @@
 > **Status: snapshot of 2026-11-30, superseded where it differs from [ADR 0042](../docs/adr/0042-braid-lightning-local-weight-training.md).**
 > The founder amended the ADR on 2026-12-02 and adopted a different reopening trigger: an open-model host becomes a
 > supported route. Gate B stalling is not a trigger. SPEC-091 gate B stopped on 2026-12-10 (REQ-046), and that does not
-> reopen the ADR. The "Texto actual" column below quotes the text before that amendment. Corrected on 2026-12-22: the
+> reopen the ADR. The section "Cambios concretos" below, with its "Texto actual"
+> column, describes the text before that amendment. In the SPEC-091 2×2 run (T012) the hook context never appeared, so the
+> closing claim that the hook reaches the product is not supported. Corrected on 2026-12-22: the
 > scope of the gate B levers, the hybrid prompt and RL claim, and the size of the overnight pilot.
 
 ## English summary
@@ -11,15 +13,17 @@
 This report asks whether to reopen ADR 0042 and train an open model with GRPO. The body is in Spanish.
 
 - **Recommendation:** keep the ADR deferred. The observed failure is that the tool is rarely called (53 of 300
-  rollouts), not that calls are malformed (51 of those 53 first requests were valid).
+  rollouts on the v4 set, where no prompt names the product), not that calls are malformed (51 of those 53 first
+  requests were valid, a self-selected subset).
 - **Product limit:** weights trained on an open model do not change Claude Code with a closed model. No training result
   may be cited as a Claude Code improvement.
 - **Evidence:** most work on RL for tools measures how a call is made, not whether it is made unprompted. The report
   found no study that trains GRPO to raise unprompted calls of one MCP tool and reports false calls too. GEPA, which
-  optimizes prompts, beat GRPO on 5 of 6 tasks with far fewer rollouts. Most other sources are preprints.
+  optimizes prompts, beat GRPO on 5 of 6 tasks with far fewer rollouts. No such comparison uses the invocation rate as its metric, so
+  applying it here is an inference, and one preprint (TRACE) reports RL beating GEPA. Most other sources are preprints.
 - **Models:** Le Chonk (Mistral Large 4, about 1 trillion parameters) is too large for a local base. Candidates are
   Qwen3.5-4B or 9B, with Ministral 3 8B as a second family.
-- **Hardware and cost (estimates, not measurements):** a small flattened pilot is feasible on a 36 GB Mac with MLX.
+- **Hardware and cost (estimates, not measurements; costs carry a 2–3× margin):** a small flattened pilot is feasible on a 36 GB Mac with MLX.
   Agent Lightning itself needs CUDA. A cloud pilot of 3B to 8B is estimated at USD 3 to 14, and a realistic 8B
   campaign at USD 90 to 170.
 - **Main risk:** a reward that only counts calls teaches the model to call always. Any experiment needs negatives,
@@ -127,6 +131,6 @@ El brazo GEPA-frente-a-GRPO con el mismo presupuesto es el cambio de más valor 
 
 ## Conclusión
 
-La pregunta "¿reabrimos ADR 0042?" mezcla dos proyectos distintos. Para el producto, la respuesta es no: el cuello de botella observado parece de saliencia y de carga diferida de herramientas en el host, la puerta B ya mide las palancas que actúan ahí, y cualquier mejora de pesos se queda en un modelo que los usuarios de Claude Code no ejecutan. Como laboratorio, la idea es más barata de lo que suponía la deferral (según las estimaciones, un piloto 3B de 500 episodios cabe en una noche de Mac y uno de ~2.000 rollouts en USD 30 de crédito), pero solo es informativa si compara GRPO con GEPA y con SFT/RFT con el mismo presupuesto, e incluye negativos, distractores y regresión. Sin esos controles, un GRPO que "sube la tasa de llamada" no se distingue de uno que aprendió a llamar siempre.
+La pregunta "¿reabrimos ADR 0042?" mezcla dos proyectos distintos. Para el producto, la respuesta es no: el cuello de botella observado parece de saliencia y de carga diferida de herramientas en el host, la puerta B ya mide las palancas que actúan ahí, y cualquier mejora de pesos se queda en un modelo que los usuarios de Claude Code no ejecutan. Como laboratorio, la idea es más barata de lo que suponía la deferral (según las estimaciones, un piloto 3B de 500 episodios puede caber en una noche de Mac (~5–14 h) y uno de ~2.000 rollouts en USD 30 de crédito), pero solo es informativa si compara GRPO con GEPA y con SFT/RFT con el mismo presupuesto, e incluye negativos, distractores y regresión. Sin esos controles, un GRPO que "sube la tasa de llamada" no se distingue de uno que aprendió a llamar siempre.
 
 Lo que cambia respecto al diseño de noviembre es el orden de las pruebas. La primera medición útil no es entrenar, sino conocer la tasa de llamada del modelo abierto sin entrenar en el laboratorio de la puerta B. Si ese modelo ya "sabe" cuándo hace falta la herramienta, como sugieren los resultados de sondas y *steering*, el experimento de pesos más informativo tal vez no sea GRPO sino una intervención de activación o de prefill. Ese resultado reforzaría el argumento a favor del hook en Claude Code, que es la palanca que de verdad llega al producto.
