@@ -336,8 +336,8 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   S4 (the evidence of REQ-002 to REQ-007 holds for the frozen skill and the confirmed T002 findings
   are fixed) is a start condition: it is checked and recorded in `evidence/t022.json` before the
   probe authorization exists; if it does not hold, no probe starts, the set stays unspent and T023
-  is "blocked (S4)" (case J). The check is made by hand, not by the launcher. This start condition is
-  not yet confirmed by the tech lead agent; the head of the decision record says what waits for it.
+  is "blocked (S4)" (case J). The check is made by hand; the launcher verifies only its
+  record in `evidence/t022.json` and refuses with `release-condition-missing` without it.
   T012 is "ship in alpha.10" only when conditions S1 to S5 hold; every other end of
   T023 in case G is "not shipped", with no partial ship per host. Once a host session of the probe
   has started, any driver exit other than 0 and any uncaught exception end T023 with no measured run and spend the

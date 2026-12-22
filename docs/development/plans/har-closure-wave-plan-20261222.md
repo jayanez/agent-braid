@@ -62,11 +62,10 @@ blocked, no pull request of this plan changes an input of the CLI source digest 
 all of `agent_braid/` are inputs), except the single change of a T021 iteration. T013 therefore only checks the
 docstring of `agent_braid/harness_cli.py`, which is edited before that window (S080-D11).
 
-Some texts of these records wait for a dated line of the tech lead agent. The heads of the
+The texts of these records that waited for a dated line of the tech lead agent got it on 2026-12-23. The heads of the
 [closure order](har-closure-order-20261222.md), the [alpha exit matrix](alpha-exit-matrix-20261222.md), the
 [SPEC-080 record](../../../specs/080-harness-skill-every-host/evidence/delegated-decisions-20261222.md) and the
-[SPEC-082 record](../../../specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md) name each text and
-the step that does not start before its line exists.
+[SPEC-082 record](../../../specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md) name them.
 
 Track C is step 0 of the closure order; the only issues it creates are the ten of O6. Track C is the only writer of the
 tracking file and of `docs/STATUS.md`; the other tracks hand their changes to it. HAR.4 does

@@ -10,10 +10,9 @@ delegation record) settles the point.
 These are decisions of a model agent. They are not an answer, review or approval by the owner, the founder or any other
 person.
 
-**Additions by the transcription, not yet confirmed by the tech lead agent:** the two changes under "What the check against the
-repository changed" in CLOSE-5-order, and the Stop rule of O6 in Step 0 (text and title updates of existing issues admitted; the
-count of ten read from the scoped audits of #21, #23 and #37). The tech lead agent confirms or changes them, with a dated line in the decision, before the step 0 tracking
-pull request opens; until then that step does not start. The reviewer of this pull request is not the one who confirms them.
+**Additions by the transcription.** The two changes under "What the check against the repository changed" in CLOSE-5-order and the
+Stop rule of O6 in Step 0 were confirmed on 2026-12-23, the Stop rule in a tighter wording; see the dated lines there. A second
+agent checked them the same day.
 
 **Follow-up decisions of the same day.** Decisions O2 to O6 answer questions that the first version left open. They were
 made under the same delegation and with the same models, before the first T021 session, and the more conservative text of the
@@ -26,7 +25,7 @@ dated obligations of the [alpha exit matrix](alpha-exit-matrix-20261222.md).
 | O3 | SPEC-080 moves whole to Deferred, with pins, if any of its tasks is unticked ([Step 5](#step-5-har3)) | [S080-D8](../../../specs/080-harness-skill-every-host/evidence/delegated-decisions-20261222.md) | stands, one addition |
 | O4 | SPEC-082 and SPEC-083 move whole to Deferred with their open issues ([HAR4-close-scope](#har4-close-scope-what-har4-closes-with)) | [S08x-O4](../../../specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md) | amended |
 | O5 | The SPEC-050 delta model review is not run (step 2) | [S050-O5](../../../specs/050-braid-harness-adaptation/evidence/delegated-decisions-20261222.md) | refuted; its conservative option applies |
-| O6 | The ten tracking issues that step 0 creates ([Step 0](#step-0-creation-of-the-ten-missing-issues-o6)) | this file | stands; the Stop rule was rewritten later and not checked again |
+| O6 | The ten tracking issues that step 0 creates ([Step 0](#step-0-creation-of-the-ten-missing-issues-o6)) | this file | stands; the Stop rule was rewritten, then confirmed in a tighter wording by the tech lead agent on 2026-12-23; amended by the second agent (commit and text reading, `completed` reason) |
 
 **Closing is tracking, not approval.** A closed issue, parent or milestone says that its end state is recorded with
 evidence on `develop`. It approves, reviews, qualifies, activates, promotes and releases nothing, and it declares no exit
@@ -94,16 +93,34 @@ section 1 (model: Claude Fable 5.2). The owner's quoted authorizations (section 
 them, and `AGENTS.md` says that no command authorizes remote issue creation. This is therefore a decision of the agent and not an
 owner authorization.
 
+**Confirmed 2026-12-23** by the tech lead agent under the owner's delegation of 2026-12-22, section 1 (model: Claude Fable 5.2):
+the Stop rule admits text and title updates of existing task issues, in the wording below, which names each admitted operation.
+The first rule admitted no update and could never be met. Read-only scoped audits of 2026-12-23, taken from the branch of this
+record and not from `develop` after step 0, showed 3 `update_task_text` in #21, 4 in #23, and 10 `update_task_text` and 1
+`update_title` (SPEC-082/T001) in #37, none with a trace change. The #21 audit also showed two `set_state` from closed to open and
+one `set_milestone_state`; they come from the tracking state that step 0 corrects, and the apply stops if the audit of the day
+still shows them. The plan digest does not cover the text that `update_task_text` writes, so the rule fixes the commit and
+requires that the text be read. A second agent re-ran the three audits on 2026-12-23 from the same branch, found the same counts,
+and added the commit and reading requirement and the `completed` reason. This is a decision of a model agent, not an owner
+authorization.
+
 - Scope: exactly SPEC-065/T016 (HAR.1, #21), SPEC-080/T016 to T023 (HAR.3, #23) and SPEC-086/T018 (HAR.4, #37).
 - Path: only `scripts/sync_github_tracking.py`, in one scoped apply per milestone, with one `--new-record-key` per missing ID,
   `--confirm-repository` and the `--plan-sha256` of the reviewed audit, from a clean `develop` after the step 0 pull request has
   merged. No issue is created by hand and no other issue is created.
-- Stop: each scoped plan (#21, #23, #37) may hold only these creations, their sub-issue links, the expected state of tasks already
-  ticked, and `update_task_text` or `update_title` operations that copy the merged `tasks.md` text to issues that already exist.
-  Any other operation stops the apply, among them another creation, a reopen or a milestone state change. So does a set of scoped
-  audits of that day that does not show exactly these ten as missing in #21, #23 and #37. The full audit of 2026-12-22 shows four
-  more missing issues (SPEC-061/T087, SPEC-061/T088, SPEC-090/T024 and SPEC-091/T024); they belong to other milestones and are not
-  created here.
+- Stop: each scoped plan (#21, #23, #37) may hold only these operations: `create_issue` for the ten IDs of the scope above;
+  `link_subissue` for an issue created here; `set_state` from open to closed, with no `state_reason` other than `completed`, for a
+  task whose box is ticked in the merged `tasks.md`; `update_task_text` without a trace change; and `update_title` of a task
+  issue. The last two copy the merged `tasks.md` text to an issue that already exists and change nothing else. Any other operation
+  stops the apply, among them another creation, a `set_state` from closed to open, a `set_state` that changes only the reason, a
+  `set_state` or `update_title` on a spec issue, an `update_task_text` that carries `trace_from`, `update_milestone`,
+  `update_state_basis`, `review_body`, `review_orphan` and any milestone operation. So does a set of scoped audits of that day
+  that does not show exactly these ten as missing in #21, #23 and #37. The plan digest covers the key of an `update_task_text` and
+  not its text. So each audit and its apply run on the same commit of `develop`, the record names that commit, and before the
+  apply the new Task text of every `update_task_text` key is read against the issue and against `tasks.md` at that commit; if
+  `develop` has moved, the audit is taken again. The record of each apply lists the commit, the number of operations of each kind
+  and the key of every `update_task_text` and `update_title`. The full audit of 2026-12-22 shows four more missing issues
+  (SPEC-061/T087, SPEC-061/T088, SPEC-090/T024 and SPEC-091/T024); they belong to other milestones and are not created here.
 
 **Reason.** All ten tasks are in HAR milestones, and a scoped audit fails closed on a selected task without an issue, so the
 closures that the owner authorized cannot run without them. The issues copy task lines that are already public; they approve,
@@ -127,7 +144,9 @@ which comes from the audit of 2026-12-22.
 
 **What the second agent changed.** Nothing. It tried to refute the authority and did not succeed. It noted that the count of ten has
 to be confirmed by the audit of the day and that the apply for #21 runs only after the step 0 merge. A later review of the same day
-rewrote the Stop rule; the second agent has not checked that text.
+rewrote the Stop rule; the tech lead agent confirmed it in a tighter wording on 2026-12-23. The second agent checked that text on
+2026-12-23 and amended it: the audit and the apply run on one named commit, the new Task text is read before the apply, and a
+closure has no reason other than `completed`.
 
 ### Step 5: HAR.3
 
@@ -212,9 +231,9 @@ tracking audit that runs on each push to `develop` fails today, so it is no sign
 **How to undo it.** Each step reverts on its own. A closed milestone or parent is reopened by removing its entry, or
 setting the state to `open`, and applying. Issues moved by hand are moved back by hand.
 
-**What forces a review.** A closure in step 0 without an owner record; a scoped audit with an unexpected operation (a
-reopen, or a new issue that no `--new-record-key` names); a SPEC-080 task without an end state; or a CI failure that the
-pull request does not explain.
+**What forces a review.** A closure in step 0 without an owner record; a scoped audit with an unexpected operation (a reopen other
+than the one of SPEC-080/T021 that S080-D17 expects, or a new issue that no `--new-record-key` names); a SPEC-080 task without an
+end state; or a CI failure that the pull request does not explain.
 
 **What the second agent changed.** It required the delegation record on `develop` before anything else, moved the four
 SPEC-084 pins from step 3 to step 4 (the test fails otherwise), cited the owner records for step 0, removed auto-merge from
@@ -228,6 +247,10 @@ before closing #879. That contradicts owner decision 11 of 2026-12-13, so the li
 0 open issues before a closing pull request opens while that same pull request closed the parents. The parents now close
 in an earlier tracking pull request, and the only exception is the SPEC-050 and SPEC-080 issues that move in the closing pull
 request itself.
+
+Both changes confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23, under the owner's delegation of
+2026-12-22. Not an owner approval. A second agent checked both the same day: the first stands, and so does the reordering of the
+second.
 
 ## HAR4-close-scope. What HAR.4 closes with
 

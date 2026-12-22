@@ -16,9 +16,7 @@ Decided by the tech lead agent under the owner's delegation of 2026-12-22.
 - Method: the second agent asked for an amendment on all 16 decisions. Its conservative text replaces the first decision
   wherever they differ. Where the owner's instruction or an approved reading settles a point, that reading applies and is
   named.
-- **Addition by the transcription, not yet confirmed by the tech lead agent:** the narrowing of (b) in AXM-11. The tech
-  lead agent confirms or changes it, with a dated line in the decision, before the freeze of section 1 and so before the matrix
-  evaluation of wave 5; until then neither starts. The reviewer of this pull request is not the one who confirms it.
+- **Addition by the transcription:** the narrowing of (b) in AXM-11, confirmed on 2026-12-23 with a dated line in the decision.
 - Citations of the form `path:line` are at commit `ba7588d4`. GitHub facts were read on 2026-12-22, read-only.
 
 ## 1. Freeze
@@ -560,6 +558,8 @@ means that an agent can declare the row for the founder.
 - **What the second agent changed.** Both D6 records are cited, the finding rule is marked as proposed, and roles are
   disclosed. The transcription narrowed (b), because section 6 of the delegation record leaves the Luna review with the
   owner.
+- Narrowing of (b) confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23, under the owner's delegation of
+  2026-12-22. Not an owner approval. A second agent checked it the same day and it stands.
 
 ### AXM-12: safe defaults
 
