@@ -283,7 +283,7 @@ Opus 5.6). The authority is the
 [delegation record](../../docs/development/plans/har-owner-delegation-20261222.md), sections 3
 and 5; the decisions, their reasons and what the second agent changed are in
 [delegated-decisions-20261222.md](evidence/delegated-decisions-20261222.md) (S080-D1 to
-S080-D5). This is not an approval, a review or an answer of the owner. The amendment is written
+S080-D10). This is not an approval, a review or an answer of the owner. The amendment is written
 before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are unchanged.
 `executionAuthorization` stays `false`.
 
@@ -292,7 +292,12 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   which the launcher verifies, plus the stop rule C9; otherwise it refuses and no host starts. A T021 batch is one host
   and one iteration of 20 sessions; T023 has two batches, the probe and the measured run. The
   launcher can verify the delegation record's presence, hash and ancestry, not who wrote or
-  merged it.
+  merged it. An authorization record names its parent commit as the base, and its commit adds
+  nothing else.
+- **Order under squash merges (S080-D9).** Ancestry is checked on the pushed branch before the
+  merge. Batches form one linear chain, no authorization record on another branch may be missing
+  from the ledger, and after the merge the evidence files on `develop` are compared with those of
+  the results commit.
 - **Confirmation (S080-D2).** Three complete passing batches, one per host, on one unchanged
   (skill SHA-256, CLI source digest) pair count as the one confirmation iteration of T021. Any
   change to the pair sends every host back.
@@ -303,12 +308,21 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   before any session of any host.
 - **T021 without success (S080-D3).** If a host uses its iterations or sessions on scored
   results, T012 is recorded "not shipped" from the T021 stop record, T013 and T015 follow, and
-  T022 and T023 do not run and move to Deferred. If money or a provider limit stops T021, that
-  is not a result, and T012, T013, T015, T022 and T023 move to Deferred. A driver or scorer
-  defect found after the T020 freeze is a recorded stop and is not fixed inside T021.
+  T022 and T023 do not run. If money or a provider limit stops T021, that is not a result, and
+  nothing is recorded for T012. A driver or scorer defect found after the T020 freeze is a
+  recorded stop and is not fixed inside T021.
+- **End states (S080-D7, S080-D8).** Every stop of cycle 2 has one pre-declared row (cases A to J)
+  that says which tasks are ticked and with what state. A task that did not run, or that stopped
+  for money, a provider limit, a defect or a block, stays unticked. Nothing moves when the stop
+  happens. If any task is unticked when HAR.3 closes, the whole spec moves to Deferred and its
+  ticked tasks are pinned to HAR.3. A stop that does not match exactly one row keeps HAR.3 open.
 - **Held-out author (S080-D4).** The brief is frozen by hash before the first T021 session, the
   slots are picked by a published hash rule, acceptance is mechanical, and an overlap between the
   brief and the skill or the earlier sets blocks T022 instead of prompting a rewording.
+- **Rejected words (S080-D10).** A prompt of the new held-out set or of the development set that
+  contains `harness` or the name of a read command as a word, in any letter case and joined or
+  separated, is rejected with class `names-command` after a fixed Unicode normalization. The brief
+  states the words. This makes both sets less natural than cycle 1; the verdict record says so.
 - **Release rule (S080-D5).** For cycle 2, "REQ-008" in REQ-010 and OD-7 is read as "REQ-011".
   T012 is "ship in alpha.10" only when conditions S1 to S5 hold; every other result of a started T023 is
   "not shipped", with no partial ship per host. A declared limit, a driver exception or a safety stop
@@ -316,15 +330,28 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   that meets the rule, the delegation record (section 5, item 3) gives the advance acceptance that
   REQ-010 asks for and authorizes the alpha.10 tag, pre-release and `plugin-dist` push.
 - **Publication (S080-D5).** T015 follows the checklist in the decision record. A step without its
-  own evidence for alpha.10 blocks publication. While SPEC-079 T009 and T010 are open, the
-  alpha.10 candidate must exclude the SPEC-079 tool change.
+  own evidence for alpha.10 blocks publication.
+- **Publication gate P-079 (S080-D6).** alpha.10 is published only if, at the release pull request
+  head, `specs/079-kind-choice-tool-fix/tasks.md` shows T009 and T010 ticked, a review record exists
+  under `specs/079-kind-choice-tool-fix/reviews/`, the SPEC-079 REQ-012 shadow report is recorded as
+  passing, and the alpha.10 release record lists the units refusal (SPEC-079 REQ-005). Note of
+  2026-12-22: this gate replaces the first text of this amendment, which required the candidate to
+  exclude the SPEC-079 tool change. While T009 or T010 is open the outcome is the same: nothing is
+  published, and T015 is "blocked on SPEC-079 T009 and T010 (owner acts)". If S1 to S5 hold
+  meanwhile, T012 is recorded "ship in alpha.10; publication blocked on SPEC-079 T009 and T010".
+- **Candidate bytes (S080-D6).** The CLI source digest covers every source that the default build
+  packages except the skill, which has its own SHA-256. The version is set to alpha.10 before the
+  first T021 authorization, so that the release changes no digest input. The release build must
+  equal the measured build in every file except `provenance.json`. The module docstring of
+  `agent_braid/harness_cli.py` (OD-7) is a digest input: after "ship" it is carried to the first
+  pull request after publication.
 - **After "not shipped" (S080-D5).** The default build still packages the harness skill (REQ-005
   is unchanged), so T013 records a release blocker: no build of `develop` is published until the
   owner decides.
 
 The [validation plan](validation-plan.md) gains procedure_011 for SC-011, and it joins the exit
-criteria below. SC-011 has no obtained evidence. A cycle 2 stop recorded under S080-D3 or
-S080-D4 is not evidence for SC-011.
+criteria below. SC-011 has no obtained evidence. A cycle 2 stop recorded under S080-D7 before a
+measured run is not evidence for SC-011.
 
 ## Owner decisions
 
@@ -444,13 +471,16 @@ harness is useful (SPEC-049 T014 was inconclusive; D7 keeps it experimental).
 
 ## Exit criteria
 
-Verification is complete when each of procedure_001 to procedure_010 in the
+Verification is complete when each of procedure_001 to procedure_011 in the
 [validation plan](validation-plan.md) has obtained evidence, passing or failing,
 recorded against its task in [tasks.md](tasks.md), and the release decision record
 (T012) and the publication record (T015) exist. A failing REQ-008 or a "not shipped"
 decision completes verification as a negative result (REQ-008, REQ-010). Under the cycle 2
 amendment (REQ-011, SC-011) the release decision takes the T023 measured run, not T010, as
-its held-out input; a miss there is also a negative result.
+its held-out input; a miss there is also a negative result. If cycle 2 stops before a measured
+run (S080-D7), procedure_011 has no obtained evidence: verification of SC-011 is then not
+complete, and the stop record is the recorded end state (negative, inconclusive, blocked or
+moved to Deferred).
 
 Commands that exist for these checks: `python3 -m scripts.validate_spec_kit` for this
 spec's structure; `.venv-speckit/bin/python -m scripts.validate_change --base develop --profile quick`

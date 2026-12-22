@@ -24,16 +24,18 @@ Paths are relative to this spec folder unless they start with `docs/`, `agent_br
 | S083-D6 | Claims that stay forbidden | amend | with its amendments |
 | S083-D7 | T010: source of trials, or closure without them | amend | with its amendments |
 
-S08x-D4 (amendment) and S08x-D8 (stale issues) also touch this spec. They are in
+S08x-D4 (amendment), S08x-D8 (stale issues) and S08x-O4 (open tasks move to Deferred with their
+issues) also touch this spec. They are in
 `specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md`. Their effect
-here: the T009 note of 2026-12-22 says that sealing and the ledger entry are not delegated; #1571
-closes as not planned with T008 unticked and not done; and a later dated line says that SPEC-082
-OD-31 supersedes the SPEC-082 OD-14 wording of the T009 note of 2026-12-15.
+here: the T009 note of 2026-12-22 says that sealing and the ledger entry are not delegated; SPEC-083
+moves whole to Deferred, where #1571, #1572, #1573 and the parent #1563 stay open, with T008 unticked
+and not done; and a later dated line says that SPEC-082 OD-31 supersedes the SPEC-082 OD-14 wording of
+the T009 note of 2026-12-15.
 
-The acts below (files, issue closures, dated lines) happen in later pull requests of the plan. Each
+The acts below (files, issue moves, dated lines) happen in later pull requests of the plan. Each
 one gets an independent review and is merged by the orchestrator agent under the owner's
-authorization, by squash, never with auto-merge
-(`docs/development/plans/har-owner-delegation-20261222.md`, section 3 and reading 1).
+authorization, by squash (`docs/development/plans/har-owner-delegation-20261222.md`, section 3 and
+reading 1), without auto-merge (`docs/development/plans/har-closure-wave-plan-20261222.md`, "Waves").
 
 ## S083-D5: T009 is not sealed
 
@@ -41,8 +43,8 @@ authorization, by squash, never with auto-merge
 now?
 
 **Decision as applied.** T009 is not sealed and its box stays unticked. End state: "blocked on owner
-act; moved to successor issue SPEC-083 first registration", in the milestone "Deferred" unless the
-owner names another. #1572 closes with "moved, not done".
+act (seal and ledger entry); moved to Deferred, not done". #1572 stays open and moves to Deferred with
+SPEC-083; it is not closed by hand (S08x-O4).
 
 A dated line under T009 will say that the owner decision of 2026-12-13, to seal descriptive-only
 after the SPEC-082 freeze, is neither carried out nor revoked by this cycle. Sealing and the ledger
@@ -93,7 +95,7 @@ The sheet lists two separate groups:
   use is spent even if nothing runs; build the private tasks first, because the present commitments
   are placeholders.
 
-Open item for the successor issue: registration v0.1 has no field for the whole, analysis and clean
+Open item for the comment on #1563: registration v0.1 has no field for the whole, analysis and clean
 subsets, and the private tasks have no gap labels, so the subset reporting that SPEC-082 OD-31 asks
 for has no place in the format yet.
 
@@ -117,7 +119,7 @@ does not have the force of a pre-registration.
 **Risk.** The sheet could be mistaken for a sealed registration. The suggested split hash may differ
 from the one the private ledger uses. The owner decision of 2026-12-13 stays pending.
 
-**How to undo it.** Delete the sheet and the dated lines and reopen #1572. Nothing is sealed, so no
+**How to undo it.** Delete the sheet and the dated lines and undo the move as S08x-O4 says. Nothing is sealed, so no
 use is spent.
 
 **What forces a review.** SPEC-084 is unblocked, or a laboratory path for SPEC-082 tasks is admitted
@@ -125,9 +127,10 @@ after 2027-01-14; the private split reaches 20 `qa-passed` tasks; the owner deci
 private ledger shows another split hash.
 
 **Checks.** `evidence/registration/` does not exist; the sheet has neither `sealSha256` nor
-`sealedAt`; every fixed value equals the one in `harness_regression.FIXED`; every k is at most 5;
+`sealedAt`; every fixed value equals the one in `harness_regression.FIXED`, and `sensitivity`, which is
+not in that table, meets the check in `validate_registration`; every k is at most 5;
 `powerAssumption.tasks` equals the number of listed tasks; `useCount` in the SPEC-082 manifest is
-still 0; T009 is unticked.
+still 0; T009 is unticked and #1572 is open in Deferred.
 
 **Evidence.** `tasks.md:84-96` (T009 and its notes); `contracts/regression-protocol.md:28-64`
 (fields and refusals) and `:66-83` (ledger); `agent_braid/harness_regression.py:33-58` (constants),
@@ -217,21 +220,21 @@ results only); `contracts/regression-protocol.md:204-225` (decision table);
 `specs/082-harness-task-qa-infra-controls/evidence/t006-partition.json:124` (private in content
 only); `specs/082-harness-task-qa-infra-controls/evidence/t007-private-split.json:55` and
 `specs/082-harness-task-qa-infra-controls/evidence/t013-contamination.json:15` (limits);
-`evidence/owner-decisions-20261213.md:18` (the owner decides as owner, not as an independent
-reviewer).
+`specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261213.md:110` (the owner decides
+as owner, not as an independent reviewer).
 
 **What the second agent changed.** It added items 17 to 20, the claims that this cycle itself makes
 possible, and replaced a text search that could never pass (words such as "qa-passed" must appear in
 the records) with the check on keys above.
 
-## S083-D7: T010 closes without trials
+## S083-D7: T010 ends without trials
 
-**Question.** Where do the T010 trials come from, or how does it close without them, and what is the
+**Question.** Where do the T010 trials come from, or how does it end without them, and what is the
 exact end state?
 
-**Decision as applied.** T010 closes without trials. End state: blocked (no admissible trial source
-and no sealed registration), moved to the same successor issue as T009. The box stays unticked and
-#1573 closes with "moved, not done; no verdict".
+**Decision as applied.** T010 ends without trials. End state: blocked (no admissible trial source
+and no sealed registration), moved to Deferred, no verdict. The box stays unticked. #1573 stays open and
+moves to Deferred with SPEC-083; it is not closed by hand (S08x-O4).
 
 - No report in the format `braid-harness-regression-report/v0.1` is made, and nothing is written
   under `evidence/verdicts/`.
@@ -272,10 +275,10 @@ keeps the criterion intact.
 - Tick T010 on a descriptive report: the exit criteria say that it does not close the task.
 
 **Risk.** HAR.4 closes without the central deliverable of SPEC-083, and the exit packet has to say
-so plainly. The successor issue depends on two outside blocks (SPEC-084 and a new SPEC-065
+so plainly. The parked tasks depend on two outside blocks (SPEC-084 and a new SPEC-065
 qualification) that may not clear.
 
-**How to undo it.** Reopen #1573 and delete the not-run record. Nothing was sealed, run or spent.
+**How to undo it.** Undo the move as S08x-O4 says and delete the not-run record. Nothing was sealed, run or spent.
 
 **What forces a review.** SPEC-084 T007 is unblocked; a laboratory bridge is admitted after
 2027-01-14 with a new qualification issued by the founder; or the owner seals a registration and
@@ -283,7 +286,8 @@ trial records appear.
 
 **Checks.** `evidence/verdicts/` does not exist; nothing under `evidence/` holds a record of the
 format `braid-harness-trial-record/v0.1` other than the T004 synthetic fixtures, and no new file in
-this cycle has that format; T010 is unticked with a dated line "blocked; moved; no verdict"; no
+this cycle has that format; T010 is unticked with a dated line "blocked; moved to Deferred with its
+issue #1573 open; no verdict"; no
 commit in this cycle touches `agent_braid/harness_host_claude.py`.
 
 **Evidence.** `tasks.md:97-103` (T010); `spec.md:190-193` (REQ-011) and `:321-327` (exit criteria);

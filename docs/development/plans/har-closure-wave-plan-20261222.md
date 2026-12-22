@@ -24,34 +24,43 @@ evidence.
 
 ## Verified state that shapes the plan
 
-- SPEC-082: 0 of 20 tasks are `qa-passed`. 27 passed the local checks; the exploit agent never ran because it has no venue.
+- SPEC-082: no task is `qa-passed` (27 `qa-incomplete`, 3 `rejected`), against the 20 that a regression verdict needs. The 27
+  passed the local checks; the exploit agent never ran because it has no venue.
 - SPEC-084: `evidence/t007-feasibility.json` says T005 and T006 passed; both records are plans that never ran.
 - SPEC-083 T009: a seal needs an entry in the owner's private ledger and spends one of five uses.
 - SPEC-080: the driver does not measure or stop on Codex spend. At the prudent price the T023 reserve exceeds the ceiling, so
   T021 can be blocked before it starts.
-- SPEC-079 T009 and T010 are open, so its tool change, already on `develop`, may not ship in alpha.10.
+- SPEC-079: its tool change is on `develop` and is not excluded from the alpha.10 candidate. Publication of alpha.10 is blocked
+  while SPEC-079 T009 and T010 (owner acts) are open.
 - The push-triggered tracking audit fails on `develop`. HAR.1, SPEC-048 and SPEC-065 are closed on GitHub and open in
   `github-tracking.json`.
 
 ## Waves
 
 One worktree and one writer per track. Each pull request gets an independent review by Claude Fable 5.2 that receives the diff
-only, a green CI `validate`, and a squash merge without auto-merge.
+only, no blocking finding, important findings fixed and reviewed again, every CI check green, no conflicts, and a squash merge
+without auto-merge.
 
 | Wave | Track | Main files | Closes when |
 |---|---|---|---|
 | 0 | Delegation, decisions, plan, alpha matrix | `docs/development/plans/`, `specs/{050,080,082,083,084}-*/` | merged before any other pull request of the plan |
 | 1 | A. SPEC-080 T019: development prompts and fixture | `evidence/dev/`, `tests/fixtures/` | frozen by hash, no overlap with the H80 set |
-| 1 | B. SPEC-080 T020: scorer v2, budget, ledger, launcher; T022 author brief | `scripts/spec080_heldout_runs.py`, `scripts/spec080_cycle2_run.sh`, tests | cycle 1 evidence scores as recorded; every refusal has a test |
+| 1 | B. SPEC-080 T020: scorer v2, budget, ledger, launcher; T022 author brief; the candidate version before the first T021 authorization | `scripts/spec080_heldout_runs.py`, `scripts/spec080_cycle2_run.sh`, `scripts/build_native_plugin.py` (`VERSION`), tests | cycle 1 evidence scores as recorded; every refusal has a test |
 | 1 | C. Tracking reconciliation | `github-tracking.json`, its test, `docs/STATUS.md`, `docs/tooling/HARNESSING.md` | no pending operation on HAR records |
 | 1 | D. SPEC-084 correction and literal terms re-read | `evidence/`, `scripts/har_harbor_gates.py` | record and script agree |
 | 1 | E. SPEC-082 T016; SPEC-082 and SPEC-083 dispositions | `evidence/`, `corpus/manifest.json` (one field) | the six named suites pass |
-| 1 | F. SPEC-050 T012: offline refresh and model review | `evidence/`, `review/`, `capability-report.md` | every finding triaged |
-| 2 | SPEC-080 T021 and the end of T018 | `evidence/dev/` | skill frozen, or a recorded stop |
-| 2 | HAR.4 closure | `docs/STATUS.md`, tracking | 0 open issues in #37 |
-| 3 | SPEC-080 T022, then T023 | `evidence/heldout-set-2.json`, `evidence/heldout2-*.json` | verdict under the fixed rule |
-| 4 | SPEC-080 T012, T013, T015; alpha.10 if the rule is met; HAR.3 closure | `docs/tooling/HARNESSING.md`, `agent_braid/harness_cli.py`, release notes | 0 open issues in #23 |
+| 1 | F. SPEC-050 T012: offline refresh and disposition record. The delta model review is not run: the agent has no host outside the laboratory machine (O5) | `evidence/`, `capability-report.md` | refresh recorded; the review is listed as not obtained |
+| 2 | SPEC-080 T021 | `evidence/dev/` | skill frozen, or a recorded stop in one case of O2 |
+| 2 | HAR.4 closure; SPEC-082 and SPEC-083 move whole to Deferred (O4) | `docs/STATUS.md`, `docs/development/SPEC_MILESTONE_INDEX.md`, tracking | 0 open issues in #37 after the move |
+| 3 | SPEC-080 T022, the end of T018 (its leakage check needs the new set), then T023 | `evidence/heldout-set-2.json`, `evidence/heldout2-*.json` | verdict under the fixed rule |
+| 4 | SPEC-080 T012, T013, T015; alpha.10 if the rule is met and SPEC-079 T009 and T010 are closed; HAR.3 closure, with SPEC-050 and, if a task is unticked, SPEC-080 moved whole to Deferred (O3) | `docs/tooling/HARNESSING.md`, release notes, `docs/STATUS.md`, `docs/development/SPEC_MILESTONE_INDEX.md`, tracking | 0 open issues in #23 after the move |
 | 5 | Matrix evaluation, exit package, final report | `docs/development/plans/`, `ROADMAP.md` | 13 rows with citations |
+
+O2 to O5 are the follow-up decisions listed at the top of the [closure order](har-closure-order-20261222.md), which gives the end
+state of each SPEC-080 task for every way cycle 2 can stop. From the first T021 authorization until T015 is published or recorded
+blocked, no pull request of this plan changes an input of the CLI source digest (S080-D6 in the SPEC-080 record; `README.md` and
+all of `agent_braid/` are inputs), except the single change of a T021 iteration. T013 therefore does not edit
+`agent_braid/harness_cli.py`.
 
 Track C is the only writer of the tracking file and of `docs/STATUS.md`; the other tracks hand their changes to it. HAR.4 does
 not wait for HAR.3. No pull request changes a file frozen by SPEC-065 before 2027-01-14T14:51:03Z.
@@ -64,4 +73,4 @@ together, with the T023 need reserved first. Claude Code and OpenCode run on the
 ## Recorded, not in scope
 
 - SPEC-066 T406 has a mandatory owner review by 2026-12-31 (S1.5).
-- 11 SPEC-091 scenarios have no evidence in `assurance.json` (BL.6).
+- 25 of 58 SPEC-091 scenarios have no obtained evidence in `assurance.json`; 11 of them belong to ticked tasks (BL.6).

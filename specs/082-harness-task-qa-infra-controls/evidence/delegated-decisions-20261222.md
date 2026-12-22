@@ -22,18 +22,19 @@ Paths are relative to this spec folder unless they start with `docs/`, `schemas/
 |---|---|---|---|
 | S082-D1 | T008, T012 and T013 without the 7 private tasks | amend | with its amendments |
 | S082-D2 | Remaining disagreements | amend | with its amendments and one factual correction |
-| S082-D3 | T016 freeze | amend | with its amendments and approved reading 7 |
+| S082-D3 | T016 freeze | amend | with its amendments and approved reading 6; the tick waits for the owner |
 | S08x-D4 | Amendment that admits a delegated freeze | amend | with its amendments |
 | S08x-D8 | Record contradictions and stale issues | amend | with its amendments |
+| S08x-O4 | Open tasks move to Deferred with their issues | amend | with its amendments |
 
 S083-D5, S083-D6 and S083-D7 are in
 `specs/083-capability-regression-evals/evidence/delegated-decisions-20261222.md`. S083-D6 also fixes
 the `forbiddenClaims` list that `evidence/t016-freeze.json` must carry.
 
-The acts below (files, issue closures, manifest status) happen in later pull requests of the plan.
+The acts below (files, issue closures and moves, manifest status) happen in later pull requests of the plan.
 Each one gets an independent review and is merged by the orchestrator agent under the owner's
-authorization, by squash, never with auto-merge
-(`docs/development/plans/har-owner-delegation-20261222.md`, section 3 and reading 1).
+authorization, by squash (`docs/development/plans/har-owner-delegation-20261222.md`, section 3 and
+reading 1), without auto-merge (`docs/development/plans/har-closure-wave-plan-20261222.md`, "Waves").
 
 ## S082-D1: closing T008, T012 and T013 without the private tasks
 
@@ -49,13 +50,12 @@ reviews exist.
 | T012 | Done: 27 blind Claude reviews, 27 blind Codex reviews, 27 and 27 critiques, 27 adjudication entries, `unresolved` empty | Moved, not done |
 | T013 | Done with a limit: 28 rows, every cutoff relation "cutoff not stated" | Moved, not done; the model knowledge cutoffs move too |
 
-- "Moved" means one successor issue in the milestone "Deferred" (24), unless the owner names
-  another: "SPEC-082 private-holdout batch 1: construction, QA, reviews, contamination rows;
-  owner-only". It links #1554, #1558 and #1559.
-- Those three issues are then closed as not planned. Each closing comment contains "moved, not
-  done", the successor issue number and its milestone.
-- The successor issue says that any private construction or new commitment goes into a new manifest
-  version, not into the batch-1 manifest.
+- "Moved" means that the task moves to Deferred (24) with SPEC-082 and with its own issue, #1554,
+  #1558 or #1559. Each issue stays open and is not closed by hand. S08x-O4 has the mechanism and the
+  comment text.
+- The comment on the parent #1546 says that private-holdout batch 1 (construction, QA, reviews,
+  contamination rows, model cutoffs) is owner-only, and that any private construction or new
+  commitment goes into a new manifest version, not into the batch-1 manifest.
 - The private section of `corpus/manifest.json` stays byte-identical: 7 pending, placeholder
   commitments, `useCount` 0. The 7 tasks are not marked `withdrawn`; that status means the private
   store was deleted, which is not established.
@@ -67,7 +67,7 @@ reviews exist.
   `evidence/t016-freeze.json`.
 
 **Reason.** The tech lead agent may not open the private store, so the private half cannot be done,
-verified or declared withdrawn. Ticking would lower a stated criterion; leaving the issues open
+verified or declared withdrawn. Ticking would lower a stated criterion; leaving the issues in HAR.4
 would leave the milestone without an end state. An unticked task with a dated "not done" record
 already has a precedent (SPEC-083 T008). Seven private tasks could not support a verdict anyway (the
 minimum is 20), and the owner already accepted descriptive-only results for this corpus.
@@ -79,21 +79,20 @@ minimum is 20), and the owner already accepted descriptive-only results for this
   established.
 - Have models build or review substitute private tasks: would publish or simulate private content.
 - Leave the issues open as blocked inside HAR.4: no end state.
+- Close the issues as not planned while the tasks stay unticked: the next tracking apply reopens them.
 - Fill in cutoffs from vendor pages: T013 asks for stated cutoffs and the agents under test are not
   named.
 
-**Risk.** A reader may take "issue closed" for "task approved". The successor issue may never be
-picked up, which would leave batch 1 without a private half.
+**Risk.** The parked issues may never be picked up, which would leave batch 1 without a private half.
 
-**How to undo it.** Reopen #1554, #1558 and #1559 and delete the dated lines. No corpus file
-changes.
+**How to undo it.** Undo the move as S08x-O4 says and delete the dated lines. No corpus file changes.
 
 **What forces a review.** The owner supplies private construction, review or contamination records,
 deletes the private store, or states model cutoffs.
 
 **Checks.** `tasks.md` still shows `- [ ]` for T008, T012 and T013, each with a dated line that
-names the end state and the successor issue; the `privateHoldout` section is unchanged; the three
-closing comments carry the text above; `python3 -m scripts.validate_spec_kit` passes.
+names the end state and its open issue; the `privateHoldout` section is unchanged; #1554, #1558 and
+#1559 are open in Deferred and carry the S08x-O4 comment; `python3 -m scripts.validate_spec_kit` passes.
 
 **Evidence.** `tasks.md:68-79` (T008), `tasks.md:148-152` (T012), `tasks.md:183-191` (T013);
 `spec.md:527-529` and `spec.md:589-590` (`withdrawn`); `evidence/t008-tasks.json:123`,
@@ -102,8 +101,9 @@ closing comments carry the text above; `python3 -m scripts.validate_spec_kit` pa
 `specs/083-capability-regression-evals/tasks.md:79-80` (precedent). The private store was not opened
 or looked for.
 
-**What the second agent changed.** It named the milestone of the successor issue, so that the move
-can be checked, and removed a step that would have edited committed evidence files.
+**What the second agent changed.** It named the destination milestone, so that the move can be checked,
+and removed a step that would have edited committed evidence files. The first applied text closed the
+three issues in favour of a successor issue; S08x-O4 replaced that.
 
 ## S082-D2: remaining disagreements
 
@@ -228,24 +228,30 @@ lists two tasks that were never built?
     SPEC-083 regression use.
 11. A statement that this freeze does not by itself start the owner decision of 2026-12-13 to seal
     SPEC-083 T009 after the freeze. Sealing stays an owner act.
-12. The dependency "T009–T015" read as "each of T009 to T015 is in a recorded terminal state",
-    listed as a delegate reading for the owner to confirm. Its basis is `spec.md:568-571`: evidence
-    "passing or failing".
+12. The dependency "T009–T015" as an open point: T012 and T013 are open, so it is not met as written.
+    The reading "each of T009 to T015 is in a recorded terminal state" is listed for the owner to
+    confirm. Its basis is `spec.md:568-571`: evidence "passing or failing". The freeze does not rest
+    on that reading; the T016 tick does.
 13. The result of each condition (a) to (h) of the T016 amendment, and the 20 `forbiddenClaims` of
     S083-D6.
 
-*Part B: the status change, the T016 tick and the handoff.* Done only when both hold:
+*Part B: the status change and the handoff.* Done only when both hold:
 
 - the delegation record is in the repository and cited. It is
-  `docs/development/plans/har-owner-delegation-20261222.md`; its reading 7 admits a delegated freeze
+  `docs/development/plans/har-owner-delegation-20261222.md`; its reading 6 admits a delegated freeze
   that is labelled as such;
 - conditions (a) to (h) of the T016 amendment in `tasks.md` hold, including the six named suites run
   to completion with 0 failures.
 
-Then exactly one field changes in `corpus/manifest.json`, `status` from `draft` to `frozen`; T016 is
-ticked; and a dated line in the `tasks.md` of SPEC-083 and of SPEC-084 hands over the manifest hash
-and says that zero tasks are eligible for gate use. If either point is missing, T016 ends as "freeze
-record written, status flip awaiting owner" with its box unticked.
+Then exactly one field changes in `corpus/manifest.json`, `status` from `draft` to `frozen`, and a
+dated line in the `tasks.md` of SPEC-083 and of SPEC-084 hands over the manifest hash and says that
+zero tasks are eligible for gate use. If either point is missing, T016 ends as "freeze record written,
+status flip awaiting owner".
+
+*The T016 box.* Part B does not tick it. T016 stays `- [ ]` with the dated line "freeze recorded; tick
+awaits the owner's confirmation of the dependency reading". It is ticked only when the owner has
+confirmed the reading of item 12 on record, or when T012 and T013 are ticked. If neither has happened
+when HAR.4 closes, T016 moves to Deferred with its issue #1562 open (S08x-O4).
 
 No record is invented for `pr-1074` or `pr-1084`, and the validator does not change.
 
@@ -260,7 +266,10 @@ stays reversible. Reporting the two `record-missing` entries is more exact than 
   assignment or fabricates records.
 - Change the validator to skip rejected entries first: a rule change made so that the current data
   passes.
-- Wait for the private half: blocks T016 on work that the tech lead agent cannot do.
+- Wait for the private half before the freeze: blocks the freeze, which the owner admitted as a
+  delegated act, on work that the tech lead agent cannot do.
+- Tick T016 on the delegate's own reading of the dependency: reading 6 of the delegation admits the
+  freeze, not a change of what the task depends on, and S082-D1 keeps T012 and T013 open on their text.
 - Report 27 as the yield: `qa-passed` needs the exploit agent and the full review chain; the count
   is 0.
 - Write the record and leave the status `draft` for good: the handoff is defined as a frozen
@@ -278,7 +287,8 @@ the handoff lines. Nothing depends on the new hash unless SPEC-083 T009 is later
 hash input; the owner objects to a delegated freeze; or a recount differs from a figure above.
 
 **Checks.** The diff of `corpus/manifest.json` is one line; `validate_manifest` passes with status
-`frozen` and no records; `regressionEligibleTasks` is empty; the counts equal the manifest.
+`frozen` and no records; `regressionEligibleTasks` is empty; the counts equal the manifest; T016 is
+unticked unless the owner's confirmation is on record or T012 and T013 are ticked.
 
 **Evidence.** `tasks.md:212-220` (T016) and the amendment after it; `spec.md:216-226` (REQ-013,
 SC-013); `spec.md:566-573` (exit criteria); `plan.md:24-27` and `validation-plan.md:21`
@@ -297,6 +307,9 @@ depend on a delegation record in the repository, which now exists. It replaced "
 result" with the H1 wording above, because the exploit agent did not run and no task failed for that
 reason. It added two suites that read the committed corpus, the per-entry validation loop, the note
 on placeholder commitments and item 11.
+
+**What the independent review of the pull request changed.** The first applied text ticked T016 in
+Part B while item 12 was still waiting for the owner. The tick now waits too.
 
 ## S08x-D4: the amendment that admits a delegated freeze
 
@@ -362,18 +375,19 @@ line is added to either `spec.md`.
    remain qa-incomplete". #1557 (T011) closes with "exploit agent not-run: no venue (SPEC-084 T007
    blocked); every task recorded qa-incomplete as the task text allows; not an exploit
    verification".
-2. #1571 closes as not planned, citing
+2. #1571 stays open and moves to Deferred with SPEC-083 (S08x-O4). Its comment cites
    `specs/083-capability-regression-evals/evidence/t008-not-done-20261201.md`. SPEC-083 T008 stays
-   unticked and is not done.
+   unticked and is not done. Closing it as not planned would need a cancellation record that the owner
+   adopted; the agent does not write one.
 3. `plan.md:103-107` and `specs/083-capability-regression-evals/tasks.md:93` get a line that OD-31
    supersedes the OD-14 wording.
 4. The freeze record notes that `evidence/t006-partition.json` expects T008 to replace the
    placeholder commitments, while the validator refuses that change after an outcome. The rule is:
    new commitments go into a new manifest version.
-5. OQ-1 stays open and undecided (owner). It is listed in the successor issue; `spec.md` and
+5. OQ-1 stays open and undecided (owner). It is listed in the comment on #1546; `spec.md` and
    `agent_braid/harness_verification.py` are not edited.
 6. The subset-reporting gap and the REQ-011 wording conflict of SPEC-083 (S083-D5 and S083-D7) are
-   listed in the successor issue as owner items.
+   listed in the comment on #1563 as owner items.
 
 **Reason.** These fixes make the records agree and change no measurement. Added lines keep the
 history readable.
@@ -382,15 +396,15 @@ history readable.
 when); implement OQ-1 now (an undecided owner question on a verification module); leave ticked tasks
 with open issues (the milestone count stays wrong).
 
-**Risk.** Closing issues in bulk can hide that 27 tasks are still `qa-incomplete`; the fixed comment
+**Risk.** Closing #1555 to #1557 together can hide that 27 tasks are still `qa-incomplete`; the fixed comment
 texts are there to prevent it.
 
-**How to undo it.** Reopen the issues and remove the dated lines.
+**How to undo it.** Reopen #1555 to #1557, undo the move of #1571 and remove the dated lines.
 
 **What forces a review.** `scripts.validate_spec_kit` refuses the added lines, or the owner answers
 OQ-1.
 
-**Checks.** The four issues close with the stated text; the diff shows added lines only in
+**Checks.** #1555, #1556 and #1557 close with the stated text and #1571 is open in Deferred; the diff shows added lines only in
 `tasks.md` and `plan.md`; `agent_braid/harness_verification.py` is unchanged; SPEC-083 T008 is still
 `- [ ]`.
 
@@ -403,3 +417,95 @@ were open in HAR.4 (read-only query).
 **What the second agent changed.** The first draft closed OQ-1 as not done; a delegate cannot close
 an owner question, so it stays open. #1557 got its own comment, because its result is that the
 exploit agent did not run.
+
+## S08x-O4: open tasks move to Deferred with their issues
+
+**Question.** S082-D1, S083-D5, S083-D7 and item 2 of S08x-D8 first closed six issues as not planned
+while their tasks stay unticked, and the tracking apply reopens such an issue. Which mechanism keeps
+them truthful and lets milestone #37 reach 0 open issues?
+
+**Decision as applied.** SPEC-082 and SPEC-083 move whole to Deferred (milestone 24). The issue of
+every unticked task stays open there, and so do the parents #1546 and #1563. No issue is closed as
+not planned or by hand, no successor issue is created, and no state override or cancellation record is
+written. This replaces the closing steps of those four decisions. Their task states and evidence files
+stand.
+
+1. The HAR.4 closing pull request gives `082-harness-task-qa-infra-controls` and
+   `083-capability-regression-evals` the milestone `Deferred` and the state `open` in
+   `docs/development/github-tracking.json`. It pins every ticked task of both specs to
+   "HAR.4 — Harness evaluation platform", next to the four SPEC-084 pins, in the same change that adds
+   HAR.4 to `closed_milestones`: 7 for SPEC-083, and 12 for SPEC-082, or 13 if T016 is ticked by then.
+   `tests/test_github_tracking.py` raises the pinned count by exactly that number. It also asserts that
+   both specs are in Deferred and that every unticked task of both, read from `tasks.md` at the pull
+   request head and not from a fixed list, resolves to Deferred with state `open`. The rows of SPEC-082
+   and SPEC-083 in `docs/development/SPEC_MILESTONE_INDEX.md` change in the same pull request.
+2. After the merge and before the apply, the issue of every unticked SPEC-082 and SPEC-083 task
+   (#1554, #1558, #1559, #1571, #1572, #1573, and #1562 if T016 is unticked) and the parents #1546 and
+   #1563 are moved by hand to Deferred and read back. Then come the scoped audits of #37 and #24, the
+   apply with the printed digest, and a second audit with no operation.
+3. The opening condition of that pull request reads: "#37 shows 0 open issues, apart from the issues of
+   the unticked SPEC-082 and SPEC-083 tasks and their two parents, listed by number in the pull
+   request". The parents #1546 and #1563 stay open in Deferred.
+4. Each moved task issue gets one comment: "Moved to Deferred, not done. The task is unticked in
+   tasks.md. End state: `<state>`. Record: `<path>`. Reopen condition: `<condition>`. Tracking move by
+   the tech lead agent under the owner's delegation of 2026-12-22; not an approval;
+   executionAuthorization false."
+
+   | Issue | Task | End state in the comment |
+   |---|---|---|
+   | #1554, #1558, #1559 | SPEC-082 T008, T012, T013 | "private scope moved, not done; public scope done" |
+   | #1562, if T016 is unticked | SPEC-082 T016 | "freeze recorded; tick awaits the owner's confirmation of the dependency reading", or "corpus freeze not recorded" with the state of S082-D3 |
+   | #1571 | SPEC-083 T008 | "not done by owner decision of 2026-12-01" |
+   | #1572 | SPEC-083 T009 | "blocked on owner act (seal and ledger entry)" |
+   | #1573 | SPEC-083 T010 | "blocked: no admissible trial source and no sealed registration; no verdict" |
+
+5. What the successor issues were to carry goes as one comment on each parent, into the Deferred
+   description and into the parked-work table of `docs/STATUS.md`:
+   - #1546: private-holdout batch 1 (construction, QA, reviews, contamination rows, model cutoffs) is
+     owner-only; new commitments go into a new manifest version; OQ-1 is open.
+   - #1563: the T009 pre-seal sheet is a proposal; the subset-reporting gap; the REQ-011 wording
+     conflict; reopen when SPEC-084 T007 is unblocked, or when a laboratory bridge is admitted after
+     2027-01-14 with a new SPEC-065 qualification.
+6. #1555, #1556 and #1557, whose tasks are ticked, close through the scoped apply with the comments of
+   item 1 of S08x-D8.
+7. The dated lines in `tasks.md` say "moved to Deferred with its issue #`<n>` open".
+
+T016 is not ticked to avoid the move. The HAR.4 description names both specs as moved, with each open
+task, T016 included if it is open.
+
+**Reason.** `scripts/sync_github_tracking.py` derives the state of an issue from the source: open unless
+the task is ticked, has one of the three state overrides, or has a cancellation record that an owner
+adopted. A hand-closed issue with an unticked task is an operation in every later audit. An open issue in
+Deferred says what is true: the work is parked and not done.
+
+**Alternatives discarded.**
+
+- Close as not planned with a successor issue: the next apply reopens the issues.
+- Add state overrides: the test fixes the set at three.
+- Write cancellation records: they need adoption by the owner, who said "not done" of SPEC-083 T008, not
+  "cancelled".
+- Tick the tasks on their public half: lowers the criterion written in each task.
+- Leave the specs in HAR.4 and close it with open issues: the closing condition is 0 open.
+- Move both specs earlier without pins: their closed issues would change milestone twice.
+
+**Risk.** Deferred grows by eight or nine open issues and they can be overlooked; the exit package repeats
+them. HAR.4 closes while both parents are open elsewhere, so its description has to say so.
+
+**How to undo it.** Revert the tracking change, move the issues back to HAR.4 by hand, reopen the
+milestone and run the guarded apply. The comments stay as history.
+
+**What forces a review.** The owner records a cancellation or a closure for one of these tasks, or asks
+for a successor issue; or a scoped audit of #37 or #24 shows an unexpected operation.
+
+**Checks.** `python3 scripts/sync_github_tracking.py source` and `tests/test_github_tracking.py` pass,
+with `task_state_overrides` still holding three keys and no new cancellation; the second audits of #37 and
+#24 show no operation; every issue named in item 2 is open in Deferred.
+
+**Evidence.** `scripts/sync_github_tracking.py:31-71` (cancellations), `:302` (state from the source) and
+`:439-450` (`set_state`); `tests/test_github_tracking.py:163-167` and `:227`;
+`docs/development/github-tracking.json:389-396`;
+`docs/development/plans/har-closure-order-20261222.md` ("Tracking limits"). Ticked tasks, counted in the
+two `tasks.md` files on 2026-12-22: 12 in SPEC-082 and 7 in SPEC-083.
+
+**What the second agent changed.** The first draft worked from a fixed list of six tasks and left out T016
+(#1562), which is open today. The applied text covers every unticked task at the pull request head.

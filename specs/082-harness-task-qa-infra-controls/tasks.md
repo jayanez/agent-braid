@@ -239,3 +239,9 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   If any condition fails, the freeze stays the owner's act and this box stays unticked.
   This amendment does not cover REQ-008 adjudication, SPEC-065 issuance, the alpha exit,
   activation, promotion, the constitution, or SPEC-083 sealing and any ledger entry.
+  The delegated freeze does not tick this box. T012 and T013 are open, with their private
+  scope moved and not done, so the dependency "T009–T015" is not met as written. The box is
+  ticked only when (a) to (h) hold and either T012 and T013 are ticked or the owner has
+  confirmed on record that "each of T009 to T015 has a recorded end state" is enough. Until
+  then a dated line here says "freeze recorded; tick awaits the owner's confirmation of the
+  dependency reading".

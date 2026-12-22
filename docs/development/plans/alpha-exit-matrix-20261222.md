@@ -60,7 +60,7 @@ needs founder acceptance).
 **What the second agent changed.** The freeze anchor became a commit and a hash in a second commit. The state known today
 moved to its own section. A fixed count of affected assurance records was removed: editing `GOVERNANCE.md`,
 `ARCHITECTURE.md`, `docs/adr` or `schemas` moves the authority hashes of current-mode assurance records
-(`scripts/validate_spec_kit.py:21-23`), and the count is computed when such an edit is proposed. It also asked the header to
+(`scripts/validate_spec_kit.py:21-23`, `scripts/validate_spec_kit.py:47-48`), and the count is computed when such an edit is proposed. It also asked the header to
 say whether the delegation is recorded; the record now exists and is cited above.
 
 ### AXM-V: verdict rule
@@ -86,7 +86,15 @@ say whether the delegation is recorded; the record now exists and is cited above
 8. A waiver is a dated founder record that names the row and the reason. It is reported publicly as "row waived", not "row
    met". It cannot cover a requirement that the constitution or `GOVERNANCE.md` states as an obligation (the
    `independent_validation` declaration, the six release items, the ban on implying independent validation, disclosure of
-   negative results) without the amendment procedure (`CONSTITUTION.md:251`, `GOVERNANCE.md:23-24`).
+   negative results) without the amendment procedure (`CONSTITUTION.md:251`, `GOVERNANCE.md:23-24`). A waived row keeps its
+   evaluated label (`not met` or `not evaluable`) with the note "waived by founder record `<date>`". The prepared outcome is
+   then "not ready under the rule; N rows waived by the founder", never "ready". Only the founder's own dated declaration can
+   proceed on a waiver, and it names each waived row.
+9. The release that the founder may declare is the candidate commit plus only the edits of the AXM-P item 5 list, the tests that
+   pin those strings, and the release record and release notes. The evaluation record names both commits and shows with
+   `git diff <candidate> <release>` that nothing else changed, line by line in the listed files. The evidence of AXM-03 and
+   AXM-07 to AXM-09 is reported as obtained on the candidate, before the label edits. Any other difference makes those rows not
+   evaluable for that release.
 
 **Reason.** Each row guards a different harm (false safety, false claims, no way back, no confirmed capability), so a strong
 row cannot pay for a weak one. Counting missing evidence as not met is the position of
@@ -106,6 +114,9 @@ rule.
 **What the second agent changed.** The first text required candidate-build evidence for AXM-03 although T023 runs before the
 candidate exists; item 4 replaces it. Items 3 and 6 were completed and item 8 was bounded. It also listed owner yes lines for
 AXM-03; reading 2 of the delegation record replaces those lines for SPEC-080 T021 and T023 only.
+
+**What the pull request review changed.** Item 8 now says what the outcome is with a waived row, and item 9 says how evidence on
+the candidate carries to the release that has the label edits.
 
 ### AXM-P: exit package
 
@@ -130,6 +141,8 @@ contains:
    | `README.md:14` | maturity badge and its alternative text |
    | `README.md:481-482` | contract and package versions |
    | `pyproject.toml:7`, `pyproject.toml:14` | package version and classifier |
+   | `agent_braid/__init__.py:4`, `scripts/verify_installed_tooling_v2.py:27` | package version |
+   | `scripts/build_native_plugin.py:27` | plugin version |
    | `docs/STATUS.md:235` | "Research alpha." |
    | `docs/STATUS.md:25-26` | plugin and package versions |
    | `docs/tooling/PLUGIN_PACKAGE_README.md:11` | "research-alpha engineering package" |
@@ -180,7 +193,7 @@ means that an agent can declare the row for the founder.
 | Row | Subject | Threshold in short | Who can satisfy it | Covered by |
 |---|---|---|---|---|
 | AXM-01 | Release record | 6 of 6 items, 0 validator failures | agent drafts, founder approves | no open milestone |
-| AXM-02 | Honest public state | 0 open contradictions, audit green | agent; owner for two GitHub texts | partly HAR; rest BL.6, Host parity, M4.9, S1.5, VIS.1 |
+| AXM-02 | Honest public state | 0 open contradictions, audit green | agent; owner for two GitHub texts and for items under decision 11 | partly HAR; rest BL.6, Host parity, M4.9, S1.5, VIS.1 |
 | AXM-03 | One confirmed preregistered target | at least 1 capability, its own target | agent, inside the delegation | HAR.3 (SPEC-080) |
 | AXM-04 | Request validity per host | SPEC-069 D4 and D9, every supported host | owner definition, then agent | Host parity #39 (SPEC-089) |
 | AXM-05 | False-safe answers | 0 on the frozen corpus | agent | no open milestone |
@@ -229,7 +242,10 @@ means that an agent can declare the row for the founder.
 - **Evidence.** The audit run id, the output of `scripts/validate_repository.py`, and one line per item: the resolving
   commit, or "not a contradiction" with a citation.
 - **Who can satisfy it.** An agent, by reviewed pull requests and guarded tracking updates. The body of the alpha.9 GitHub
-  release and the repository description stay with the owner.
+  release and the repository description stay with the owner. Item 14, and any item whose fix edits a file of SPEC-048,
+  SPEC-050, SPEC-065 or SPEC-067 covered by owner decision 11 of 2026-12-13
+  (`docs/development/plans/har-owner-packet-20261213.md:61`, section 7), is resolved only after a separate dated owner
+  decision. Until then the item is open and the row is not met.
 - **Coverage.** HAR for its own rows. The rest belongs to BL.6 #40, Host parity #39, M4.9 #38, S1.5 #26 and VIS.1 #25.
 - **Why this threshold.** `GOVERNANCE.md:28-35` requires disclosure of failed experiments and prompt correction of material
   errors. Any number above zero would accept a known false statement.
@@ -280,7 +296,8 @@ means that an agent can declare the row for the founder.
 
 **Question.** What must the validity of `analyze-work` requests show?
 
-- **Criterion.** First-request validity of `analyze-work` on the candidate build, on each supported host.
+- **Criterion.** First-request validity of `analyze-work` on each supported host, on the candidate build or on an earlier build
+  admitted by item 4 of AXM-V.
 - **Threshold.** Proposed, to be confirmed by the owner in SPEC-089 T001 before any data: SPEC-069 D4, quoted from
   `specs/069-aim-request-authoring/spec.md:103-105`,
 
@@ -294,7 +311,7 @@ means that an agent can declare the row for the founder.
 - **Evidence.** The owner's T001 record, the hash of the frozen set, one run file per host and the verdict.
 - **Who can satisfy it.** The owner records T001 (OD-A to OD-E). An agent then runs under the owner's recorded authorization.
   Until T001 exists the row is not evaluable.
-- **Coverage.** Not HAR. Host parity #39, SPEC-089, issue #1700.
+- **Coverage.** Not HAR. Host parity #39 (SPEC-089); issue #1700 is in Deferred #24.
 - **Why this threshold.** It is the owner's own decision of 2026-11-05 (`specs/069-aim-request-authoring/spec.md:86-87`), not
   a number derived from current results. `analyze-work` is the central tool, so a known miss on a supported host would
   mislead users.
@@ -804,4 +821,8 @@ and an evaluation must collect its own evidence on the candidate.
 | AXM-13 | HAR.3 has 8 open and 35 closed issues, HAR.4 has 27 and 61. O1 is nine days away. |
 
 **Consequence known in advance.** AXM-06 ties the candidate to fixes that cannot merge before 2027-01-14T14:51:03Z. Before
-then there is no candidate to evaluate, and an alpha.10 published before that date cannot be the exit candidate.
+then there is no candidate to evaluate, and an alpha.10 published before that date cannot be the exit candidate. The two files
+are also inputs of the CLI source digest that SPEC-080 T022 freezes (S080-D6 of the
+[SPEC-080 delegated decisions](../../../specs/080-harness-skill-every-host/evidence/delegated-decisions-20261222.md)), so a
+candidate with the fixes is not byte-identical to what T023 measured. AXM-03 is then not evaluable from T023, whatever its
+result, and needs a new preregistered run on a new set.
