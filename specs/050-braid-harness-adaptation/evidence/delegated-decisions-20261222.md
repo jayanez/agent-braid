@@ -32,9 +32,10 @@ partially obtained", after these steps.
 1. **Offline refresh** (one pull request). Run the combined portfolio controls again on current `develop`.
    Add `evidence/t012-refresh-<date>.json` and `evidence/integration/portfolio-<date>.json`.
    `evidence/t012.json` and `evidence/integration/portfolio-20261112.json` are not overwritten.
-   `capability-report.md` and `../048-harness-variant-laboratory/capability-coverage.md` receive dated
-   additions only. The stale statements to answer in the report are at lines 94 to 96, 119 to 122, 128, 141
-   to 146 and 151. SPEC-049 T014 is cited as descriptive only. Source and licence deltas are recorded. The
+   `capability-report.md` and `../048-harness-variant-laboratory/capability-coverage.md` stay unchanged (owner
+   decision 11, after step 4). The refresh record answers the stale statements of the report at lines 94 to 96,
+   119 to 122, 128, 141 to 146 and 151. SPEC-049 T014 is cited as descriptive only. Source and licence deltas
+   are recorded. The
    `pr`-profile result comes from CI `validate` on the head of that pull request. `assurance.json` is not
    touched. A control that fails is recorded as a negative result; the control is not changed to pass.
 2. **Delta model review: not run** (S050-O5). The review must run outside the laboratory host, and the agent has
@@ -52,8 +53,8 @@ partially obtained", after these steps.
      `gpt6-d5-20261124.json`, with every finding triaged.
    - Its label is "independent model review run by the tech lead agent under delegation; not run by the owner;
      not Luna; not human review; whether it meets D5 is OQ-3 (founder)".
-3. **Disposition record**, `evidence/t012-disposition-<date>.json`, with the two open items of S050-O5 and this
-   table:
+3. **Disposition record**, `evidence/t012-disposition-<date>.json`, with the two open items of S050-O5, the
+   open item on owner decision 11 below and this table:
 
    | Obtained (only what step 1 really produced, and the earlier review) | Not obtained |
    |---|---|
@@ -65,8 +66,21 @@ partially obtained", after these steps.
    | | Owner decision 14 of 2026-12-13, sending the packet to Luna again, run by the owner: not fulfilled; it stays with the owner unless the owner withdraws it |
    | | OQ-11 to OQ-18 |
 
-4. **Progress line.** `tasks.md` gets a dated "Progress (task stays open)" line under T012. The exit criteria in
-   `spec.md` do not change. No file states that D5 is met.
+4. **No edit of the frozen documents.** `tasks.md` and `spec.md` do not change, and T012 stays unticked there. The
+   disposition record holds its state. No file states that D5 is met.
+
+**Owner decision 11 of 2026-12-13** ("No, solo el informe": report only, no edit of the frozen SPEC-048, SPEC-050,
+SPEC-065 and SPEC-067). Whether it also bars dated additions to `capability-report.md`, `capability-coverage.md` and
+`tasks.md` is **not decided here**. The question was put to neither deciding agent; an earlier text of this record answered it
+without them, and the review of the pull request found that. Until the owner answers, the conservative option applies:
+those three files stay unchanged, and T012 results go only into new files of this spec. The disposition record lists this
+open item for the owner:
+
+> "Does decision 11 of 2026-12-13 allow dated T012 additions, with no existing line changed, to `capability-report.md`,
+> SPEC-048 `capability-coverage.md` and SPEC-050 `tasks.md`? Until the answer, their stale statements stay as written and are
+> answered only in the refresh record."
+
+Items 20 and 21 of the [alpha exit matrix](../../../docs/development/plans/alpha-exit-matrix-20261222.md) stay open.
 
 There is one exception. If `develop` already holds, when the HAR.3 closing pull request is opened, a D6 record
 made by a person with the published alpha.10 skill, a founder review and approval of the portfolio, and the other
@@ -90,23 +104,24 @@ describe the current tree before it is carried.
 
 **Risk.** The delta review may stay missing for a long time. If it runs later with Claude Code, a review of work
 written with Claude models is less independent than the GPT-6 review. If
-SPEC-080 T023 does not meet its rule, alpha.10 does not ship and D6 has no venue. `evidence/t012.json` and
-`portfolio-20261112.json` hold the current SHA-256 of `capability-coverage.md` as an input, so after the dated
-addition they describe the earlier bytes; the refresh records carry the new hash. No script or test was found that
-compares the old hash with the tree.
+SPEC-080 T023 does not meet its rule, alpha.10 does not ship and D6 has no venue. A reader of the report or
+of `tasks.md` alone does not see the refresh; the tracking text and the disposition record do.
 
 **How to undo it.** Revert the refresh and disposition pull requests. T012 was never ticked. A review that ran stays
 as history.
 
 **What forces a review.** The owner or founder supplies D6 and the portfolio approval before HAR.3 closes; a delta
 review runs later and leaves a P1 finding unresolved (then the state is "moved, with open review findings", listed in the exit
-package); or a refresh control fails.
+package); the owner answers the open item on decision 11; or a refresh control fails.
 
 **Conditions that can be checked.**
 
 - T012 stays `- [ ]` unless every record that the exit criteria name is on `develop`.
 - `assurance.json`, `evidence/t012.json` and `evidence/integration/portfolio-20261112.json` are byte-identical to
   `ba7588d4`.
+- `capability-report.md`, `capability-coverage.md`, `tasks.md` and `spec.md` are byte-identical to `ba7588d4`, unless a
+  dated owner answer on decision 11 is on `develop`. The tick of the exception above is the only other change allowed.
+- The disposition record carries the open item on decision 11, word for word.
 - No `evidence/review/delta-*.json` exists unless the owner supplied a host or the founder recorded the reading. If
   one exists, it names the model, the session date, the bound commit and "independent model, not human". The packet
   cites the commit of step 1.
@@ -118,7 +133,8 @@ package); or a refresh control fails.
 [owner-decisions-20261126.md](owner-decisions-20261126.md) lines 11, 20 and 22;
 [luna-packet-20261213.md](../review/luna-packet-20261213.md) lines 3 to 11 and 108 to 110;
 [gpt6-d5-20261124.json](review/gpt6-d5-20261124.json);
-[owner packet](../../../docs/development/plans/har-owner-packet-20261213.md) line 64 (decision 14);
+[owner packet](../../../docs/development/plans/har-owner-packet-20261213.md) lines 61 and 180 to 194 (decision 11) and 64
+(decision 14);
 [owner decisions of 2026-11-30](../../../docs/development/FOUNDER_DECISIONS_20261130.md), decision 12;
 [re-qualification packet](../../../docs/development/plans/har-065-requal-packet-20261222.md) lines 3 and 119;
 `docs/development/github-tracking.json` lines 438 to 442; `tests/test_github_tracking.py` line 227.
@@ -200,7 +216,7 @@ started.
 1. **Tracking.** SPEC-050 gets the milestone `Deferred` and the state `open`. T001 to T011 are pinned to HAR.3 in the
    same change that adds HAR.3 to `closed_milestones`, and not before, because the tracking test accepts a pin only in
    a closed milestone. #653 (T012) and #641 (parent) stay open in Deferred. SPEC-050 stays in
-   `project_review_pending`.
+   `project_review_pending`. The SPEC-050 row of `docs/development/SPEC_MILESTONE_INDEX.md` changes to Deferred.
 2. **Deferred description and the parked-work table of `docs/STATUS.md`.** Both carry the text below. The HAR.3 row of
    STATUS (line 268) is rewritten with dates. The HAR.2 row (line 267) is a closed record and gets at most a dated
    addition.
@@ -214,7 +230,8 @@ started.
 > (b) human review and founder approval of the portfolio (OQ-4); (c) a host for the delta model review, or the founder's
 > reading of what counts as outside the laboratory host; (d) the founder's answer to OQ-3, whether the 2026-11-24 review
 > meets D5 as amended; the Luna review was never obtained and owner decision 14 (re-send to Luna) is not fulfilled; (e) the
-> founder's re-check of the SPEC-048 statement that Codex is absent. None of this is approval.
+> founder's re-check of the SPEC-048 statement that Codex is absent; (f) whether owner decision 11 of 2026-12-13
+> allows dated additions to the frozen reports and task list. None of this is approval.
 
 The word "recorded" covers only what exists when the text is written. If a delta review has run by then (S050-O5), the text
 says so.

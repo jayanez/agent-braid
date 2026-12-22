@@ -14,7 +14,8 @@ stays false.
 This record decides; it does not carry out the changes. At the time of writing
 `evidence/t007-feasibility.json`, `evidence/t004-outcome.json`, `tasks.md`, `spec.md`, the tracking
 file and `docs/STATUS.md` are unchanged. Later pull requests apply them in the order of the
-[closure order](../../../docs/development/plans/har-closure-order-20261222.md).
+[closure order](../../../docs/development/plans/har-closure-order-20261222.md). Line numbers in this
+record are those of `ba7588d4`; the correction pull request shifts some of them.
 
 | ID | Subject | Result | Second agent |
 |---|---|---|---|
@@ -142,9 +143,11 @@ owner's record of 2026-12-13 did not claim the two passes: it says that T004 and
    - `gates.T005`: "not run: plan only (evidence/t005-cost.json, status planned, outcome null); no owner
      go recorded", and the same wording for `gates.T006` with `evidence/t006-network.json`;
    - `missingEvidence`: `["T005", "T006"]`; `P7` added to `notRun`;
+   - `openOwnerQuestion`: the open question on ADR 0045 point 4, "not decided by this correction";
    - `correctedOn`: `2026-12-22`; `corrects`: "df1e410d (#1961) stated T005 and T006 passed; no passing
-     record exists in any commit"; `decidedBy`: "tech lead agent under the owner delegation of
-     2026-12-22, not the owner";
+     record exists in any commit"; `correctedBy`: "tech lead agent under the owner
+     delegation of 2026-12-22, not the owner"; `decidedBy` names the owner, because `decidedOn`
+     2026-12-13 is the date of the owner's decision;
    - `outcome`, `status`, `substrateInfeasible` and `executionAuthorization` keep their values.
 2. Appends one dated, non-normative line under T007 in `tasks.md`, with the text of the box below.
 3. Updates `evidence/t004-outcome.json` line 23 and the same string in `scripts/har_harbor_gates.py`
@@ -156,8 +159,8 @@ ADR 0045 is not edited; its line 114 ("None has run.") is known to be stale sinc
 ticked, as the owner ticked it, and issue #1581 stays closed.
 
 > Correction 2026-12-22: T006 and T005 were never run; `evidence/t007-feasibility.json` (dated 2026-12-13,
-> added by #1961) wrongly said passed and is corrected; the owner record of 2026-12-13 did not say so. Open owner question: ADR 0045 point 4 records the substrate as infeasible when gate evidence
-> is missing, and the owner reading of 2026-12-02 (`owner-decisions-20261202d.md`, Limits) covers only a
+> added by #1961) wrongly said passed and is corrected; the owner record of 2026-12-13 did not say so.
+> Open owner question: ADR 0045 point 4 records the substrate as infeasible when gate evidence is missing, and the owner reading of 2026-12-02 (`owner-decisions-20261202d.md`, Limits) covers only a
 > gate blocked by provider terms. Whether the two unrun gates fall under that reading (outcome stays
 > blocked) or under point 4 (outcome infeasible) is for the owner. Until the owner answers, the outcome
 > recorded by the owner on 2026-12-13 stays as recorded, no feasible claim may be made, and a feasible
@@ -197,8 +200,9 @@ infeasible).
 
 **Conditions that can be checked.**
 
-- Neither `gates.T005` nor `gates.T006` contains "passed"; `outcome` is `blocked`; `substrateInfeasible`
-  and `executionAuthorization` are false.
+- Neither `gates.T005` nor `gates.T006` contains "passed"; `missingEvidence` lists both;
+  `openOwnerQuestion` says that the reading of ADR 0045 point 4 is not decided by the correction; `outcome` is `blocked`; `substrateInfeasible` and
+  `executionAuthorization` are false.
 - `prior_gate_problems("T004")` still reports that T006 and T005 have not passed.
 - `evidence/t005-cost.json` and `evidence/t006-network.json` are byte-identical to `ba7588d4`.
 - The diff has no file under `docs/adr`, `docs/theory`, `docs/architecture` or `schemas`, and none of the
@@ -279,12 +283,16 @@ or given a state override. The open tasks T004, T005, T006 and T008 to T015 (#15
 
 1. **Move pull request.** `docs/development/github-tracking.json` gives SPEC-084 the milestone `Deferred` and
    the state `open`, with no `task_milestone_overrides`. The four closed tasks follow the spec for now, as
-   SPEC-077 did.
+   SPEC-077 did: before the scoped audits, #1575 (T001), #1576 (T002), #1577 (T003) and #1581 (T007) are
+   moved by hand to Deferred together with the open issues and #1574. The SPEC-084 row of
+   `docs/development/SPEC_MILESTONE_INDEX.md` changes to Deferred in the same pull request.
 2. **HAR.4 closing pull request.** It pins the four closed tasks T001, T002, T003 and T007 to HAR.4 in the same
    change that adds HAR.4 to `closed_milestones`, and raises the pinned count of the test by four for SPEC-084
    (SPEC-082 and SPEC-083 add their own pins there, see S08x-O4 in the
    [SPEC-082 record](../../082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md)). The test
-   accepts a pin only for a closed task in a closed milestone; that assertion is not relaxed.
+   accepts a pin only for a closed task in a closed milestone; that assertion is not relaxed. After the merge,
+   #1575, #1576, #1577 and #1581 are moved back by hand to HAR.4 and read back before the scoped audits of #37
+   and #24.
 3. **Review date.** `parked_reviews["SPEC-084/T004"]` gets `review_by` 2027-04-25 with this file as source. It
    means "read the provider terms again; a check only; no date implies permission".
 4. **Status line.** `spec.md` gets a dated line with facts only: ADR 0045 accepted on 2026-11-30; T003 passed;
@@ -333,7 +341,7 @@ apply again.
 [GITHUB_TRACKING.md](../../../docs/development/GITHUB_TRACKING.md) lines 148 to 157 and 195 to 208;
 [tasks.md](../tasks.md) lines 83 to 164;
 [re-qualification packet](../../../docs/development/plans/har-065-requal-packet-20261222.md) lines 68 to 72;
-[SPEC-083 tasks](../../083-capability-regression-evals/tasks.md) lines 97 to 103. Issue counts and states: GitHub
+[SPEC-083 tasks](../../083-capability-regression-evals/tasks.md) lines 94 to 100. Issue counts and states: GitHub
 API, read on 2026-12-22.
 
 **What the second agent changed.** It moved the four pins from the move to the closing pull request, because the

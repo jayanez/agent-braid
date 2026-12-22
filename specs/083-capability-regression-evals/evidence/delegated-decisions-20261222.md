@@ -74,13 +74,13 @@ Proposed values, which the owner may change at seal:
 | Field | Proposal | Reason |
 |---|---|---|
 | `registrationId` | `s083-reg-0001` | First registration |
-| `tasks` | Every member of the private split (7 in batch 1), by `privateCommitment`, each with its lineage | No selection |
+| `tasks` | Every member of the private split (7 in batch 1), by `privateCommitment`; the `lineage` of each task is written "owner-supplied at seal" | No selection; the public repository holds only `lineageCount` 5 and no lineage per private task |
 | `trialsPerArm` | 5 on every task | The minimum that REQ-010 names; more trials cannot give a verdict at 7 tasks |
 | `reportedK` | `[1, 2, 3, 4, 5]` | Reporting every k leaves no room for selective reporting |
 | `stoppingRules` | `d6-condition`, `quota-cap`, `infrastructure-threshold` | An unregistered stop refuses the analysis |
-| `sensitivity.bootstrap.seed` | The first 128 bits, as an unsigned integer, of `sha256('braid-regression-bootstrap-seed/v0.1\|' + registrationId + '\|' + corpusManifestSha256 + '\|' + taskListSha256)` | Nobody picks the seed |
+| `sensitivity.bootstrap.seed` | The first 128 bits, as an unsigned integer, of `sha256('braid-regression-bootstrap-seed/v0.1\|' + registrationId + '\|' + corpusManifestSha256 + '\|' + taskListSha256)`, given as a formula and not a value, because `taskListSha256` depends on the lineages | Nobody picks the seed |
 | `powerAssumption` | `taskDifferenceSd` `"0.3"`, `margin` `"0.10"`, `alpha` `"0.05"`, `tasks` 7 | An assumption, not data; no power is claimed at 7 tasks, and the recorded 57 % is for 30 |
-| `corpusManifestSha256` | The SHA-256 of the manifest frozen by SPEC-082 T016 | Contract field |
+| `corpusManifestSha256` | The SHA-256 of the manifest frozen by SPEC-082 T016; unset while the status is `draft` | Contract field |
 | `splitManifestSha256` | Suggestion only: `digest` of the `privateHoldout` object of the frozen manifest without `useCount` | The value that the private ledger uses is the only valid one |
 | `pinnedProfileSha256` | Unset until a venue exists | It is the hash of the requested configuration |
 | `baselineSha256`, `candidateSha256` | Unset; named in a variant record written before any trial of either variant on split tasks | They must differ |
@@ -88,7 +88,8 @@ Proposed values, which the owner may change at seal:
 The sheet lists two separate groups:
 
 - (A) Prerequisites that follow from the contract and the code: baseline and candidate hashes that
-  differ; a `pinnedProfileSha256`; a `splitManifestSha256` that the private ledger binds; task
+  differ; the lineage of each task, supplied by the owner; a `pinnedProfileSha256`; a
+  `splitManifestSha256` that the private ledger binds; task
   references that are members of that split; fewer than 5 uses and no `suspected-leak` or `refresh`
   entry; `sealedAt` before any attempt; the ledger `use` entry appended.
 - (B) Recommendations to the owner, not conditions: seal only when a venue can run trials, because a
@@ -129,7 +130,8 @@ private ledger shows another split hash.
 **Checks.** `evidence/registration/` does not exist; the sheet has neither `sealSha256` nor
 `sealedAt`; every fixed value equals the one in `harness_regression.FIXED`, and `sensitivity`, which is
 not in that table, meets the check in `validate_registration`; every k is at most 5;
-`powerAssumption.tasks` equals the number of listed tasks; `useCount` in the SPEC-082 manifest is
+`powerAssumption.tasks` equals the number of listed tasks; the sheet has no lineage for a private commitment and no value for
+`taskListSha256` or the seed; `useCount` in the SPEC-082 manifest is
 still 0; T009 is unticked and #1572 is open in Deferred.
 
 **Evidence.** `tasks.md:84-96` (T009 and its notes); `contracts/regression-protocol.md:28-64`
@@ -167,7 +169,7 @@ For SPEC-082 batch 1:
    "cutoff not stated".
 6. Any statement about continuity or coordination work. The corpus is 37 of 37 `repair`.
 7. That the adjudication is an independent review. The owner ruled as owner, and models drafted.
-8. That the frozen manifest passes full record validation. Two entries have no record.
+8. That the manifest passes full record validation. Two entries have no record.
 
 For any descriptive SPEC-083 registration or report:
 
@@ -186,8 +188,8 @@ For any descriptive SPEC-083 registration or report:
 
 For this cycle:
 
-17. That the owner froze the corpus, or that manifest status `frozen` records an owner act. The
-    freeze is a delegated decision labelled `model`.
+17. That the owner froze the corpus, or that a manifest status `frozen` records an owner act. Any
+    freeze in this cycle is a delegated decision labelled `model`.
 18. That SPEC-082 T008, T012 or T013 are complete, ticked or approved. Their private scope is moved,
     not done.
 19. That a closed issue or a closed milestone means approval, activation or an alpha exit.

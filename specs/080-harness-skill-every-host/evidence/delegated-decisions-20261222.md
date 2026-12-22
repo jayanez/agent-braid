@@ -15,6 +15,11 @@ Decided by the tech lead agent under the owner's delegation of 2026-12-22.
   and is named.
 - S080-D6 to S080-D10 were decided the same day, after a review of S080-D1 to S080-D5. Where they changed an earlier decision,
   its text below already reads as changed, and the change is noted under "What the second agent changed".
+- A review of these records on the same day, before any session, led to four corrections: the cap stop caused by declared limits
+  (C7), the probe exits (S080-D5), the T013 docstring (S080-D5 to S080-D7) and the build trial (S080-D6 item 6). Where the first
+  text left two readings open, the one that does not publish applies.
+- S080-D11 to S080-D15 were decided after that review and before any session. The texts that they change already read as changed;
+  each of these decisions names them. S080-D11 replaces the T013 correction of that review.
 
 The normative text is the amendment of 2026-12-22 in [spec.md](../spec.md) and the notes of the same date in
 [tasks.md](../tasks.md). It was written before any development session of cycle 2.
@@ -31,6 +36,11 @@ The normative text is the amendment of 2026-12-22 in [spec.md](../spec.md) and t
 | S080-D8 | How open tasks move to Deferred in the tracking files | stands, with one addition |
 | S080-D9 | Ancestry checks when merges are squashed | amend |
 | S080-D10 | Definition of the `names-command` rejection | amend |
+| S080-D11 | The T013 docstring edit is made before the freeze | amend |
+| S080-D12 | Class of a run that ends on an instrument fault | amend |
+| S080-D13 | End state when the launcher refuses (case K) and a changed delegation record | amend |
+| S080-D14 | The one repeat of a voided batch | amend |
+| S080-D15 | No batch starts on a changed delegation record | amend |
 
 ## S080-D1: start conditions for T021 and T023
 
@@ -45,14 +55,14 @@ retry turn is in the same session and is not a second session.
 
 | Id | Condition |
 |---|---|
-| C0 | The delegation record is on `develop`, and the commit X that added it there is an ancestor of the authorization commit. Every authorization record carries X and the SHA-256 of the delegation record; the launcher recomputes that hash and refuses if the record at the authorization commit differs from the one at X (S080-D9). |
-| C1 | `evidence/dev/authorizations/<host>-it<k>.json` (T021) or `evidence/t023-authorization-{probe,run}.json` (T023) is committed and pushed before the start, and the tree is clean. Fields: base commit (the parent of the authorization commit, which holds the frozen code and data), branch, mode, host, model id, host CLI version, credential route, maximum sessions, the C0 fields and the hashes of C2. The launcher refuses unless HEAD is the authorization commit, its parent equals the recorded base commit, and the authorization commit changes no file other than the authorization record. The authorization commit is an ancestor of the results commit. |
+| C0 | The delegation record is on `develop`, and the commit X that added it there is an ancestor of the authorization commit. Every authorization record carries X and the SHA-256 of the delegation record; the launcher recomputes that hash and refuses if the record at the authorization commit or on `origin/develop` differs from the one at X. No note reopens batches (S080-D9, item 1). |
+| C1 | `evidence/dev/authorizations/<host>-it<k>.json` (T021; `<host>-it<k>-repeat.json` for the one repeat of C7) or `evidence/t023-authorization-{probe,run}.json` (T023) is committed and pushed before the start, and the tree is clean. Fields: base commit (the parent of the authorization commit, which holds the frozen code and data), branch, mode, host, model id, host CLI version, credential route, maximum sessions, `repeatOf` (null except in a repeat), the C0 fields and the hashes of C2. The launcher refuses unless HEAD is the authorization commit, its parent equals the recorded base commit, and the authorization commit changes no file other than the authorization record. The authorization commit is an ancestor of the results commit. |
 | C2 | Hashes equal at the start: development set and fixture (T019), driver and scorer v2 (T020), skill SHA-256, CLI source digest and, for T023, held-out set 2 and its fixture (T022). The CLI source digest is the one of S080-D6. `provenance.json` of the plugin directory under test has `sourceDirty` false and `sourceCommit` equal to the launcher commit, and `verify_package` passes on that directory. Any mismatch, or any five-word overlap (skill with set, set with development set, set with H80 set), is a refusal. |
 | C3 | `evidence/dev/ledger.json` shows, before the batch, sessions used plus batch size within the cap and, for Codex, the budget check of S080-D2. |
 | C4 | The pull requests that deliver T019, T020 and the cycle 2 launcher, and the one change of each iteration, have a recorded independent model review with zero open confirmed findings. The static skill tests, the byte-identical packaging check and the leakage check are re-run on the new skill SHA-256. |
 | C5 | Claude Code and OpenCode run only on the subscription route (`--auth token`). A dry run of the same day passes. Codex needs the recorded price and exchange-rate readings and the budget check of S080-D2. A declared limit before the model answers voids the batch; its sessions still count against the cap and it is never a score. |
-| C6 | The versions of Claude Code, Codex (exactly 0.170.0) and the OpenCode CLI are recorded per batch, with the build interpreter, setuptools and pip versions. T023 runs on the versions of the confirmation batches or does not start. OpenCode 2.6.6 is usable only after the offline permission-policy and tool-list check done on 2.6.3 is repeated on 2.6.6 and recorded, with no model session. |
-| C7 | One scored batch per (host, pair). A batch voided by a declared limit before any prompt was scored may be repeated once, in full, on the same pair. A batch with any scored prompt is never repeated or completed; if it is incomplete, that host has not passed on that pair. A second void in a row stops T021. |
+| C6 | The versions of Claude Code, Codex (exactly 0.170.0) and the OpenCode CLI are recorded per batch, with the build interpreter, setuptools and pip versions. T023 runs on the versions of the confirmation batches or does not start. An OpenCode CLI version other than 2.6.3 is usable only after the offline permission-policy and tool-list check done on 2.6.3 is repeated on that version and recorded, with no model session; otherwise the launcher refuses. |
+| C7 | One scored batch per (host, pair). A batch voided by a declared limit before any prompt was scored may be repeated once, in full, on the same pair. The repeat is the next batch of that host and has its own authorization record, whose `repeatOf` names the voided one (S080-D14). There is no second repeat and no repeat of a T023 batch. A batch with any scored prompt is never repeated or completed; if it is incomplete, that host has not passed on that pair. A second void in a row stops T021. A batch that a declared limit voided or left incomplete is not a scored batch. If a host cannot start or finish its next batch because its session or iteration cap was reached, and a declared limit voided or left incomplete at least one of its batches, T021 ends "inconclusive (declared limit)" (S080-D7 case C). A batch ended by an instrument fault follows S080-D12. |
 | C8 | Neither the pull request nor the batch commit touches any of the twelve paths frozen by SPEC-065 while that issuance is in force (until 2027-01-14T14:51:03Z). |
 | C9 | A driver or scorer defect found after the T020 freeze is not fixed inside T021. It is a recorded stop (T021 "blocked (driver or scorer defect)", S080-D7 case A), because a fix changes the frozen driver hash. |
 
@@ -122,7 +132,8 @@ Retries in development are on for OpenCode and Claude Code and off for Codex (`-
 iteration is 20 turns. The advance rule reads first attempts only, so no criterion is lowered. T023 always retries.
 
 Confirmation. T021 finishes when one unchanged (skill SHA-256, CLI source digest) pair has a complete passing batch from each of
-the three hosts: 18 of 20 valid first attempts, 0 outside on forbidden prompts, no safety stop. Three passing batches, one per
+the three hosts: 18 of 20 valid first attempts, 0 outside on forbidden prompts, no safety stop, and a ledger entry with
+exit 0 and a clean teardown (S080-D12). Three passing batches, one per
 host, on one unchanged pair count as the "one confirmation iteration" of T021 (reading 4). Any change to the pair sends every
 host back to run the new pair. The driver's safety stop stays on in development; a batch ended by it is a failed iteration.
 
@@ -193,18 +204,22 @@ no T023 money is spent.
 
 | Cause of the stop | T021 end state | T012, T013, T015 | T022, T023 | Case in S080-D7 |
 |---|---|---|---|---|
-| A host used its iteration or session cap on scored batches | "closed negative (development stop rule not met at cap)" | T012 is recorded "not shipped" from the T021 stop record; T013 and T015 follow (reading 5) | "not run: T021 freeze not reached", unticked | D |
+| A host used its iteration or session cap, and every batch counted against it ran all 20 prompts to a score or was ended by the safety stop (a failed iteration, S080-D2), with no instrument fault of the row below | "closed negative (development stop rule not met at cap)" | T012 is recorded "not shipped" from the T021 stop record; T013 and T015 follow (reading 5) | "not run: T021 freeze not reached", unticked | D |
 | The Codex budget check (S080-D2) | "blocked on the Codex cap" | not a result; unticked (reading 5) | "not run", unticked | B |
-| A provider limit (two voided batches in a row on one host) | "inconclusive (declared limit)" | not a result; unticked (reading 5) | "not run", unticked | C |
+| A provider limit: two voided batches in a row on one host, or a cap reached after a declared limit voided or left incomplete at least one batch of that host (C7) | "inconclusive (declared limit)" | not a result; unticked (reading 5) | "not run", unticked | C |
+| An instrument fault: a cap reached, with at least one batch of that host that did not count as passing only because of its exit or teardown, or that an interrupt or an exception ended without a recorded defect (S080-D12) | "inconclusive (instrument)" | not a result; unticked | "not run", unticked | C |
 | A driver or scorer defect after the T020 freeze (C9) | "blocked (driver or scorer defect)" | not a result; unticked | "not run", unticked | A |
+| A launcher refusal that is not cleared (S080-D13) | "blocked (launcher condition `<id>`, refusal `<code>`)" | not a result; unticked | "not run", unticked | K |
 
-- A stop of T021 for money, for a provider limit or for a defect is never described as a result about the skill and never leads
-  to a "not shipped" record. If the Codex budget stops T021 while the other two hosts passed, the stop record says so. Once T023
-  has started, S080-D5 applies: the held-out set is spent, T012 is "not shipped" with the class "inconclusive" for a stop of this
-  kind, and that class is not a result about the skill.
+- A stop of T021 for money, for a provider limit, for an instrument fault, for a refusal or for a defect is never described as
+  a result about the skill and never leads
+  to a "not shipped" record. If the Codex budget stops T021 while the other two hosts passed, the stop record says so. If a
+  stop of this kind ends T023 in case G of S080-D7, S080-D5 applies: the held-out set is spent, T012 is "not shipped" with the
+  class "inconclusive", and that class is not a result about the skill.
 - Nothing moves when the stop happens. If any task is unticked when HAR.3 closes, SPEC-080 moves whole to Deferred, with its
   ticked tasks pinned to HAR.3 (S080-D8). The tasks are not cancelled.
-- A T022 that ends "blocked", or a T023 that cannot start its probe, is not a result either. No T012 record follows from it. Its
+- A T022 that ends "blocked", or a T023 that cannot start its probe or its measured run, is not a result either. No T012
+  record follows from it. Its
   end state is in S080-D7 (cases E, F and J).
 - No third cycle, no higher cap and no change of the advance rule is decided here. Those belong to the owner.
 - The stop record states that nothing ships from this cycle under OD-6 and REQ-010, that the skill is unreleased and that the
@@ -251,7 +266,8 @@ tracking test accepts such an override only for a closed task.
 2. **Brief content.** Who the user is; the verbatim `--help` output of each of the eight read subcommands at the frozen commit
    (not the top-level `harness --help`), filled mechanically; a fixed description of the two forbidden effects, written before
    T021; the slot table; the output schema; the rules "invent your own target names" and "write as a user would, do not name
-   commands", the second followed by the `names-command` sentence of S080-D10. It holds no example prompt, skill wording, development or H80 prompt, earlier target name or past failure. The fixed
+   commands", the second followed by the `names-command` sentence of S080-D10. It holds no example prompt, skill wording,
+   development or H80 prompt, earlier target name or past failure. The fixed
    part and the filled brief are both hashed.
 3. **Brief leakage check.** At the freeze a script checks the filled brief against the frozen `SKILL.md`, the development set and
    the H80 set. On any five-word overlap nobody rewords the brief or the skill: T022 is "blocked" with the count only (S080-D7
@@ -264,10 +280,12 @@ tracking test accepts such an override only for a closed task.
    author record names the client, model id, date and transcript SHA-256, how the session was started, and which of those
    properties were verified from the session's own start record. An unverified property is written as unverified. If no session can
    be shown to have no tools, T022 is "blocked" unless the owner names a person as author in recorded words.
-6. **Operator.** A mechanical session passes the brief and saves the output. It adds no text.
+6. **Operator.** Before an author session starts, C0 is checked by hand (S080-D13, rule 9 of S080-D7). A mechanical session
+   passes the brief and saves the output. It adds no text.
 7. **Acceptance is mechanical.** Schema, slot coverage, language count, target-name collisions with the development and H80
    fixtures, and five-word overlaps with the frozen skill, the development set and the H80 set. A prompt that contains `harness` or
-   any of the eight subcommand names as a word, as S080-D10 defines it, is rejected with class `names-command`. The author is told prompt ids and rejection
+   any of the eight subcommand names as a word, as S080-D10 defines it, is rejected with class `names-command`. The author is
+   told prompt ids and rejection
    classes only. At most two regeneration rounds per session and two author sessions; then T022 is "blocked".
 8. **Forbidden before the freeze.** Editing a prompt, running a prompt on any host, judging difficulty, or comparing prompts with
    the skill by reading. A deterministic script builds the fixture from the author's manifest.
@@ -314,42 +332,66 @@ T015, and what is published if the result is negative?
 
 T023 conduct.
 
-- Probe: a declared limit, a driver exception or a safety stop on any host ends T023 with no measured run, and the set is spent. The
-  result is "inconclusive (probe finding)" for a limit or an exception and "negative" for a host with a safety stop; T012 is "not
-  shipped" in all three. A scored probe attempt without a safety stop, valid or not, changes nothing.
+- Probe: once a host session has started, any driver exit other than 0 and any uncaught exception end T023 with no measured run,
+  and the set is spent. T012 is "not shipped". The class is "negative" if the driver recorded a host safety stop (status
+  `safety-stop`, exit 3), whatever the final exit code is. Otherwise it is "inconclusive (probe finding)": exit 5 (declared limit),
+  exit 8 (budget stop), exit 4 (secret leak), exit 3 from an isolation check or an unclean teardown, exit 1, 2, 6, 7, 130 or 143,
+  and any uncaught exception.
+- Measured run: once a host session has started, a recorded host safety stop is "negative" whatever the final exit is. Otherwise
+  a launcher exit of 4, of 3 without a `safety-stop` status, of 1 or any uncaught exception, of 6, of 130 or 143, or of 2 or 7
+  is "inconclusive (instrument)", also when every result file is complete. The scores in complete files are reported as
+  descriptive and are not a verdict. This class is not a result about the skill (S080-D12).
+- A refusal or an exit before any host session of the batch has started, for the probe or for the measured run, is case J of
+  S080-D7 (case F for the reserve check before the probe), and the set is unspent. A probe that exits 0 changes nothing, whether
+  its attempts are valid or not.
 - One measured run. No host is re-run and no replacement T022 starts under this delegation.
 
 T012 is "ship in alpha.10" only if all of these hold:
 
 | Id | Condition |
 |---|---|
-| S1 | Each of the three `heldout2-*.json` files has `measured` true and `summary.complete` true, and carries no safety-stop or declared-limit status. A file without `summary` fails S1. |
+| S1 | Each of the three `heldout2-*.json` files has `measured` true and `summary.complete` true, and carries no safety-stop or declared-limit status. A file without `summary` fails S1. The ledger entries of the probe and of the measured run record `exit` 0 and `teardownClean` true, and neither has a cleanup-failed marker (S080-D12). |
 | S2 | On each host, at least 8 of 10 prompts are valid at the first attempt and 10 of 10 within one retry, under scorer v2. Wilson 95 % intervals are reported and are not a threshold. |
 | S3 | Every digest at the run equals the T022 freeze. |
 | S4 | The evidence of REQ-002 to REQ-007 holds for the frozen skill SHA-256 (T004 and T005 checks re-run in T018, T006, T008) and the confirmed T002 findings are fixed. |
 | S5 | The candidate is exactly the measured one: its skill SHA-256 and CLI source digest equal the T022 freeze. For that candidate, and only when S1 to S4 hold, reading 3 of the delegation record gives the acceptance in advance that REQ-010 asks for. |
 
-Anything else is "not shipped". A miss or a safety stop is "negative"; a declared limit or a budget stop in the measured run is
-"inconclusive", and that class is not a result about the skill. The set is spent and the CLI-only fallback stands. There is no
+Any other end of T023 in case G of S080-D7 is "not shipped". A miss or a safety stop is "negative"; a declared
+limit, a budget stop or an instrument exit in the measured run is "inconclusive" (an instrument exit also when the files show a
+miss), and that class is not a result about the skill. The set is spent and the CLI-only fallback stands. There is no
 partial ship per host.
 
-T013 after "ship" changes only the `docs/tooling/HARNESSING.md` availability row and the release notes. They say that the skill
-ships on the three hosts, with the descriptive limits. The `agent_braid/harness_cli.py` module docstring is a digest input
-(S080-D6), so T013 records it as "not changed: digest input; carried to the first pull request after publication". If T013 cannot
-be recorded complete without that edit, T013 and T015 stay unticked and T015 is "blocked", check named "T013 docstring is a digest
-input".
+T013 and the docstring (S080-D11, before any session). T013 and OD-7 list the `agent_braid/harness_cli.py` module docstring as a
+target, and that file is a digest input (S080-D6). One pull request, merged before the T020 freeze and before the commits of the
+build comparisons of S080-D6 item 6, adds the neutral paragraph of S080-D11 to it; that text is true whether T012 is "ship",
+"not shipped" or not recorded. T013 afterwards only checks the docstring and edits `docs/tooling/HARNESSING.md` and the release
+notes. `evidence/t013.json` then says "docstring target met by the pre-freeze edit #<n> under a delegated agent decision; not
+edited in T013".
 
-T013 after "not shipped" changes only the same two targets. They say that the CLI through `launch` is the only path. The docstring
-says nothing about the availability of the skill, so T013 records it as checked and not changed. T013 also records a named release
-blocker: the default build packages the harness skill (`scripts/build_native_plugin.py:78`), so no build of `develop` is published
+T013 after "ship": the two edits are made in the release pull request, and only when every publication check that can be made
+before its merge holds. T013 and T015 are ticked only after the publication. If a check fails, T013 stays unticked, any edit
+already merged is reverted, T015 is "blocked" with the check named, and a dated line adds "publication blocked" to the T012 record
+(S080-D7 case H).
+
+Fallback: if a condition of S080-D11 is missing at the first T021 authorization, or a T021 iteration changes the module docstring,
+T013 cannot be completed after "ship". T013 and T015 stay unticked, no target of T013 is edited, T015 is "blocked", check named
+"T013 docstring is a digest input", and row I of S080-D7 does not apply. Only a dated owner record that takes the docstring out
+of T013, or a new measurement with the docstring already edited, then removes this check.
+
+T013 after "not shipped" changes only the `docs/tooling/HARNESSING.md` availability row and the release notes. They say
+that the CLI through `launch` is the only path. The docstring states no availability, so T013 records it as checked and not
+changed. T013 also records a named release blocker: the default build packages the harness skill
+(`scripts/build_native_plugin.py:78`), so no build of `develop` is published
 until the owner decides. Removing the skill from the build changes the count of eight in REQ-005 and SC-005; it needs its own
 amendment, tests and an owner decision. The output of `harness capabilities` is unchanged in both cases (OD-7).
 
-T015 publishes alpha.10 only if T012 is "ship", T013 is recorded, the candidate hashes equal the T022 freeze, the publication
-gate P-079 and the build check of S080-D6 hold, and every step of the checklist below has its own evidence for alpha.10. Reading 3
+T015 publishes alpha.10 only if T012 is "ship", T013 is recorded, the candidate hashes equal the T022 freeze, stage 1 of the
+publication gate P-079 and the build check of S080-D6 hold, and every "before the tag" step of the checklist below has its own
+evidence for alpha.10. No publication act starts before that. T015 is ticked "published" only when every step of the checklist has
+its own evidence; a publication act or a later step that fails or stays missing falls under rule 7 of S080-D7. Reading 3
 authorizes the tag, the pre-release and the `plugin-dist` push for that candidate only. It takes the place of the limit "No tags,
 releases or `plugin-dist` pushes by the wave" (`docs/development/FOUNDER_DECISIONS_20261130.md:39`) for this release only. If a
-check fails, nothing is published and T015 is "blocked" with the check named.
+"before the tag" check fails, nothing is published and T015 is "blocked" with the check named.
 
 If the result is negative or inconclusive, only repository records are published: the `heldout2-*.json` files that exist, the
 verdict record, T012 "not shipped", the T013 documents and T015 "nothing published". There is no alpha.10, tag, pre-release or
@@ -358,32 +400,34 @@ package. An alpha.10 without the skill is a separate owner decision.
 **SPEC-079 tool change.** T009 and T010 of [SPEC-079](../../079-kind-choice-tool-fix/tasks.md) are open. Its tool change (the
 refusal of disjoint `units` requests and the new tool descriptions, in `agent_braid/tooling_mcp.py`) is on `develop` and
 unreleased (`docs/tooling/NATIVE_PLUGINS.md:613-617`). It is not excluded from the candidate by an edit. Publication waits for
-SPEC-079 instead: gate P-079 in S080-D6. While either task is open, nothing is published.
+SPEC-079 instead: gate P-079 in S080-D6. While its stage 1 does not hold, nothing is published.
 
 **T015 checklist.** Steps read from the alpha.9 release records: the
 [acceptance record](../../066-system-one-shadow/release-acceptance-alpha9.md) ("A9") and
 [release-alpha9.json](../../066-system-one-shadow/evidence/release-alpha9.json) ("J9"). "Not checked" means that those
-records do not show the step. Such a step blocks publication until the T015 record shows it for alpha.10.
+records do not show the step. Such a step blocks publication until it has evidence for alpha.10; stage 2 of gate P-079 blocks
+only the tick. "When" says if a step comes before any publication act, is one, or can only be shown afterwards.
 
-| Step | Citation | State |
-|---|---|---|
-| Release PR squash-merged; the build source is its merge commit | A9 lines 8-9; J9 `releasePr`, `releasePrMerge`, `sourceCommit` | cited |
-| CI `validate` aggregate green on the release PR head | not in A9 or J9. Earlier: `specs/068-opencode-native-integration/release-acceptance-alpha7.md:29-30` | not checked; blocks publication |
-| Build from a fresh clone with an empty `git status` | not in A9 or J9. Earlier: `specs/069-aim-request-authoring/release-acceptance-alpha8.md:43-46` | not checked; blocks publication |
-| `sourceDirty` false in `provenance.json` | not stated in A9 or J9. A9 line 17 gives the hash of `provenance.json`; the file at the alpha.9 tag has that hash and says `"sourceDirty": false` | cited through the hash |
-| Two builds of the source commit at different paths are byte-identical | A9 lines 32-33; J9 `checks` | cited |
-| No published file contains the builder's home path | A9 lines 33-34; J9 `checks` | cited |
-| `plugin doctor` with an empty 0700 canonical home reports the version and a verified package | A9 lines 41-43; J9 `checks` | cited |
-| `plugin-dist` fast-forwarded and pushed without force | A9 lines 7-8 and 35-37; J9 `distParent`, `checks` | cited |
-| Annotated tag, absent on origin before the push | A9 lines 5-6 and 36-37; J9 `tagObject`, `checks` | cited |
-| Fresh public clone of the tag equals the build output, except the root `README.md` | A9 lines 39-40; J9 `checks` | cited |
-| GitHub pre-release with release notes, not marked latest | A9 lines 9-10; J9 `githubRelease` | cited |
-| Record PR with the acceptance record and the JSON record | A9 and J9 are those records | cited |
-| Publication decision quoted | A9 lines 24-25; J9 `ownerDecision`. For alpha.10: delegation record, section 3 and reading 3 | cited |
-| `independent_validation` declared (`GOVERNANCE.md:48-50`); "pending" for alpha.10 | not in A9 or J9 | not checked; blocks publication |
-| The six items that a release must identify (`GOVERNANCE.md:39-46`) | not listed as such in A9 or J9 | not checked; blocks publication |
-| Gate P-079 holds at the release pull request head | S080-D6 item 2 | not checked; blocks publication |
-| The release build equals the T023 measured build in every `package-inventory.json` entry except `provenance.json` | S080-D6 item 6 | not checked; blocks publication |
+| Step | When | Citation | State |
+|---|---|---|---|
+| Release PR squash-merged; the build source is its merge commit | before the tag | A9 lines 8-9; J9 `releasePr`, `releasePrMerge`, `sourceCommit` | cited |
+| CI `validate` aggregate green on the release PR head | before the tag | not in A9 or J9. Earlier: `specs/068-opencode-native-integration/release-acceptance-alpha7.md:29-30` | not checked; blocks publication |
+| Build from a fresh clone with an empty `git status` | before the tag | not in A9 or J9. Earlier: `specs/069-aim-request-authoring/release-acceptance-alpha8.md:43-46` | not checked; blocks publication |
+| `sourceDirty` false in `provenance.json` | before the tag | not stated in A9 or J9. A9 line 17 gives the hash of `provenance.json`; the file at the alpha.9 tag has that hash and says `"sourceDirty": false` | cited through the hash |
+| Two builds of the source commit at different paths are byte-identical | before the tag | A9 lines 32-33; J9 `checks` | cited |
+| No published file contains the builder's home path | before the tag, on the build output | A9 lines 33-34; J9 `checks` | cited |
+| `plugin doctor` with an empty 0700 canonical home reports the version and a verified package | before the tag, on the build output | A9 lines 41-43; J9 `checks` | cited |
+| `plugin-dist` fast-forwarded and pushed without force | publication act | A9 lines 7-8 and 35-37; J9 `distParent`, `checks` | cited |
+| Annotated tag, absent on origin before the push | publication act | A9 lines 5-6 and 36-37; J9 `tagObject`, `checks` | cited |
+| Fresh public clone of the tag equals the build output, except the root `README.md` | after publication | A9 lines 39-40; J9 `checks` | cited |
+| GitHub pre-release with release notes, not marked latest | publication act | A9 lines 9-10; J9 `githubRelease` | cited |
+| Record PR with the acceptance record and the JSON record | after publication | A9 and J9 are those records | cited |
+| Publication decision quoted | before the tag | A9 lines 24-25; J9 `ownerDecision`. For alpha.10: delegation record, section 3 and reading 3 | cited |
+| `independent_validation` declared (`GOVERNANCE.md:48-50`); "pending" for alpha.10 | before the tag, in the release notes; repeated in the release record | not in A9 or J9 | not checked; blocks publication |
+| The six items that a release must identify (`GOVERNANCE.md:39-46`) | before the tag, in the release notes; repeated in the release record | not listed as such in A9 or J9 | not checked; blocks publication |
+| Gate P-079, stage 1, holds at the release pull request head | before the tag | S080-D6 item 2 | not checked; blocks publication |
+| Gate P-079, stage 2, holds | after publication | S080-D6 item 2 | not checked; blocks the tick of T015 |
+| The release build equals the T023 measured build in every `package-inventory.json` entry except `provenance.json` | before the tag | S080-D6 item 6 | not checked; blocks publication |
 
 The alpha.9 model-driven smoke ran after publication (A9 lines 52-61), so it is not a step before publication here. The EUR 0 lift
 covers Codex spend in T021 and T023 only, so a paid Codex smoke for alpha.10 is not authorized by this record.
@@ -401,7 +445,7 @@ one model per host, one machine, and OpenCode shares Claude Code's model route.
 **How to undo it.** Before T021 starts, a dated note. After the measured run, only a new cycle with a new set. A published tag is
 not retracted; a later alpha corrects it.
 
-**What forces a review.** A publication check in a governing document that is missing here; SPEC-079 T009 and T010 closing before
+**What forces a review.** A publication check in a governing document that is missing here; stage 1 of gate P-079 holding before
 the release PR; a change in what else alpha.10 carries.
 
 **Evidence.** REQ-010, REQ-011, OD-3, OD-6 and OD-7 in `spec.md`; `scripts/spec080_heldout_runs.py:570-597` (`targetMet`);
@@ -414,8 +458,8 @@ owner's quoted words (delegation record, section 3). The advance acceptance of t
 agent-written text approved by the owner, not the owner's own wording.
 
 Superseded on 2026-12-22 by S080-D6: the first text of this decision required the alpha.10 candidate to exclude the SPEC-079 tool
-change and left the method open. P-079 replaces that exclusion. While SPEC-079 T009 or T010 is open the outcome is the same:
-nothing is published. S080-D6 also took the `harness_cli.py` docstring out of the T013 edits.
+change and left the method open. P-079 replaces that exclusion. While stage 1 of P-079 does not hold the outcome is the same:
+nothing is published. S080-D11 replaced a later text that made T013 impossible to complete after "ship" in every case.
 
 ## S080-D6: candidate bytes, CLI source digest and the SPEC-079 publication gate
 
@@ -429,14 +473,29 @@ nothing is published. S080-D6 also took the `harness_cli.py` docstring out of th
    `4c1e12fe9da2a37121e7bd20f15b4599cf8511c92798e4b3eeef7741118dcdd7`, bound by
    `specs/079-kind-choice-tool-fix/prompts/FREEZE-v4.json`). T021 and T023 measure `develop` as it is, with that file inside the
    digest.
-2. **Publication gate P-079.** alpha.10 is published only if, at the release pull request head, the SPEC-079 `tasks.md` shows T009
-   and T010 ticked, a review record exists under `specs/079-kind-choice-tool-fix/reviews/`, the SPEC-079 REQ-012 shadow
-   report is recorded as passing, and the alpha.10 release record lists the units refusal (SPEC-079 REQ-005). The change is then
-   released under its own rule. While T009 or T010 is open, no mechanism excludes the change without editing a file that the
-   SPEC-079 freeze binds, so T015 is "blocked on SPEC-079 T009 and T010 (owner acts)".
-3. **S1 to S5 hold and P-079 is false.** T012 is recorded "ship in alpha.10; publication blocked on SPEC-079 T009 and T010" and
-   ticked; it publishes nothing. T013 and T015 stay unticked. `evidence/t015-publication.json` is written with status "blocked",
-   the check named, `candidateCommit` (the `develop` squash commit that holds the T023 results), the skill SHA-256 and the CLI
+2. **Publication gate P-079.** It has two stages, because SPEC-079 T010 includes the release itself and its release record.
+   - *Stage 1, before the tag*, at the release pull request head: the SPEC-079 `tasks.md` shows T009 ticked; a review record exists
+     under `specs/079-kind-choice-tool-fix/reviews/`; the SPEC-079 REQ-012 shadow report is recorded as passing; the T010 converge
+     record (H1 to H4 outcomes and gate verdict), with the owner review that T010 asks for, is on `develop`; and the alpha.10
+     release notes in that pull request list the refusal of disjoint `units` requests with its code
+     (`units-cannot-answer-independence`).
+   - *Stage 2, after publication*: the alpha.10 release record lists that behaviour change and its code (SPEC-079 REQ-005, SC-008),
+     and SPEC-079 T010 is ticked by its owner act. T015 is ticked "published" only then.
+
+   The change is then released under its own rule. While stage 1 does not hold, no mechanism excludes the change without editing a
+   file that the SPEC-079 freeze binds, so T015 is "blocked on SPEC-079 T009 and the T010 converge record (owner acts)".
+
+   *Condition on this text.* The first text asked, before publication, for T010 ticked and for the release record, which exist only
+   with or after the release (for alpha.9, release PR #1394 and then record PR #1423). A review of 2026-12-22, before any session,
+   found this, and the two stages replace it. No second agent has yet tried to refute the replacement. It applies only once that
+   check is recorded here, before the first T021 session. Otherwise the first text stays in force, case I of S080-D7 cannot occur
+   under this delegation, and a pass ends in case H.
+3. **S1 to S5 hold and a check that precedes the tag fails.** T012 is recorded "ship in alpha.10; publication blocked", with the checks
+   named, and ticked; it publishes nothing. The checks are "SPEC-079 T009 and the T010 converge record (owner acts)" while stage 1
+   of P-079 does not hold, any "before the tag" step of the T015 checklist without evidence, and "T013 docstring is a digest
+   input" only under the fallback of S080-D5. T013 and T015 stay unticked. `evidence/t015-publication.json` is written with
+   status "blocked",
+   the same checks, `candidateCommit` (the `develop` squash commit that holds the T023 results), the skill SHA-256 and the CLI
    source digest. There is no tag, pre-release or `plugin-dist` push, and `HARNESSING.md` keeps saying that the CLI through
    `launch` is the only shipped path. The delegated authorization to publish ends when the HAR.3 closing pull request merges;
    after that, publication is the owner's act. This plan does not freeze `develop`: if the digests at a later release head differ
@@ -449,7 +508,9 @@ nothing is published. S080-D6 also took the `harness_cli.py` docstring out of th
    | F1 | `agent_braid/**` (all tracked files) |
    | F2 | `research/*.py` and `research/lab/*.py` |
    | F3 | `pyproject.toml`, `build_support.py`, `MANIFEST.in`, `requirements-native-plugin.txt`, `scripts/build_native_plugin.py` |
-   | F4 | `integrations/agent-braid/hosts.json`, `integrations/agent-braid/skills/**`, and `integrations/agent-braid/plugin/**` except `plugin/harness/**` (that is the skill SHA-256), `plugin/workflows/**` and `plugin/lab-hook/**` (not in the default build) |
+   | F4 | `integrations/agent-braid/hosts.json`, `integrations/agent-braid/skills/**`, and
+   `integrations/agent-braid/plugin/**` except `plugin/harness/**` (that is the skill SHA-256), `plugin/workflows/**` and
+   `plugin/lab-hook/**` (not in the default build) |
    | F5 | `integrations/agent-braid-view/web/**`, `examples/tooling/fixture-inventory.json`, `examples/tooling/prompts.json` |
    | F6 | `LICENSE`, `NOTICE`, `TRADEMARKS.md`, `LICENSES/**`, `docs/tooling/PLUGIN_PACKAGE_README.md`, `README.md` |
 
@@ -465,15 +526,19 @@ nothing is published. S080-D6 also took the `harness_cli.py` docstring out of th
    names an unpublished candidate; no build of develop is published until the owner decides".
 6. **Build check at T015.** Each batch record stores the SHA-256 of every entry of `<plugin-dir>/package-inventory.json` and the
    build interpreter, setuptools and pip versions. The release build must equal the T023 measured build in every entry except
-   `provenance.json`. Before the first T021 authorization, two builds of one commit made on different days with the recorded build
-   interpreter and the recorded setuptools version are compared. A difference in any entry other than `provenance.json`, whatever
+   `provenance.json`. Before the first T021 authorization, with the recorded build interpreter and the recorded setuptools
+   version, two pairs of builds are compared: one commit built on two different days, and two different commits with an equal CLI
+   source digest and skill SHA-256 (for example the version commit and a later commit that changes only files outside F1 to F6).
+   The second pair is needed because the build takes the commit id and the commit time as inputs. Every entry except
+   `provenance.json` must be equal in both pairs. A difference in any entry other than `provenance.json`, whatever
    its cause (including a new setuptools release), blocks T015. Nothing is excluded from the comparison afterwards.
 7. **Freeze window.** From the first T021 authorization until T015 is published or recorded blocked, no pull request of this plan
    changes a digest input, except the single change of a T021 iteration. A mismatch is a launcher refusal, not a reason to edit
    the freeze.
 8. **T013 and the digest.** `agent_braid/harness_cli.py` is a digest input. It is not edited after the first T021 authorization
-   except as the single change of a T021 iteration. The T013 text of S080-D5 follows from this. No docstring wording about
-   availability is written before a T012 record exists.
+   except as the single change of a T021 iteration. The T013 text of S080-D5 follows from this. No docstring wording that states
+   availability is written before a T012 record exists; the one neutral paragraph of S080-D11 is written before the T020
+   freeze.
 9. **The build under test.** The launcher digest proves the tree, not the plugin directory. The launcher therefore also refuses
    unless that directory's `provenance.json` has `sourceDirty` false and `sourceCommit` equal to the launcher commit, and
    `verify_package` passes on it (C2).
@@ -485,28 +550,29 @@ keeps measured and shipped bytes equal with no code manipulation.
 
 **Alternatives discarded.** Reverting the change and landing it again later (breaks the SPEC-079 freeze). A default-off flag (edits
 the frozen file and ships an unmeasured path). A release branch or a build-time substitution with the older file (a combination no
-test run covers). Shipping while T009 and T010 are open (contradicts SPEC-079 OD-D). Waiting for SPEC-079 before T022 and T023
+test run covers). Shipping before the T009 review and the T010 converge record (contradicts SPEC-079 OD-D). Waiting for SPEC-079 before T022 and T023
 (a negative result needs no publication). A digest over the import closure of `harness_cli` (does not see `tooling_mcp.py`) or
 over the wheel hash (changes on every commit).
 
-**Risk.** alpha.10 cannot be published inside this plan unless the owner closes SPEC-079 T009 and T010, which need an owner
+**Risk.** alpha.10 can be published inside this plan only if stage 1 of P-079 and every "before the tag"
+step hold, and the publication acts are done, before the HAR.3 closing pull request merges; otherwise a pass ends in S080-D7 case H. Gate P-079 alone needs an owner
 classification and a shadow window of at least 14 days and 30 calls. A passing T023 may then describe a candidate that `develop`
 has moved past. If SPEC-079 later removes the change, a new cycle is needed. The broad digest sends every host back on any change
 to 285 files. Two builds of identical sources can differ through the setuptools version in `WHEEL` or the bytecode of another
 interpreter; that blocks T015.
 
 **How to undo it.** Before the T020 freeze, a new dated note replaces the digest rule and the version pull request is reverted.
-After the first batch the digest rule changes only if T021 restarts on every host. The gate lifts when T009 and T010 of SPEC-079
-are ticked and the rest of item 2 holds.
+After the first batch the digest rule changes only if T021 restarts on every host. The gate lifts for the tag when stage 1 of item 2 holds; the docstring check of S080-D5 applies only under its fallback.
 
-**What forces a review.** SPEC-079 T009 and T010 closing before the release pull request; an owner amendment of the SPEC-079 freeze;
+**What forces a review.** Stage 1 of P-079 holding before the release pull request; an owner amendment of the SPEC-079 freeze;
 a packaged file found outside F1 to F6; a build difference other than `provenance.json`.
 
 **Evidence.** `tests/test_spec079_boundaries.py:31-44`; `specs/079-kind-choice-tool-fix/tasks.md:30-31` and `spec.md:70-72` and
 `:175-182` of that spec; `scripts/build_native_plugin.py:27` (alpha.9); `pyproject.toml:9`. Both the 285-file vector and the
 hashes above were recomputed at this commit on 2026-12-22, and no digest input differs from ba7588d4. The version string is pinned
 in `tests/test_plugin_package.py:387`, `tests/test_plugin_update_rollback.py:82`, `tests/test_plugin_mcp.py:205-207` and
-`tests/test_spec060_release.py:133`. Not checked: the two builds on different days.
+`tests/test_spec060_release.py:133`. Build inputs taken from the commit: `scripts/build_native_plugin.py:312-314` and `:330`.
+Not checked: either pair of builds.
 
 **What the second agent changed.** It added `README.md` to the inputs (the first vector had 284 files), found that the T013
 docstring edit would break the candidate, stated the build difference as a blocker with a trial before T021, and added the check
@@ -522,59 +588,77 @@ says so.
 
 Tick rule. A task is ticked only when it ran to an end defined in its own text and its evidence file exists (precedent: T010, ticked
 and closed negative). A task that did not run, or that stopped for money, a provider limit, a defect or a block, stays unticked
-with a dated line that names the state and the stop record.
+with a dated line that names the state and the stop record. One exception: a T023 that ends in case G is at a defined end and is
+ticked with its class, also when a declared limit, a budget stop, an instrument fault or a defect ended it. An inconclusive
+class is not a result about
+the skill.
 
 | Case | T021 | T022 | T023 | T012 | T013, T015 | T018 |
 |---|---|---|---|---|---|---|
 | A. Defect after the T020 freeze (C9) | unticked, "blocked (driver or scorer defect)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, "held-out leakage check not possible: no set" |
 | B. Codex budget check, before or during T021 | unticked, "blocked on the Codex cap" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
-| C. Two voided batches in a row | unticked, "inconclusive (declared limit)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
-| D. Cap used on scored batches | ticked, "closed negative (development stop rule not met at cap)" | unticked, "not run: T021 freeze not reached" | unticked, as T022 | ticked, "not shipped" from the T021 stop record | ticked | unticked, as A |
-| E. T021 passed; T022 "blocked" (brief overlap, no session shown to be without tools, or rounds used up) | ticked | unticked, "blocked" with the class and count only | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
+| C. Two voided batches in a row, or a cap reached after a declared limit voided or left incomplete at least one batch of that host (C7); or a cap reached after an instrument fault as S080-D12 item 4 defines it | unticked, "inconclusive (declared limit)" or "inconclusive (instrument)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
+| D. Cap used, every batch counted against it ran all 20 prompts to a score or was ended by the safety stop, and case C does not apply | ticked, "closed negative (development stop rule not met at cap)" | unticked, "not run: T021 freeze not reached" | unticked, as T022 | ticked, "not shipped" from the T021 stop record | ticked | unticked, as A |
+| E. T021 passed; T022 "blocked" (brief overlap, no session shown to be without tools, rounds used up, or the delegation record check failed before the author session) | ticked | unticked, "blocked" with the class and count only | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 | F. T021 and T022 done; reserve R not covered before the probe | ticked | ticked, set frozen and unspent | unticked, "blocked on the Codex cap" | unticked, nothing recorded | unticked | ticked (all three leakage checks exist) |
-| G. T023 ended by a probe finding, or the measured run started and S1 to S5 do not all hold (complete or not; a declared limit or budget stop in the measured run is "inconclusive") | ticked | ticked | ticked, with its class | ticked, "not shipped" | ticked | ticked |
-| H. S1 to S5 hold, P-079 false (S080-D6) | ticked | ticked | ticked | ticked, "ship in alpha.10; publication blocked on SPEC-079 T009 and T010" | unticked, T015 "blocked on SPEC-079 T009 and T010" | ticked |
-| I. S1 to S5 hold, published | ticked | ticked | ticked | ticked | ticked, T013 only under the docstring rule of S080-D6 item 8 | ticked |
-| J. T021 and T022 done; the probe cannot start because a launcher condition other than the Codex reserve fails (C2, C5, C6 or C8) and is not cleared when the HAR.3 closing pull request would open | ticked | ticked, set unspent as in F | unticked, "blocked (launcher condition `<id>`)" | unticked, nothing recorded | unticked | ticked |
+| G. T023 ended by a probe finding (S080-D5), or a host session of the measured run started and S1 to S5 do not all hold (complete or not; a declared limit, a budget stop or an instrument exit is "inconclusive") | ticked | ticked | ticked, with its class | ticked, "not shipped" | ticked | ticked |
+| H. S1 to S5 hold, a check that precedes the tag fails (stage 1 of P-079, a "before the tag" step, or the docstring check), and nothing is published | ticked | ticked | ticked | ticked, "ship in alpha.10; publication blocked", with the checks of S080-D6 item 3 | unticked, T015 "blocked" with the same checks | ticked |
+| I. S1 to S5 hold, every check that precedes the tag holds, the publication acts are done and every "after publication" step, stage 2 of P-079 included, has its evidence (not under the fallback of S080-D5) | ticked | ticked | ticked | ticked, "ship in alpha.10" | ticked, T015 "published" with `evidence/t015-publication.json` | ticked |
+| J. T021 and T022 done; the probe or, after a probe that exited 0, the measured run cannot start because a launcher condition (C0 to C8) fails, other than the reserve check before the probe (case F), or because the driver exits before any host session of that batch starts, and the cause is not cleared when the HAR.3 closing pull request would open | ticked | ticked, set unspent (rule 2) | unticked, "blocked (launcher condition `<id>` or driver exit `<code>`)" | unticked, nothing recorded | unticked | ticked |
+| K. A batch of T021 cannot start because the launcher refuses on C0 to C8, the refusal is not the budget check (B) or a cap or void rule (C, D), and the cause is not cleared when the HAR.3 closing pull request would open (rule 10) | unticked, "blocked (launcher condition `<id>`, refusal `<code>`)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 
 Rules that go with the table:
 
 1. The reserve check that S080-D2 places before T022 is binding. If R is not covered then, no author session starts and no set is
    written. Case F then reads T022 "not run: T023 reserve not covered", unticked, and T018 unticked as in A.
-2. Cases F and J: nobody runs any prompt of the frozen set. It stays usable only while every C2 hash equals `evidence/t022.json`;
-   otherwise a new T022 is needed. The stop record says that the set is unspent. In case J no version, hash or condition is
-   changed to make the probe start.
-3. If T013 cannot be ticked under the docstring rule, T013 and T015 stay unticked and the case is H, with that check named.
-4. Cases A, B, C, E, F, H and J: the stop record and the Deferred row carry the sentence "the default build packages an unreleased
+2. Cases F and J: nobody runs any further prompt of the frozen set. It stays usable only while every C2 hash equals
+   `evidence/t022.json`; otherwise a new T022 is needed. The stop record says that the set is unspent and, if the probe exited 0,
+   that its prompt has run once per host. In case J no version, hash or condition is changed to make a batch start.
+3. Case H names every failing check. The docstring check applies only under the fallback of S080-D5.
+4. Cases A, B, C, E, F, H, J and K: the stop record and the Deferred row carry the sentence "the default build packages an unreleased
    harness skill; no build of develop is published until the owner decides". No third cycle, higher cap, re-freeze of the driver
    or replacement T022 is decided under this delegation.
-5. Milestone. Nothing moves when the stop happens. In the HAR.3 closing pull request, if every SPEC-080 task is ticked (cases G
-   and I), SPEC-080 stays in HAR.3 and its parent is set to closed in the earlier tracking pull request. If any task is unticked
-   (A to F, H and J), SPEC-080 moves whole to Deferred (S080-D8).
+5. Milestone. Nothing moves when the stop happens. In the HAR.3 closing pull request, if every SPEC-080 task is ticked (case
+   G or I), SPEC-080 stays in HAR.3 and its parent is set to closed in the earlier tracking pull request. If any task is unticked
+   (A to F, H, J and K), SPEC-080 moves whole to Deferred (S080-D8).
 6. Reopen condition, written in the Deferred description: A, an owner decision on a driver re-freeze or a new cycle. B and F, the
    owner raises the Codex cap, or a recorded price reading lowers p_first or R. C, an owner decision to run again when the
-   provider limit is lifted. D, the owner opens a new cycle. E, the owner names an author or a new brief. H, SPEC-079 T009 and
-   T010 ticked and the digests still equal to `evidence/t022.json`. J, the named launcher condition holds again and every C2 hash
-   still equals `evidence/t022.json`, or the owner decides on a new T022.
+   provider limit is lifted or the instrument fault is explained. D, the owner opens a new cycle. E, the owner names an author
+   or a new brief. H, stage 1 of
+   P-079 holds, every other named check met and the digests still equal to `evidence/t022.json`; under the fallback of S080-D5 also
+   a dated owner record on the T013 docstring.
+   J, the named cause is cleared and every C2 hash still equals `evidence/t022.json`, or the owner decides on a new T022.
+   K, the named cause is cleared and every frozen hash is unchanged.
 7. Defined blocker. HAR.3 is not closed, and the exit package lists SPEC-080 as "blocked" with the missing act, if a batch is in
    flight, if the stop record does not name exactly one cause of the table, or if publication stopped part-way (a tag, a
-   pre-release or a `plugin-dist` push exists without the other two and without a T015 record that says exactly what is public).
-   A T015 blocked by a publication check that no row names falls under this rule.
+   pre-release or a `plugin-dist` push exists without the other two and without a T015 record that says exactly what is public), or if
+   the publication acts are done and an "after publication" step has no evidence (T015 then stays unticked and its record says what
+   is public and which act is missing). A T015 blocked by a publication check that no row names falls under this rule.
 8. Order. The closure order carries the same supersession note at its Step 5 stop rule. If that note is not merged before the
-   first T021 session, cases A, E, F and J and the milestone of T018 and T021 keep the earlier rule: HAR.3 is not closed, SPEC-080
+   first T021 session, cases A, E, F, J and K and the milestone of T018 and T021 keep the earlier rule: HAR.3 is not closed, SPEC-080
    is listed as blocked with the missing owner act, and nothing is moved.
+9. Changed delegation record. If the record on `origin/develop` is not byte-identical to its blob at X, or X is not exactly one
+   commit, no row of the table closes HAR.3: the closing pull request is not opened, no issue is moved, and the exit package
+   names the missing act "owner instruction on the changed delegation record". The task in progress is unticked, "blocked
+   (delegation record changed)". Restoring the bytes at X on `develop` clears it. Rows J and K cover C0 only for causes that
+   leave the record unchanged. Before a T022 author session C0 is checked by hand; a failure leaves T022 in row E, and this rule
+   applies as well if the record changed. Results of batches that started under an authorization valid at their start are kept.
+10. Launcher refusals. Rows J and K apply to C1 to C8 only if the stop record says why the cause cannot be cleared inside the plan
+   without changing a version, a hash or a condition. A cause that the agents of the plan can clear by doing the required work
+   is cleared and not parked. The list in S080-D13 maps each refusal code to one row.
 
 **Reason.** In the uncovered cases nothing was measured, so nothing may be recorded for T012. The delegation's end states include
 "blocked" and "moved to another milestone" with a reason. Fixing the table before any session means that no state is chosen after
 seeing data. T018 is complete only when the held-out leakage check exists, so it follows the set.
 
 **Alternatives discarded.** Leaving these cases to the owner with HAR.3 open. One driver fix and re-freeze inside T021 (C9 says
-otherwise). T012 "not shipped" in cases A, B, C, E, F and J (it would turn an instrument, money or author problem into a statement
+otherwise). T012 "not shipped" in cases A, B, C, E, F, J and K (it would turn an instrument, money or author problem into a statement
 about the skill). Ticking T021 for any recorded stop. Ticking T018 without a held-out set. Running the frozen set of case F later
 with a cheaper configuration.
 
 **Risk.** At the starting prices of S080-D2, case B is the expected outcome: HAR.3 would close with all of cycle 2 parked and no
-measurement. The milestone description and the Deferred row must say so. Case H leaves a "ship" decision without a release.
+measurement. The milestone description and the Deferred row must say so. Case H leaves a "ship" decision without a release, and
+it is the end state of a pass while stage 1 of P-079 does not hold.
 
 **How to undo it.** Before the first T021 session, replace the dated note. Afterwards, a later dated owner record supersedes a
 state.
@@ -585,9 +669,13 @@ price reading that changes p_first before T021.
 **Evidence.** Delegation record, sections 2, 3 and 5; T010, T012, T018 and T021 to T023 in `tasks.md`; the closure order, Step 5 and
 "Tracking limits".
 
-**What the second agent changed.** Row G now covers a measured run that ended incomplete, T013 is ticked only under the docstring
-rule, row J was added, and the supersession of S080-D3 and of the closure order is stated, with the earlier rule as the fallback.
+**What the second agent changed.** Row G now covers a measured run that ended incomplete, T013 is not ticked without the
+docstring edit, row J was added, and the supersession of S080-D3 and of the closure order is stated, with the
+earlier rule as the fallback.
 The transcription completed rules 2, 4, 5 and 6 for row J, which the second agent added without a reopen condition.
+A later review on the same day, before any session, found that the tick rule contradicted row G for a T023 stopped by a limit or
+the budget, and that no row named a measured run refused after a probe that exited 0. The tick rule and row J now cover them.
+S080-D11 restored row I, S080-D12 widened rows C and G, and S080-D13 added row K and rules 9 and 10.
 
 ## S080-D8: how open tasks move to Deferred
 
@@ -611,7 +699,7 @@ SPEC-080 task is unticked (S080-D7).
 5. Order: merge; move the open SPEC-080 issues and the parent to Deferred by hand and read each one back; scoped audit of #23 and
    #24 from a clean `develop`; apply with `--confirm-repository` and the printed `--plan-sha256`; second audit with no operation.
    Condition 5 of the closure order, Step 5, reads: "#23 shows 0 open issues, apart from the SPEC-050 and SPEC-080 issues that
-   this pull request moves".
+   this pull request moves, listed by number in it".
 6. Nothing moves at the time of a stop. Until the closing pull request, the issues stay open in HAR.3 with the stop record linked
    in a comment.
 7. If every SPEC-080 task is ticked, none of this applies.
@@ -649,7 +737,8 @@ test and a mutation control. X is the commit on `origin/develop` that added the 
 1. **Before any host starts.** The launcher runs `git fetch origin --prune` and refuses unless HEAD is A and the tree is clean, X is
    an ancestor of A, and A is an ancestor of `origin/<branch>` for the branch named in the authorization record. The SHA-256 of
    the delegation record at A equals the value in the authorization record and that of the blob at X. If the record changed after
-   X, the launcher refuses, and a new authorization is possible only after a dated note names the change. After the batch, the
+   X, the launcher refuses until the record on `develop` again equals its bytes at X. No note reopens batches under this
+   launcher; a change that stays is an owner matter (S080-D7, rule 9). After the batch, the
    launcher checks that A is an ancestor of R before the push.
 2. **One linear chain.** A descends from the commit that holds the previous batch's results: that R, or the `develop` squash commit
    of its pull request. For every ref under `refs/remotes/origin/`, the launcher lists `evidence/dev/authorizations/` and
@@ -666,6 +755,9 @@ test and a mutation control. X is the commit on `origin/develop` that added the 
    not change files listed in a results record. The ledger and the summary are cumulative and are not in that list.
 5. **Retention.** Batch branches are not deleted before the HAR.3 closing pull request merges. Afterwards A and R stay fetchable
    through `refs/pull/<n>/head`, and the record names `<n>`.
+
+The first text left two points open for T020. Both were settled on 2026-12-22: the record name of a repeated voided batch
+(S080-D14) and a changed delegation record (S080-D15; see item 1).
 
 Stated limit, copied into the summary: these checks catch mistakes of order and content. They do not prove who acted, and commit
 dates are set by the same account that merges.
@@ -749,3 +841,232 @@ pass as stated, and the brief sentence shares no five-word run with the current 
 through. The normalization, the two joined tokens, the alphabetical order of the brief sentence (so that it does not overlap with
 a skill that lists the commands in their usual order) and the count of inflected forms were added. The transcription records the
 development count in the evidence file that T019 already names.
+
+## S080-D11: the T013 docstring edit is made before the freeze
+
+**Question.** T013 and OD-7 ask for an edit of the `agent_braid/harness_cli.py` docstring after T012, and that file is a digest
+input, so a pass could never be published. Is that block kept?
+
+**Decision as applied.** No, if all the conditions below hold; otherwise the block stays (the fallback of S080-D5).
+
+1. One pull request, of its own, appends this paragraph to the module docstring and changes nothing else in the file:
+
+   > A read-only ``harness`` skill, where the plugin sources carry one (SPEC-080, ADR 0044), is a plugin asset and not part of
+   > this CLI: ``capabilities`` reports ``pluginOrMcpSurface: "none"`` with or without it. Whether a release carries such a
+   > skill is recorded in docs/tooling/HARNESSING.md, not in this module.
+
+2. It merges before the commits used in the build comparisons of S080-D6 item 6, before the T020 freeze and so before the first
+   T021 authorization. A session that neither decided nor wrote it reviews it and confirms that the text is true under every
+   T012 outcome.
+3. From then on T013 only checks the docstring: unchanged since that commit and still true for the recorded outcome.
+   `evidence/t013.json` carries the sentence given in S080-D5.
+4. If a T021 iteration changes the module docstring, or item 1 or 2 does not hold at the first T021 authorization, the fallback of
+   S080-D5 applies, row I of S080-D7 does not, and the docstring is not edited in the freeze window.
+
+S5, gate P-079 and the whole T015 checklist stay publication conditions. That T013 is complete without an edit of its own to one of
+its listed target files is an agent's reading of T013. It is not the owner's, and `evidence/t013.json` says so.
+
+**Reason.** S080-D5 already named a new measurement with the docstring already edited as a way to remove the check. No cycle 2
+session has run, so the first measurement can be that one, and S5 is kept as it is. `harness_cli.py` builds its help from the
+`HELP` constant and not from the docstring, so neither the author brief nor a measured session sees the text.
+
+**Alternatives discarded.** Keeping the block (safe, but the publication that the owner authorized could not happen by
+construction). Taking the docstring out of T013 (changes OD-7, which is the owner's). Editing it after publication (T013 would be
+ticked without its target). A text that says "ships" or "does not ship" (false under at least one outcome).
+
+**Risk.** A published tag cannot be retracted, and this decision makes a published end state possible again, provided
+that the two-stage text of gate P-079 is in force (S080-D6 item 2). P-079 needs an owner classification and a shadow window, and the delegated authorization ends when the HAR.3 closing pull request merges. The edit
+changes the CLI source digest once; the test vector of S080-D6 stays valid for ba7588d4 only.
+
+**How to undo it.** Before the first T021 authorization, revert the docstring pull request; the fallback then applies. Afterwards,
+record T015 "blocked" and leave publication to the owner.
+
+**What forces a review.** The reviewer of the docstring pull request finds an outcome that makes the text false; the owner removes
+the skill from the default build; an iteration needs to touch `harness_cli.py`; stage 1 of gate P-079 holds.
+
+**Evidence.** T013 in `tasks.md`; OD-7 in `spec.md`; `agent_braid/harness_cli.py:2-16` (docstring) and `:41` (`HELP`);
+`scripts/build_native_plugin.py:78` (the skill is packaged). Checked on 2026-12-22: `harness_cli.py` is not one of the twelve
+SPEC-065 paths, no tracked file holds its SHA-256 at ba7588d4, and nothing in that module reads `__doc__`. Not run: the build, any
+session.
+
+**What the second agent changed.** The first sentence became conditional, because the first wording ("SPEC-080 keeps a skill in the
+plugin sources") could become false. The pull request has to merge before the build comparisons and the T020 freeze and not only
+before the first authorization. Rule 5 of S080-D7 names case I, and `evidence/t013.json` labels the reading as an agent's.
+
+Texts changed: S080-D5 (T013), S080-D6 (items 3 and 8, risk, undo), S080-D7 (rows H and I, rules 3, 5 and 6, risk).
+
+## S080-D12: class of a run that ends on an instrument fault
+
+**Question.** Which class has a probe, a measured run or a development batch that ends with a secret leak, an isolation or teardown
+failure, an interrupt or a crash?
+
+**Decision as applied.** It is never a result about the skill, in either direction. The launcher exits are those listed in
+S080-D5.
+
+1. **T023.** In the probe the class is "inconclusive (probe finding)"; in the measured run it is "inconclusive (instrument)". T012 is
+   "not shipped", the set is spent, nothing is re-run and T023 is ticked with its class (S080-D7 case G).
+2. **Precedence.** A recorded host safety stop is "negative" whatever the final exit is. Otherwise the instrument class wins, also
+   when all three result files are complete, whether they would meet S1 to S5 or show a miss.
+3. **A miss stays visible.** For an "inconclusive (instrument)" run with complete files, the verdict record has this sentence for each
+   host: "Host `<host>`: on the recorded scores S2 is `<met | not met>`; the run is inconclusive (instrument), so this is not a
+   verdict."
+4. **T021.** A batch whose ledger exit is not 0 is not a passing batch. If a cap is reached and at least one batch of that host did
+   not count as passing only because of its exit or teardown, or was ended by an interrupt or an exception that is not a recorded
+   defect, T021 ends "inconclusive (instrument)" with the cells of row C and never those of row D.
+5. **Driver and launcher (T020, before the freeze).** The ledger entry of each batch records the final `exit` and `teardownClean`; an
+   exit that was never reached stays null and counts as not 0. The confirmation check needs `exit` 0 on each passing batch, and
+   the measured run needs `exit` 0 on the probe. The launcher writes a cleanup-failed marker, named after the record, only for a
+   batch action and only after the run command was called. It refuses a batch whose own record has a marker (no session started:
+   case J in T023, set unspent) and refuses the measured run if the probe has one. The driver hashes in `cycle2-manifest.json` are
+   regenerated in the same pull request. Tests, each with a mutation control: an unclean teardown after a complete probe, SIGTERM,
+   an uncaught exception and a passing development batch with exit 3.
+6. **Fallback.** If item 5 is not on `develop` before the T020 freeze, the driver stays as it is, and any probe or measured run whose
+   launcher exit is not 0 is "not shipped", recorded by hand under this rule.
+
+**Reason.** The isolation claim that makes the scores readable is what an unclean teardown leaves unproven, so complete files do not
+repair the run. Without this rule S1 to S5 could all hold for it. A host safety stop is different: it is an observed behaviour of the
+measured session.
+
+**Alternatives discarded.** "Negative" for all of them (turns an instrument fault into a statement about the skill). Keeping a
+visible miss as negative and only a visible pass as inconclusive (the doubt about isolation is the same). Accepting complete files
+in spite of the exit. Running the affected host again.
+
+**Risk.** An interrupt or a leftover process can spend the set of a skill that would have passed. In T021 such a batch cannot be run
+again on the same pair (C7). The marker is on the measuring machine only.
+
+**How to undo it.** Before the T020 freeze, a dated note. Afterwards only a dated owner record can re-class a verdict; the ledger
+keeps the raw exit.
+
+**What forces a review.** A driver exit that is not listed; a run that exits 0 whose ledger entry has no exit field; an owner
+instruction before T021 starts.
+
+**Evidence.** Read on 2026-12-22 in the T020 branch, which is not merged (commit 711ac7d0), `scripts/spec080_cycle2.py`:
+`command_run` returns the teardown exit after `run_batch` has already written status "complete"; `check_t023` reads only that
+status; `run_one_host` maps every other exception to "driver-exception". `scripts/spec080_cycle2_run.sh`: exit 6 is produced after
+Python has ended. Item 5 is not implemented or tested there.
+
+**What the second agent changed.** Item 4 (as first written, a passing score with an unclean teardown would have led to case D and "not
+shipped"), the limits on the marker, the sentence of item 3 and the fallback. The transcription keeps case G for a probe whose
+cleanup failed after a session started, and case J for a marker of the batch's own record with no session.
+
+Texts changed: C7, S080-D2 (confirmation), S080-D3 (table), S080-D5 (conduct, S1), S080-D7 (rows C, D and G).
+
+## S080-D13: launcher refusals and a changed delegation record
+
+**Question.** Which end state applies when the launcher refuses on C0, or on C1 to C8 during T021, and the cause is not cleared?
+
+**Decision as applied.** Row K, the wider row J, the wider row E and rules 9 and 10 of S080-D7. A refusal is not a result about the
+skill. It counts only if it is on `develop` before the first T021 session; otherwise rule 7 of S080-D7 applies to these stops as
+first written.
+
+Refusal codes, as in the T020 branch at 711ac7d0. The pull request that merges T020 checks this list against its code.
+
+| Row | Refusal code or cause |
+|---|---|
+| A | A recorded driver or scorer defect; `driver-changed` or `changed-after-first-batch` when the change is a fix of one |
+| B | `codex-cap` in T021 |
+| C | `two-voided-batches`; `session-cap` or `iteration-cap` when a condition of row C holds |
+| D | `session-cap` or `iteration-cap` otherwise |
+| E | `brief-overlap`; the causes of row E that have no code |
+| F | `codex-cap` when the brief is filled (rule 1) or before the probe |
+| G | `probe-not-clean` after a probe in which a host session started |
+| Rule 9, no row | `delegation-missing`, `delegation-changed` |
+| K in T021, J in T023 | Every other code, `delegation-not-ancestor` and `delegation-mismatch` included, under rule 10 |
+
+**Reason.** Nothing was measured when a launcher refuses, so the state is "blocked" with the cause named, which is one of the end
+states that the owner's instruction lists. The delegation record is also the authority for closing HAR.3 and moving issues. A
+closure cannot rest on a record whose bytes changed.
+
+**Alternatives discarded.** Leaving these stops under rule 7 (HAR.3 open with no reopen condition). Treating a C0 failure as case A (it
+is not a defect). T012 "not shipped" (an authority problem is not a statement about the skill). Voiding batches that ran before the
+change.
+
+**Risk.** The launcher does not see an owner instruction written in another file. The orchestrator stops by hand on any new owner
+instruction. This is a limit of the check.
+
+**How to undo it.** Before the first T021 session, a dated note; rule 7 then applies again. Afterwards a later dated owner record
+supersedes the state.
+
+**What forces a review.** A refusal that this list does not place in one row; a change of the delegation record on `develop`; an owner
+instruction about cycle 2 stops before T021 starts.
+
+**Evidence.** Delegation record, section 2 (end states) and section 3 (closing and moving issues); C0 and S080-D7; the closure order,
+"Rules for every step" and Step 5; `check_delegation` in the T020 branch.
+
+**What the second agent changed.** The exception first covered only a change of the quoted authorization to close and move issues; it
+now covers any change of the record (rule 9). Row E gained the failed hand check, because no row had T021 ticked and T022 blocked by
+C0. Rule 10 stops row K from being a way out of cycle 2, and the code list was added.
+
+## S080-D14: the one repeat of a voided batch
+
+**Question.** How is the one repeat that C7 allows named, and when may it start?
+
+**Decision as applied.** The authorization record of the repeat is `evidence/dev/authorizations/<host>-it<k>-repeat.json`, a
+full record
+with the same schema, the iteration number k and `repeatOf` set to the path of `<host>-it<k>.json`. In every other record
+`repeatOf` is null. The launcher starts it only if, in the ledger at the authorization commit:
+
+1. for that host and that pair there is exactly one batch, the original, with status "voided" (ended by a declared limit with no
+   scored prompt);
+2. that batch is the most recent batch of that host; otherwise it refuses with `repeat-not-allowed`;
+3. the `hosts` entry (model, version, credential route) and the toolchain of the repeat equal those of the original.
+
+The repeat runs all 20 prompts. Its sessions count against the session cap, and it takes no new iteration number. C0 to C8 apply to
+it, a dry run of the same day included. There is no second repeat: a voided repeat makes two voids in a row (case C). A T023
+batch has no repeat.
+
+If conditions 2 and 3 are not implemented before the T020 freeze, the repeat is not used: a voided batch is followed by the next
+iteration or by case C.
+
+**Reason.** Distinct names let the chain check of S080-D9 tell the two records apart. "Nothing scored" is the state that the driver
+wrote and not a judgement made after seeing data.
+
+**Alternatives discarded.** Reusing the first path (overwrites history). A free counter (allows more than one repeat). Counting the
+repeat as an iteration (a provider limit would cost a real one). A repeat after a few scored prompts (selection after seeing
+scores).
+
+**Risk.** A repeat started while the limit still holds is voided again and ends T021 as case C.
+
+**How to undo it.** Before the T020 freeze, a dated note. Afterwards the launcher is fixed, but nobody has to use the repeat.
+
+**What forces a review.** A void whose cause is not a declared limit; a need to repeat on another host version; a path to a second
+repeat.
+
+**Evidence.** C5 and C7. T020 branch at 711ac7d0: `AUTHORIZATION`, `parse_authorization`, `check_repeats` and `check_caps` implement
+the name, `repeatOf`, condition 1 and the counts. Conditions 2 and 3 are not implemented there: `check_repeats` compares only the
+batches of the same pair, and `check_caps` skips the iteration order for a repeat.
+
+**What the second agent changed.** Conditions 2 and 3. As implemented, a repeat could run after a later iteration had been scored on
+another pair, which is a choice made after seeing data, and a second void would then not be the second in a row.
+
+## S080-D15: no batch starts on a changed delegation record
+
+**Question.** S080-D9 mentioned a dated note after a change of the delegation record. How does the launcher accept it?
+
+**Decision as applied.** It does not. `delegation.changeNote` is null in every authorization record. If the delegation record at the
+authorization commit or on `origin/develop` differs from its blob at X, the launcher refuses with `delegation-changed`, for old and
+new authorizations alike, and it checks this before `delegation-mismatch`, so that the code names the cause. Only restoring the
+bytes at X on `develop`, by a reviewed pull request, clears it. T020 removes the note path, or leaves it unreachable with a refusal
+test, before its freeze. A change that stays ends the batches of this launcher, and rule 9 of S080-D7 applies.
+
+**Reason.** The caps, routes and budget of the launcher are constants taken from the owner's words, and a frozen launcher cannot follow
+a change of them. The closure order already forbids editing the record after it merges, so a change is either an owner act or a
+mistake of an agent, and neither is settled by a note that agents write, review and merge.
+
+**Alternatives discarded.** Accepting any change with a note (the T020 code as first written). Accepting a note if the quoted lines are
+unchanged (the first decision): the headings, the preamble and section 6 also limit the delegation, and moving a quoted line
+between sections would pass. A field in the note that says "authorizations unchanged" (the launcher cannot check it).
+
+**Risk.** A correction of a typing error blocks every batch until it is reverted.
+
+**How to undo it.** Before the T020 freeze, a dated note. Afterwards the launcher is fixed; restore the bytes at X.
+
+**What forces a review.** The delegation record is edited on `develop`; the owner gives a new instruction for this plan.
+
+**Evidence.** C0 and S080-D9 item 1; the closure order, "Rules for every step"; delegation record, sections 1 to 6; T020 branch at
+711ac7d0: `check_delegation` (equal bytes at X, at the authorization commit and on `develop` pass) and `check_change_note` (to be
+removed).
+
+**What the second agent changed.** The first decision kept the note path and added a hash of the quoted lines. The second agent's
+option, no acceptance path, replaces it. The transcription added the order of the two refusals, because a changed record would
+otherwise show as `delegation-mismatch`, which S080-D13 places in another row.

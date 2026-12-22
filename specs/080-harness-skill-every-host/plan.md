@@ -65,11 +65,13 @@ together, with the T023 worst case reserved first; this takes the place of the E
 development cap and of the EUR 8 to 22 estimate. T020 delivers the driver, the ledger, the
 budget stop and the launcher, and freezes them before T021. The T022 author brief is frozen
 before the first T021 session. T012, T013 and T015 follow the release rule in the amendment of
-the same date in `spec.md`. Before the first T021 authorization, one pull request sets the plugin
-version to alpha.10 and two builds of one commit made on different days are compared; after it, the
+the same date in `spec.md`. Before the T020 freeze, one pull request adds the neutral paragraph of S080-D11
+to the `harness_cli.py` docstring. After it and before the first T021 authorization, another sets the plugin
+version to alpha.10 and the two build comparisons of S080-D6 item 6 are made (one commit on two
+days; two commits with equal digests); after it, the
 inputs of the CLI source digest (S080-D6) are frozen except for the single change of an iteration.
-Publication waits for SPEC-079 T009 and T010 (gate P-079). S080-D7 gives the end state of every
-stop.
+Publication waits for stage 1 of gate P-079 (S080-D6 item 2) and for every "before the tag" step of the T015 checklist;
+while one is missing, a pass ends in case H. S080-D7 gives the end state of every stop.
 
 ## Technical context
 

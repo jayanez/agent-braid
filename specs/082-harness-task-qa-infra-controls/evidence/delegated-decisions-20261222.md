@@ -229,7 +229,7 @@ lists two tasks that were never built?
 11. A statement that this freeze does not by itself start the owner decision of 2026-12-13 to seal
     SPEC-083 T009 after the freeze. Sealing stays an owner act.
 12. The dependency "T009–T015" as an open point: T012 and T013 are open, so it is not met as written.
-    The reading "each of T009 to T015 is in a recorded terminal state" is listed for the owner to
+    The reading "each of T009 to T015 has a recorded end state" is listed for the owner to
     confirm. Its basis is `spec.md:568-571`: evidence "passing or failing". The freeze does not rest
     on that reading; the T016 tick does.
 13. The result of each condition (a) to (h) of the T016 amendment, and the 20 `forbiddenClaims` of
@@ -240,8 +240,9 @@ lists two tasks that were never built?
 - the delegation record is in the repository and cited. It is
   `docs/development/plans/har-owner-delegation-20261222.md`; its reading 6 admits a delegated freeze
   that is labelled as such;
-- conditions (a) to (h) of the T016 amendment in `tasks.md` hold, including the six named suites run
-  to completion with 0 failures.
+- conditions (a) to (h) of the T016 amendment in `tasks.md` hold. Condition (h) needs the six named
+  suites with 0 failures, 0 errors and 0 skipped tests, with `jsonschema` installed, and their run counts
+  or the CI `validate` run in the freeze record.
 
 Then exactly one field changes in `corpus/manifest.json`, `status` from `draft` to `frozen`, and a
 dated line in the `tasks.md` of SPEC-083 and of SPEC-084 hands over the manifest hash and says that
@@ -309,7 +310,8 @@ reason. It added two suites that read the committed corpus, the per-entry valida
 on placeholder commitments and item 11.
 
 **What the independent review of the pull request changed.** The first applied text ticked T016 in
-Part B while item 12 was still waiting for the owner. The tick now waits too.
+Part B while item 12 was still waiting for the owner. The tick now waits too. Condition (h) asked only for
+0 failures, which a suite skipped for lack of `jsonschema` meets; it now also excludes errors and skips.
 
 ## S08x-D4: the amendment that admits a delegated freeze
 
@@ -347,7 +349,7 @@ for the freeze.
 **Checks.** `evidence/t016-freeze.json` cites the amendment and gives the result of each condition;
 no file made under it is labelled human or owner; the diff of the cycle touches no requirement text.
 
-**Evidence.** `docs/development/plans/har-owner-delegation-20261222.md` (sections 1, 3, 5 and 6);
+**Evidence.** `docs/development/plans/har-owner-delegation-20261222.md` (sections 1, 4, 5 and 6);
 `schemas/0.3.0-experimental/harness-corpus-manifest.schema.json:28-34`; `GOVERNANCE.md:13-14`
 (structural checks are not founder approval);
 `specs/083-capability-regression-evals/contracts/regression-protocol.md:66-83` (the ledger is kept
@@ -441,7 +443,9 @@ stand.
    and SPEC-083 in `docs/development/SPEC_MILESTONE_INDEX.md` change in the same pull request.
 2. After the merge and before the apply, the issue of every unticked SPEC-082 and SPEC-083 task
    (#1554, #1558, #1559, #1571, #1572, #1573, and #1562 if T016 is unticked) and the parents #1546 and
-   #1563 are moved by hand to Deferred and read back. Then come the scoped audits of #37 and #24, the
+   #1563 are moved by hand to Deferred and read back. The four closed SPEC-084 issues #1575, #1576,
+   #1577 and #1581, which step 3 of the closure order moved to Deferred, are moved back by hand to HAR.4
+   and read back. Then come the scoped audits of #37 and #24, the
    apply with the printed digest, and a second audit with no operation.
 3. The opening condition of that pull request reads: "#37 shows 0 open issues, apart from the issues of
    the unticked SPEC-082 and SPEC-083 tasks and their two parents, listed by number in the pull
@@ -454,7 +458,7 @@ stand.
    | Issue | Task | End state in the comment |
    |---|---|---|
    | #1554, #1558, #1559 | SPEC-082 T008, T012, T013 | "private scope moved, not done; public scope done" |
-   | #1562, if T016 is unticked | SPEC-082 T016 | "freeze recorded; tick awaits the owner's confirmation of the dependency reading", or "corpus freeze not recorded" with the state of S082-D3 |
+   | #1562, if T016 is unticked | SPEC-082 T016 | "freeze recorded; tick awaits the owner's confirmation of the dependency reading", or "freeze record written, status flip awaiting owner" (S082-D3, Part B) |
    | #1571 | SPEC-083 T008 | "not done by owner decision of 2026-12-01" |
    | #1572 | SPEC-083 T009 | "blocked on owner act (seal and ledger entry)" |
    | #1573 | SPEC-083 T010 | "blocked: no admissible trial source and no sealed registration; no verdict" |
@@ -499,7 +503,8 @@ for a successor issue; or a scoped audit of #37 or #24 shows an unexpected opera
 
 **Checks.** `python3 scripts/sync_github_tracking.py source` and `tests/test_github_tracking.py` pass,
 with `task_state_overrides` still holding three keys and no new cancellation; the second audits of #37 and
-#24 show no operation; every issue named in item 2 is open in Deferred.
+#24 show no operation; every SPEC-082 and SPEC-083 issue named in item 2 is open in
+Deferred, and the four SPEC-084 issues named there are closed in HAR.4.
 
 **Evidence.** `scripts/sync_github_tracking.py:31-71` (cancellations), `:302` (state from the source) and
 `:439-450` (`set_state`); `tests/test_github_tracking.py:163-167` and `:227`;

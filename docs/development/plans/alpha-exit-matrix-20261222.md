@@ -60,7 +60,8 @@ needs founder acceptance).
 **What the second agent changed.** The freeze anchor became a commit and a hash in a second commit. The state known today
 moved to its own section. A fixed count of affected assurance records was removed: editing `GOVERNANCE.md`,
 `ARCHITECTURE.md`, `docs/adr` or `schemas` moves the authority hashes of current-mode assurance records
-(`scripts/validate_spec_kit.py:21-23`, `scripts/validate_spec_kit.py:47-48`), and the count is computed when such an edit is proposed. It also asked the header to
+(`scripts/validate_spec_kit.py:21-23`, `scripts/validate_spec_kit.py:47-48`), and the count is computed when such an edit is
+proposed. It also asked the header to
 say whether the delegation is recorded; the record now exists and is cited above.
 
 ### AXM-V: verdict rule
@@ -80,7 +81,9 @@ say whether the delegation is recorded; the record now exists and is cited above
    results are history and never a pass.
 5. Every row cites `path:line`, a commit or a run id.
 6. These items are met only by a dated, quoted record of the person named: AXM-01 record approval, AXM-04 validity definition
-   (SPEC-089 T001), AXM-06(e), AXM-10, AXM-11(a) and (c), and the owner decisions of AXM-13.
+   (SPEC-089 T001), AXM-02 (item 14, the files under owner decision 11, the founder's acceptance for items 8 and 26, and the
+   owner's write for item 25 and the repository description), AXM-06(e), AXM-07 (a paid route), AXM-10, AXM-11(a), the
+   OQ-3 answer of AXM-11(b), AXM-11(c), and the owner decisions of AXM-13.
 7. The evaluator writes "prepared", never "approved", "declared" or "exited". The founder declares or declines in a dated
    record, and may decline at 13 of 13.
 8. A waiver is a dated founder record that names the row and the reason. It is reported publicly as "row waived", not "row
@@ -245,7 +248,9 @@ means that an agent can declare the row for the founder.
   release and the repository description stay with the owner. Item 14, and any item whose fix edits a file of SPEC-048,
   SPEC-050, SPEC-065 or SPEC-067 covered by owner decision 11 of 2026-12-13
   (`docs/development/plans/har-owner-packet-20261213.md:61`, section 7), is resolved only after a separate dated owner
-  decision. Until then the item is open and the row is not met.
+  decision. Until then the item is open and the row is not met. Items 8 and 26 are resolved only by an edit under `docs/adr`. No
+  pull request of the HAR closure plan makes one; such an edit needs the founder's acceptance and a recomputation of the
+  affected assurance authority hashes. Until then both items are open and the row is not met.
 - **Coverage.** HAR for its own rows. The rest belongs to BL.6 #40, Host parity #39, M4.9 #38, S1.5 #26 and VIS.1 #25.
 - **Why this threshold.** `GOVERNANCE.md:28-35` requires disclosure of failed experiments and prompt correction of material
   errors. Any number above zero would accept a known false statement.
@@ -282,8 +287,11 @@ means that an agent can declare the row for the founder.
   such measure has a positive confirmatory result in this repository today, and the exit documentation says so.
 - **Stops.** A miss is negative and is not rerun on the same set. If T021 exhausts its iterations or sessions on scored
   results, SPEC-080 T012 is recorded "not shipped" from the T021 stop record. If money or a provider limit stops it, that is
-  not a result, and T012, T013, T015, T022 and T023 move to Deferred (reading 5). In both cases this row has no evidence from
-  SPEC-080.
+  not a result (reading 5); neither is a stop for an instrument fault, a defect or a launcher refusal, or a cap reached after a
+  declared limit voided or left incomplete a batch (S080-D7). A stop leaves the tasks concerned unticked and moves nothing; if
+  any task is unticked, the whole
+  spec moves to Deferred in the HAR.3 closing pull request (S080-D7 and S080-D8 in the SPEC-080 delegated decisions). In every
+  such case this row has no evidence from SPEC-080.
 - **Alternatives discarded.** No such row (a product with only negative results is not a beta). Parallel speedup as the
   requirement (SPEC-021 G4 is a recorded NO-GO and governance does not require it). The SPEC-079 share of valid calls among
   calls made (it depends on invocation and was not a preregistered target).
@@ -338,8 +346,10 @@ means that an agent can declare the row for the founder.
 
   | Command | Corpus | Scenarios | SHA-256 of the corpus file |
   |---|---|---|---|
-  | `python3 scripts/run_software_benchmark.py` | `examples/analysis/software-benchmark.json` (`software-m1-v2`) | 9 | `206be3534e27f6cbdccaf4c8de146ba3c26e26ab877aa369541134fbf7535167` |
-  | `python3 scripts/run_git_benchmark.py` | `examples/analysis/git-benchmark.json` (`git-m1-v2`) | 6 | `89abd151feb34f7c93912b361bcd869932ba32157b90942af786f9cf0d7831e9` |
+  | `python3 scripts/run_software_benchmark.py` | `examples/analysis/software-benchmark.json` (`software-m1-v2`) | 9 |
+  `206be3534e27f6cbdccaf4c8de146ba3c26e26ab877aa369541134fbf7535167` |
+  | `python3 scripts/run_git_benchmark.py` | `examples/analysis/git-benchmark.json` (`git-m1-v2`) | 6 |
+  `89abd151feb34f7c93912b361bcd869932ba32157b90942af786f9cf0d7831e9` |
 
   Both print a field `falseSafeCount`. The software command raises an error on any mismatch
   (`scripts/run_software_benchmark.py:72-73`), so it can never print a count above zero; a false-safe case ends as a failed
@@ -521,7 +531,10 @@ means that an agent can declare the row for the founder.
 - **Evidence.** A dated D6 record that names the release and gives the roles of participant and observer without personal
   data, the review file, and the quoted approval line. If the founder is the participant, the record says so.
 - **Who can satisfy it.** (a) and (c) only a person and the founder. For (b) an agent may run a Codex or Claude Code model at
-  a fixed commit, as the owner allowed on 2026-11-26 (`specs/050-braid-harness-adaptation/spec.md:112`). The Luna review
+  a fixed commit, as the owner allowed on 2026-11-26 (`specs/050-braid-harness-adaptation/spec.md:112`), but only on a host
+  outside the laboratory machine. The agent has none, so the review is not obtained until the owner supplies a host or the
+  founder records another reading (S050-O5 in the [SPEC-050 delegated
+  decisions](../../../specs/050-braid-harness-adaptation/evidence/delegated-decisions-20261222.md)). The Luna review
   stays with the owner (section 6 of the delegation record). A simulated observation or a model review never satisfies (a) or
   (c).
 - **Coverage.** HAR.3, SPEC-050 T012 (#653).
@@ -531,7 +544,9 @@ means that an agent can declare the row for the founder.
 - **If the harness skill does not ship.** (a) is not evaluable and the row is not met.
 - **Alternatives discarded.** The three-case Loom comparison (another product, not D6). An agent playing the observer (barred
   by the delegation). N of 5 external users (no such group exists).
-- **Risk.** The row depends on T023 and on the alpha.10 publication. **Undo.** None for a criterion. **Review if** the
+- **Risk.** The row depends on T023 and on the alpha.10 publication, which also needs the SPEC-079 T009 review and T010
+  converge record, owner acts (gate P-079, S080-D6 item 2). A pass without them publishes nothing and leaves (a) not evaluable. **Undo.** None for a criterion.
+  **Review if** the
   founder records another D6 definition.
 - **What the second agent changed.** Both D6 records are cited, the finding rule is marked as proposed, and roles are
   disclosed. The transcription narrowed (b), because section 6 of the delegation record leaves the Luna review with the
@@ -600,7 +615,8 @@ number is under `specs/`.
 
 1. **Tracking audit.** STATUS:38-39 says that the audit reports `operations: []`. The push run 51057666396 on `ba7588d4`
    failed, as did 51055018664 on `3584d764` and the scheduled run 50863263183 on `a482cc1d`.
-2. **Milestone table, open/closed.** The STATUS figure comes first and the GitHub figure second. HAR.3 STATUS:67 13/30, 8/35. Deferred STATUS:68 58/34,
+2. **Milestone table, open/closed.** The STATUS figure comes first and the GitHub figure second. HAR.3 STATUS:67 13/30, 8/35.
+   Deferred STATUS:68 58/34,
    61/34. S1.5 STATUS:70 31/27, 32/27. BL.2c STATUS:80 4/9, 3/10. HAR.4 STATUS:81 67/6, 27/61. M4.9 STATUS:82 13/0, 10/3.
    Host parity STATUS:83 26/0, 20/6. BL.6 STATUS:84 0/0, 27/20.
 3. **BL.6 text.** STATUS:277 says that no rollout was run. `090-lightning-evaluation-v2/tasks.md:41`,
@@ -707,7 +723,6 @@ and adds them to the addendum.
 - Whether the retry turns of the SPEC-080 driver count against the session caps, and which hashes the driver checks.
 - The installed OpenCode version, which is outside the repository.
 - Whether the SPEC-084 terms draft still matches the provider pages; the pages were not read for this file.
-- The statement that no commit ever held a passing T005 or T006 record of SPEC-084.
 - A reference to an old issuance in the SPEC-050 Luna packet.
 - Whether the retention text of the SPEC-050 capability report conflicts with the 30 days of D4.
 - Whether the quota field asked for in SPEC-084 landed completely with #1981.
@@ -716,6 +731,8 @@ and adds them to the addendum.
 
 **Checked and not a contradiction.**
 
+- No commit holds a passing T005 or T006 record of SPEC-084: `git log --all` over `evidence/t005-cost.json` (d1e1658c, 5d759473,
+  08faad34, 4af1f700) and `evidence/t006-network.json` (d1e1658c) shows status `planned` in every version.
 - EUR 0, per-batch yes lines and the typed terminal line for SPEC-080 T021 and T023: replaced by section 3 and readings 2 and
   4 of the delegation record.
 - SPEC-065 file lists: reconciled by the later packet of 2026-12-22.
@@ -744,7 +761,8 @@ and adds them to the addendum.
 Search, at `ba7588d4`, read together with the subcommands registered in `agent_braid/cli.py`:
 
 ```text
-git grep -niE 'experimental|opt-in|off by default|default[- ]off' ba7588d4 -- README.md docs/tooling docs/forecast docs/system-one/README.md
+git grep -niE 'experimental|opt-in|off by default|default[- ]off' ba7588d4 -- README.md docs/tooling docs/forecast
+docs/system-one/README.md
 ```
 
 The test column names a test found by reading. It was not run for this file and is not judged sufficient. "None found" means
@@ -816,7 +834,7 @@ and an evaluation must collect its own evidence on the candidate.
 | AXM-08 | The one executed rollback on record is alpha.4 to alpha.3 on Claude Code (`docs/tooling/NATIVE_PLUGINS.md:383-391`). |
 | AXM-09 | The alpha.9 builds were byte-identical and the public clone matched (`specs/066-system-one-shadow/release-acceptance-alpha9.md:32-40`). No external reproduction is recorded. |
 | AXM-10 | No compatibility statement was found. The alias decision is open. |
-| AXM-11 | No D6 record, no delta review and no portfolio approval. D6 waits for a release that contains the skill. |
+| AXM-11 | No D6 record, no delta review (not run: the agent has no host outside the laboratory machine, S050-O5) and no portfolio approval. D6 waits for a release that contains the skill. |
 | AXM-12 | Section 4.4 names the tests found. For some features the search found none or only a related one. |
 | AXM-13 | HAR.3 has 8 open and 35 closed issues, HAR.4 has 27 and 61. O1 is nine days away. |
 
