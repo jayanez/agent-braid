@@ -11,7 +11,7 @@ the owner's, and only the founder issues (NC-9). `executionAuthorization` stays 
 
 **Let it lapse, and do one re-qualification when an open task needs a native run (option A).** No open task can use
 a live issuance before 2027-01-14, and the pending fixes to the hashed lab files void any issuance made before them.
-Two defects are outside those files and could be fixed now (see "Fix now or later").
+Two defects are outside those files and are fixed separately now (see the decision).
 
 ## State on 2026-12-22
 
@@ -68,7 +68,8 @@ is already stale, since it still gives the 2026-12-17 expiry.
 **Trigger.** The first of:
 1. SPEC-084 T012 is ready to register, or T015 is ready to run (both need T007 to become feasible).
 2. The owner approves another native lab run.
-3. A security finding in the lab code that the owner wants closed.
+3. A security finding whose fix changes a hashed or pinned lab file, and that the owner wants closed before the next
+   native run.
 
 **Scope.** "Moves the hash" says whether the change voids an issuance by code. Five files are hashed into the
 environment (`harness_containment_macos.py`, `harness_lab.py`, `harness_host_claude.py`,
@@ -78,12 +79,12 @@ frozen by policy only.
 
 | Item | Where | Moves the hash | Status |
 |---|---|---|---|
-| pr-1048, second part: `refusal_evidence` prints a credential-shaped refused value as if it were a reason code | `scripts/har_t009_attempt.py` | No | Required: possible secret in output |
-| pr-1069: noise counts outside -1000..1000 are dropped | `scripts/har_t009_attempt.py` | No | Include |
+| pr-1048, second part: `refusal_evidence` prints a credential-shaped refused value as if it were a reason code | `scripts/har_t009_attempt.py` | No | Decided 2026-12-22: separate pull request now (possible secret in output) |
+| pr-1069: noise counts outside -1000..1000 are dropped | `scripts/har_t009_attempt.py` | No | Decided 2026-12-22: separate pull request now |
 | pr-1049: a failed allowed compile drops the denied exit code | `harness_containment_macos.py`, `_compile_check` | Yes | Include |
 | pr-1363: `model_matches` accepts equal non-string values | `harness_host_claude.py` | Yes | Include |
 | A transport-side refusal does not name the failed start condition in `quota.json` | probe module, [result, section 2](../../../specs/065-native-claude-containment/evidence/t009-20261215-result.md) | Yes | Include |
-| R-PURGE-7: refuse when a process of an earlier run survives | [re-check](../../../specs/065-native-claude-containment/evidence/recheck-t012-requal-20261214.md) | To check | Decide at triage |
+| R-PURGE-7: refuse when a process of an earlier run survives | [re-check](../../../specs/065-native-claude-containment/evidence/recheck-t012-requal-20261214.md) | Yes, if fixed in the purge code | Decide at triage |
 | CRED-05 first-init classifier; `sessionsStarted` cross-check; R-PURGE-3, -4 and -6; PROC-ESC-1 and -2; the `_session_row` failure that ends as `bundle-drift` | same re-check | To check | Decide at triage |
 | T012-04 to T012-18 (T012-15, -17 and -18 change claim wording only); residuals R1 to R17 | [Codex review](../../../specs/065-native-claude-containment/evidence/review/codex-t012-20261118.json), [owner review](../../../specs/065-native-claude-containment/reviews/owner-review-a768e6d3.json) | Varies | Decide at triage |
 | Quota account field, effort passing (also T012-07), tools the shadow needs, pinned helpers | [decisions 8, 16 and 19](../FOUNDER_DECISIONS_20261130.md) | Yes | Only if the trigger is SPEC-084 |
@@ -113,10 +114,10 @@ be named in the founder question.
 
 The founder decided both points as guided questions in the orchestrator session of 2026-12-22:
 
-1. **Option A.** The 2026-12-15 issuance lapses on 2027-01-14T14:51:03Z. One re-qualification follows when a trigger
+1. **Option A** ("Let it lapse (Recomendado)"). The 2026-12-15 issuance lapses on 2027-01-14T14:51:03Z. One re-qualification follows when a trigger
    above fires. It needs its own founder decision, a dated execution sheet and the owner's native steps.
-2. **Fix now.** pr-1048 (second part) and pr-1069 are fixed in their own pull request, tests first, with an
+2. **Fix now** ("Now, in a separate PR (Recomendado)"). pr-1048 (second part) and pr-1069 are fixed in their own pull request, tests first, with an
    independent security review of the changed lines. This replaces the 2026-12-16 deferral for these two items only.
    The other deferred items keep it.
 
-Neither decision authorizes a native session, an issuance or a merge.
+Neither decision authorizes a native session, quota use, an issuance or a merge.
