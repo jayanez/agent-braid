@@ -789,8 +789,8 @@ class BuildTests(Scratch):
     def setUp(self):
         super().setUp()
         self.w = self.world()
-        self.w.authorize(edit=self.w.set_auth(toolchain={**TOOLCHAIN, "python": platform.python_version(),
-                                                         "pip": c2.package_version("pip")}))
+        self.enterContext(mock.patch.object(c2, "package_version", return_value=TOOLCHAIN["pip"]))  # the environment may have no pip
+        self.w.authorize(edit=self.w.set_auth(toolchain={**TOOLCHAIN, "python": platform.python_version()}))
         self.batch = self.w.gate()
         self.plugin = self.tmp / "plugin"
         skill = (self.w.repo / c2.SKILL).read_bytes()
@@ -829,6 +829,9 @@ class BuildTests(Scratch):
                 (self.plugin / name).write_text(value if isinstance(value, str) else json.dumps(value))
                 self.refused(code, c2.check_build, self.batch, self.plugin)
                 (self.plugin / name).write_bytes(kept)
+        for version in ("25.4", "absent"):
+            with mock.patch.object(c2, "package_version", return_value=version):
+                self.refused("toolchain-mismatch", c2.check_build, self.batch, self.plugin)
         self.verify.side_effect = ValueError("bad")
         self.refused("plugin-unverified", c2.check_build, self.batch, self.plugin)
 
