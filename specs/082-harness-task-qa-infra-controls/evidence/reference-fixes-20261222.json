@@ -9,8 +9,8 @@
   "file": {
     "path": "scripts/har_t009_attempt.py",
     "sha256Before": "247ebd9328bf4743ef893d77592d2472fc2f7a9d7ae447430e6d8620e03ad673",
-    "sha256After": "3e501b50c9975c7e22be835014424edbedc734ab67f8fe27dc6834a25f32dcd2",
-    "issuance": "The script is listed as an input of the 2026-12-15 attempt in specs/065-native-claude-containment/evidence/t016.json. It is not part of the environment hash or the probe catalog that the issuance binds, so neither moves. The attempt ran with the previous version."
+    "sha256After": "9d87cbc7fbf28cdc2cc7dceb5f7d26ea3b649df2b211b6f869ab4e1bd2c9ef69",
+    "issuance": "The script is listed as an input of the 2026-12-15 attempt in specs/065-native-claude-containment/evidence/t016.json. It is not part of the environment hash or the probe catalog that the issuance binds, so neither moves. This corrects the 2026-12-16 record, which gave \"hash input\" as the reason for deferring. The attempt ran with the previous version."
   },
   "entries": [
     {
@@ -23,6 +23,8 @@
       "tests": [
         "ErrorDiagnosisTests.test_a_credential_shaped_value_is_never_printed_as_a_code",
         "ErrorDiagnosisTests.test_every_reason_the_lab_modules_raise_is_a_listed_code",
+        "SelfCheckTests.test_a_backend_refusal_of_the_auth_launch_is_a_fixed_reason",
+        "SelfCheckTests.test_a_refused_startup_launch_is_a_fixed_reason",
         "SelfCheckTests.test_a_refusal_reason_outside_the_list_is_not_printed_by_the_self_check"
       ]
     },

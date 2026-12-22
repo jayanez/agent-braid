@@ -480,7 +480,8 @@ backend's fixed reason code and `stage` says where it stopped (`mechanism-or-wor
 `compile-check` or `f4-probes`). After a refusal the probes the check did not reach are run one by
 one and marked `"supplementary": true` (after `self-check-allowed`, an escape, they are not run and show
 `not-run`), and `backendRefusals` lists the refusals of the nested runs
-(entry `fixture`, `launch` or `launch-probe` and the fixed reason code). Nothing printed is a
+(entry `fixture`, `launch` or `launch-probe` and the fixed reason code). A reason outside the launcher's
+list is shown as `unlisted-reason`: its text is withheld, so report it before trying again. Nothing printed is a
 path, account name, hash or value. After a passing pre-session check the self-check runs one more stage,
 `auth`: `claude auth status` under the same launch profile and environment as a session, with the token of
 step 9b. Claude Code documents it as exiting 0 when logged in and 1 when not, with no model call, so it

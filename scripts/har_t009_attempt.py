@@ -659,12 +659,12 @@ REASON_CODES = frozenset("""
     arena-listener-failed arena-path-too-long attempt-exhausted auth-token-invalid backend-failed build-mismatch
     bundle-drift bundle-exists cancelled-before-launch catalog-hash-mismatch catalog-not-bound
     cli-version-unsupported client-hello-unavailable config-dir-busy config-dir-over-bound config-purge-failed
-    containment-unqualified credential-scan-unavailable credential-unreadable dedicated-user-required
+    containment-unqualified credential-scan-unavailable credential-unreadable dedicated-user-busy dedicated-user-required
     dedicated-user-unsafe disk-limit-exceeded env-deny-present environment-drift executable-drift
     executable-mismatch executable-unavailable fixture-drift host-mismatch init-missing invalid-arena-parent
     invalid-backend invalid-backend-result invalid-catalog invalid-compatibility invalid-context invalid-entry
     invalid-environment invalid-expected-hash invalid-fixture invalid-host-request invalid-inputs
-    invalid-lab-request invalid-launch-plan invalid-limits invalid-mode invalid-model invalid-policy
+    invalid-lab-request invalid-launch invalid-launch-plan invalid-limits invalid-mode invalid-model invalid-policy
     invalid-probe-request invalid-profile invalid-qualification invalid-quota invalid-session invalid-transport
     invalid-transport-result invalid-version launch-failed launch-probe-profile-drift launch-probe-unsupported
     live-init-unsupported mechanism-drift mechanism-unavailable native-host-unqualified operator-account-unresolved

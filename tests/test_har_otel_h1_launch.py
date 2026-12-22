@@ -35,7 +35,7 @@ UNTOUCHED = {
     "scripts/har_t008_install.sh": "4579856782d2a20bb668041c3c60d020c81b81af118b29de55d9013b860705e0",
     "scripts/har_t008_unit.py": "8695a2bbfb071b6109f80dfa96ff3ed59f18cfb47e04332247b69db0860c1599",
     "scripts/har_t009_launch.sh": "b14933019be52e029a6754ce99277f502b626141462129ea9e6a876f4d29f4a4",
-    "scripts/har_t009_attempt.py": "3e501b50c9975c7e22be835014424edbedc734ab67f8fe27dc6834a25f32dcd2",
+    "scripts/har_t009_attempt.py": "9d87cbc7fbf28cdc2cc7dceb5f7d26ea3b649df2b211b6f869ab4e1bd2c9ef69",
     "scripts/har_t014_cohort.py": "995c72778e329e1479613a2091a9f777b7eeed87aa45a190377ea7f3e9ff6d85",
     "scripts/har_otel_capture.py": "9b839ca5f65a72409fdb544e6cc2a0b70bf32cf445025406c3b57ff5e531f351",
     "scripts/har_otel_h1.py": "28ccf91d6e1657b49658bc992cba563b4796b15e8f7b6eab80cff514ef51ace0",

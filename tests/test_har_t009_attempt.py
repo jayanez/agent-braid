@@ -1017,6 +1017,8 @@ class ErrorDiagnosisTests(unittest.TestCase):
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and getattr(node.func, "id", None) in raisers:
                     raised |= set().union(*(literals(arg) for arg in node.args))
+                elif isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "_refuse":
+                    raised |= literals(node.args[1])  # (entry, reason)
                 elif isinstance(node, ast.FunctionDef) and node.name in ("_require", "__init__"):
                     raised |= {v for d in node.args.defaults for v in literals(d) if v.startswith("invalid-")}
                 elif isinstance(node, ast.FunctionDef) and node.name == "session_refusal":
@@ -1200,6 +1202,7 @@ class SelfCheckTests(unittest.TestCase):
 
     def test_a_backend_refusal_of_the_auth_launch_is_a_fixed_reason(self):
         for raised, refusal in ((lab.LabError("auth-token-invalid"), "auth-token-invalid"),
+                                (lab.LabError(SECRET), "unlisted-reason"),
                                 (RuntimeError(SECRET), "backend-failed")):
             with self.subTest(refusal):
                 code, report, _ = self.run_check(FakeBackend(check=F4_OK, auth_raises=raised))
@@ -1258,6 +1261,7 @@ class SelfCheckTests(unittest.TestCase):
 
     def test_a_refused_startup_launch_is_a_fixed_reason(self):
         for raised, refusal in ((lab.LabError("auth-token-invalid"), "auth-token-invalid"),
+                                (lab.LabError(SECRET), "unlisted-reason"),
                                 (RuntimeError(SECRET), "backend-failed")):
             with self.subTest(refusal):
                 report = self.run_check(FakeBackend(check=F4_OK, startup_raises=raised))[1]
@@ -1374,6 +1378,8 @@ class SelfCheckTests(unittest.TestCase):
         self.assertEqual(report["probeRuns"], [
             {"entry": "fixture", "exitCode": 0, "unrelatedProcesses": 12, "unreadableProcesses": 9},
             {"entry": "launch", "exitCode": 0}])
+        self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=[backend_record(unrelatedProcesses=-1)])),
+                         [{"entry": "launch", "refused": "self-check-failed"}])
         refused = backend_record("fixture", "process-accounting-failed", unrelatedProcesses=3,
                                  unreadableProcesses=2, unattributedProcesses=5)
         self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=[refused])), [
@@ -1396,6 +1402,14 @@ class SelfCheckTests(unittest.TestCase):
         token = "sk-ant-oat01-Zq7RkT2mWv9XbN4c"
         report = self.run_check(FakeBackend(raises=lab.LabError(token)))[1]
         self.assertEqual(report["refusal"], "unlisted-reason")
+        self.assertNotIn(token, json.dumps(report))
+        backend = FakeBackend(raises=lab.LabError("self-check-failed"))
+        ran = [backend_record(token, None, exitCode=0)]
+        report = self.run_check(backend, f4=lambda probe, be: backend.run_evidence.extend(ran) or "error")[1]
+        self.assertEqual(report["probeRuns"], [{"entry": None, "exitCode": 0}])
+        with mock.patch.object(FakeBackend, "_pre_session", return_value=({"compileCheck": token}, "/w", 502)):
+            report = self.run_check(FakeBackend())[1]
+        self.assertIsNone(report["compileCheck"])
         self.assertNotIn(token, json.dumps(report))
 
     def test_a_refusal_before_the_compile_check_names_that_stage(self):
