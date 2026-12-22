@@ -22,7 +22,8 @@ from scripts import spec069_native_runs as driver
 from agent_braid import lightning_levers as levers
 from scripts import spec079_freeze as freeze
 from tests.test_lightning_runner import RunGateFixture
-from tests.test_spec091_levers import ADR_0038, CANONICAL_SKILL, ROOT, TOOLING_MCP, _Temp, arm, make_build, sha256_file
+from tests.test_spec091_levers import (ADR_0038, CANONICAL_SKILL, ROOT, TOOLING_MCP, _Temp, arm, make_build,
+                                      rewrite_inventory, sha256_file)
 
 GATE_B = 'spec091-gate-b'
 RUN_ID = 'gate-b-pilot-1'
@@ -128,6 +129,38 @@ class BoundaryTests(unittest.TestCase):
             error = refusal(self, lab_args(fx), {'HOME': '/x'}, root=fx.root)  # the recorded approval
             self.assertEqual(error.code, 'drift-session-required')
             self.assertIn(RUN_ID, str(error))  # the gate and the approval held: only the drift session is missing
+
+    def test_levers_not_default(self):  # SC-026, REQ-025 (a)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertEqual(levers.release_problems(make_build(base / 'shipped')), [])  # control: no lever, no problem
+            for flag in levers.BUILDABLE:
+                with self.subTest(lever=flag):
+                    plugin = make_build(base / flag)
+                    levers.build_arm(plugin, arm(flag))
+                    problems = levers.release_problems(plugin)
+                    self.assertTrue(any('REQ-025' in item for item in problems), problems)
+            for flag in levers.BUILDABLE:  # no promotion record exists to lift it: removing the markers still fails
+                with self.subTest(markers_removed=flag):
+                    plugin = make_build(base / f'bare-{flag}')
+                    levers.build_arm(plugin, arm(flag))
+                    provenance = json.loads((plugin / 'provenance.json').read_text(encoding='utf-8'))
+                    provenance.pop('laboratory')
+                    (plugin / 'provenance.json').write_text(json.dumps(provenance), encoding='utf-8')
+                    rewrite_inventory(plugin)
+                    self.assertTrue(levers.release_problems(plugin), flag)
+
+    def test_levers_scoped_to_claude_code(self):  # SC-053, REQ-025 (b)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            for host in ('codex', 'opencode'):  # no non-regression measurement exists for either
+                for flag in levers.BUILDABLE:
+                    with self.subTest(host=host, lever=flag), self.assertRaises(levers.LeverError) as caught:
+                        levers.build_arm(make_build(base / f'{host}-{flag}', hosts=('claude', host)), arm(flag, host=host))
+                    self.assertIn('claude-code only', str(caught.exception))
+            plugin = make_build(base / 'multi-host', hosts=('claude', 'codex', 'opencode'))
+            levers.build_arm(plugin, arm('alwaysLoad'))  # a claude-code arm on a shared package is not releasable
+            self.assertTrue(levers.release_problems(plugin))
 
 
 class LeverBoundaryTests(_Temp):

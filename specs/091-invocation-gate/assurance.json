@@ -667,10 +667,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests of the boundaries at HEAD 40c582d2 (#1807 merged in 0737c729; the file was last changed by the SPEC-079 re-freeze #1659, 40c582d2); `quick` was not run for this sync, CI of #1807 covered it. No real rollout was run.",
-              "outcome": "passed: 8 tests OK",
+              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run.",
+              "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "696f0991d93b9584077a13a68cb93e8cbf7df5389e6aaca81c54538559faa4a2"
+              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",
@@ -752,7 +752,15 @@
         {
           "given": "a release build",
           "id": "SC-026",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_boundaries",
+              "limits": "Unit tests of the release check on synthetic lever builds; no host rollout was run (EUR 0). T017 on the REQ-046 stop record of 2026-12-10; no lever ships.",
+              "outcome": "passed: 29 tests OK",
+              "path": "tests/test_spec091_boundaries.py",
+              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T017.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "BoundaryTests.test_levers_not_default",
@@ -762,7 +770,15 @@
         {
           "given": "a release build with a lever enabled for a host other than claude-code and no non-regression measurement recorded for that host",
           "id": "SC-053",
-          "obtained_evidence": [],
+          "obtained_evidence": [
+            {
+              "command": "python3.13 -m unittest tests.test_spec091_boundaries",
+              "limits": "Unit tests on synthetic lever builds; no host rollout was run (EUR 0). They show that the arm builder refuses codex and opencode arms, and that the release check refuses every lever build. The release check has no host-specific rule, so a future promotion path needs its own test. T017 on the REQ-046 stop record of 2026-12-10; no lever ships.",
+              "outcome": "passed: 29 tests OK",
+              "path": "tests/test_spec091_boundaries.py",
+              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
+            }
+          ],
           "planned_evidence": "Test or procedure output, T017.",
           "test_file": "specs/091-invocation-gate/validation-plan.md",
           "test_name": "BoundaryTests.test_levers_scoped_to_claude_code",
@@ -893,10 +909,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests of the boundaries at HEAD 40c582d2 (#1807 merged in 0737c729; the file was last changed by the SPEC-079 re-freeze #1659, 40c582d2); `quick` was not run for this sync, CI of #1807 covered it. No real rollout was run.",
-              "outcome": "passed: 8 tests OK",
+              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run.",
+              "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "696f0991d93b9584077a13a68cb93e8cbf7df5389e6aaca81c54538559faa4a2"
+              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",
@@ -1211,10 +1227,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests of the boundaries at HEAD 40c582d2 (#1807 merged in 0737c729; the file was last changed by the SPEC-079 re-freeze #1659, 40c582d2); `quick` was not run for this sync, CI of #1807 covered it. No real rollout was run.",
-              "outcome": "passed: 8 tests OK",
+              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run.",
+              "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "696f0991d93b9584077a13a68cb93e8cbf7df5389e6aaca81c54538559faa4a2"
+              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",

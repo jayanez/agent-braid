@@ -319,3 +319,22 @@ Consequences recorded with the decision:
 - Both values are written into the protocol draft's `gateB` block and are pinned by the T011 freeze.
 - D3 is unchanged: with OD-7 = 156, `eta` stays `null` and H2 is declared inconclusive before the run (OD-18).
 - The decisions authorize no rollout; T012 still needs the freeze, the owner's yes line and the T018 report (REQ-046).
+
+## Addendum (2026-12-22): T017 owner review
+
+The owner decided, as guided questions in the orchestrator session of 2026-12-22, after an independent review of the
+convergence record.
+
+| Decision | Choice | How decided |
+| --- | --- | --- |
+| T017 readings | The H1 and H3 readings of [converge.md](converge.md) are accepted: H1 supported on the T018 screen while absolute recall stays under the 0.5 floor, so no lever ships; H3 not supported as worded, because only the product name shows a clear change. | Owner, guided question; recommended |
+| T016 under the stop | Skipped. The strict text of REQ-046 (b) applies, not the row of the 2026-11-30 addendum that says T016 is not held back. | Owner, guided question; recommended |
+
+Consequences recorded with the decision:
+
+- T022 is also skipped, by REQ-046 (b) itself.
+- Resuming T016, T022 or any other gate B task needs a new dated owner decision and a newly
+  preregistered design run on new data (REQ-046 (b)).
+- `STOPPED_TASKS` in `agent_braid/lightning_gate_b.py` still lists six tasks and its comment still allows T016. The
+  code is unchanged: it reports the selection and held-out tasks of SC-057, and this record governs T016 and T022.
+- The decisions authorize no rollout.
