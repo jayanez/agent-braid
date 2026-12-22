@@ -1,0 +1,157 @@
+{
+  "recordVersion": "spec050-t012-refresh-v1",
+  "spec": "050-braid-harness-adaptation",
+  "task": "SPEC-050/T012",
+  "recordedAt": "2026-12-22",
+  "taskState": "open; T012 is not ticked",
+  "authority": "Step 1 of S050-T012 in evidence/delegated-decisions-20261222.md, decided by the tech lead agent under the owner's delegation of 2026-12-22. Run and written by a model agent (Claude Opus 5.6). Not a review or approval by any person.",
+  "candidateCommit": "ba7588d46bbd1eb2b6f66be967e04db183c90d7c",
+  "executionAuthorization": false,
+  "nativeExecution": false,
+  "qualified": "none",
+  "activated": "none",
+  "integrationRecord": {
+    "path": "specs/050-braid-harness-adaptation/evidence/integration/portfolio-20261222.json",
+    "sha256": "6e7d770d864e45a9a001cce220c86ef587e1df6f7cec608714a6b3b2fd56bd0a"
+  },
+  "result": {
+    "portfolioControls": {
+      "command": "python3.13 -m unittest tests.test_harness_integration_portfolio",
+      "exitCode": 0,
+      "testsRun": 10,
+      "skipped": 0
+    },
+    "allHarnessModules": {
+      "modules": 62,
+      "testsRun": 2483,
+      "skipped": 3,
+      "failures": 0,
+      "errors": 0,
+      "modulesWithNonZeroExit": []
+    },
+    "failedControls": [],
+    "note": "Three modules first failed to load because of the command form used; see moduleLoadErrors in the integration record. They then ran and passed."
+  },
+  "prProfile": {
+    "state": "not obtained when this record was written",
+    "source": "CI validate on the head of the pull request that carries this record",
+    "note": "No local pr or quick profile result stands in for it."
+  },
+  "staleStatements": {
+    "document": "specs/050-braid-harness-adaptation/capability-report.md",
+    "documentSha256": "525fdac62e4a2fee31a5aec6081214204dac58d23fe7127de64cc4c77b02973f",
+    "documentChanged": false,
+    "why": "The report is not edited while owner decision 11 of 2026-12-13 is unanswered for dated additions. Its stale lines are answered only here.",
+    "answers": [
+      {
+        "lines": "94-96",
+        "answer": "The native cohort (SPEC-049 T014) ran and closed as inconclusive on 2026-11-22: 15 of 15 slots used, 14 units graded, 1 not attempted. It is cited here as descriptive only: one lineage, 5 holdout cases, below the D3 minimum, units not independent, no verdict. The non-trivial arm C was in that cohort. The library ablation (arm D), the six endpoints, correction and review effort, and costs were not measured. SPEC-049 T010 published the per-axis dispositions on 2026-11-23: utility inconclusive, nothing promoted.",
+        "sources": [
+          "specs/049-harness-evaluation-learning/evidence/t014.json",
+          "specs/049-harness-evaluation-learning/evidence/t007.json",
+          "specs/049-harness-evaluation-learning/evidence/t010.json"
+        ]
+      },
+      {
+        "lines": "119-122",
+        "answer": "Still true that no Luna review, human review or founder approval of the portfolio exists. New since the text: an independent GPT-6 model review of 2026-11-24 at commit e79b33b0, with two findings, both confirmed and fixed. It is not a Luna review and not a human review. The owner accepted it on 2026-11-30 as the first half of D5; whether it meets D5 is open as OQ-3 for the founder. The delta model review was not run.",
+        "sources": [
+          "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.json",
+          "docs/development/FOUNDER_DECISIONS_20261130.md",
+          "specs/050-braid-harness-adaptation/evidence/delegated-decisions-20261222.md"
+        ]
+      },
+      {
+        "lines": "128",
+        "answer": "The owner set lifecycle retention to 30 days on 2026-11-13 (D4). Two questions stay open for the founder: OQ-17 (whether D4 and the export rule need their own requirement) and OQ-18 (whether D4 also covers lessons, traces and trial data).",
+        "sources": [
+          "specs/050-braid-harness-adaptation/owner-decisions-20261113.md",
+          "specs/050-braid-harness-adaptation/spec.md"
+        ]
+      },
+      {
+        "lines": "141-146",
+        "answer": "Line 141-142 still holds: SPEC-049 T008 is deferred and T009 abstains with pending-endpoints. Changed: SPEC-049 T004 is closed (pilot admitted on 2026-11-20, used by T014, admits no further unit); T014 and T010 are closed as described for lines 94-96. SPEC-048 T008 is closed: the Claude profile was qualified with limits (Haiku, subscription route, EUR 0) on 2026-11-20, which lapsed on 2026-12-17T22:19:29Z, and by a second founder verdict of 2026-12-16 bound to the SPEC-065 records issued on 2026-12-15, which lapse on 2027-01-14T14:51:03Z. That verdict covers the laboratory host profile; it qualifies no SPEC-050 capability. The statement that Codex is not installed was not re-checked by the founder; the disposition record carries it as an open item. The Codex profile stays refused.",
+        "sources": [
+          "specs/049-harness-evaluation-learning/tasks.md",
+          "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261120.json",
+          "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261216-verdict.json"
+        ]
+      },
+      {
+        "lines": "151",
+        "answer": "Done. docs/development/THIRD_PARTY.md lists the harness_search.py adaptation since #1326 (8cf6c75f). The report itself says so at lines 111-115.",
+        "sources": [
+          "docs/development/THIRD_PARTY.md"
+        ]
+      }
+    ],
+    "alsoStale": [
+      {
+        "lines": "60-61",
+        "answer": "The counts are those of 2026-11-12 (43 modules, 1808 tests, 3 skipped). At this commit: 62 modules, 2483 tests, 3 skipped."
+      },
+      {
+        "lines": "56-60",
+        "answer": "The guard-removal pass was not repeated at this commit."
+      },
+      {
+        "lines": "85-86",
+        "answer": "One input of the cohort record, agent_braid/harness_refinement.py, no longer matches its recorded hash (changed in #1960). The recomputed result is unchanged."
+      },
+      {
+        "lines": "71, 75 and 76",
+        "answer": "The native items named as pending there (SPEC-048 T008, SPEC-049 T014) have closed since, as described for lines 94-96 and 141-146. No SPEC-050 capability became qualified by that."
+      }
+    ]
+  },
+  "sourceAndLicenceDeltas": {
+    "comparedCommits": "7aba1b78 (#1324) to the candidate",
+    "upstreamPin": "google-research/harness2 at 1cfe254e8d25b15f37048c3730134686abe60335, Apache-2.0; unchanged",
+    "deltas": [
+      "harness_search.py: header now records that upstream fixes were reviewed through 6868817518876de8fd170c6a8354daca273b6191 on 2026-12-13; the proposer-failure and retry-feedback behaviours were adopted (SPEC-092 U1, U2, #1960); result format v0.1 to v0.2. THIRD_PARTY.md states that no new upstream bytes were added.",
+      "THIRD_PARTY.md lists harness_search.py (#1326) and has a section on SPEC-092, which adapts ideas only from two MIT sources and copies no code.",
+      "source-identity.json (SPEC-048) has a reviewedThrough entry for that upstream range.",
+      "NOTICE and LICENSES/acorn-MIT.txt: vendored Acorn parser for SPEC-080 (#1995). It is outside the SPEC-050 modules.",
+      "The other nine SPEC-050 modules carry an AGPL-3.0-only identifier; harness_search.py carries Apache-2.0. No identifier of the ten changed."
+    ],
+    "limit": "Read from the repository records and file headers. The upstream repository was not fetched and no byte comparison with it was made."
+  },
+  "codeDeltasOfTheTenModules": [
+    {
+      "pullRequest": "#1437",
+      "commit": "5f609282",
+      "subject": "E3 subprocess adapter against doubles (T004)"
+    },
+    {
+      "pullRequest": "#1649",
+      "commit": "f37c6c8a",
+      "subject": "non-contained executors refused before run (GPT-6 finding F-001)"
+    },
+    {
+      "pullRequest": "#1660",
+      "commit": "fd98149e",
+      "subject": "OpenCode in the host inventory, gates unchanged"
+    },
+    {
+      "pullRequest": "#1868",
+      "commit": "f1739080",
+      "subject": "registry lookups at the harness sites"
+    },
+    {
+      "pullRequest": "#1960",
+      "commit": "9293f207",
+      "subject": "SPEC-092 changes in harness_search.py"
+    }
+  ],
+  "unchangedFiles": {
+    "specs/050-braid-harness-adaptation/capability-report.md": "525fdac62e4a2fee31a5aec6081214204dac58d23fe7127de64cc4c77b02973f",
+    "specs/048-harness-variant-laboratory/capability-coverage.md": "35a5589c0438d28ac1cb5469c3975baefe36bc4fbaec9a537db7ee978a82bec3",
+    "specs/050-braid-harness-adaptation/tasks.md": "b56dc22870b7f1e39eb102810366b6dde445af7ab8258419c42797d779090bbb",
+    "specs/050-braid-harness-adaptation/spec.md": "61f524a419119e1480f95319dff8af17f6e45b785771c9a635c57157de24293b",
+    "specs/050-braid-harness-adaptation/assurance.json": "bd43e9412dce7a4564eea20b0ff30e5f47a223f96371f62d90e5e4d8819f74dd",
+    "specs/050-braid-harness-adaptation/evidence/t012.json": "a475e80fcf4e7e8723b8b1790cacac742ba9a152f17c44cd1515d4494294d03e",
+    "specs/050-braid-harness-adaptation/evidence/integration/portfolio-20261112.json": "24515fb7a1094be5a0eeec3640c250c4005c3c88e763ceedc9a9faabf9db5ce6"
+  },
+  "limits": "Offline and synthetic only: doubles in temporary directories. Nothing here is native, host, human or independent evidence, and nothing is qualified, activated or promoted. Passing controls are deterministic engineering evidence, not completeness, safety in native use, utility or acceptance."
+}

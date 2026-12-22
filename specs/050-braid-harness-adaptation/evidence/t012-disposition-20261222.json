@@ -1,0 +1,98 @@
+{
+  "recordVersion": "spec050-t012-disposition-v1",
+  "spec": "050-braid-harness-adaptation",
+  "task": "SPEC-050/T012",
+  "recordedAt": "2026-12-22",
+  "disposition": "moved to Deferred, partially obtained",
+  "taskState": "open; T012 stays unticked in tasks.md and gets no state override",
+  "trackingMove": "Not made by this record. The pull request that closes HAR.3 makes it (S050-carry).",
+  "authority": "S050-T012, S050-O5 and S050-carry in evidence/delegated-decisions-20261222.md. Decided by the tech lead agent under the owner's delegation of 2026-12-22 (decision and independent refutation: Claude Fable 5.2). Written by a model agent (Claude Opus 5.6). Not an answer, review or approval by the owner, the founder or any other person.",
+  "executionAuthorization": false,
+  "obtained": [
+    {
+      "item": "Offline portfolio refresh",
+      "record": "specs/050-braid-harness-adaptation/evidence/t012-refresh-20261222.json",
+      "sha256": "0cadf0cb74fd7fa72e51cb98b55b9cce5681544d1fcfb39ddb68782a2a892be6",
+      "candidateCommit": "ba7588d46bbd1eb2b6f66be967e04db183c90d7c",
+      "limit": "Offline and synthetic only"
+    },
+    {
+      "item": "GPT-6 review of 2026-11-24",
+      "record": "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.json",
+      "sha256": "6fe13efe81eed3037855d4d308e4c9113b405811eeca16085e8233274af57a81",
+      "limit": "Independent model review at e79b33b0. Not a Luna review and not a human review. Whether it meets D5 is OQ-3 (founder)"
+    }
+  ],
+  "pendingFromThePullRequest": [
+    {
+      "item": "pr-profile result",
+      "state": "not obtained when this record was written",
+      "source": "CI validate on the head of the pull request that carries the refresh. It moves to obtained only with its own record."
+    }
+  ],
+  "notObtained": [
+    {
+      "item": "The Luna review",
+      "state": "no Luna review exists"
+    },
+    {
+      "item": "The D6 human usability observation",
+      "state": "no person has made it; it needs the harness skill published in alpha.10; if alpha.10 is not published it has no venue"
+    },
+    {
+      "item": "Human review and founder approval of the portfolio (OQ-4)",
+      "state": "not obtained"
+    },
+    {
+      "item": "Delta model review",
+      "state": "not run",
+      "text": "delta model review: not run; no host outside the laboratory machine was available to the agent (S050-T012 step 2)"
+    },
+    {
+      "item": "The founder's answer to OQ-3",
+      "state": "open"
+    },
+    {
+      "item": "Owner decision 14 of 2026-12-13, sending the packet to Luna again, run by the owner",
+      "state": "not fulfilled; it stays with the owner unless the owner withdraws it"
+    },
+    {
+      "item": "OQ-11 to OQ-18",
+      "state": "open",
+      "items": [
+        "OQ-11",
+        "OQ-12",
+        "OQ-13",
+        "OQ-14",
+        "OQ-15",
+        "OQ-16",
+        "OQ-17",
+        "OQ-18"
+      ]
+    }
+  ],
+  "deltaPacket": {
+    "state": "not prepared",
+    "reason": "The packet cites the develop commit that the refresh pull request produces, and that commit does not exist yet. It is prepared after that pull request merges."
+  },
+  "openItems": [
+    {
+      "id": "O5-1",
+      "owner": "founder or owner",
+      "text": "SPEC-048 records say Codex is absent (not re-checked since 2026-11-13); on 2026-12-22 a Codex CLI is present on the operator account of the laboratory machine (Node global install and ChatGPT.app). The Codex profile stays refused by record. Re-check is the founder's."
+    },
+    {
+      "id": "O5-2",
+      "owner": "founder or owner",
+      "text": "Whether a read-only review session on the operator account of the laboratory machine counts as outside the laboratory host is the founder's reading; if recorded, the delta packet can be run once under P1 to P7 of the withdrawn O5 text."
+    },
+    {
+      "id": "decision-11",
+      "owner": "owner",
+      "text": "Does decision 11 of 2026-12-13 allow dated T012 additions, with no existing line changed, to `capability-report.md`, SPEC-048 `capability-coverage.md` and SPEC-050 `tasks.md`? Until the answer, their stale statements stay as written and are answered only in the refresh record."
+    }
+  ],
+  "frozenDocuments": "capability-report.md, SPEC-048 capability-coverage.md, tasks.md and spec.md are not changed. This record holds the T012 state.",
+  "d5": "No statement is made that D5 is met.",
+  "limits": "This record closes nothing, approves nothing and changes no exit criterion. A model review or a simulated walkthrough replaces neither the Luna review nor the human observation."
+}
