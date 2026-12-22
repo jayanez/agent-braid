@@ -53,7 +53,7 @@ class LauncherTests(unittest.TestCase):
         (self.bin / name).write_text(text)
         (self.bin / name).chmod(0o755)
 
-    def launch(self, *args: str, fail: str = "", mode: str = "dev", hosts=("opencode",), record: bool = True, **env):
+    def launch(self, *args: str, fail: str = "", keep: bool = False, mode: str = "dev", hosts=("opencode",), record: bool = True, **env):
         gate = json.dumps({"gate": "ok", "mode": mode, "hosts": list(hosts),
                            "toolchain": {"python": "3.12.9", "pip": "25.3", "setuptools": "80.9.0"}})
         self.log.write_text("")
@@ -62,7 +62,8 @@ class LauncherTests(unittest.TestCase):
                               timeout=60, stdin=subprocess.DEVNULL,
                               env={"PATH": f"{self.bin}:{os.environ['PATH']}", "HOME": str(self.tmp / "home"), "TMPDIR": str(self.tmp / "tmp"),
                                    "LOG": str(self.log), "FAIL": fail, "GATE": gate, "REAL_PYTHON": sys.executable, **env})
-        self.assertEqual(os.listdir(self.tmp / "tmp"), [])  # the temporary root is always removed
+        if not keep:
+            self.assertEqual(os.listdir(self.tmp / "tmp"), [])  # the temporary root is always removed
         lines = self.log.read_text().splitlines()
         return done, [line.split()[0] for line in lines if " " in line], lines
 
@@ -113,6 +114,17 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual((done.returncode, steps), (0, ["gate", "build", "dry-run", "fake"]), done.stderr)
         done, steps, _ = self.launch("--verify-results")
         self.assertEqual((done.returncode, steps), (0, ["verify"]), done.stderr)
+
+    def test_a_failed_cleanup_leaves_a_marker_only_after_the_run_command(self):
+        """``rm`` cannot remove the root here. S080-D12: exit 6, and a marker named after the record for a batch that ran."""
+        self.stub("rm", "#!/bin/sh\nexit 1\n")
+        marker = self.tmp / "home/.agent-braid-lab/spec080-cycle2/cleanup-failed/record"
+        for args, fail in ((("--check",), ""), ((), "gate"), ((), "dry-run"), (("--verify-results",), "")):
+            with self.subTest(args=args, fail=fail):
+                self.assertEqual(self.launch(*args, fail=fail, keep=True)[0].returncode, 6)
+                self.assertFalse(marker.exists())
+        self.assertEqual(self.launch(keep=True)[0].returncode, 6)
+        self.assertTrue(marker.is_file())
 
     def test_no_retry_is_added_for_codex_development_batches_only(self):
         for mode, hosts, expected in (("dev", ["codex"], True), ("dev", ["claude-code"], False),

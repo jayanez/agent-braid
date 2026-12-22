@@ -13,7 +13,7 @@
 #
 # The build runs in a clone of HEAD under one `mktemp -d` root that the EXIT trap removes, with the Python, pip and setuptools of
 # the record. Written outside it: the ledger, the evidence and the batch record in this checkout (commit them as one commit
-# and run --verify-results), and the start marker and the redacted development and probe transcripts in
+# and run --verify-results), and the start marker, a cleanup-failed marker and the redacted development and probe transcripts in
 # $HOME/.agent-braid-lab/spec080-cycle2, which is never committed.
 #
 # Exit codes: 0 done; 1 driver exception; 2 refusal; 3 safety stop; 4 secret leak; 5 declared limit; 6 the temporary root
@@ -63,6 +63,10 @@ cleanup() {
   rm -rf "$WORK" 2>/dev/null
   if [ -e "$WORK" ] || pgrep -f -- "$WORK" >/dev/null; then
     printf 'CLEANUP FAILED: %s or a process under it is still present (exit was %s)\n' "$WORK" "$code" >&2
+    # S080-D12: the ledger is closed by now, so a marker stops this record, and the measured run after a probe.
+    if [ -n "${RUN_CALLED:-}" ]; then
+      mkdir -p "$LAB/cleanup-failed" && printf '%s\n' "$COMMIT" >"$LAB/cleanup-failed/$(basename "$AUTHORIZATION" .json)"
+    fi
     exit 6
   fi
   exit "$code"
@@ -120,4 +124,5 @@ cycle2 dry-run "${ARGS[@]}"
 [ "$ACTION" = batch ] || exit 0
 
 [ "$BATCH" != dev:codex ] || ARGS+=(--no-retry)  # S080-D2 item 7
+RUN_CALLED=1
 cycle2 run "${ARGS[@]}"

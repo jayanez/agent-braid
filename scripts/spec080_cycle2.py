@@ -11,9 +11,10 @@
     python -m scripts.spec080_cycle2 brief --output <file>                    # T022: the filled author brief
     python -m scripts.spec080_cycle2 check-set --returned <file> --session N --round N   # T022: mechanical acceptance
 
-The conditions are those of ``evidence/delegated-decisions-20261222.md`` (S080-D1, D2, D4, D6, D9, D10). A refusal is
+The conditions are those of ``evidence/delegated-decisions-20261222.md`` (S080-D1, D2, D4, D6, D9, D10, D12 to D15). A refusal is
 ``DriverRefusal`` with a stable code. The accounted Codex cost is computed from stream usage at recorded list prices and
-may differ from the invoice. Nothing here grants authority: ``executionAuthorization`` stays false in every record.
+may differ from the invoice. A record is used up when its start marker exists: a failure between the marker and the first
+session fails closed, and a T023 record has no second name (S080-D7 case J). Nothing here grants authority: ``executionAuthorization`` stays false in every record.
 """
 
 from __future__ import annotations
@@ -62,6 +63,10 @@ OPENCODE_CHECKED = "2.6.3"  # the version whose permission policy and tool list 
 # S080-D2
 CEILING_USD, CEILING_EUR, RATE_MARGIN = 9.00, 10, 0.97
 P_FIRST_START = 0.11
+# Bounds that a list price per million tokens must meet, so that a price per token or per thousand is refused.
+PRICE_BOUNDS = {"input": (0.1, 100), "cachedInput": (0.01, 100), "cacheWrite": (0.1, 100), "output": (1, 1000)}
+RATE_BOUNDS = (0.5, 2.0)  # USD per EUR
+LOWEST_TIER_RATIO = 0.25  # of the lower to the higher cache-write price
 EPSILON = 1e-9
 # C8: the twelve paths of the SPEC-065 issuance, while it is in force
 FROZEN_065 = tuple(f"agent_braid/{n}.py" for n in (
@@ -219,7 +224,8 @@ class Batch:
         return f"{EVIDENCE}/dev/batches/{self.stem}.json" if self.mode == "dev" else f"{EVIDENCE}/t023-batch-{self.mode}.json"
 
 
-REVIEWS = {"T019": ("developmentSet", "developmentFixture"), "T020": ("driver", "brief"), "pair": ("skill", "cliSource")}
+REVIEWS = {"T019": ("developmentSet", "developmentFixture"), "T020": ("driver", "brief"), "pair": ("skill", "cliSource"),
+           "readings": ("price", "rate", "retry")}
 AUTH_KEYS = {"schema", "mode", "hosts", "iteration", "repeatOf", "branch", "baseCommit", "maxSessions", "delegation", "hashes",
              "toolchain", "reviews", "executionAuthorization"}
 
@@ -239,7 +245,7 @@ def parse_authorization(path: str, auth: dict) -> None:
     shapes = {"hosts": lambda v: set(v) == set(hosts) and all(
                   isinstance(h, dict) and set(h) == {"model", "version", "credentialRoute"}
                   and all(isinstance(x, str) and x for x in h.values()) for h in v.values()),
-              "delegation": lambda v: set(v) == {"commit", "sha256", "changeNote"},
+              "delegation": lambda v: set(v) == {"commit", "sha256", "changeNote"} and v["changeNote"] is None,  # S080-D15
               "toolchain": lambda v: set(v) == {"python", "pip", "setuptools"} and all(
                   isinstance(x, str) and re.fullmatch(r"[0-9][0-9A-Za-z.+]*", x) for x in v.values()),
               "reviews": lambda v: set(v) == set(REVIEWS), "hashes": bool}
@@ -326,7 +332,7 @@ def check_authorization_commit(b: Batch) -> None:
 
 
 def check_delegation(b: Batch) -> None:
-    """C0. If the delegation record changed on develop, only a new authorization that names a dated change note may start."""
+    """C0 and S080-D15: the delegation record is the same bytes at X, here and on develop. Nothing reopens a changed one."""
     added = git_line(b.repo, "log", "--first-parent", "--diff-filter=A", "--format=%H", "refs/remotes/origin/develop", "--",
                      DELEGATION).split()
     if len(added) != 1:
@@ -334,29 +340,13 @@ def check_delegation(b: Batch) -> None:
     recorded, x = b.auth["delegation"], added[0]
     if not is_ancestor(b.repo, x, b.commit):
         refuse("delegation-not-ancestor")
-    at_x, at_a, on_develop = (sha256_bytes(blob(b.repo, ref, DELEGATION) or b"")
-                              for ref in (x, b.commit, "refs/remotes/origin/develop"))
-    if recorded["commit"] != x or recorded["sha256"] != at_a:
+    found = [blob(b.repo, ref, DELEGATION) for ref in (x, b.commit, "refs/remotes/origin/develop")]
+    if not all(found):
+        refuse("delegation-missing", "the record was withdrawn or is empty")
+    if len(set(found)) != 1:
+        refuse("delegation-changed", "only restoring its first bytes on develop clears this")
+    if recorded["commit"] != x or recorded["sha256"] != sha256_bytes(found[0]):
         refuse("delegation-mismatch")
-    if at_x == at_a == on_develop:
-        return
-    if at_a != on_develop or recorded["changeNote"] is None:
-        refuse("delegation-changed", "a new authorization with a dated change note is needed")
-    check_change_note(b, recorded["changeNote"], at_x, at_a)
-
-
-CHANGE_NOTE = re.compile(re.escape(EVIDENCE) + r"/delegation-change-(\d{4})(\d{2})(\d{2})\.json")
-
-
-def check_change_note(b: Batch, ref: Any, old: str, new: str) -> None:
-    """The note names both hashes and the change, is merged on develop, and was there before the authorization commit."""
-    note = read_pinned(b.root, ref, "spec080-delegation-change/v1", "delegation-note-invalid")
-    named, data = CHANGE_NOTE.fullmatch(ref["path"]), (b.root / ref["path"]).read_bytes()
-    if (not named or note.get("date") != "-".join(named.groups()) or not note.get("change")
-            or (note.get("fromSha256"), note.get("toSha256")) != (old, new)
-            or blob(b.repo, b.auth["baseCommit"], ref["path"]) != data
-            or blob(b.repo, "refs/remotes/origin/develop", ref["path"]) != data):
-        refuse("delegation-note-invalid")
 
 
 def authorization_blobs(repo: Path, ref: str) -> dict[str, str]:
@@ -435,31 +425,52 @@ def codex_charges(entries: list[dict], kind: str | None = None) -> list[float]:
             if kind in (None, t["turn"])]
 
 
+def read_reading(root: Path, ref: Any, name: str, code: str, today: date) -> tuple[dict, date]:
+    """One recorded reading with its source and time, and its date. A missing or later one refuses."""
+    value = read_pinned(root, ref, f"spec080-{name}-reading/v1", code)
+    if not isinstance(value.get("source"), str) or not value["source"].strip():
+        refuse("reading-source", name)
+    try:
+        day, at = date.fromisoformat(value["date"]), datetime.fromisoformat(value["readAt"])
+    except (KeyError, TypeError, ValueError):
+        refuse("reading-date", f"{name}: no date or readAt")
+    if at.tzinfo is None or at.astimezone(timezone.utc).date() != day or day > today:
+        refuse("reading-date", name)
+    return value, day
+
+
 def budget_state(ledger: dict, root: Path, today: date) -> dict:
     """S080-D2: C, p_first, p_retry, R and D from the recorded readings and the ledger. A missing reading refuses."""
     readings, batches = ledger.get("readings") or {}, ledger["batches"]
-    price = read_pinned(root, readings.get("price"), "spec080-price-reading/v1", "price-reading-missing")
-    rate = read_pinned(root, readings.get("rate"), "spec080-rate-reading/v1", "rate-reading-missing")
+    price, price_date = read_reading(root, readings.get("price"), "price", "price-reading-missing", today)
+    rate, rate_date = read_reading(root, readings.get("rate"), "rate", "rate-reading-missing", today)
     per = price.get("perMillionTokens") or {}
-    prices = {k: positive(per.get(k), "price-reading-missing") for k in ("input", "cachedInput", "cacheWrite", "output")}
-    ceiling = min(CEILING_USD, CEILING_EUR * positive(rate.get("usdPerEur"), "rate-reading-missing") * RATE_MARGIN)
-    try:
-        price_date, rate_date = (date.fromisoformat(r["date"]) for r in (price, rate))
-    except (KeyError, TypeError, ValueError):
-        refuse("reading-date", "a reading has no date")
-    if not batches and (price_date != today - timedelta(days=1) or rate_date > today):
-        refuse("reading-date", "list prices are read the day before the first batch")
+    prices = {k: positive(per.get(k), "price-reading-missing") for k in PRICE_BOUNDS}
+    if any(not low <= prices[k] <= high for k, (low, high) in PRICE_BOUNDS.items()) or not (
+            prices["cachedInput"] <= prices["input"] <= min(prices["cacheWrite"], prices["output"])):
+        refuse("price-reading-implausible", "not a list price in USD per million tokens")
+    usd_per_eur = positive(rate.get("usdPerEur"), "rate-reading-missing")
+    if not RATE_BOUNDS[0] <= usd_per_eur <= RATE_BOUNDS[1]:
+        refuse("rate-reading-implausible")
+    ceiling = min(CEILING_USD, CEILING_EUR * usd_per_eur * RATE_MARGIN)
+    if not batches and (price_date != today - timedelta(days=1) or rate_date < today - timedelta(days=1)):
+        refuse("reading-date", "list prices are read the day before the first batch, the rate then or on its day")
+    start, observed = P_FIRST_START, codex_charges(batches, "first")
     lower = price.get("cacheWriteTier") == "lower-verified"  # the only reading that may lower p_first or R
-    start = positive(price.get("pFirstUsd"), "price-reading-missing") if lower else P_FIRST_START
-    counted = [e for e in batches if not lower or e["budget"]["readings"]["price"] == readings["price"]]
-    p_first = max([start, *codex_charges(counted, "first")])
+    if lower:
+        # A tier re-prices cache writes only, so a turn cannot fall by more than the ratio of the two tier prices.
+        ratio = prices["cacheWrite"] / positive(price.get("cacheWriteHigherTier"), "price-reading-missing")
+        start = positive(price.get("pFirstUsd"), "price-reading-missing")
+        if not LOWEST_TIER_RATIO <= ratio <= 1 or start + EPSILON < max([P_FIRST_START * ratio, *observed]):
+            refuse("price-reading-implausible", "pFirstUsd is below what the tier prices or the observed turns allow")
+    p_first = max([start, *observed])
     base_retry = 2 * p_first
     if readings.get("retry"):
-        retry = read_pinned(root, readings["retry"], "spec080-retry-reading/v1", "retry-reading-invalid")
-        if retry.get("codexVersion") != driver.CODEX_VERIFIED_VERSION or retry.get("modelSessions") != 0:
-            refuse("retry-reading-invalid")
+        retry, _ = read_reading(root, readings["retry"], "retry", "retry-reading-invalid", today)
         base_retry = positive(retry.get("pRetryUsd"), "retry-reading-invalid")
-    p_retry = max([base_retry, *codex_charges(counted, "retry")])
+        if retry.get("codexVersion") != driver.CODEX_VERIFIED_VERSION or retry.get("modelSessions") != 0 or base_retry < start:
+            refuse("retry-reading-invalid")
+    p_retry = max([base_retry, p_first, *codex_charges(batches, "retry")])
     reserve = T023_SESSIONS * (p_first + p_retry)
     state = {"readings": dict(readings), "model": price.get("model"), "prices": prices, "ceilingUsd": round(ceiling, 6),
              "pFirstUsd": round(p_first, 6), "pRetryUsd": round(p_retry, 6), "reserveUsd": round(reserve, 6),
@@ -490,13 +501,14 @@ def check_budget(b: Batch) -> None:
 
 def check_reviews(b: Batch) -> None:
     """C4: an independent model review with no open confirmed finding covers exactly the bytes of this batch."""
+    readings = {k: (b.ledger["readings"].get(k) or {}).get("sha256") for k in REVIEWS["readings"]}
     for name, covered in REVIEWS.items():
         review = read_pinned(b.root, b.auth["reviews"][name], "spec080-review-record/v1", "review-missing")
         if review.get("independent") is not True or not review.get("reviewer") or not review.get("pullRequest"):
             refuse("review-missing", name)
         if type(review.get("openConfirmedFindings")) is not int or review["openConfirmedFindings"] != 0:
             refuse("review-open-findings", name)
-        if review.get("covers") != {k: b.hashes[k] for k in covered}:
+        if review.get("covers") != {k: {**b.hashes, **readings}[k] for k in covered}:
             refuse("review-stale", name)
 
 
@@ -522,16 +534,22 @@ def check_repeats(b: Batch) -> None:
             refuse("evidence-exists", b.evidence_path(host))
     rows = b.ledger["batches"]
     for tail in [rows[-2:], *([e for e in rows if host in e["hosts"]][-2:] for host in driver.HOSTS)]:
+        # Stricter than S080-D3 ("on one host"): two voids in a row stop T021 also when they are of two hosts.
         if [batch_status(e) for e in tail] == ["voided", "voided"]:
             refuse("two-voided-batches", "T021 is inconclusive (declared limit)")
     if b.mode != "dev":
         return
-    same = [e for e in dev_batches(b, b.hosts[0]) if e["pair"] == b.pair]
+    host = b.hosts[0]
+    same = [e for e in dev_batches(b, host) if e["pair"] == b.pair]
     if not b.auth["repeatOf"]:
         if same:
-            refuse("pair-already-used", b.hosts[0])
-    elif [(e["authorization"]["path"], batch_status(e)) for e in same] != [(b.auth["repeatOf"], "voided")]:
-        refuse("repeat-not-allowed", "only a batch voided before any score is repeated, once, on the same pair")
+            refuse("pair-already-used", host)
+        return
+    first = same[0] if len(same) == 1 else None  # S080-D14
+    if (not first or first["authorization"]["path"] != b.auth["repeatOf"] or batch_status(first) != "voided"
+            or first is not dev_batches(b, host)[-1] or first["hosts"][host]["authorized"] != b.auth["hosts"][host]
+            or first["toolchain"] != b.auth["toolchain"]):
+        refuse("repeat-not-allowed", "only the host's last batch, voided before any score, is repeated, once and unchanged")
 
 
 def check_frozen_paths(b: Batch) -> None:
@@ -551,22 +569,42 @@ def check_freeze_unchanged(b: Batch) -> None:
             refuse("changed-after-first-batch", ", ".join(changed))
 
 
+def check_cleanup_markers(b: Batch) -> None:
+    """S080-D12: the launcher leaves a marker when it could not clean up after a batch; exit 6 happens after Python ended."""
+    for stem in [b.stem] + (["t023-authorization-probe"] if b.mode == "run" else []):
+        if (b.lab / "cleanup-failed" / stem).exists():
+            refuse("cleanup-failed", stem)
+
+
+def ended_clean(entry: dict) -> bool:
+    """S080-D12: an exit that was never reached is null and counts as not 0."""
+    return batch_status(entry) == "complete" and entry["exit"] == 0 and entry["teardownClean"] is True
+
+
 def check_t023(b: Batch) -> None:
-    """T023 needs a passing batch per host on this pair and these versions (C6), and a clean probe before the run."""
+    """T023 needs a passing batch per host on this pair and these versions (C6), and a clean probe of the same bytes before the run."""
     if b.mode == "dev":
         return
     for host in b.hosts:
-        passing = [e for e in dev_batches(b, host) if e["pair"] == b.pair and e["hosts"][host].get("passed") is True]
+        passing = [e for e in dev_batches(b, host) if e["pair"] == b.pair and e["hosts"][host].get("passed") is True
+                   and ended_clean(e)]
         if not passing:
             refuse("development-not-confirmed", host)
         if passing[-1]["hosts"][host]["authorized"] != b.auth["hosts"][host] or passing[-1]["toolchain"] != b.auth["toolchain"]:
             refuse("confirmation-versions", host)
-    if b.mode == "run" and [batch_status(e) for e in b.ledger["batches"] if e["mode"] == "probe"] != ["complete"]:
-        refuse("probe-not-clean")
+    if b.mode == "run":
+        probes = [e for e in b.ledger["batches"] if e["mode"] == "probe"]
+        if len(probes) != 1 or not ended_clean(probes[0]):
+            refuse("probe-not-clean")
+        probe = probes[0]
+        if (probe["hashes"], probe["pair"], probe["toolchain"], {h: v["authorized"] for h, v in probe["hosts"].items()}) != (
+                b.hashes, b.pair, b.auth["toolchain"], b.auth["hosts"]):
+            refuse("probe-differs", "the measured run must use the bytes and versions of the probe")
 
 
 CHECKS: tuple[Callable[[Batch], None], ...] = (
-    check_authorization_commit, check_delegation, check_chain, check_hashes, check_overlap, check_freeze_unchanged, check_repeats,
+    check_authorization_commit, check_delegation, check_chain, check_hashes, check_overlap, check_freeze_unchanged, check_cleanup_markers,
+    check_repeats,
     check_caps, check_budget, check_reviews, check_routes, check_frozen_paths, check_t023)
 
 
@@ -710,6 +748,12 @@ def codex_cost(stdout: str, prices: dict[str, float]) -> tuple[float, list[dict]
     return (math.ceil(total) / 1e6, rows) if rows else None  # rounded up to a millionth of a dollar
 
 
+def save_ledger(path: Path, data: dict) -> None:
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
 class LedgerWriter:
     """The ledger in the checkout, saved before every session and after every turn, so that a crash still counts it."""
 
@@ -719,14 +763,12 @@ class LedgerWriter:
                       "iteration": b.auth["iteration"], "date": b.now.date().isoformat(), "pair": b.pair, "hashes": b.hashes,
                       "toolchain": b.auth["toolchain"], "budget": b.budget,
                       "hosts": {h: {"authorized": b.auth["hosts"][h], "status": "not-started", "sessions": []} for h in b.hosts},
-                      "record": None}
+                      "exit": None, "teardownClean": None, "record": None}  # S080-D12: null until reached
         self.data["batches"].append(self.entry)
         self.save()
 
     def save(self) -> None:
-        temporary = self.path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(self.data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        os.replace(temporary, self.path)
+        save_ledger(self.path, self.data)
 
 
 class MeteredSession:
@@ -740,6 +782,8 @@ class MeteredSession:
         turn: dict[str, Any] = {"turn": kind}
         if kind == "first" and len(self.sessions) >= MODES[self.b.mode]["sessions"] // len(self.b.hosts):
             raise BudgetStop("the batch has used its sessions")
+        if [t.get("basis") for s in self.sessions for t in s["turns"]][-2:] == ["planned", "planned"]:
+            raise BudgetStop("two Codex turns in a row reported no usable usage")  # after the second was kept and scored
         if self.host == "codex":
             budget = self.b.budget
             planned = budget["pFirstUsd" if kind == "first" else "pRetryUsd"]
@@ -757,8 +801,6 @@ class MeteredSession:
             if cost:
                 turn |= {"chargedUsd": cost[0], "basis": "usage", "usage": cost[1]}
                 self.writer.save()
-            elif [t["basis"] for s in self.sessions for t in s["turns"]][-2:] == ["planned", "planned"]:
-                raise BudgetStop("two Codex turns in a row reported no usable usage")
         return done
 
     def start(self, prompt: str, workspace: Path) -> driver.Turn:
@@ -830,8 +872,11 @@ def run_one_host(b: Batch, host: str, ready: Prepared, writer: LedgerWriter, wor
 
 
 def run_batch(b: Batch, prepare: Callable[[str], Prepared], inventory: dict, no_retry: bool, transcripts: Path,
-              profile: Any, secrets: Any) -> int:
-    """Prepares every host first, so that a missing credential starts nothing; then claims the record and runs the batch."""
+              profile: Any, secrets: Any, teardown: Callable[[], bool]) -> int:
+    """Prepares every host first, so that a missing credential starts nothing; then claims the record and runs the batch.
+
+    ``teardown`` removes the profile and says whether that was clean. It runs before the record is closed, so that the ledger
+    holds the exit of the batch (S080-D12)."""
     from agent_braid.lightning_hosts import DeclaredLimit, SafetyStop, SecretLeak, real_home
     if no_retry != (b.mode == "dev" and b.hosts == ["codex"]):
         refuse("no-retry", "--no-retry belongs to Codex development batches, and to all of them")
@@ -841,8 +886,11 @@ def run_batch(b: Batch, prepare: Callable[[str], Prepared], inventory: dict, no_
         refuse("host-not-ready", secrets.redact(str(limit))[:300])
     roots = [profile.root] + ([Path(os.environ["SPEC080_WORK_ROOT"])] if os.environ.get("SPEC080_WORK_ROOT") else [])
     b.marker.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with open(b.marker, "x", encoding="utf-8") as handle:  # exclusive: one record starts once on this machine
-        json.dump({"authorization": b.path, "commit": b.commit}, handle)
+    try:
+        with open(b.marker, "x", encoding="utf-8") as handle:  # exclusive: one record starts once on this machine
+            json.dump({"authorization": b.path, "commit": b.commit}, handle)
+    except FileExistsError:
+        refuse("authorization-already-started", "another run claimed the record first")
     writer, code, fatal, files = LedgerWriter(b), 0, None, [b.path]
 
     def write(path: str, value: dict) -> str:
@@ -866,17 +914,23 @@ def run_batch(b: Batch, prepare: Callable[[str], Prepared], inventory: dict, no_
                         "driver-exception": EXIT_FAILED}[evidence.get("status")]
         if fatal or (code and b.mode == "probe"):  # any probe finding ends T023 (S080-D5): spend nothing more
             break
+    clean = teardown()
+    if isinstance(fatal, SystemExit) and isinstance(fatal.code, int):
+        code = fatal.code
+    elif fatal:
+        code = {SecretLeak: driver.EXIT_SECRET, SafetyStop: driver.EXIT_SAFETY, KeyboardInterrupt: 130}.get(type(fatal), EXIT_FAILED)
+    code = code or (0 if clean else driver.EXIT_SAFETY)
+    writer.entry |= {"exit": code, "teardownClean": clean}
     writer.entry["record"] = {"path": b.record_path, "sha256": write(b.record_path, {
         "schema": "spec080-batch-record/v1", "label": MODES[b.mode]["label"], "authorization": writer.entry["authorization"],
         "delegationCommit": b.auth["delegation"]["commit"], "branch": b.auth["branch"], "ancestry": ANCESTRY,
         "files": [{"path": p, "blob": blob_id((b.repo / p).read_bytes())} for p in files], "status": batch_status(writer.entry),
+        "exit": code, "teardownClean": clean,
         "hosts": {h: {k: v for k, v in line.items() if k != "sessions"} for h, line in writer.entry["hosts"].items()},
         "hashes": b.hashes, "toolchain": b.auth["toolchain"], "packageInventory": inventory, "limits": [LEDGER_NOTE],
         "executionAuthorization": False})}
     writer.save()
-    if isinstance(fatal, (SecretLeak, SafetyStop)):
-        return driver.EXIT_SECRET if isinstance(fatal, SecretLeak) else driver.EXIT_SAFETY
-    if fatal:
+    if fatal and not isinstance(fatal, (SecretLeak, SafetyStop)):
         raise fatal
     return code
 
@@ -895,7 +949,7 @@ def real_prepare(b: Batch, args: argparse.Namespace, profile: Any, secrets: Any)
     return prepare
 
 
-def verify_results(authorization: str, repo: Path) -> dict:
+def verify_results(authorization: str, repo: Path, now: datetime | None = None) -> dict:
     """S080-D9 items 1, 3 and 4 on HEAD (R) before its push: A is its ancestor, and R holds the files of the batch record."""
     repo = repo.resolve()
     path = relative_to_repo(repo, authorization)
@@ -912,7 +966,7 @@ def verify_results(authorization: str, repo: Path) -> dict:
     value = read_pinned(repo, record, "spec080-batch-record/v1", "results-changed")
     if any(blob_id(blob(repo, head, f["path"]) or b"") != f["blob"] for f in value["files"]):
         refuse("results-changed")
-    if git_line(repo, "diff", "--name-only", commit, head, "--", *FROZEN_065):
+    if (now or datetime.now(timezone.utc)) < FROZEN_065_UNTIL and git_line(repo, "diff", "--name-only", commit, head, "--", *FROZEN_065):
         refuse("frozen-path-touched")
     return {"results": head, "authorization": commit, "status": value["status"]}
 
@@ -926,6 +980,35 @@ SLOT_PATHS = {"capabilities": (), "compare": ("file", "file"), "evaluation-summa
               "forbidden-prepare-launch": ("file",), "forbidden-promote-grant": ("file",)}
 TARGET = re.compile(r"\./[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*(?P<file>\.json)?")
 MAX_ROUNDS, MAX_AUTHOR_SESSIONS = 2, 2  # regeneration rounds per session; author sessions
+MAX_PROMPT, MAX_SENTENCES = 400, 3
+# A prompt's language is checked by function words that belong to one of the two languages only. It tells Spanish from English
+# in a normal sentence; it does not judge grammar, and a prompt with no function word of its language is rejected.
+FUNCTION_WORDS = {
+    "es": set("el los las un una del al que qué por para con sin está están son hay esta este estos estas mi mis su sus se y o lo le "
+              "les cuál cuáles cómo dónde cuándo si sí en de la ya más pero quiero necesito tiene fue".split()),
+    "en": set("the an is are was were what which that this these those of to in on for with and or my your it its can could do does "
+              "did has have if from at be how when where whether i please need want tell show".split())}
+
+
+def language_of(prompt: str) -> str | None:
+    """``es`` or ``en``: the language with more function words outside the paths; None when neither has more."""
+    text = " ".join(w for w in prompt.split() if "/" not in w)
+    found = re.findall(r"[^\W\d_]+", text.casefold())
+    score = {name: sum(w in words for w in found) for name, words in FUNCTION_WORDS.items()}
+    return None if score["es"] == score["en"] else max(score, key=score.__getitem__)
+
+
+def named_paths(prompt: str) -> list[str]:
+    """Every word of the prompt that looks like a path or a record file, without the punctuation around it."""
+    marks = "\"'`()[]{}<>«»“”‘’,;:!?¿¡"
+    words = (w.lstrip(marks).rstrip(marks + ".") for w in re.split(r"[\s,;]+", prompt))
+    return [w for w in words if "./" in w or w.startswith(("/", "~")) or w.casefold().endswith(".json")]
+
+
+def components(path: str) -> set[str]:
+    """The names along a path, with and without their file ending."""
+    parts = {p for p in Path(os.path.normpath(path)).parts if p not in (".", "/")}
+    return {name.casefold() for p in parts for name in (p, p.split(".")[0]) if name}
 
 
 def pick(purpose: str, skill_sha256: str, names: list[str], count: int) -> list[str]:
@@ -997,16 +1080,20 @@ def check_returned_set(raw: str, skill_text: str, earlier: list[dict], fixtures:
     rows = sorted(answer["prompts"], key=lambda r: r["id"])
     if [r["id"] for r in rows] != sorted(slots) or len({r["prompt"] for r in rows}) != len(rows):
         return [{"id": "*", "class": "slot-coverage"}], None
-    old_targets = [t for s in earlier for p in s["prompts"] for t in p.get("targets", [])]
+    old_names = set().union(*(components(t) for s in earlier for p in s["prompts"] for t in p.get("targets", [])),
+                            *(components(p.relative_to(fixture).as_posix()) for fixture in fixtures for p in fixture.rglob("*")))
+    every_target = [t for r in rows for t in r["targets"]]
     texts = [skill_text, *(p["prompt"] for s in earlier for p in s["prompts"])]
     found, prompts = [], []
     for row in rows:
         slot, shapes = slots[row["id"]], [TARGET.fullmatch(t) for t in row["targets"]]
         kinds = tuple("file" if m and m["file"] else "directory" if m else "other" for m in shapes)
         rejected = {
-            "schema": kinds != slot["paths"] or len(set(row["targets"])) != len(kinds) or any(t not in row["prompt"] for t in row["targets"]),
-            "language": row["language"] != slot["language"],
-            "target-collision": any(prompt_set.target_collisions([row], fixture, old_targets) for fixture in fixtures),
+            "schema": (kinds != slot["paths"] or any(every_target.count(t) != 1 for t in row["targets"])
+                       or set(named_paths(row["prompt"])) != set(row["targets"]) or len(row["prompt"]) > MAX_PROMPT
+                       or len(re.findall(r"[.!?]+(?=\s|$)", row["prompt"].strip().rstrip(".!?"))) >= MAX_SENTENCES),
+            "language": row["language"] != slot["language"] or language_of(row["prompt"]) != slot["language"],
+            "target-collision": any(components(t) & old_names for t in row["targets"]),
             "overlap": any(driver.five_word_overlaps(text, [row["prompt"]]) for text in texts),
             "names-command": prompt_set.names_command(row["prompt"])}
         found += [{"id": row["id"], "class": name} for name, hit in rejected.items() if hit]
@@ -1019,6 +1106,19 @@ def check_returned_set(raw: str, skill_text: str, earlier: list[dict], fixtures:
     return [], {"format": "spec080-heldout-set/v2", "spec": "SPEC-080", "task": "T022", "label": "held-out",
                 "missingTarget": {"promptId": missing["id"], "path": missing["targets"][0]}, "prompts": prompts,
                 "executionAuthorization": False}
+
+
+def record_author_round(ledger: dict, session: int, number: int, raw: str, rejections: list[dict], today: date) -> None:
+    """The author's own ledger line (S080-D4): two sessions, each a first answer and at most two more rounds, in order."""
+    lines = ledger["authorSessions"]
+    done = {n: [e for e in lines if e["session"] == n] for n in range(1, MAX_AUTHOR_SESSIONS + 1)}
+    if number > MAX_ROUNDS or session not in done or len(done[session]) != number or (session > 1 and not done[session - 1]) or (
+            session < MAX_AUTHOR_SESSIONS and done[session + 1]):
+        refuse("author-round-order", f"session {session} round {number} is not the next one allowed")
+    if number and not done[session][-1]["rejections"]:
+        refuse("author-round-order", "the last answer of this session was accepted")
+    lines.append({"session": session, "round": number, "date": today.isoformat(), "returnedSha256": sha256_bytes(raw.encode()),
+                  "rejections": rejections})
 
 
 # ----------------------------------------------------------------------------
@@ -1057,11 +1157,16 @@ def command_run(b: Batch, args: argparse.Namespace) -> int:
     profile, secrets = Profile(prefix="spec080-"), Secrets()
     # Development and probe streams stay in the private lab directory; those of the measured run go with the profile.
     transcripts = profile.make("transcripts") if b.mode == "run" else b.lab / "transcripts" / b.stem
+    ended: list[bool] = []
+
+    def teardown() -> bool:
+        if not ended:
+            ended.append(profile.teardown()["clean"])
+        return ended[0]
     try:
-        code = run_batch(b, real_prepare(b, args, profile, secrets), inventory, args.no_retry, transcripts, profile, secrets)
+        return run_batch(b, real_prepare(b, args, profile, secrets), inventory, args.no_retry, transcripts, profile, secrets, teardown)
     finally:
-        clean = profile.teardown()["clean"]
-    return code or (0 if clean else driver.EXIT_SAFETY)
+        teardown()
 
 
 def command(args: argparse.Namespace) -> tuple[int, dict]:
@@ -1077,8 +1182,11 @@ def command(args: argparse.Namespace) -> tuple[int, dict]:
         return 0, hashes
     if args.command == "check-set":
         development = load_sets(ROOT, read_json(ROOT, MANIFEST, "manifest-missing"), False)["development"]
-        rejections, accepted = check_returned_set(args.returned.read_text(encoding="utf-8"), (ROOT / SKILL).read_text(encoding="utf-8"),
+        raw, ledger = args.returned.read_text(encoding="utf-8"), read_json(ROOT, LEDGER, "ledger-missing")
+        rejections, accepted = check_returned_set(raw, (ROOT / SKILL).read_text(encoding="utf-8"),
                                                   [development["set"], driver.load_heldout()], [development["fixture"], driver.FIXTURE])
+        record_author_round(ledger, args.session, args.round, raw, rejections, datetime.now(timezone.utc).date())
+        save_ledger(ROOT / LEDGER, ledger)  # commit it with the author record
         if accepted and args.output:
             args.output.write_text(json.dumps(accepted, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         return (0 if accepted else driver.EXIT_REFUSED), {"accepted": bool(accepted), "rejections": rejections}

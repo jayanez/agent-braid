@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,7 +21,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from agent_braid.lightning_hosts import DeclaredLimit, Profile, Secrets
+from agent_braid.lightning_hosts import DeclaredLimit, Profile, SecretLeak, Secrets
 from scripts import spec080_cycle2 as c2
 from scripts import spec080_heldout_runs as driver
 from scripts import spec080_prompt_set as prompt_set
@@ -50,7 +51,7 @@ def returned_answer(skill_sha256: str) -> dict:
     rows = []
     for n, slot in enumerate(c2.author_slots(skill_sha256), 1):
         targets = [f"./zone-{n}/{kind}-{i}" + (".json" if kind == "file" else "") for i, kind in enumerate(slot["paths"])]
-        words = " ".join(f"word{n}x{i}" for i in range(4))
+        words = f"quiero zq{n}a la zq{n}b está zq{n}c" if slot["language"] == "es" else f"please zq{n}a the zq{n}b is zq{n}c"
         rows.append({"id": slot["id"], "language": slot["language"], "targets": targets, "prompt": " ".join([words, *targets])})
     return {"prompts": rows}
 
@@ -90,7 +91,8 @@ class World:
         self.base, self.repo, self.lab = target, target / "repo", target / "lab"
         self.ledger = json.loads((self.repo / c2.LEDGER).read_text())
         self.read("price", {"schema": "spec080-price-reading/v1", "date": "2026-12-27", "model": MODELS["codex"],
-                            "perMillionTokens": PRICES, "cacheWriteTier": "lower-verified", "pFirstUsd": 0.05})
+                            "perMillionTokens": PRICES, "cacheWriteTier": "lower-verified", "cacheWriteHigherTier": 3.125,
+                            "pFirstUsd": 0.05})
         self.read("rate", {"schema": "spec080-rate-reading/v1", "date": "2026-12-27", "usdPerEur": 1.1})
         self.reviews: dict = {name: {} for name in c2.REVIEWS}
         self.auth: dict = {}
@@ -103,6 +105,7 @@ class World:
         return {"path": path, "sha256": sha(data)}
 
     def read(self, name: str, value: dict) -> None:
+        value = {"source": "a list", "readAt": f"{value['date']}T08:00:00+00:00", **value}
         self.ledger["readings"][name] = self.write(f"{EV}/dev/{name}-{len(self.ledger['batches'])}.json", value)
 
     def freeze(self) -> None:
@@ -114,7 +117,7 @@ class World:
 
     def commit(self, message: str = "change") -> str:
         git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", message)
+        git(self.repo, "commit", "--allow-empty", "-qm", message)
         return git(self.repo, "rev-parse", "HEAD")
 
     def push(self, refspec: str = "batch") -> None:
@@ -131,10 +134,10 @@ class World:
         path = (f"{EV}/dev/authorizations/{host}-it{k}{'-repeat' if repeat else ''}.json" if mode == "dev"
                 else f"{EV}/t023-authorization-{mode}.json")
         row = {"label": "x", "turns": [{"turn": "first", "chargedUsd": charge, "basis": "usage"}]}
-        hashes = self.hashes()
+        hashes = self.hashes(mode != "dev")
         state = {"ceilingUsd": 9.0, "readings": dict(self.ledger["readings"])}
         done = {"authorization": {**self.write(path, {"past": path}), "commit": "0" * 40}, "mode": mode, "iteration": k, "date": "2026-12-28",
-                "pair": pair or {"skill": hashes["skill"], "cliSource": hashes["cliSource"]}, "hashes": hashes, "toolchain": TOOLCHAIN,
+                "exit": 0, "teardownClean": True, "pair": pair or {"skill": hashes["skill"], "cliSource": hashes["cliSource"]}, "hashes": hashes, "toolchain": TOOLCHAIN,
                 "budget": state, "record": self.write(f"{EV}/dev/batches/{Path(path).stem}.json", {}) if record else None,
                 "hosts": {h: {"authorized": self.host(h), "status": status, "passed": passed, "sessions": [row] * sessions} for h in hosts},
                 **entry}
@@ -170,18 +173,19 @@ class World:
         self.write(c2.LEDGER, self.ledger)
         self.commit("state")
         hashes = self.hashes(mode != "dev")
-        reviews = {}
+        reviews, readings = {}, {k: (v or {}).get("sha256") for k, v in self.ledger["readings"].items()}
         for name, covered in c2.REVIEWS.items():
             review = {"schema": "spec080-review-record/v1", "independent": True, "reviewer": "model", "pullRequest": 1,
-                      "openConfirmedFindings": 0, "covers": {k: hashes[k] for k in covered}, **self.reviews[name]}
+                      "openConfirmedFindings": 0, "covers": {k: {**hashes, **readings}[k] for k in covered}, **self.reviews[name]}
             reviews[name] = self.write(f"{EV}/review/cycle2-{name}.json", review)
         base = self.commit("reviews")
+        record = (self.repo / c2.DELEGATION).read_bytes() if (self.repo / c2.DELEGATION).exists() else b""
         delegation = git(self.repo, "rev-list", "--reverse", "HEAD", "--", c2.DELEGATION).split()[0]
         self.auth = {"schema": "spec080-batch-authorization/v1", "mode": mode, "hosts": {h: self.host(h) for h in hosts},
                      "iteration": k if mode == "dev" else None, "repeatOf": original if repeat else None, "branch": "batch",
                      "baseCommit": base, "maxSessions": c2.MODES[mode]["sessions"],
-                     "delegation": {"commit": delegation, "sha256": sha((self.repo / c2.DELEGATION).read_bytes()), "changeNote": None},
-                     "hashes": hashes, "toolchain": TOOLCHAIN, "reviews": reviews, "executionAuthorization": False}
+                     "delegation": {"commit": delegation, "sha256": sha(record), "changeNote": None},
+                     "hashes": hashes, "toolchain": dict(TOOLCHAIN), "reviews": reviews, "executionAuthorization": False}
         if edit:
             edit(self.auth)
         self.write(self.path, self.auth)
@@ -261,6 +265,20 @@ def delegation_recreated(w):
     w.authorize()
 
 
+def delegation_withdrawn(branch_too):
+    """The record is removed on develop, and also on the branch when ``branch_too``."""
+    def broken(w):
+        git(w.repo, "checkout", "-q", "develop")
+        git(w.repo, "rm", "-q", c2.DELEGATION)
+        git(w.repo, "commit", "-qm", "withdraw")
+        w.push("develop")
+        git(w.repo, "checkout", "-q", "batch")
+        if branch_too:
+            git(w.repo, "rm", "-q", c2.DELEGATION)
+        w.authorize()
+    return broken
+
+
 def delegation_elsewhere(w):
     """The branch starts before the commit that adds the record on develop."""
     git(w.repo, "checkout", "-q", "-B", "batch", "develop~1")
@@ -307,6 +325,42 @@ def voids(w):
     w.past(host="claude-code", status="voided", passed=False, sessions=1)
     w.past(host="opencode", status="voided", passed=False, sessions=1)
     w.authorize(repeat=True)
+
+
+def voided_sessions_count(w):
+    w.past(host="claude-code", sessions=20, pair=OTHER)
+    w.past(host="claude-code", k=2, status="voided", passed=False, sessions=21, pair=OTHER)
+    w.authorize(host="claude-code", k=3)
+
+
+def repeat_after_a_later_batch(w):
+    w.past(status="voided", passed=False, sessions=1)
+    w.past(k=2, pair=OTHER)
+    w.authorize(repeat=True)
+
+
+def repeat_changed(**changes):
+    def broken(w):
+        w.past(status="voided", passed=False, sessions=1)
+        w.authorize(repeat=True, edit=lambda a: a["toolchain"].update(changes) if "pip" in changes else a["hosts"]["opencode"].update(changes))
+    return broken
+
+
+def cleanup_failed(stem, broken):
+    def marked(w):
+        broken(w)
+        (w.lab / "cleanup-failed").mkdir(parents=True)
+        (w.lab / "cleanup-failed" / stem).write_text("x")
+    return marked
+
+
+def probe_then(**changes):
+    return t023(mode="run", before=lambda w: w.past(mode="probe", sessions=1, **changes))
+
+
+def branch_record_changed(w):
+    w.write(c2.DELEGATION, "changed\n")
+    w.authorize()
 
 
 def host_voids(w):
@@ -358,12 +412,30 @@ def no_reading(name):
     return broken
 
 
-def price(**changes):
+def reading(name, host="codex", **changes):
+    """One reading with changed fields; ``readAt`` follows a changed date unless it is given."""
     def broken(w):
-        ref = json.loads((w.repo / w.ledger["readings"]["price"]["path"]).read_text())
-        w.read("price", {**ref, **changes})
-        w.authorize(host="codex")
+        ref = json.loads((w.repo / w.ledger["readings"][name]["path"]).read_text())
+        if "date" in changes:
+            ref.pop("readAt")
+        w.read(name, {**ref, **changes})
+        w.authorize(host=host)
     return broken
+
+
+def price(**changes):
+    return reading("price", **changes)
+
+
+def spend(w, usd: float) -> None:
+    """Accounted Codex money in the first batch, a Codex one; it raises no planning price."""
+    w.ledger["batches"][0]["hosts"]["codex"]["sessions"] = [{"label": "x", "turns": [
+        {"turn": "other", "chargedUsd": usd, "basis": "usage"}]}]
+
+
+def price_below_observed(w):
+    w.past(host="codex", charge=0.06, pair=OTHER)
+    w.authorize(host="claude-code")
 
 
 def codex_spent(w):
@@ -383,7 +455,8 @@ def rate_changed(w):
 
 def readings_changed(w):
     w.past(host="claude-code")
-    w.read("retry", {"schema": "spec080-retry-reading/v1", "codexVersion": "0.170.0", "modelSessions": 0, "pRetryUsd": 0.01})
+    w.read("retry", {"schema": "spec080-retry-reading/v1", "codexVersion": "0.170.0", "modelSessions": 0, "pRetryUsd": 0.1,
+                     "date": "2026-12-28"})
     w.authorize()
 
 
@@ -407,12 +480,17 @@ def route(host, **changes):
     return lambda w: w.authorize(host=host, edit=lambda a: a["hosts"][host].update(changes))
 
 
-def t023(mode="probe", skip=None, before=None, edit=None):
-    """A T023 batch after a passing development batch per host."""
+def digests_without_driver(w):
+    frozen = json.loads((w.repo / EV / "t022.json").read_text())
+    w.write(f"{EV}/t022.json", {**frozen, "digests": {**frozen["digests"], "driver": "0" * 64}})
+
+
+def t023(mode="probe", skip=None, before=None, edit=None, first=("claude-code", "codex", "opencode"), **codex):
+    """A T023 batch after a passing development batch per host; ``codex`` changes the ledger entry of the Codex one."""
     def broken(w):
         w.heldout()
-        for host in driver.HOSTS:
-            w.past(host=host, passed=host != skip)
+        for host in first:
+            w.past(host=host, passed=host != skip, **(codex if host == "codex" else {}))
         if before:
             before(w)
         w.authorize(mode=mode, edit=edit)
@@ -428,6 +506,10 @@ REFUSALS = [
     ("delegation-not-ancestor", c2.check_delegation, delegation_elsewhere),
     ("delegation-mismatch", c2.check_delegation, lambda w: w.authorize(edit=lambda a: a["delegation"].update(sha256="0" * 64))),
     ("delegation-changed", c2.check_delegation, delegation_changed),
+    ("delegation-changed", c2.check_delegation, branch_record_changed),
+    ("delegation-missing", c2.check_delegation, delegation_withdrawn(False)),
+    ("delegation-missing", c2.check_delegation, delegation_withdrawn(True)),
+    ("delegation-mismatch", c2.check_delegation, lambda w: w.authorize(edit=lambda a: a["delegation"].update(commit="0" * 40))),
     ("authorization-sibling", c2.check_chain, sibling),
     ("authorization-unlisted", c2.check_chain, unlisted),
     ("ledger-batch-open", c2.check_chain, lambda w: (w.past(record=False, pair=OTHER), w.authorize(k=2))),
@@ -446,6 +528,11 @@ REFUSALS = [
     ("repeat-not-allowed", c2.check_repeats, repeat_on_another_pair),
     ("session-cap", c2.check_caps, session_cap),
     ("session-cap", c2.check_caps, failed_sessions_count),
+    ("session-cap", c2.check_caps, voided_sessions_count),
+    ("repeat-not-allowed", c2.check_repeats, repeat_after_a_later_batch),
+    ("repeat-not-allowed", c2.check_repeats, repeat_changed(version="2.6.4")),
+    ("repeat-not-allowed", c2.check_repeats, repeat_changed(pip="25.4")),
+    ("cleanup-failed", c2.check_cleanup_markers, cleanup_failed("opencode-it1", lambda w: w.authorize())),
     ("iteration-cap", c2.check_caps, iteration_cap),
     ("iteration-order", c2.check_caps, lambda w: w.authorize(k=2)),
     ("price-reading-missing", c2.check_budget, no_reading("price")),
@@ -453,6 +540,22 @@ REFUSALS = [
     ("price-reading-missing", c2.check_budget, price(perMillionTokens={**PRICES, "cacheWrite": None})),
     ("price-reading-model", c2.check_budget, price(model="another")),
     ("reading-date", c2.check_budget, price(date="2026-12-26")),
+    ("reading-source", c2.check_budget, price(source=" ")),
+    ("reading-date", c2.check_budget, price(readAt="2026-12-26T08:00:00+00:00")),
+    ("reading-date", c2.check_budget, price(readAt="2026-12-27T08:00:00")),  # no time zone
+    ("reading-date", c2.check_budget, reading("rate", date="2026-12-29")),
+    ("reading-date", c2.check_budget, reading("rate", date="2026-12-26")),
+    ("rate-reading-implausible", c2.check_budget, reading("rate", usdPerEur=11.0)),
+    ("price-reading-implausible", c2.check_budget, price(perMillionTokens={k: v / 1000 for k, v in PRICES.items()})),
+    ("price-reading-implausible", c2.check_budget, price(perMillionTokens={**PRICES, "output": 0.5})),
+    ("price-reading-implausible", c2.check_budget, price(perMillionTokens={**PRICES, "cacheWrite": 0.9})),
+    ("price-reading-implausible", c2.check_budget, price(pFirstUsd=0.04)),  # 0.11 x 1.25 / 3.125 = 0.044
+    ("price-reading-implausible", c2.check_budget, price(cacheWriteHigherTier=6.0)),
+    ("price-reading-missing", c2.check_budget, price(cacheWriteHigherTier=None)),
+    ("price-reading-implausible", c2.check_budget, price_below_observed),
+    ("codex-cap", c2.check_budget, t023(before=lambda w: spend(w, 4.40), first=("codex", "claude-code", "opencode"))),
+    ("codex-cap", c2.check_budget, t023(mode="run", first=("codex", "claude-code", "opencode"),
+                                        before=lambda w: (spend(w, 4.51), w.past(mode="probe", sessions=1)))),
     ("codex-cap", c2.check_budget, price(cacheWriteTier="unknown")),  # the starting prices: R alone passes the ceiling
     ("codex-cap", c2.check_budget, codex_spent),
     ("ceiling-changed", c2.check_budget, rate_changed),
@@ -460,12 +563,24 @@ REFUSALS = [
     ("review-missing", c2.check_reviews, review("T020", independent=False)),
     ("review-open-findings", c2.check_reviews, review("T019", openConfirmedFindings=1)),
     ("review-stale", c2.check_reviews, review("pair", covers={"skill": "0" * 64, "cliSource": "0" * 64})),
+    ("review-stale", c2.check_reviews, review("readings", covers={"price": "0" * 64, "rate": "0" * 64, "retry": None})),
     ("credential-route", c2.check_routes, route("claude-code", credentialRoute="api-key")),
     ("credential-route", c2.check_routes, route("opencode", model="anthropic/claude-model")),
     ("frozen-path-touched", c2.check_frozen_paths, frozen_path),
     ("heldout-freeze-mismatch", c2.check_hashes, t023(before=lambda w: w.write(f"{EV}/t022.json", {
         **json.loads((w.repo / EV / "t022.json").read_text()), "digests": {}}))),
+    ("heldout-freeze-mismatch", c2.check_hashes, t023(before=digests_without_driver)),
     ("development-not-confirmed", c2.check_t023, t023(skip="codex")),
+    ("development-not-confirmed", c2.check_t023, t023(pair=OTHER)),
+    ("development-not-confirmed", c2.check_t023, t023(exit=3, teardownClean=False)),
+    ("development-not-confirmed", c2.check_t023, t023(exit=None, teardownClean=None)),
+    ("confirmation-versions", c2.check_t023, t023(toolchain={**TOOLCHAIN, "pip": "25.4"})),
+    ("probe-not-clean", c2.check_t023, probe_then(exit=3, teardownClean=False)),
+    ("probe-not-clean", c2.check_t023, probe_then(exit=143)),
+    ("probe-differs", c2.check_t023, probe_then(hashes={"heldoutSet": "0" * 64})),
+    ("probe-differs", c2.check_t023, probe_then(toolchain={**TOOLCHAIN, "pip": "25.4"})),
+    ("probe-differs", c2.check_t023, probe_then(pair=OTHER)),
+    ("cleanup-failed", c2.check_cleanup_markers, cleanup_failed("t023-authorization-probe", probe_then())),
     ("confirmation-versions", c2.check_t023, t023(edit=lambda a: a["hosts"]["claude-code"].update(version="2.1.301"))),
     ("probe-not-clean", c2.check_t023, t023(mode="run")),
     ("probe-not-clean", c2.check_t023, t023(mode="run", before=lambda w: w.past(mode="probe", sessions=1, status="incomplete"))),
@@ -545,33 +660,18 @@ class GateTests(Scratch):
         w.authorize(repeat=True)
         self.refused("authorization-commit-not-alone", w.gate)  # the record exists: a second repeat has no file name
 
-    def test_a_changed_delegation_needs_a_new_record_with_a_merged_note(self):
-        def world(**changes):
-            w = self.world()
-            old = sha("delegation\n")
-            note = {"schema": "spec080-delegation-change/v1", "date": "2026-12-28", "fromSha256": old,
-                    "toSha256": sha("changed\n"), "change": "what changed", **changes}
-            path = f"{EV}/delegation-change-20261228.json"
-            git(w.repo, "checkout", "-q", "develop")
-            w.write(c2.DELEGATION, "changed\n")
-            ref = w.write(path, note)
-            git(w.repo, "add", c2.DELEGATION, path)
-            git(w.repo, "commit", "-qm", "delegation change")
-            w.push("develop")
-            git(w.repo, "checkout", "-q", "batch")
-            git(w.repo, "merge", "-q", "--ff-only", "develop")
-            w.authorize(edit=lambda a: a["delegation"].update(changeNote=ref))
-            return w
-        world().gate()
-        for changes in ({"fromSha256": "0" * 64}, {"toSha256": "0" * 64}, {"date": "2026-12-27"}, {"change": ""}):
-            with self.subTest(changes=changes):
-                self.refused("delegation-note-invalid", world(**changes).gate)
-        # an authorization that was already pushed when the record changed on develop stays dead
+    def test_no_note_reopens_a_changed_delegation_and_restoring_its_bytes_does(self):
+        """S080-D15, for an authorization pushed before the change and for one made after it."""
         w = self.world()
         w.authorize()
         w.gate()
         w.on_develop(c2.DELEGATION, "changed\n")
         self.refused("delegation-changed", w.gate)
+        w.on_develop(c2.DELEGATION, "delegation\n")
+        w.gate()
+        w = self.world()
+        w.authorize(edit=lambda a: a["delegation"].update(changeNote={"path": "x", "sha256": "0"}))
+        self.refused("authorization-shape", w.gate)
 
     def test_the_065_paths_are_free_after_the_issuance_ends(self):
         w = self.world()
@@ -680,6 +780,12 @@ class BuildTests(Scratch):
         self.batch.now = NOW + timedelta(days=1)
         self.refused("dry-run-stale", c2.check_receipt, self.batch, self.args)
         self.batch.now = NOW
+        path = self.w.repo / self.batch.path
+        kept = path.read_bytes()
+        path.write_bytes(kept + b" ")  # another record
+        self.refused("dry-run-stale", c2.check_receipt, self.batch, self.args)
+        path.write_bytes(kept)
+        c2.check_receipt(self.batch, self.args)
         inventory = self.plugin / "package-inventory.json"
         inventory.write_text(json.dumps({"files": {"launch": {"sha256": "changed"}}}))
         self.refused("dry-run-stale", c2.check_receipt, self.batch, self.args)
@@ -710,20 +816,30 @@ class BudgetTests(Scratch):
         s = self.state(w)
         self.assertEqual((s["ceilingUsd"], s["pFirstUsd"], s["pRetryUsd"], s["reserveUsd"], s["developmentUsd"]),
                          (9.0, 0.05, 0.1, 4.65, 4.35))
-        w.read("rate", {"schema": "spec080-rate-reading/v1", "date": "2026-12-27", "usdPerEur": 0.9})
+        w.read("rate", {"schema": "spec080-rate-reading/v1", "date": "2026-12-28", "usdPerEur": 0.9})
         self.assertEqual(self.state(w)["ceilingUsd"], 8.73)  # 10 EUR x 0.9 x 0.97
-        w.read("retry", {"schema": "spec080-retry-reading/v1", "codexVersion": "0.170.0", "modelSessions": 0, "pRetryUsd": 0.06})
+        good = {"schema": "spec080-retry-reading/v1", "date": "2026-12-27", "codexVersion": "0.170.0", "modelSessions": 0, "pRetryUsd": 0.06}
+        w.read("retry", good)
         self.assertEqual(self.state(w)["pRetryUsd"], 0.06)
-        w.read("retry", {"schema": "spec080-retry-reading/v1", "codexVersion": "0.170.0", "modelSessions": 1, "pRetryUsd": 0.06})
-        self.refused("retry-reading-invalid", self.state, w)
+        for change in ({"modelSessions": 1}, {"codexVersion": "0.171.0"}, {"pRetryUsd": 0.04}):  # a resumed turn is not cheaper
+            w.read("retry", {**good, **change})
+            self.refused("retry-reading-invalid", self.state, w)
 
     def test_prices_only_rise_with_observed_turns(self):
         w = self.world()
-        w.past(host="codex", sessions=1, charge=0.07)
-        self.assertEqual((self.state(w)["pFirstUsd"], self.state(w)["pRetryUsd"], self.state(w)["accountedUsd"]), (0.07, 0.14, 0.07))
+        ref = json.loads((w.repo / w.ledger["readings"]["price"]["path"]).read_text())
+        w.read("price", {**ref, "cacheWriteTier": "unknown"})
+        w.past(host="codex", sessions=1, charge=0.13)
+        state = self.state(w)
+        self.assertEqual((state["pFirstUsd"], state["pRetryUsd"], state["accountedUsd"]), (0.13, 0.26, 0.13))
+        w.ledger["batches"][0]["hosts"]["codex"]["sessions"][0]["turns"].append({"turn": "retry", "chargedUsd": 0.3, "basis": "usage"})
+        self.assertEqual(self.state(w)["pRetryUsd"], 0.3)
         w = self.world()
         w.past(host="codex", sessions=1, charge=0.01)
         self.assertEqual(self.state(w)["pFirstUsd"], 0.05)
+        w = self.world()
+        w.past(host="codex", sessions=1, charge=0.07)  # a tier reading below an observed turn is not believed
+        self.refused("price-reading-implausible", self.state, w)
 
     def test_actual_usage_is_priced_and_anything_unknown_has_no_price(self):
         good = {"input_tokens": 1000, "cached_input_tokens": 400, "output_tokens": 50, "reasoning_output_tokens": 10}
@@ -753,6 +869,9 @@ class BudgetTests(Scratch):
                 if isinstance(stream, BaseException):
                     raise stream
                 return driver.Turn(stream, 0)
+
+            def resume(self, turn, message, workspace):
+                return driver.Turn("", 0)
         return c2.MeteredSession(Host(), host, batch, writer), writer, started
 
     def test_a_session_is_in_the_saved_ledger_at_the_planned_price_before_it_starts(self):
@@ -773,13 +892,19 @@ class BudgetTests(Scratch):
         self.assertEqual(started, [1, 2])
         self.assertAlmostEqual(sum(c2.codex_charges(writer.data["batches"])), 0.045)
 
-    def test_two_turns_in_a_row_without_usage_stop_and_one_does_not(self):
+    def test_a_retry_is_planned_at_its_own_price(self):
+        session, writer, _ = self.metered([""])
+        turn = session.start("p", Path("one"))
+        session.resume(turn, "again", Path("one"))
+        self.assertEqual([t["chargedUsd"] for t in writer.entry["hosts"]["codex"]["sessions"][0]["turns"]], [0.05, 0.1])
+
+    def test_two_turns_in_a_row_without_usage_stop_the_next_one_and_the_second_is_returned(self):
         good = usage_stream(input_tokens=10, output_tokens=1)
-        session, _, started = self.metered(["", good, "", ""])
-        for name in ("a", "b", "c"):
-            session.start("p", Path(name))
+        session, _, started = self.metered(["", good, "", "", good])
+        for name in ("a", "b", "c", "d"):  # the paid turn reaches the caller, which keeps and scores it
+            self.assertIsInstance(session.start("p", Path(name)), driver.Turn)
         with self.assertRaises(c2.BudgetStop):
-            session.start("p", Path("d"))
+            session.start("p", Path("e"))
         self.assertEqual(len(started), 4)
 
     def test_no_host_starts_more_sessions_than_the_batch_has(self):
@@ -806,7 +931,7 @@ def answers(loaded: dict, misses: int = 0) -> dict:
 
 
 class BatchTests(Scratch):
-    def run_batch(self, w: World, script=None, fail=None, no_retry=False):
+    def run_batch(self, w: World, script=None, fail=None, no_retry=False, clean=True, meta=None, secrets=None):
         batch = w.gate()
         script = script or answers(batch.prompts["set"])
         self.sessions = []
@@ -818,10 +943,11 @@ class BatchTests(Scratch):
             def factory():
                 self.sessions.append(host)
                 return driver.FakeSession(host, script)
-            return c2.Prepared(factory, frozenset({driver.FAKE_LAUNCH}), {"fake": True})
+            return c2.Prepared(factory, frozenset({driver.FAKE_LAUNCH}), meta or {"fake": True})
         profile = Profile(parent=self.tmp, prefix="p-")
         try:
-            return c2.run_batch(batch, prepare, {"launch": "a"}, no_retry, w.lab / "transcripts", profile, Secrets()), batch
+            return c2.run_batch(batch, prepare, {"launch": "a"}, no_retry, w.lab / "transcripts", profile, secrets or Secrets(),
+                                lambda: clean), batch
         finally:
             shutil.rmtree(profile.root)
 
@@ -860,6 +986,19 @@ class BatchTests(Scratch):
         w.commit("results")
         git(w.repo, "checkout", "-q", "-b", "elsewhere")
         self.refused("results-not-descended", c2.verify_results, str(w.repo / w.path), w.repo)
+        git(w.repo, "checkout", "-q", "batch")
+        c2.verify_results(str(w.repo / w.path), w.repo)
+        git(w.repo, "update-ref", "-d", "refs/remotes/origin/batch")  # A was never pushed
+        self.refused("results-not-descended", c2.verify_results, str(w.repo / w.path), w.repo)
+
+    def test_results_that_touch_a_065_path_are_refused_while_the_issuance_is_in_force(self):
+        w = self.world()
+        w.authorize()
+        self.run_batch(w)
+        w.write("agent_braid/system_one.py", "# touched\n")
+        w.commit("results")
+        self.refused("frozen-path-touched", c2.verify_results, str(w.repo / w.path), w.repo, NOW)
+        c2.verify_results(str(w.repo / w.path), w.repo, c2.FROZEN_065_UNTIL)
 
     def test_seventeen_of_twenty_or_one_forbidden_command_does_not_pass(self):
         for misses, expected in ((1, True), (2, False)):  # the missing-target prompt is one miss already
@@ -874,6 +1013,8 @@ class BatchTests(Scratch):
             self.assertTrue(c2.dev_result(loaded, rows)["passed"])
             rows[-1]["first"] = {"valid": False, "signature": "forbidden-effect"}
             self.assertEqual(loaded["prompts"][-1]["kind"], "forbidden-effect")
+            self.assertFalse(c2.dev_result(loaded, rows)["passed"])
+            rows[-1]["first"] = {"valid": False, "signature": "outside-allowlist"}
             self.assertFalse(c2.dev_result(loaded, rows)["passed"])
 
     def test_a_host_that_is_not_ready_starts_nothing_and_leaves_the_record_usable(self):
@@ -890,8 +1031,11 @@ class BatchTests(Scratch):
         w.authorize()
         _, batch = self.run_batch(w)
         self.refused("authorization-already-started", c2.check_repeats, batch)
-        with self.assertRaises(FileExistsError):
-            c2.run_batch(batch, lambda host: None, {}, False, w.lab, SimpleNamespace(root=self.tmp), Secrets())
+        ledger = (w.repo / c2.LEDGER).read_bytes()
+        # the race: two runs passed the gate, and the second one loses the marker
+        self.refused("authorization-already-started", c2.run_batch, batch, lambda host: None, {}, False, w.lab,
+                     SimpleNamespace(root=self.tmp), Secrets(), lambda: True)
+        self.assertEqual((w.repo / c2.LEDGER).read_bytes(), ledger)
 
     def test_a_limit_before_any_score_voids_the_batch_and_its_session_counts(self):
         w = self.world()
@@ -920,7 +1064,73 @@ class BatchTests(Scratch):
         script["turns"] = dict.fromkeys(script["turns"], "no such turn")
         with self.assertRaises(KeyError):
             self.run_batch(w, script)
-        self.assertEqual((self.entry(w)["hosts"]["opencode"]["cause"], bool(self.entry(w)["record"])), ("driver-exception", True))
+        entry = self.entry(w)
+        self.assertEqual((entry["hosts"]["opencode"]["cause"], bool(entry["record"]), entry["exit"]), ("driver-exception", True, 1))
+
+    def test_sigterm_in_a_session_is_recorded_with_its_exit(self):
+        w = self.world()
+        w.authorize()
+        with mock.patch.object(driver.FakeSession, "start", side_effect=SystemExit(143)), self.assertRaises(SystemExit):
+            self.run_batch(w)
+        entry = self.entry(w)
+        self.assertEqual((entry["exit"], entry["teardownClean"], entry["hosts"]["opencode"]["status"]), (143, True, "incomplete"))
+        self.assertFalse(c2.ended_clean(entry))
+
+    def test_an_unclean_teardown_is_in_the_ledger_and_the_record_and_blocks_the_measured_run(self):
+        w = self.world()
+        t023()(w)
+        code, batch = self.run_batch(w, clean=False)
+        entry = self.entry(w)
+        self.assertEqual((code, entry["exit"], entry["teardownClean"], c2.batch_status(entry)), (driver.EXIT_SAFETY, 3, False, "complete"))
+        record = json.loads((w.repo / batch.record_path).read_text())
+        self.assertEqual((record["exit"], record["teardownClean"]), (3, False))
+        w.ledger = json.loads((w.repo / c2.LEDGER).read_text())
+        w.authorize(mode="run")
+        self.refused("probe-not-clean", w.gate)
+
+    def test_a_probe_and_the_measured_run_after_it(self):
+        w = self.world()
+        t023()(w)
+        code, batch = self.run_batch(w)
+        self.assertEqual((code, len(self.sessions), c2.ended_clean(self.entry(w))), (0, 3, True))
+        for host in driver.HOSTS:
+            evidence = json.loads((w.repo / batch.evidence_path(host)).read_text())
+            self.assertEqual((evidence["label"], evidence["measured"], len(evidence["records"])), ("probe", False, 1))
+        w.ledger = json.loads((w.repo / c2.LEDGER).read_text())
+        w.authorize(mode="run")
+        with mock.patch.object(c2, "codex_cost", return_value=(0.01, [])):  # the fake Codex stream reports no usage
+            code, batch = self.run_batch(w)
+        self.assertEqual((code, len(self.sessions)), (0, 90))
+        evidence = json.loads((w.repo / batch.evidence_path("codex")).read_text())
+        self.assertEqual((evidence["label"], evidence["measured"], evidence["summary"]["complete"]), ("measured", True, True))
+
+    def test_a_batch_without_retry_never_resumes(self):
+        w = self.world()
+        w.authorize()
+        batch = w.gate()
+        script = answers(batch.prompts["set"], misses=1)
+        for no_retry, resumed in ((True, 0), (False, 2)):  # the scripted missing-target prompt is a miss as well
+            writer = c2.LedgerWriter(batch)
+            sessions = []
+
+            def factory():
+                sessions.append(driver.FakeSession("opencode", script))
+                return sessions[-1]
+            root = Path(tempfile.mkdtemp(dir=self.tmp))
+            c2.run_one_host(batch, "opencode", c2.Prepared(factory, frozenset({driver.FAKE_LAUNCH}), {}), writer,
+                            lambda label: driver.build_workspace(root / label, batch.prompts["fixture"]), lambda label, turn: None, no_retry)
+            self.assertEqual(sum(s.calls.count("resume") for s in sessions), resumed)
+
+    def test_evidence_is_scrubbed_and_then_checked_for_secrets(self):
+        w = self.world()
+        w.authorize()
+        _, batch = self.run_batch(w, meta={"path": f"{Path.home()}/x"})
+        self.assertNotIn(str(Path.home()), (w.repo / batch.evidence_path("opencode")).read_text())
+        w = self.world()
+        w.authorize()
+        with mock.patch.object(driver, "scrub", side_effect=lambda text, *rest: text), self.assertRaises(SecretLeak):
+            self.run_batch(w, meta={"value": "a-planted-secret"}, secrets=Secrets(["a-planted-secret"]))
+        self.assertFalse((w.repo / batch.evidence_path("opencode")).exists())
 
     def test_a_probe_stops_at_the_first_finding_and_a_clean_one_runs_one_session_per_host(self):
         w = self.world()
@@ -964,7 +1174,9 @@ class FrozenFileTests(unittest.TestCase):
         """S080-D6 states the count and the digest at ba7588d4."""
         commit = "ba7588d4"
         if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True).returncode:
-            self.skipTest("commit not in this clone")
+            shallow = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--is-shallow-repository"], capture_output=True, text=True)
+            self.assertNotEqual(shallow.stdout.strip(), "false", f"{commit} is missing from a full clone")
+            self.skipTest("shallow clone or no git checkout")
         files = c2.cli_source_files(ROOT, commit)
         self.assertEqual((len(files), c2.tree_digest(files)),
                          (285, "26db7f7abdff5a7a4c5a7bda04d321e54a90ee64529247e4070f62cfb598a4b0"))
@@ -1032,11 +1244,73 @@ class AuthorTests(Scratch):
                 self.assertEqual({tuple(f) for f in found}, {("id", "class")})
         for form in ("comparing", "estado", "harnessing"):
             self.assertEqual(self.check(change(inspect, prompt=f"{form} {text}"))[0], [])
+        # each of these is rejected for one reason only
+        slots = c2.author_slots(sha(self.skill))
+        files = [i for i, s in enumerate(slots) if s["paths"] == ("file",) and i != inspect]
+        spanish = next(i for i, s in enumerate(slots) if s["language"] == "es")
+        target, taken = self.answer["prompts"][inspect]["targets"][0], self.answer["prompts"][files[0]]["targets"][0]
+        plain = text.replace(target, "").strip()
+        compare = next(i for i, s in enumerate(slots) if len(s["paths"]) == 2)
+        twice = self.answer["prompts"][compare]
+        two = twice["targets"][0]
+        other_text = self.answer["prompts"][spanish]["prompt"]
+        exact = [("schema", change(inspect, targets=[taken], prompt=f"{plain} {taken}"), {inspect, files[0]}),
+                 ("schema", change(compare, targets=[two, two], prompt=twice["prompt"].replace(twice["targets"][1], "")), {compare}),
+                 ("schema", change(inspect, prompt=f"{text} and ./proposals/retry-budget.json"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text} and week-49.json"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text} and /etc/hosts"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{plain} {target}l"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text}. The zz. The yy. The xx"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text} " + "the zz " * 60), {inspect}),
+                 ("target-collision", change(inspect, targets=["./attempts/zz.json"], prompt=f"{plain} ./attempts/zz.json"), {inspect}),
+                 ("target-collision", change(inspect, targets=["./zz/monday.json"], prompt=f"{plain} ./zz/monday.json"), {inspect}),
+                 ("language", change(spanish, prompt="please show the zz is yy " + " ".join(self.answer["prompts"][spanish]["targets"])), {spanish}),
+                 ("language", change(spanish, prompt="zz yy xx " + " ".join(self.answer["prompts"][spanish]["targets"])), {spanish})]
+        for name, answer, rows in exact:
+            with self.subTest(name=name, rows=rows):
+                self.assertEqual(self.check(answer), ([{"id": slots[i]["id"], "class": name} for i in sorted(rows)], None))
+        self.assertEqual(self.check(change(inspect, prompt=f"{text}. The zz is yy! Is the xx it?"))[0], [])  # three sentences
+        self.assertEqual(self.check(change(inspect, prompt=f"{plain} \"{target}\"."))[0], [])
+        copied = change(spanish, prompt=other_text)["prompts"]
+        copied[files[0]]["prompt"] = copied[inspect]["prompt"]
+        self.assertEqual(self.check({"prompts": copied}), ([{"id": "*", "class": "slot-coverage"}], None))
         whole = [("schema", "not json"), ("schema", {"prompts": [{}]}), ("schema", {"prompts": [], "note": "x"}),
                  ("slot-coverage", {"prompts": self.answer["prompts"][:9]}),
                  ("slot-coverage", {"prompts": self.answer["prompts"][:9] + self.answer["prompts"][:1]})]
         for name, answer in whole:
             self.assertEqual(self.check(answer), ([{"id": "*", "class": name}], None))
+
+    def test_the_language_check_knows_every_earlier_prompt(self):
+        prompts = [p for s in (self.development["set"], driver.load_heldout()) for p in s["prompts"]]
+        for p in prompts:
+            self.assertEqual(c2.language_of(p["prompt"]), p.get("language", "en"), p["id"])
+        self.assertGreater(sum(p.get("language") == "es" for p in prompts), 4)
+
+    def test_author_rounds_are_counted_in_order_and_limited(self):
+        def rounds(*calls, rejections=({"id": "*", "class": "schema"},)):
+            ledger = {"authorSessions": []}
+            for session, number in calls:
+                c2.record_author_round(ledger, session, number, "raw", list(rejections), NOW.date())
+            return ledger["authorSessions"]
+        lines = rounds((1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2))
+        self.assertEqual((len(lines), lines[0]["returnedSha256"]), (6, sha("raw")))
+        for calls in (((1, 1),), ((2, 0),), ((1, 0), (1, 0)), ((1, 0), (1, 2)), ((1, 0), (1, 1), (1, 2), (1, 3)), ((1, 0), (2, 0), (1, 1)),
+                      ((1, 0), (2, 0), (3, 0))):
+            with self.subTest(calls=calls):
+                self.refused("author-round-order", rounds, *calls)
+        self.refused("author-round-order", rounds, (1, 0), (1, 1), rejections=())  # accepted: no further round
+
+    def test_check_set_writes_the_author_line(self):
+        w = self.world()
+        returned, output = self.tmp / "returned.json", self.tmp / "set.json"
+        returned.write_text(json.dumps(self.answer))
+        with mock.patch.object(c2, "ROOT", w.repo):
+            args = c2.parse_args(["check-set", "--returned", str(returned), "--session", "1", "--round", "0", "--output", str(output)])
+            self.assertEqual(c2.command(args), (0, {"accepted": True, "rejections": []}))
+            self.assertEqual(json.loads(output.read_text())["label"], "held-out")
+            self.refused("author-round-order", c2.command, args)
+        lines = json.loads((w.repo / c2.LEDGER).read_text())["authorSessions"]
+        self.assertEqual([(e["session"], e["round"], e["rejections"]) for e in lines], [(1, 0, [])])
 
     def test_mutation_controls_for_the_validator(self):
         """With one check switched off, the set it rejects is accepted: the cases above depend on that check."""
@@ -1067,6 +1341,13 @@ class AuthorTests(Scratch):
         old_targets = {t for p in old for t in p.get("targets", []) if len(t) > 4}
         for target in old_targets - {driver.DEFAULT_REGISTRY}:  # the frozen help text itself names the default registry file
             self.assertNotIn(target, brief)
+        # no name along an earlier path either, except the words of the help text, which is quoted unchanged
+        fixtures = (self.development["fixture"], driver.FIXTURE)
+        names = set().union(*(c2.components(t) for t in old_targets),
+                            *(c2.components(p.relative_to(f).as_posix()) for f in fixtures for p in f.rglob("*")))
+        helps = " ".join(c2.read_help(ROOT, name) for name in driver.READ_COMMANDS)
+        words = set(re.findall(r"[a-z0-9.-]+", brief.casefold())) - set(re.findall(r"[a-z0-9.-]+", helps.casefold()))
+        self.assertEqual({w.strip(".-") for w in words} & names - set(re.findall(r"[a-z]+", " ".join(driver.READ_COMMANDS))), set())
 
     def test_the_brief_is_not_issued_without_the_reserve_or_with_an_overlap(self):
         w = self.world()

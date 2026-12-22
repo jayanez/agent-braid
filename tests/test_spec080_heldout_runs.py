@@ -55,6 +55,13 @@ class PreflightTests(Scratch):
             driver.load_heldout(changed)
         self.assertEqual(caught.exception.code, "heldout-set-changed")
 
+    def test_a_real_cycle_1_run_refuses_a_cycle_2_set(self):
+        """Cycle 2 sets run only through scripts/spec080_cycle2_run.sh: ``--real`` has no set option and pins the H80 bytes."""
+        with mock.patch.object(driver, "HELDOUT", driver.SPEC_DIR / "evidence/dev/dev-set.json"), \
+                mock.patch.object(driver.load_heldout, "__defaults__", (driver.SPEC_DIR / "evidence/dev/dev-set.json",)):
+            code, out = main_json("--real", "--plugin-dir", str(self.root))
+        self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "heldout-set-changed"))
+
     def test_the_skill_shares_no_five_word_run_and_a_planted_run_is_refused_without_printing_it(self):
         heldout = driver.load_heldout()
         driver.check_leakage(driver.SKILL.read_text(encoding="utf-8"), heldout)
