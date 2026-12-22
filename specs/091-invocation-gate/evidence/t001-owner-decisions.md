@@ -333,7 +333,8 @@ convergence record.
 Consequences recorded with the decision:
 
 - T022 is also skipped, by REQ-046 (b) itself.
-- Resuming T016, T022 or any other gate B task needs a new dated owner decision (REQ-046 (b)).
+- Resuming T016, T022 or any other gate B task needs a new dated owner decision and a newly
+  preregistered design run on new data (REQ-046 (b)).
 - `STOPPED_TASKS` in `agent_braid/lightning_gate_b.py` still lists six tasks and its comment still allows T016. The
   code is unchanged: it reports the selection and held-out tasks of SC-057, and this record governs T016 and T022.
 - The decisions authorize no rollout.
