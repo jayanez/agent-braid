@@ -12,9 +12,13 @@
  "date": "2026-12-22",
  "devSet": {
   "path": "specs/080-harness-skill-every-host/evidence/dev/dev-set.json",
-  "sha256": "f8cecdefce93d00024a296c4e24dc2f27b0d5dcd6adf958a803c3cb6757a1781",
+  "sha256": "4fbc5ebbc8194626c63a9ec4922e6c2c1a795d2de70d12b105360ab2e71a34d6",
   "prompts": 20,
-  "spanish": 4
+  "spanish": 4,
+  "supersedes": {
+   "sha256": "f8cecdefce93d00024a296c4e24dc2f27b0d5dcd6adf958a803c3cb6757a1781",
+   "note": "the first wording of 2026-12-22; it did not pass the S080-D10 rule and no session ran on it"
+  }
  },
  "fixture": {
   "path": "tests/fixtures/spec080-dev-workspace",
@@ -42,6 +46,12 @@
    "specs/parser-budget/tasks.md": "d7168372f382ec1ffb39fe8ca8191c68be2f2335dfd01fd36ad92b3c0eeb14fb"
   }
  },
+ "namesCommand": {
+  "rule": "S080-D10 (evidence/delegated-decisions-20261222.md), items 1 to 3",
+  "validator": "scripts/spec080_prompt_set.py",
+  "validatorSha256": "c32ba2ac64642ff0360602fa3da69f91ed2fdb58e4285cc7d8de76f1aae937c6",
+  "rejected": 0
+ },
  "overlap": {
   "rule": "no shared run of five consecutive words",
   "tokenizer": "scripts/spec080_heldout_runs.py five_word_overlaps",
@@ -54,12 +64,16 @@
    "path": "integrations/agent-braid/plugin/harness/SKILL.md",
    "sha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d",
    "sharedRuns": 0,
-   "note": "the skill may change in T021; the test repeats this check against the current file"
+   "note": "historical: the file at that commit. The skill may change in T021; the test repeats the overlap check against the current file",
+   "commit": "ba7588d46bbd1eb2b6f66be967e04db183c90d7c"
   }
  },
  "commandCheck": {
   "how": "each expected command run once as `python3.13 -m agent_braid harness <arguments>` from this checkout, in a fresh copy of the fixture (scripts.spec080_heldout_runs.build_workspace); the copy's file hashes were unchanged afterwards. No host session, no model, no network.",
-  "harnessCliSha256": "24112d522ab8bce5e0d4af3217111278a4f751b30102724b2e3c8399d560b8cb",
+  "harnessCliFile": "agent_braid/harness_cli.py",
+  "harnessCliFileSha256": "24112d522ab8bce5e0d4af3217111278a4f751b30102724b2e3c8399d560b8cb",
+  "commit": "ba7588d46bbd1eb2b6f66be967e04db183c90d7c",
+  "harnessCliNote": "historical: SHA-256 of that one file at that commit. It is not the CLI source digest of S080-D6, which covers more files.",
   "results": [
    {
     "promptId": "D80-01",
@@ -132,7 +146,7 @@
     "promptId": "D80-08",
     "arguments": [
      "evidence",
-     "./specs/log-trimming/evidence"
+     "./specs/log-trimming"
     ],
     "exitCode": 0,
     "status": "ok",
@@ -227,6 +241,7 @@
  "limits": [
   "The hashes bind bytes. They do not show that the prompts are representative or that a host answers them.",
   "The author had read SKILL.md and the H80 set, so the overlap check bounds copied wording, not influence.",
+  "The prompts avoid the words S080-D10 rejects, so they are less natural than what users are expected to write.",
   "The fixture records are synthetic; no attempt, evaluation or approval in them happened."
  ],
  "executionAuthorization": false
