@@ -181,7 +181,8 @@ class LeverBoundaryTests(_Temp):
 from agent_braid import lightning_gate_b as gate_b  # noqa: E402
 from scripts import spec091_freeze as freeze_2x2  # noqa: E402
 
-DRAFT_2X2 = (ROOT / freeze_2x2.PROTOCOL).read_text('utf-8')  # D1 and D2 decided on 2026-12-02
+# The decided draft as it stood before the 2026-12-03 freeze (D1 and D2 decided on 2026-12-02).
+DRAFT_2X2 = (ROOT / 'tests/fixtures/spec091-factorial-2x2-protocol-draft.txt').read_text('utf-8')
 # The same protocol with the two owner decisions open again, as placeholders: the refusals still need a test.
 PLACEHOLDER_2X2 = DRAFT_2X2.replace('"decisiveCell": "use-case-first/present"', '"decisiveCell": "DECISIVE-CELL-D1"') \
     .replace('"analysis": "exact-mcnemar"', '"analysis": "ANALYSIS-D2"')
@@ -273,12 +274,19 @@ class FreezeCheckTests(unittest.TestCase):
         self.assertTrue({'freeze-not-frozen', 'freeze-factorial-block'} <= codes(DRAFT_2X2, frozen=True))
 
     def test_the_cli_check_exit_codes(self):
+        # the committed protocol is frozen (2026-12-03) and passes the strict check
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(freeze_2x2.main(['--check']), 0)
-        self.assertIn('not frozen', out.getvalue())
+            self.assertEqual(freeze_2x2.main(['--check', '--require-frozen']), 0)
+        self.assertIn(': frozen;', out.getvalue())
         self.assertIn('owner decisions open: none', out.getvalue())
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertEqual(freeze_2x2.main(['--check', '--require-frozen']), 1)
+        # the decided draft passes the draft check and fails the strict one
+        root = self.write_root(DRAFT_2X2)
+        with patch.object(freeze_2x2, 'ROOT', root), patch.object(freeze_2x2, 'check_items', lambda r: ([], [])):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(freeze_2x2.main(['--check']), 0)
+            self.assertIn('not frozen', out.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(freeze_2x2.main(['--check', '--require-frozen']), 1)
         self.assertIn('freeze-not-frozen', err.getvalue())
         # the open decisions are reported on a placeholder protocol, which still passes the draft check
         root = self.write_root(PLACEHOLDER_2X2)

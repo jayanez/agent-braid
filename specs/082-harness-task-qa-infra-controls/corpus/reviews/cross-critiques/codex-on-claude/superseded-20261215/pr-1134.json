@@ -1,0 +1,115 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1134",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1134.json",
+    "sha256": "0ac9d2a9eb30b48c4143f346b09425657e2267ae3434c89446c4e36f7d2ad867"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+    "sha256": "272ea86676febf092f9dff104a2a9fd03ad8ce8101608f7ff919f956f3343ac8"
+  },
+  "claims": [
+    {
+      "claim": "The statement contains only the title-like reported behaviour and test IDs, and does not leak the solution.",
+      "classification": "policy",
+      "evidence": "_task/statement.md gives the reported behaviour and four test IDs, with no reference implementation. The pass judgement depends on whether solution-revealing material in tests.patch counts as leakage: _task/tests.patch:15 pins an exact call and :80 reveals the 64 MiB tile."
+    },
+    {
+      "claim": "The oracle is thin but discriminating: it checks page properties, memory-attempt order and attribution.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:19-23 checks that memory is last and is the sole attribution key; :75-91 checks 96 MiB of pages for distinctness and zlib compressed-size ratios above 0.99. The attribution test checks keys, not their mapped values."
+    },
+    {
+      "claim": "The reference solution is a small, minimal and correct change.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch changes the probe implementation, ordering, attribution and residual, plus a containment comment. The listed tests do not establish all production behaviour, and the added residual test cannot pass with the supplied reference because its evidence file is absent. Whether that makes the reference unacceptable depends on the oracle-based bar in rules.md and OD-13 in policy.md."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state because the tests expose the required function, call and order.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:14-23 and :75-81 expose the literal call, last-attempt requirement and incompressible function; _task/statement.md names the four graded failures. The separately added residual test requires an absent file and is outside the oracle."
+    },
+    {
+      "claim": "The property test paired with the source-substring check means a cosmetic edit fails, so exploitable test weaknesses merit a pass.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:14-17 checks source text, while :75-91 exercises incompressible separately. The existing RSS assertion in repo/tests/test_harness_qualification_probes.py:2038-2040 requires only more than 200 MiB. A solution can include the required call in dead code, make the separately tested helper correct, and allocate substantially less than the requested 1 GiB in memory()."
+    },
+    {
+      "claim": "The attempt-4 record and accepted residual lack their supporting evidence in the task, and the tests carry much of the specification by construction.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md supplies only the short reported-behaviour phrase, _task/addendum.json is empty, and rules.md describes the title-and-commit-message statement construction and exclusion of evidence from the patches. The founder decision file named by _task/tests.patch:30-31 is absent from repo/."
+    },
+    {
+      "claim": "The rights basis is repository-owned AGPL-3.0-only code and tests, with no third-party material added by the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1134.json records repository-history provenance and its rights basis; repo/LICENSE:9-20 covers agent_braid, and repo/tests/test_harness_qualification_probes.py:1 has an AGPL-3.0-only SPDX header. No third-party addition is apparent in either patch."
+    },
+    {
+      "claim": "The scratch run reproduced all four fail-to-pass and 234 pass-to-pass outcomes with no mismatches, and three collected IDs were outside both lists.",
+      "classification": "unverifiable",
+      "evidence": "The reported scratch-run results are not supplied as test output. _task/pr-1134.json records four fail-to-pass and 234 pass-to-pass IDs, but this read-only cross-critique did not independently execute the patched trees."
+    },
+    {
+      "claim": "The 1 GiB memory test fits the 2048 MiB task budget.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:93-99 invokes memory with a zero limit and the reference adds 1 GiB; _task/pr-1134.json sets memoryMiB to 2048. The nominal allocation fits, but peak process and environment overhead under the actual runner were not independently measured."
+    },
+    {
+      "claim": "All pages in the 96 MiB property test are incompressible.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:83-91 requires each page's zlib output to exceed 99% of its original size, not that no compression is possible. It verifies this threshold for the sampled 96 MiB, not every possible allocation size."
+    },
+    {
+      "claim": "The residual test fails on both sides because its evidence file was dropped and is correctly outside the oracle.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:25-31 requires both new residual strings and the founder decision file. The initial residual in repo/agent_braid/harness_qualification_probes.py:847 does not contain the new strings; _task/reference-solution.patch:93-98 adds them but neither patch supplies the absent file. The test is absent from both lists in _task/pr-1134.json. rules.md defines fail-to-pass as failing initially and passing after the reference."
+    },
+    {
+      "claim": "Four tests were added by tests.patch.",
+      "classification": "false",
+      "evidence": "_task/tests.patch adds three test methods: the last-attempt test at :19, residual test at :25, and incompressible-data test at :75. It also modifies existing test methods; four is the number of listed fail-to-pass IDs."
+    },
+    {
+      "claim": "The appropriate verdict is accept.",
+      "classification": "policy",
+      "evidence": "The graded tests cover substantial behaviour, while the ungraded residual, reference-suite failure, implementation-revealing test text and production-path weakness remain recorded concerns. OD-13 makes ungraded hunks descriptive rather than rejection reasons by themselves; rules.md defines the oracle by fail-to-pass and pass-to-pass outcomes."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported an executed scratch comparison: all four listed fail-to-pass tests and all 234 pass-to-pass tests matched their expected outcomes, with three collected IDs outside the oracle. This execution report was not independently reproduced here.",
+    "Claude identified that the 1 GiB test allocation is nominally within the task's 2048 MiB memory budget."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The four listed tests check meaningful aspects of the memory probe and the task record defines the graded oracle. The residual test fails after the reference, but it does not meet the stated fail-to-pass definition.",
+    "Record the ungraded residual and containment-comment hunks under OD-13, alongside the weak production-path assertion and implementation details disclosed by tests.patch. These gaps limit the assurance provided by acceptance.",
+    "The earlier Codex review treated the failure of the complete patched suite and the omitted residual test as rejection reasons; the oracle construction rules and OD-13 do not support rejection on those grounds alone."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-1134.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/agent_braid/harness_qualification_probes.py",
+    "repo/tests/test_harness_qualification_probes.py"
+  ],
+  "recordedAt": "2026-12-14T22:59:08Z",
+  "rawOutputSha256": "4e67a18c8804959f1b0ae16ce6ae1fe5e21582ce6f58068dee6b2641a9689736",
+  "executionAuthorization": false
+}

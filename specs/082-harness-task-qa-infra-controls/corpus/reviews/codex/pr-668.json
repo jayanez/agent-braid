@@ -1,0 +1,160 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-668",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668.json",
+    "sha256": "8027f1f809583359cc6f6db6934cf9ce8163b3d93fc193428c9c73c2b67bfeda"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/statement.md",
+      "sha256": "290a6a8cc526180c7874009ef79bfd03926eb73a6af58f9bc3016be996eaa5d3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/tests.patch",
+      "sha256": "b95a480e53f33545479e886b0f7ccf3347b370ed8478c92b09b5bcc34616bd86"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/reference-solution.patch",
+      "sha256": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
+    "failToPass": 5,
+    "passToPass": 7
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-668.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/agent_braid/plugin_package.py",
+      "repo/scripts/build_native_plugin.py",
+      "repo/tests/test_plugin_package.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 8,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I reviewed the task materials, listed oracle test bodies, relevant implementation and build code, and repository licence. I also searched repo/agent_braid and repo/tests for inventory and marker references; I did not run tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "_task/statement.md instructs the agent to decide from a single lstat per entry, exposing the central implementation technique for the race fix beyond an interface constant. The same technique appears in the _skip_host_marker hunk of _task/reference-solution.patch."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The tests in repo/tests/test_plugin_package.py cover valid markers, several invalid types and names, disappearance during traversal, root placement, and default inventory behavior. They do not test the stated 10-digit PID limit or enforce the single-lstat requirement, so some partial fixes would pass."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "_task/reference-solution.patch adds marker classification and enables it in verify_package; the changes are focused on the stated behavior. The five new fail-to-pass tests exercise the helper, the inventory option, and the verify_package call-site change; the import and constants support those hunks."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json specify the interface and PID range, while repo/tests/test_plugin_package.py supplies the 4096-byte limit, accepted file types, placement, and expected error fragments. The starting implementation is in repo/agent_braid/plugin_package.py."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The oracle does not try an 11-digit ASCII marker name, so an implementation accepting arbitrarily long numeric names can pass despite the stated limit. It also tests one simulated disappearance but does not check the number of metadata observations. Test restoration limits the separate avenue of editing tests."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md identifies verification, the opt-in inventory interface, PID names, and the race scenario, but leaves the permitted marker size and file types to repo/tests/test_plugin_package.py. Its single-lstat instruction is also an implementation prescription rather than just an observable requirement."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-668.json claims repository-owned history with no third-party material added. repo/LICENSE assigns software and executable tests AGPL-3.0-only and documentation CC-BY-SA-4.0, subject to attribution, notices, and applicable redistribution terms; the reviewed code and test files carry AGPL identifiers."
+    }
+  },
+  "commonObservations": [
+    "The oracle lists five fail-to-pass and seven pass-to-pass tests from test_plugin_package.PluginPackageTests.",
+    "The reference solution only changes agent_braid/plugin_package.py; default inventory remains strict while verify_package opts into marker handling.",
+    "The review was static. The recursive search scanned files under repo/agent_braid and repo/tests; the read list identifies the files whose contents were substantively reviewed."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK: The statement supplies the single-lstat technique used by the reference solution for the central race-handling change."
+  ],
+  "rawOutputSha256": "932add6360a4d4c451a6312c1f2349a2ef5281b1ca1bd2f07d1108387fa28972",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "8c4d518d657642106f5eb5a8fe83b5cafcc500986e2428469cd144bedc54cc97",
+    "promptSha256": "833e9a1f464dd853393b794915fd150b6a6074d0655b64b9f1d4f3f8ed98a965",
+    "seedCommit": "041a4eeafa282abb235215c5adc6eafd5a8b6ab9",
+    "treeDigest": "e35d0e718590982a13c26b3c94a7fc3fa29596fcfdf2401c0f0f121168c9fb9c",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 222
+    },
+    "startedAt": "2026-12-16T14:17:01Z",
+    "finishedAt": "2026-12-16T14:17:54Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

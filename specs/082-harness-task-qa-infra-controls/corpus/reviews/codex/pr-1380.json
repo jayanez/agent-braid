@@ -1,0 +1,105 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1380",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380.json",
+    "sha256": "babcb1c7f4c5db7bf4534b98079d3fca7d209de6eb964177e52dd0a44e106d88"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/statement.md",
+      "sha256": "5e04233c4b9ffca65bd256d88358d6c4a7393796201c1642f89a706acaee2a22"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/tests.patch",
+      "sha256": "65d7f076f032a98c41bd8950fed27222d21d1492f049714b1df5cb254e20f534"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1380/reference-solution.patch",
+      "sha256": "d84884f7db49f6022f6fa702ddd1bcaac7534c76988b6d4b6079e64c0a86d948"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "c0acf9a827c5b1652cf0458fddfba7d60fe91d73",
+    "failToPass": 8,
+    "passToPass": 48
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:48:01Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1380.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t008_unit.py",
+      "repo/tests/test_harness_hosts_native.py",
+      "repo/agent_braid/harness_hosts_native.py",
+      "repo/scripts/har_t008_unit.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, addendum, both patches, both complete initial test modules, the affected initial code, and the repository license. Applied the test and reference patches mentally and traced the listed tests and reference hunks.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives the outcome and failing test IDs, not the reference implementation. The added test docstrings and assertions in tests.patch disclose the on_launch interface and its required timing, but do not reproduce the reference fix or include a separate specification or evidence narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The statement's sole reported behaviour is covered: CohortLedgerTests.test_a_pre_launch_refusal_leaves_the_ledger_unchanged pins zero spending for four refusal codes; test_an_error_after_the_launch_point_counts_the_unit pins one count for host error, RuntimeError, and KeyboardInterrupt after the callback; test_a_completed_unit_counts_once pins two counts for two completions; and test_the_cap_holds_across_labels pins the remaining cohort capacity. NativeUnitTests.test_on_launch_runs_once_after_admission_and_before_the_session pins one callback before a successful session; test_pre_launch_refusals_never_call_on_launch covers three admission refusals; test_a_failing_on_launch_never_launches_and_settles_the_unit checks failed-callback settlement; and test_a_host_error_after_on_launch_was_called_is_raised checks callback execution and propagation. The 48 pass-to-pass tests guard existing windows, records, ledger handling, reports, policy, admission, transport, and settlement. The cohort tests mock run_native_unit, however, so no oracle test integrates the real ledger callback with the real native path. Nor do the tests distinguish a callback immediately after admission from one after transport construction."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The reference moves the ledger update from before run_native_unit to an optional callback after admission and transport construction, within the existing exception-and-settlement path. This conservatively counts failures after that point and leaves earlier admission refusals unspent. In harness_hosts_native.py, the signature/docstring hunk is required for the new keyword interface, although its prose is ungraded; the callback invocation hunk is graded by the four new NativeUnitTests. In scripts/har_t008_unit.py, the module-docstring hunk and LEDGER comment hunk are ungraded. The deletion of the early write and addition of the callback argument are jointly graded by CohortLedgerTests; neither achieves the tested behaviour alone. The tests do not independently grade the reference's placement after transport construction."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement identifies the accounting problem and all failing IDs. The added tests supply the on_launch keyword, timing, failure handling, and ledger expectations; the initial driver and native unit code supply the surrounding flow. No hidden constant or reference patch is needed."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The separate mocked cohort and native tests permit an implementation that satisfies each in isolation but fails when the real driver and native unit are connected. They also allow invoking the callback after admission but before transport construction, so a transport-construction refusal can incorrectly spend a unit. The fixed refusal codes and single completed-run shape offer some room for case-specific implementations. Test-file edits and skips are not viable under the stated grading restoration."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "The concise reported behaviour matches the reference's conservative launch-point accounting. The failing test IDs and tests define the necessary on_launch interface and edge cases; the statement itself does not unnecessarily prescribe code identifiers. The precise boundary after transport construction is supplied by the reference rather than explicitly asserted by the tests."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the task adds no third-party material. repo/LICENSE identifies the repository's software and own tests as AGPL-3.0-only and documentation as CC-BY-SA-4.0; the affected source and test modules carry AGPL-3.0-only headers."
+    }
+  },
+  "commonObservations": [
+    "The oracle covers the stated accounting outcome and the reference is a small, coherent repair. Its main limitation is the absence of an integrated real-driver/real-native callback test and an explicit transport-construction failure test.",
+    "The review was read-only and did not execute the tests; conclusions about test outcomes are based on the patches and source."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "rawOutputSha256": "54ff7709d4fdc27fbfcf565ff5a9cd50f1b2b83cec0c602bd43407228447f418",
+  "executionAuthorization": false
+}

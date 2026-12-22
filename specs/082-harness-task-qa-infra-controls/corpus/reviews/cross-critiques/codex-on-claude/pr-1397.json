@@ -1,0 +1,137 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1397",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1397.json",
+    "sha256": "25e77587514931220fe913cbbb2bbe04d3db90f4555ecec74d0fb25a50f6e170"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+    "sha256": "8aed1d7380ba0bbf26ae1698e3d02a7a4cd6f0793d28431e044aed9415275d7b"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task has repository-history origin, repair stratum, discovery partition, the stated initial commit, two fail-to-pass tests and 45 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1397.json:20-28 and :72-81, :99-100 list those facts and oracle IDs."
+    },
+    {
+      "claim": "The task record and three task-file hashes match.",
+      "classification": "verified-true",
+      "evidence": "Computed SHA-256 values match _reviews/claude.json:7-22 and _task/pr-1397.json:5-17."
+    },
+    {
+      "claim": "The statement and addendum disclose interface constants, not solution code; tests.patch changes only the Claude host test file.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-10 and _task/addendum.json:2-5 state behavior and constants; _task/tests.patch:1-5 identifies the sole changed path. policy.md:140-145 permits pinned interface constants in the addendum."
+    },
+    {
+      "claim": "The tests check the six informational subtypes, non-export, completion, preservation of duplicate and missing-init checks, and several unknown-event controls.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:9-41 and :43-56 contain those cases and assertions; _task/pr-1397.json:23-28 includes the relevant tests in the oracle."
+    },
+    {
+      "claim": "The oracle enforces the exact subtype set and admits no shortcut that passes without the stated behavior.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:13-20 presents all six accepted subtypes in one fixed stream, and :49-53 tests only selected unknown values. Array and object subtypes are absent, allowing the reference's failure on those values to pass. The fixed stream also permits fixture-specific handling."
+    },
+    {
+      "claim": "The reference solution is minimal and correct.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:9-12, :18-23 adds two focused hunks, but membership in the frozenset raises TypeError for a list or object subtype. _task/statement.md:10 requires any other system subtype to remain unknown-event-type; repo/agent_braid/harness_host_claude.py:377-411 shows the existing dispatch and error path. policy.md:127-133 independently records this reference defect."
+    },
+    {
+      "claim": "Removing either reference hunk causes an oracle failure, and the reported subtype, type and case mutants fail.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:65 reports execution and ablation results, but the available task and repository files do not contain the run output. The patches at _task/reference-solution.patch:5-25 and _task/tests.patch:9-56 are consistent with the described mechanisms."
+    },
+    {
+      "claim": "Both fail-to-pass tests failed initially and passed with the reference; all 45 pass-to-pass tests passed on both trees.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1397.json:22-73 lists the oracle, while _reviews/claude.json:65, :71-73 reports the run. Its run artifacts are not available in the permitted directory."
+    },
+    {
+      "claim": "The task is clear and solvable from the statement, tests and initial parser without a hidden constant.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-17 specifies the six exact subtypes and expected treatment; _task/tests.patch:9-56 gives examples and controls; repo/agent_braid/harness_host_claude.py:377-411 exposes the existing dispatch."
+    },
+    {
+      "claim": "The task uses repository history, with AGPL-3.0-only code and tests and no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1397.json:75-81, :94 records the provenance and rights assertion; repo/LICENSE:9-23, :62-63 supports the license classification. The absence of all third-party material cannot be independently established from those assertions alone."
+    },
+    {
+      "claim": "The seeded tree passed the reported leak check with 634 reachable commits, and the runs used macOS Python 3.13.11 without a platform-only failure.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:63-65, :96-99 reports these observations; the corresponding run logs and environment are not provided."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:9-41 discriminates the central informational-event behavior, though _task/reference-solution.patch:22 has the untested subtype defect. policy.md:95-103 accepts central-behavior coverage with gaps, and :127-133 specifically keeps pr-1397 with a reference-defect gap."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported hunk ablation and targeted mutants: removing either reference hunk, ignoring all system events, using case-insensitive matching, dropping the type check, or excluding post_turn_summary caused an oracle failure. The earlier Codex review did not run these experiments; their reported results cannot be independently verified from the available run artifacts (_reviews/claude.json:65; _reviews/codex.json:71)."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises the central informational-event behavior and preserves several existing error checks (_task/tests.patch:9-56).",
+    "Record the uncaught TypeError for list or object subtypes as with-gap: reference-defect. The owner explicitly retained this historical reference under OD-16 (policy.md:127-133), and OD-14 does not reject a task solely for an identified gap (policy.md:95-103).",
+    "The Claude review's claims of complete correctness and exact enforcement are too strong; neither is necessary for acceptance under the stated bar."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-1397.json",
+    "_task/reference-solution.patch",
+    "_task/tests.patch",
+    "repo/agent_braid/harness_host_claude.py",
+    "repo/agent_braid/system_one.py",
+    "repo/tests/test_harness_host_claude.py",
+    "repo/LICENSE"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "c7ac8c7508a9f880ccbaff46c2e8080a1022742a9a0b146b1a3a730cf12086e4",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:46:24Z",
+    "promptSha256": "90db04fe1c78d06daca2644d191a54a7ea774d29f21a312e0259f2a1e9a83a59",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 634
+      },
+      "seedCommit": "9b6e2dc6391fa78046c44b05d95c5dd4bb197cec",
+      "treeDigest": "7ef0d2cfb3905ab2fe1080b95532050bb0c50e756160cbf54a2a7daae15699bc"
+    },
+    "commandAudit": {
+      "commands": 4,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1397/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

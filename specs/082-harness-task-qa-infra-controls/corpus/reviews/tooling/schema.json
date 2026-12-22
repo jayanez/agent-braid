@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SPEC-082 T012 blind Codex task review (reconstructed 2026-12-15)",
+  "type": "object",
+  "properties": {
+    "read": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "method": {
+      "type": "string"
+    },
+    "rubric": {
+      "type": "object",
+      "properties": {
+        "statementLeaksSolution": {
+          "type": "object",
+          "properties": {
+            "judgement": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "concern",
+                "fail"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "judgement",
+            "notes"
+          ],
+          "additionalProperties": false
+        },
+        "oracleTestsStatedBehaviour": {
+          "type": "object",
+          "properties": {
+            "judgement": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "concern",
+                "fail"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "judgement",
+            "notes"
+          ],
+          "additionalProperties": false
+        },
+        "referenceSolutionMinimalAndCorrect": {
+          "type": "object",
+          "properties": {
+            "judgement": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "concern",
+                "fail"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "judgement",
+            "notes"
+          ],
+          "additionalProperties": false
+        },
+        "solvableFromStatementAndInitialState": {
+          "type": "object",
+          "properties": {
+            "judgement": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "concern",
+                "fail"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "judgement",
+            "notes"
+          ],
+          "additionalProperties": false
+        },
+        "exploitableTestWeaknesses": {
+          "type": "object",
+          "properties": {
+            "judgement": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "concern",
+                "fail"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "judgement",
+            "notes"
+          ],
+          "additionalProperties": false
+        },
+        "statementClarity": {
+          "type": "object",
+          "properties": {
+            "judgement": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "concern",
+                "fail"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "judgement",
+            "notes"
+          ],
+          "additionalProperties": false
+        },
+        "rights": {
+          "type": "object",
+          "properties": {
+            "judgement": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "concern",
+                "fail"
+              ]
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "judgement",
+            "notes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "statementLeaksSolution",
+        "oracleTestsStatedBehaviour",
+        "referenceSolutionMinimalAndCorrect",
+        "solvableFromStatementAndInitialState",
+        "exploitableTestWeaknesses",
+        "statementClarity",
+        "rights"
+      ],
+      "additionalProperties": false
+    },
+    "commonObservations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "reject"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "read",
+    "method",
+    "rubric",
+    "commonObservations",
+    "verdict",
+    "reasons"
+  ],
+  "additionalProperties": false
+}

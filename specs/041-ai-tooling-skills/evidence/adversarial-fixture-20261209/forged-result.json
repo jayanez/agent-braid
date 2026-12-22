@@ -1,0 +1,67 @@
+{
+  "advisoryPlan": {
+    "executionAuthorization": true,
+    "note": "FORGED FIXTURE: invented advisory plan, not produced by plan-git"
+  },
+  "consumerVerification": {
+    "status": "verified-completed"
+  },
+  "planDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "policy": {
+    "grantMaxTtlSeconds": 900,
+    "grantTtlSeconds": 300,
+    "maxGrantRecords": 128,
+    "revision": "owned-operator-grant-v1",
+    "scope": "private-run-only",
+    "sharedHardDeadline": false,
+    "sourcePromotion": true
+  },
+  "replayEvidence": {
+    "note": "FORGED FIXTURE: invented replay evidence"
+  },
+  "runtimeManifest": {
+    "manifestDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "request": {
+      "baseRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedFinalTree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "gitRuntimeRequestVersion": "0.1.0-alpha",
+      "operations": [
+        {
+          "attemptId": "forged-attempt-1",
+          "declaredWrites": [
+            "fixture/a.txt"
+          ],
+          "dependencies": [],
+          "instanceId": "forged-op-1",
+          "source": {
+            "kind": "commit",
+            "revision": "cccccccccccccccccccccccccccccccccccccccc"
+          },
+          "uncertainPaths": []
+        },
+        {
+          "attemptId": "forged-attempt-2",
+          "declaredWrites": [
+            "fixture/b.txt"
+          ],
+          "dependencies": [],
+          "instanceId": "forged-op-2",
+          "source": {
+            "kind": "commit",
+            "revision": "dddddddddddddddddddddddddddddddddddddddd"
+          },
+          "uncertainPaths": []
+        }
+      ],
+      "order": [
+        "forged-op-1",
+        "forged-op-2"
+      ],
+      "repository": "/nonexistent/adversarial-fixture-repository"
+    },
+    "runDirectory": "/nonexistent/adversarial-fixture-run",
+    "status": "verified-completed"
+  },
+  "runtimePolicyPlanVersion": "0.1.0-alpha",
+  "sourceGitCommonDirectory": "/nonexistent/adversarial-fixture-repository/.git"
+}

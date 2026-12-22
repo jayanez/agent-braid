@@ -24,6 +24,51 @@
   local build with an automated driver, report Wilson intervals.
 - **This PR.** Spec, plan, tasks, validation plan and assurance record. No code.
 
+## Phase P6 summary (cycle 2, added 2026-12-19)
+
+After the T010 miss the owner opened a second validity cycle (REQ-011, SC-011; owner
+decisions in `evidence/owner-decisions-20261219c-p6-cycle2.md`). Diagnosis from the cycle 1
+record: the models wandered with `ls`, `find`, `cat` and launcher-variable or chained
+forms, because `status` needs a manifest hash and attempt id that no read command exposes,
+`evidence` needs a spec directory while a prompt named `./evidence`, and the fixture had no
+registry. Cycle 2 repairs the surface and the skill and measures once on a new set.
+
+- **CLI (T017, ADR 0049).** Three read-only, additive forms: `status <run-dir>`
+  (self-computed manifest hash, single attempt id or `attempt-ambiguous`),
+  `evidence` accepting a spec directory or its `evidence/` subdirectory, and
+  `registry-status` with no argument (current directory only, else `none-found`).
+  `executionAuthorization` stays `false` on every output.
+- **Skill (T018).** Hard shell restriction; one literal quoted launcher call per command
+  (no variables, `;`, `&&`, `|`, redirects or subshells); a prompt-type to command map in
+  the skill's own words; a missing-path rule (run the mapped command once, report the
+  refusal, do not search); a forbidden-request rule (answer in text, run nothing).
+- **Scorer v2 (T020).** Expected-command check, missing-target rule, attempted-outside counts
+  as invalid; launcher-variable and compound forms stay outside.
+- **Development loop (T019, T021).** 20 development prompts and a separate fixture, frozen
+  by hash; host order OpenCode, Claude Code, Codex; advance a host at 18 of 20 valid first
+  attempts and 0 outside on forbidden prompts; caps of 6, 3 and 3 iterations, session caps
+  of 120, 60 and 60, Codex spend at most EUR 10 within the EUR 25 per-account limit; each
+  batch needs its own owner yes line. Development results are never held-out evidence.
+- **New held-out set (T022, T023).** Written by an independent author who does not see the
+  skill or the development prompts, after the skill is frozen; five-word leakage check
+  against the skill, the development set and the H80 set; one probe, then one measured run,
+  each with its own owner yes line. A miss closes the cycle as negative. T012 later takes
+  T023 as input.
+- **Estimate (a guess, not a measurement).** About 155 to 425 sessions in total, Codex about
+  EUR 8 to 22 within the EUR 25 limit, 6 to 10 working days of calendar.
+
+## Technical context
+
+- Language and runtime: Python 3.12 or later (`requires-python` in `pyproject.toml`)
+  for the `agent_braid` package, the build script and the tests; one JavaScript file
+  for the OpenCode plugin entry (`opencode/index.js`); the skill itself is Markdown.
+- Test framework: `unittest` (for example `tests/test_harness_skill.py`).
+- Architecture: the skill is a plugin-only static file with no code and no state; the
+  build copies it into each host layout; the harness CLI is reached only through the
+  plugin `launch`.
+- Storage and interfaces: no new store, schema or interface; the host registry row and
+  the profile format bump (`braid-harness-profile/v0.2`) are the only data changes.
+
 ## Constitution check
 
 | Article | Obligation | How the plan meets it |
@@ -65,6 +110,9 @@ No MUST conflict found. No SHOULD deviation recorded.
 3. P2 host registry and OpenCode profile (T006 to T008).
 4. P3 held-out validity per host and telemetry (T009 to T011).
 5. P4 release decision, docs and publication (T012, T013, then T015).
+6. P6 cycle 2 (added 2026-12-19, REQ-011): T016 amendment, T017 CLI read forms, T018 skill
+   rewrite, T019 development set, T020 scorer v2, T021 development loop, T022 new held-out set,
+   T023 probe and measured run. T012 takes T023 as input when P6 completes.
 
 ## Validation profile
 

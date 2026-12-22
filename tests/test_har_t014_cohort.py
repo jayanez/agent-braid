@@ -78,14 +78,15 @@ class PinTests(unittest.TestCase):
             self.assertEqual(cm.exception.reasons, ["terms-not-pinned"])
 
     def test_the_issuance_is_the_one_spec048_t008_pins(self):
+        # SPEC-065 T016 (2026-12-15) repinned SPEC-048/T008, and this driver follows it
         qualification = "specs/065-native-claude-containment/evidence/qualification/"
-        self.assertEqual(driver.ISSUANCE, qualification + "issuance-2026-11-17.json")
+        self.assertEqual(driver.ISSUANCE, qualification + "issuance-2026-12-15.json")
         self.assertEqual((driver.ISSUANCE, driver.ISSUANCE_SHA256), (driver.t8.ISSUANCE, driver.t8.ISSUANCE_SHA256))
-        self.assertEqual(driver.ENVIRONMENT, qualification + "t009-20261117c/environment.json")
+        self.assertEqual(driver.ENVIRONMENT, qualification + "t009-20261215b/environment.json")
         self.assertEqual(driver.TRUSTED, driver.t8.TRUSTED)
         raw = driver.pinned(driver.ISSUANCE, driver.ISSUANCE_SHA256, "issuance")
         issued = hn.issued_records(raw, **driver.TRUSTED)
-        self.assertEqual(issued.expires_at, 1797545969)  # 2026-12-17T22:19:29Z
+        self.assertEqual(issued.expires_at, 1799938263)  # 2027-01-14T14:51:03Z
         self.assertEqual(issued.environment_sha256,
                          json.loads((ROOT / driver.ENVIRONMENT).read_bytes())["environmentSha256"])
 
@@ -110,10 +111,40 @@ class PinTests(unittest.TestCase):
         hh.parse_d2_caps((ROOT / driver.D2_CAPS).read_bytes(), expected_sha256=driver.D2_CAPS_SHA256)
 
 
+# the SPEC-065 T015 issuance of 2026-11-17, which the owner's 2026-11-20 T014 records name (superseded on 2026-12-15)
+T015_PINS = dict(
+    ISSUANCE="specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-17.json",
+    ISSUANCE_SHA256="33f89889bb7936d9715fdcb3f8e98d699849ebf720cfe60be2233673982d50c8",
+    ENVIRONMENT="specs/065-native-claude-containment/evidence/qualification/t009-20261117c/environment.json",
+    TRUSTED={"containment_sha256": "5a9f05c66f32f79a6337d25e48e78115ae0718ad621db7ad2cc3eaf663fc00df",
+             "host_sha256": "f2f65ae07a3459b68f8e6deefd830db4792ee4a23e47ca9970c47f1ffb887f9d"})
+
+
+class CurrentPinsTests(unittest.TestCase):
+    """After the SPEC-065 T016 repin the owner's 2026-11-20 records, bound to the 2026-11-17 issuance, refuse."""
+
+    def test_the_2026_11_20_records_refuse_under_the_2026_12_15_issuance(self):
+        self.assertNotEqual(driver.ISSUANCE_SHA256, T015_PINS["ISSUANCE_SHA256"])
+        with self.assertRaises(t9.AttemptRefused) as cm:
+            driver.parse_terms(driver.pinned(driver.TERMS, driver.TERMS_SHA256, "terms"))
+        self.assertEqual(cm.exception.reasons, ["terms-invalid"])
+        with mock.patch.multiple(driver, **T015_PINS):
+            t = driver.parse_terms(driver.pinned(driver.TERMS, driver.TERMS_SHA256, "terms"))
+        with self.assertRaises(t9.AttemptRefused) as cm:
+            driver.check_admission(driver.pinned(driver.ADMISSION, driver.ADMISSION_SHA256, "admission"), t)
+        self.assertEqual(cm.exception.reasons, ["admission-mismatch"])
+
+
 class PinnedRecordTests(unittest.TestCase):
-    """The owner's 2026-11-20 records: each pinned by path and SHA-256, cross-referenced and accepted by the driver."""
+    """The owner's 2026-11-20 records: each pinned by path and SHA-256, cross-referenced and accepted by the driver
+    under the 2026-11-17 issuance they name (the pins the driver had when the cohort ran)."""
 
     ARM_C = "6674a8da7aab284f456a9cefd551ebddbb6546873a809ad6a3db48fedca1f7d9"
+
+    def setUp(self):
+        patcher = mock.patch.multiple(driver, **T015_PINS)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def record(self, path, digest, name):
         return json.loads(driver.pinned(path, digest, name))

@@ -1,0 +1,151 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1026",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1026.json",
+    "sha256": "25689956f850fad11f789ba5c887d9027f7641f18aae432e253cbc98298eb87e"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+    "sha256": "e23cba9839d3b607c96b4e37e7d1c7375db31fca082736c448ee776a9b39941e"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, holdout, starts at aa40543e9721cb123b293bfc5c203a52d46e719d, and lists 8 fail-to-pass and 98 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1026.json:20-33, 99-131, 134-135, 158. The recorded task and patch hashes also match the files' computed SHA-256 values."
+    },
+    {
+      "claim": "The statement and addendum disclose max_strands but no solution logic; the test patch contains four test paths and gives structural hints through the new module names.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-15; _task/addendum.json:2-5; _task/tests.patch:1, 88, 207, 231, 348. The test assertions specify behavior without reproducing the implementation."
+    },
+    {
+      "claim": "The oracle passes 106/106 on the solved tree, with 8 fail-to-pass tests failing initially and 98 pass-to-pass tests passing on both trees; the reported targeted ablations have the stated results.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:72, 79 reports the executions and ablations, but their raw results are not present in the supplied files. _task/pr-1026.json:22-132 verifies the listed oracle membership, not those execution outcomes."
+    },
+    {
+      "claim": "The modified test_view_serve module is excluded because its initial import fails; its 93 tests, including deadline, module-boundary and token tests, have no direct oracle coverage.",
+      "classification": "verified-true",
+      "evidence": "policy.md:91-94 records the collection-setup exclusion and 93 ungraded tests. _task/tests.patch:230-235, 270-292, 302-343 shows the added imports and relevant tests; _task/pr-1026.json:22-132 lists only test_view_cli and test_view_hooks."
+    },
+    {
+      "claim": "The server ingest_token property is reached indirectly by the graded CLI tests, and removing its reference hunk causes test_view_cli to fail.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:214-219, 505-512 connects the CLI cleanup to the new property, and _task/pr-1026.json:85-93 lists CLI server tests. The reported ablation result is not independently documented in the supplied files."
+    },
+    {
+      "claim": "The reference includes CLI refactoring, a root-registry move, view_paths and a request-deadline reader beyond the behavior directly checked by the oracle.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:89-214, 365-455, 517-582; _task/pr-1026.json:22-132. The server deadline tests are in the excluded module at _task/tests.patch:298-343."
+    },
+    {
+      "claim": "The reference solution is correct because the graded tests and all 93 server tests passed.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:79, 84 reports those runs, but their raw results are unavailable here. Passing those tests would establish the tested outcomes, not correctness for every input."
+    },
+    {
+      "claim": "The tests specify bundle allowlisting, rejection of listed links and directories, closed-strand gaps, bounded tracking with a truncation gap, and isolation from the named network modules.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:70-83, 121-168. The tracking test checks emitted events for one configured bound; it does not inspect all retained tracking state."
+    },
+    {
+      "claim": "Every graded behavior is solvable from the tests and the addendum supplies the keyword name.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:70-83, 121-168 exposes the tested behavior and _task/addendum.json:2-5 supplies max_strands. However, the tests also pin the new BUNDLE_FILES name and stream-truncated reason without listing them in the addendum; rules.md:46-51 and policy.md:140-145 require pinned interface constants to be supplied uniformly."
+    },
+    {
+      "claim": "The import-isolation test checks only four named modules, and excluded server tests leave the request deadline and server module boundaries open to regression.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:162-168 checks four sys.modules names; _task/tests.patch:270-277, 302-343 contains the excluded server boundary and slow-client checks; _task/pr-1026.json:22-132 omits that module."
+    },
+    {
+      "claim": "The statement is thin, relies on tests to describe the graded behavior, and does not explain the excluded server module.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-26 gives two general descriptions, the max_strands interface and test names, but no server-module exclusion or detailed bundle and gap semantics."
+    },
+    {
+      "claim": "The task material comes from the repository's own history under AGPL-3.0-only, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1026.json:153 asserts the rights basis and absence of added third-party material. repo/LICENSE:9-20, 25-28, 41-46 states the split licensing and third-party treatment; the record alone does not independently establish the provenance of every task file."
+    },
+    {
+      "claim": "The tests patch adds 15 test definitions.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:70-83, 121-168, 270-292, 302-343 contains 15 added test definitions. One is a renamed replacement, so this is not a claim of 15 net new tests."
+    },
+    {
+      "claim": "The macOS execution had no platform-only oracle failure, and both seeded trees passed the leak check with 430 reachable commits.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:72, 103-106 reports the platform and leak-check results; the underlying run records are not among the supplied task files."
+    },
+    {
+      "claim": "The task should be accepted with a recorded collection-setup gap.",
+      "classification": "policy",
+      "evidence": "policy.md:91-105 expressly accepts pr-1026 with that gap and establishes the central-behavior acceptance bar. The separate missing-interface-details issue must also be assessed under rules.md:46-51 and policy.md:140-145."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported targeted ablations identifying which reference hunks cause particular oracle tests to fail, including repeated-stop/end handling and the indirect ingest_token dependency; the earlier Codex review did not run ablations. The reported results cannot be independently verified from the supplied files.",
+    "Claude reported a solved-tree run of all 93 test_view_serve tests and a count of 15 added test definitions; the earlier Codex review did not report those measurements."
+  ],
+  "recommendedDisposition": "reject",
+  "reasons": [
+    "The collection-setup and tracking-coverage gaps alone do not justify rejection under OD-12a and OD-14; record them as with-gap.",
+    "The required interface details omit the newly pinned BUNDLE_FILES name and stream-truncated reason. The tests expose them, but rules.md:46-51 and OD-18 require pinned interface constants in the addendum. Rebuild the statement and addendum before acceptance."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1026.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_view_cli.py",
+    "repo/agent_braid/view_cli.py"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "26795d42738a1c32026372f24ee83e79a494c4ba0a33a6a768aebaa9b9e49243",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:39:16Z",
+    "promptSha256": "bc300a5f06634781a2139be1e50462127f97febc9e7a9f98ff89137d13ac3701",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 430
+      },
+      "seedCommit": "8f093313d040b971ab898310ce907c746dee5c57",
+      "treeDigest": "60ce9d0bead8b69065f41ebec61f734ec1800c2f1a34e96210715250e76f142b"
+    },
+    "commandAudit": {
+      "commands": 6,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1026/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

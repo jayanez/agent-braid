@@ -1,0 +1,127 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1368",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1368.json",
+    "sha256": "74fc71f4bc6a583da2aab2dc6f8948fddaa6e3b070a8e0c8a716c454398593a6"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1368.json",
+    "sha256": "8bf003d6209bb39d399868dd63e866e9b2a2babc6b5fdfdb278fb96735ac8c4c"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives two behavioral bullets and test IDs, without reference implementation code."
+    },
+    {
+      "claim": "The oracle tests the stated behavior and the 17 pass-to-pass IDs cover existing adapter behavior.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:23-83 tests several pseudonymization properties, and _task/pr-1368.json lists 17 regression IDs. Coverage is incomplete: parentStrandId, crossing left/right, and wave.started/finished strands lack direct pseudonym equality assertions. The acceptance weight of that gap depends on the owner’s bar."
+    },
+    {
+      "claim": "The reference solution is correct.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch implements a shared salted name map for the reference positions listed in repo/agent_braid/view_loom.py:113-169 and 213-218, applies it to messages and triplets, and rejects collisions. This is a source review, not proof for every possible input."
+    },
+    {
+      "claim": "The reference unnecessarily rewrites an outcome_note that the oracle does not read.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch includes a scripts/spec074_capture_evidence.py outcome_note hunk; the oracle in _task/pr-1368.json consists solely of test_lightning_adapter IDs. OD-13 makes ungraded-hunk measurement descriptive and not a rejection reason by itself."
+    },
+    {
+      "claim": "The task is solvable from the statement, tests, and initial source; the tests expose the helper signature, strand format, and collision error.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:10 and 61-83 show the helper calls, format, and collision error. The initial adapter and repo/agent_braid/view_loom.py provide the existing data flow and schema positions."
+    },
+    {
+      "claim": "Blanket renaming or blanket redaction fails the tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:64-76 requires a strand pseudonym while preserving reportId, planId, and manifestDigest containing the same source value; lines 67-69 also require specific pseudonyms."
+    },
+    {
+      "claim": "There are no exploitable test weaknesses because secrets must vanish and selected fields must retain raw values.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:52-76 does not assert mapped values for parentStrandId, crossing left/right, or wave.started/finished strands. The substituted op-a value in those positions is a token that repo/agent_braid/lightning_redact.py:68-75 redacts, while the other crossing value also appears in intentionally unchanged fields. Hazard units are checked for absence of a source value, not equality to the shared pseudonym. An incomplete implementation can therefore pass while mishandling these positions."
+    },
+    {
+      "claim": "Both statement bullets describe the reference behavior.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md requests salted strand pseudonyms and one schema-position name map; _task/reference-solution.patch implements those behaviors."
+    },
+    {
+      "claim": "The task has repository-history provenance and the patches add no third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1368.json records repository-history provenance and its rights basis; the two patches show no apparent third-party addition. Those materials alone do not independently establish the full provenance or rights of every included contribution."
+    },
+    {
+      "claim": "The scratch execution reproduced exactly two fail-to-pass and 17 pass-to-pass results, with no mismatches or extra collected IDs.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json reports the run, but its scratch artifacts and per-test results are not present in the supplied materials. _task/pr-1368.json confirms the declared counts, not the execution outcomes."
+    },
+    {
+      "claim": "The main test pins pseudonyms at every schema reference position, including hazard units and wave strands.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:37-44 substitutes source values at these positions but lines 52-83 assert only selected output positions. repo/tests/fixtures/view/loom/valid-corpus.jsonl:4, 8, 10-11, 16 shows the affected values; token redaction and unchanged digest fields leave several omissions undetected, and hazard units lack a shared-name equality assertion."
+    },
+    {
+      "claim": "The test checks selected unchanged fields, waitingOn, planned waves, domain separation, determinism, salt variation, collision refusal, and negative controls.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:52-83 contains these assertions and controls. The deterministic and salt checks specifically exercise triplet output."
+    },
+    {
+      "claim": "All names come from adapter._pseudonym, making the solution self-consistent by construction.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:61-69 and 76 compares only selected outputs with the helper. It does not require every reference position or hazard unit to use that helper, so the oracle does not establish global consistency."
+    },
+    {
+      "claim": "The patch added two tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:5-15 modifies the existing test_loom_messages_and_triplets; lines 23-83 add one new test. There are two fail-to-pass IDs, but one newly added test method."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The oracle has the substantive coverage gaps described above. OD-13 makes ungraded hunks descriptive, and OD-12a accepts a task with a direct regression coverage gap; neither ruling establishes that all oracle weaknesses are acceptable. Acceptance remains an adjudication under the owner’s bar."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a complete scratch-run outcome: both fail-to-pass IDs changed as declared, all 17 pass-to-pass IDs passed on both sides, and no collected IDs were outside the oracle. The supplied materials do not independently verify that run.",
+    "Claude identified the two distinct pre-fix failure modes in that reported run: one assertion failure and one test error. The supplied materials do not independently verify that detail."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises both stated behaviors and several meaningful properties, but its untested reference positions and hazard-unit consistency are real, potentially exploitable coverage gaps that should be recorded.",
+    "OD-13 makes ungraded reference hunks descriptive, while OD-12a demonstrates acceptance despite a direct regression coverage gap. On that supplied bar, the identified gaps alone do not warrant rejection. The owner must still adjudicate the disagreement under REQ-008."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-1368.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/fixtures/view/loom/valid-corpus.jsonl",
+    "repo/agent_braid/view_loom.py",
+    "repo/tests/test_lightning_adapter.py",
+    "repo/agent_braid/lightning_adapter.py",
+    "repo/agent_braid/lightning_redact.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:01:25Z",
+  "rawOutputSha256": "3851c59d60d78e739d45afa9c44949bff2cf55d9c7093bc2d6f1c36363bafe82",
+  "executionAuthorization": false
+}

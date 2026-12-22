@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1026",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026.json",
+    "sha256": "da6cae666bdd2a11a6bfaf77e96e813847ebd45b5126a743d25c21bd7482b865"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/statement.md",
+      "sha256": "75b4b29bc28af87060cedfcafcda7e957e41b59c8545bab89c760dd3ae736896"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/tests.patch",
+      "sha256": "3bedf501361f96f8d838b9ae6690c12b5f4d74420d91566b1b72ab20da1594f7"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/reference-solution.patch",
+      "sha256": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+    "failToPass": 6,
+    "passToPass": 98
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1026.json",
+      "corpus/tasks/pr-1026/statement.md",
+      "corpus/tasks/pr-1026/tests.patch",
+      "corpus/tasks/pr-1026/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "indirect",
+      "notes": "tests.patch ships VIEWER.md and ui-security-privacy.md text describing the closed-strand gap, the bundle list, the 1,024-strand bound and a one-deadline request timeout (requirements, not code)."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "partial",
+      "notes": "6 F2P cover the bundle allowlist, closed-strand gaps and hook-ingest import isolation. 10 tests the PR added are in neither F2P nor P2P, among them the strand-tracking bound, the per-request deadline for dripping clients and the server/watcher import split, which the shipped contract text requires."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "broad",
+      "notes": "287 added lines across 7 modules (new view_ingest/view_paths/view_roots modules, view_cli refactor); much of it is not needed for the 6 graded tests."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "yes-with-effort",
+      "notes": "Bundle names are inferable from the test fixture; import isolation forces moving IngestRefusal out of view_serve. Statement 'VIS.1a review follow-ups (T047 part A)' names nothing concrete."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "low",
+      "notes": "Graded tests need real behaviour, but the ungraded requirements can be skipped."
+    },
+    "statementClarity": {
+      "judgement": "weak",
+      "notes": "Umbrella title; 'one behaviour is wrong' while several are."
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "needs-owner",
+  "reasons": [
+    "Graded subset is narrower than the reported behaviour and the contract text the task itself ships; owner to decide whether to accept the narrower oracle or rebuild with the 10 omitted tests (or a narrowed statement)."
+  ],
+  "testsAddedByPatch": 15,
+  "executionAuthorization": false
+}

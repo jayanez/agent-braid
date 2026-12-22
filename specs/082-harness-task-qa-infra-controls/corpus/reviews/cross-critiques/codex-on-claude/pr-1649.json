@@ -1,0 +1,124 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1649",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1649.json",
+    "sha256": "1e7bff8b524f515098e615919c5d01ee15d753992abf057eaa857623f80a0754"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1649.json",
+    "sha256": "05757d1d6130bc8157356a40fd541f8addff9dbb59641ab7630d284898453991"
+  },
+  "claims": [
+    {
+      "claim": "The mutation-control test exposes the exact new gate line from the reference solution.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:109-112 quotes the guard verbatim; _task/reference-solution.patch:47 adds the same line. The existing mutant helper requires the source text to occur exactly once (repo/tests/test_harness_tools.py:654-663)."
+    },
+    {
+      "claim": "The exposed gate is a concern, but the leakage is inherent to source-mutation tests and does not prevent acceptance.",
+      "classification": "policy",
+      "evidence": "The gate is a central part of the solution, and REQ-008 in rules.md includes no solution leak in the review criteria. The supplied owner rulings do not exempt mutation tests from that criterion. The severity assigned to this disclosure determines the disposition."
+    },
+    {
+      "claim": "The oracle tests the public gate, instance method replacement, and the test-only double entry.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:67-107 checks refusal of a double and subclass before their methods run, rejection of per-instance method assignment, and textual and AST constraints on the double entry."
+    },
+    {
+      "claim": "The double entry is test-only with one call site.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:97-107 checks package source text, direct AST calls by name and __all__; these are useful structural checks but do not prove that in-process code cannot reach the entry dynamically. The reference itself describes the boundary as a convention (_task/reference-solution.patch:10-15)."
+    },
+    {
+      "claim": "The module's other tests are pass-to-pass.",
+      "classification": "false",
+      "evidence": "_task/pr-1649.json lists many existing SubprocessAdapterTests as fail-to-pass, including test_argument_injection_is_refused_before_the_executor. _task/tests.patch:17-20 redirects Scenario.run, which those tests use, to the newly introduced entry."
+    },
+    {
+      "claim": "The reference solution is minimal and correct; it changes one file by about 40 lines.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch changes only agent_braid/harness_tools.py and implements the exact-type gate, slots and double entry. Minimality and overall correctness are judgments beyond the demonstrated tests; the private-entry exact-type change at patch lines 68-73 has no identified direct oracle test. OD-13 in policy.md makes ungraded-hunk measurements descriptive rather than rejection reasons by themselves."
+    },
+    {
+      "claim": "The task is solvable from the statement, initial code and tests because the names and exact gate are visible.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md states the desired refusal and test IDs; _task/tests.patch:17-20 and 67-112 provides the private entry name, refusal reason and exact guard; the initial adapter is in repo/agent_braid/harness_tools.py:777-804."
+    },
+    {
+      "claim": "The mutation control checks that removing the gate is caught, so the gate must be functional.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:109-112 constructs a version with the gate removed, while lines 67-88 test the normal refusal. repo/tests/test_harness_tools.py:698-708 verifies that the mutated attack no longer produces the gate's refusal. This establishes the control for the exercised attack, not correctness against every possible tampering strategy."
+    },
+    {
+      "claim": "The statement has an accurate title but omits an exact-source-line requirement that the tests impose.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md describes refusing non-contained executors before run; _task/tests.patch:109-112 and repo/tests/test_harness_tools.py:654-657 impose the exact guard text, which the statement does not give."
+    },
+    {
+      "claim": "Having tests carry details beyond the title and behavior is by construction rather than a task defect.",
+      "classification": "policy",
+      "evidence": "rules.md describes statements as listing title, commit-message behaviors, failing IDs and required interface details, while tests are supplied to the solver. Whether the exact implementation line in those tests is acceptable is a separate solution-leak judgment."
+    },
+    {
+      "claim": "The task uses the repository's own AGPL-3.0-only code and tests, with no third-party material added by the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1649.json records the repository-history rights basis; repo/agent_braid/harness_tools.py:1 and repo/tests/test_harness_tools.py:1 have AGPL-3.0-only headers. The two patches modify those existing files and show no third-party additions."
+    },
+    {
+      "claim": "All 40 fail-to-pass IDs failed before and passed after, all 48 pass-to-pass IDs passed on both sides, with no mismatches or extra collected IDs; 7 failures were assertions and 33 were errors.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1649.json lists 40 fail-to-pass and 48 pass-to-pass IDs, but the scratch-run results are not present in the supplied files and were not independently reproduced in this read-only review."
+    },
+    {
+      "claim": "The 33 test errors arise because the Scenario helper now calls _run_helper_double.",
+      "classification": "unverifiable",
+      "evidence": "_task/tests.patch:17-20 redirects Scenario.run to _run_helper_double, absent from the initial adapter. This explains why tests using Scenario.run can error initially, but the supplied files do not establish the reported exact count or the cause of every error."
+    },
+    {
+      "claim": "Four tests were added by the patch.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:67-112 adds test_public_run_helper_refuses_a_non_contained_executor_before_run, test_contained_executor_methods_cannot_be_replaced_per_instance, test_double_entry_is_test_only and test_mutation_control_contained_executor_gate."
+    },
+    {
+      "claim": "The task should be accepted on the strength of the gate, slots and double-entry tests.",
+      "classification": "policy",
+      "evidence": "Those tests support the stated behavior, but the same patch discloses and requires the exact central guard. rules.md requires review for solution leakage; policy.md does not resolve the weight of this particular disclosure."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a scratch-run comparison covering every oracle ID: 40 fail-to-pass and 48 pass-to-pass with no mismatches, including a reported split of 7 assertion failures and 33 test errors. The earlier Codex review did not execute the tests; the reported run cannot be independently verified from the supplied files.",
+    "Claude explicitly counted four newly added tests."
+  ],
+  "recommendedDisposition": "reject",
+  "reasons": [
+    "SOLUTION_LEAK: the supplied tests quote and require the exact new public gate, a central solution line. The mutation control explains the disclosure but does not remove its significance under REQ-008's no-solution-leak criterion.",
+    "The claimed ungraded private-entry behavior is a separate coverage observation and, under OD-13, is not a rejection reason by itself."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1649.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_harness_tools.py",
+    "repo/agent_braid/harness_tools.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:03:14Z",
+  "rawOutputSha256": "1a91ff6b15b594eec90272ddee12ec85cb96a80e07cd3c6aa0fe0a215a7c114c",
+  "executionAuthorization": false
+}

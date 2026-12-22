@@ -1,0 +1,33 @@
+{
+  "recordVersion": "spec086-owner-readings-v1",
+  "repository": "jayanez/agent-braid",
+  "recordedAt": "2026-12-17",
+  "baseCommit": "f09e0589",
+  "decisionChannel": "Owner answer given interactively in the Claude Code session on 2026-12-17. The answer label below is verbatim (Spanish). Additive; earlier records stay as written.",
+  "scope": "Only the H1 run of SPEC-086 T018 (scripts/har_otel_h1_run.py). Nothing else changes.",
+  "mirrors": {
+    "record": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261216-readings.json",
+    "sha256": "7c697bc83eca505273e7fe74ff6bf2339a92e6578afa98954c4f7c34c295a78c",
+    "note": "SPEC-048 T008-14 covers the T008 cohort only and does not cover H1; this record applies the same mechanism to H1."
+  },
+  "ownerAnswers": [
+    {
+      "id": "OD-9",
+      "answeredAt": "2026-12-17",
+      "topic": "Source of the usage readings of the H1 run",
+      "ownerAnswer": "Sí, lectura automática (Recomendado)"
+    }
+  ],
+  "ownerAnswer": "Sí, lectura automática (Recomendado)",
+  "readingSource": "desktop-usage-api-agent-read",
+  "detail": "The orchestrator reads the usage from the desktop app's usage API and drops each reading into /Users/Shared/braid-h1-reading (operator account, closed to group and other writes); the driver writes each request into /Users/Shared/braid-h1-lab. Each reading is at most 5 minutes old and not in the future, has the exact key set, and is marked agent-read in the report (readingProvenance). The operator types only sudo and the yes line, whose last word is the route: yes har-otel-h1 run <attempts> <commit-12> <issuance-12> subscription. The D2 caps, the 15-point run stop and the other terms of the H1 run are unchanged. Mechanism: har_t014_cohort.DropReader, reused unchanged.",
+  "directories": {
+    "drop": "/Users/Shared/braid-h1-reading",
+    "requests": "/Users/Shared/braid-h1-lab"
+  },
+  "route": "subscription",
+  "acceptedRisk": "The orchestrator's own use of the subscription between the reading before and the reading after an attempt counts in that attempt's quota delta.",
+  "executionAuthorization": false,
+  "nativeAdmission": false,
+  "promotionAuthorization": false
+}

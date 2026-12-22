@@ -64,10 +64,12 @@ def stop_applies(root: Path, record: dict) -> bool:
 
 
 def _run_stop_decision(home, run_id: str, stop: bool) -> bool:
-    """The stop rule is decided once per run, before its first session, and kept beside the run store: a resume whose
-    rule now gives another answer is refused, so one held-out run never mixes stopped and full rollouts."""
+    """The stop rule is decided once per run, before its first session, and kept beside the run store, not in it (the store refuses
+    any entry that is not a run): a resume whose rule now gives another answer is refused, so one held-out run never
+    mixes stopped and full rollouts."""
     store = store_mod.RunStore(home, run_id)
-    path = store.root.with_name(store.root.name + '.gate-a-stop.json')
+    folder = store.root.parent.parent / 'gate-a-stop'
+    path = folder / f'{run_id}.json'
     if path.is_file():
         recorded = json.loads(path.read_text('utf-8')).get('stopAfterFirstAttempt')
         if recorded is not stop:
@@ -76,7 +78,7 @@ def _run_stop_decision(home, run_id: str, stop: bool) -> bool:
         return stop
     if store.root.exists():
         raise pilot.PilotError('This run has rollouts but no recorded stop decision', 'gate-a-stop-mixed')
-    for directory in (store.home, store.home / 'lightning', store.root.parent):
+    for directory in (store.home, store.root.parent.parent, folder):
         store_mod._private_dir(directory)
     path.write_text(json.dumps({'runId': run_id, 'stopAfterFirstAttempt': stop}) + '\n', encoding='utf-8')
     path.chmod(0o600)

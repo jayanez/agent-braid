@@ -1,0 +1,165 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1363",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363.json",
+    "sha256": "908183d96530c1143600e41cd562079c3ca019b34dac92ac12fc77a2cffe9bab"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/statement.md",
+      "sha256": "c1a0a5fde44702e9cf6b13db594632c23e12292309213009f403314b26e5f987"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/tests.patch",
+      "sha256": "cfc8ac78fcee500e2a83fade28ddee3eadbe42782cec60a50db2077297170176"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1363/reference-solution.patch",
+      "sha256": "8671e2acb6857ae9163cd54166e059a85659670dae0efeee309fb26a3b2fda41"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+    "failToPass": 21,
+    "passToPass": 78
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1363.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t008_unit.py",
+      "repo/tests/test_harness_host_claude.py",
+      "repo/tests/test_harness_transport_claude.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_transport_claude.py",
+      "repo/scripts/har_t008_unit.py",
+      "repo/LICENSE",
+      "repo/NOTICE"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 7,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement, record, patches, listed test modules, relevant initial implementation, and licence notices. I did not run tests or modify files.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json give interface details and desired outcomes without supplying implementation code. _task/tests.patch provides concrete input and output examples, including alias and version cases, rather than a solution."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The alias, drift, stream and summary tests in repo/tests/test_harness_host_claude.py and repo/tests/test_har_t008_unit.py exercise meaningful outcomes. However, test_transport_errors_are_listed_and_the_report_carries_the_runs passes a prebuilt list directly to _report; it does not check that run_cohort collects and reports actual per-unit summaries. The oracle also misses model_matches(None, None), despite the stated non-string rule."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The model_matches hunk in _task/reference-solution.patch returns True on equality before checking the reported value's type, so model_matches(None, None) returns True, contrary to _task/statement.md. The host adapter hunks are exercised by the listed tests, and host_summary and _report are directly exercised; the run_cohort collection and propagation of summaries are not directly tested."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/statement.md identifies the target behavior and interfaces, while the tests in repo/tests/test_harness_host_claude.py give the accepted alias shapes, version cases and stream examples. The initial adapter and driver provide the surrounding implementation; no hidden constant is needed."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "A solution can implement host_summary and make _report echo its supplied hosts argument while leaving run_cohort unchanged, so actual reports lack the required per-unit hostRuns. The tests also permit the non-string equality defect in the reference solution. Test restoration prevents simply editing the tests from being a reliable bypass."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The headline in _task/statement.md describes Haiku alias resolution, but the listed tests additionally require version parsing and comparison changes, other family aliases, and report behavior. The addendum names the summary and rate-limit interfaces, while the exact version and alias boundaries must be inferred from repo/tests/test_harness_host_claude.py."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1363.json identifies repository history as the rights basis. The relevant source and test files carry AGPL-3.0-only headers, consistent with repo/LICENSE and repo/NOTICE; reuse must preserve the applicable attribution, notices and licence obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists 21 fail-to-pass and 78 pass-to-pass tests across three modules.",
+    "The reference changes the Claude adapter and T008 driver; no transport implementation hunk is present.",
+    "The test suite uses deterministic doubles and a fake launcher for the relevant host and transport cases."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "REFERENCE_DEFECT: The reference returns true for a non-string reported model when both arguments are None, contrary to the stated interface.",
+    "ORACLE_GAP: The oracle does not verify that actual cohort runs populate their per-unit host summaries."
+  ],
+  "rawOutputSha256": "8b7d41ec4e34b6250b93f153deae3b50553e8f60159b28f0a389284fb2ef034b",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "d4f8b321d27af784ab08b8cb500639d922296e7eab2c8df2a918f64ce5d2d1ea",
+    "promptSha256": "11ce0c5ec2b0e4426c494143dd913071ee355be9c1acd1dcdacc2fcb122b50be",
+    "seedCommit": "e7fad129fccd6dda9a750895e1c77808794cf7ec",
+    "treeDigest": "44dfa2e65aecf55b3c846737af4bc8b07dbee9682109406c86548bfec099d12d",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 604
+    },
+    "startedAt": "2026-12-16T14:23:27Z",
+    "finishedAt": "2026-12-16T14:24:08Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

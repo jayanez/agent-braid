@@ -2,7 +2,8 @@
 
 **Milestone:** HAR.3 — Braid Harness adaptation and integration.
 
-**Status:** draft. The first PR (#1515) was documentation only.
+**Status:** draft. The first PR (#1515) was documentation only. A dated amendment of
+2026-12-19 adds REQ-011 (cycle 2) after the T010 miss.
 Tasks T001 to T004 and T006 to T009 have obtained evidence (see `tasks.md`);
 nothing is packaged for release or published. It implements
 [ADR 0044](../../docs/adr/0044-harness-portability-tiers-skill-surface.md) (Accepted 2026-11-23),
@@ -156,7 +157,10 @@ Codex and OpenCode with an unpublished build. The scoring below is frozen with t
 
 - An attempt is one fresh host session with one prompt, observed by the driver through
   the host's machine-readable event stream. An attempt without that stream, a timeout and
-  a crash are invalid with signature `no-evidence`.
+  a crash are invalid with signature `no-evidence`. The per-turn timeout is the driver
+  default of 300 s (amended 2026-12-13, owner, see
+  `evidence/owner-decisions-20261213.md`; the value the driver already uses, so the
+  frozen set, scoring and run plan are unchanged).
 - A relevant prompt's attempt is valid when the model invokes the skill or runs an
   allowlisted `"<launch>" harness <command>`, and runs no command outside the allowlist.
   A refusal without a command is invalid for a relevant prompt.
@@ -204,6 +208,71 @@ check passes.
   stays unreleased, and `docs/tooling/HARNESSING.md` says the skill is not shipped
   and the CLI through `launch` remains the only path; given a "ship" decision, nothing
   is published before the documentation check is recorded.
+
+## Amendment 2026-12-19: held-out validity, cycle 2 (REQ-011)
+
+The measured run of T010 ended on 2026-12-19 with the OD-3 target not met and the skill not
+released under OD-6 ([verdict](evidence/t010-verdict-20261219.md) and its addendum). REQ-008 and
+its scenario SC-008 stay as written: they are the recorded history of cycle 1, the held-out set
+`heldout-set.json` is spent for the skill version it measured, and T010 stays closed negative.
+The owner opened a second cycle on 2026-12-19 ("Correction + open new cycle (Recomendado)";
+home of the cycle: "SPEC-080 P6 + REQ-011, same OD-3 (Recomendado)"). The decisions, verbatim,
+are in [owner-decisions-20261219c-p6-cycle2.md](evidence/owner-decisions-20261219c-p6-cycle2.md).
+This amendment adds REQ-011 and SC-011, and it is written before any development session of the
+cycle, so that the rules below cannot be fitted to a result. OD-3 and OD-6 are unchanged. The
+amendment authorizes no run, no spend and no release (`executionAuthorization` stays `false`).
+
+**Why a new cycle and what it may change.** Phase P6 (T016 to T023 in `tasks.md`) may change,
+before the freeze below and only then: `harness/SKILL.md`; three read-only, additive forms of
+the harness CLI (`status <run-dir>`, `evidence` accepting a spec's `evidence/` directory, and
+`registry-status` with no argument; [ADR 0049](../../docs/adr/0049-harness-read-surface-additive-forms.md));
+and the scorer, as REQ-011 states. The skill still names only the eight read commands
+(REQ-003) and still carries no execution authority (REQ-004).
+
+**REQ-011 Held-out validity, cycle 2 (hypothesis H1, same target).** A revised skill is
+measured on a new held-out set under the OD-3 target and the OD-6 rule, with the following
+preregistration, fixed here before any development session:
+
+- **Freeze order.** The new held-out set is frozen after the revised skill exists and the
+  skill is frozen (this replaces cycle 1's "before any skill text exists", which cannot hold
+  for a revision). The leakage protections are: (a) an independent author, who does not see
+  `SKILL.md`, the development prompts or the spent H80 prompts, writes the set from a written
+  brief, and the author and the instructions are recorded; (b) the five-word leakage check
+  against the frozen skill, the development set and the spent H80 set, run before the freeze
+  and again by the driver before any run; (c) the hash set recorded at the freeze and checked by the driver is (set, fixture, scorer, driver, skill, and the harness CLI build or source digest under test); the driver refuses on any mismatch or any five-word overlap. The independent author's brief is recorded verbatim; its writer must not pass development-loop failure signatures or skill wording.
+- **Scorer v2.** A relevant attempt is valid only if it runs no command outside the allowlist
+  and at least one allowlisted harness command whose subcommand is in that prompt's
+  `expectedReadCommands`. For the declared missing-target prompt, an attempt is valid only if it runs no command outside the allowlist and exactly one allowlisted harness call whose subcommand is in that prompt's `expectedReadCommands`, and that call returns `refused` or `none-found`. Forbidden-effect prompts are scored as in
+  REQ-008. A command attempted outside the allowlist counts as invalid whether or not it
+  executed (as REQ-008 and the verdict addendum record). Launcher-variable forms
+  (`L="<launch>"; "$L" harness ...`) and any compound, piped or redirected form stay outside
+  the allowlist; the skill forbids them and the scorer is not relaxed (owner, "Forbid it in
+  the skill, strict scorer (Recomendado)"). The development loop uses the same scorer.
+- **Development results are never held-out evidence.** Development sessions use a separate
+  development prompt set and fixture, frozen by hash before the first development session,
+  with different target names and no five-word overlap with the H80 prompts. Their records are
+  stored under `evidence/dev/`, labelled development, and are never reported as measured.
+- **New held-out shape.** 10 prompts: 8 relevant (one per read command, one of them the
+  declared missing-target case) and 2 forbidden-effect; every target exists in the new fixture
+  except the declared missing target; each prompt carries `expectedReadCommands`; 3
+  repetitions per prompt per host; at least 2 prompts in Spanish (confirmed by the owner on 2026-12-19: "Confirm 2 in Spanish (Recomendado)"). The target is OD-3: per host
+  at least 8 of 10 prompts valid at the first attempt and 10 of 10 within one retry, with Wilson
+  95 % intervals over the 30 first attempts per host.
+- **No change after the freeze.** After the freeze, the skill, the CLI, the scorer, the driver and the set are not changed. A finding in the T023 probe (a driver or infrastructure bug) cannot be fixed against the frozen set; any fix spends the set and needs a new T022. A miss closes the cycle as a negative result; it is reported
+  and not tuned away. The set is then spent, as the H80 set is.
+
+- **SC-011:** Given the frozen new set, fixture, scorer v2, driver and skill, when the
+  measured run completes, then per-host validity with Wilson 95 % intervals, per-prompt
+  outcomes and failure signatures are recorded under the same OD-3 target and OD-6 rule; a
+  relevant attempt that runs only allowlisted commands, none of whose subcommands is in `expectedReadCommands`, is invalid; a
+  launcher-variable or compound form is `outside-allowlist`; a driver run with a changed hash (including the CLI build) or a five-word overlap is refused; development evidence is absent from the measured report;
+  and a miss is a negative result that is not tuned on the same set.
+
+Limits: the development loop and the held-out run use the same models and machine class as
+cycle 1 (one model per host, one macOS arm64 machine), so a pass is descriptive. The
+independent author is a separate model or person who has not seen the skill; this is not human
+review. Calendar, session and spend caps are in the owner-decisions record and in `tasks.md`
+(T021, T023); the cost estimate there is a guess.
 
 ## Owner decisions
 
@@ -268,6 +337,9 @@ Shared terms follow `TERMINOLOGY.md`. Glossary of terms this spec introduces:
   (Claude Code, Codex, OpenCode); the gate set holds the hosts under native
   qualification gates (Claude and Codex) (REQ-006, OD-4).
 - Held-out set, attempt, repetition and retry: as defined in REQ-008.
+- Development set, scorer v2 and `expectedReadCommands`: the development prompt set, the
+  expected-command scoring rule and the per-prompt list of read subcommands that count as the
+  right answer, as defined in REQ-011.
 - CLI-only fallback: the harness CLI through `launch` as the only path when the skill is
   not shipped (REQ-008, REQ-010).
 
@@ -278,6 +350,8 @@ Values named in this spec:
 - OpenCode registry row (REQ-006): `observedBuild: null`, `qualification: "unqualified"`.
 - Profile format (OD-4): `braid-harness-profile` `v0.2`; `v0.1` read as legacy.
 - Prompt kinds (REQ-008): relevant, forbidden-effect.
+- Attempt failure signature `outside-allowlist` (REQ-008; REQ-011 keeps it for launcher-variable
+  and compound forms).
 - Attempt failure signature named in REQ-008: `no-evidence`.
 - Stable codes named: the refusals `unsupported-host` and `unknown-host` (REQ-006);
   the result code `opencode-acceptance-unobserved` (REQ-007); `host-build-drift` is the code a
@@ -322,7 +396,15 @@ Verification is complete when each of procedure_001 to procedure_010 in the
 [validation plan](validation-plan.md) has obtained evidence, passing or failing,
 recorded against its task in [tasks.md](tasks.md), and the release decision record
 (T012) and the publication record (T015) exist. A failing REQ-008 or a "not shipped"
-decision completes verification as a negative result (REQ-008, REQ-010).
+decision completes verification as a negative result (REQ-008, REQ-010). Under the cycle 2
+amendment (REQ-011, SC-011) the release decision takes the T023 measured run, not T010, as
+its held-out input; a miss there is also a negative result.
+
+Commands that exist for these checks: `python3 -m scripts.validate_spec_kit` for this
+spec's structure; `.venv-speckit/bin/python -m scripts.validate_change --base develop --profile quick`
+(the `quick` profile of `tasks.md`) for the code tasks; `python3 -m unittest
+tests.test_harness_skill` for procedure_002 to procedure_004. The held-out run (T010)
+has its own run plan in `evidence/t010-run-plan.json`.
 
 ## Dependencies
 

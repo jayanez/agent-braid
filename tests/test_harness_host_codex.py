@@ -3,6 +3,8 @@
 from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
 import json
+import os
+import tempfile
 import unittest
 
 from agent_braid import harness_host_codex as codex
@@ -120,6 +122,86 @@ class LaunchTests(unittest.TestCase):
         refusal(self, lambda: launch(env=(("HOME", "/h"), ("HOME", "/i"))), "invalid-launch")
         self.assertEqual(launch(env=(("HOME", "/h"), ("CODEX_HOME", "/c"))).to_dict()["env"],
                          ["CODEX_HOME", "HOME"])
+
+
+class AttemptEnvTests(unittest.TestCase):
+    """SPEC-092 U4: per-attempt isolation environment for the Codex adapter."""
+
+    def test_four_distinct_subpaths_and_the_login_home_are_returned(self):
+        env = dict(codex.attempt_env("/w/attempt-1", "/u/.codex"))
+        self.assertEqual(set(env), {"HOME", "TMPDIR", "NPM_CONFIG_PREFIX", "PYTHONUSERBASE",
+                                    "CODEX_HOME"})
+        isolated = [env[k] for k in ("HOME", "TMPDIR", "NPM_CONFIG_PREFIX", "PYTHONUSERBASE")]
+        self.assertEqual(len(set(isolated)), 4)
+        self.assertTrue(all(v.startswith("/w/attempt-1/") for v in isolated))
+        self.assertEqual(env["CODEX_HOME"], "/u/.codex")
+        self.assertEqual(env["HOME"], "/w/attempt-1/home")
+
+    def test_new_names_are_allowed_and_not_paid_capable(self):
+        self.assertTrue({"NPM_CONFIG_PREFIX", "PYTHONUSERBASE"} <= codex.ENV_ALLOWED)
+        spec = launch(env=codex.attempt_env("/w/a", "/u/.codex"))
+        self.assertEqual(spec.to_dict()["env"], sorted(n for n, _ in spec.env))
+        refusal(self, lambda: launch(env=(("NPM_CONFIG_REGISTRY", "x"),)), "env-not-allowed")
+
+    def test_malformed_directories_refuse(self):
+        for bad in ("relative/dir", "/a/../b", "/a/./b", "/a//b", "//a", "/a/", "/", "", "/a\x00b",
+                    "/" + "x" * 1024, None, 7):
+            with self.subTest(bad=bad):
+                refusal(self, lambda: codex.attempt_env(bad, "/u/.codex"), "invalid-attempt-dir")
+                refusal(self, lambda: codex.attempt_env("/w/a", bad), "invalid-attempt-dir")
+
+    def test_registry_accepts_disjoint_attempts_and_refuses_overlap(self):
+        reg = codex.AttemptEnvRegistry()
+        reg.register("a1", codex.attempt_env("/w/a1", "/u/.codex"))
+        reg.register("a2", codex.attempt_env("/w/a2", "/u/.codex"))  # CODEX_HOME may be shared
+        for name, env in (
+                ("same-dir", codex.attempt_env("/w/a1", "/u/.codex")),
+                ("nested-in-a-value", codex.attempt_env("/w/a1/home/x", "/u/.codex")),
+                ("nested-dir", codex.attempt_env("/w/a1/b", "/u/.codex")),
+                ("contains-a-dir", codex.attempt_env("/w", "/u/.codex"))):
+            with self.subTest(name=name):
+                refusal(self, lambda: reg.register("n-" + name, env), "attempt-env-shared")
+
+    def test_one_shared_value_refuses(self):
+        reg = codex.AttemptEnvRegistry()
+        reg.register("a1", codex.attempt_env("/w/a1", "/u/.codex"))
+        env = dict(codex.attempt_env("/w/a2", "/u/.codex"))
+        env["TMPDIR"] = "/w/a1/tmp"
+        refusal(self, lambda: reg.register("a2", tuple(env.items())), "attempt-env-shared")
+        env["TMPDIR"] = "/w/a1/tmp/deeper"  # contained in another attempt's value
+        refusal(self, lambda: reg.register("a2", tuple(env.items())), "attempt-env-shared")
+
+    def test_registry_refuses_repeated_ids_and_malformed_environments(self):
+        reg = codex.AttemptEnvRegistry()
+        reg.register("a1", codex.attempt_env("/w/a1", "/u/.codex"))
+        refusal(self, lambda: reg.register("a1", codex.attempt_env("/w/a9", "/u/.codex")),
+                "attempt-env-shared")
+        for bad in ((), (("HOME", "/w/z/home"),), (("HOME", "relative"),) + codex.attempt_env(
+                "/w/z", "/u/c")[1:], "text", None):
+            with self.subTest(bad=bad):
+                refusal(self, lambda: reg.register("z", bad), "invalid-attempt-dir")
+        refusal(self, lambda: reg.register("bad id", codex.attempt_env("/w/z", "/u/c")),
+                "invalid-codex-request")
+
+    def test_symlinked_components_refuse_and_missing_ones_pass(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = os.path.realpath(raw)
+            real = os.path.join(root, "real")
+            os.mkdir(real)
+            os.symlink(real, os.path.join(root, "link"))
+            os.symlink(os.path.join(root, "nowhere"), os.path.join(root, "dangling"))
+            self.assertEqual(codex.check_attempt_dir(real), real)
+            self.assertEqual(codex.check_attempt_dir(os.path.join(real, "not-yet", "a")),
+                             os.path.join(real, "not-yet", "a"))
+            for bad in (os.path.join(root, "link"), os.path.join(root, "link", "a1"),
+                        os.path.join(root, "dangling")):
+                with self.subTest(bad=bad):
+                    refusal(self, lambda: codex.check_attempt_dir(bad), "attempt-dir-symlink")
+            with open(os.path.join(root, "file"), "w") as handle:
+                handle.write("x")
+            refusal(self, lambda: codex.check_attempt_dir(os.path.join(root, "file", "a")),
+                    "invalid-attempt-dir")
+            refusal(self, lambda: codex.check_attempt_dir("relative"), "invalid-attempt-dir")
 
 
 class DiscoveryTests(unittest.TestCase):

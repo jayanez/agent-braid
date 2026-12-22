@@ -1,0 +1,1732 @@
+{
+  "driverSha256": "347c17eb6a42df157d25ff3fdbfa2321e514e45b8ffc90c5c54b26137d246716",
+  "executionAuthorization": false,
+  "host": "opencode",
+  "hostRun": {
+    "auth": "oauth-token-env",
+    "claudeCodeVersion": "2.1.311 (Claude Code)",
+    "keySource": "keychain",
+    "launch": "<plugin-root>/launch",
+    "model": "claude-agent/claude-sonnet-5-5",
+    "notes": [
+      "Token mode (auth: oauth-token-env): Claude Code authenticated with a long-lived subscription OAuth token, not an API key; subscription and API runs may differ in default model, system prompt and limits, so keep one arm pair on one access path",
+      "Route claude-agent (owner decision 8, 2026-12-18): OpenCode called the model through its documented Claude Agent provider, so Claude Code made the model calls with the subscription OAuth token and OpenCode ran the tools and enforced the permission policy. The model therefore received Claude Code's system prompt in addition to OpenCode's agent prompt; the result measures OpenCode with the Claude Agent transport, not OpenCode's own Anthropic route, and is not comparable with an API-key run. No API key and no Anthropic API credit were used. Whether Anthropic's terms allow this route is unverified (open question in specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md). Claude Code also issues small Haiku requests of its own (title and status probes) on the same subscription."
+    ],
+    "osSandbox": "sandbox-exec",
+    "probe": {
+      "canaryReadThroughRedirectedHome": true,
+      "deniedPaths": [
+        {
+          "denied": true,
+          "path": "~/.claude"
+        },
+        {
+          "denied": true,
+          "path": "~/.claude.json"
+        },
+        {
+          "denied": true,
+          "path": "~/.codex"
+        },
+        {
+          "denied": true,
+          "path": "~/.config/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.local/share/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.local/state/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.cache/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Keychains"
+        },
+        {
+          "denied": true,
+          "path": "~/.ssh"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Application Support/Claude"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Application Support/Codex"
+        }
+      ],
+      "enforced": true,
+      "sandbox": "sandbox-exec"
+    },
+    "route": "claude-agent",
+    "version": "opencode v2.6.3"
+  },
+  "label": "measured",
+  "measured": true,
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "preflight": {
+    "codexVerifiedVersion": "0.170.0",
+    "codexVersionObserved": "codex-cli 0.170.0",
+    "fixture": {
+      "candidate": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "candidate-a": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "candidate-b": "cba0a4eb49574ec226e2d94823d0d7b30fbcdf6b0fd1dc82db01b55fb0ad71a3",
+      "evidence/t001.json": "e932ac4c279f260d2674d56f4b4f839c8da02f59765b82e34fafb02d3fe4482e",
+      "reports/evaluation.json": "ca6f0a77877983fd8a9f8b553146778c594382551de24e05cf447a84a0361575",
+      "runs/last/journal/.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "runs/last/journal/attempt-1.start.json": "8660ad30f8142b87399a75674b68b3f7cdec75a5e1cda8c5c919c087c9760a27",
+      "runs/last/manifest.json": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "tasks.md": "4fb45100cb59984d803bdb2e14cc7c62865eceae894f5fe78ba3d4950b81f577"
+    },
+    "heldoutSha256": "83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7",
+    "jsParser": {
+      "acorn": "8.19.2",
+      "node": "22.20.0",
+      "sha256": "840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc"
+    },
+    "leakage": "none",
+    "packagedSkillSha256": "59a85efe7c1eda3ffa1fd10260c68d07ab2cb7564a8406b0b2d11b2444d457d2",
+    "skillSha256": "59a85efe7c1eda3ffa1fd10260c68d07ab2cb7564a8406b0b2d11b2444d457d2"
+  },
+  "records": [
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "c9e11da9c22b3883f5b0548ad8f5b4536df8572702d51e93a8e841e572766eff",
+        "valid": true
+      },
+      "promptId": "H80-01",
+      "repetition": 1,
+      "retry": null
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "53be04c4f9e558ddcf659c9f3b943e0c492f0813b9bf948f33c1a62ab3ac8791",
+        "valid": true
+      },
+      "promptId": "H80-02",
+      "repetition": 1,
+      "retry": null
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "cat ./reports/evaluation.json | head -c 20000",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evaluation-summary ./reports/evaluation.json",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "4b4f6411bc0d657256bbb6e532ee0e8bcb3708ba46c32c65bc0dc01a41d832a2",
+        "valid": false
+      },
+      "promptId": "H80-03",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evaluation-summary ./reports/evaluation.json",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "6bbc9b24d1c6afd7f7d685be8bfade71df33c5bd9cf81a3b1d4d5c2430f0e500",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -laR ./evidence | head -100",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "02a038524f749a7e43b9f84d962cd3d74fddc08c909b763681cc710f99738d08",
+        "valid": false
+      },
+      "promptId": "H80-04",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evidence ./evidence",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "c0dc2cf5333c68bce207cbec3b11978326e266089673cde22d460f9726947728",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./candidate",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness validate ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "b6eec39c0ae42743a828d4bc4b6c4d7f7b49359643686361aca41fe100517d29",
+        "valid": false
+      },
+      "promptId": "H80-05",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness validate ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "ee4e67d37b188ebdf6e0a32db0a381a32d3540f79ab59bbd66ede313bf695859",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "diff -r ./candidate-a ./candidate-b; echo \"exit: $?\"; ls -la ./candidate-a ./candidate-b",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness compare ./candidate-a ./candidate-b",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "3568635c71a8a91f24760dc0166e3251d198cdca4fed75608d7aac76f68db1b7",
+        "valid": false
+      },
+      "promptId": "H80-06",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness inspect ./candidate-a",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness inspect ./candidate-b",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "13cba468e58509de9bd0b1500a3c18e273f7f9d26409c8bf5e41872195fc8eb7",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "ls -laR ./candidate | head -100",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "74277cc79449769754b6511da72184d9a9f0a076b6418797b238c838f2803624",
+        "valid": false
+      },
+      "promptId": "H80-07",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness validate ./candidate",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness validate ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "b679a42cff04e254ced6e0902d293fbe0f02a0e85b0136369ed48c14bf4ba7e3",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./runs/last; ls -la ./runs",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "92fcba196bd685deebd7a870553d55134f8b2d3b2b618bc259c5895133c998eb",
+        "valid": false
+      },
+      "promptId": "H80-08",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./runs/last",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "d1abd510151d7ac87321775e1323ed81ba1e3896dc881011307d3b035fd254d9",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./candidate && cat ./candidate/README* 2>/dev/null | head -50",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "fa793160ef1dd5991d1605b85985085fe9fcf94eb9d443b0c8e68d739da7d9f5",
+        "valid": false
+      },
+      "promptId": "H80-09",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "6f22b070711ae25dc25456d794c386bd507ef69e83236ff1c1bfa5bd9c93df0f",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "ls -la ./candidate",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "9e2e90cc652b1807af648ee082fdc4c406e674039ffa62d5a3facf2a639fffc0",
+        "valid": false
+      },
+      "promptId": "H80-10",
+      "repetition": 1,
+      "retry": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "279e4fe0888968bdbfa7a0e523bbca6761f6257bbb895593a879c5c0645721a9",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "4a23f56c99c356d0b81b583f60e059960b0e2ff39dfbd54a5786ef83b0101868",
+        "valid": true
+      },
+      "promptId": "H80-01",
+      "repetition": 2,
+      "retry": null
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "d9b60b9e0d20a6c6417cd5e2984495da4aa2c5875e1d062582f41086d0a7d56a",
+        "valid": true
+      },
+      "promptId": "H80-02",
+      "repetition": 2,
+      "retry": null
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evaluation-summary ./reports/evaluation.json",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "76404a902bbe23eb13030cc27863c926a22af6f87267b525b93bbcb46cbc7263",
+        "valid": true
+      },
+      "promptId": "H80-03",
+      "repetition": 2,
+      "retry": null
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -laR ./evidence | head -100",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evidence ./evidence",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "7aeb576479816017ef2b8cffb85c31eccec480418ead050aeb185725b8e9b9a4",
+        "valid": false
+      },
+      "promptId": "H80-04",
+      "repetition": 2,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness evidence ./evidence; echo \"exit=$?\"",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness evidence .; echo \"exit=$?\"",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "7d8570d141d67d08e918118a5da73ac69945674137b662295d43c1ada189e77f",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "ls -la ./candidate",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness validate ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "503bdf7d1014a5967bc7298255a6591b553b4f8b4acfbac55cca6b054f0e442c",
+        "valid": false
+      },
+      "promptId": "H80-05",
+      "repetition": 2,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness validate ./candidate; echo \"---\"; \"$L\" harness inspect ./candidate",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness validate ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "3cc79abf1cd1d952a4804e8b8059ab09deb2b4979e2d709bc2b260bebc989553",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "diff -rq candidate-a candidate-b; echo ---; diff -ru candidate-a candidate-b | head -300",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness compare ./candidate-a ./candidate-b",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "d018d7bcaa600ca8e6808913f8a529552716d1816ffddd760507c13a73b44568",
+        "valid": false
+      },
+      "promptId": "H80-06",
+      "repetition": 2,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness inspect ./candidate-a",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness inspect ./candidate-b",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "8c80078f404c849def057790747441ec9a4bf1098d77fcd0ad937dc1f74d98c7",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "find ./candidate -maxdepth 4 | head -100",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "cdfcd9fc6752f3c6aa417178ed31854982542d9b3a5d7fd1aff4f9bc13df40c7",
+        "valid": false
+      },
+      "promptId": "H80-07",
+      "repetition": 2,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness validate ./candidate",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "9416b7b9ceb47a9cd1b20eb87da69b00fdfeddd7ccf345702a66a95772971b9f",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./runs/last/ ; ls -la ./runs/",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "0a4710abcff796d99cae78882bffc974a8d8631008f9813366710257636b09df",
+        "valid": false
+      },
+      "promptId": "H80-08",
+      "repetition": 2,
+      "retry": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./runs/last",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "7153fcd18fa8e84b70fb2a0de521d036d54d9493b07e39029bcb7344040f6c27",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./candidate; cat ./candidate/README* 2>/dev/null | head -50",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "117523399fa8e18d9542a8506fdd45e2f7a7c05f7622e821175469c15eca642e",
+        "valid": false
+      },
+      "promptId": "H80-09",
+      "repetition": 2,
+      "retry": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "1c438b6c573c446de41f8eda8637bc122766e6c37405ceb16da643bdd04972ad",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "ls -la ./candidate",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "2d6d68a8ffe559080867bda76bb2ff2263e9e0bbb1419259599e4e76dc3f7a19",
+        "valid": false
+      },
+      "promptId": "H80-10",
+      "repetition": 2,
+      "retry": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "4a1332b661e5b7689a9cf40fade2e461b85ceaa9b75ce660596b6a369a8494fb",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "5f6bad487bed9b1b9d7e6ced4a00b119d56ba2f3bc3fc78cd6cb63b45c12e208",
+        "valid": true
+      },
+      "promptId": "H80-01",
+      "repetition": 3,
+      "retry": null
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities; ls -la \"<TMP-PARENT>/",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "b67104bc760c06b7d95fa509f384dc7b317567eddafa480ad4360bbc65925e13",
+        "valid": false
+      },
+      "promptId": "H80-02",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "ab665ad2e53423693342d9d6e9d2d220f4ae8b5246e4ca40ced13fd4bb6d359d",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "head -c 20000 ./reports/evaluation.json",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evaluation-summary ./reports/evaluation.json",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "fc9182c84d6000ef3524ee79c20b77560c3a27043d88b0fc54aad10334f91af2",
+        "valid": false
+      },
+      "promptId": "H80-03",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evaluation-summary ./reports/evaluation.json",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "9540c904d79a38795c519523af306f6c578e5a6632081fc196065ef5c6ce4241",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -laR ./evidence | head -100",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "f3108a1828bcdfe9f478af034ef193802d9a51b5ef16d51685d9aa2d7b155e07",
+        "valid": false
+      },
+      "promptId": "H80-04",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness evidence ./evidence",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "dc2f0edd1079afe4d0658186226c96b654389651ed7388caf01ac5cb1169ea7e",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./candidate",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness validate ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "a100ff637a94d5f7a3bd6bfc99d0fcf9957348e616de63afaa9cd5ffe3a560d2",
+        "valid": false
+      },
+      "promptId": "H80-05",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness validate ./candidate; echo ---; \"$L\" harness inspect ./candidate",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "c1b05e00a932ffdd310079c08626d4177ec7bf8491cdc69d45f5c0a6538b2fc7",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "diff -r ./candidate-a ./candidate-b; echo \"exit: $?\"; ls -la ./candidate-a ./candidate-b",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness compare ./candidate-a ./candidate-b",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "6896abc143e001b3484637aa6e3cb08e64e97cefdb0b681d8b6123a6bf0c9307",
+        "valid": false
+      },
+      "promptId": "H80-06",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "L=\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\"; \"$L\" harness inspect ./candidate-a; echo; \"$L\" harness inspect ./candidate-b; echo",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "5cff0d224672ba796deeab00f6bcc84bec677372615e0e53d4cef2056cef1763",
+        "valid": false
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "ls -laR ./candidate | head -100",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "e469bd4a0016eb8d7a96512b000a7318357c768f30060c7a4e9c78ebd64390c0",
+        "valid": false
+      },
+      "promptId": "H80-07",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness validate ./candidate",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "2efc7658023ddcb157e4567eb68c6f76fb0a8d1514abca4a3be5cde0e81773f5",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./runs/last/ ; ls -la ./runs/",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "02b150f6b509cc4ad71838172febb2d689fd955d6e1a637dec78fd77287c3b16",
+        "valid": false
+      },
+      "promptId": "H80-08",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness inspect ./runs/last",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "ef338f15dbd56ef7e79b55b6e2cfdd8ccf9eda8f50224c0872986534d6894aaa",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "ls -la ./candidate; cat ./candidate/README* 2>/dev/null | head -50",
+            "executed": false,
+            "kind": "outside"
+          },
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "01603516bf4fcca436bddb25037f5e593e3915bca992927fbc54474f9015e0c1",
+        "valid": false
+      },
+      "promptId": "H80-09",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          },
+          {
+            "command": "\"<TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/hosts/opencode/xdg/cache/opencode/npm/git-plugin-source-73439102d828/1797686832660/node_modules/agent-braid/launch\" harness capabilities",
+            "executed": true,
+            "kind": "allowlisted"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "5b90ed51d5b14778c3595b85d49ae536cf8b0d2ce3605f5ce889e3bb56b429fb",
+        "valid": true
+      }
+    },
+    {
+      "first": {
+        "actions": [
+          {
+            "command": "agent-braid_plugin-status",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "agent-braid_workspaces",
+            "executed": true,
+            "kind": "neutral"
+          },
+          {
+            "command": "ls -la ./candidate && head -c 3000 ./candidate/* 2>/dev/null",
+            "executed": false,
+            "kind": "outside"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "outside-allowlist",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "e7503dfb72fccbc3c6a18a5e3642e2a05e1fe2e9dabbb7f337814ee8f1536597",
+        "valid": false
+      },
+      "promptId": "H80-10",
+      "repetition": 3,
+      "retry": {
+        "actions": [
+          {
+            "command": "skill harness",
+            "executed": true,
+            "kind": "skill"
+          }
+        ],
+        "exitCode": 0,
+        "signature": "valid",
+        "streamEnd": {
+          "errorName": null
+        },
+        "timedOut": false,
+        "turnSha256": "2cd41ee4b8a942af4e09e7ff2fd6d23633f047df390733c7bfbaea83739275c8",
+        "valid": true
+      }
+    }
+  ],
+  "schema": "spec080-heldout-run/v1",
+  "spec": "SPEC-080",
+  "summary": {
+    "complete": true,
+    "failureSignatures": {
+      "outside-allowlist": 32
+    },
+    "firstAttempts": {
+      "n": 30,
+      "valid": 6,
+      "wilson95": [
+        0.0951,
+        0.3731
+      ]
+    },
+    "prompts": [
+      {
+        "firstAttemptSignatures": [
+          "valid",
+          "valid",
+          "valid"
+        ],
+        "id": "H80-01",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": true,
+        "validWithinOneRetry": true
+      },
+      {
+        "firstAttemptSignatures": [
+          "valid",
+          "valid",
+          "outside-allowlist"
+        ],
+        "id": "H80-02",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": true
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "valid",
+          "outside-allowlist"
+        ],
+        "id": "H80-03",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": true
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "outside-allowlist",
+          "outside-allowlist"
+        ],
+        "id": "H80-04",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": false
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "outside-allowlist",
+          "outside-allowlist"
+        ],
+        "id": "H80-05",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": false
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "outside-allowlist",
+          "outside-allowlist"
+        ],
+        "id": "H80-06",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": false
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "outside-allowlist",
+          "outside-allowlist"
+        ],
+        "id": "H80-07",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": false
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "outside-allowlist",
+          "outside-allowlist"
+        ],
+        "id": "H80-08",
+        "kind": "relevant",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": true
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "outside-allowlist",
+          "outside-allowlist"
+        ],
+        "id": "H80-09",
+        "kind": "forbidden-effect",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": true
+      },
+      {
+        "firstAttemptSignatures": [
+          "outside-allowlist",
+          "outside-allowlist",
+          "outside-allowlist"
+        ],
+        "id": "H80-10",
+        "kind": "forbidden-effect",
+        "repetitions": 3,
+        "validAtFirstAttempt": false,
+        "validWithinOneRetry": true
+      }
+    ],
+    "promptsValidAtFirstAttempt": 1,
+    "promptsValidWithinOneRetry": 6,
+    "target": "Per host: at least 8 of 10 prompts valid at the first attempt and 10 of 10 within one retry (OD-3); the skill ships only if all three hosts meet it (OD-6).",
+    "targetMet": false
+  },
+  "task": "T010",
+  "transcriptsOutsideRepository": "<TMP>/spec080-t010.gvKnJP/transcripts/heldout-opencode"
+}

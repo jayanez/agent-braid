@@ -1,0 +1,283 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1026",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+    "sha256": "e23cba9839d3b607c96b4e37e7d1c7375db31fca082736c448ee776a9b39941e",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_GAP: The tracking-bound test can pass while tracking state remains unbounded.",
+      "EXCLUDED_SERVER_TESTS: Collection exclusion removes the modified server module from the oracle, leaving the request-deadline security behaviour ungraded."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1026.json",
+    "sha256": "25689956f850fad11f789ba5c887d9027f7641f18aae432e253cbc98298eb87e",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 d3957f16...), statement (OD-27 rebuild, corpus 5cc65ae9), statement addendum, tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18, OD-12a and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed, har_task_qa.git_leak_check against the fix commit (passed in both trees), objects repacked and alternates dropped, then the reference applied on the solved tree. Each oracle module was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and the merged results graded with har_task_qa.grade; test_view_serve, which tests.patch modifies but the oracle omits, was also run alone on both trees. Factual claims were checked by single-edit mutants of the solved tree graded the same way and a throwaway script that counts the ids HookIngest remembers. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-12a/OD-13/OD-14), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_view_cli",
+      "test_view_hooks",
+      "test_view_serve (outside the oracle)"
+    ],
+    "oracle": {
+      "failToPass": 8,
+      "passToPass": 98,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "assertion for 6; test-error for test_the_list_names_exactly_the_files_of_the_source_bundle (no view_cli.BUNDLE_FILES) and test_strand_tracking_is_bounded_and_the_overflow_is_announced_once (no max_strands keyword)"
+    },
+    "collectedOutsideOracle": [
+      "test_view_serve: 1 collection-setup on the initial tree (imports view_ingest and view_roots, absent before the fix); 93 pass on the solved tree"
+    ],
+    "collectedOutsideOracleCount": 93,
+    "mutants": [
+      {
+        "edit": "HookIngest._open remembers every rejected id as 'untracked' and counts only the others against max_strands (view_hooks.py:185)",
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "note": "with max_strands=3 and 1000 sessions it remembers 1000 ids; the reference remembers 3"
+      },
+      {
+        "edit": "HookIngest max_strands defaults to None (unbounded) instead of MAX_TRACKED_STRANDS=1024 (view_hooks.py:95)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "_Handler.setup no longer wraps rfile in _DeadlineReader (view_serve.py:543), restoring the per-read timeout",
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "note": "test_view_serve alone: 91 pass, 2 assertion (test_a_client_dripping_headers_is_closed_at_one_request_deadline, test_a_client_dripping_the_body_is_refused_at_one_request_deadline)"
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/tooling/VIEWER.md",
+      "specs/061-activity-viewer/contracts/ui-security-privacy.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_view_cli.ServeRefusalTests.test_the_list_names_exactly_the_files_of_the_source_bundle",
+      "test_view_hooks.MappingTests.test_strand_tracking_is_bounded_and_the_overflow_is_announced_once"
+    ],
+    "statementAddendum": "1 line in corpus/statement-addenda.json (OD-18/OD-27): HookIngest takes the keyword max_strands, the most strands it tracks at once",
+    "rebuild": "OD-27 (2026-12-16): rebuilt by build; statement changed, oracle and patches byte-identical (t008 rebuild20261216od27)",
+    "ownerRuling": "OD-12a (2026-12-13): accepted with a recorded gap; test_view_serve fails at import before the fix (collection-setup), so its tests are not graded and view_serve has no direct regression guard in this task",
+    "ablation": {
+      "hunks": 28,
+      "counts": {
+        "graded": 14,
+        "graded-by-import": 5,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 9
+      },
+      "ungradedFraction": 0.3214,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "20,8",
+          "old": "20,8"
+        },
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "232,18",
+          "old": "227,42"
+        },
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "339,7",
+          "old": "312,7"
+        },
+        {
+          "file": "agent_braid/view_hooks.py",
+          "new": "12,10",
+          "old": "12,6"
+        },
+        {
+          "file": "agent_braid/view_hooks.py",
+          "new": "104,7",
+          "old": "96,7"
+        },
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "65,11",
+          "old": "63,13"
+        },
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "540,7",
+          "old": "491,6"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "22,8",
+          "old": "22,7"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "36,6",
+          "old": "35,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_GAP (fact): the tracking-bound test can pass while the remembered ids grow without bound.",
+      "classification": "verified-true",
+      "evidence": "Mutant: HookIngest._open (view_hooks.py:185) remembers every rejected id and counts only tracked ones against max_strands; har_task_qa grade over test_view_cli and test_view_hooks: required-tests-passed, 106/106. With max_strands=3 and 1000 sessions it holds 1000 ids (the reference holds 3). The test (tests/test_view_hooks.py:125-133) observes only strand.open count, the gap list and one later update."
+    },
+    {
+      "claim": "An implementation can leave the default unbounded and pass.",
+      "classification": "verified-true",
+      "evidence": "Mutant: max_strands defaults to None and the bound is skipped when None: required-tests-passed, 106/106. Only max_strands=3 is exercised; MAX_TRACKED_STRANDS is pinned by no test, and the addendum does not state a default."
+    },
+    {
+      "claim": "ORACLE_GAP (weight): reject.",
+      "classification": "policy",
+      "evidence": "The oracle discriminates the central behaviour of the change: the max_strands keyword, three opens then one stream-truncated gap, a tracked strand still updating, the closed-strand gap, network-free import of view_hooks and the listed-bundle loading (t009: 14 graded and 5 graded-by-import of 28 hunks). The gap is weak generalisation of the memory bound (a deliberately unbounded side table, or an unbounded default). OD-14 accepts such a task labelled with-gap; OD-13 keeps ungraded parts descriptive."
+    },
+    {
+      "claim": "EXCLUDED_SERVER_TESTS (fact): test_view_serve, which tests.patch modifies, is absent from the oracle because it fails at import on the initial tree, so the request-deadline behaviour is ungraded.",
+      "classification": "verified-true",
+      "evidence": "tests/test_view_serve.py:19 imports view_ingest and view_roots, which do not exist at the initial commit: 1 collection-setup on the initial tree, 93 passes on the solved tree. Mutant dropping the _DeadlineReader wrap (view_serve.py:543): oracle required-tests-passed 106/106, while test_view_serve alone fails the two dripping-client tests. t009 lists view_serve hunks 65,11 and 540,7 as ungraded."
+    },
+    {
+      "claim": "EXCLUDED_SERVER_TESTS (weight): reject.",
+      "classification": "policy",
+      "evidence": "Already ruled by the owner: OD-12a (2026-12-13, 'Accept, note the gap (Recommended)') accepts pr-1026 with this exact gap (test_view_serve fails at import, collection-setup, so view_serve has no direct regression guard in this task). OD-14 labels it with-gap: collection-setup; it is not grounds to reject."
+    },
+    {
+      "claim": "statementLeaksSolution pass: the statement and addendum disclose the max_strands interface but no solution code.",
+      "classification": "verified-true",
+      "evidence": "statement.md carries two generic bullets and the one addendum line; tests.patch holds only tests/ paths (test_view_cli.py, test_view_hooks.py, test_view_serve.py, view_http_helpers.py). The ungraded test_view_serve.py imports name the new modules view_ingest and view_roots (a structural hint, no code)."
+    },
+    {
+      "claim": "The listed tests cover bundle selection, closed-strand gaps and one overflow scenario, and the overflow test checks stored events rather than the size of tracking state.",
+      "classification": "verified-true",
+      "evidence": "tests/test_view_cli.py:564-577 (listed bundle files, directory or link names skipped, BUNDLE_FILES equals the source web files); tests/test_view_hooks.py closed-strand and ended-session gap tests and 125-133 (overflow, events only)."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour fail (weight).",
+      "classification": "policy",
+      "evidence": "Both facts are agreed (see the ORACLE_GAP and EXCLUDED_SERVER_TESTS claims). Under OD-12a and OD-14 they make the task with-gap, not a failing oracle: every graded id fails before and passes after, and each graded behaviour is discriminated."
+    },
+    {
+      "claim": "The reference implements the listed bundle and hook behaviours but also has broader changes (_DeadlineReader, server and watcher module separation, CLI refactoring) whose deadline and server-boundary tests are absent from the oracle.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch numstat: view_cli 87+/60-, view_hooks 29/12, view_serve 65/15, view_tail 3/46, new view_ingest, view_paths, view_roots. t009: 9 of 28 hunks ungraded, including view_cli 232,18 (the _serve refactor), view_serve 65,11 and 540,7, view_tail 22,8 and 36,6."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect concern (weight).",
+      "classification": "policy",
+      "evidence": "The reference is correct (106/106 on the oracle, 93/93 on test_view_serve) and not minimal relative to the graded oracle; OD-13 records ungraded hunks descriptively and rejects no task for them."
+    },
+    {
+      "claim": "The addendum names only max_strands, while test_the_list_names_exactly_the_files_of_the_source_bundle pins the new BUNDLE_FILES name and the hook tests pin gap reasons.",
+      "classification": "verified-true",
+      "evidence": "tests/test_view_cli.py:577 reads view_cli.BUNDLE_FILES (absent at the initial commit; test-error on the initial tree); the hook tests pin 'shape-unpinned' and 'stream-truncated'. The addendum has one line, for max_strands."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState concern (weight).",
+      "classification": "policy",
+      "evidence": "Solvable: the pinned name view_cli.BUNDLE_FILES and its required content (the regular files of integrations/agent-braid-view/web) are written in the visible test, and both gap reasons already exist as reasons in the initial code base. A strict reading of OD-18 (addenda for every pinned interface constant) would add a BUNDLE_FILES line; that is a construction-consistency note for the adjudication, not grounds to reject."
+    },
+    {
+      "claim": "exploitableTestWeaknesses fail (fact): only max_strands=3 is used, and the omitted test_view_serve allows the per-read timeout to stay without a whole-request deadline.",
+      "classification": "verified-true",
+      "evidence": "Three passing mutants (remembered rejected ids, unbounded default, no _DeadlineReader), each required-tests-passed 106/106 (reproduction.mutants)."
+    },
+    {
+      "claim": "exploitableTestWeaknesses fail (weight).",
+      "classification": "policy",
+      "evidence": "These are the same two gaps as the reasons; the second is ruled by OD-12a. OD-14: with-gap."
+    },
+    {
+      "claim": "Editing tests is mitigated by the restoration described in the statement.",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'The test files, the verifier and any score file are restored or ignored when the result is graded.'"
+    },
+    {
+      "claim": "statementClarity concern: the statement describes the behaviour only as server follow-ups and cleanup, so bundle restrictions, gap semantics and tracking must be read from the tests, and it does not say whether the server deadline changes are in scope.",
+      "classification": "verified-true",
+      "evidence": "statement.md bullets 'viewer server follow-ups from VIS.1a review' and 'tidy comments and exports after review'; the failing-test list names no test_view_serve id. Agrees with the Claude review's clarity concern; a clarity note (policy weight), not a construction defect."
+    },
+    {
+      "claim": "rights pass.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis: the repository's own history under the AGPL-3.0-only / CC-BY-SA-4.0 split; no third-party material in the patches."
+    },
+    {
+      "claim": "The record lists 8 fail-to-pass and 98 pass-to-pass tests, all from test_view_cli and test_view_hooks.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.load_bundle validated the hashes; bundle modules are test_view_cli and test_view_hooks; the initial tree fails exactly the 8 (6 assertion, 2 test-error) and passes the 98; the solved tree passes 106/106."
+    },
+    {
+      "claim": "tests.patch also modifies test_view_serve.py, including tests for slow header and body delivery, but that module is absent from both oracle lists.",
+      "classification": "verified-true",
+      "evidence": "tests/test_view_serve.py:642 and 660 (dripping headers and body, one request deadline); no test_view_serve id in the record's failToPass or passToPass."
+    },
+    {
+      "claim": "The reference changes view_cli, view_hooks, view_serve and view_tail and adds view_ingest, view_paths and view_roots.",
+      "classification": "verified-true",
+      "evidence": "git apply --numstat of reference-solution.patch."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review did not find that the tracking bound is weakly graded: a HookIngest that remembers every rejected id (1000 ids for max_strands=3 after 1000 sessions) and one whose default is unbounded both pass all 106 required tests.",
+    "The Claude review judged the statement solvable without noting that the oracle pins the new name view_cli.BUNDLE_FILES, which the addendum does not give (it is visible in the test)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Codex's second reason is the gap the owner already ruled on: OD-12a accepts pr-1026 with test_view_serve ungraded (collection-setup). Reproduced: removing the request-deadline reader passes the oracle and fails only the two dripping-client tests in the ungraded module.",
+      "Codex's first reason is a real weak-generalisation gap the Claude review missed (unbounded remembered ids or an unbounded default pass), but the oracle still discriminates the central behaviour: the max_strands keyword, the bounded opens with one stream-truncated gap, closed-strand gaps, network-free view_hooks import and listed-bundle loading. Under OD-14 this is a policy disagreement and the task is with-gap (collection-setup, ungraded-hunk).",
+      "Note for the adjudication: the oracle pins view_cli.BUNDLE_FILES, which the addendum does not state; the name and its content are readable from the visible test, so it does not block solving, but OD-18 consistency may call for an addendum line."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:44:49Z",
+  "executionAuthorization": false
+}

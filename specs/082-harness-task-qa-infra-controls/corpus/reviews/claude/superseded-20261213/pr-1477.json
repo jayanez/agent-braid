@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1477",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477.json",
+    "sha256": "e4d81a25fadadfe295d37b373f1af99f48baeff0127d8e172004bdeb8c6f82f5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477/statement.md",
+      "sha256": "ba9032f3a87d09b4d8abbc14833255227836156405dc38ae5ce5dcae01ab4ffb"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477/tests.patch",
+      "sha256": "57f0b4240c4f828bce0facda047ca0ec82a72fe813bf971b40b53d2c56c954ec"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1477/reference-solution.patch",
+      "sha256": "8f6ea8e5f15d4b90743f02bde859be2cd03c859d65d805098f3a6b3fa5a2bfcf"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+    "failToPass": 4,
+    "passToPass": 49
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1477.json",
+      "corpus/tasks/pr-1477/statement.md",
+      "corpus/tasks/pr-1477/tests.patch",
+      "corpus/tasks/pr-1477/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "indirect",
+      "notes": "tests.patch edits assurance-profile.md and tasks.md describing both bindings."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "partial",
+      "notes": "4 F2P cover the lone-surrogate owner statement and the classification-to-profile binding at compilation. Binding receipts to their inputs (verify_receipt re-compiling the artifact, human-only floors) is in 4 PR tests outside the oracle (e.g. test_resealed_artifact_with_a_weaker_release_mode_is_refused)."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "moderate",
+      "notes": "94 lines; the receipts part is ungraded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "yes-with-effort",
+      "notes": "Statement 'C67 findings' is opaque but tests are explicit."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "low",
+      "notes": "for the graded half."
+    },
+    "statementClarity": {
+      "judgement": "weak",
+      "notes": "'One behaviour' for several findings."
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "needs-owner",
+  "reasons": [
+    "Half of 'bind receipts and compilation' (receipts) is ungraded; owner to accept narrower oracle or rebuild."
+  ],
+  "testsAddedByPatch": 7,
+  "executionAuthorization": false
+}

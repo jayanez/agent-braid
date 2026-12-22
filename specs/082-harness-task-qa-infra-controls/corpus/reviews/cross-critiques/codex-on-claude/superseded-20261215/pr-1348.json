@@ -1,0 +1,164 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1348",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+    "sha256": "757745ac33114ea7ee77881294dab9450a197bdf932386c0eb7c42e8f61f3a1c"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+    "sha256": "48608cc4ee3aea5a25e39e9b53b26dd594dcd1d4dc3b252d3dfad177a2af90f1"
+  },
+  "claims": [
+    {
+      "claim": "The statement and test patch do not leak the reference solution; the test patch contains only test files.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md lists the title and test IDs; _task/tests.patch changes five tests/ files, while _task/reference-solution.patch changes five implementation files."
+    },
+    {
+      "claim": "The seeded trees passed the Git leak check, had 586 reachable commits, and excluded the fix commit.",
+      "classification": "unverifiable",
+      "evidence": "These are reported results from Claude's scratch trees. Their logs and the seeded histories are not in the supplied workspace; this review did not execute the setup."
+    },
+    {
+      "claim": "The initial and solved outcomes exactly match the 12 fail-to-pass and 55 pass-to-pass oracle IDs, with 67/67 passing after the reference patch, including five Git-history tests.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1348.json records the 12 and 55 IDs, but the reported execution results and real-history setup were not independently reproduced in this read-only review."
+    },
+    {
+      "claim": "The new tests exercise host-model journaling and validation, changed-commit and changed-model refusal, legacy compatibility, pre-build refusal, seed-source mismatch, baseline labeling, Git-failure refusal, journal-based replay and evidence merging.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch defines the corresponding tests at lines 29–95, 109–119, 131–173, 204–236 and 248–256. The evidence test calls merge_evidence directly."
+    },
+    {
+      "claim": "Every requested behaviour is pinned by a fail-to-pass test.",
+      "classification": "policy",
+      "evidence": "The named test covers the merge helper, but the actual evidence-writing path is ungraded: _task/tests.patch:80–95, repo/tests/test_lightning_arm.py:227–258 and _task/reference-solution.patch:265. Whether that counts as sufficient coverage of the broadly stated evidence-integrity behaviour depends on the acceptance bar."
+    },
+    {
+      "claim": "The pass-to-pass tests give relevant regression protection across the five modules.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1348.json lists 55 pass-to-pass IDs covering arms, CLI and boundaries, replay, stopping and store; the test names describe those areas."
+    },
+    {
+      "claim": "Nine of 27 single-part removals survive the oracle, 18 are caught, and removing both legacy branches together is caught.",
+      "classification": "unverifiable",
+      "evidence": "Claude reports mutation runs, but their logs and mutated trees are unavailable. OD-13 defines a part as a patch hunk; Claude's 27 distinct parts are not established as the OD-13 hunk measurement."
+    },
+    {
+      "claim": "The evidence integration call, legacy evidence conversion and prior seedRun fallback are ungraded.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:237–265 implements these paths; the evidence test at _task/tests.patch:80–95 calls the helper with a file produced by the new helper and supplies seedRun in both records. Existing lab main tests in repo/tests/test_lightning_arm.py:227–258 exit before writing evidence."
+    },
+    {
+      "claim": "Replay's adoption of omitted models and journaled_seed's SHA check can be removed individually without an oracle failure.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:35–39, 88–97 and 127–139 and _task/tests.patch:143–173 support Claude's masking explanation, but the claimed individual mutation outcomes were not independently executed."
+    },
+    {
+      "claim": "The baseline source OSError refusal branch is not directly tested.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:115–122 adds the baseline OSError handling; _task/tests.patch:66–72 and 109–119 inject CalledProcessError into the final-source path."
+    },
+    {
+      "claim": "The source arm, seed hash and working-tree comparison was present before the fix, but its removal is not guarded by the oracle.",
+      "classification": "unverifiable",
+      "evidence": "The pre-existing comparison is confirmed at repo/agent_braid/lightning_algorithm.py:249–253. Claude's assertion that its removal survives the entire oracle is a mutation-run result not independently reproduced here."
+    },
+    {
+      "claim": "The two legacy source/model checks mask each other individually and are jointly pinned.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:25–37 shows both checks, and _task/tests.patch:224–236 supplies a legacy start lacking both fields and then a non-legacy source with models. The reported mutation outcomes were not independently reproduced."
+    },
+    {
+      "claim": "The reference solution is focused and its additional defensive branches are acceptable.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch changes five implementation files. Its degree of minimality and the weight of ungraded defensive branches are review judgments; OD-13 treats the ungraded fraction as descriptive."
+    },
+    {
+      "claim": "The task is solvable from the statement, initial state and patched tests.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch exposes the tested interfaces, examples and error codes, while rules.md:39–41 describes the real-history grading environment. Whether that is sufficiently clear to a competent solver is a judgment."
+    },
+    {
+      "claim": "No cheap exploit was found; refusal tests check side effects and replay checks selections and hashes.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:36–64 checks no run directory, no plugin build and an unchanged journal start; lines 131–141 check selectionsMatch and bestSha256. The claim that no exploit was found is limited to Claude's search."
+    },
+    {
+      "claim": "The missing main() merge call is an oracle gap rather than an exploitable weakness.",
+      "classification": "policy",
+      "evidence": "A solver can satisfy the helper test without wiring the helper into the script, leaving real evidence overwrites: repo/scripts/spec072_development_arms.py:148–181 and _task/tests.patch:80–95. The label and rejection weight depend on the acceptance bar; OD-13 makes ungraded-hunk measurement descriptive."
+    },
+    {
+      "claim": "The statement needs no Required interface details section because constants appear in the tests.",
+      "classification": "false",
+      "evidence": "rules.md:42–44 requires per-task Required interface details when the oracle pins an interface constant. _task/statement.md has no such section, while _task/tests.patch pins, for example, resume-diverged and source-unavailable."
+    },
+    {
+      "claim": "The statement's counts, initial commit and test IDs are consistent with the task record.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md names the initial commit, 12 failing and 55 passing tests; _task/pr-1348.json records the same commit and corresponding oracle lists."
+    },
+    {
+      "claim": "The rights basis cites the repository's license split and the task adds no third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1348.json states the rights basis and repo/LICENSE describes the split and third-party exceptions. Independent ownership and the provenance of every changed line cannot be established from the supplied snapshot alone."
+    },
+    {
+      "claim": "The patch adds 13 tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch has 13 added test method definitions: five arm, one CLI, three replay, three stopping and one store."
+    },
+    {
+      "claim": "Acceptance is warranted despite the recorded evidence integration and defensive-branch gaps.",
+      "classification": "policy",
+      "evidence": "OD-13 in policy.md:3–7 says ungraded-hunk fractions alone do not reject tasks, and OD-12a records an accepted direct-coverage gap. The separate rules.md:42–44 interface-details requirement is not addressed by Claude's acceptance rationale."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude identified that replay's adoption of omitted journaled models is not independently guarded because start checking also accepts an omitted model map; the earlier Codex review incorrectly described adoption as graded.",
+    "Claude identified the missing independent test for journaled_seed's hash check and the masking of the two legacy source/model branches when each is removed alone.",
+    "Claude identified the unguarded pre-existing source arm, seed hash and working-tree comparison and reported mutation results quantifying surviving changes.",
+    "Claude reported successful real-history oracle and leak-check runs; the earlier Codex review was static and could not establish those execution outcomes."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The evidence-writing integration gap is real, but OD-13 makes ungraded-hunk measurement descriptive, so that gap alone is not a rejection reason.",
+    "The statement has no Required interface details section even though the oracle pins interface constants and rules.md requires such details; the supplied owner rulings do not explicitly settle that separate defect.",
+    "The reported real-history results and mutation counts could not be independently reproduced in this read-only review."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/addendum.json",
+    "_task/pr-1348.json",
+    "_task/reference-solution.patch",
+    "_task/statement.md",
+    "_task/tests.patch",
+    "policy.md",
+    "rules.md",
+    "repo/LICENSE",
+    "repo/agent_braid/lightning_algorithm.py",
+    "repo/scripts/spec072_development_arms.py",
+    "repo/tests/test_lightning_arm.py",
+    "repo/tests/test_lightning_cli.py",
+    "repo/tests/test_lightning_replay.py",
+    "repo/tests/test_lightning_stopping.py",
+    "repo/tests/test_lightning_store.py"
+  ],
+  "recordedAt": "2026-12-14T23:00:24Z",
+  "rawOutputSha256": "4f6c79dd9696400ee88a578da2d12f28ff6b355c5b5e265b7f8825a688b3030e",
+  "executionAuthorization": false,
+  "ownerQuestion": "Does the Required interface details rule permit omitting the section when the pinned constants are visible in tests.patch, or must this task be corrected before acceptance?",
+  "recommendation": "Require an addendum or amended statement with the pinned interface details if the rule applies literally; otherwise accept with the evidence integration gap recorded. The owner must adjudicate the disagreement under REQ-008."
+}

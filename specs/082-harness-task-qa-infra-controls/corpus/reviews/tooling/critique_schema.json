@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SPEC-082 T012 Codex cross-critique of a Claude blind review (reconstructed 2026-12-15)",
+  "type": "object",
+  "properties": {
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "claim": {
+            "type": "string"
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "verified-true",
+              "false",
+              "policy",
+              "unverifiable"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim",
+          "classification",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "codexReviewMissed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "recommendedDisposition": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "reject",
+        "needs-owner"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "readFiles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ownerQuestion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "recommendation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "claims",
+    "codexReviewMissed",
+    "recommendedDisposition",
+    "reasons",
+    "readFiles",
+    "ownerQuestion",
+    "recommendation"
+  ],
+  "additionalProperties": false
+}

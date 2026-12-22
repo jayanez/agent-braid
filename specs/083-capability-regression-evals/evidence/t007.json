@@ -1,0 +1,49 @@
+{
+  "task": "SPEC-083/T007",
+  "spec": "083-capability-regression-evals",
+  "requirements": ["REQ-002", "REQ-012"],
+  "scenarios": ["SC-002", "SC-012"],
+  "procedures": ["procedure_002", "procedure_012"],
+  "date": "2026-12-13",
+  "baseCommit": "bfb9e51a5095f3163f6fb9faf28d8319f073a76c",
+  "executionAuthorization": false,
+  "method": "Read-only extension of `harness evaluation-summary`: a canonical report with format braid-harness-regression-report/v0.1 is summarized by class, verdict and the bounded claim text; the size, canonical-JSON and --sha256 rules and the refusal codes are those of the T003 report path; any other format still refuses invalid-evaluation.",
+  "inputs": {
+    "specs/083-capability-regression-evals/contracts/regression-protocol.md": "fcb0380735d75c7565a1d2a10f5334fcabc3d1d8d12ccdf9b3f62275436dd5ec",
+    "agent_braid/harness_regression.py": "df150ea687dee6f3f907e57b19ab439b76c9190b72e31aa18c37ac7ace5b2b31"
+  },
+  "outputs": {
+    "agent_braid/harness_cli.py": "7b72ce7bbc4dd9474d34cc2a887385edd44ee1f3dbbf227afb202ae1c443fe98",
+    "tests/test_harness_cli.py": "96043fb110c91bafeca570041a2c7a7168668524a4fb4fdcb86f018eac7bef97",
+    "docs/tooling/HARNESSING.md": "9e0241a968ef24e02482adf8e11406e033956d18f439effde395f3dde9ead754"
+  },
+  "executedChecks": [
+    {
+      "command": "python3 -m unittest tests.test_harness_cli",
+      "exitCode": 0,
+      "scope": "49 tests, 10 of them new (RegressionReportSummaryTests): positive noninferior report with bounded claim text, other verdicts with no claim text, capability report with no verdict, --sha256 match and mismatch (record-drift, invalid-hash), tampered report, non-canonical and invalid JSON, claim-text bounding, malformed reports, unknown format, mutation control"
+    },
+    {
+      "command": "python3 -m unittest tests.test_harness_regression.RegressionProtocolTests",
+      "exitCode": 0,
+      "scope": "3 tests; the module is unchanged, the reports for the CLI cases come from it"
+    },
+    {
+      "command": "python3 -m scripts.validate_spec_kit",
+      "exitCode": 0,
+      "scope": "structure"
+    }
+  ],
+  "mutationControls": [
+    {
+      "control": "tests.test_harness_cli.RegressionReportSummaryTests.test_mutation_control_claim_guard",
+      "result": "With the claim-text bound replaced by a pattern that matches anything, a forged claim text (\"The candidate is superior.\") is accepted and shown (exit 0); with the bound in place the same file refuses invalid-evaluation. The bound is therefore what refuses it."
+    }
+  ],
+  "outcome": "evaluation-summary shows class, verdict, promotionEligible, causes, registrationSha256, summarySha256 and a claim text that matches the fixed REQ-012 form, only for noninferior; a capability report shows verdict null. Nothing is re-derived and nothing is promoted.",
+  "limits": [
+    "Self-asserted report: bounds, tables and the regression summary are not recomputed, and the corpus, split and profile hashes in the claim text are not checked against a registration.",
+    "tests.test_harness_regression.MutationControlTests (85 guards of the unchanged module) was not rerun for this task; a combined run with it was started and stopped under machine load.",
+    "The full suite and the pr profile on CI are pending; the SPEC-085 branch also edits harness_cli.py (registry-status), so a merge conflict is possible but the changes are separate."
+  ]
+}

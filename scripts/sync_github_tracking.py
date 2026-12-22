@@ -62,6 +62,8 @@ def task_cancellations(root: Path, config: dict) -> dict:
             raise ValueError("cancellation needs reason and owner provenance")
         if not isinstance(record.get("taskLineSha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", record["taskLineSha256"]):
             raise ValueError("cancellation requires original criterion binding")
+        if "criterionSha256" in record and (not isinstance(record["criterionSha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", record["criterionSha256"])):
+            raise ValueError("invalid full-criterion binding")
         records[key] = record
     return records
 
@@ -275,12 +277,14 @@ def source_inventory(root: Path = ROOT, config_path: Path = CONFIG) -> tuple[dic
                 raise ValueError(f"duplicate task {spec_id}/{task_id}")
             task_ids.add(task_id)
             continuation = []
+            block = [line]
             for following in lines[index + 1:]:
                 if not following.strip() or following.startswith("- [") or following.startswith("## "):
                     break
                 if not following.startswith("  "):
                     break
                 continuation.append(following.strip())
+                block.append(following)
             task_text = " ".join([start] + continuation)
             key = f"{spec_id}/{task_id}"
             task_keys.add(key)
@@ -290,6 +294,8 @@ def source_inventory(root: Path = ROOT, config_path: Path = CONFIG) -> tuple[dic
             if cancellation and (checked == "x" or key in config["task_state_overrides"]):
                 raise ValueError(f"cancellation cannot overlap completed task: {key}")
             if cancellation and hashlib.sha256(line.encode()).hexdigest() != cancellation["taskLineSha256"]:
+                raise ValueError(f"cancelled criterion changed: {key}")
+            if cancellation and "criterionSha256" in cancellation and hashlib.sha256("\n".join(block).encode()).hexdigest() != cancellation["criterionSha256"]:
                 raise ValueError(f"cancelled criterion changed: {key}")
             if checked == "x" and key in config["task_state_overrides"]:
                 raise ValueError(f"remove now-redundant state override: {key}")

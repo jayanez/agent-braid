@@ -14,6 +14,11 @@ integrations/agent-braid-view/web/vendor/three/ include material copyright
 2010-2026 three.js authors, licensed under MIT. See LICENSES/three-MIT.txt and
 docs/development/THIRD_PARTY.md for provenance.
 
+Vendored Acorn 8.19.2 (npm `acorn@8.19.2`) prebuilt parser under scripts/vendor/acorn/
+includes material copyright 2012-2022 by various contributors (see AUTHORS in the upstream
+project), licensed under MIT. See LICENSES/acorn-MIT.txt and docs/development/THIRD_PARTY.md
+for provenance.
+
 Agent Braid was founded by Juan Antonio Yáñez García (@jayanez) as an open
 research and engineering project for algebraic concurrency control in
 autonomous AI-agent systems.

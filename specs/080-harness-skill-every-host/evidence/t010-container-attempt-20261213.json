@@ -1,0 +1,50 @@
+{
+  "schema": "agent-braid-task-evidence/v1",
+  "spec": "080-harness-skill-every-host",
+  "task": "T010 (attempt in a Linux cloud container; not a measurement; task stays open)",
+  "requirements": ["REQ-008"],
+  "successCriteria": ["SC-008"],
+  "procedure": "procedure_008 (dry run and pipeline self-test only)",
+  "date": "2026-12-13",
+  "baseCommit": "5d20247d3c2800e91e5e7170949f1f28d59ecb2b",
+  "why": "The owner asked (2026-12-13) that every verification run on this repository or on synthetic data, without manual checks on the owner's side. This records what the frozen T010 driver can and cannot do here.",
+  "environment": {
+    "os": "Linux (cloud container), not the macOS arm64 machine the frozen run plan names",
+    "python": "3.13",
+    "claudeCode": "2.1.346 installed",
+    "codex": "not installed",
+    "opencode": "not installed",
+    "keychain": "none (the run plan's --keys-from-keychain route needs the owner's macOS keychain items)"
+  },
+  "commands": [
+    {
+      "command": "PYTHONPATH=. python3 scripts/spec080_heldout_runs.py --dry-run",
+      "exit": 0,
+      "result": "preflight ok; heldoutSha256 83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7; skillSha256 61281cca4acd2c6d7cecfd97f179d55e0ba0ca51b061429e11773928c0103222; leakage none; 9 fixture files"
+    },
+    {
+      "command": "PYTHONPATH=. python3 scripts/spec080_heldout_runs.py --fake-hosts",
+      "exit": 0,
+      "result": "label pipeline-only; targetMet true on claude-code, codex and opencode with scripted turns; teardown clean (profile removed, 0 leftover processes)"
+    },
+    {
+      "command": "PYTHONPATH=. python3 scripts/spec080_heldout_runs.py --fake-hosts --fake-variant misses",
+      "exit": 1,
+      "result": "label pipeline-only; negative control: targetMet false on claude-code and opencode, codex status declared-limit; teardown clean. The scoring detects scripted misses."
+    }
+  ],
+  "notRun": {
+    "command": "scripts/spec080_t010_run.sh probe|run (the frozen owner command)",
+    "reasons": [
+      "the frozen build is the macos-arm64 runtime and the launcher reads the yes line from a macOS terminal",
+      "Codex and OpenCode are not installed here and no credential for them exists in this container",
+      "a measured run spends the owner's model quota (up to 180 sessions) and the frozen plan requires the owner's yes naming the model ids"
+    ]
+  },
+  "limits": [
+    "Scripted fake hosts test the driver, scoring, teardown and leak checks; they are not host behaviour and give no validity estimate.",
+    "No Wilson interval is reported: no real session ran.",
+    "T010 stays open; T012 (release decision) cannot be recorded without it."
+  ],
+  "executionAuthorization": false
+}

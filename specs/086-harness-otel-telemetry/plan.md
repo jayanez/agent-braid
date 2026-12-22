@@ -70,6 +70,28 @@
   on every audit result. The SPEC-047 store, batch v4, vocabulary and consent stay
   unchanged (REQ-007).
 
+## Technical context
+
+- Language and dependencies: Python standard library only (`http.client`, `http.server`
+  in tests), no OpenTelemetry SDK and no gRPC (OD-5); tests use
+  `unittest`.
+- Platform: POSIX only for the span store, which takes an `fcntl` lock and fails closed
+  elsewhere.
+- The converter module `agent_braid/harness_otel.py` is pure: it takes records and the
+  package version as arguments and reads no file, network, environment or clock.
+- The store module `agent_braid/harness_otel_store.py` owns the private store,
+  retention, purge, the derivation inputs and the `trace` parser.
+- The export module `agent_braid/harness_otel_export.py` owns the OTLP/HTTP JSON send to
+  a literal loopback endpoint.
+- Compatibility: the SPEC-047 store, batch v4, vocabulary and consent are unchanged
+  (REQ-007); the SPEC-049 pinned harness help is unchanged (the `trace` group is top
+  level); the OTel GenAI conventions are pinned at `otel-semconv-genai-v0.1.0` and have
+  status Development.
+- Validation commands: `python3 -m unittest tests.test_harness_otel
+  tests.test_harness_otel_export tests.test_harness_otel_store` and
+  `python3 scripts/validate_spec_kit.py`; the profile commands are under "Validation
+  profile" below.
+
 ## Constitutional check
 
 | Article | Obligation | How the plan meets it |
@@ -116,6 +138,14 @@ consent decision (OD-1, OD-7).
 4. **P3 measurement and decision.** T012 H1 fixture check, T013 loopback receipt,
    T014 docs, T015 adoption decision.
 
+## Amendment 2026-12-16 (T018): lab launch path
+
+The T017 driver runs only through a root launcher sibling of the SPEC-048 T008 launcher (same helpers, lock, lab paths
+and pins; new: the H1 driver, the pinned commit, an `export` mode). The commit is attested by the install chain, as for
+T008. Readings are agent-read (SPEC-049 T014 `DropReader`). Redacted records move from the lab account to
+`/Users/Shared/braid-h1-lab/records-<attempt>/` and, through `scripts/har_otel_h1_import.py`, to
+`evidence/real-records-<yyyymmdd>/` (owner decision G-B2). The registered criterion and `har_otel_h1.py` are unchanged.
+
 ## Validation profile
 
 - Drafting: `python3 -m scripts.validate_spec_kit`.
@@ -130,6 +160,6 @@ consent decision (OD-1, OD-7).
 - Documentation phase: revert the PR.
 - Code phase: emission is off by default; removing the `trace` group and the store
   leaves SPEC-047 untouched. Purge deletes local span files. Exported spans in a
-  backend are the operator's and cannot be recalled; the docs must say so.
+  backend are the operator's and cannot be recalled. The docs must say so.
 - Convention change: keep the old pin readable, refuse new writes under it, and ship
   a new mapping version.

@@ -1,6 +1,6 @@
 # T011 2×2 factorial: owner labelling (OD-2, guided)
 
-Status: awaiting the owner's labels.
+Status: labelled and label-frozen (2026-12-03): the owner agreed with the author on all 216 prompts (κ 1.0). The text below is kept as the record of how the labelling was done.
 
 Before labelling: the item author (an Opus agent) labelled the 216 prompts of `v1/items.json` from the
 [labelling rubric](../../labelling-rubric.md). Your labels are the second set, guided by a blind advisor, and you

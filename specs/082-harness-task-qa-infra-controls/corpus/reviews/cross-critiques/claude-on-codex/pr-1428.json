@@ -1,0 +1,118 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1428",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1428.json",
+    "sha256": "3ad8b524781b1b32f068f1512bc0f45e987e19b567738d0d8066a1e93f6ce287",
+    "verdict": "reject",
+    "reasons": [
+      "SOLUTION_LEAK: tests.patch includes founder evidence that explicitly states the reference code assignment and narrates the fix."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1428.json",
+    "sha256": "1782ae250a3088bfb1a1e20a32228ecdc027f5dd97e0609018f989779c0380bb",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 654,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 654,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t008_unit"
+    ],
+    "oracle": {
+      "failToPass": 10,
+      "passToPass": 18,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/048-harness-variant-laboratory/evidence/t008.json",
+      "specs/048-harness-variant-laboratory/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 2,
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "SOLUTION_LEAK (fact): the founder-evidence fixture kept by OD-11 states the reference assignment and narrates the change.",
+      "classification": "verified-true",
+      "evidence": "tests.patch line 18 (T008-10 'terms'): 'Implemented by scripts/har_t008_unit.py MAX_UNITS = 6 in the pull request that adds this answer.'; line 16 ('question'): 'Cap 6 means changing PR #1428 (6 instead of 5) and a new founder record that supersedes T008-9.'"
+    },
+    {
+      "claim": "SOLUTION_LEAK (beyond the oracle): the fixture discloses solution content the task does not already require.",
+      "classification": "false",
+      "evidence": "The tests already assert the value: tests.patch lines 32-33 `self.assertEqual(driver.MAX_UNITS, 6)` and `parser().get_default('units') == 6`; the statement says 'raise the T008 unit cap to 6'. The only other reference change is FOUNDER_DECISIONS_SHA256, which is the SHA-256 of this very fixture and which the agent must compute from it. The narrative adds no information beyond the hash pin and the oracle."
+    },
+    {
+      "claim": "Could the lines be redacted while keeping the hash pin valid?",
+      "classification": "policy",
+      "evidence": "No. sha256 of the file at the fix commit is 171c7a807f1c3f5957262469d3ce660be7718514979dbe17969c8e917d8551c7, exactly the reference's new FOUNDER_DECISIONS_SHA256 (reference-solution.patch). Any redaction changes the digest, so RecordTests.test_the_driver_names_the_2026_11_17_records and the parsing/admission tests would need a non-historical pin, i.e. a synthesized reference, which a repository-history task cannot carry. The only choices are keep (OD-11) or drop the task; the owner chose keep in OD-11 for this file."
+    },
+    {
+      "claim": "statementClarity concern: the T008-10 condition (second unit only after a host failure) is neither stated nor tested.",
+      "classification": "verified-true",
+      "evidence": "tests.patch line 18 'the second only if the first does not complete because of a host failure'; no test or reference hunk implements it. Policy weight: the statement asks only for the cap."
+    }
+  ],
+  "claudeReviewMissed": [],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The quoted text is real but redundant with the oracle's own assertion; redaction is impossible without breaking the hash pin, and OD-11 already ruled to keep the fixture.",
+      "Factual disagreement on the leak's materiality; otherwise settled by OD-11."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "factual"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

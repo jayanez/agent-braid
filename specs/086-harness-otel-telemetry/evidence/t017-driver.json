@@ -1,0 +1,71 @@
+{
+  "bounds": {
+    "cashEur": 0,
+    "defaultAttempts": 20,
+    "maxAttempts": 25,
+    "runWeeklyStopPoints": 15,
+    "segmentAttempts": 10
+  },
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "files": {
+    "scripts/har_otel_capture.py": "9b839ca5f65a72409fdb544e6cc2a0b70bf32cf445025406c3b57ff5e531f351",
+    "scripts/har_otel_h1_run.py": "1bdf1f45a726a196ceecaffe02e78300007de12e8028fe5c5d440ebc6a6b330a",
+    "scripts/har_otel_h1_run.sh": "e80f397cd85058609e56d3150754fc7fff8aaef3ce92ec0f03b53ce5e6037400",
+    "tests/test_har_otel_h1_run.py": "ac1dd1d3cb8ad78bb238cfc9ab43069da9ae951de3942012f344b6920d68c94b"
+  },
+  "limits": [
+    "Synthetic only: a fake backend and fake quota readings. Nothing native ran; H1 on real records is untested and T015 stays not adopted yet.",
+    "Journal reservations are driver-local accounting bound to the owner's yes-line, not SPEC-048 operator admissions.",
+    "The report is written by the driver, not by harness_evaluation.evaluate: completed is ungraded, other terminals are not-completed, unstarted attempts are not-attempted; all rows are arm C of a registration with arms A and C.",
+    "The shell launcher needs the lab account's own session and a controlling terminal on the macOS machine; its macOS-only path is not exercised here.",
+    "The laboratory root keeps raw observations; the owner deletes it after the capture."
+  ],
+  "ownerDecision": "Un driver nuevo, acotado y propio de SPEC-086 (Recomendado), 2026-12-13, evidence/owner-decisions-20261213.md",
+  "realRun": false,
+  "refusalsCovered": [
+    "no-terminal",
+    "no-yes-line (five wrong lines)",
+    "checkout-not-clean",
+    "attempts-over-max",
+    "attempts-invalid",
+    "issuance-missing",
+    "issuance-drift",
+    "qualification-expiring",
+    "lab-root-not-empty",
+    "lab-root-inside-checkout",
+    "failed preflight",
+    "environment-drift",
+    "launcher: usage, --attempts 0/26/x, --dry-run, --scratch-root"
+  ],
+  "status": "implemented, not run; real run pending the owner's go after the SPEC-065 re-qualification",
+  "synthetic": true,
+  "syntheticRun": {
+    "attempts": 20,
+    "backend": "fake",
+    "boundAttempts": 20,
+    "captureAccepted": true,
+    "records": {
+      "journal-end": 20,
+      "journal-start": 20,
+      "observation": 20,
+      "registration": 1,
+      "report": 1
+    },
+    "refused": {},
+    "unboundAttempts": 0
+  },
+  "task": "T017",
+  "teardown": "run root empty, backend closed, capture self-check directory removed; also after a quota stop and an interrupt",
+  "untouched": [
+    "harness_containment_macos.py",
+    "harness_lab.py",
+    "harness_host_claude.py",
+    "harness_transport_claude.py",
+    "harness_quota.py",
+    "harness_manifest.py",
+    "harness_context.py",
+    "harness_observation.py",
+    "system_one.py"
+  ]
+}

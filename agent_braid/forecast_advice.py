@@ -71,12 +71,13 @@ class ForecastSession:
                 return envelope(window,request['horizon'],model_digest=model_digest,status='cancelled',reasons=('cancelled',),started_ns=started)
             if deadline is not None and time.monotonic()>=deadline:
                 return envelope(window,request['horizon'],model_digest=model_digest,status='timed-out',reasons=('deadline-exceeded',),started_ns=started)
+            before=self.cache.snapshot()
             if result['status']=='forecast':self.cache.put(key,result)
             if cancellation is not None and cancellation.is_set():
-                self.cache.discard(key)
+                self.cache.restore(before)
                 return envelope(window,request['horizon'],model_digest=model_digest,status='cancelled',reasons=('cancelled',),started_ns=started)
             if deadline is not None and time.monotonic()>=deadline:
-                self.cache.discard(key)
+                self.cache.restore(before)
                 return envelope(window,request['horizon'],model_digest=model_digest,status='timed-out',reasons=('deadline-exceeded',),started_ns=started)
             self.last_cache_receipt={'cacheHit':False,'key':key,'originalForecastDigest':None,
                                      'currentForecastDigest':result['packetDigest'],'wallNs':time.monotonic_ns()-started}

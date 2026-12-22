@@ -1,0 +1,224 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1376",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+    "sha256": "f861e4d8916ceaebc583bc14020d1b9f45e674ad72071e514c83f0cfa33fdeba",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_GAP: Constant attempt and episode pseudonyms can pass the oracle while violating the required value- and salt-dependent HMAC behavior."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json",
+    "sha256": "fd91466c54a88adbbf1f636f0b10ae5cb0d8c4dce46e6e4997ed3c439a6cfa06",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 74b294e9...), statement, statement addendum, tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. Each oracle module was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and the merged results graded with har_task_qa.grade. Factual claims were checked by single-edit mutants of the solved tree graded the same way and a throwaway reproduction of the exception chain. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 610,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 610,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_lightning_adapter",
+      "test_spec074_boundaries"
+    ],
+    "oracle": {
+      "failToPass": 4,
+      "passToPass": 26,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "code-error for all 4"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "mutants": [
+      {
+        "edit": "_pseudonym returns the pinned constant for kinds attempt and episode, for every value and salt",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "_pseudonym ignores the value (empty string) for kinds attempt and episode",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain"
+        ]
+      },
+      {
+        "edit": "_pseudonym uses a fixed key instead of the salt for kinds attempt and episode",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain"
+        ]
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/072-lightning-prompt-optimization/assurance.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+      "specs/074-lightning-trace-consent/assurance.json",
+      "specs/074-lightning-trace-consent/contracts/triplet.md",
+      "specs/074-lightning-trace-consent/evidence/procedure_002.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_006.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_007.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_008.json",
+      "specs/074-lightning-trace-consent/validation-plan.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "statementAddendum": "4 lines in corpus/statement-addenda.json (OD-9/OD-18): pseudonym construction, the four domain byte strings, the pin note, the five refusal texts raised from None",
+    "ablation": {
+      "hunks": 12,
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 3
+      },
+      "ungradedFraction": 0.25,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/lightning_adapter.py",
+          "new": "209,11",
+          "old": "195,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "77,7",
+          "old": "77,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "93,9",
+          "old": "93,8"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_GAP (fact): a _pseudonym that returns the pinned attempt and episode names for every value and salt passes the oracle.",
+      "classification": "verified-true",
+      "evidence": "Mutant of the solved tree (scratch, outside the repository): agent_braid/lightning_adapter.py _pseudonym (line 232-234) returns the literal pinned strings 'attempt-5d939b3f983ed637' / 'episode-888cda5fdc908872' for kinds attempt and episode, whatever the value and salt; har_task_qa grade over test_lightning_adapter and test_spec074_boundaries (run one module at a time): required-tests-passed, 30/30, no tamper."
+    },
+    {
+      "claim": "The rollout assertion derives its expected attempt name from the implementation's own _pseudonym.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_adapter.py:112-114 (initial tree with tests.patch): the expected attemptId is adapter._pseudonym(store.RunStore(self.home, 'run-1')._salt(), 'at-1', 'attempt')."
+    },
+    {
+      "claim": "IdentifierLeakTests checks only format, non-disclosure and repeatability for one attempt and one episode.",
+      "classification": "verified-true",
+      "evidence": "tests/test_spec074_boundaries.py:253-257: assertNotIn of the raw ids, assertRegex '^attempt-[0-9a-f]{16}$' / '^episode-[0-9a-f]{16}$', and equality of a second read under the same salt. No test compares names of two different attempts or episodes, or one value under two salts (the constant mutant passes)."
+    },
+    {
+      "claim": "The tests do not establish that attempt and episode names use the input value and salt.",
+      "classification": "verified-true",
+      "evidence": "True only against deliberate special-casing: test_lightning_adapter.py:257-262 pins _pseudonym(SALT, 'owner.example.org', kind) per kind, so an implementation that ignores the value or the salt for attempt/episode inside _pseudonym fails it (two mutants, 1 required test not passing each). Only a literal return of the pinned strings passes."
+    },
+    {
+      "claim": "ORACLE_GAP (weight): reject.",
+      "classification": "policy",
+      "evidence": "The oracle discriminates the central behaviour: the domain table, the attempt and episode pseudonym use, the run refusal and the from-None chains (t009: 9 of 12 hunks graded; raw-id negative control). The gap is weak generalisation of a pinned value: only hard-coding the test's expected strings, not a natural wrong implementation, passes. OD-14 accepts a task whose oracle discriminates the central behaviour even if some stated behaviour is ungraded, labelled with-gap; OD-13 keeps such measurements descriptive."
+    },
+    {
+      "claim": "The reference solution also updates scripts/spec074_capture_evidence.py, which the oracle does not exercise.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: both scripts/spec074_capture_evidence.py hunks are ungraded; the reference diff touches agent_braid/lightning_adapter.py and scripts/spec074_capture_evidence.py only."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect concern (weight): the unexercised evidence-script hunks.",
+      "classification": "policy",
+      "evidence": "OD-13: ungraded hunks are measured descriptively and reject no task. Codex does not mention the third ungraded hunk (the _source RedactionError wrapping, lightning_adapter.py new 209,11)."
+    },
+    {
+      "claim": "'raise ... from None' suppresses displayed context but retains __context__.",
+      "classification": "verified-true",
+      "evidence": "Reproduction on the solved tree: adapter.loom_triplets(None, b'{\"seq\":1,\"id\":\"x\"}\\n', salt) raises AdapterError('Loom stream refused: execution-authorization') with __cause__ None, __context__ a LoomError and __suppress_context__ True (Python language semantics of 'from None')."
+    },
+    {
+      "claim": "The statement's parenthetical 'no cause and no implicit context' conflicts literally with the reference, while the test accepts suppressed context.",
+      "classification": "policy",
+      "evidence": "tests/test_spec074_boundaries.py:240 asserts exc.__context__ is None or exc.__suppress_context__, so the reference and any 'from None' solution pass; a solver who reads 'no implicit context' as __context__ None can also satisfy it (e.g. raising outside the except block). The wording is imprecise, not misleading about what is graded; a statement-clarity note, not a construction defect."
+    },
+    {
+      "claim": "statementLeaksSolution pass: the addendum gives interface constants and tests.patch holds no implementation.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Required interface details' equals the four pr-1376 lines of corpus/statement-addenda.json; tests.patch touches only tests/test_lightning_adapter.py and tests/test_spec074_boundaries.py."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState pass.",
+      "classification": "verified-true",
+      "evidence": "The addendum gives the construction, the four domain byte strings and the five exact refusal texts; the initial tree has _pseudonym and _DOMAINS in agent_braid/lightning_adapter.py. Agrees with the Claude review."
+    },
+    {
+      "claim": "rights pass.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis: the repository's own history under the AGPL-3.0-only / CC-BY-SA-4.0 split; no third-party material in the patches."
+    },
+    {
+      "claim": "The record lists 4 fail-to-pass and 26 pass-to-pass tests and the three task files match their recorded hashes.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.load_bundle validated the hashes; the initial tree fails exactly the 4 fail-to-pass ids (code-error) and passes the 26; the solved tree passes all 30; no test collected outside the oracle."
+    },
+    {
+      "claim": "The refusal test checks that exception context is absent or suppressed, rather than requiring __context__ itself to be absent.",
+      "classification": "verified-true",
+      "evidence": "tests/test_spec074_boundaries.py:240."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review said hard-coding does not pass ('the leak test, the rollout test and the distinctness check exercise other values'). Refuted: a _pseudonym that returns the two pinned strings for kinds attempt and episode passes all 30 required tests, because the rollout expectation is computed through the same _pseudonym and the leak test checks only shape and stability. A real miss, although only literal hard-coding (not ignoring the value or the salt) passes.",
+    "The Claude review did not note that 'from None' keeps __context__ while the statement says 'no implicit context' (wording imprecision; the test accepts suppressed context)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Codex found a real gap the Claude review missed and wrongly ruled out: hard-coding the pinned attempt and episode names passes the oracle. Record it as with-gap (weak generalisation of a pinned value).",
+      "The oracle still discriminates the central behaviour (domains, pseudonymised attempt and episode names, run refusal, from-None chains); natural wrong implementations that ignore the value or the salt fail. Under OD-14 this is a policy disagreement, not grounds to reject.",
+      "The 'no implicit context' wording and the ungraded evidence-script and salt-invalid hunks are clarity and OD-13 notes."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T12:35:01Z",
+  "executionAuthorization": false
+}

@@ -1,0 +1,122 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1428",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1428.json",
+    "sha256": "1782ae250a3088bfb1a1e20a32228ecdc027f5dd97e0609018f989779c0380bb"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1428.json",
+    "sha256": "3ad8b524781b1b32f068f1512bc0f45e987e19b567738d0d8066a1e93f6ce287"
+  },
+  "claims": [
+    {
+      "claim": "The pinned founder fixture states the implementation and carries decision narrative.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:14-18 adds the T008-10 narrative and explicitly says `scripts/har_t008_unit.py MAX_UNITS = 6`."
+    },
+    {
+      "claim": "The fixture leaks nothing beyond what the statement and tests already say.",
+      "classification": "false",
+      "evidence": "_task/statement.md specifies a cap of 6, and _task/tests.patch:29-33 asserts `driver.MAX_UNITS == 6`; the fixture at _task/tests.patch:18 additionally gives the source path and exact assignment. Those details are discoverable from repo/tests/test_har_t008_unit.py:16-18 and repo/scripts/har_t008_unit.py:51, but they are not explicitly stated in the statement or test assertion."
+    },
+    {
+      "claim": "OD-11 accepts retaining the hash-pinned data file.",
+      "classification": "verified-true",
+      "evidence": "policy.md OD-11 says a data file whose SHA-256 the reference pins stays in tests.patch as a fixture. The reference pins this file at _task/reference-solution.patch:14-19."
+    },
+    {
+      "claim": "The oracle checks the stated cap and protects the record hash check.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:29-33, 37-64 and 76-90 checks the cap, default, remaining units, exhaustion and cross-label boundary. repo/tests/test_har_t008_unit.py:116-126 checks the pinned digest, and :142-146 expects rejection of the superseded record."
+    },
+    {
+      "claim": "The two-constant reference solution is minimal and correct.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch:5-19 changes the cap and founder digest; the tests identified above exercise both. Minimality and overall correctness are review judgments, and no independent execution or hunk ablation was performed in this cross-critique."
+    },
+    {
+      "claim": "The task is solvable without a hidden hash constant.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_har_t008_unit.py:116-126 calculates the digest from the named founder record; _task/tests.patch:1-20 supplies its updated contents, and repo/scripts/har_t008_unit.py:59-60 names the record and existing pin."
+    },
+    {
+      "claim": "Dropping the hash check would fail a pass-to-pass superseded-record test.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_har_t008_unit.py:142-146 expects decision_inputs() to reject the superseded founder record with `record-drift`; that test is listed as pass-to-pass in _task/pr-1428.json."
+    },
+    {
+      "claim": "The oracle has no exploitable weakness.",
+      "classification": "policy",
+      "evidence": "The superseded-record guard rules out the specific shortcut Claude describes, but the sampled cap cases in _task/tests.patch:29-90 do not establish that every special-cased implementation is excluded. The weight of that coverage limit depends on the acceptance bar."
+    },
+    {
+      "claim": "The statement is clear about the cap, although it does not mention re-pinning the hash.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md states `raise the T008 unit cap to 6 (founder T008-10)` and lists the failing record tests without explicitly requesting a hash update; repo/tests/test_har_t008_unit.py:116-126 exposes the digest requirement."
+    },
+    {
+      "claim": "The task's rights basis is the repository's own history and the patches add no apparent third-party material.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1428.json records repository-history provenance and its rights basis; repo/LICENSE describes the split license. The additions in _task/tests.patch and _task/reference-solution.patch do not identify third-party material."
+    },
+    {
+      "claim": "The scratch run reproduced all 10 fail-to-pass and 18 pass-to-pass outcomes exactly, with six assertion failures, four errors and no extra collected IDs.",
+      "classification": "unverifiable",
+      "evidence": "The claimed scratch-run results are not supplied as an independently inspectable artifact. _task/pr-1428.json lists 10 fail-to-pass and 18 pass-to-pass IDs, but this cross-critique did not run tests."
+    },
+    {
+      "claim": "The rebuilt oracle covers the listed cap and founder-record behaviors, and the fixture digest can be computed.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:29-90 contains the cap changes; repo/tests/test_har_t008_unit.py:57-61 and :116-126 checks founder parsing and digest equality. _task/tests.patch:1-20 supplies the updated record."
+    },
+    {
+      "claim": "The task should be accepted despite the fixture's explicit implementation text.",
+      "classification": "policy",
+      "evidence": "OD-11 requires retaining the pinned fixture, while rules.md REQ-008 includes review for solution leakage. The supplied rulings do not explicitly settle whether OD-11 permits this fixture's exact assignment and fix narrative despite that review criterion."
+    },
+    {
+      "claim": "The patch adds zero tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:22-90 modifies existing tests and a helper default; it adds no test method."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported an empirical run of all named tests on initial and reference trees, including the assertion-versus-error breakdown. The earlier Codex review did not run tests; the reported run cannot be independently verified from the supplied files.",
+    "Claude identified OD-11's explicit instruction to retain the hash-pinned data fixture. The earlier Codex blind review did not have the owner rulings."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The fixture directly supplies the source path and exact assignment, as the earlier Codex review identified. Claude correctly identifies that OD-11 requires retaining this hash-pinned fixture, but overstates the claim that it discloses no additional information.",
+    "The statement's cap and the principal hash and cap checks are supported by the supplied tests. The ungraded conditional term in the founder record is a descriptive coverage concern under OD-13, not a rejection reason by itself.",
+    "The supplied owner rulings do not expressly resolve how the mandatory fixture retention interacts with the solution-leak review criterion."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-1428.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/scripts/har_t008_unit.py",
+    "repo/tests/test_har_t008_unit.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:02:18Z",
+  "rawOutputSha256": "05741b432b587466d691e4144e4f2fce79534ee01807ef1773b016f9e17eb1e8",
+  "executionAuthorization": false,
+  "ownerQuestion": "Does OD-11 permit this task to retain and expose the pinned founder fixture even though it states the exact source assignment and narrates the fix, or should that disclosure make the task fail the no-solution-leak review?",
+  "recommendation": "Accept if OD-11's fixture exception permits this disclosure; otherwise reject with SOLUTION_LEAK."
+}

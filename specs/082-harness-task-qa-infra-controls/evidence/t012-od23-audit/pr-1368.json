@@ -1,0 +1,22 @@
+{
+  "taskId": "pr-1368",
+  "candidates": [
+    {
+      "value": "Loom strand pseudonyms collide",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "Exact message of the AdapterError (code source-invalid) the solver must raise when two ids get the same name; the test compares str(exception).",
+      "mutant": {
+        "edit": "agent_braid/lightning_adapter.py: 'Loom strand pseudonyms collide' -> 'Loom strand names collide'",
+        "failingIds": [
+          "test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms"
+        ]
+      }
+    }
+  ],
+  "proposedAddendum": [
+    "`agent_braid.lightning_adapter._pseudonym(salt, value, kind='turn')` returns `<kind>-` followed by 16 lowercase hex characters; the default kind gives the existing turn names, and kind `strand` uses its own HMAC domain, so its hex part differs from the turn name of the same value.",
+    "When two strand or operation ids of one stream get the same name, the Loom reader raises `AdapterError` with code `source-invalid` and the message `Loom strand pseudonyms collide`."
+  ],
+  "note": "`_pseudonym` in `agent_braid.lightning_adapter` is new and pinned (renaming it fails both oracle ids) but the audit script missed it because `agent_braid/system_one_shadow.py` of the initial tree has its own `_pseudonym`; the first line covers it. The strand domain bytes are not pinned here (replacing `loom\\0` with other bytes passes both ids), so the line does not give them."
+}

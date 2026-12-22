@@ -68,6 +68,74 @@ The packaged `telemetry-audit` plugin skill, or `agent-braid telemetry audit-log
 
 It reports startup refusals by class and distinct session (the same refusal is logged twice by the host and counted once), connection failures, ok/refused/error per operation per day, and a per-day, per-operation reconciliation of log `Calling MCP tool` events against the store's `calls`, flagging every gap inside the 30-day retention. Alerts are `startup-refusals`, `reconciliation-gap` and `store-empty`. Log classes are matched on fixed phrases and may mis-bucket; the exact refusal bucket exists only in the store. A gap is a prompt to inspect, not a cause: it can come from consent being off, a session that predates consent, a build that did not yet count `plugin-status`/`workspaces`, or a death before the store write. It also lists what telemetry cannot see. Run it before each wave next to `analyze-work`; it grants nothing.
 
+## Harness spans (SPEC-086, experimental, unreleased)
+
+Harness spans are a separate, opt-in path with its own private store. They are not
+part of the store above and never enter it: the SPEC-047 store, batch v4, vocabulary
+and consent rules are unchanged, and no span id, hash or sub-day time is written
+there. The mapping contract is `agent-braid-otel-genai/v0.1`, pinned to one
+OpenTelemetry GenAI convention revision (status Development, so expect it to change).
+The adoption decision (SPEC-086 T015) is pending; this section documents the code as
+merged and claims no adoption.
+
+**Emission.** Off by default. The only writer is the offline command
+`agent-braid trace derive`: running it is the explicit local mode and its consent.
+It reads existing harness records (SPEC-048 journals and observations, SPEC-049
+evaluation reports with their registrations, SPEC-082 trial records) and writes one
+span file. No other command writes spans, including one run with `--telemetry local`.
+`OTEL_*` environment variables are never read, skills cannot enable it, and no host
+exporter is configured or host OTLP ingested. Spans carry outcome classes, hashes,
+counts and recorded times only, plus `agent_braid.execution_authorization = false`;
+never a score, verdict, prompt, message, tool argument or result, path, user, host or
+repository name. Untimed tool events are counted, never given invented times, and a
+required attribute missing from a record is flagged as a conformance gap, never
+guessed.
+
+**Store.** A private directory beside the telemetry store (`.../agent-braid/otel-spans`,
+0700 directory, 0600 files, no links, outside any repository), bounded by the SPEC-047
+size limits, with the current UTC date and 29 earlier dates kept (30 UTC days) when
+`trace derive` writes.
+
+```sh
+agent-braid trace derive --journal /absolute/private/journal \
+  --evaluation /absolute/report.json /absolute/registration.json
+agent-braid trace status
+agent-braid trace purge
+```
+
+`trace status` is read-only. `trace purge` removes every local span file.
+
+**Export.** A separate command sends the pending span files as OTLP/HTTP JSON:
+
+```sh
+agent-braid trace export --endpoint http://127.0.0.1:4318/v1/traces
+```
+
+It never runs during a harness run. In v0.1 the endpoint must be a literal
+`http://127.0.0.1` or `http://[::1]` URL: host names (including `localhost`), other
+addresses, redirects and proxies are refused or ignored and the request body is
+bounded. A file is marked sent only after a 2xx response. A refused, unreachable or
+unacknowledged send keeps the file pending; the retry carries the same bytes and span
+ids, so a receiver may see a duplicate and drop it by id.
+
+**Exported spans cannot be recalled.** `trace purge` deletes local files only. Once a
+span has been sent, the receiver owns that copy; Agent Braid cannot delete, revoke or
+correct it, and a receiver that stored a body without acknowledging it may hold a
+copy that Agent Braid never marked as sent. Send only to a receiver you control and
+trust with per-event times, candidate hashes and outcome classes,
+which are more identifying than daily aggregates.
+
+**Audit.** `agent-braid telemetry audit-logs` and the `telemetry-audit` skill add a
+read-only span section: span mode, span files per UTC day, dropped-attribute counts
+and export state (pending and exported files). The audit writes nothing, takes no
+retention pass and opens no socket. Every audit result,
+refusal included, carries `executionAuthorization: false`. It cannot show span
+content (none is stored) or what a receiver holds after export.
+
+Spans are observation, not verdicts: no command turns a span, a backend dashboard or a
+score into a promotion or a grant. The fixture check of SPEC-086 H1 is recorded
+separately and is not a performance or quality claim.
+
 ## Evidence boundary
 
 These are product diagnostics. They are not complete native process receipts, complete-cost accounting, experimental rows, learned-model inputs, anonymity certification or scientific results. SPEC-034–037/045 keep their own consent/admission contracts. SPEC-044 keeps native inventory/loading/use, 108 attempts, CLI baseline, human evaluation and founder acceptance separate. The prior SPEC-044/T004 closure remains bound to `482fbcc`; [new-candidate admission](../../specs/044-ai-tooling-evaluation/candidate-admission-matrix.md) remains pending.

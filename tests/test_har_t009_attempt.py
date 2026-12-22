@@ -5,9 +5,11 @@ Nothing native runs here: no sandbox-exec, no claude, no network, no sudo, no ac
 fake tree (``FakeSystem``); the backend, the runner and the transport are replaced where the driver
 would otherwise build them.
 """
+import ast
 import contextlib
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
+import inspect
 import io
 import json
 import os
@@ -415,6 +417,50 @@ class PreflightTests(unittest.TestCase):
         self.assertGreaterEqual(len(report["failed"]), 3)
 
 
+class InventoryTests(unittest.TestCase):
+    def test_an_unreadable_credential_file_refuses_the_attempt_before_anything_native(self):
+        # SPEC-082 T012 D3: the four drivers read the inventory through this one function
+        with tempfile.TemporaryDirectory() as config:
+            Path(config, ".credentials.json").write_text("{truncated")
+            with self.assertRaises(har.AttemptRefused) as raised:
+                har.read_inventory(config)
+            self.assertEqual(raised.exception.reasons, ["credential-unreadable"])
+            Path(config, ".credentials.json").unlink()
+            self.assertEqual(har.read_inventory(config), [])  # an absent file is still skipped
+
+
+    def references(self):
+        """name -> {(script file, innermost function)} for every ``credential_inventory`` / ``read_inventory`` use."""
+        found = {"credential_inventory": set(), "read_inventory": set()}
+        for path in sorted((Path(har.__file__).parent).glob("har_*.py")):
+            def walk(node, scope):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    scope = node.name
+                name = (node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute)
+                        else node.name if isinstance(node, ast.alias) else None)
+                if name in found:
+                    found[name].add((path.name, scope))
+                for child in ast.iter_child_nodes(node):
+                    walk(child, scope)
+            walk(ast.parse(path.read_text(encoding="utf-8")), "<module>")
+        return found
+
+    def test_every_driver_reads_the_inventory_through_read_inventory(self):
+        # SPEC-082 T012 D3: only read_inventory and the self-check may call credential_inventory directly
+        found = self.references()
+        self.assertEqual(found["credential_inventory"],
+                         {("har_t009_attempt.py", "read_inventory"), ("har_t009_attempt.py", "run_self_check")})
+        used = {file for file, _scope in found["read_inventory"]}
+        for driver in ("har_t009_attempt.py", "har_t008_unit.py", "har_t014_cohort.py", "har_otel_h1_run.py"):
+            self.assertIn(driver, used)
+
+    def test_the_otel_driver_defaults_to_read_inventory(self):
+        from scripts import har_otel_h1_run as otel
+        default = inspect.signature(otel.run_driver).parameters["inventory_of"].default
+        self.assertEqual(default.__name__, "read_inventory")
+        self.assertEqual(Path(inspect.getsourcefile(default)).name, "har_t009_attempt.py")
+
+
 class DryRunTests(unittest.TestCase):
     ARGV = ["--attempt", "t009-test", "--claude", CLAUDE, "--claude-sha256", CLAUDE_SHA,
             "--interpreter", PY, "--interpreter-sha256", INTERP_SHA, "--interpreter-root", PY_ROOT,
@@ -567,6 +613,12 @@ class AttemptTests(unittest.TestCase):
         patch = mock.patch.object(har, "ROOT", Path(REPO))
         patch.start()
         self.addCleanup(patch.stop)
+        # HOME is a fictional lab path that exists, owner-only, on the owner's Mac: reading it as the
+        # operator raises PermissionError, which D3 rightly refuses. Keep these tests off the real
+        # filesystem; a test that needs an inventory patches it itself.
+        inventory = mock.patch.object(q, "credential_inventory", return_value=[])
+        inventory.start()
+        self.addCleanup(inventory.stop)
 
     def call(self, args=None, system=None, answers=("t009-test",), backend=None, **extra):
         calls = {}
@@ -599,6 +651,15 @@ class AttemptTests(unittest.TestCase):
         result, calls, _ = self.call()
         self.assertEqual(result["verdict"], "bundle-written")
         self.assertEqual(calls["backend"][1]["operator_account"], "juanyanez")
+
+    def test_run_attempt_refuses_an_unreadable_inventory_before_the_backend(self):
+        with mock.patch.object(q, "credential_inventory", side_effect=q.ProbeError("credential-unreadable")):
+            exc, calls, _ = self.call()
+        self.assertIsInstance(exc, har.AttemptRefused)
+        self.assertEqual(exc.reasons, ["credential-unreadable"])
+        self.assertNotIn("backend", calls)
+        self.assertNotIn("runner", calls)
+        calls["f4"].assert_not_called()
 
     def test_refused_preflight_builds_nothing(self):
         s = good_machine(); s.user = "x"
@@ -1025,6 +1086,10 @@ class SelfCheckTests(unittest.TestCase):
         patch = mock.patch.object(har, "ROOT", Path(REPO))
         patch.start()
         self.addCleanup(patch.stop)
+        # As in AttemptTests: keep the fictional lab HOME off the real filesystem.
+        inventory = mock.patch.object(q, "credential_inventory", return_value=[])
+        inventory.start()
+        self.addCleanup(inventory.stop)
 
     def run_check(self, backend, *, f4=None, argv=None, system=None, expect_code=None):
         built = {}

@@ -109,11 +109,13 @@ the third (labeled `host-estimate`), and identical telemetry store bytes. Comman
 
 ## procedure_008
 
-Export a recording twice to fresh private destinations and once each to an existing
+Export an existing valid replay twice to fresh private destinations and once each to an existing
 path, a symlink, a path inside a Git repository and a group-readable parent. Seed
 absolute paths in labels, shared resources and reasons. Assert byte-identical
 outputs without effort events or absolute paths in any field, owner-only
-permissions, and untouched refused destinations with nonzero exit. Command:
+permissions, permitted source references, and untouched refused destinations
+with nonzero exit. Open a resulting replay in Loom. Give export an invalid
+replay and verify that it fails without creating a destination. Command:
 `python3 -m unittest tests.test_view_export -v`.
 
 ## procedure_009
@@ -233,3 +235,6 @@ result is valid and is not a VIS.1 acceptance condition. The checkpoint record
 `evidence/checkpoint-<date>.md` adds the census result and the owner's decision
 (keep, re-scope or close as Deferred) for VIS.1b and VIS.2–VIS.4. Command: none (manual
 timing record in `evidence/hvis1-<yyyymmdd>.md`).
+
+## Synchronized overview candidate
+Run `python3 -m unittest tests.test_view_web_bundle.DelegationOverviewTests` for reversal, unknown closure and exact-event selection (SC-031 to SC-033). Replay [the synthetic session](../../examples/view/delegation.jsonl) for SC-030. For SC-034 extend a local fixture to six children and verify the overflow count, expansion and selected child. For SC-035 pause before close and inject activity in another session; record both cursor and active session before and after. For SC-036 compare 767 and 768 CSS pixels with keyboard navigation and reduced motion. Record candidate, viewport, outcome and limitations for each case. The five-second comprehension comparison and T035 remain owner observations.

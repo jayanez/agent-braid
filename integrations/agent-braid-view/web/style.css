@@ -271,6 +271,25 @@ button:disabled { opacity: 0.45; cursor: default; }
   .dash.detail-collapsed .detail .chev, .dash.side-collapsed .side .chev { transform: rotate(45deg); }
   .dash.detail-collapsed #detail-close { display: none; }
   .dash.detail-collapsed .detail { position: static; }
+
+  /* Without a plan, stack the inspectors beside the main view rather than leaving a sparse second row. */
+  .dash.no-plans {
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 26%, 360px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "activity details" "activity diagnostics";
+  }
+  .dash.no-plans.detail-collapsed.side-collapsed { grid-template-columns: minmax(0, 1fr) 40px; }
+  .dash.no-plans .hero { grid-area: activity; }
+  .dash.no-plans .detail { grid-area: details; align-self: start; height: auto; min-height: 0; max-height: 48vh; }
+  .dash.no-plans .side { grid-area: diagnostics; align-self: start; }
+  .dash.no-plans .tabs { grid-area: 3 / 1 / 4 / -1; }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .ph {
+    padding: 14px 18px 10px;
+    justify-content: flex-start;
+  }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .collapse { writing-mode: horizontal-tb; }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .chev { transform: rotate(-45deg); }
+  .dash.no-plans:not(.detail-collapsed.side-collapsed) :is(.detail, .side) .collapse[aria-expanded="true"] .chev { transform: rotate(45deg); }
 }
 .tabs { grid-column: 1 / -1; padding: 6px 18px 16px; }
 .dash.no-plans .plan { display: none; }
@@ -306,6 +325,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .thread.waiting { stroke: var(--wait); stroke-width: 2.5; stroke-dasharray: 1 5; }
 .thread.waiting.basis-declared { stroke-dasharray: 5 4; }
 .thread-glow { fill: none; stroke: var(--run-glow); stroke-width: 9; stroke-linecap: round; opacity: 0.55; pointer-events: none; }
+.tl-lane-links { pointer-events: none; }
 .branch { fill: none; stroke: var(--run); stroke-width: 1.5; opacity: 0.65; }
 .branch.finished { stroke: var(--done); }
 .tether { fill: none; stroke: var(--wait); stroke-width: 1.2; stroke-dasharray: 3 3; }
@@ -395,17 +415,17 @@ button:disabled { opacity: 0.45; cursor: default; }
 pre { margin: var(--s-1) 0 0; padding: var(--s-2); max-height: 260px; overflow: auto; background: var(--ground); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--t-meta); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---- plan map ---- */
-.plan { display: flex; flex-direction: column; min-height: 360px; }
-/* the map scales with its panel in proportion (no crop, no scroll); a phone keeps a sideways scroll */
-.plan-box { position: relative; flex: 1 1 auto; min-height: 240px; margin: 0 10px; }
-.plan-box svg { position: absolute; inset: 0; margin: auto 0; display: block; width: 100%; height: 100%; }
+.plan { display: flex; flex-direction: column; }
+/* Keep labels at their natural size. Narrow panels scroll the drawing, not the dashboard. */
+.plan-box { margin: 0 10px; overflow-x: auto; }
+.plan-box svg { display: block; }
 .plan-sub { color: var(--faint); font-size: var(--t-meta); font-variant-numeric: tabular-nums; }
 .plan-empty { padding: 4px 18px 18px; color: var(--muted); font-size: var(--t-label); }
 .pm-node { cursor: pointer; outline: none; }
 .pm-node rect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1; }
 .pm-node text { fill: var(--text); font-size: 12px; }
 .pm-node.hot rect { stroke: var(--predict); stroke-width: 1.5; }
-.pm-node.selected rect { fill: var(--sel); stroke: var(--accent); stroke-width: 2; }
+.pm-node.selected rect, .pm-node.pair-endpoint rect { fill: var(--sel); stroke: var(--accent); stroke-width: 2; }
 .pm-node:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
 .pm-edge { fill: none; stroke-width: 1.5; }
 .pm-edge.conflicting { stroke: var(--predict); stroke-width: 2.5; }
@@ -413,6 +433,7 @@ pre { margin: var(--s-1) 0 0; padding: var(--s-2); max-height: 260px; overflow: 
 .pm-edge.independent-candidate { stroke: var(--indep); opacity: 0.3; }
 .pm-edge.unknown { stroke: var(--faint); stroke-dasharray: 2 3; }
 .pm-ring { fill: var(--panel); stroke: var(--predict); stroke-width: 2; stroke-dasharray: 3 2.5; cursor: pointer; }
+.pm-edge.selected { stroke: var(--accent); stroke-width: 3; opacity: 1; }
 .pm-ring.selected { stroke: var(--accent); }
 .plan-key { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; margin: 0; padding: 8px 18px 14px; color: var(--muted); font-size: var(--t-meta); }
 .plan-key i { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 6px; }
@@ -542,9 +563,6 @@ tbody tr.current td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
   .hero, .tabs { grid-column: 1 / -1; }
   .detail { grid-column: 1 / -1; grid-row: auto; position: static; max-height: none; }
   .plan, .side { grid-column: 1 / -1; }
-  .plan { min-height: 0; }
-  .plan-box { position: static; overflow-x: auto; min-height: 0; }
-  .plan-box svg { position: static; width: auto; height: auto; }
 }
 @media (max-width: 767px) {
   :root { --gutter: 16px; --t-now: 1.25rem; --t-kpi: 1.5rem; }
@@ -584,3 +602,33 @@ tbody tr.current td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
   .thread, .branch, .tether { stroke: CanvasText; }
 }
 #legend-marks li { flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* Delegation shares the timeline's cursor and selected event. */
+#delegation { border-bottom: 1px solid var(--line); }
+#deleg-toggle { margin-inline-start: auto; }
+#deleg-chart { text-align: center; padding: 8px 18px 18px; background: radial-gradient(ellipse at top, var(--panel-2), var(--panel) 70%); }
+#deleg-root, #deleg-children { display: flex; justify-content: center; }
+#deleg-children { flex-wrap: wrap; row-gap: 12px; }
+.deleg-node { max-width: 100%; padding: 8px 16px; border: 1px solid var(--line); border-radius: 9px; color: var(--text); background: var(--panel); cursor: pointer; }
+.deleg-node strong, .deleg-node small { display: block; overflow-wrap: anywhere; }
+.deleg-node small { color: var(--muted); }
+#deleg-root .deleg-node, .deleg-node[aria-pressed=true] { border-color: var(--accent); }
+.deleg-child { position: relative; flex: 0 1 17%; min-width: 0; padding: 20px 4px 0; }
+.deleg-child.direct::before { content: ""; position: absolute; top: 10px; height: 10px; left: 50%; border-left: 1px solid var(--accent); }
+.deleg-child.direct::after { content: ""; position: absolute; top: 10px; left: 0; right: 0; border-top: 1px solid var(--accent); }
+.deleg-child.direct:first-child::after { left: 50%; }
+.deleg-child.direct:last-child::after { right: 50%; }
+#deleg-root { position: relative; padding-bottom: 0; }
+#deleg-root::after { content: ""; position: absolute; left: 50%; top: 100%; height: 10px; border-left: 1px solid var(--accent); }
+#deleg-more { margin-top: 12px; }
+.bead.selected { stroke: var(--accent); stroke-width: 3px; }
+@keyframes deleg-pulse { from { box-shadow: 0 0 0 4px var(--accent); } to { box-shadow: none; } }
+@media (prefers-reduced-motion: no-preference) { .deleg-node.pulse { animation: deleg-pulse .5s ease-out; } }
+@media (max-width: 767px) {
+  .overview-visible > .ph, .overview-visible > .timeline-box, .overview-visible > .panel-note { display: none; }
+  .deleg-child { flex-basis: 31%; }
+  #deleg-children { row-gap: 4px; }
+}
+
+@keyframes deleg-bead { from { stroke-width: 6px; } to { stroke-width: 1px; } }
+@media (prefers-reduced-motion: no-preference) { .bead.pulse { stroke: var(--accent); animation: deleg-bead .5s ease-out; } }

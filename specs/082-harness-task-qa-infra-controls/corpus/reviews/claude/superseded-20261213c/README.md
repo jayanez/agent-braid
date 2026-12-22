@@ -1,0 +1,3 @@
+# Superseded blind Claude review, third set (2026-12-13)
+
+The owner ruled that every build and grading tree is seeded as a local git repository with one deterministic commit (OD-12, "Yes, git in the trees (Recommended)"), so tests that read the code through git now run. Only `pr-1348` changed (one more fail-to-pass and five more pass-to-pass tests), so its review and the `index.json` that listed the reviews moved here unedited. The other 26 reviews stay one level up and need a fresh index that includes the new review of `pr-1348`. The files here are history and are not evidence about the rebuilt task. They grant nothing (`executionAuthorization` false).

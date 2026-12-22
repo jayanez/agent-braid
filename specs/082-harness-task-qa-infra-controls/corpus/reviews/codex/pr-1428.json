@@ -1,0 +1,106 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1428",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428.json",
+    "sha256": "f47a5a1e6faa02f9c1610fb94ec5eda121ea708e39f19ac831887f36bccdad1c"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/statement.md",
+      "sha256": "0de5c1d34b13874eb650ab405d0c5113cff0269c6b575c604d9214d58b51f057"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/tests.patch",
+      "sha256": "d72e2e47e6ad6b71d2a88f80ba57b53f7c9db3ee37e16912d47759fede036ad9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/reference-solution.patch",
+      "sha256": "3c61bd58061c48115931e204c97457dc30ef3ff22a1f77bf9ce9e3ba906b3a08"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
+    "failToPass": 10,
+    "passToPass": 18
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:48:16Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1428.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t008_unit.py",
+      "repo/scripts/har_t008_unit.py",
+      "repo/specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only inspection of the task record, both patches, the initial test module, the exercised driver, the founder record, and the repository license. Applied the test changes mentally; no files were modified and no tests were run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "The statement itself gives the requested cap without a reference-solution line. However, tests.patch adds a T008-10 founder evidence narrative to specs/048-harness-variant-laboratory/evidence/founder-decisions-20261117.json. Its question describes changing PR #1428 from 5 to 6, and its terms explicitly give the reference assignment 'scripts/har_t008_unit.py MAX_UNITS = 6'. This is both fix evidence narrative and a direct solution leak."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "The statement's only listed behavior, a cap of 6, is pinned by DriverTests.test_the_cohort_is_capped_below_the_d2_maximum, DryRunTests.test_the_issued_environment_is_ready, test_spent_units_are_carried_over_and_exhaust_the_cohort, test_an_exhausted_cohort_refuses_before_any_prompt, and CohortLedgerTests.test_the_cap_holds_across_labels. The remaining fail-to-pass tests exercise the changed founder-record hash: DriverTests.test_the_pinned_founder_record_parses_to_claude_authorized_and_codex_refused checks parsing; RecordTests.test_the_driver_names_the_2026_11_17_records checks the actual digest and bound records; CohortLedgerTests.test_a_completed_unit_counts_once, test_a_pre_launch_refusal_leaves_the_ledger_unchanged, and test_an_error_after_the_launch_point_counts_the_unit check launch accounting after admission succeeds. These last tests fail initially because the patched record no longer matches the pin, not because their accounting behavior changed. The 18 pass-to-pass tests guard window and reset handling, record supersession and authorization terms, host summaries, ledger validation, environment refusal, and interruption reporting."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The two scripts/har_t008_unit.py hunks change MAX_UNITS from 4 to 6 and update FOUNDER_DECISIONS_SHA256 to the digest of the patched record. The first is graded directly by DriverTests.test_the_cohort_is_capped_below_the_d2_maximum and by the cap and remaining-unit tests; the second is graded by RecordTests.test_the_driver_names_the_2026_11_17_records and the founder parsing and admission tests. No functional reference hunk is ungraded; the changed inline explanatory comment is not independently graded. The existing units_started docstring and module description retain outdated cap-history wording, but this does not change the stated behavior."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "A competent agent can locate MAX_UNITS from the failing tests and calculate the new digest from the founder record supplied by tests.patch. No hidden constant or reference patch is needed. The test names and bodies identify the hash pin and expected cap."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The tests cover the six-unit default, remaining units, exhaustion, and a cross-label boundary, but do not exhaustively exercise arbitrary ledger totals or requested unit counts. A deliberately special-cased implementation could satisfy the sampled cases without implementing a general cap. Test-file edits are restored at grading, so changing or skipping the tests themselves is not a durable route."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The stated cap of 6 matches the reference. The patched T008-10 record also says the second remaining unit is only for a host failure after the first does not complete; neither the statement nor the reference implements or tests that condition. The statement does not explicitly request that condition, but its reference to founder T008-10 may lead a reader to expect all of that record's terms to be enforced."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The task record identifies the material as the repository's own history. repo/LICENSE assigns software and executable tests AGPL-3.0-only and specs documentation CC-BY-SA-4.0, consistent with the stated rights basis. No third-party addition is apparent in the two patches."
+    }
+  },
+  "commonObservations": [
+    "The founder record is operationally needed because the driver pins its digest, but its added prose discloses the precise implementation.",
+    "All 10 fail-to-pass and 18 pass-to-pass test bodies are in repo/tests/test_har_t008_unit.py, with the relevant modifications in _task/tests.patch."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK: tests.patch includes founder evidence that explicitly states the reference code assignment and narrates the fix."
+  ],
+  "rawOutputSha256": "3e5f29b60d52bae5aed8b715dc7870938edcd0efb29e7eeb6d6306652483a72a",
+  "executionAuthorization": false
+}

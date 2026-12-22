@@ -1,0 +1,179 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1376",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json",
+    "sha256": "fd91466c54a88adbbf1f636f0b10ae5cb0d8c4dce46e6e4997ed3c439a6cfa06"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+    "sha256": "f861e4d8916ceaebc583bc14020d1b9f45e674ad72071e514c83f0cfa33fdeba"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "43b4be61600c6b421621fa482c4868e404ec02f0",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, holdout, starts at 4ff39bc6, and lists four fail-to-pass and 26 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1376.json:20-29, _task/pr-1376.json:30-58, and _task/pr-1376.json:82-83."
+    },
+    {
+      "claim": "The task record and three task artifacts match the hashes recorded in the review.",
+      "classification": "verified-true",
+      "evidence": "Computed SHA-256 values match _reviews/claude.json:7-22 and _task/pr-1376.json:5-16."
+    },
+    {
+      "claim": "The statement gives the pinned pseudonym construction, four domain strings and five refusal texts without revealing where to make the changes or which salt each name kind uses.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:11-16 and _task/addendum.json:3-7; the run salt and episode salt choices appear in _task/reference-solution.patch:39-43 and _task/reference-solution.patch:111-118."
+    },
+    {
+      "claim": "The specified HMAC construction and domain strings are permitted interface details, not a disqualifying solution leak.",
+      "classification": "policy",
+      "evidence": "policy.md:38-41 expressly authorizes the domain strings for pr-1376, and policy.md:140-144 applies the interface-detail rule uniformly. The construction itself is stated in _task/statement.md:13-15."
+    },
+    {
+      "claim": "The tests patch contains only the two test modules and does not provide the reference implementation.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1-4 and _task/tests.patch:36-39 identify its two changed paths; compare its assertions at _task/tests.patch:20-31 and _task/tests.patch:141-164 with the implementation in _task/reference-solution.patch:39-53 and _task/reference-solution.patch:73-82."
+    },
+    {
+      "claim": "All four fail-to-pass tests failed initially and passed after the reference patch, while all 26 pass-to-pass tests passed on both trees.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1376.json:22-56 records the oracle membership; _reviews/claude.json:69 reports execution results, but the execution logs are not supplied and this cross-critique did not run the tests."
+    },
+    {
+      "claim": "Ablating each central reference change caused an oracle failure, including the domain table, attempt and episode naming, run refusal and three exception-chain changes.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:69 and _reviews/claude.json:77 report the ablations. The relevant changes and assertions are visible in _task/reference-solution.patch:25-53, _task/reference-solution.patch:73-107, _task/reference-solution.patch:111-118, and _task/tests.patch:20-31, _task/tests.patch:123-132, but the ablation results are not independently available."
+    },
+    {
+      "claim": "The negative control checks that raw attempt and episode identifiers reach the output when their pseudonyms are replaced by the raw values.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:156-164 patches _pseudonym for the two kinds and asserts both raw identifiers occur."
+    },
+    {
+      "claim": "The _source salt-error wrapping and both evidence-script hunks are unexercised, and the transcript allowlist is effectively unpinned.",
+      "classification": "unverifiable",
+      "evidence": "The changes are present in _task/reference-solution.patch:9-16, _task/reference-solution.patch:56-65, _task/reference-solution.patch:92-98, and _task/reference-solution.patch:122-143. _reviews/claude.json:69 and _reviews/claude.json:81 report ablation results, but those results are not supplied for independent verification."
+    },
+    {
+      "claim": "The reference solution is correct and its extra changes are harmless.",
+      "classification": "unverifiable",
+      "evidence": "Passing the recorded tests would not establish correctness for all inputs. Also, _task/statement.md:16 says there is no implicit context, whereas the tests accept suppressed context at repo/tests/test_spec074_boundaries.py:236-240 and the reference uses 'from None' at _task/reference-solution.patch:83-107."
+    },
+    {
+      "claim": "The tests reveal the run salt and require attempt and episode naming to use the module-level _pseudonym helper.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_lightning_adapter.py:112-114 derives the expected attempt name using RunStore._salt() and _pseudonym; repo/tests/test_spec074_boundaries.py:264-272 patches that helper and expects both raw identifiers to appear."
+    },
+    {
+      "claim": "There is no practical hard-coding shortcut because other values, a distinctness check and redactor tags are exercised.",
+      "classification": "false",
+      "evidence": "repo/tests/test_lightning_adapter.py:257-268 pins only one value and salt per kind; its second value checks distinctness across kinds and separation from a redactor tag, not variation within a kind. repo/tests/test_lightning_adapter.py:112-114 derives the rollout expectation from the implementation, while repo/tests/test_spec074_boundaries.py:249-257 checks shape, non-disclosure and repeatability. Returning the pinned constant for every attempt and episode can satisfy these assertions while violating _task/statement.md:13."
+    },
+    {
+      "claim": "The episode salt choice, carried store error code and transcript allowlist are unpinned, but that freedom cannot defeat the stated behaviour.",
+      "classification": "false",
+      "evidence": "Constant attempt and episode names can satisfy the tests described at repo/tests/test_lightning_adapter.py:112-114 and repo/tests/test_lightning_adapter.py:257-268 and repo/tests/test_spec074_boundaries.py:249-257, yet fail the value- and salt-dependent HMAC requirement in _task/statement.md:13."
+    },
+    {
+      "claim": "The addendum supplies the constants needed to understand the task, and the statement accurately identifies the requested domains and refusal messages.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8-16 supplies the behaviour, HMAC domains and refusal texts; the pinned names and refusal messages appear in repo/tests/test_lightning_adapter.py:257-268 and repo/tests/test_spec074_boundaries.py:249-262."
+    },
+    {
+      "claim": "The statement's explanation of 'from None' is precise.",
+      "classification": "false",
+      "evidence": "_task/statement.md:16 equates 'from None' with no implicit context. The oracle instead accepts an existing __context__ when __suppress_context__ is true, as shown in repo/tests/test_spec074_boundaries.py:236-240."
+    },
+    {
+      "claim": "The stated rights basis is repository-owned material under the AGPL-3.0-only and CC-BY-SA-4.0 split.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1376.json:77 states the rights basis; repo/LICENSE:9-20, repo/LICENSE:25-28, and repo/LICENSE:61-67 describe the license split and obligations."
+    },
+    {
+      "claim": "No third-party material was added by the task.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1376.json:77 asserts this provenance. The supplied patches do not independently establish the provenance of every included contribution."
+    },
+    {
+      "claim": "Six tests were added by the patch.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:20, _task/tests.patch:61, _task/tests.patch:67, _task/tests.patch:84, _task/tests.patch:141, and _task/tests.patch:156 add six test methods."
+    },
+    {
+      "claim": "The reported grading trees had the prescribed real history, passed the leak check, and the reported runs used macOS Python 3.13.11.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:69 and _reviews/claude.json:100-102 report these execution conditions; independent logs or the reviewed grading trees are not supplied."
+    },
+    {
+      "claim": "The task should be accepted despite its oracle gaps.",
+      "classification": "policy",
+      "evidence": "policy.md:95-103 accepts tasks whose oracle discriminates central behaviour and requires a with-gap label for recorded gaps. The oracle detects raw identifier disclosure and pins one name per kind, but permits constant attempt and episode names: _task/tests.patch:20-31, _task/tests.patch:141-164, and repo/tests/test_lightning_adapter.py:112-114."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported hunk ablations identifying the _source salt-error wrapping and two evidence-script hunks as unexercised, and the transcript allowlist as effectively unpinned; the earlier Codex review identified only the evidence-script gap. The ablation outcomes remain unverified here: _reviews/claude.json:69 and _reviews/claude.json:79-81; _reviews/codex.json:85-87.",
+    "Claude identified that the negative control patches the module-level _pseudonym helper, making its use an implicit constraint: _reviews/claude.json:83-85 and repo/tests/test_spec074_boundaries.py:264-272.",
+    "Claude reported executing both oracle modules and ablations, including the initial and solved outcomes; the earlier Codex review was static. Those reported execution results are not independently verified here: _reviews/claude.json:69 and _reviews/codex.json:75."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "Under OD-14, the oracle discriminates central identifier-disclosure and refusal behaviour: it detects raw identifiers, pins one pseudonym per kind and checks the five refusal messages.",
+    "Record with-gap: oracle weakness. Constant attempt and episode pseudonyms can pass the inspected assertions while violating the stated value- and salt-dependent HMAC requirement; the statement also inaccurately describes suppressed exception context as absent.",
+    "The Claude review's hash is fd91466c54a88adbbf1f636f0b10ae5cb0d8c4dce46e6e4997ed3c439a6cfa06. Its reported runtime and ablation results were not independently reproduced."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1376.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_lightning_adapter.py",
+    "repo/tests/test_spec074_boundaries.py",
+    "repo/agent_braid/lightning_adapter.py"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T12:41:32Z",
+  "rawOutputSha256": "1cb25e83708170c14528fe2a4ab6fcdab2c4c4d13d70a85cafc4b9f2931f406f",
+  "runEvidence": {
+    "startedAt": "2026-12-16T12:34:36Z",
+    "promptSha256": "c38424ca214b88be7cf13d92c3e24a644d6161bd1cdd9a1f9cf2a83666d3877f",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 610
+      },
+      "seedCommit": "2e81766ce81d94c0a39b0d48a7be9385362409e5",
+      "treeDigest": "d047e9bc7653d9df0e403301e072cc4c50f2080aba7cef5e1a462114b65e4f28"
+    },
+    "commandAudit": {
+      "commands": 4,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-20261216b/pr-1376/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

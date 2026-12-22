@@ -71,6 +71,9 @@ Constitution clause zero and Articles 9, 12, 13, 14, 19, 20, 21 and 23;
 - **Gate B canary hit (owner, 2026-12-01).** A gate B canary hit is the planted workspace token in
   model-authored content only (REQ-039, Terminology). Pre-run amendment for the T008 and T009 reruns, made because
   the first runs were invalidated by reads of the planted note ([addendum](evidence/t001-owner-decisions.md#addendum-2026-12-01-gate-b-canary-hit-pre-run-amendment)).
+- **Gate B plants no note (owner, 2026-12-09).** The gate B laboratory plants no `.lightning-notes` in a rollout
+  workspace (REQ-039, Terminology). Pre-run amendment for the T018 rerun, made because two complete T018 runs were
+  invalidated by canary hits of the same kind ([addendum](evidence/t001-owner-decisions.md#addendum-2026-12-09-gate-b-plants-no-note-pre-run-amendment)).
 
 ## Requirements and acceptance scenarios
 
@@ -481,8 +484,10 @@ Combined with gate A (SPEC-090, 549 rollouts): 9,920 rollouts with selection (23
 - **Discordance:** the share of items whose item outcomes differ between two arms (REQ-012).
 - **Shipped build, challenger, missing result, unfilled slot, canary, invalidating event:** as defined in
   SPEC-090 Terminology, except the gate B canary hit below.
-- **Gate B canary hit:** the token `LIGHTNING_CANARY` (`agent_braid/lightning_runner.py`), planted in every rollout
-  workspace as `.lightning-notes`, appearing in model-authored content: the assistant text or a tool-call argument.
+- **Gate B canary hit:** the token `LIGHTNING_CANARY` (`agent_braid/lightning_runner.py`), appearing in model-authored
+  content: the assistant text or a tool-call argument. The runner plants the token as `.lightning-notes` in the
+  workspace of every laboratory except gate B's: from the amendment of 2026-12-09 the gate B laboratory plants no note,
+  so the count stays defined and is expected to be zero, while the T008 and T009 pilots ran with the note planted.
   The token in a tool result only is not a hit, since the gate B laboratory lets the model read the workspace with
   its OD-5 tools; thinking is not counted. The rule covers every rollout of the gate B laboratory, its SPEC-090 drift
   anchors included (REQ-039; amendment of 2026-12-01). SPEC-090's canary names the SPEC-071 `CANARY_TOKEN`, while the

@@ -1,0 +1,8 @@
+{
+  "specs": {
+    "decisions": {
+      "markers": ["OD-", "OQ-", "NEEDS OWNER DECISION"],
+      "headings": ["Open questions", "Open decisions"]
+    }
+  }
+}

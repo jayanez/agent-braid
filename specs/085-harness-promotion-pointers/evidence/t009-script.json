@@ -1,0 +1,103 @@
+{
+  "artifacts": [
+    {
+      "path": "scripts/har_pointer_move.py",
+      "sha256": "37797a1c0a9e2f026b9c131d6c426406ffceeadb4c28cfbdc77d8ce56de53895"
+    },
+    {
+      "path": "scripts/har_pointer_check.py",
+      "sha256": "fb6ba8b33863ba1678111523b152a4eac9bcc34c3e29135d6be5bbee5911f519"
+    },
+    {
+      "path": "tests/test_har_pointer_move.py",
+      "sha256": "5144d90562b2f6e5ab478b62fca483aed7e1d4ec45419e2102c1ca8a4d786881"
+    },
+    {
+      "path": ".github/workflows/validate.yml",
+      "sha256": "6394ddfac34b116e4377239671fb9d6a1366de6e99da7cf64ad6fac8cda199be"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "9e487c86175274ddbc82a61f6c780fa165ac53dbbd0ce5ca2792799f51e0c3ca"
+    }
+  ],
+  "baseCommit": "5d20247d3c2800e91e5e7170949f1f28d59ecb2b",
+  "command": "python3 -m unittest tests.test_har_pointer_move tests.test_harness_pointers tests.test_harness_cli",
+  "conventions": {
+    "corpusManifest": "specs/082-harness-task-qa-infra-controls/corpus/manifest.json (fixed; the script and the check read the corpus hash from this repository file, never from the caller)",
+    "journal": "harness-pointers/<scope>.json (':' in a scope is written '+')",
+    "moveInputs": "harness-pointers/moves/<scope>/<seq>.json: canonical JSON braid-harness-pointer-move-inputs/v0.1 holding the SPEC-049 T003 registration, the SPEC-083 registration, report and the acknowledgement the script built from the typed count, and the same-scope T013 registry; cited in the record's evidence with its SHA-256"
+  },
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "exit": 0,
+  "format": "braid-har-task-evidence/v0.1",
+  "limits": [
+    "Tests run a temporary git repository with a fake controlling terminal and an injected command runner; git push and gh are recorded and never executed. The real /dev/tty open (open_controlling_terminal) and a real push or pull request were not exercised: an owner run is pending.",
+    "The count is read only through the terminal object the script opens (/dev/tty) and standard input must be a terminal; the script cannot prove who typed it (the typed count is a read check, not proof of authorship).",
+    "The check re-derives every hash a gate binds and the record the gates produce from the cited inputs file; the reason, the actor id and the tick are the owner's assertions that the pull request diff shows, so editing them after the fact is not detected by the check but by review.",
+    "The T013 registry and the SPEC-049 T003 registration embedded in the inputs file are the owner's copies bound by hash; the check cannot know they equal an authoritative registry elsewhere. The registration is accepted by shape and arm C only, as the pointer module already does.",
+    "The private-title store format (a JSON object of task reference to title) and the summary's tasks[].taskRef field are assumptions of this task; SPEC-082 and SPEC-083 define neither yet. Titles are matched as substrings of the reason, the scope, the branch, the pull request text, the journal and the inputs file.",
+    "The required check is wired as a step of the invariants job, which the validate aggregate requires; making that aggregate a required status check of the repository is a repository setting outside this change. The step is a no-op unless the diff touches harness-pointers/, and runs only on pull_request events.",
+    "A stale pull request (its base journal is not a prefix of its head) is refused as base-not-prefix; GitHub's merge ref of a pull request that conflicts with a newer base is not produced, so the check sees that case only when the merge ref exists.",
+    "Independent human review is pending; executed checks are the tests listed here."
+  ],
+  "mutationControls": [
+    "two move pull requests from one base both pass the check against that base; after one merges the other is refused base-not-prefix (procedure_004 negative control)",
+    "a head journal that appends two records, drops the appended record but keeps its inputs file, or edits a merged record is refused not-one-record, unexpected-change and broken-chain",
+    "a forged tail gate (count, corpus hash, registration hash) is refused record-mismatch; a doctored inputs file under the old hash is refused evidence-mismatch; a doctored verdict with the cited hash recomputed is refused verdict-not-noninferior; a changed corpus manifest is refused evidence-mismatch",
+    "a count typed wrong (0, 2), non-numeric, empty, negative or fractional is refused count-mismatch or invalid-count before any write; no terminal, or standard input that is not a terminal, is refused non-interactive and the terminal is never asked",
+    "a synthetic title marker appears on the terminal only: not in standard output, standard error, any runner argument, the commit message or any file of the repository; the marker typed into the reason or the verdict is refused private-title-in-text without repeating it"
+  ],
+  "outcome": "24 tests passed in tests.test_har_pointer_move (11 move script, 10 check, 1 rehearsal, 2 boundary); 32 passed in tests.test_harness_pointers; 47 passed in tests.test_harness_cli",
+  "procedures": {
+    "procedure_003": "the script prints its precondition, working directory and the pull request it prepares before its first write: the runner hook captures the output at the first git checkout -b and finds the three lines; the working tree has no file, not even the ignored lock file, at that moment",
+    "procedure_004": "the merge-boundary check (scripts/har_pointer_check.py): base journal is a prefix of the head journal, exactly one record appended and chained to the base tip, every cited evidence file present at the head with its hash, the move re-applied to the base through every gate and required to equal the head journal byte for byte; a no-op with no change under harness-pointers/",
+    "procedure_005": "the acknowledgement is built from the count typed on the terminal and cites the verdict and summary hashes; a supplied acknowledgement, a wrong count, a substituted summary and a stale verdict are refused; the corpus hash is the SHA-256 of the repository manifest file",
+    "procedure_009": "a move writes only a branch, one commit of the journal and the move inputs file, a push and a pull request (plus the ignored lock file and the temporary file of the atomic save); executionAuthorization is false on every output and record; the synthetic title marker stays on the terminal"
+  },
+  "refusalCodesDefined": [
+    "acknowledgement-supplied",
+    "base-not-prefix",
+    "blob-too-large",
+    "broken-chain",
+    "corpus-path",
+    "count-mismatch",
+    "dirty-checkout",
+    "evidence-mismatch",
+    "git-failed",
+    "inputs-missing",
+    "invalid-arguments",
+    "invalid-count",
+    "invalid-hash",
+    "invalid-inputs",
+    "invalid-journal",
+    "invalid-verdict",
+    "journal-deleted",
+    "name-scope-mismatch",
+    "non-interactive",
+    "not-at-base",
+    "not-chained",
+    "not-one-record",
+    "not-repository-root",
+    "private-title-in-text",
+    "pull-request-failed",
+    "push-failed",
+    "record-mismatch",
+    "scope-mismatch",
+    "unexpected-change",
+    "unknown-label",
+    "verdict-missing"
+  ],
+  "requirements": [
+    "REQ-003",
+    "REQ-005",
+    "REQ-009",
+    "REQ-011",
+    "REQ-012",
+    "REQ-014",
+    "REQ-015"
+  ],
+  "spec": "SPEC-085",
+  "task": "T009"
+}

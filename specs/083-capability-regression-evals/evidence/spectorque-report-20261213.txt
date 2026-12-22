@@ -1,0 +1,16 @@
+SpecTorque 0.4.0 · agent-a2a0eb0a0207759d1
+19.4/30 (highest reachable 23.1) · 1 finding · 16 recognized decision markers · engine 0.1.37
+
+E1  Unambiguity                ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
+E2  Singularity                ▓▓▓▓▓▓▓▓░░░░░░░ 1.6/3
+E3  Verifiability              ▓▓▓▓▓▓▓▓░░░░░░░ 1.5/3
+P1  Dependency control         ▓▓▓▓▓▓▓▓░░░░░░░ 1.5/3
+P2  Completeness               ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
+I1  Conformance                ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
+I2  Consistency                ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
+I3  Comprehensibility          ▓▓▓▓▓▓▓▓▓▓░░░░░ 2/3
+C1  Scope discipline           ▓▓▓▓▓▓▓▓▓▓██░░░ 2.3/3
+C2  Implementation planning    ▓▓▓▓▓▓▓▓▓▓███░░ 2.5/3
+▓ signal · █ verified · ░ missing
+
+Finding 1 of 1 · I1.2 · warning · specs/083-capability-regression-evals/spec.md:214 · Requirement has no stable identifier.

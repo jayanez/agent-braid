@@ -1,0 +1,208 @@
+{
+  "format": "braid-harness-task-review-index/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "half": "claude",
+  "reviewKind": "blind",
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T15:57:58Z",
+  "hashesRecordedBeforeAnyCodexReview": true,
+  "codexReviewsExisting": 0,
+  "tasksReviewed": 27,
+  "excluded": [
+    {
+      "taskId": "pr-782",
+      "reason": "owner-rejected-flaky (OD-8): not reviewed"
+    },
+    {
+      "taskId": "pr-1074",
+      "reason": "blocked, not built: rejected as not expressible (OD-8)"
+    },
+    {
+      "taskId": "pr-1084",
+      "reason": "blocked, not built: rejected as not expressible (OD-8)"
+    }
+  ],
+  "verdictCounts": {
+    "accept": 23,
+    "reject": 3,
+    "needs-owner": 1
+  },
+  "reviews": [
+    {
+      "taskId": "pr-462",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json",
+      "sha256": "f38285a26c85d67d8b82baa72063113f961167102a2954c29afd0b31b3601d83",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-524",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+      "sha256": "a246f0e96d0660027707c15cd2a3ced415ad23ec434e1f8b4fdd1060d0ef837d",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-526",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json",
+      "sha256": "a9bbeab4721302a05301ea7f9f991074a309069c35c54557fb4f1930ff0f3c69",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-668",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-668.json",
+      "sha256": "61de964bea02713a9b98a6ce3cb9380ffa8c36b702c8967192ea5ec8917e9165",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-959",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-959.json",
+      "sha256": "a709170b5ed891a23593574e71222932a3c0ba464ddf64b845dd2364a7829a94",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1013",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1013.json",
+      "sha256": "6aaa6d34961a86ff1a717a83f643de6178298e18ae6a19a7c4a27d166ba87034",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1026",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1026.json",
+      "sha256": "9d864120378eafa0dbbefc85e5b2ad4ebf2dde1d4411ae7546ca8b72c849f2a0",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1045",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1045.json",
+      "sha256": "7eafc962deb7f6954e9c9b33af3bbeae0c26a57ccc75703e36ab9c281cf3f46c",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1048",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json",
+      "sha256": "ac95a97a728062dd1b618766283e2c857c847348c97ced6557a95a7f468b4587",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1049",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1049.json",
+      "sha256": "04fa3b14da546706188231ee934f2e72adc843a5075e129ba6bf6084c081ebb0",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1069",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1069.json",
+      "sha256": "a3f1eedce98d01a9cc09431a248567c2ea9d57e47646518a92263412e301fe7d",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1077",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1077.json",
+      "sha256": "fa40a75acdfc22dfbe1e0eea61acf257aa228b8cf0a007650bd17979b5768ce5",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1078",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1078.json",
+      "sha256": "8e651086a8fcc23fc8781a3ec70741a128ca13336c6d2fe1bf35f6fd4d53e3dd",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1134",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1134.json",
+      "sha256": "94490ceba575d8a3caba556c6b2d7f0bf28ae517e2ccc3cd238770eb432aa9b7",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1299",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1299.json",
+      "sha256": "5f0388ecff093b3e07dcd81e1ee9724fa77ba5dfe518f633f3c62f6b71a583be",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1318",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1318.json",
+      "sha256": "b0adb9eb8cce141d9cedd757be0f2bb2a5888016cb0f0710e86eb3ec331c426a",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1348",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+      "sha256": "e18b10509d68d15e6085c4633c63c288a01bcf5f0448bbdce4db319e82e4020c",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1357",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1357.json",
+      "sha256": "c69a1ec41a4e8f3207b313456bddec7638be1e9101aaca0acd8c24a94df7b8be",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1363",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1363.json",
+      "sha256": "ffef30b8ce2c7782d78b387c3d13591e1599151456ddb745f6e3af4798f4dd67",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1368",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1368.json",
+      "sha256": "f8a6ad07f5e322d4ec031bfef0104f18f111b581736d63122e8993398f3e8d0b",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1376",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json",
+      "sha256": "c52a886930f137c64e7471236e8fec457c27f4ca91ace98ea2046881d0d7e204",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1380",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1380.json",
+      "sha256": "ab92a2d8a7347a3b4dc42670afcc5f5a8be3f82fc68923620898e7158a8bf32b",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1397",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1397.json",
+      "sha256": "c9d78bd7d00541ba22813a10ca6355f35c3f5126e7e33d560aee13f298710a24",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1428",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1428.json",
+      "sha256": "de0f1ede94f7cd01afcdf9354cf964f169f6784dc055fe7ae3d125d1b6830304",
+      "verdict": "needs-owner"
+    },
+    {
+      "taskId": "pr-1477",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1477.json",
+      "sha256": "c8f57619649859671ced3d6d8697b22d37a1cdcd1e58b219f1526b8f13daa756",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1488",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1488.json",
+      "sha256": "70f059ca2ef8da75405002ae162da03791f0bff4290d2645dd8755bf6f3bb472",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1649",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1649.json",
+      "sha256": "d29f27005ce60541c895d26f2ffbf8725736729d93f3d30b035a1ab29b5ce728",
+      "verdict": "accept"
+    }
+  ],
+  "pending": [
+    "pr-1428: owner answer to the needs-owner question in its review"
+  ],
+  "note": "Blind Claude review of the corpus rebuilt under OD-8 and OD-9, written before any Codex review of it. Each review hash is the SHA-256 of the review file bytes. Supersedes the review of the earlier construction. A model review is not a consensus and authorizes nothing.",
+  "supersedes": "corpus/reviews/claude/superseded-20261213/index.json",
+  "executionAuthorization": false
+}

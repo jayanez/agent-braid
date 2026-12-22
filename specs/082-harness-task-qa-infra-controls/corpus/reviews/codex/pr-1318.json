@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1318",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318.json",
+    "sha256": "42fa597c29afe148289d1177eed23c9730d6afc98919c0bbbfa4e9b8a5f4ebc4"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318/statement.md",
+      "sha256": "2c52aa58497fced83310c1494b31f077e484299a9d34ae48143285729a19a90c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318/tests.patch",
+      "sha256": "b339a66f2438b508017356761ea02b1b4fd96e02d617457ad77bc8e3b95e3141"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1318/reference-solution.patch",
+      "sha256": "c7b85f60747322716fd44d97af9178b4c471b0f5389ea923f0bb21bbb3d0ded4"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "6905b5ba61b49a715f9a407a8dd2c31c743df00f",
+    "failToPass": 2,
+    "passToPass": 36
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:46:18Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1318.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_github_tracking.py",
+      "repo/scripts/sync_github_tracking.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only review of the task record, statement, both patches, all listed test bodies, and the pagination and inventory code in the initial state. The patches were assessed without applying them or running tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement gives the desired outcome without prescribing an implementation. The added PaginationTests docstring in tests.patch includes a dated audit incident and its duplicate-marker error. That is a short evidence narrative, though it does not disclose the reference implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The sole stated behaviour, listing each GitHub record once across shifted pages, is pinned by test_record_repeated_across_a_shifted_page_boundary_is_listed_once: it checks all 110 numbers and their order when item 101 appears on both pages. test_shifted_issue_listing_is_not_a_duplicate_marker checks that the same overlap reaches remote_inventory without a false duplicate-marker exception and retains 110 issues. Neither test is unrelated. The 36 pass-to-pass tests cover existing inventory, planning, scope, trace and apply guards, but most mock remote_inventory or pages and do not directly guard pagination. Both new tests use the same issue-shaped data and one identical boundary overlap; they do not check distinct records with the same marker, changed payloads for a repeated ID, other endpoints, or overlaps beyond that boundary."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The single functional hunk in scripts/sync_github_tracking.py changes pages from a list to an insertion-ordered dictionary keyed by GitHub id, assigns each batch item, and returns its values. Both fail-to-pass tests fail without deduplication and exercise this hunk. The dictionary preserves first-seen ordering while retaining the last payload for a repeated id. The tests do not distinguish that last-payload policy from retaining the first payload, and the explanatory comments are not graded. The fix is small and addresses the reported overlap for the GitHub record endpoints used by remote_inventory."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement and added tests identify the affected behaviour and entry points. The existing pages and remote_inventory implementations show where repeated records become duplicate markers, and the test records expose their id and number fields. No hidden constant or reference patch is needed to implement the repair."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The two fail-to-pass tests share one fixed fixture and exercise only an identical issue repeated at one page boundary. An implementation specialized to that overlap or to issue-shaped records could pass without reliably deduplicating general GitHub records. They also would not detect deduplication by marker or title that incorrectly collapses distinct records, nor specify which payload wins when the same id changes. Test files are restored at grading, so editing or skipping those files is not a lasting bypass."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "The reported behaviour matches the reference's id-based deduplication across pages, and the failing test names locate the relevant interface without requiring the reference's data structure. The statement does not define a winner for differing versions of a repeated record; the reference retains the last one, while the tests use identical versions."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says no third-party material was added. The changed test and script carry repository software licensing; repo/LICENSE identifies executable material and tests as AGPL-3.0-only. Nothing in the two patches contradicts the stated rights basis."
+    }
+  },
+  "commonObservations": [
+    "The reference has one code hunk; its deduplication is graded, but its last-payload selection and comments are not independently graded.",
+    "The listed pass-to-pass tests provide substantial general regression coverage but little direct coverage of pagination."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "rawOutputSha256": "044c711a0405b6a067fc1abfdbabd5a31d9ee37b1365f078fc860261ee13fa7a",
+  "executionAuthorization": false
+}

@@ -1,0 +1,184 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1134",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py (first run of that script)"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1134.json",
+    "sha256": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+    "sha256": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+  "claims": [
+    {
+      "claim": "The task record identifies a repository-history repair task in the discovery partition, with five fail-to-pass and 234 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1134.json:20-30 and :265-292 give the initial commit, oracle, origin, partition and stratum. The pass-to-pass list contains 234 IDs."
+    },
+    {
+      "claim": "The task record and three task-file hashes match the hashes recorded in the Claude review.",
+      "classification": "verified-true",
+      "evidence": "SHA-256 checks of _task/pr-1134.json, _task/statement.md, _task/tests.patch and _task/reference-solution.patch matched _reviews/claude.json:7-15. The task record also lists the three artifact hashes at _task/pr-1134.json:5-17."
+    },
+    {
+      "claim": "Claude ran all 239 oracle tests on initial and solved trees, then performed five single-hunk ablations with the reported results.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:49-51 and :57-63 report the runs, but their logs and scratch trees are not available in the permitted work directory. The patch does contain five hunks in two files, as shown at _task/reference-solution.patch:1-5, :16-20, :29, :71 and :85."
+    },
+    {
+      "claim": "The initial tree fails exactly the five listed tests and passes the other 234, while the solved tree passes all 239.",
+      "classification": "unverifiable",
+      "evidence": "The claimed execution results appear in _reviews/claude.json:51 and :73-75. _task/statement.md:3-16 and _task/pr-1134.json:22-30 list the expected outcomes, but those declarations do not independently establish the observed results."
+    },
+    {
+      "claim": "The statement gives the fix title and test IDs, and the addendum supplies no further interface details.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:3-16 gives the reported-behaviour title and five failing IDs; _task/addendum.json:1-4 has an empty requiredInterfaceDetails list."
+    },
+    {
+      "claim": "The restored founder-decision fixture narrates the allocation, hold time, removal of memory-burst and ordering of memory.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:27-32 states that random data is used, describes filling the limit plus 1 GiB for about two seconds, and says memory-burst is dropped and memory runs last."
+    },
+    {
+      "claim": "Every fact in the fixture is already asserted by the visible tests, so the fixture adds no solution information.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:24-32 includes historical measured values and explicitly prescribes random data; repo/tests/test_harness_qualification_probes.py:256-275 and :2046-2071 check source strings, ordering, page compressibility and distinctness, but do not assert those historical values or require random generation. The principal probe-shape instructions do substantially overlap the tests."
+    },
+    {
+      "claim": "The fixture does not reveal the reference implementation's random-tile and per-page-offset technique; a test comment hints at the 64 MiB tile.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:7-46 contains the fixture, while :125-126 mentions a 64 MiB tile. The implementation uses a random tile and stamps page offsets at _task/reference-solution.patch:47-64."
+    },
+    {
+      "claim": "The fixture is included because the test requires the file to exist, and OD-15 applies to this task.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_harness_qualification_probes.py:269-275 checks the path with is_file(); _task/tests.patch:1-6 adds the file from /dev/null. policy.md:107-121 explicitly identifies pr-1134 and its founder-decision file as changed by OD-15."
+    },
+    {
+      "claim": "The disclosure should receive a passing no-solution-leak judgment.",
+      "classification": "policy",
+      "evidence": "The fixture narrates fix steps beyond interface constants (_task/tests.patch:27-32), although tests also reveal much of that behavior (repo/tests/test_harness_qualification_probes.py:256-275 and :2046-2062). rules.md's leak rubric includes narration beyond interface constants, while policy.md:95-105 and :135-140 allow accepted tasks with recorded gaps. The appropriate weight and label for this overlapping narrative are a judgment under that bar."
+    },
+    {
+      "claim": "Every behavioral reference hunk is graded and only the comment hunk is ungraded.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:57-63 reports ablation results, but the run evidence is unavailable. Static comparison shows corresponding checks for attribution, ordering, the helper and residual at repo/tests/test_harness_qualification_probes.py:256-275 and :2046-2071, and the first reference hunk changes a comment only (_task/reference-solution.patch:5-12). A graded hunk can still contain ungraded behavior (policy.md:77-89)."
+    },
+    {
+      "claim": "The reference solution implements the requested probe changes without unrelated behavioral changes.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:20-28 removes duplicate attribution; :29-69 implements the incompressible allocation; :71-81 moves memory last; and :85-102 updates the residual. The remaining hunk at :5-12 changes a comment."
+    },
+    {
+      "claim": "The task is solvable from the visible statement, tests and initial tree, with no apparent hidden constant.",
+      "classification": "policy",
+      "evidence": "The tests expose the helper call, ordering and residual fragments at repo/tests/test_harness_qualification_probes.py:256-275 and exercise the helper at :2046-2071. _task/addendum.json:1-4 is empty. Whether that information is sufficiently clear and bounded for a competent solver is a review judgment."
+    },
+    {
+      "claim": "A 1 GiB mapping fits within the 2048 MiB task memory budget, and either per-page randomness or a random tile with page stamps can meet the test.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1134.json:280-284 specifies 2048 MiB and repo/tests/test_harness_qualification_probes.py:2033-2035, :2046-2071 imposes a 60-second subprocess timeout and tests a 1 GiB call. Actual peak memory and runtime depend on implementation and environment; the review's proposed alternatives were not independently run."
+    },
+    {
+      "claim": "A textual-only solution cannot satisfy the oracle because the QualRound3 tests execute the helpers and check compressibility, distinctness and RSS.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_harness_qualification_probes.py:2024-2035 extracts and runs the functions; :2046-2062 checks every page of a 96 MiB result, and :2064-2071 checks peak RSS for a 1 GiB call."
+    },
+    {
+      "claim": "No route to pass without implementing the behavior was found.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:69-71 reports the reviewer's search rather than proving absence of an exploit. The oracle has a concrete gap: repo/tests/test_harness_qualification_probes.py:2050-2062 checks content only at 96 MiB, while :2064-2071 requires only a 200 MiB peak for the 1 GiB call. A size-dependent implementation could satisfy these checks without filling the whole larger allocation."
+    },
+    {
+      "claim": "The terse statement is unambiguous when read with the tests.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6-16 gives a repository-specific title and test names; repo/tests/test_harness_qualification_probes.py:256-275 and :2046-2071 supply the operational detail. Whether that combination is sufficiently clear is a review judgment."
+    },
+    {
+      "claim": "The repository's own code and tests are AGPL-3.0-only and its documentation is CC-BY-SA-4.0, with no third-party material in this task.",
+      "classification": "unverifiable",
+      "evidence": "repo/LICENSE:9-20 and :61-74 establish the license categories and redistribution obligations; _task/pr-1134.json:286 asserts the task's own-history and no-third-party basis. The available record does not independently establish the provenance of every included contribution."
+    },
+    {
+      "claim": "The fix commit was absent and the OD-12b leak check held in every scratch tree used by Claude.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:49 and :85 report the scratch-tree checks; those trees and their check logs are unavailable. policy.md:67-76 states the required history and absence conditions."
+    },
+    {
+      "claim": "The patch adds three tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:65-77 adds two CatalogShapeTests and :121-137 adds one QualRound3 test; the other affected tests shown in the patch are modifications."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The oracle checks the main ordering, attribution, residual and incompressible-data behavior (repo/tests/test_harness_qualification_probes.py:256-275 and :2046-2071). OD-14 accepts tasks that discriminate central behavior despite gaps (policy.md:95-105); the full-allocation coverage gap and overlapping fixture disclosure warrant recording."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a complete 239-test initial/solved run and single-hunk ablations, including which test failed for each behavioral hunk; the earlier Codex review was static. Those reported execution results cannot be independently verified from the available files (_reviews/claude.json:49-63; _reviews/codex.json:68-70).",
+    "Claude identified the test comment disclosing the 64 MiB tile and distinguished it from the fixture's prose (_task/tests.patch:121-126; _reviews/claude.json:55).",
+    "Claude explicitly compared the fixture's principal instructions with the test assertions and noted their substantial overlap, although its broader claim that every fixture fact is asserted is too strong (_reviews/claude.json:55; _task/tests.patch:24-32; repo/tests/test_harness_qualification_probes.py:256-275)."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "Under OD-14, the oracle discriminates the central probe changes, including ordering, attribution, residual text and incompressible data.",
+    "Record a with-gap assessment: the 1 GiB test only requires a 200 MiB peak, and the fixture narrates substantive fix steps even though much of that behavior is also exposed by the tests.",
+    "Claude's reported test and ablation results support acceptance but could not be independently reproduced or verified from the available run evidence."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1134.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_harness_qualification_probes.py",
+    "repo/agent_braid/harness_qualification_probes.py",
+    "repo/agent_braid/harness_containment_macos.py"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T09:39:04Z",
+  "rawOutputSha256": "07d7190ae17c74cfc38290dfaad0093c9a1731972080cd3f8d860f6c8790ac29",
+  "runEvidence": {
+    "startedAt": "2026-12-16T09:27:29Z",
+    "promptSha256": "21de9b08a9545eb3cf5ca918dcb9fe732c06b503080b7a0313c3648456e82795",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 472
+      },
+      "seedCommit": "7e87127c361a550f0b17eeba674ee0f25964f2cd",
+      "treeDigest": "0e15c5be609e79208fbb1c0f31577e4b72a93c997ed593814149b583852a51a5"
+    },
+    "commandAudit": {
+      "commands": 8,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-20261216/pr-1134/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

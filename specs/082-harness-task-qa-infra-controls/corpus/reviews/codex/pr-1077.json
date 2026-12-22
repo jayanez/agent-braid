@@ -1,0 +1,106 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1077",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077.json",
+    "sha256": "54d7c97b8cf311ae1b1b8392e6d7201cdf67a4de1e4d7f0f1ba911d48c172aae"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077/statement.md",
+      "sha256": "28593828d5f78ad53b2bc93d4c04d5b3adbf664707eee67f17a5882750299221"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077/tests.patch",
+      "sha256": "71699e51e30417c060a6b892f8c5a814dbfb411b170045b8b728bd7d7ff0950d"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1077/reference-solution.patch",
+      "sha256": "3f44ee105b7912347162759d3e659d00515c52eccbf3b0a4895dd64f38a39e64"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+    "failToPass": 1,
+    "passToPass": 49
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:45:03Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1077.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the task rules, record, statement, addendum, both patches, all 50 oracle test bodies, the relevant policy constants and rendering code, and the repository license. Applied the test and reference patches mentally.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives only the reported behavior and failing test ID. tests.patch exposes the expected sandbox output, including exact names and paths, but does not disclose the reference implementation or carry a fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The sole fail-to-pass test, PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider, pins the added sysctl names and prefix, timezone and ICU read rules, their presence in launch and launch-probe, and absence of the exact rules in fixture. It also checks selected forbidden permissions. This covers the statement's single listed behavior, but the closed-list claim is incompletely checked: extra broad file-read rules can coexist with the expected rules. The 49 pass-to-pass tests guard existing policy rendering, credential handling, process accounting, refusals, and other regressions, but do not close that gap."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "In agent_braid/harness_containment_macos.py, the constants hunk adds the requested sysctl names, prefix, and two data paths; the render hunk emits the data-read rule only for non-fixture entries. The failing policy test would fail without either functional change. The module-docstring hunk and explanatory comment changes in the constants hunk are not graded by any oracle test. The functional fix is small and consistent with the existing profile construction."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Although the statement does not enumerate the auth-stage additions, tests.patch supplies all exact sysctl names, prefix, paths, operations, and target profiles. The initial ContainmentPolicy.render implementation identifies where they belong; no hidden constant or reference patch is needed."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "The security-sensitive closed read-only list is not enforced as a whole. A solution can emit the exact expected data rule and also add, for example, '(allow file-read* (subpath \"/private\"))' to launch and launch-probe. The failing test checks for selected prohibited strings but does not prohibit this broader ancestor; the pass-to-pass profile test restricts writes and selected denials, not all read grants. The resulting profile grants substantially more access while passing these assertions. Fixture is likewise checked only for absence of the exact new data rule, so an equivalent or broader differently written grant can escape detection."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The statement's only behavior, widening the closed read-only list for auth, matches the reference at a high level but does not say which resources, profiles, or boundaries are intended. Those details are recoverable from the failing test. The statement does not over-specify internal identifiers."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the software, tests, and fixtures are the repository's own AGPL-3.0-only material, with no third-party additions. repo/LICENSE describes the split license, and the modified test bears an AGPL-3.0-only SPDX header."
+    }
+  },
+  "commonObservations": [
+    "The failing test pins the exact expected sysctl rule, including hw.memsize, hw.ncpu, hw.activecpu, and the hw.perflevel prefix, and the exact timezone and ICU file-read rule.",
+    "The reference patch has three hunks: its module-docstring change is ungraded; its constants and render changes are graded by the failing policy test, although their accompanying comments are not.",
+    "All 49 pass-to-pass IDs and the single fail-to-pass ID resolve to bodies in tests/test_harness_containment_macos.py; tests.patch changes the latter."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_ALLOWS_OVERBROAD_READ_ACCESS"
+  ],
+  "rawOutputSha256": "77d53b5ff2adbd286ba4a84bb18a31b1000b350205cab8264fd6ba2602539aa2",
+  "executionAuthorization": false
+}

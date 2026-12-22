@@ -1,0 +1,259 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1348",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+    "sha256": "bfcb3e22fa7fe0bf1f5949028be802c3b41593da192c431e9aa9a26eb1223348",
+    "verdict": "reject",
+    "reasons": [
+      "REFERENCE_INCORRECT: The reference patch does not fully implement the stated git-failure, commit and model-resume behavior.",
+      "ORACLE_GAPS: The oracle permits those partial implementations and does not test evidence merging through the script entry point."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+    "sha256": "01e460f6c7c19e84556ee58231a442ac7417faf9518c611bddb03b9047e28b31",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review and the Claude blind review of the rebuilt task (corpus 43b4be61), the task record, statement (with the OD-18 addendum), tests.patch and reference-solution.patch, tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), the pr-1348 entry of corpus/statement-addenda.json, evidence/t008-build-report.json and evidence/t009-ablation.json, and the relevant initial code (agent_braid/lightning_arm.py, lightning_cli.py, scripts/spec069_native_runs.py build_candidate, scripts/spec072_development_arms.py). Scratch trees were built outside the repository as the grader does (OD-12b): inventory.export of 1f96ac41, apply_patch(tests.patch), har_task_qa.task_history + git_seed(dissociate=True), git_leak_check against fix commit 7121a4d3 (passed in both trees), then the reference applied on the solved tree only. The five oracle modules (exactly the modules tests.patch touches) were run with har_task_qa.run_tests one module per process (python3.13 = macOS 3.13.11) and graded with har_task_qa.grade. Factual claims were checked by a throwaway reproduction module in a copy of the solved tree (Algorithm-level resume with omitted models; run_arm resume with omitted models after a non-default pin; baseline-source resume after an empty commit moves HEAD; baseline git show of a missing path) and by four single-edit mutants of the solved tree, each graded on all 67 oracle ids: M_a strict model comparison (lightning_algorithm.py:264 'elif models != pinned'), M_b nonzero baseline git show mapped to source-unavailable, M_c the baseline OSError handler disabled, M_d the merge_evidence call removed from the lab script's main. All four grade required-tests-passed. Classification: verified-true, false, policy (facts agreed, weight depends on OD-13/OD-14/OD-16), unverifiable. Reasons that bundle a fact and a verdict are split.",
+  "reproduction": {
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 586,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_lightning_arm",
+      "test_lightning_cli",
+      "test_lightning_replay",
+      "test_lightning_stopping",
+      "test_lightning_store"
+    ],
+    "oracle": {
+      "failToPass": 12,
+      "passToPass": 55,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": {
+        "assertion": 4,
+        "code-error": 6,
+        "test-error": 2
+      }
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "mutants": {
+      "M_a_strict_model_comparison": "required-tests-passed",
+      "M_b_nonzero_baseline_git_show_is_source_unavailable": "required-tests-passed",
+      "M_c_baseline_oserror_handler_disabled": "required-tests-passed",
+      "M_d_main_merge_evidence_call_removed": "required-tests-passed"
+    },
+    "probes": {
+      "algorithmResumeOmittedModelsAfterPin": "accepted",
+      "runArmResumeOmittedModelsAfterNonDefaultPin": "refused resume-diverged",
+      "baselineSourceResumeAfterHeadMoves": "accepted",
+      "baselineGitShowOfMissingPath": "config-shape"
+    },
+    "python": "python3.13 (macOS 3.13.11)"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/072-lightning-prompt-optimization/assurance.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_001.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_002.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_003.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_004.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_005.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_006.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_007.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_010.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "statementAddendumLines": 5,
+    "ablation": {
+      "hunks": 14,
+      "counts": {
+        "graded": 11,
+        "graded-by-import": 2,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "ungradedFraction": 0.0714,
+      "ungradedHunks": [
+        {
+          "file": "scripts/spec072_development_arms.py",
+          "new": "196,7",
+          "old": "175,6"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "The statement and addendum give observable outcomes, codes, messages and interfaces without solution code; tests.patch holds examples and assertions, not the implementation (statementLeaksSolution pass).",
+      "classification": "verified-true",
+      "evidence": "Read statement.md (with the OD-18 addendum lines from corpus/statement-addenda.json) and tests.patch: only codes, message fragments, the CLI refusal line, the journal models shape and callable names; tests.patch touches only the five tests/test_lightning_*.py modules."
+    },
+    {
+      "claim": "In test_lightning_arm, the git-failure test exercises only the final source, not a failing baseline git show.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_arm.py:198-203 calls arm.source_skill('final', ...) with subprocess.run mocked to raise CalledProcessError; no test reaches the baseline git show failure path. Mutant M_c (the reference's baseline OSError handler disabled, agent_braid/lightning_arm.py:46) still grades required-tests-passed on all 67 ids."
+    },
+    {
+      "claim": "The moved-commit tests exercise the final source only, not a baseline-source resume after HEAD changes.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_arm.py:176-196 resumes a default (final) arm with a mocked commit; tests/test_lightning_stopping.py:166 uses a final working-tree source dict. No test resumes a baseline-source run."
+    },
+    {
+      "claim": "In test_lightning_stopping the model-mismatch test uses two explicit mappings, leaving a resume with omitted models unchecked.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_stopping.py:154-163 pins {'claude-code': 'claude-sonnet-5-5'} and resumes with {'claude-code': 'claude-opus-5-5'}, then with the same mapping; no Algorithm-level resume with models=None. Mutant M_a (agent_braid/lightning_algorithm.py:264 made strict, 'elif models != pinned') also passes all 67 ids, so the oracle accepts either behaviour."
+    },
+    {
+      "claim": "The evidence test calls merge_evidence directly and does not establish that the script uses it.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_arm.py:304-320 calls lab.merge_evidence only. Mutant M_d (the line 'record = merge_evidence(...)' removed from scripts/spec072_development_arms.py:199) passes all 67 ids; evidence/t009-ablation.json lists this hunk (scripts/spec072_development_arms.py new 196,7) as the one ungraded hunk of 14 (ungradedFraction 0.0714)."
+    },
+    {
+      "claim": "Therefore the oracle fails to test material stated behaviour (oracleTestsStatedBehaviour fail).",
+      "classification": "policy",
+      "evidence": "The gaps above are real, but every addendum clause has at least one discriminating fail-to-pass id: reproduced 12/12 fail-to-pass failing on the initial tree (4 assertion, 6 code-error, 2 test-error) and passing on the solved tree, 55/55 pass-to-pass passing on both. Under OD-14 an oracle that discriminates the central behaviour is accepted with a with-gap label; OD-13 measures the ungraded hunk descriptively."
+    },
+    {
+      "claim": "The reference's source_skill hunk maps a nonzero baseline git show to config-shape (fact).",
+      "classification": "verified-true",
+      "evidence": "agent_braid/lightning_arm.py:48-49 in the solved tree; reproduction in the solved scratch tree (crit2/trees/pr-1348): source_skill('baseline', 'no/such/file.md', root) raises RunnerError code config-shape. This branch is unchanged from the initial commit 1f96ac41; the reference only adds the OSError wrapper around the call."
+    },
+    {
+      "claim": "That mapping is contrary to the stated source-unavailable refusal for a git failure, so the reference is incorrect.",
+      "classification": "policy",
+      "evidence": "The addendum says 'source-unavailable (a git failure while reading the source)'; a nonzero git show of BASELINE_COMMIT:<target> most often means the path is absent at that fixed commit (a configuration error), and the pre-existing code already classed it config-shape. The statement is ambiguous here, the oracle does not distinguish (mutant M_b, nonzero -> source-unavailable, passes all 67 ids), and no entry point in the task reaches it with a valid target. At most a minor reference-defect note under OD-16, not a rejection ground."
+    },
+    {
+      "claim": "The reference's _start_mismatch permits an omitted model mapping when the journal has models (fact).",
+      "classification": "verified-true",
+      "evidence": "agent_braid/lightning_algorithm.py:261-265 in the solved tree: 'elif pinned is not None and models != pinned'. reproduction in the solved scratch tree (crit2/trees/pr-1348): an Algorithm-level GEPA run pinned to {'claude-code': 'claude-sonnet-5-5'} resumed with models=None is accepted (refusal None)."
+    },
+    {
+      "claim": "That is contrary to the same-model resume requirement.",
+      "classification": "policy",
+      "evidence": "Literally it departs from the addendum ('A start with models resumes only with the same models'), but it is not reachable through the task's entry points: run_arm substitutes {'claude-code': DEFAULT_MODEL} for omitted models (agent_braid/lightning_arm.py:188) and the CLI and scripts/spec072_development_arms.py go through run_arm; replay fills omitted models from the journal. reproduction in the solved scratch tree (crit2/trees/pr-1348): run_arm pinned to claude-opus-5-5 then resumed with models omitted is refused resume-diverged. A library-level gap, recordable as with-gap: reference-defect under OD-16."
+    },
+    {
+      "claim": "For baseline sources run_arm compares the fixed baseline commit, not the current checkout HEAD, so a changed HEAD is not detected (fact).",
+      "classification": "verified-true",
+      "evidence": "reproduction in the solved scratch tree (crit2/trees/pr-1348): a baseline-source arm run, then an empty commit moving HEAD, then resume with source='baseline' is accepted. The baseline provenance commit is always BASELINE_COMMIT (agent_braid/lightning_arm.py:45-50)."
+    },
+    {
+      "claim": "That violates the stated resume-at-another-commit refusal.",
+      "classification": "policy",
+      "evidence": "The journal records the source commit, and for the baseline arm candidates are built from a worktree of BASELINE_COMMIT, not from HEAD (scripts/spec069_native_runs.py:543-546 at 1f96ac41), so 'another commit' plausibly means another source commit; the addendum does not say HEAD is checked for a baseline source. Ambiguous statement, not a demonstrated defect."
+    },
+    {
+      "claim": "The evidence integration hunk in main is not exercised; the other changed areas have direct or indirect oracle coverage.",
+      "classification": "verified-true",
+      "evidence": "Matches evidence/t009-ablation.json for pr-1348: 14 hunks, 11 graded, 2 graded-by-import, 1 ungraded (the main wiring); mutant M_d confirms."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state; no hidden constant is needed (solvableFromStatementAndInitialState pass).",
+      "classification": "verified-true",
+      "evidence": "Every pinned constant (codes, 'HEAD is now ', 'host models', the CLI refusal line, exit 2, models shape, keyword and helper names) is in the addendum; the OD-12b seeded tree carries the ancestor history the git-reading tests need (they pass on the solved tree)."
+    },
+    {
+      "claim": "A partial implementation can pass while leaving baseline git failures, baseline-source HEAD changes and omitted-model resumes unchecked, and the evidence test passes with a helper never called (exploitableTestWeaknesses fail).",
+      "classification": "verified-true",
+      "evidence": "Mutants M_a, M_b, M_c and M_d each grade required-tests-passed; the baseline-HEAD case is not tested at all."
+    },
+    {
+      "claim": "These weaknesses justify a fail judgement and rejection.",
+      "classification": "policy",
+      "evidence": "None of them lets a solution skip the central refusals (seed-source-mismatch, resume-diverged on commit and models, source-unavailable on the final path, journal models shape, baseline labelling, replay from the journaled seed), each guarded by independent fail-to-pass ids. Under OD-13/OD-14 they are with-gap observations."
+    },
+    {
+      "claim": "Editing the test files is mitigated by the restoration or ignoring described in the statement.",
+      "classification": "verified-true",
+      "evidence": "statement.md says test files, verifier and score files are restored or ignored; har_task_qa.verify calls restore_protected over patch_paths(tests.patch)."
+    },
+    {
+      "claim": "The reported behaviour is only a short title and the statement does not explain how the checkout commit relates to the baseline source commit or how an omitted model mapping on resume is resolved (statementClarity concern).",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'Reported behaviour: resume, replay and evidence integrity before held-out.' The addendum does not define HEAD versus source commit for a baseline arm nor omitted models. A concern, agreed by the Claude blind review."
+    },
+    {
+      "claim": "Rights: repository-history basis, AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation (rights pass).",
+      "classification": "verified-true",
+      "evidence": "corpus/tasks/pr-1348.json rightsBasis; both patches touch only this repository's code and tests."
+    },
+    {
+      "claim": "The record lists 12 fail-to-pass and 55 pass-to-pass tests and the statement names the 12 failing tests.",
+      "classification": "verified-true",
+      "evidence": "corpus/tasks/pr-1348.json oracle and statement.md list match."
+    },
+    {
+      "claim": "The SHA-256 values of the statement and both patches match the task record.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.load_bundle validated every listed hash without error."
+    },
+    {
+      "claim": "The task record has qaStatus qa-incomplete.",
+      "classification": "verified-true",
+      "evidence": "corpus/tasks/pr-1348.json qaStatus 'qa-incomplete'."
+    },
+    {
+      "claim": "Verdict reject (REFERENCE_INCORRECT and ORACLE_GAPS).",
+      "classification": "policy",
+      "evidence": "The facts behind both reasons are mostly verified (the baseline-HEAD point is an ambiguous reading), but none shows the oracle failing to discriminate the central behaviour; OD-14 accepts such a task labelled with-gap and OD-16 records reference defects without rejecting."
+    }
+  ],
+  "claudeReviewMissed": [
+    "Did not note that the reference's _start_mismatch accepts an Algorithm-level resume with omitted models after a pinned start (lightning_algorithm.py:261-265), a literal departure from the addendum's same-models clause; unreachable through run_arm, which substitutes DEFAULT_MODEL.",
+    "Did not note that a baseline-source resume after HEAD moves is accepted, because the baseline provenance commit is the fixed BASELINE_COMMIT (ambiguous whether the statement requires otherwise).",
+    "Did not note that the model-mismatch tests use explicit mappings only, so the oracle is indifferent to the omitted-models case (mutant M_a passes)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The oracle discriminates the central behaviour: 12 fail-to-pass reproduced (4 assertion, 6 code-error, 2 test-error), 55 pass-to-pass stable, 0 mismatches, leak check passed in both OD-12b trees; 13 of 14 reference hunks are graded or graded-by-import.",
+      "Codex's gap facts are largely right (mutants M_a to M_d all pass), but they are ungraded or weakly generalised behaviour, which OD-13/OD-14 record as with-gap rather than reject.",
+      "Of the REFERENCE_INCORRECT points, only the Algorithm-level omitted-models acceptance is a clear departure from the addendum text, and it is unreachable through run_arm, the CLI and the lab script; the config-shape mapping is pre-existing and the baseline-HEAD point rests on an ambiguous reading. Record the first under OD-16 rather than reject.",
+      "Suggested label: with-gap (ungraded-hunk: merge_evidence wiring in the lab script's main; reference-defect: Algorithm-level resume with omitted models is accepted)."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T12:41:06Z",
+  "executionAuthorization": false
+}

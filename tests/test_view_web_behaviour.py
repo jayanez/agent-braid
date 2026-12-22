@@ -78,6 +78,13 @@ globalThis.fetch = async (url, options = {}) => {
   }) } };
 };
 
+let resizePlan;
+globalThis.ResizeObserver = class {
+  constructor(callback) { this.callback = callback; }
+  observe(target) { if (target === find("plan-box")) resizePlan = this.callback; }
+  disconnect() {}
+};
+if (config.planWidth) find("plan-box").clientWidth = config.planWidth;
 await import("./loom.js");
 await sleep(60);
 
@@ -98,10 +105,18 @@ const observe = () => ({
   hashes: (globalThis.hashWrites || []).slice(),
   timeline: { hidden: find("timeline-section").hidden, classes: classes("timeline-box"),
               rows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option").map((node) => node.attrs["aria-label"]),
+              tethers: find("timeline-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("tether")).map((node) => node.attrs.d),
+              tips: find("timeline-box").descendants().filter((node) => node.attrs["data-tip"]).map((node) => node.attrs["data-tip"]),
               selectedRows: find("timeline-box").descendants().filter((node) => node.attrs.role === "option" && node.attrs["aria-selected"] === "true").length,
-              note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent) },
+              note: text("timeline-note"), empty: text("timeline-box"), legend: find("legend-line").children.map((node) => node.textContent),
+              layers: (find("timeline-box").descendants().find((node) => node.tag === "svg")?.children || [])
+                .map((node) => ({ role: node.attrs?.role, classes: node.attrs?.class,
+                  branches: node.descendants?.().filter((child) => (child.attrs.class || "").split(" ").includes("branch")).length })) },
   plan: { classes: classes("plan-box"), title: text("plan-title"),
-          nodes: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pm-node")).map((node) => node.attrs["aria-label"]) },
+          width: Number(find("plan-box").children[0]?.attrs.width),
+          nodes: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pm-node")).map((node) => node.attrs["aria-label"]),
+          endpoints: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pair-endpoint")).map((node) => node.textContent),
+          selectedConnectors: find("plan-box").descendants().filter((node) => node.tag === "path" && (node.attrs.class || "").split(" ").includes("selected")).length },
   now: text("summary"), kpis: find("kpis").children.length,
   scene: { section: find("scene-section").hidden, box: find("scene-box").hidden, note: text("scene-note"),
            legend: find("legend-scene-block").hidden, calls: [...(globalThis.sceneCalls || [])], selected: [...(globalThis.sceneSelected || [])],
@@ -110,8 +125,13 @@ const observe = () => ({
 const results = [observe()];
 for (const step of steps) {
   if (step.click) find(step.click).listeners.click[0]();
-  else if (step.chip) find("legend-line").children.find((node) => node.dataset.kind === step.chip).listeners.click[0]();
+  else if (step.resizePlan) {
+    find("plan-box").clientWidth = step.resizePlan;
+    resizePlan();
+  } else if (step.chip) find("legend-line").children.find((node) => node.dataset.kind === step.chip).listeners.click[0]();
   else if (step.view) find("view-" + step.view).listeners.change[0]();
+  else if (step.collision) find("collisions").descendants()
+    .find((node) => node.tag === "button" && node.textContent.includes(step.collision)).listeners.click[0]();
   else if (step.row !== undefined) find("timeline-box").descendants().filter((node) => node.attrs.role === "option")[step.row].listeners.click[0]();
   else if (step.range !== undefined) {
     find("pb-range").value = String(step.range);
@@ -233,6 +253,69 @@ class TimelineTests(PageBehaviourCase):
 
     def first(self, **config):
         return self.drive(hash="", **config)[0]
+
+    def test_delegation_links_remain_above_the_selected_timeline_row(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        model = json.loads(json.dumps(build_model(parse_stream(replay.read_bytes()))))
+        result = self.drive([{"range": 4}, {"select": 3}], hash="", model=model)[-1]
+        timeline = result["timeline"]
+        self.assertEqual(timeline["selectedRows"], 1)
+        listbox = next(i for i, layer in enumerate(timeline["layers"]) if layer.get("role") == "listbox")
+        links = next(i for i, layer in enumerate(timeline["layers"]) if layer.get("classes") == "tl-lane-links")
+        self.assertGreater(links, listbox)
+        self.assertGreater(timeline["layers"][links]["branches"], 0)
+
+    def test_playback_labels_and_the_status_filter_follow_the_cursor_prefix(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        model = json.loads(json.dumps(build_model(parse_stream(replay.read_bytes()))))
+        at_tool = self.drive([{"range": 4}], hash="", model=model)[-1]
+        explore = next(row for row in at_tool["timeline"]["rows"] if row.startswith("Explore"))
+        self.assertNotIn("finished", explore)
+        self.assertIn("1 tool event", explore)
+        for name in ("Plan", "Review"):  # not opened at the cursor: no state, time or outcome from later events
+            row = next(row for row in at_tool["timeline"]["rows"] if row.startswith(name))
+            self.assertTrue(row.endswith("not opened yet"), row)
+        self.assertNotIn("finished-lane", at_tool["timeline"]["classes"])
+        self.assertIn("Read at 0:06", at_tool["timeline"]["tips"])  # its interval ends at an event not shown yet
+        full = self.drive([], hash="", model=model)[-1]["timeline"]["tips"]
+        self.assertTrue(any(tip.startswith("Read at 0:06 ") for tip in full), full)
+        running = self.drive([{"range": 4}], hash="#st=running", model=model)[-1]
+        self.assertIn(4, running["rows"])  # Explore running Read: shown in the table as in the timeline
+        self.assertTrue(any(row.startswith("Explore") for row in running["timeline"]["rows"]))
+
+    def test_playback_draws_a_wait_only_once_its_starting_event_is_shown(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        events = [json.loads(line) for line in replay.read_text(encoding="utf-8").splitlines()]
+        wait = next(event for event in events if event["seq"] == 7)
+        wait["schemaVersion"] = "agent-braid-loom/v0.2"
+        wait["data"].update(state="waiting", waitingOn="main", waitingBasis="declared")
+        close = next(event for event in events if event["kind"] == "strand.close" and event["data"]["strandId"] == "explore")
+        close.update(kind="strand.update", data={"state": "running", "strandId": "main", "toolName": None})  # Explore never closes
+        stream = "".join(json.dumps(event) + "\n" for event in events).encode("utf-8")
+        model = json.loads(json.dumps(build_model(parse_stream(stream))))
+        at_four, full, back = (result["timeline"] for result in self.drive([{"range": 4}, {"range": 13}, {"range": 4}], hash="", model=model)[-3:])
+        self.assertTrue(at_four["classes"].get("tether", 0) == 0 and "waiting" not in at_four["classes"], at_four["classes"])
+        self.assertEqual(back["classes"], at_four["classes"])
+        self.assertGreater(full["classes"].get("tether", 0), 0)
+        self.assertFalse(any(tip.startswith("waiting on") or "waits on" in tip for tip in at_four["tips"]), at_four["tips"])
+
+    def test_playback_draws_an_open_wait_at_its_start_even_when_a_later_event_ends_it(self):
+        replay = WEB.parents[2] / "examples/view/delegation.jsonl"
+        events = [json.loads(line) for line in replay.read_text(encoding="utf-8").splitlines()]
+        wait = next(event for event in events if event["seq"] == 7)
+        wait["schemaVersion"] = "agent-braid-loom/v0.2"
+        wait["data"].update(state="waiting", waitingOn="main", waitingBasis="declared")
+        model = json.loads(json.dumps(build_model(parse_stream("".join(json.dumps(event) + "\n" for event in events).encode("utf-8")))))
+        at_seven = self.drive([{"range": 7}], hash="", model=model)[-1]["timeline"]
+        self.assertEqual(at_seven["classes"].get("tether"), 1, at_seven["classes"])
+        self.assertEqual(at_seven["classes"].get("waiting"), 1, at_seven["classes"])
+        # mixed time: an untimed event before the wait must not move the wait off the drawn axis
+        next(event for event in events if event["seq"] == 6)["at"] = {"relMs": 0, "basis": "sequence-only"}
+        model = json.loads(json.dumps(build_model(parse_stream("".join(json.dumps(event) + "\n" for event in events).encode("utf-8")))))
+        seven, end, back = (result["timeline"] for result in self.drive([{"range": 7}, {"range": 13}, {"range": 7}], hash="", model=model)[-3:])
+        self.assertEqual(seven["classes"].get("tether"), 1, seven["classes"])
+        self.assertEqual(seven["tethers"], end["tethers"])  # drawn where the full timeline draws it
+        self.assertEqual(back["classes"], seven["classes"])
 
     def test_the_timeline_is_the_default_and_the_scene_is_not_loaded_until_asked_for(self):
         first = self.first()
@@ -477,6 +560,30 @@ class UntimedTimelineTests(PageBehaviourCase):
         self.assertEqual(plan.get("pm-edge"), len(crossings))
         self.assertEqual(plan.get("pm-ring", 0), sum(e["classification"] == "conflicting" for e in crossings))
         self.assertNotIn("ms", " ".join(first["plan"]["nodes"]))  # a plan states no duration
+
+    def test_selecting_a_collision_opens_its_plan_and_highlights_both_endpoints(self):
+        older = self.plan_elements("r0/analysis.json")
+        crossing = next(e for e in older if e["element"] == "crossing")
+        operation = next(e for e in older if e["element"] == "strand")
+        first, selected, cleared = self.drive(
+            [{"collision": "edit-readme-intro"}, {"select": operation["seq"]}], hash="", model=self.untimed,
+        )
+        self.assertNotEqual(first["plan"]["title"], selected["plan"]["title"])
+        self.assertCountEqual(selected["plan"]["endpoints"], ["edit-readme", "edit-readme-intro"])
+        self.assertEqual(selected["plan"]["selectedConnectors"], 1)
+        self.assertIn(f'Event {crossing["seq"]} · crossing.classified', selected["evidence"])
+        self.assertEqual(cleared["plan"]["endpoints"], [])
+        self.assertEqual(cleared["plan"]["selectedConnectors"], 0)
+
+    def test_the_plan_uses_available_width_and_keeps_a_readable_minimum(self):
+        narrow, wide, narrow_again = self.drive(
+            [{"resizePlan": 1000}, {"resizePlan": 320}], hash="", planWidth=320, model=self.untimed,
+        )
+        self.assertGreater(narrow["plan"]["width"], 320)
+        self.assertGreaterEqual(wide["plan"]["width"], 998)
+        self.assertLessEqual(wide["plan"]["width"], 1000)
+        self.assertEqual(narrow["plan"]["width"], narrow_again["plan"]["width"])
+        self.assertEqual(narrow["plan"]["nodes"], wide["plan"]["nodes"])
 
     def test_a_plan_with_a_generated_id_is_named_by_its_operations_not_the_id(self):
         # Owner feedback 2026-11-05: the plan selector showed report UUIDs instead of names.

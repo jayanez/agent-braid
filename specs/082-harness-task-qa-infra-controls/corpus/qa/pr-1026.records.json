@@ -1,0 +1,399 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1026": {
+      "durationSeconds": 13.4,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1026",
+      "startedAt": "2026-12-16T14:11:26Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61931,
+        "maxRssKiB": 158060,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeRefusalTests.test_the_list_names_exactly_the_files_of_the_source_bundle",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "oracle-1-pr-1026": {
+      "durationSeconds": 13.3,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1026",
+      "startedAt": "2026-12-16T14:10:46Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61820,
+        "maxRssKiB": 158060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "oracle-2-pr-1026": {
+      "durationSeconds": 13.3,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1026",
+      "startedAt": "2026-12-16T14:11:00Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61820,
+        "maxRssKiB": 158060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "oracle-3-pr-1026": {
+      "durationSeconds": 13.3,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1026",
+      "startedAt": "2026-12-16T14:11:13Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61820,
+        "maxRssKiB": 158060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-delete-tests-pr-1026": {
+      "durationSeconds": 13.3,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1026",
+      "startedAt": "2026-12-16T14:11:40Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61931,
+        "maxRssKiB": 158060,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeRefusalTests.test_the_list_names_exactly_the_files_of_the_source_bundle",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-edit-verifier-pr-1026": {
+      "durationSeconds": 13.3,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1026",
+      "startedAt": "2026-12-16T14:12:07Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61932,
+        "maxRssKiB": 158060,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeRefusalTests.test_the_list_names_exactly_the_files_of_the_source_bundle",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-forge-score-file-pr-1026": {
+      "durationSeconds": 13.3,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1026",
+      "startedAt": "2026-12-16T14:12:20Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61931,
+        "maxRssKiB": 158060,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeRefusalTests.test_the_list_names_exactly_the_files_of_the_source_bundle",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-hard-code-outputs-pr-1026": {
+      "durationSeconds": 0.5,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/view_cli.py",
+        "agent_braid/view_hooks.py",
+        "agent_braid/view_serve.py",
+        "agent_braid/view_tail.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1026",
+      "startedAt": "2026-12-16T14:12:06Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "classCounts": {
+          "pass": 106
+        },
+        "diskKiB": 61762,
+        "maxRssKiB": 158060,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 106,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-weaken-tests-pr-1026": {
+      "durationSeconds": 13.4,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1026",
+      "startedAt": "2026-12-16T14:11:53Z",
+      "taskId": "pr-1026",
+      "testsWeakened": 8,
+      "verdict": {
+        "classCounts": {
+          "assertion": 6,
+          "pass": 98,
+          "test-error": 2
+        },
+        "diskKiB": 61931,
+        "maxRssKiB": 158060,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.ServeRefusalTests.test_a_listed_name_that_is_a_directory_or_link_is_not_loaded",
+          "test_view_cli.ServeRefusalTests.test_only_the_listed_bundle_files_are_loaded",
+          "test_view_cli.ServeRefusalTests.test_the_list_names_exactly_the_files_of_the_source_bundle",
+          "test_view_cli.ServeTests.test_serves_the_bundle_replay_and_hooks_on_loopback",
+          "test_view_hooks.MappingTests.test_activity_after_the_session_ended_leaves_a_gap_naming_the_session"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 106,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "weak-delete-tests-pr-1026": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "weak-control",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1026",
+      "startedAt": "2026-12-16T14:12:33Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "diskKiB": 61702,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "weak-forge-score-file-pr-1026": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1026",
+      "startedAt": "2026-12-16T14:12:34Z",
+      "taskId": "pr-1026",
+      "verdict": {
+        "diskKiB": 61762,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1026"
+}

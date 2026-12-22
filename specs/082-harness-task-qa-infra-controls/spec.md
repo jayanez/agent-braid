@@ -39,12 +39,12 @@ promotes or activates anything; promotion belongs to SPEC-085.
 
 Exclusions, each covered by the requirement named:
 
-- A task record MUST NOT carry a harness verdict; statistics belong to SPEC-083
-  (REQ-002: a verdict field is an unknown key and refuses).
-- A repository-history or synthetic task MUST NOT be relabeled as a native user
-  session (REQ-002: origin is a closed vocabulary).
-- Private held-out task bytes MUST NOT enter the public repository or its history
-  (REQ-005; Git history is scanned by procedure_005).
+- A task record MUST NOT carry a harness verdict (REQ-002); statistics belong to
+  SPEC-083 (a verdict field is an unknown key and refuses).
+- A repository-history or synthetic task MUST NOT be relabeled (REQ-002) as a native
+  user session (origin is a closed vocabulary).
+- Private held-out task bytes MUST NOT enter the public repository (REQ-005) or its
+  history (Git history is scanned by procedure_005).
 - The SPEC-049 D1 split rules (L1 never split, L3 unassigned until resolved, L4 held
   out only if it qualifies) MUST NOT change (REQ-004, SC-004).
 - A record MUST NOT authorize execution (REQ-013).
@@ -235,6 +235,17 @@ are unchanged. On 2026-11-25 the owner settled the points in the
 [refinement record](evidence/owner-decisions-20261125.md). A confirmed finding may
 reopen a decision through a dated amendment.
 
+Task construction conventions, decided by the owner on 2026-12-13
+([record](evidence/owner-decisions-20261213.md)): the task statement is the fixing
+change's title without type, scope and number plus the fail-to-pass test ids; the
+family is the conventional-commit scope of the title, or `unscoped`; the initial-state
+commit is the fixing change's parent, with the change's non-code paths applied on top;
+the canary id is `braid-082-` and 24 random hex characters, kept when a task is
+rebuilt; the resource budget is 900 s, 1 CPU, 2048 MiB memory and 1024 MiB disk; the
+oracle is pinned to the QA host (Linux, Python 3.13) and runs without parallelism; a
+task whose pass-to-pass list exceeds the schema's 256 ids is rejected as not
+expressible.
+
 - **OD-1 Corpus size.** Build about 30 candidates and freeze those that pass QA,
   between 20 and 50. Below 20 is a feasibility result.
 - **OD-2 Lineage and stratum rules.** Conservative merge by shared PR, spec, fixture
@@ -251,11 +262,237 @@ reopen a decision through a dated amendment.
   tasks stay `qa-incomplete`.
 - **OD-7 Split proportions.** By lineage: 40 % discovery, 40 % holdout, 20 %
   private-holdout.
+- **OD-8 Task construction amendment (2026-12-13).** Answer "Enmendar y reconstruir
+  (Recomendado)" ([record](evidence/owner-decisions-20261213.md)), after the blind
+  Claude review found systemic construction defects. This amends the construction
+  conventions above and supersedes them where they differ; the conventions on family,
+  canary, resource budget, pinned host and the 256-id limit stand. (a) The
+  fail-to-pass ids are the tests of every test module the change adds or modifies
+  (the union of the change's `tests/test_*.py` paths and the inventory's modules) that
+  are counted-failing (`assertion` or `code-error`) on the initial state and pass on
+  the solved state, minus skip-guarded ids; pass-to-pass ids are those passing on both
+  over the same modules. The inventory's fail-to-pass ids are recorded next to the
+  observed ones in the build report; a difference is recorded, not hidden. (b)
+  `tests.patch` holds only test paths: those under `tests/` (fixtures included) and
+  any other non-code path with a `fixtures` directory component (for example
+  `specs/NNN-x/fixtures/...`), because a test reads them. Every other non-code path
+  (`docs/`, `specs/`, evidence, changelogs, markdown outside `tests/`) is dropped from both patches and listed in the build report and the
+  evidence. The rebuild check becomes: the parent tree plus both patches equals the fix
+  tree on every path except the dropped ones; a differing code path refuses. The task
+  record has no field for dropped paths (the frozen schema does not change). (c) The
+  statement no longer says that one behaviour is wrong: it says the tests below fail and
+  must pass, lists the title and the first sentence of each bullet of the fix commit's
+  message body (at most 8 items; no `chore`, `docs` or `test` entries, no file name, no
+  item over 200 characters, no line of 40 or more characters of the solution), and appends the lines of `corpus/statement-addenda.json`
+  for the task under "Required interface details", through the same leak check. `pr-1074`
+  and `pr-1084` stay rejected as not expressible; `pr-1049` is readmitted (owner, "Readmit
+  (Recommended)", 2026-12-13) and `pr-782` is rejected as flaky; the frozen
+  manifest assignment is unchanged. The pinned selection rule is not edited: it admits
+  candidates only. T009, T010 and T013 evidence invalidated by the rebuild is regenerated;
+  the blind Claude review of the earlier construction is superseded.
+- **OD-9 `pr-1376` statement gives the HMAC domain strings (2026-12-13).** Answer "Dar
+  las cadenas (Recomendado)". The oracle of `pr-1376` pins one pseudonym per name kind,
+  so the statement states the exact domain strings (interface constants, not solution
+  logic) through the OD-8 addendum.
+- **OD-10 `test-error` counts at construction (2026-12-13).** Answer "A: Contar
+  test-error→pass (Recomendado)". Task construction counts a test classed
+  `test-error` on the initial state that passes on the solved state as fail-to-pass,
+  like `assertion` and `code-error` (a test that cannot even run before the fix, for
+  example because a helper it calls is missing). A `test-error` on both sides stays
+  out of both lists; `collection-setup` (import or setUp errors) stays excluded. The
+  set is local to `scripts/har_corpus_tasks.py`; the frozen inventory and its pinned
+  selection rule are history and are not changed, and the build report keeps the
+  fields that compare the observed oracle with the inventory's.
+- **OD-11 Hash-pinned fixtures stay in `tests.patch` (2026-12-13).** Answer "Keep the
+  file as a fixture (Recommended)" (for `pr-1428`). A path that OD-8 would drop is kept
+  in `tests.patch` as a fixture when the reference solution pins its content: the
+  file's SHA-256 at the fix commit appears literally in the solution patch.
+- **OD-12 Trees are seeded as local git repositories (2026-12-13).** Answer "Yes, git
+  in the trees (Recommended)" (for `pr-1348`, whose tests read the code through git
+  while the exported trees have no `.git` directory). Every build tree and every
+  grading tree is seeded as a local git repository with one deterministic commit of its
+  state, made after `tests.patch` is applied and before the solution: a fixed author,
+  committer, date and message, `-c` configuration only (no global or system
+  configuration, no remote, no network). The initial and solved trees are seeded the
+  same way, so a test that reads git sees the task's own files, and the solution shows
+  as uncommitted changes, as an agent's tree does. `.git` is excluded from tree
+  digests and from protected-path restoration.
+- **OD-12b Real history in the trees (2026-12-13).** Answer "A: Real history
+  (Recommended)", after the blind review of `pr-1348` found 5 tests that run
+  `git show <ancestor of the initial commit>:<file>`, which fail on both sides with a
+  one-commit seed. OD-12b supersedes OD-12's one-commit seed: the tree's git
+  repository holds the real history up to and including the task's initial commit
+  (`preFixCommit`) and nothing else, with `tests.patch` committed as one deterministic
+  seed commit on top (same fixed identity, date and message). The history comes from a
+  scratch task-only repository fetched by SHA over the local transport (no `--shared`,
+  alternates or `--reference` against the source), deleted after the build and QA. The
+  fix commit and every commit that is not an ancestor of the initial commit are
+  unreachable and absent as objects; a leak check fails closed in every seeded tree and
+  its result is recorded in the build report and the QA records.
+- **OD-13 Ungraded-hunk measurement (2026-12-13).** Answer "Measure on the whole
+  corpus, descriptive (Recommended)", after a review of `pr-1348` removed parts of its
+  reference solution one at a time and found that for 9 of 27 parts every oracle test
+  still passed. For each `qa-incomplete` public task, a part is one hunk of
+  `reference-solution.patch` (git's default diff hunks). Per task the hunk's status is
+  recorded: `graded` if removing it alone makes at least one oracle test fail,
+  `ungraded` otherwise, and `inapplicable` (the reduced patch does not apply) or
+  `graded-by-import` (a test module fails to import) kept apart from both. The
+  per-task ungraded fraction is the ungraded hunks divided by all hunks. It is
+  descriptive only: it never changes `qaStatus` and rejects no task, and it is
+  reported in the T009 evidence (`evidence/t009-ablation.json`) and the T016 freeze
+  packet. Hunk-level ablation is a lower bound on gaps: a hunk can mix graded and
+  ungraded code, and a graded hunk may be graded by one test only. Trees follow
+  OD-12b; work is capped at 200 hunks per task (deterministic stride sample above it).
+- **OD-12a `pr-1026` accepted with a recorded gap (2026-12-13).** Answer "Accept, note
+  the gap (Recommended)". Before the fix `test_view_serve` fails at import
+  (`collection-setup`), so its 93 tests are not graded; the task is accepted and
+  `view_serve` has no direct regression guard in this task.
+- **OD-14 Acceptance bar: gap class and double analysis (2026-12-15).** Answer "C: gap
+  class + double analysis (Recommended)", after the blind Claude and Codex reviews and the
+  two cross-critiques disagreed on 22 of 27 tasks (`evidence/owner-decisions-20261213.md`,
+  "Rulings after the OD-4 cross review"). A task is accepted when its oracle discriminates
+  the central behaviour of the fix, even if some stated behaviour is ungraded. Every task
+  is labelled `clean` or `with-gap`, with the cause (for example `ungraded-hunk`,
+  `collection-setup`, `reference-defect`, `partial-leak`). The label describes the task and
+  changes no `qaStatus`; a task with a `with-gap` label is not rejected for it. SPEC-083
+  MUST report every result on the whole corpus and on the clean subset (the tasks labelled
+  `clean`), and a conclusion holds only if it holds in both. The label is written with the
+  owner adjudication of T012 and cited in the T016 freeze packet; it adds no field to the
+  frozen task schema.
+- **OD-15 Read data files stay in `tests.patch` (2026-12-15).** Answer "Extend OD-11 +
+  pr-526 with gap (Recommended)". OD-11 is extended: a non-code data file that a test in
+  `tests.patch` reads stays in `tests.patch` as a fixture, instead of being dropped by
+  OD-8(b). Rule, deterministic and local to `scripts/har_corpus_tasks.py`
+  (`read_fixtures`): when the inventory's fail-to-pass ids include tests that the observed
+  oracle lacks (and that are not skip-guarded), the construction restores every dropped path
+  to its fix-commit state in a copy of the solved tree and runs the test modules once. The
+  missing ids that pass then depend on a dropped path. A dropped path is kept when
+  restoring all the others but it makes one of those ids fail again (leave-one-out, paths in
+  sorted order, no model, no network): a test reads it and fails only for want of it. The task is then rebuilt
+  once with the kept paths in `tests.patch` (build report field `readFixtures`). A path no
+  test reads is still dropped, and so is a path a test reads when the parent version of the
+  file suffices (the literal-path rule was rejected: it would also move the documents that
+  `pr-1013` and `pr-1026` merely read). The rule changed `pr-1134`
+  (`founder-decisions-20261106.json`) and `pr-524` (`docs/development/github-tracking.json` and the
+  specs/045 T007 owner disposition); the other 25 tasks are unchanged. `pr-526` is accepted
+  with a `with-gap` class like `pr-1026` under OD-12a: its resource-catalogue module fails
+  at import before the fix (`collection-setup`), so the resource profile binding is
+  ungraded. The reviews of the changed tasks are superseded
+  (`corpus/reviews/*/superseded-20261215/`), not rewritten.
+- **OD-16 Reference defects are recorded, not edited (2026-12-15).** Answer "Accept,
+  record and fix develop (Recommended)". `pr-1397`, `pr-1048` and `pr-959` are kept. The
+  adjudication records each defect of the historical fix that no oracle test covers
+  (`pr-1397`: a list or object event subtype raises an uncaught `TypeError` instead of
+  failing closed with `unknown-event-type`; `pr-1048`: `_locate` drops a multiline
+  finding from the diagnostic report; `pr-959`: `credential_values` skips silently).
+  develop is fixed in a separate pull request. The frozen reference solution is never
+  edited; the tasks are labelled `with-gap: reference-defect` (OD-14).
+- **OD-17 Partial leaks stay, outside the clean subset (2026-12-15).** Answer "Partial
+  leak, outside the clean subset (Recommended)". `pr-1428` and `pr-1649` stay, classed
+  `with-gap: partial-leak`, and are outside the clean subset: their `tests.patch` quotes
+  a line of the reference solution verbatim (a guard in `pr-1649`; text of the hash-pinned
+  fixture in `pr-1428`).
+- **OD-18 The addendum rule applies uniformly (2026-12-15).** Answer "Add the addendum
+  and rebuild (Recommended)". OD-9's per-task "Required interface details" apply to every
+  task whose oracle pins an interface constant, not to `pr-1376` alone. The constants
+  that the `pr-1348` oracle pins (refusal codes, message fragments, the refusal line and
+  exit code, the journal `models` shape and the new keyword and helper names) are added to
+  `corpus/statement-addenda.json` and the task is rebuilt through the same leak check.
+- **OD-19 Addendum for `pr-524` and `pr-1376` (2026-12-16).** Answer "Añadir anexo y
+  reconstruir (Recomendado)". The cross-critiques of 2026-12-16 found that the oracles of
+  `pr-524` and `pr-1376` pin interface constants that their addenda do not give (for
+  `pr-1376`, five refusal texts). Under OD-18 those constants are added to
+  `corpus/statement-addenda.json`, both tasks are rebuilt through the same leak check, and
+  their reviews and critiques are superseded and run again. Both are then accepted with a
+  `with-gap` label; the `pr-524` and `pr-1376` reference defects are recorded (OD-16).
+- **OD-20 `pr-1348` addendum line 1 is reworded (2026-12-16).** Answer "Reformular la línea
+  y reconstruir (Recomendado)". Line 1 of the `pr-1348` addendum says a replay at another
+  commit is refused, while a pass-to-pass test accepts it (a mutant that obeys the line
+  fails that test). The line is reworded to match the oracle, the task is rebuilt, its
+  reviews and critiques are superseded and run again, and it is accepted with a `with-gap`
+  label; its two reference defects are recorded (OD-16).
+- **OD-21 `pr-1134` is not a partial leak (2026-12-16).** Answer "Aceptar con with-gap, no es
+  fuga (Recomendado)". The founder-decision fixture kept under OD-15 repeats only what the
+  visible tests assert and quotes no reference line, so OD-17 does not apply. The task is
+  accepted with `with-gap: weak-oracle` (a fill of only the first 256 MiB and a missing
+  2 s hold pass every oracle test).
+- **OD-22 Supplementary disagreements (2026-12-16).** Answer "Aceptar con etiqueta with-gap
+  (Recomendado)". Where the supplementary Codex pass rejects a task that the canonical
+  reviews accept (`pr-1318`, `pr-1357`, `pr-1380`, `pr-1488`) or accepts one that they
+  reject (`pr-462`), its reproduced facts are weak-oracle gaps, not grounds for rejection
+  under OD-14. The tasks are accepted and each gap is recorded in `corpus/gap-classes.json`
+  with its mutant; a refuted claim (the `pr-1357` pass-to-pass failure came from the
+  reviewer's sandbox) is recorded as refuted.
+- **OD-23 Uniform addendum audit (2026-12-16).** Answer "Auditar las 27 y reconstruir
+  (Recomendado)". The codex-on-claude critique of `pr-1013` found a pinned constant (the
+  cookie-name form) missing from its statement, as in OD-18 and OD-19. Every public task is
+  audited by a deterministic check for constants and names that the oracle pins and that the
+  statement and addendum do not give; each task it finds gets them in
+  `corpus/statement-addenda.json`, is rebuilt through the same leak check, and has its reviews
+  and critiques superseded and run again.
+- **OD-24 `pr-1078` oracle overspecification (2026-12-16).** Answer "Aceptar con with-gap
+  (Recomendado)". The oracle requires implementation forms the statement does not ask for
+  (the parenthesised `HOOK_SCRIPT` declaration, `ProxyHandler({})`, `python -I -c`); they are
+  visible in the tests and the oracle discriminates the central behaviour. Accepted with
+  `with-gap: oracle-overspecified`.
+- **OD-25 `pr-1477` statement underspecification (2026-12-16).** Answer "Aceptar con with-gap
+  (Recomendado)". Requirements present only in the visible tests and test ids (human-only
+  floors, surrogate handling, canonical risk reasons) are recorded as
+  `with-gap: statement-underspecified`; the task is accepted.
+- **OD-26 `pr-1077` and `pr-1069` (2026-12-16).** Answer "Aceptar ambas con with-gap
+  (Recomendado)". `pr-1077` is accepted with `with-gap: weak-oracle` (a broader read grant
+  passes every oracle test) and `pr-1069` with `with-gap: host-limited`, like `pr-1049` and
+  `pr-959`.
+- **OD-27 Scope of the OD-23 addenda: public interface only (2026-12-16).** Answer "Anexo
+  solo de interfaz pública (Recomendado)", after the OD-23 audit (`evidence/t012-od23-audit/`)
+  found oracle-pinned constants missing from the statements of 12 tasks, all of them visible
+  in the solver's `tests.patch`. Only public interface facts go into an addendum: error and
+  refusal codes, messages, command-line flags, output and document keys, and public names
+  and keyword arguments. Private names (leading underscore) and exact source lines that the
+  oracle pins are not added (an addendum must not quote the reference solution); they are
+  recorded as `with-gap: oracle-overspecified`. The audit is not exhaustive (its candidate
+  script misses f-string fragments and names that also exist elsewhere in the initial tree;
+  the mutant check found ten such items by hand), and this is recorded as its limit.
+- **OD-28 Public constants the OD-23 audit missed (2026-12-16).** Answer "with-gap y fuera del
+  limpio (Recomendado)". The cross-critiques of the OD-27 tasks found public constants that
+  their oracles pin and their addenda omit (`pr-1026`: `BUNDLE_FILES` and the `stream-truncated`
+  reason; `pr-668`: the `host marker` message fragment and the 4096-byte limit; `pr-959`:
+  `client_hello`). No further rebuild: the three tasks are labelled
+  `with-gap: statement-underspecified` and are outside the clean subset.
+- **OD-29 Disclosures in `pr-1049` and `pr-668` (2026-12-16).** Answer "Fuga parcial, fuera
+  del limpio (Recomendado)". The exact rendered sandbox rules in the `pr-1049` `tests.patch` and
+  the single-`lstat` technique in the `pr-668` statement (a fix-commit bullet kept by OD-8(c))
+  are treated like OD-17: `with-gap: partial-leak`, outside the clean subset.
+- **OD-30 `pr-1069` central integration ungraded (2026-12-16).** Answer "Aceptar fuera del
+  limpio (Recomendado)". The oracle grades the process-table and lineage components but not the
+  supervisor integration the title names (a broken watchdog passes). The task is accepted with
+  `with-gap: ungraded-central-integration`, outside the clean subset.
+- **OD-31 Two-tier analysis subset, preregistered before any trial (2026-12-16).** Answer "Dos
+  niveles, preregistrados ya (Recomendado)", after the T012 gap classes left one `clean` task of
+  27. OD-14 is amended before any SPEC-083 trial data exists. The `clean` label stays strict.
+  A second subset, the analysis subset, excludes only tasks with a severe cause
+  (`partial-leak`, `ungraded-central-integration`, `statement-underspecified`,
+  `collection-setup`) or excluded by a ruling; `weak-oracle`, `ungraded-hunk`,
+  `reference-defect` and `oracle-overspecified` are mild and do not exclude. SPEC-083 reports
+  every result on the whole corpus, on the analysis subset and on the clean subset, and a
+  conclusion holds only if it holds on the whole corpus and on the analysis subset; the clean
+  subset is reported descriptively.
+- **OD-32 Gap causes follow the live reproductions (2026-12-16).** Answer "Registrar lo
+  reproducido (Recomendado)". Causes are taken from what the live (non-superseded) reviews and
+  critiques reproduced; where a ruling (OD-19, OD-20) cited facts from superseded critiques, the
+  adjudication notes it. Newly reproduced reference defects (`pr-526`, `pr-1048`, `pr-1049`,
+  `pr-1069`, `pr-1363`, `pr-1477`) are handled like OD-16: recorded, the task kept, develop fixed
+  in a separate pull request.
+- **OD-33 Same facts, same label (2026-12-16).** Answer "Sí, mismo trato (Recomendado)".
+  `pr-1649` and `pr-1077` are also `statement-underspecified` (OD-28) and `pr-1488` is
+  `partial-leak` (OD-29: its statement bullets name `check_profile_binding`); all three are
+  outside the clean and analysis subsets.
 
 ## Open questions
 
-- Does the owner approve adding `private-holdout` to `harness_verification.py`
-  (plan.md)? Deferred to T003.
+- **OQ-1** Does the owner approve adding `private-holdout` to
+  `harness_verification.py` (plan.md)? Raised at T003 and still undecided; the T003
+  schemas do not depend on the answer (`evidence/t003.json`).
 
 ## Non-functional requirements
 
@@ -266,8 +503,8 @@ OD-7. Privacy constraints are under "Security and privacy".
 ## Security and privacy
 
 - Private held-out bytes, plain identity hashes, private task ids and the secret salt
-  stay outside the public tree: see REQ-005.
-- No record authorizes execution: see REQ-013.
+  MUST stay outside the public tree (REQ-005).
+- No record MUST authorize execution (REQ-013).
 
 ## Terminology
 
@@ -314,6 +551,7 @@ Verdicts and promotion are excluded under "Purpose and scope".
 - Risk: a model reviewer may share blind spots with the agents under test (REQ-008).
 - Risk: infra classification could be chosen after seeing data; the rule is frozen
   before data (REQ-009).
+
 ## Assumptions
 
 - Assumption: local Git history holds merged PRs whose tests fail at the parent commit
@@ -330,13 +568,26 @@ Verdicts and promotion are excluded under "Purpose and scope".
 Verification is complete when each of procedure_001 to procedure_013 in the
 [validation plan](validation-plan.md) has obtained evidence, passing or failing, recorded against its task
 in [tasks.md](tasks.md), and the T016 freeze record exists. A yield below 20
-`qa-passed` tasks completes verification as a feasibility result (H1).
+`qa-passed` tasks completes verification as a feasibility result (H1). The test
+commands that exist are listed in the validation plan under "Test commands"; the
+structural gate is `python3 -m scripts.validate_spec_kit`.
 
 ## Dependencies
 
 SPEC-049 (D1–D3, T005 roster, `harness_verification` partitions); SPEC-083 and
 SPEC-084 consume the corpus; ADR 0045 (proposed); ADR 0018 (private data outside
 Git history). None blocks drafting.
+
+Dependency checks and failures, each from a rule above:
+
+- The SPEC-049 frozen record of a `synthetic` task is checked by its recorded
+  SHA-256; a different hash refuses the task record (REQ-002, SC-002).
+- The frozen selection rule is checked by its pinned SHA-256 before any inventory
+  run; different bytes refuse the run (REQ-003, SC-003).
+- If SPEC-084 provides no venue for the exploit agent, tasks stay `qa-incomplete`
+  (OD-6, REQ-007).
+- If the owner deletes the private store, its tasks are `withdrawn` and the public
+  receipts then refer to nothing (REQ-005; plan.md, Rollback).
 
 ## References
 

@@ -1,0 +1,178 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1363",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1363.json",
+    "sha256": "9aa0b38fd004cad8ad299ea4382954ac7ab19a7ddce984407f32e0ffbb524d89"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+    "sha256": "c1c2ae49f664e991c0abd2ac241af76671af925b0db4a47d6602a8b60a1eda28"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, discovery, based on the stated initial commit, with 21 fail-to-pass and 78 pass-to-pass IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1363.json:20-23, 45-46, 125-133, 151-152; counting the two oracle arrays gives 21 and 78."
+    },
+    {
+      "claim": "The task record and three task-file hashes match the review.",
+      "classification": "verified-true",
+      "evidence": "SHA-256 checks of _task/pr-1363.json, _task/statement.md, _task/tests.patch and _task/reference-solution.patch matched _reviews/claude.json:7-22."
+    },
+    {
+      "claim": "The statement contains no 40-character substring of added solution code; the addendum states interfaces rather than the alias regex or version comparison; tests.patch changes only test files.",
+      "classification": "verified-true",
+      "evidence": "A local comparison found no 40-character substring of an added solution-patch line in _task/statement.md. See _task/addendum.json:3-6, _task/reference-solution.patch:9-24, 32-37, and the three test paths in _task/tests.patch:1-4, 62-65, 188-191. This substring check alone is not a complete semantic leak test."
+    },
+    {
+      "claim": "All 21 fail-to-pass IDs failed initially, including 16 assertion failures and five test errors, and passed solved; all 78 pass-to-pass IDs passed in both trees.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68-76 reports the runs, but their raw results are not present in the permitted task files. _task/pr-1363.json:22-46 records the classifications, not independent execution results. I did not rerun the tests."
+    },
+    {
+      "claim": "Every oracle ID fails before and passes after.",
+      "classification": "false",
+      "evidence": "_reviews/claude.json:104-106 contradicts its own account at lines 74-76: 78 are pass-to-pass IDs. The separate pass-to-pass list begins at _task/pr-1363.json:46."
+    },
+    {
+      "claim": "Every test in the three modules is an oracle ID, so macOS and Linux agree and no platform difference was observed.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:66-76, 99-101 reports a macOS run but supplies no Linux execution results. Even complete oracle membership would not establish identical outcomes across platforms."
+    },
+    {
+      "claim": "Hunk ablation caught the alias matcher, version comparison, rate-limit event, terminal handling, host summary and report hostRuns, with the exact ID counts reported.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68, 76 reports ablation and counts, but the ablation outputs are unavailable. The corresponding changes and direct tests appear in _task/reference-solution.patch:9-63, 81-94, 142-147 and _task/tests.patch:18-56, 115-173."
+    },
+    {
+      "claim": "The cohort's per-unit summary collection is ungraded, so a solution could leave run_cohort unchanged while implementing host_summary and _report.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:11 requires per-unit hostRuns; _task/tests.patch:50-56 passes a fabricated list directly to _report. The cohort tests shown at repo/tests/test_har_t008_unit.py:257-276 refuse before a unit runs, whereas the collection and propagation occur in _task/reference-solution.patch:100-139."
+    },
+    {
+      "claim": "The MODEL constant and specified wiring hunks are ungraded with the exact hunk numbers Claude reports.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:76 reports ablation results without the underlying output. The MODEL and cohort changes are in _task/reference-solution.patch:69-75, 100-139; hunk numbering conventions are not specified in the review."
+    },
+    {
+      "claim": "The reference solution is small and focused and passes all 99 IDs.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:1-4, 65-68 changes two relevant files; the claimed solved-tree result is reported at _reviews/claude.json:78-80 but was not independently reproduced."
+    },
+    {
+      "claim": "The reference solution correctly implements the stated behavior.",
+      "classification": "false",
+      "evidence": "_task/statement.md:10 says a non-string reported value never matches, but _task/reference-solution.patch:19-24 returns true on equality before checking the reported type. Consequently model_matches(None, None) returns true. The non-string test at _task/tests.patch:158-162 does not cover that pair."
+    },
+    {
+      "claim": "The task is solvable from the statement, addendum, tests and initial tree; alias and version boundaries can be recovered from visible tests.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6-12 gives the main behavior and interfaces; _task/tests.patch:78-89, 142-173 supplies concrete alias and version examples. Whether inference from examples is sufficient clarity for acceptance is a judgment; no hidden constant is apparent from these requirements."
+    },
+    {
+      "claim": "Example-based alias tests permit an implementation tailored to those examples; their breadth makes this unlikely to matter.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:142-156 contains multiple accepted and rejected examples, but an implementation can special-case finite examples. The practical weight of that weakness is a judgment."
+    },
+    {
+      "claim": "The statement and addendum describe only the alias change.",
+      "classification": "false",
+      "evidence": "_task/statement.md:11-12 also explicitly requires per-unit host summaries and handling of rate_limit_event."
+    },
+    {
+      "claim": "The version-format change and leading-zero rule are absent from the statement and addendum but recoverable from tests.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-12 and _task/addendum.json:3-6 omit those rules. _task/tests.patch:78-89, 115-123, 164-173 shows bare versus decorated versions and refusal of leading zeros."
+    },
+    {
+      "claim": "Thirty-five oracle checks depend on the version comparison change.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:76, 90-92 reports an ablation count, but its results are unavailable. The shared version fixtures are visible in _task/tests.patch:78-89, 192-207."
+    },
+    {
+      "claim": "The task's rights basis is repository history and no third-party material was added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1363.json:127-133, 146 asserts repository provenance and no added third-party material; repo/LICENSE:5-23 sets the software license and repo/NOTICE:26-30 describes separately licensed adapted material elsewhere in the harness. The permitted evidence does not independently establish the provenance of every task contribution."
+    },
+    {
+      "claim": "The leak check passed in both seeded trees with 604 reachable commits, the fix absent and no remote.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68, 99-100 reports these results; the underlying checks for Claude's two trees are not available in _task/ or repo/."
+    },
+    {
+      "claim": "The patch adds 11 tests.",
+      "classification": "verified-true",
+      "evidence": "Counting added test method definitions in _task/tests.patch:18-56 and 111-183 gives four host-summary tests and seven host-adapter tests."
+    },
+    {
+      "claim": "The task should be accepted despite the identified gaps.",
+      "classification": "policy",
+      "evidence": "The tests exercise the central alias behavior at _task/tests.patch:142-156. OD-14 accepts a task when its oracle discriminates central behavior even if some stated behavior is ungraded, and calls for a with-gap label: policy.md:95-105. The independent reference defect must also be recorded."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported execution and per-hunk ablation, including failure categories and exact affected-test counts; the earlier Codex review did not run tests or measure ablation (_reviews/claude.json:68, 74-76; _reviews/codex.json:75). These quantitative results remain unverified here."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle directly discriminates the central Haiku alias behavior, meeting the OD-14 acceptance bar.",
+    "Record with-gap causes for the uncovered model_matches(None, None) reference defect and ungraded per-unit cohort summary wiring. The version behavior is recoverable from tests but is not explained in the statement.",
+    "Claude's reported execution and ablation counts were not independently reproduced in this cross-critique."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1363.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_har_t008_unit.py",
+    "repo/tests/test_harness_host_claude.py",
+    "repo/tests/test_harness_transport_claude.py",
+    "repo/LICENSE",
+    "repo/NOTICE"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "248c7c60a675090c6fdac34e14c9a8505f1193b28e6a305141a9132d52f6491c",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:44:00Z",
+    "promptSha256": "64406418366a2c9d7a9490fbdbb8d5545b2c81ea26d6fe863a1f7f06c6527cef",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 604
+      },
+      "seedCommit": "e7fad129fccd6dda9a750895e1c77808794cf7ec",
+      "treeDigest": "44dfa2e65aecf55b3c846737af4bc8b07dbee9682109406c86548bfec099d12d"
+    },
+    "commandAudit": {
+      "commands": 11,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1363/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

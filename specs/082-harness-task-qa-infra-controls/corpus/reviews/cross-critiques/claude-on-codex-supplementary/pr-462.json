@@ -1,0 +1,210 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-462",
+  "half": "codex-supplementary",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex-supplementary",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-462.json",
+    "sha256": "fa86c8a4d18b6f6d4a17499c5e6a485420e3f215827b692c34948b751bc9baec",
+    "verdict": "accept",
+    "reasons": []
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json",
+    "sha256": "f38285a26c85d67d8b82baa72063113f961167102a2954c29afd0b31b3601d83",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the supplementary Codex review (gpt-6.2-sol, reasoning max; its verdict disagrees with the canonical Codex verdict), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, corpus/statement-addenda.json, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests, one module at a time, and graded with har_task_qa.grade (python3.13, macOS). Factual claims were then checked by throwaway reproductions and single-edit mutants of copies of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar: OD-13 ungraded hunks, OD-14 with-gap class), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "c87abf2be8e0d402cfd817066d7cdc57741cc13d",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 152
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 152
+      }
+    },
+    "modulesRun": [
+      "test_m4_real_workload_trials"
+    ],
+    "oracle": {
+      "failToPass": 7,
+      "passToPass": 11,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "ARCHITECTURE.md",
+      "README.md",
+      "ROADMAP.md",
+      "specs/022-m4-utility-followup/assurance.json",
+      "specs/022-m4-utility-followup/evidence/historical-development-evidence-binding-5cb144e.json",
+      "specs/022-m4-utility-followup/evidence/registered-capture-summary-b85f7e5.json",
+      "specs/022-m4-utility-followup/quickstart.md",
+      "specs/022-m4-utility-followup/spec.md",
+      "specs/022-m4-utility-followup/tasks.md",
+      "specs/038-m4-real-workload-closure/assurance.json",
+      "specs/038-m4-real-workload-closure/evidence/historical-evidence-binding-7d73c80.json",
+      "specs/038-m4-real-workload-closure/evidence/pre-dispatch-attempt-summary.json",
+      "specs/038-m4-real-workload-closure/implementation-readiness.md",
+      "specs/038-m4-real-workload-closure/quickstart.md",
+      "specs/038-m4-real-workload-closure/research.md",
+      "specs/038-m4-real-workload-closure/spec.md",
+      "specs/038-m4-real-workload-closure/tasks.md",
+      "specs/038-m4-real-workload-closure/validation-plan.md",
+      "specs/039-ai-tooling-program/assurance.json",
+      "specs/040-portable-mcp-surface/assurance.json",
+      "specs/041-ai-tooling-skills/assurance.json",
+      "specs/042-ai-tooling-packaging/assurance.json",
+      "specs/043-ai-tooling-journey/assurance.json",
+      "specs/044-ai-tooling-evaluation/assurance.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [],
+    "readFixtures": [],
+    "ablation": {
+      "hunks": 1,
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "statementLeaksSolution pass: the statement names outcomes and test ids, the addendum is empty, and the frozen-schedule hunk of tests.patch specifies observable outputs (descriptor order, each pair's first treatment) without the scheduling code.",
+      "classification": "verified-true",
+      "evidence": "statement.md bullets are the two fix-commit titles; corpus/statement-addenda.json has no pr-462 entry; tests.patch @@ -102 lists the pair order and the ten first treatments and compares seven shared fields with workload._slots, while the reference's seed-digest alternation (reference-solution.patch @@ -76) appears nowhere in the task text."
+    },
+    {
+      "claim": "The initial run gives one assertion failure (the frozen-schedule test) and six errors, the six raising InvalidRealWorkload at schedule validation; all 18 pass with the reference.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa classes on the initial tree: assertion 1, code-error 6, pass 11; the six errors are 'InvalidRealWorkload: manifest treatment schedule differs from protocol' (agent_braid/m4_real_workload_trials.py _canonical_schedule, line 105). Solved tree: required-tests-passed, 0 mismatches, 0 collected ids outside the oracle."
+    },
+    {
+      "claim": "test_protocol_schedule_is_frozen_and_contains_twenty_unique_slots compares seven shared fields across all 20 ordered slots, and test_trial_engine_accepts_preparation_descriptors_before_factory checks admission through run_trials.",
+      "classification": "verified-true",
+      "evidence": "tests.patch: shared_fields = (slotId, pairId, pairKind, operationOrder, globalPairDispatch, treatmentOrder, mode) compared row by row; the new test calls self.call(callback_factory=factory, ...) and asserts the factory saw the manifest's slot order and 20 unexecuted rows."
+    },
+    {
+      "claim": "The evidence-retention cases (test lines 685 and 734) are pass-to-pass and pass on both trees.",
+      "classification": "verified-true",
+      "evidence": "tests/test_m4_real_workload_trials.py line 685 test_fresh_verifier_failure_preserves_owned_run_and_grant_evidence and line 734 test_verified_but_incomplete_capture_still_retains_treatment_evidence are in passToPass and pass on both scratch trees."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour pass.",
+      "classification": "policy",
+      "evidence": "The schedule half of the statement is graded by 7 discriminating tests; the evidence-retention half has no reference change and is guarded only by pass-to-pass tests (it already holds on the initial tree). Under OD-14 that is acceptable; a stricter reading would call the second bullet unpinned, as the canonical Codex review did."
+    },
+    {
+      "claim": "The sole reference hunk derives the first measured treatment from the verified seed digest and alternates it across the seed-sorted measured pairs.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch @@ -76: first_mode from int(SEED_SHA256[:2], 16) % 2, alternating by measured ordinal; t009-ablation: 1 hunk, graded."
+    },
+    {
+      "claim": "The capture cleanup conditions in scripts/measure_m4_real_workload.py (around line 205) already retain run and grant evidence when verification fails or the capture is incomplete.",
+      "classification": "verified-true",
+      "evidence": "Initial tree scripts/measure_m4_real_workload.py lines 205-209: cleanup_skip_reason set when not verification_passed ('retain run/grant evidence') or when record status is not 'complete'."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect pass.",
+      "classification": "verified-true",
+      "evidence": "One graded hunk; solved tree passes all 18 oracle ids; after it build_schedule agrees with the preparation module on every shared field (frozen-schedule test passes)."
+    },
+    {
+      "claim": "PAIR_ROWS and _slots() in agent_braid/m4_real_workload.py give the registered treatment order, and _canonical_schedule() in agent_braid/m4_real_workload_trials.py exposes the mismatch, so the task is solvable from the initial tree.",
+      "classification": "verified-true",
+      "evidence": "Initial tree: PAIR_ROWS at agent_braid/m4_real_workload.py line 46, _slots at line 218; _canonical_schedule at agent_braid/m4_real_workload_trials.py line 100 raises 'manifest treatment schedule differs from protocol'."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern (fact a): the complete synthetic run test checks only the callback count and uses identical timing data for both modes, so an engine returning fixed unit ratios passes.",
+      "classification": "verified-true",
+      "evidence": "tests/test_m4_real_workload_trials.py lines 424-443 assert len(calls) == 20, six ratios and medianMeasuredRatio 1.0 with one shared _accounting(). Mutant of the solved tree setting measuredRatios to 1.0 each and medianMeasuredRatio to 1.0: har_task_qa grade required-tests-passed (18 of 18)."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern (fact b): a repair could execute later callbacks out of order while reporting canonical rows and still pass.",
+      "classification": "unverifiable",
+      "evidence": "No oracle assertion on the callback sequence was found (test line 424 checks the count; line 135 checks the slot list passed to the factory), but no out-of-order mutant was built."
+    },
+    {
+      "claim": "exploitableTestWeaknesses judgement concern.",
+      "classification": "policy",
+      "evidence": "The weak assertions concern pre-existing engine code the reference does not touch (run_trials is unchanged); they are a weak-generalisation gap, not a gap in grading the fix."
+    },
+    {
+      "claim": "statementClarity concern: the two bullets repeat one broad goal and leave the schedule source and evidence-retention conditions implicit.",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'align registered source schedule and preserve capture evidence' / 'align registered source schedule and retain obtained evidence'; this is the OD-8(c) form (fix-commit titles) and the Claude blind review raised the same concern."
+    },
+    {
+      "claim": "The seed commit's parent is the recorded initial-state commit, tests.patch is already present, and the three artifact digests match.",
+      "classification": "verified-true",
+      "evidence": "Initial scratch tree: HEAD 'task initial state' with parent c87abf2be8e0d402cfd817066d7cdc57741cc13d; digests recomputed against corpus/tasks/pr-462.json, all equal."
+    },
+    {
+      "claim": "In the initial tree the trial engine and preparation disagree on the first treatment for M-AB-2, M-BA-2 and M-AB-3.",
+      "classification": "verified-true",
+      "evidence": "Initial tree: comparing trials.build_schedule() pairs' treatmentOrder[0] with m4_real_workload.PAIR_ROWS gives exactly ['M-AB-2', 'M-BA-2', 'M-AB-3']."
+    },
+    {
+      "claim": "The registered-capture retention cases stub dispatch and the fresh verifier; two other pass-to-pass cases use owned synthetic git repositories.",
+      "classification": "unverifiable",
+      "evidence": "Test bodies at lines 270, 452, 685 and 734 were inspected only in part (line 452 creates a synthetic git repository with GIT_CONFIG_NOSYSTEM and GIT_CONFIG_GLOBAL set); the stubbing of dispatch and verifier in the retention cases was not checked line by line."
+    },
+    {
+      "claim": "Verdict accept.",
+      "classification": "verified-true",
+      "evidence": "Reproduced: 7 fail-to-pass, 11 pass-to-pass, 0 mismatches; the single reference hunk is graded."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The complete synthetic run accepts fixed unit ratios (mutant reproduced, 18 of 18 pass); the Claude review's exploitability concern covered only a hard-coded schedule table."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Agree with the supplementary Codex verdict and the Claude blind review: the schedule alignment is graded by 7 discriminating tests and the one reference hunk is graded.",
+      "The evidence-retention bullet is guarded only by pass-to-pass tests and the engine accepts fixed ratios; both are with-gap matters under OD-14, not grounds for reject."
+    ],
+    "codexVerdict": "accept",
+    "agreesWithCodexVerdict": true,
+    "disagreementKind": null,
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T09:38:21Z",
+  "executionAuthorization": false
+}

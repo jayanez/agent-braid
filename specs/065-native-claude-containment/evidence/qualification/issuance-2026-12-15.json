@@ -1,0 +1,127 @@
+{
+  "recordVersion": "spec065-issuance-v1",
+  "task": "SPEC-065/T016 human re-qualification issuance of the native Claude containment and host qualification after the T012 re-qualification fixes of #1981 (headless own-session mode)",
+  "repository": "jayanez/agent-braid",
+  "recordedAt": "2026-12-15",
+  "issuer": "founder (NC-9: issuer is the founder only)",
+  "decisionChannel": "Founder answers to two interactive guided questions in the HAR orchestrator session, 2026-12-15, recorded verbatim (questions in Spanish as asked, with an English summary beside each; answers as chosen). The first answer stated a criterion, not a decision, and was not read as an issuance (NC-9 needs an explicit decision; gates are never implied); the second question asked for that explicit decision and the founder issued. The issuer reviewed the summary of the attempt bundle t009-20261215b and accepted the terms of the 2026-11-17 issuance unchanged; the records were written on the issuer's instruction. Not an issuance under FD-20261114-STANDING: the probe catalog hash changed, which that rule excludes, so the founder was asked.",
+  "supersedes": {
+    "record": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-17.json",
+    "reason": "#1981 (merge 5646dc7c, SPEC-065 T012-01/02/03, their review fixes and the SPEC-082 defects D1 to D3) changed agent_braid/harness_containment_macos.py, agent_braid/harness_host_claude.py and agent_braid/harness_qualification_probes.py. The first two are inputs of the environment hash and the third moves the probe catalog hash (c8952ac3...aef5 -> b187be43...9fa7), so the 2026-11-17 records (environment 600ba86d...c556) no longer match the code. The probe catalog is an NC-9 trigger; it changed as planned by T012. No other NC-9 trigger fired (same OS build, Claude Code version and hash, profile bytes, proxy, credential method and session kind). The 2026-11-17 record stays as written and historical; it would have expired on 2026-12-17T22:19:29Z. Only these trusted hashes are current."
+  },
+  "bundle": {
+    "attempt": "t009-20261215b",
+    "path": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
+    "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
+    "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+    "catalogSha256": "b187be435692cc081378f7a56a2810fc17f5ea24503ee963be1feadac5d59fa7",
+    "commit": "5646dc7cfc59e144f5c46fd1101394062d4e51a9",
+    "environment": "macOS 27.2.1 build 26B131, arm64, Claude Code 2.1.292, profileSha256 08e3ff93c76b17ac89aa9806bf31a705e9807e8af7b01bdd5c0fb88aeaf65294",
+    "session": "Background session of the dedicated account, started headless by the root launcher /usr/local/libexec/braid/t009-launch.sh (installed from the root-owned code copy repo-5646dc7, sha256 5dcfee03a1810dba9b372da831d393fbb209253e05fc77cfe1b625c1109d7822) through launchctl asuser",
+    "result": "specs/065-native-claude-containment/evidence/t009-20261215-result.md"
+  },
+  "changeSinceLastIssuance": {
+    "code": "#1981 (merge 5646dc7c): T012-01 a failed quota settle (quotaStop) fails the row, the summary and verify_bundle; T012-02 HOST-01 applies run_claude's _read_stream/_terminal checks; T012-03 per-run session state under config_dir is purged (credential kept), an over-bound config_dir refuses before a launch run, and config_dir is locked for the whole launch run; D1 a non-string system subtype is unknown-event-type; D2 a multi-line listed literal is reported beside line-local findings; D3 a present but unreadable credential file refuses. Security re-check GO (evidence/recheck-t012-requal-20261214.md, three rounds, GO at 0368646f, plus the delta re-check of D1 to D3, GO) with accepted residuals R-PURGE-3, R-PURGE-4, R-PURGE-6 and R-PURGE-7.",
+    "hashesMoved": "harness_containment_macos.py 9c3e8eb5...47b0, harness_host_claude.py 99079f0b...7756, harness_qualification_probes.py 19a61e6a...effa; probe catalog c8952ac3...aef5 -> b187be43...9fa7; environment 600ba86d...c556 -> 4e2b3444...5634",
+    "unchanged": "the four MDRV-04 modules (harness_manifest.py, harness_context.py, harness_observation.py, system_one.py) between 320b00c4 and 5646dc7c; harness_transport_claude.py, harness_lab.py, harness_quota.py and scripts/har_t009_launch.sh between 3de73065 and 5646dc7c (git diff empty); profile bytes, Claude Code executable, sandbox-exec and the lab interpreter pins",
+    "bundleAgainstLast": "same 32 probe outcomes, the same per-probe attempt names and the same not-applicable set as t009-20261117c; of the environment document only probeCatalogSha256 and environmentSha256 differ"
+  },
+  "review": [
+    {
+      "id": "T016-ISSUE-1",
+      "header": "Emisión 065",
+      "question": "Pregunta de fundador NC-9 (SPEC-065), solo puedes emitirla tú.\n\nIntento t009-20261215b, bundle a17b8af3…e8697, sobre el commit 5646dc7c (#1981):\n- 32 de 32 probes pasan; credential, filesystem, network y process salen enforced; HOST-01 allowed; passRuleSatisfied true.\n- Cuota: 3 sesiones Haiku con Δ5h 0, Δsemanal 0, 5h al 31 %, semanal al 21 %, extra usage off.\n- Frente a t009-20261117c: los 32 resultados, los attempts por probe y el conjunto not-applicable son idénticos; también son iguales el SO, Claude 2.1.292, el perfil y la sesión Background. Solo cambian el hash del catálogo de probes (c8952ac3 → b187be43, por T012-01/02 y D1–D3) y el hash de entorno (600ba86d → 4e2b3444).\n- Backend T012-03 (purga, límite y lock del config dir). La revisión de seguridad salió GO con residuales R-PURGE-3/4/6/7.\n- El intento 'a' salió no cualificado (lectura extra usage = y, sin sesiones) y queda como registro.\n\nLa regla FD-20261114-STANDING no aplica porque cambió el catálogo, así que la decisión es tuya. ¿Emites?",
+      "questionLanguage": "es",
+      "questionSummaryEn": "Summary of the t009-20261215b bundle facts (32 of 32, all four effects enforced, quota delta 0, outcomes and not-applicable set identical to November, the catalog change). The standing rule FD-20261114-STANDING does not apply because the catalog changed, so the decision is the founder's. Do you issue?",
+      "options": [
+        "Emitir, mismos términos (Recomendado)",
+        "No emitir",
+        "Pedir cambios"
+      ],
+      "ownerStatement": "Quiero la opción cuya estrategia nos proporcione más precisión y fiabilidad",
+      "ownerStatementSummaryEn": "I want the option whose strategy gives us the most precision and reliability.",
+      "reading": "A free-text criterion, not one of the options and not a decision. Not read as an issuance: NC-9 needs an explicit decision by the founder and a gate is never implied. A second question asked for the explicit decision."
+    },
+    {
+      "id": "T016-ISSUE",
+      "header": "NC-9 explícito",
+      "question": "En fiabilidad y precisión, emitir es lo más fiable: la evidencia cumple todas las condiciones de la regla estándar (32/32, todo enforced, Δ cuota 0, resultados y not-applicable idénticos a noviembre). La única diferencia es el cambio de catálogo, que es el previsto. No emitir no añade fiabilidad: solo mantiene bloqueado el uso nativo. NC-9 necesita que lo digas tú de forma explícita. ¿Emites la cualificación de t009-20261215b con los mismos términos (30 días y los mismos disparadores)?",
+      "questionLanguage": "es",
+      "questionSummaryEn": "On reliability and precision, issuing is the most reliable choice: the evidence meets every condition of the standing rule (32/32, all enforced, quota delta 0, outcomes and not-applicable set identical to November); the only difference is the planned catalog change. Not issuing adds no reliability; it only keeps native use blocked. NC-9 needs you to say it explicitly. Do you issue the t009-20261215b qualification on the same terms (30 days and the same triggers)?",
+      "options": [
+        "Sí, emito (Recomendado)",
+        "No emito"
+      ],
+      "ownerStatement": "Sí, emito (Recomendado)",
+      "ownerStatementSummaryEn": "Yes, I issue (Recommended).",
+      "answeredAt": "2026-12-15",
+      "reading": "An explicit NC-9 issuance by the founder on bundle a17b8af3...e8697 under the 2026-11-17 terms: the residuals, MDRV-04 with PR review, 30 days from issuedAt and the same reQualificationTriggers (NC-9 plus the session kind), executionAuthorization false. The accepted residuals R-PURGE-3, R-PURGE-4, R-PURGE-6 and R-PURGE-7 of the #1981 security re-check are carried as documented limits.",
+      "cites": [
+        "specs/065-native-claude-containment/evidence/qualification/issuance-2026-11-17.json",
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261114.json",
+        "specs/065-native-claude-containment/evidence/founder-decisions-20261215.json",
+        "specs/065-native-claude-containment/evidence/recheck-t012-requal-20261214.md"
+      ]
+    },
+    {
+      "id": "T016-CRED-05",
+      "finding": "apiKeySource observed 'none' in CRED-05, NET-05-CLI and HOST-01, inside SUBSCRIPTION_KEY_SOURCES {none, oauth}; no constant edit."
+    }
+  ],
+  "decision": {
+    "disposition": "issued",
+    "effects": {
+      "credential": "enforced",
+      "filesystem": "enforced",
+      "network": "enforced",
+      "process": "enforced"
+    },
+    "host01": "completed",
+    "issuedAt": 1797346263,
+    "expiresAt": 1799938263,
+    "reQualificationTriggers": [
+      "OS build",
+      "Claude Code version or hash",
+      "profile bytes",
+      "probe catalog",
+      "proxy",
+      "credential method",
+      "session kind (in the environment hash)"
+    ]
+  },
+  "records": {
+    "containment": {
+      "format": "braid-harness-containment-qualification/v0.1",
+      "backend": "macos-dedicated-user-sandbox-exec",
+      "kind": "native",
+      "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+      "enforced": [
+        "credential",
+        "filesystem",
+        "network",
+        "process"
+      ],
+      "expiresAt": 1799938263,
+      "evidenceSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697"
+    },
+    "host": {
+      "format": "braid-harness-host-qualification/v0.1",
+      "host": "claude",
+      "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+      "enforced": [
+        "credential",
+        "filesystem",
+        "network",
+        "process"
+      ],
+      "expiresAt": 1799938263,
+      "evidenceSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697"
+    }
+  },
+  "trustedHashes": {
+    "containmentSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+    "hostSha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e"
+  },
+  "executionAuthorization": false,
+  "notes": "Issuance makes the native Claude profile verifiable by the runtime in the headless own-session (Background) mode only; a run in another session kind moves the environment hash and refuses. Normal use still needs a SPEC-048/T008 profile decision bound to these records and the NC-11 pre-session check before every session. Revocation: a reviewed change that withdraws these trusted hashes. This record is the founder's own issuance, not one under the standing rule FD-20261114-STANDING."
+}

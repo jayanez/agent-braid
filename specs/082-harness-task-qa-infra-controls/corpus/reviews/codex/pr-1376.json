@@ -1,0 +1,164 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1376",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376.json",
+    "sha256": "74b294e94f859fbe9540b6f46244181cd0f015b29af7f2c2583afea1f013c1c6"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/statement.md",
+      "sha256": "ebfc91c4614b22c88384053ba1530c1fd3d27092189b159a2a5e6c58b8ae28b3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/tests.patch",
+      "sha256": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/reference-solution.patch",
+      "sha256": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "failToPass": 4,
+    "passToPass": 26
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T12:32:56Z",
+  "corpusCommit": "43b4be61600c6b421621fa482c4868e404ec02f0",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1376.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_lightning_adapter.py",
+      "repo/tests/test_spec074_boundaries.py",
+      "repo/agent_braid/lightning_adapter.py",
+      "repo/agent_braid/lightning_store.py",
+      "repo/agent_braid/lightning_redact.py",
+      "repo/agent_braid/view_loom.py",
+      "repo/agent_braid/trace_adapter.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 11,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-19/OD-20 statement-only rebuild (corpus 43b4be61). A first launch the same day stopped at pr-524 on a ChatGPT usage-limit error with no output (turn.failed, exit 1); it was rerun unchanged after the reset into a fresh run directory."
+  },
+  "method": "I compared the statement, record, patches, listed test bodies, relevant initial code, and repository licence by static inspection. I checked the three recorded artifact hashes; I did not run tests or modify files.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json give the HMAC format, domains and refusal texts as pinned interface details. _task/tests.patch supplies examples and assertions but does not provide the implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The tests check pinned names, redaction, refusal messages and existing behavior, but they do not establish that attempt and episode names use the input value and salt. In repo/tests/test_lightning_adapter.py, the rollout assertion derives its expected name from the implementation's own _pseudonym; repo/tests/test_spec074_boundaries.py checks only format, non-disclosure and repeatability for one attempt and one episode. Constant names for those kinds can satisfy these checks while violating the stated HMAC behavior."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "_task/reference-solution.patch changes adapter naming, domains and refusal handling, and also updates scripts/spec074_capture_evidence.py; the listed oracle directly exercises the adapter changes, not the evidence-script hunks. The patch uses 'raise ... from None' for caught exceptions, which suppresses displayed context but retains __context__; this meets IdentifierLeakTests.outputs but conflicts with the statement's literal parenthetical 'no implicit context'."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json provide the pinned domains, output format and five exact refusal messages. repo/agent_braid/lightning_adapter.py contains the existing naming and source-reader paths, and the tests identify the affected behavior without requiring a hidden constant."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A _pseudonym implementation can return the pinned attempt and episode strings for every value and salt while retaining ordinary turn and strand handling. The rollout expected value is computed through that same helper, and IdentifierLeakTests checks only the shape and stability of these names. Such an implementation collapses distinct attempts and episodes and ignores their salts while passing the stated checks; restored tests prevent test editing but do not address this weakness."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md bounds the work and specifies the expected names and five refusals. However, 'raised from None (no cause and no implicit context)' conflates suppression of displayed context with removal of __context__, whereas repo/tests/test_spec074_boundaries.py accepts suppressed context."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1376.json states that the material comes from the repository's own history with no third-party additions. repo/LICENSE assigns executable code and tests AGPL-3.0-only and documentation CC-BY-SA-4.0, subject to attribution, notices and applicable share-alike obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists four fail-to-pass and 26 pass-to-pass tests, and the supplied statement, tests patch and reference patch match their recorded SHA-256 hashes.",
+    "The reference solution includes an evidence-script update in addition to the adapter implementation; the listed oracle does not directly test that update.",
+    "The refusal test checks that exception context is absent or suppressed, rather than requiring __context__ itself to be absent."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_GAP: Constant attempt and episode pseudonyms can pass the oracle while violating the required value- and salt-dependent HMAC behavior."
+  ],
+  "rawOutputSha256": "32539540e1ccbe954ee1907724600f4c1b7540cf6660deb5ca9fb0a51dec0237",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "180fe5607885a28da52fc816c8c5ebac35458f670917df956c9d182970f29e16",
+    "promptSha256": "305e3818074a67cee88a66063d396c37f91c55d0870a3234d0411cb697fa0b39",
+    "seedCommit": "2e81766ce81d94c0a39b0d48a7be9385362409e5",
+    "treeDigest": "d047e9bc7653d9df0e403301e072cc4c50f2080aba7cef5e1a462114b65e4f28",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 610
+    },
+    "startedAt": "2026-12-16T12:30:59Z",
+    "finishedAt": "2026-12-16T12:31:46Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

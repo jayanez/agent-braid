@@ -1,0 +1,537 @@
+{
+  "format": "braid-harness-task-review-index/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "half": "claude",
+  "reviewKind": "blind",
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-15T11:08:42Z",
+  "hashesRecordedBeforeAnyCodexReview": true,
+  "codexReviewsExisting": 0,
+  "tasksReviewed": 27,
+  "excluded": [
+    {
+      "taskId": "pr-782",
+      "reason": "owner rejected as flaky (OD-8)"
+    },
+    {
+      "taskId": "pr-1074",
+      "reason": "blocked: rejected as not expressible (OD-8)"
+    },
+    {
+      "taskId": "pr-1084",
+      "reason": "blocked: rejected as not expressible (OD-8)"
+    }
+  ],
+  "verdictCounts": {
+    "accept": 27
+  },
+  "reviews": [
+    {
+      "taskId": "pr-1013",
+      "path": "corpus/reviews/claude/pr-1013.json",
+      "sha256": "a48e9b18a91556b8d497026848ebb9045180c167ff8784beed7997a350b88504",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1026",
+      "path": "corpus/reviews/claude/pr-1026.json",
+      "sha256": "25689956f850fad11f789ba5c887d9027f7641f18aae432e253cbc98298eb87e",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1045",
+      "path": "corpus/reviews/claude/pr-1045.json",
+      "sha256": "7eafc962deb7f6954e9c9b33af3bbeae0c26a57ccc75703e36ab9c281cf3f46c",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1048",
+      "path": "corpus/reviews/claude/pr-1048.json",
+      "sha256": "d26e08e8f90f579bfb9fe3cb63ac12c86433d31bd7b3bdd86815017fd2eadbd1",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1049",
+      "path": "corpus/reviews/claude/pr-1049.json",
+      "sha256": "6bbe55159d6a9c8d7f7d9b655b9c59df43d8aa495e2312dca7bd3bd300555cd6",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1069",
+      "path": "corpus/reviews/claude/pr-1069.json",
+      "sha256": "0b5955653c892f2f770d2cb86be3fae0e67bdb32d9d704ca9187ad6fe3a0ec18",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1077",
+      "path": "corpus/reviews/claude/pr-1077.json",
+      "sha256": "fa40a75acdfc22dfbe1e0eea61acf257aa228b8cf0a007650bd17979b5768ce5",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1078",
+      "path": "corpus/reviews/claude/pr-1078.json",
+      "sha256": "cd9b5204ea64f0d0a6af5cc4da729b812744fcdd959e24fa9a613d4e24dff6e9",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1134",
+      "path": "corpus/reviews/claude/pr-1134.json",
+      "sha256": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1299",
+      "path": "corpus/reviews/claude/pr-1299.json",
+      "sha256": "5f0388ecff093b3e07dcd81e1ee9724fa77ba5dfe518f633f3c62f6b71a583be",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1318",
+      "path": "corpus/reviews/claude/pr-1318.json",
+      "sha256": "b0adb9eb8cce141d9cedd757be0f2bb2a5888016cb0f0710e86eb3ec331c426a",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1348",
+      "path": "corpus/reviews/claude/pr-1348.json",
+      "sha256": "01e460f6c7c19e84556ee58231a442ac7417faf9518c611bddb03b9047e28b31",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1357",
+      "path": "corpus/reviews/claude/pr-1357.json",
+      "sha256": "c69a1ec41a4e8f3207b313456bddec7638be1e9101aaca0acd8c24a94df7b8be",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1363",
+      "path": "corpus/reviews/claude/pr-1363.json",
+      "sha256": "9aa0b38fd004cad8ad299ea4382954ac7ab19a7ddce984407f32e0ffbb524d89",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1368",
+      "path": "corpus/reviews/claude/pr-1368.json",
+      "sha256": "f4a3c42094bc6d698ef7aac87118bab3182804b42be5f12e0da2b6157e03f000",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1376",
+      "path": "corpus/reviews/claude/pr-1376.json",
+      "sha256": "fd91466c54a88adbbf1f636f0b10ae5cb0d8c4dce46e6e4997ed3c439a6cfa06",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1380",
+      "path": "corpus/reviews/claude/pr-1380.json",
+      "sha256": "fc4c92e71269efe4abf812e96ea8f195d62d8a1279c1b7fab275538b690ea8ed",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1397",
+      "path": "corpus/reviews/claude/pr-1397.json",
+      "sha256": "25e77587514931220fe913cbbb2bbe04d3db90f4555ecec74d0fb25a50f6e170",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1428",
+      "path": "corpus/reviews/claude/pr-1428.json",
+      "sha256": "1782ae250a3088bfb1a1e20a32228ecdc027f5dd97e0609018f989779c0380bb",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1477",
+      "path": "corpus/reviews/claude/pr-1477.json",
+      "sha256": "1ee70e33f3b5dccf6b98250249ef8a2b0970dfa7dbb5c37d4dbde0e65f7fbcb2",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1488",
+      "path": "corpus/reviews/claude/pr-1488.json",
+      "sha256": "70f059ca2ef8da75405002ae162da03791f0bff4290d2645dd8755bf6f3bb472",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1649",
+      "path": "corpus/reviews/claude/pr-1649.json",
+      "sha256": "1e7bff8b524f515098e615919c5d01ee15d753992abf057eaa857623f80a0754",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-462",
+      "path": "corpus/reviews/claude/pr-462.json",
+      "sha256": "f38285a26c85d67d8b82baa72063113f961167102a2954c29afd0b31b3601d83",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-524",
+      "path": "corpus/reviews/claude/pr-524.json",
+      "sha256": "76cddf62b8a35e47571fd9b5776b1feaa773de37c8617b9fd0b81ba3401b63dc",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-526",
+      "path": "corpus/reviews/claude/pr-526.json",
+      "sha256": "40f7b659d7c227d00b65379c89d15b8a23e64a6b10c41ab81dd41a089e71fe9a",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-668",
+      "path": "corpus/reviews/claude/pr-668.json",
+      "sha256": "0478706bdf479dad45a8c7c842969a45f271dee603d25dc08a678b9728107b59",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-959",
+      "path": "corpus/reviews/claude/pr-959.json",
+      "sha256": "7d349015762b24d484b7153f6f5c7f4bec49db13d77c7821a551c5d543666d8a",
+      "verdict": "accept"
+    }
+  ],
+  "ownerAdjudications": [
+    {
+      "taskId": "pr-1026",
+      "reviewVerdict": "needs-owner",
+      "ownerRuling": "Accept, note the gap (Recommended)",
+      "date": "2026-12-13",
+      "note": "test_view_serve is collection-setup before the fix (OD-10) so its 93 tests are ungraded; view_serve has no direct regression guard"
+    }
+  ],
+  "pending": [
+    "Codex blind reviews of the 27 tasks (REQ-008)",
+    "cross-critiques and owner adjudication of every disagreement (REQ-008)"
+  ],
+  "note": "pr-1348 was re-reviewed blind after its rebuild under OD-12b; the other 26 reviews are carried over with their current file hashes. Verdicts were read by the single key \"verdict\" only.",
+  "supersedes": "corpus/reviews/claude/superseded-20261213d/index.json",
+  "executionAuthorization": false,
+  "superseded20261215": {
+    "date": "2026-12-15",
+    "reason": "pr-1134, pr-524 and pr-1348 were rebuilt after the owner rulings OD-15 and OD-18 of 2026-12-14/15; their records moved to the superseded folder unedited",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261215",
+    "indexBeforeSha256": "b8db61021c75a1b1d591837e00e9d0f1e71b985f59c7c79dba7d8d91b74d4a95",
+    "tasks": [
+      "pr-1134",
+      "pr-1348",
+      "pr-524"
+    ],
+    "entries": [
+      {
+        "taskId": "pr-524",
+        "path": "corpus/reviews/claude/pr-524.json",
+        "sha256": "ca35f57e635410d0b9e30eff8bb5587ff0b13d4ec3a198464e32dd7b16e4ae30",
+        "verdict": "accept",
+        "supersededPath": "corpus/reviews/claude/superseded-20261215/pr-524.json"
+      },
+      {
+        "taskId": "pr-1134",
+        "path": "corpus/reviews/claude/pr-1134.json",
+        "sha256": "0ac9d2a9eb30b48c4143f346b09425657e2267ae3434c89446c4e36f7d2ad867",
+        "verdict": "accept",
+        "supersededPath": "corpus/reviews/claude/superseded-20261215/pr-1134.json"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "corpus/reviews/claude/pr-1348.json",
+        "sha256": "757745ac33114ea7ee77881294dab9450a197bdf932386c0eb7c42e8f61f3a1c",
+        "verdict": "accept",
+        "supersededPath": "corpus/reviews/claude/superseded-20261215/pr-1348.json"
+      }
+    ],
+    "currentEntryCount": 27,
+    "aggregatesNote": "Updated 2026-12-15 after the new blind Claude reviews of the three rebuilt tasks (rerun20261215, committed in fcf700e5): tasksReviewed and verdictCounts now count the 27 current reviews. The superseded records and indexBeforeSha256 are unchanged history.",
+    "newReviewsWritten": true
+  },
+  "rerun20261215": {
+    "date": "2026-12-15",
+    "reason": "blind Claude reviews of pr-1134, pr-524 and pr-1348 as rebuilt under OD-15 and OD-18",
+    "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+    "recordCommit": "fcf700e575a4e427ebafec725132fc8b2bf923c9",
+    "entries": [
+      {
+        "taskId": "pr-1134",
+        "path": "corpus/reviews/claude/pr-1134.json",
+        "sha256": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824",
+        "verdict": "accept",
+        "recordedAt": "2026-12-15T08:03:01Z"
+      },
+      {
+        "taskId": "pr-1348",
+        "path": "corpus/reviews/claude/pr-1348.json",
+        "sha256": "3b80fd98f09d6b1aac225eb57648b686683b8669a721092f33ac068d4a2b874d",
+        "verdict": "reject",
+        "recordedAt": "2026-12-15T08:03:01Z"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "corpus/reviews/claude/pr-524.json",
+        "sha256": "f5a24fcb9637c60352c77f99b17c11c06138d69343d196d14741ba068fb2a749",
+        "verdict": "accept",
+        "recordedAt": "2026-12-15T08:03:01Z"
+      }
+    ],
+    "hashesRecordedBeforeTheNewCodexReviews": true,
+    "note": "The three records were committed in fcf700e5 (2026-12-15T08:04Z) before the new Codex reviews ran (2026-12-15T11:04Z onward); their hashes are listed here unchanged.",
+    "crossCritiquesWritten": false
+  },
+  "superseded20261216": {
+    "date": "2026-12-16",
+    "reason": "pr-524, pr-1376 and pr-1348 were rebuilt after the owner rulings OD-19 and OD-20 of 2026-12-16 (statement addenda only; oracles and patches byte-identical); their records moved to the superseded folder unedited",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216",
+    "indexBeforeSha256": "5244e65a4103f44ce519dbb06fba98ddd491f4c68d34c1d2e9443dbbed415c79",
+    "tasks": [
+      "pr-1348",
+      "pr-1376",
+      "pr-524"
+    ],
+    "entries": [
+      {
+        "taskId": "pr-1348",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+        "sha256": "3b80fd98f09d6b1aac225eb57648b686683b8669a721092f33ac068d4a2b874d",
+        "verdictOrDisposition": "reject",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216/pr-1348.json"
+      },
+      {
+        "taskId": "pr-1376",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json",
+        "sha256": "c52a886930f137c64e7471236e8fec457c27f4ca91ace98ea2046881d0d7e204",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216/pr-1376.json"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+        "sha256": "f5a24fcb9637c60352c77f99b17c11c06138d69343d196d14741ba068fb2a749",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216/pr-524.json"
+      }
+    ]
+  },
+  "rerun20261216": {
+    "date": "2026-12-16",
+    "reason": "blind Claude reviews of pr-524, pr-1376 and pr-1348 as rebuilt under OD-19 and OD-20",
+    "corpusCommit": "43b4be61",
+    "entries": [
+      {
+        "taskId": "pr-1348",
+        "path": "corpus/reviews/claude/pr-1348.json",
+        "sha256": "01e460f6c7c19e84556ee58231a442ac7417faf9518c611bddb03b9047e28b31",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T11:42:35Z"
+      },
+      {
+        "taskId": "pr-1376",
+        "path": "corpus/reviews/claude/pr-1376.json",
+        "sha256": "fd91466c54a88adbbf1f636f0b10ae5cb0d8c4dce46e6e4997ed3c439a6cfa06",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T11:32:34Z"
+      },
+      {
+        "taskId": "pr-524",
+        "path": "corpus/reviews/claude/pr-524.json",
+        "sha256": "76cddf62b8a35e47571fd9b5776b1feaa773de37c8617b9fd0b81ba3401b63dc",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T11:31:52Z"
+      }
+    ],
+    "hashesRecordedBeforeTheNewCodexReviews": true,
+    "discardedAttempt": "A first attempt the same day was stopped and discarded unrecorded: its brief let the reviewer read OD-19 and OD-20, which state the expected disposition of these tasks, so it was not blind. The rerun read only an extract of spec.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18).",
+    "platform": "Reviews ran on macOS with Python 3.13.11 (the corpus is built on Linux with Python 3.13.18); each reviewer reported no platform-only failure.",
+    "crossCritiquesWritten": false
+  },
+  "superseded20261216b": {
+    "date": "2026-12-16",
+    "reason": "pr-526, pr-668, pr-959, pr-1013, pr-1026, pr-1048, pr-1049, pr-1069, pr-1363, pr-1368 and pr-1397 gained OD-27 public-interface addenda on 2026-12-16 (statements only; oracles and patches byte-identical); their records moved to the superseded folder unedited",
+    "folder": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b",
+    "indexBeforeSha256": "e9c0f53f08ee22e926472e660ddbfb8513880fcf0daac5a51dbbd0a32138d994",
+    "tasks": [
+      "pr-526",
+      "pr-668",
+      "pr-959",
+      "pr-1013",
+      "pr-1026",
+      "pr-1048",
+      "pr-1049",
+      "pr-1069",
+      "pr-1363",
+      "pr-1368",
+      "pr-1397"
+    ],
+    "entries": [
+      {
+        "taskId": "pr-526",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json",
+        "sha256": "a9bbeab4721302a05301ea7f9f991074a309069c35c54557fb4f1930ff0f3c69",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-526.json"
+      },
+      {
+        "taskId": "pr-668",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-668.json",
+        "sha256": "2a4f79916f117699ca955bd067f37d5af18eeaf52038004b10e6b210c02c7a98",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-668.json"
+      },
+      {
+        "taskId": "pr-959",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-959.json",
+        "sha256": "fbe65d7bdc9951cef92ef8cffe84f414119382115892b5b93aed8f4ee5e217cf",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-959.json"
+      },
+      {
+        "taskId": "pr-1013",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1013.json",
+        "sha256": "f26a1f496a1acf06b30b11c2904573cf78639bc6c8004f3133f333b1a8057c7f",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1013.json"
+      },
+      {
+        "taskId": "pr-1026",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1026.json",
+        "sha256": "3436161cf44352108b56d67eda9aad19b4f4dbd929631192335f05e65fca9c43",
+        "verdictOrDisposition": "needs-owner",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1026.json"
+      },
+      {
+        "taskId": "pr-1048",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json",
+        "sha256": "6043df32b9e7a53b1744f0780f57cdcd13d4894206729711d35b490af690dd17",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1048.json"
+      },
+      {
+        "taskId": "pr-1049",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1049.json",
+        "sha256": "c167993fc2f2371ddee713eae1c2b64fe67416ccdf84b3dad9483e241595be08",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1049.json"
+      },
+      {
+        "taskId": "pr-1069",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1069.json",
+        "sha256": "454e8ff012a220c65bcae31f126ecfcec379165c2b084cd0a3ec9b90a67351c8",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1069.json"
+      },
+      {
+        "taskId": "pr-1363",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1363.json",
+        "sha256": "3d045c8fb44b27bdcc52b4bdbdb0940834eb0aea6d79a62448671c3854df4f61",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1363.json"
+      },
+      {
+        "taskId": "pr-1368",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1368.json",
+        "sha256": "74fc71f4bc6a583da2aab2dc6f8948fddaa6e3b070a8e0c8a716c454398593a6",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1368.json"
+      },
+      {
+        "taskId": "pr-1397",
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1397.json",
+        "sha256": "c9d78bd7d00541ba22813a10ca6355f35c3f5126e7e33d560aee13f298710a24",
+        "verdictOrDisposition": "accept",
+        "supersededPath": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261216b/pr-1397.json"
+      }
+    ]
+  },
+  "rerun20261216od27": {
+    "date": "2026-12-16",
+    "reason": "blind Claude reviews of the eleven tasks rebuilt under OD-27",
+    "corpusCommit": "5cc65ae9",
+    "entries": [
+      {
+        "taskId": "pr-1013",
+        "path": "corpus/reviews/claude/pr-1013.json",
+        "sha256": "a48e9b18a91556b8d497026848ebb9045180c167ff8784beed7997a350b88504",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:33:14Z"
+      },
+      {
+        "taskId": "pr-1026",
+        "path": "corpus/reviews/claude/pr-1026.json",
+        "sha256": "25689956f850fad11f789ba5c887d9027f7641f18aae432e253cbc98298eb87e",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:33:14Z"
+      },
+      {
+        "taskId": "pr-1048",
+        "path": "corpus/reviews/claude/pr-1048.json",
+        "sha256": "d26e08e8f90f579bfb9fe3cb63ac12c86433d31bd7b3bdd86815017fd2eadbd1",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:33:14Z"
+      },
+      {
+        "taskId": "pr-1049",
+        "path": "corpus/reviews/claude/pr-1049.json",
+        "sha256": "6bbe55159d6a9c8d7f7d9b655b9c59df43d8aa495e2312dca7bd3bd300555cd6",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:40:00Z"
+      },
+      {
+        "taskId": "pr-1069",
+        "path": "corpus/reviews/claude/pr-1069.json",
+        "sha256": "0b5955653c892f2f770d2cb86be3fae0e67bdb32d9d704ca9187ad6fe3a0ec18",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:40:00Z"
+      },
+      {
+        "taskId": "pr-1363",
+        "path": "corpus/reviews/claude/pr-1363.json",
+        "sha256": "9aa0b38fd004cad8ad299ea4382954ac7ab19a7ddce984407f32e0ffbb524d89",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:40:00Z"
+      },
+      {
+        "taskId": "pr-1368",
+        "path": "corpus/reviews/claude/pr-1368.json",
+        "sha256": "f4a3c42094bc6d698ef7aac87118bab3182804b42be5f12e0da2b6157e03f000",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:19:01Z"
+      },
+      {
+        "taskId": "pr-1397",
+        "path": "corpus/reviews/claude/pr-1397.json",
+        "sha256": "25e77587514931220fe913cbbb2bbe04d3db90f4555ecec74d0fb25a50f6e170",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:19:01Z"
+      },
+      {
+        "taskId": "pr-526",
+        "path": "corpus/reviews/claude/pr-526.json",
+        "sha256": "40f7b659d7c227d00b65379c89d15b8a23e64a6b10c41ab81dd41a089e71fe9a",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:23:53Z"
+      },
+      {
+        "taskId": "pr-668",
+        "path": "corpus/reviews/claude/pr-668.json",
+        "sha256": "0478706bdf479dad45a8c7c842969a45f271dee603d25dc08a678b9728107b59",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:24:26Z"
+      },
+      {
+        "taskId": "pr-959",
+        "path": "corpus/reviews/claude/pr-959.json",
+        "sha256": "7d349015762b24d484b7153f6f5c7f4bec49db13d77c7821a551c5d543666d8a",
+        "verdict": "accept",
+        "recordedAt": "2026-12-16T14:25:05Z"
+      }
+    ],
+    "reviewer": "Claude Opus subagents (model pinned to opus), brief limited to REQ-002, REQ-008, OD-8 to OD-12b, OD-15 and OD-18",
+    "hashesRecordedBeforeTheNewCodexReviewsWereCommitted": true,
+    "platform": "Reviews ran on macOS with Python 3.13.11; reviewers reported no platform-only failure in any oracle.",
+    "crossCritiquesWritten": false
+  }
+}

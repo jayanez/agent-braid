@@ -1,0 +1,376 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1026",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+    "sha256": "da50d72e192b97b687699ab2552bd14061ac979dc9c1aa23e147794142e0db7f",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_EXCLUDES_SERVER_MODULE",
+      "STATEMENT_LACKS_BEHAVIOUR",
+      "UNTESTED_TRACKING_DEFAULT"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1026.json",
+    "sha256": "3436161cf44352108b56d67eda9aad19b4f4dbd929631192335f05e65fca9c43",
+    "verdict": "needs-owner"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 430,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_view_cli",
+      "test_view_hooks",
+      "test_view_serve"
+    ],
+    "oracle": {
+      "failToPass": 8,
+      "passToPass": 98,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_view_serve.BindTests.test_bad_port_is_refused",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.BindTests.test_import_map_hash_must_be_a_sha256_digest",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.BindTests.test_limits_are_the_contract_values",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.BindTests.test_loopback_binds_use_an_os_assigned_port",
+        "initial": null,
+        "solved": "skipped"
+      },
+      {
+        "id": "test_view_serve.BindTests.test_non_loopback_binds_are_refused",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.ConnectionLimitTests.test_a_client_dripping_headers_is_closed_at_one_request_deadline",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.ConnectionLimitTests.test_a_client_dripping_the_body_is_refused_at_one_request_deadline",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.ConnectionLimitTests.test_a_normal_request_is_served_inside_the_deadline",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.ConnectionLimitTests.test_a_stalled_body_is_refused_with_400_at_the_socket_timeout_and_stores_nothing",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.ConnectionLimitTests.test_an_idle_connection_is_closed_at_the_socket_timeout",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.ConnectionLimitTests.test_the_connection_over_the_limit_gets_503_and_slots_free_on_close",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.ContractTableTests.test_route_table_equals_the_contract_table",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.CredentialTests.test_a_refused_request_does_not_spend_the_open_code",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.CredentialTests.test_open_code_is_exchanged_once_for_a_strict_http_only_cookie",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.CredentialTests.test_requests_without_or_with_wrong_credentials_get_404",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.CredentialTests.test_the_cookie_reads_but_does_not_ingest_and_the_token_ingests_but_does_not_read",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.CredentialTests.test_the_hook_response_body_is_always_empty",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.CredentialTests.test_two_viewers_on_loopback_keep_separate_sessions",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_a_burst_beyond_the_subscriber_queue_loses_nothing_for_a_client_that_resumes",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_a_closed_client_frees_its_subscriber_slot",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_a_new_client_receives_every_retained_event_once_in_order_then_live_events",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_a_resume_id_older_than_the_ring_gets_one_gap_for_the_evicted_range",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_a_resume_id_the_store_has_not_reached_gets_the_full_retained_replay",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_an_overflowed_ring_is_announced_by_a_ring_evicted_gap_and_resumes_from_it",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_events_fed_by_a_watched_directory_reach_the_client",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_every_frame_is_one_data_line_of_canonical_json",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_heartbeats_continue_while_idle",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_resuming_at_the_newest_event_waits_for_a_new_one",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_resuming_with_last_event_id_neither_repeats_nor_skips",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_shutdown_ends_open_streams",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.EventStreamTests.test_the_stream_response_is_an_event_stream_with_the_contract_headers",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.HeaderTests.test_bundle_names_must_be_plain_files",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.HeaderTests.test_every_response_carries_the_contract_headers",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.HeaderTests.test_registered_read_handlers_serve_and_unregistered_ones_404",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.HeaderTests.test_responses_do_not_advertise_a_server_version",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.HeaderTests.test_static_files_are_served_only_from_the_bundle",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.HeaderTests.test_the_open_redirect_and_malformed_requests_carry_them_too",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.HeaderTests.test_the_script_hash_is_added_for_the_import_map",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.IngestLimitTests.test_a_route_without_a_registered_handler_answers_404",
+        "initial": null,
+        "solved": "pass"
+      },
+      {
+        "id": "test_view_serve.IngestLimitTests.test_a_short_body_is_refused",
+        "initial": null,
+        "solved": "pass"
+      }
+    ],
+    "collectedOutsideOracleCount": 94
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/tooling/VIEWER.md",
+      "specs/061-activity-viewer/contracts/ui-security-privacy.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 28,
+      "counts": {
+        "graded": 14,
+        "graded-by-import": 5,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 9
+      },
+      "ungradedFraction": 0.3214,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "20,8",
+          "old": "20,8"
+        },
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "232,18",
+          "old": "227,42"
+        },
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "339,7",
+          "old": "312,7"
+        },
+        {
+          "file": "agent_braid/view_hooks.py",
+          "new": "12,10",
+          "old": "12,6"
+        },
+        {
+          "file": "agent_braid/view_hooks.py",
+          "new": "104,7",
+          "old": "96,7"
+        },
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "65,11",
+          "old": "63,13"
+        },
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "540,7",
+          "old": "491,6"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "22,8",
+          "old": "22,7"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "36,6",
+          "old": "35,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_EXCLUDES_SERVER_MODULE (fact): test_view_serve fails to import before the fix, so none of its tests (request deadlines, module boundaries) is in either list.",
+      "classification": "verified-true",
+      "evidence": "Scratch run: 94 collected ids outside both lists, the test_view_serve module being collection-setup on the initial tree. The Claude blind review raised exactly this as needs-owner."
+    },
+    {
+      "claim": "ORACLE_EXCLUDES_SERVER_MODULE (weight): reject.",
+      "classification": "policy",
+      "evidence": "Already adjudicated: OD-12a (owner, 2026-12-13, 'Accept, note the gap (Recommended)'). Codex was not shown the owner-decision texts (blindness.notRead)."
+    },
+    {
+      "claim": "UNTESTED_TRACKING_DEFAULT: only max_strands=3 is exercised; the 1024 default and the < 1 refusal are ungraded.",
+      "classification": "verified-true",
+      "evidence": "tests/test_view_hooks.py:126 is the only max_strands use in tests/; solved agent_braid/view_hooks.py:95-97 holds the default and the refusal. t009-ablation: 9 of 28 hunks ungraded. OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "STATEMENT_LACKS_BEHAVIOUR: 'viewer server follow-ups' and 'tidy comments and exports' are labels.",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task."
+    },
+    {
+      "claim": "The listed-directory-or-link test is confounded by an unlisted notes.txt.",
+      "classification": "unverifiable",
+      "evidence": "Not reproduced."
+    }
+  ],
+  "claudeReviewMissed": [
+    "Did not note the ungraded max_strands default (minor; measured by OD-13)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The decisive Codex reason was ruled on by the owner in OD-12a; the remaining reasons are the OD-8(c) statement form and OD-13 ungraded code.",
+      "Policy disagreement, already settled."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

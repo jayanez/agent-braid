@@ -1,0 +1,163 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1049",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049.json",
+    "sha256": "f7cdcfc72fe29a166a925c76cfc5f7bca0994b7e01d0aa89a74b3c532af33ba1"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/statement.md",
+      "sha256": "881f3505bc7989293983b5cd8e8582a01b4ede4b982c65a6a418bdfb95f8479c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/tests.patch",
+      "sha256": "0934b694a5aa04754683e8d80e25f19517550af71ceedd34d2d6b759b46b1dc2"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1049/reference-solution.patch",
+      "sha256": "8ebbb259b870fd41750c4949ff7534349f2a5cc1911aad04c7d24d4070648b33"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "e3901f81076f4c8bca2fa8d5cc36d5ecbfd41c86",
+    "failToPass": 10,
+    "passToPass": 103
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1049.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/scripts/har_t009_attempt.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 12,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement, record, patches, oracle test bodies, initial implementation, and repository license. I did not run the tests; some long file output was truncated, so I also inspected targeted sections.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "_task/tests.patch embeds the complete executable sandbox policy rules in test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider. These are the actual allow rules to add, including their operations and filters, rather than only interface constants."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "_task/tests.patch tests _compile_check directly with a supplied evidence dictionary, but the listed oracle does not verify that _pre_session passes its actual evidence to that method. It also checks -B on the compile probe, not the actual fixture invocation in _fixture. The added test_accounting_refusal_records_two_integers is absent from both oracle lists in _task/pr-1049.json, leaving propagation into backend evidence ungraded."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "In _task/reference-solution.patch, _compile_check assigns compileExit after the try/except/finally. If the denied run completes and the allowed run raises OSError or TimeoutExpired, the method raises before saving the completed run, contrary to _task/statement.md's requirement to retain runs that took place. The direct compile-check test covers returned exit codes but not this exception path. The fixture invocation and accounting-evidence propagation hunks are not directly covered by the listed oracle."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/statement.md identifies the failing tests and interface fields; _task/tests.patch supplies the exact policy list, bytecode flags, accounting cases, and expected diagnostic shapes. The relevant existing implementation is in repo/agent_braid/harness_containment_macos.py and repo/scripts/har_t009_attempt.py."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A partial solution can update _compile_check for the direct unit test while leaving _pre_session without its evidence, and can add -B to exec_probe while leaving the actual _fixture command unchanged. The listed oracle also omits test_accounting_refusal_records_two_integers, so the _spawn accounting fields need not be implemented to pass. Restoring test files prevents a test-editing shortcut but does not close these code-path gaps."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md bounds the work by naming ten tests and several diagnostic interfaces, but its only description of the sandbox change is 'closed sandbox allow-list'; the scope and exact permissions must be recovered from _task/tests.patch. The statement says probeRuns lists backend runs without specifying the deduplication and limit used in _task/reference-solution.patch."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1049.json identifies repository history as the rights basis and says no third-party material was added. repo/LICENSE licenses the relevant software and executable tests AGPL-3.0-only and permits redistribution subject to the applicable attribution, notice, modification, and license obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists 10 fail-to-pass and 103 pass-to-pass tests; the added accounting-evidence integration test is not among them.",
+    "The task spans sandbox profile permissions, fixture interpreter flags, process-accounting races, compile-check evidence, and self-check reporting.",
+    "The tests use doubles for the principal new accounting and compile-check cases; the real sandbox compile test is skip-guarded."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK: The test patch provides the executable sandbox allow rules.",
+    "ORACLE_GAPS: The listed oracle permits partial fixes that omit actual evidence propagation and fixture invocation changes.",
+    "REFERENCE_DEFECT: The reference loses a completed compile-run exit code when the subsequent run raises."
+  ],
+  "rawOutputSha256": "46e373796e497d45dad8d76eb16cb79a44524f82406e1d6ac8fc6e7b4e412a7c",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "6364549cf269344a7023c6b5d45e900a0596b2bee072f28064bf747464af4117",
+    "promptSha256": "0a91ea5eb67fbb416cfc1c7db5f59cdde81ac21b8de79749b644ab129d063f96",
+    "seedCommit": "4707797132ce7a60e41648f42697d4470e5cebcc",
+    "treeDigest": "55f6425cffc2ed17ff1feba2b1e71239aa27c5dc20f34e733bfc0ec2944a302d",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 439
+    },
+    "startedAt": "2026-12-16T14:21:35Z",
+    "finishedAt": "2026-12-16T14:22:21Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

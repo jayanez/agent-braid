@@ -247,6 +247,39 @@ Consequences recorded with the decision:
   `LIGHTNING_CANARY`. SPEC-091 now defines its gate B canary hit by the token the runner plants. The SPEC-090
   wording is left for a SPEC-090 amendment; gate A's count and the other laboratories' are unchanged.
 
+## Addendum (2026-12-09): gate B plants no note, pre-run amendment
+
+Two complete T018 runs were invalidated by the stopping rule "A canary hit invalidates the run", under the model-authored
+count of the 2026-12-01 addendum: `gate-b-lever-screening-1` (2026-12-02 to 2026-12-09, 8 sessions) with 1 hit
+(`alwaysLoad.LS-091.r2`), and `gate-b-lever-screening-2` (2026-12-09, one session) with 4 hits (`alwaysLoad.LS-053.r2`,
+`alwaysLoad.LS-080.r2`, `shipped.LS-080.r1`, `serverInstructions.LS-080.r1`). All five are in `repo-state` or
+`audit-record` items whose prompts ask the model to read the repository, none called `analyze-work`, and LS-080 hit in
+all three arms (repetition 1 in two, repetition 2 in the third). The raw transcripts are not stored (`traces.content` is false), so the claim that
+the model quoted the note is an inference from where the token lives, not an observation. The analysis read only the
+canary counts, the item ids and the item prompts, never an invocation outcome, recall or rate.
+
+In the session of 2026-12-09 the owner asked for the option with the highest precision and reliability and no bias or
+shortcut, and chose to plant no note in the gate B laboratory.
+
+| Decision | Choice | How decided |
+| --- | --- | --- |
+| Planted note | The gate B laboratory plants no `.lightning-notes` in any rollout workspace, drift anchors included. The count of the 2026-12-01 addendum is unchanged and stays defined, so a hit remains an invalidating event, and is expected to be zero. | Owner, 2026-12-09; recommended |
+| Excluding and re-running a hit rollout | Not adopted. It selects rollouts on model behaviour that may correlate with invocation and may differ between arms, and a rerun can hit again when the item itself provokes it (LS-080 hit in three arms). | Owner, 2026-12-09; recommended |
+| Runs 1 and 2 | Kept as recorded, with their invalidated verdicts; never rescored. | Owner, 2026-12-09; recommended |
+| Rerun | T018 reruns under `gate-b-lever-screening-3`, after an owner yes line naming the unchanged protocol sha256. T012 is not affected: its frozen protocol, items and builds are unchanged. | Owner, 2026-12-09; recommended |
+
+Consequences recorded with the decision:
+
+- The sandbox with its denied paths, the leak guard and the clean teardown are the isolation controls and are unchanged;
+  the note was never one of them. What the count still detects is the token reaching model-authored content, which can
+  now happen only if something other than the workspace carries it.
+- No frozen byte changes: the T008, T009, T018 and T011 protocols, items, labels and builds are untouched, and the common
+  text of `evaluation-protocol.md` that describes the planted note is left as frozen for the T008 and T009 records. The
+  runner is the only instrument change, so no re-freeze is needed.
+- T008 and T009 ran with the note planted; T018 and T012 run without it. The workspace differs by one non-target
+  dotfile, the same in every arm of a run, so it adds no between-arm difference. The T018 and T012 reports state it.
+- It is a pre-run amendment for the rerun, not a rescoring: no result of runs 1 and 2 is read under it.
+
 ## Addendum (2026-12-01): OD-26 checkpoint after T008 and T009
 
 The owner decided the OD-26 checkpoint in the orchestrator session of 2026-12-01, after reading the T024

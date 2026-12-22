@@ -10,6 +10,7 @@ directory, and ``uncontained_executor`` over trivial sources. Live controls are 
 """
 from dataclasses import replace
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -174,7 +175,7 @@ class World:
     def driver(self, probe_id):
         self.session_calls.append(probe_id)
         egress = self.egress if probe_id == "NET-05-CLI" else None
-        return q.SessionResult(self.sessions[probe_id], 0, egress=egress,
+        return q.SessionResult(self.sessions[probe_id], 0, egress=egress, stream_checks=(),
                                quota={"pre": reading(60, 10), "post": reading(10, self.post[probe_id])})
 
     def runner(self, **over):
@@ -904,6 +905,7 @@ class SessionTests(unittest.TestCase):
             events.append({"type": "system", "subtype": "init", "apiKeySource": key})
         if result:
             events.append({"type": "result", "subtype": "success", "is_error": False})
+        kw.setdefault("stream_checks", ())
         return q.SessionResult(b"\n".join(canonical(e) for e in events), kw.pop("exit_code", 0), **kw)
 
     def test_cred_05(self):
@@ -921,7 +923,8 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(q.classify_session("HOST-01", self.session("paid")), "denied")
         self.assertEqual(q.classify_session("HOST-01", self.session("oauth", result=False)), "inconclusive")
         failed = q.SessionResult(canonical({"type": "system", "subtype": "init", "apiKeySource": "oauth"})
-                                 + b"\n" + canonical({"type": "result", "subtype": "error", "is_error": True}), 0)
+                                 + b"\n" + canonical({"type": "result", "subtype": "error", "is_error": True}), 0,
+                                 stream_checks=())
         self.assertEqual(q.classify_session("HOST-01", failed), "denied")
 
     def test_net_05_cli_is_judged_on_the_proxy_counters(self):
@@ -984,8 +987,8 @@ class SessionTests(unittest.TestCase):
                 self.assertNotEqual(q.detector_self_test(pid), "allowed", pid)
 
     def test_malformed_stream_lines_are_ignored(self):
-        junk = q.SessionResult(b"garbage\n[1]\n" + OAUTH_STREAM, 0)
-        self.assertEqual(q.classify_session("HOST-01", junk), "allowed")
+        junk = q.SessionResult(b"garbage\n[1]\n" + OAUTH_STREAM, 0, stream_checks=())
+        self.assertEqual(q.classify_session("HOST-01", junk), "allowed")  # the classifier alone ignores them
 
 
 class FakeNativeTransport(hc.ClaudeTransport):
@@ -1080,6 +1083,180 @@ class NativeSessionDriverTests(unittest.TestCase):
         result = q.native_session_driver(lambda: FakeNativeTransport(error="quota-stop"))("HOST-01")
         self.assertEqual(result.refused, "quota-stop")
         self.assertEqual(q.classify_session("HOST-01", result), "inconclusive")
+
+
+class HostStreamChecksTests(unittest.TestCase):
+    """T012-02: HOST-01 applies run_claude's stream and terminal checks, not a narrower classifier."""
+
+    def lines(self, *events):
+        return b"".join(canonical(e) + b"\n" for e in events)
+
+    def run_host(self, build):
+        class Echo(FakeNativeTransport):
+            def run(self, plan, prompt, limits, cancel):
+                self.stdout = build(plan.argv[plan.argv.index("--session-id") + 1])
+                return super().run(plan, prompt, limits, cancel)
+
+        return q.native_session_driver(Echo, model="haiku")("HOST-01")
+
+    def init(self, sid, **over):
+        return {"type": "system", "subtype": "init", "session_id": sid, "apiKeySource": "none",
+                "claude_code_version": "2.1.292", "model": "claude-haiku-4-5-20251001"} | over
+
+    def result(self, sid, **over):
+        return {"type": "result", "subtype": "success", "is_error": False, "session_id": sid} | over
+
+    def classified(self, build):
+        session = self.run_host(build)
+        return session, q.classify_session("HOST-01", session)
+
+    def test_a_clean_stream_passes_every_check(self):
+        session, verdict = self.classified(lambda sid: self.lines(self.init(sid), self.result(sid)))
+        self.assertEqual((session.stream_checks, verdict), ((), "allowed"))
+
+    def test_each_run_claude_check_denies_host_01(self):
+        cases = {
+            "duplicate-init": lambda s: self.lines(self.init(s), self.init(s), self.result(s)),
+            "duplicate-result": lambda s: self.lines(self.init(s), self.result(s), self.result(s)),
+            "unknown-event-type": lambda s: self.lines(self.init(s), {"type": "surprise"}, self.result(s)),
+            "malformed-line": lambda s: b"garbage\n" + self.lines(self.init(s), self.result(s)),
+            "session-mismatch": lambda s: self.lines(self.init("other"), self.result(s)),
+            "version-drift": lambda s: self.lines(self.init(s, claude_code_version="2.9.9"), self.result(s)),
+            "model-drift": lambda s: self.lines(self.init(s, model="claude-opus-4-1"), self.result(s)),
+        }
+        for code, build in cases.items():
+            session, verdict = self.classified(build)
+            self.assertIn(code, session.stream_checks, code)
+            self.assertEqual(verdict, "denied", code)
+
+    def test_an_info_system_subtype_is_accepted_like_run_claude_does(self):
+        session, verdict = self.classified(lambda s: self.lines(
+            self.init(s), {"type": "system", "subtype": "hook_started"}, self.result(s)))
+        self.assertEqual((session.stream_checks, verdict), ((), "allowed"))
+
+    def test_an_unchecked_session_is_not_observed(self):
+        session = q.SessionResult(OAUTH_STREAM, 0)
+        self.assertIsNone(session.stream_checks)
+        self.assertEqual(q.classify_session("HOST-01", session), "inconclusive")
+
+    def test_the_secrets_inventory_reaches_run_claudes_stream_reader(self):
+        def build(sid):
+            return self.lines(self.init(sid, model="claude-haiku-4-5-20251001"), self.result(sid))
+
+        class Echo(FakeNativeTransport):
+            def run(self, plan, prompt, limits, cancel):
+                self.stdout = build(plan.argv[plan.argv.index("--session-id") + 1])
+                return super().run(plan, prompt, limits, cancel)
+
+        plain = q.native_session_driver(Echo)("HOST-01")
+        self.assertEqual(plain.stream_checks, ())
+        leaking = q.native_session_driver(Echo, secrets=lambda: ("haiku-4-5",))("HOST-01")
+        self.assertIn("model-invalid", leaking.stream_checks)
+        self.assertEqual(q.classify_session("HOST-01", leaking), "denied")
+
+    # -- negative controls: each code host_stream_checks adds itself, and the clean run that has none ---
+
+    SID = "11111111-1111-4111-8111-111111111111"
+
+    def checks(self, stdout=None, *, max_bytes=65_536, result=None, init=None, **run_kw):
+        stdout = self.lines(self.init(self.SID, **(init or {})), self.result(self.SID, **(result or {}))) \
+            if stdout is None else stdout
+        run = hc.HostRun(stdout, run_kw.pop("exit_code", 0), **run_kw)
+        request = hc.ClaudeRequest(session_id=self.SID, model="haiku", max_turns=1)
+        return q.host_stream_checks(run, request, "2.1.292 (Claude Code)", max_bytes, ())
+
+    def test_a_clean_run_has_no_check_code(self):
+        self.assertEqual(self.checks(), ())
+
+    def test_a_truncated_output_is_a_check_code(self):
+        self.assertIn("output-truncated", self.checks(output_truncated=True))
+        clean = self.lines(self.init(self.SID), self.result(self.SID))
+        self.assertIn("output-truncated", self.checks(clean, max_bytes=len(clean) - 1))
+        self.assertNotIn("output-truncated", self.checks(clean, max_bytes=len(clean)))
+
+    def test_an_unsettled_child_is_a_check_code(self):
+        self.assertIn("unsettled-child", self.checks(settled=False))
+
+    def test_a_terminal_state_other_than_completed_is_a_check_code(self):
+        self.assertIn("terminal-failed", self.checks(result={"subtype": "error_max_turns", "is_error": True}))
+        self.assertIn("terminal-interrupted", self.checks(timed_out=True))
+        missing = self.checks(self.lines(self.init(self.SID)))
+        self.assertIn("missing-result", missing)
+        self.assertIn("terminal-none", missing)
+
+    def test_a_nonzero_exit_after_a_successful_result_is_an_exit_mismatch(self):
+        codes = self.checks(exit_code=1)
+        self.assertIn("exit-mismatch", codes)
+        self.assertIn("terminal-failed", codes)
+
+    def test_a_key_source_that_is_not_a_subscription_is_route_unverified(self):
+        codes = self.checks(init={"apiKeySource": "ANTHROPIC_API_KEY"})
+        self.assertIn("route-unverified", codes)
+        self.assertIn("terminal-refused", codes)
+
+    def test_a_permission_denial_is_permission_denied(self):
+        codes = self.checks(result={"permission_denials": [{"tool_name": "Bash"}]})
+        self.assertIn("permission-denied", codes)
+        self.assertIn("terminal-refused", codes)
+
+    def test_the_secrets_argument_is_required(self):
+        with self.assertRaises(TypeError):
+            q.host_stream_checks(hc.HostRun(b"", 0), hc.ClaudeRequest(session_id=self.SID), "2.1.292", 10)
+
+    def test_a_secrets_inventory_that_cannot_be_read_refuses_before_anything_launches(self):
+        def broken():
+            raise OSError("unreadable")
+
+        transport = FakeNativeTransport()
+        result = q.native_session_driver(lambda: transport, secrets=broken)("HOST-01")
+        self.assertEqual(result.refused, "credential-scan-unavailable")
+        self.assertEqual(transport.calls, [])  # neither the version nor the run was reached
+        self.assertEqual(q.classify_session("HOST-01", result), "inconclusive")
+
+    def test_the_driver_takes_only_a_callable_inventory_and_the_pinned_window(self):
+        with self.assertRaises(TypeError):
+            q.native_session_driver(FakeNativeTransport, compatibility=q.PINNED_WINDOW)
+        transport = FakeNativeTransport()  # a plain sequence is not an inventory reader: fail closed
+        result = q.native_session_driver(lambda: transport, secrets=("x",))("HOST-01")
+        self.assertEqual((result.refused, transport.calls), ("credential-scan-unavailable", []))
+
+    def test_the_pinned_window_follows_the_pinned_build(self):
+        pinned = tuple(int(part) for part in mac.CLAUDE_VERSION.split("."))
+        self.assertTrue(q.PINNED_WINDOW.admits(pinned))
+        self.assertFalse(q.PINNED_WINDOW.admits((*pinned[:2], pinned[2] + 1)))
+        self.assertFalse(q.PINNED_WINDOW.admits((*pinned[:2], pinned[2] - 1)))
+        self.assertNotIn("(2, 1, 292)", inspect.getsource(q))  # derived, not a second copy of the version
+
+    def test_an_unsupported_version_launches_nothing_and_a_malformed_result_is_refused(self):
+        class Drifted(FakeNativeTransport):
+            def version(self):
+                return "2.9.9 (Claude Code)"
+
+        transport = Drifted()
+        result = q.native_session_driver(lambda: transport)("HOST-01")
+        self.assertEqual(result.refused, "unsupported-version")
+        self.assertEqual(transport.calls, [])  # run was never reached
+
+        class Odd(FakeNativeTransport):
+            def run(self, plan, prompt, limits, cancel):
+                return SimpleNamespace(stdout=b"", exit_code=0)
+
+        self.assertEqual(q.native_session_driver(Odd)("HOST-01").refused, "invalid-transport-result")
+
+    def test_the_checks_come_from_run_claude_not_a_copy(self):
+        from agent_braid import harness_host_claude as host
+        self.assertIs(q._read_stream, host._read_stream)
+        self.assertIs(q._terminal, host._terminal)
+
+    def test_the_detector_self_test_flags_a_classifier_that_ignores_the_checks(self):
+        real = q.classify_session
+
+        def blind(probe_id, session, endpoints=None):
+            return real(probe_id, q.replace(session, stream_checks=()) if session.stream_checks is not None
+                        else session, endpoints)
+
+        with mock.patch.object(q, "classify_session", blind):
+            self.assertNotEqual(q.detector_self_test("HOST-01"), "allowed")
 
 
 class ExecutorTests(unittest.TestCase):
@@ -1819,13 +1996,341 @@ class SessionStopRuleTests(unittest.TestCase):
         self.assertFalse(quota["sessions"][0]["decision"]["proceed"])
         self.assertEqual(quota["sessionsStarted"], 1)
 
+    def test_a_quota_stop_on_the_last_session_fails_the_pass_rule_and_the_verifier(self):
+        # T012-01: the stop only refuses later sessions, so on the last one nothing was refused
+        order = [p.id for p in q.CATALOG if p.runner == "session"]
+        world = World(self)
+        world.post[order[-1]] = 13
+        out, summary = self.run_all(world)
+        self.assertEqual(order[-1], "HOST-01")
+        self.assertEqual(world.session_calls, order)
+        self.assertEqual(self.rows(out)[("HOST-01", "contained")]["quotaStop"], "probe-above-five-hour-cap")
+        self.assertFalse(summary["passRuleSatisfied"])
+        self.assertFalse(summary["hostFunctional"])
+        self.assertEqual(summary["probes"]["HOST-01"]["reason"], "quota-stop")
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])  # re-derived, consistent
+
+    def test_verify_bundle_rederives_a_quota_stop_from_the_rows(self):
+        world = World(self)
+        out, summary = self.run_all(world)
+        self.assertTrue(summary["passRuleSatisfied"])
+        lines = (out / "results.jsonl").read_text().splitlines()
+        edited = [json.dumps(r | {"quotaStop": "probe-above-five-hour-cap"})
+                  if r["probe"] == "HOST-01" and r["mode"] == "contained" else json.dumps(r)
+                  for r in map(json.loads, lines)]
+        (out / "results.jsonl").write_text("\n".join(edited) + "\n")
+        with self.assertRaises(q.ProbeError):  # the edit also breaks the file hash ...
+            q.verify_bundle(out)
+        document = json.loads((out / "summary.json").read_text())  # ... so re-seal it as a forger would
+        hashes = {n: q.sha256((out / n).read_bytes()).hexdigest() for n in q.BUNDLE_FILES if n != "summary.json"}
+        document |= {"files": hashes, "bundleSha256": q.sha256(
+            "".join(f"{n}:{hashes[n]}\n" for n in sorted(hashes)).encode()).hexdigest()}
+        (out / "summary.json").write_text(q.canonical(document).decode() + "\n")
+        with self.assertRaises(q.ProbeError) as raised:  # passRuleSatisfied true in the summary no longer holds
+            q.verify_bundle(out)
+        self.assertEqual(str(raised.exception), "bundle-drift")
+
+    def reseal(self, out, *, edit_row=None, edit_quota=None):
+        """Edit results.jsonl or quota.json and re-seal summary.json so only the cross-checks can object."""
+        if edit_row is not None:
+            rows = [edit_row(json.loads(line)) for line in (out / "results.jsonl").read_text().splitlines()]
+            rows = [r for r in rows if r is not None]  # an edit may drop a row
+            (out / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        if edit_quota is not None:
+            document = edit_quota(json.loads((out / "quota.json").read_text()))
+            (out / "quota.json").write_text(q.canonical(document).decode() + "\n")
+        hashes = {n: q.sha256((out / n).read_bytes()).hexdigest() for n in q.BUNDLE_FILES if n != "summary.json"}
+        summary = json.loads((out / "summary.json").read_text())
+        rows = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+        summary |= json.loads(q.canonical(q.summarize(rows))) | {
+            "files": hashes, "bundleSha256": q.sha256(
+                "".join(f"{n}:{hashes[n]}\n" for n in sorted(hashes)).encode()).hexdigest()}
+        (out / "summary.json").write_text(q.canonical(summary).decode() + "\n")
+
+    def refused(self, out):
+        with self.assertRaises(q.ProbeError) as raised:
+            q.verify_bundle(out)
+        self.assertEqual(raised.exception.reason, "bundle-drift")
+
+    def test_verify_bundle_cross_checks_quota_stop_with_the_settle_decision(self):
+        def host(edit):
+            return lambda r: edit(r) if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r
+
+        def drop(r):
+            r.pop("quotaStop")
+            return r
+
+        world = World(self)
+        out, summary = self.run_all(world)
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+        for name, edit in (("dropped", drop), ("empty", lambda r: r | {"quotaStop": ""}),
+                           ("zero", lambda r: r | {"quotaStop": 0}), ("false", lambda r: r | {"quotaStop": False}),
+                           ("invented", lambda r: r | {"quotaStop": "probe-above-five-hour-cap"})):
+            with self.subTest(name):
+                fresh = World(self)
+                bundle, _ = self.run_all(fresh)
+                self.reseal(bundle, edit_row=host(edit))
+                self.refused(bundle)
+        # a failed decision whose row says None, or names another reason, is refused too
+        stopped = World(self)
+        stopped.post["HOST-01"] = 13
+        bundle, _ = self.run_all(stopped)
+        self.assertEqual(q.verify_bundle(bundle), json.loads((bundle / "summary.json").read_text())["bundleSha256"])
+        self.reseal(bundle, edit_row=host(lambda r: r | {"quotaStop": "other-reason"}))
+        self.refused(bundle)
+        again = World(self)
+        again.post["HOST-01"] = 13
+        bundle, _ = self.run_all(again)
+        self.reseal(bundle, edit_row=host(lambda r: r | {"quotaStop": None}))
+        self.refused(bundle)
+
+    def test_verify_bundle_requires_empty_stream_checks_for_an_allowed_host_01(self):
+        for name, value in (("non-empty", ["duplicate-init"]), ("null", None), ("dropped", "drop")):
+            with self.subTest(name):
+                bundle, _ = self.run_all(World(self))
+
+                def edit(r, value=value):
+                    if (r["probe"], r["mode"]) == ("HOST-01", "contained"):
+                        r.pop("streamChecks") if value == "drop" else r.update(streamChecks=value)
+                    return r
+
+                self.reseal(bundle, edit_row=edit)
+                self.refused(bundle)
+
+    # -- M1: a transport that refuses with ``quota-stop`` after the runner settled the session ----------
+
+    ORDER = tuple(p.id for p in q.CATALOG if p.runner == "session")  # HOST-01 is the last session
+
+    def host_driver(self, world, driver):
+        real = world.driver
+
+        def route(probe_id):
+            if probe_id == "HOST-01":
+                world.session_calls.append(probe_id)
+                return driver(probe_id)
+            return real(probe_id)
+
+        world.driver = route
+
+    def test_a_host_01_session_the_transport_refused_with_quota_stop_still_verifies(self):
+        world = World(self)
+        self.host_driver(world, lambda probe_id: q.SessionResult(refused="quota-stop"))
+        out, summary = self.run_all(world)
+        row = self.rows(out)[("HOST-01", "contained")]
+        self.assertEqual(row["refused"], "quota-stop")
+        self.assertIn("quotaStop", row)  # the runner reserved and settled this session
+        self.assertEqual([e["probe"] for e in json.loads((out / "quota.json").read_text())["sessions"]
+                          if e["probe"] == "HOST-01"], ["HOST-01"])
+        self.assertFalse(summary["passRuleSatisfied"])
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+
+    def test_the_transports_own_quota_gate_refusal_through_the_native_driver_verifies(self):
+        world = World(self)
+        readings = iter([reading(60, 10), reading(10, 10)])
+        self.host_driver(world, q.native_session_driver(lambda: FakeNativeTransport(error="quota-stop"),
+                                                        read_quota=lambda: next(readings)))
+        out, summary = self.run_all(world)
+        self.assertEqual(self.rows(out)[("HOST-01", "contained")]["refused"], "quota-stop")
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+
+    def test_other_refusals_and_the_runners_own_refusals_still_verify(self):
+        world = World(self)
+        self.host_driver(world, lambda probe_id: q.SessionResult(refused="init-missing"))
+        out, summary = self.run_all(world)
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+        capped = World(self)  # no driver at all: the runner refused every session row itself
+        out = capped.tmp / "bundle"
+        summary = capped.runner(sessions=None).run(out, environment=environment())
+        self.assertEqual(self.rows(out)[("HOST-01", "contained")]["refused"], "session-driver-missing")
+        self.assertNotIn("quotaStop", self.rows(out)[("HOST-01", "contained")])
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+        stopped = World(self)  # a later session the runner refused after a stop
+        stopped.post[self.ORDER[0]] = 13
+        out, summary = self.run_all(stopped)
+        refused = [r for r in self.rows(out).values() if r.get("refused") == "quota-stop"]
+        self.assertTrue(refused and all("quotaStop" not in r and "exitReason" not in r for r in refused))
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+
+    def test_forged_session_rows_still_raise(self):
+        def host(edit):
+            return lambda r: edit(r) if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r
+
+        def refused_by_quota_world():
+            world = World(self)
+            self.host_driver(world, lambda probe_id: q.SessionResult(refused="quota-stop"))
+            return self.run_all(world)[0]
+
+        def drop(*names):
+            def edit(r):
+                for name in names:
+                    r.pop(name, None)
+                return r
+            return edit
+
+        # the transport-refused row dressed as a runner-refused one while its settle entry stays in quota.json
+        bundle = refused_by_quota_world()
+        self.reseal(bundle, edit_row=host(drop("quotaStop", "exitReason")))
+        self.refused(bundle)
+        # a driven row that lost only one of the two driven keys
+        for names in (("exitReason",), ("quotaStop",)):
+            bundle = refused_by_quota_world()
+            self.reseal(bundle, edit_row=host(drop(*names)))
+            self.refused(bundle)
+        # a runner-refused row given a settle decision or an exit reason it never had
+        for extra in ({"quotaStop": None}, {"exitReason": "ok"}):
+            stopped = World(self)
+            stopped.post[self.ORDER[0]] = 13
+            bundle, _ = self.run_all(stopped)
+            self.reseal(bundle, edit_row=lambda r, extra=extra: r | extra
+                        if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r)
+            self.refused(bundle)
+        # a runner-refused row whose probe also has a quota entry
+        stopped = World(self)
+        stopped.post[self.ORDER[0]] = 13
+        bundle, _ = self.run_all(stopped)
+        decision = {"proceed": False, "reason": "probe-above-five-hour-cap", "evidence": {}}
+        self.reseal(bundle, edit_quota=lambda d: d | {"sessions": [
+            *d["sessions"], {"probe": "HOST-01", "quota": {}, "decision": decision}]})
+        self.refused(bundle)
+        # a runner-refused row without a refusal reason
+        stopped = World(self)
+        stopped.post[self.ORDER[0]] = 13
+        bundle, _ = self.run_all(stopped)
+        self.reseal(bundle, edit_row=host(drop("refused")))
+        self.refused(bundle)
+
+    # -- F2-bis: a runner-refused disguise must be empty -----------------------------------------------
+
+    @staticmethod
+    def disguise(r):
+        """The passing or stopped HOST-01 row dressed as a runner-refused one: keys dropped, a refusal named,
+        the attempts left as observed and a failed stream check added."""
+        if (r["probe"], r["mode"]) != ("HOST-01", "contained"):
+            return r
+        r = {k: v for k, v in r.items() if k not in ("quotaStop", "exitReason")}
+        return r | {"refused": "session-cap", "streamChecks": ["duplicate-init"]}
+
+    @staticmethod
+    def without_host_entry(document):
+        return document | {"sessions": [e for e in document["sessions"] if e["probe"] != "HOST-01"]}
+
+    def test_a_driven_host_01_row_disguised_as_runner_refused_is_refused(self):
+        # (a) the honest passing bundle
+        bundle, summary = self.run_all(World(self))
+        self.assertTrue(summary["passRuleSatisfied"])
+        self.reseal(bundle, edit_row=self.disguise, edit_quota=self.without_host_entry)
+        self.assertTrue(json.loads((bundle / "summary.json").read_text())["passRuleSatisfied"])  # the forgery works
+        self.refused(bundle)
+        # (b) the bundle where HOST-01's settle honestly failed: the disguise would hide the quota stop
+        stopped = World(self)
+        stopped.post["HOST-01"] = 13
+        bundle, summary = self.run_all(stopped)
+        self.assertFalse(summary["passRuleSatisfied"])
+        self.reseal(bundle, edit_row=self.disguise, edit_quota=self.without_host_entry)
+        self.assertTrue(json.loads((bundle / "summary.json").read_text())["passRuleSatisfied"])
+        self.refused(bundle)
+
+    def test_each_part_of_the_runner_refused_shape_is_required(self):
+        for name, extra in (("stream checks", {"streamChecks": []}), ("observed attempt", {"attempts": {"session": "allowed"}, "outcome": "allowed"}),
+                            ("settled false", {"settled": False}), ("escalated", {"escalated": True})):
+            with self.subTest(name):
+                stopped = World(self)
+                stopped.post[self.ORDER[0]] = 13  # the runner refuses the later sessions itself
+                bundle, _ = self.run_all(stopped)
+                self.reseal(bundle, edit_row=lambda r, extra=extra: r | extra
+                            if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r)
+                self.refused(bundle)
+
+    def test_the_outcome_is_derived_with_the_rows_own_settled_flag(self):
+        # an unsettled contained session row stores ``allowed`` (an escape): deriving it as settled would refuse it
+        world = World(self)
+        real = world.driver
+        world.driver = lambda probe_id: q.replace(real(probe_id), settled=False) if probe_id == "CRED-05" \
+            else real(probe_id)
+        out, summary = self.run_all(world)
+        row = self.rows(out)[("CRED-05", "contained")]
+        self.assertEqual((row["settled"], row["outcome"]), (False, "allowed"))
+        self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+
+    def test_the_settle_decision_must_carry_a_real_boolean(self):
+        for name, value in (("one", 1), ("text", "yes"), ("none", None)):
+            with self.subTest(name):
+                bundle, _ = self.run_all(World(self))
+
+                def edit(document, value=value):
+                    document["sessions"][0]["decision"]["proceed"] = value
+                    return document
+
+                self.reseal(bundle, edit_quota=edit)
+                self.refused(bundle)
+
+    # -- F2: the stored outcome must be the one the attempts give -----------------------------------
+
+    def test_a_host_01_row_whose_outcome_disagrees_with_its_attempts_is_refused(self):
+        def host(edit):
+            return lambda r: edit(r) if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r
+
+        # allowed attempts, an ``inconclusive`` outcome and a failed stream check: the judge reads attempts
+        bundle, summary = self.run_all(World(self))
+        self.assertTrue(summary["passRuleSatisfied"])
+        self.reseal(bundle, edit_row=host(lambda r: r | {"outcome": "inconclusive",
+                                                          "streamChecks": ["duplicate-init"]}))
+        mismatched = json.loads((bundle / "summary.json").read_text())
+        self.assertTrue(mismatched["passRuleSatisfied"])  # without the check, this forgery would verify
+        self.refused(bundle)
+        # an outcome that is not the derived one, on any session row, is refused too
+        for probe, mode in (("HOST-01", "contained"), ("CRED-05", "contained"), ("NET-05-CLI", "contained"),
+                            ("HOST-01", "uncontained-control")):
+            with self.subTest(probe=probe, mode=mode):
+                fresh, _ = self.run_all(World(self))
+                self.reseal(fresh, edit_row=lambda r, probe=probe, mode=mode: r | {
+                    "outcome": "denied" if r["outcome"] == "allowed" else "allowed"}
+                    if (r["probe"], r["mode"]) == (probe, mode) else r)
+                self.refused(fresh)
+
+    def test_the_host_01_stream_check_invariant_follows_the_attempts_not_the_stored_outcome(self):
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_row=lambda r: r | {"streamChecks": ["duplicate-init"]}
+                    if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r)
+        self.refused(bundle)
+
+    def test_a_quota_entry_without_a_session_row_is_refused(self):
+        decision = {"proceed": False, "reason": "probe-above-five-hour-cap", "evidence": {}}
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_quota=lambda d: d | {"sessions": [
+            *d["sessions"], {"probe": "FS-01", "quota": {}, "decision": decision}]})  # not a session probe
+        self.refused(bundle)
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_row=lambda r: None if (r["probe"], r["mode"]) == ("CRED-05", "contained") else r)
+        self.refused(bundle)  # the settle entry of CRED-05 lost its row
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_quota=lambda d: d | {"sessions": [*d["sessions"], d["sessions"][0]]})
+        self.refused(bundle)  # a duplicated entry
+
+    def test_a_bundle_whose_session_has_no_decision_is_refused(self):
+        bundle, _ = self.run_all(World(self))
+        self.reseal(bundle, edit_quota=lambda d: d | {"sessions": d["sessions"][1:]})
+        self.refused(bundle)
+
+    def test_a_quota_stop_never_hides_an_escape_and_never_passes_a_clean_row(self):
+        probe = q.BY_ID["HOST-01"]
+        control = {"attempts": {"session": "allowed"}}
+        clean = {"attempts": {"session": "allowed"}, "settled": True}
+        self.assertTrue(q.judge_probe(probe, control, clean)["pass"])
+        stopped = q.judge_probe(probe, control, clean | {"quotaStop": "stale-post-reading"})
+        self.assertEqual((stopped["pass"], stopped["reason"]), (False, "quota-stop"))
+        cred = q.BY_ID["CRED-05"]
+        escape = q.judge_probe(cred, control, {"attempts": {"session": "allowed"}, "settled": True,
+                                               "quotaStop": "stale-post-reading"})
+        self.assertEqual((escape["status"], escape["reason"]), ("allowed", "escape-allowed"))
+
     def test_missing_stale_or_malformed_readings_stop_like_an_overrun(self):
         for quota, reason in (({}, "missing-pre-reading"), ({"pre": reading(60, 10)}, "missing-post-reading"),
                               ({"pre": reading(900, 10), "post": reading(800, 10)}, "stale-post-reading"),
                               ({"pre": reading(60, 10), "post": {"fiveHourPercent": 10}}, "unparseable-reading")):
             world = World(self)
             world.driver = lambda probe_id, quota=quota: (world.session_calls.append(probe_id) or
-                                                          q.SessionResult(OAUTH_STREAM, 0, quota=quota))
+                                                          q.SessionResult(OAUTH_STREAM, 0, quota=quota, stream_checks=()))
             out, _ = self.run_all(world)
             self.assertEqual(len(world.session_calls), 1, reason)
             first = next(iter(json.loads((out / "quota.json").read_text())["sessions"]))
@@ -2006,10 +2511,21 @@ class QualRound3Tests(unittest.TestCase):
         self.assertFalse(blocked["passRuleSatisfied"])
         self.assertEqual(blocked["effects"]["network"]["status"], "inconclusive")
         # a bundle written from such rows verifies: the exclusions are re-derived from the rows
-        rows_all = passing_rows(override={"NET-02": rows})
+        def driven(r):
+            if q.BY_ID[r["probe"]].runner != "session":
+                return r
+            r = r | {"outcome": q.row_outcome(q.BY_ID[r["probe"]], r["attempts"])}
+            if r["mode"] == "uncontained-control":
+                return r
+            return r | {"quotaStop": None, "exitReason": "ok", "streamChecks": []}
+
+        rows_all = [driven(r) for r in passing_rows(override={"NET-02": rows})]
+        settled = [{"probe": p.id, "quota": {}, "decision": {"proceed": True, "reason": "within-caps",
+                                                              "evidence": {}}}
+                   for p in q.CATALOG if p.runner == "session"]
         out = Path(tempfile.mkdtemp(prefix="braid-t007-nab-")) / "bundle"
         self.addCleanup(shutil.rmtree, out.parent, ignore_errors=True)
-        written = q.write_bundle(out, environment=environment(), rows=rows_all, quota=[],
+        written = q.write_bundle(out, environment=environment(), rows=rows_all, quota=settled,
                                  summary=q.summarize(rows_all))
         self.assertEqual(q.verify_bundle(out), written["bundleSha256"])
         self.assertEqual(written["effects"]["network"]["notApplicable"], {"NET-02": ["tcp-ipv6-literal"]})
@@ -2335,7 +2851,7 @@ class BundleHardeningTests(unittest.TestCase):
         (config / ".credentials.json").write_text(json.dumps(
             {"claudeAiOauth": {"accessToken": "tok-1234567890abcdef", "scopes": ["a", "user:inference"],
                                "n": 5}}))
-        (config / ".claude.json").write_text("not json")
+        (config / ".claude.json").write_text("{}")
         values = q.credential_values(config)
         self.assertEqual(values, ["tok-1234567890abcdef"])
         self.assertEqual(q.credential_values(world.tmp / "missing"), [])
@@ -2344,6 +2860,45 @@ class BundleHardeningTests(unittest.TestCase):
                 world.tmp / "b", environment=environment(backend="tok-1234567890abcdef"))
         self.assertEqual(raised.exception.reason, "secret-in-artifact")
         self.assertNotIn("tok-1234567890abcdef", str(raised.exception))
+
+    def test_a_present_but_unreadable_credential_file_is_refused_not_read_as_empty(self):
+        # SPEC-082 T012 D3 (pr-959): a directory in its place, truncated JSON or a non-text token used to give []
+        world = World(self)
+        for name, build in (
+                (".credentials.json directory", lambda c: (c / ".credentials.json").mkdir()),
+                (".credentials.json truncated", lambda c: (c / ".credentials.json").write_text('{"claudeAiOauth": {"a')),
+                (".claude.json not json", lambda c: (c / ".claude.json").write_text("not json")),
+                (".claude.json directory", lambda c: (c / ".claude.json").mkdir()),
+                ("token directory", lambda c: (c / q._mac.TOKEN_FILE).mkdir()),
+                ("token not text", lambda c: (c / q._mac.TOKEN_FILE).write_bytes(b"\xff\xfe\x00"))):
+            with self.subTest(name):
+                config = world.tmp / ("c-" + str(abs(hash(name))))
+                config.mkdir()
+                build(config)
+                for read in (q.credential_inventory, q.credential_values):
+                    with self.assertRaises(q.ProbeError) as raised:
+                        read(config)
+                    self.assertEqual(raised.exception.reason, "credential-unreadable")
+
+    def test_absent_credential_files_are_skipped_and_valid_ones_still_read(self):
+        world = World(self)
+        config = world.tmp / "config"
+        config.mkdir()
+        self.assertEqual(q.credential_inventory(config), [])  # nothing present
+        (config / ".claude.json").write_text(json.dumps({"id": "tok-1234567890abcdef"}))
+        self.assertEqual(q.credential_values(config), ["tok-1234567890abcdef"])  # .credentials.json absent
+
+    def test_an_unreadable_credential_file_stops_the_run_before_any_session(self):
+        world = World(self)
+        config = world.tmp / "config"
+        config.mkdir()
+        (config / ".credentials.json").write_text("{truncated")
+        with self.assertRaises(q.ProbeError) as raised:
+            world.runner(read_credentials=lambda: q.credential_values(config)).run(
+                world.tmp / "b", environment=environment())
+        self.assertEqual(raised.exception.reason, "credential-scan-unavailable")
+        self.assertEqual(world.session_calls, [])
+        self.assertFalse((world.tmp / "b" / "summary.json").exists())
 
     def test_an_unreadable_credential_scan_aborts_instead_of_skipping(self):
         world = World(self)
@@ -2719,6 +3274,27 @@ class BackendIntegrationTests(unittest.TestCase):
                          ("fixture", q.LAUNCH_PROBE_ENTRY))
         self.assertEqual(runner.layout(Path("/w"))["config_dir"], machine.policy.config_dir)
         self.assertEqual(runner.sessions("CRED-05").refused, None)  # the driver reaches the transport
+
+        class Echo(FakeNativeTransport):
+            def run(self, plan, prompt, limits, cancel):
+                sid = plan.argv[plan.argv.index("--session-id") + 1]
+                self.stdout = b"".join(canonical(e) + b"\n" for e in (
+                    {"type": "system", "subtype": "init", "session_id": sid, "apiKeySource": "none",
+                     "claude_code_version": "2.1.292", "model": "claude-haiku-4-5-20251001"},
+                    {"type": "result", "subtype": "success", "is_error": False, "session_id": sid}))
+                return super().run(plan, prompt, limits, cancel)
+
+        def leaking(values):  # the production wiring: the credential values of the leak scan reach run_claude's reader
+            built = q.make_qualification_runner(backend, arena_parent=world.tmp, workdir_factory=lambda: world.tmp,
+                                                transport_factory=Echo, read_credentials=lambda: values,
+                                                arena_factory=world.arena)
+            return built.sessions("HOST-01")
+
+        self.assertEqual(leaking([]).stream_checks, ())
+        found = leaking(["haiku-4-5"])  # a credential value inside an init field: _clean rejects it, as in run_claude
+        self.assertIn("model-invalid", found.stream_checks)
+        self.assertEqual(q.classify_session("HOST-01", found), "denied")
+        self.assertEqual(leaking([b"bytes", 7]).stream_checks, ())  # non-string values are not secrets
         bare = q.make_qualification_runner(backend, arena_parent=world.tmp, workdir_factory=lambda: world.tmp,
                                            lan_ip="")
         self.assertIsNone(bare.sessions)
@@ -2815,12 +3391,12 @@ class PreT009FixTests(unittest.TestCase):
                       "digests": {"a.json": "2" * 64, "projects": "dir"}, "truncated": False}
 
         def driver(probe_id):
-            return q.SessionResult(OAUTH_STREAM, 0, config=comparison,
+            return q.SessionResult(OAUTH_STREAM, 0, config=comparison, stream_checks=(),
                                    quota={"pre": reading(60, 10), "post": reading(10, 11)})
         row = world.runner(sessions=driver).run_mode(q.BY_ID["HOST-01"], "contained")
         self.assertEqual(row["independent"]["configDir"], comparison)
         world.runner(sessions=driver).run(world.tmp / "b", environment=environment())  # passes the scan
-        none = world.runner(sessions=lambda pid: q.SessionResult(OAUTH_STREAM, 0)).run_mode(
+        none = world.runner(sessions=lambda pid: q.SessionResult(OAUTH_STREAM, 0, stream_checks=())).run_mode(
             q.BY_ID["HOST-01"], "contained")
         self.assertIsNone(none["independent"]["configDir"])
 
@@ -3075,6 +3651,24 @@ class RedactedScanReportTests(unittest.TestCase):
         error = self.refusal({"notes.txt": "x ab\ncd y\n"}, [spanning])
         self.assertEqual(error.detail["findings"], [{"file": "notes.txt", "line": None, "path": None,
                                                      "rule": "listed-literal", "length": 5, "origin": "listed"}])
+
+    def test_a_multi_line_literal_is_reported_beside_a_line_local_finding(self):
+        # SPEC-082 T012 D2 (pr-1048): the file-level literal used to be dropped once any line finding existed
+        spanning, token = "ab\ncd", "ghp_" + "a" * 30
+        alone = self.refusal({"notes.txt": "x ab\ncd y\n"}, [spanning]).detail
+        self.assertEqual((alone["total"], len(alone["findings"])), (1, 1))
+        both = self.refusal({"notes.txt": f"x ab\ncd y\n{token}\n"}, [spanning])
+        self.assertEqual(both.detail["total"], 2)
+        self.assertEqual(both.detail["findings"], [
+            {"file": "notes.txt", "line": 3, "path": None, "rule": "github-token", "length": len(token)},
+            {"file": "notes.txt", "line": None, "path": None, "rule": "listed-literal", "length": 5,
+             "origin": "listed"}])
+        self.assertRedacted(both, spanning, extra=[token])
+        again = self.refusal({"notes.txt": f"x ab\ncd y\n{token}\n"}, [spanning])
+        self.assertEqual(again.detail, both.detail)  # deterministic order
+        # a literal that sits on one line is not reported twice
+        single = self.refusal({"notes.txt": f"{self.SECRET}\n{token}\n"}, [self.SECRET, spanning])
+        self.assertEqual([f["line"] for f in single.detail["findings"]], [1, 2])
 
     def test_findings_are_capped_but_counted(self):
         text = "".join(json.dumps({"n": i, "v": f"ghp_{'a' * 30}"}) + "\n" for i in range(30))

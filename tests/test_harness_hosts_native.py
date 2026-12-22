@@ -20,14 +20,16 @@ from tests.test_harness_host_claude import SESSION, make_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
 QUALIFICATION = ROOT / "specs/065-native-claude-containment/evidence/qualification"
-# SPEC-065 T015: the 2026-11-17 issuance supersedes the 2026-11-14 one (harness_host_claude.py moved in #1397),
-# which superseded the 2026-11-13 one (#1363) and the 2026-11-06 one (void on macOS build 26B131)
-ISSUANCE = QUALIFICATION / "issuance-2026-11-17.json"
-ENVIRONMENT = QUALIFICATION / "t009-20261117c/environment.json"
-TRUSTED_CONTAINMENT = "5a9f05c66f32f79a6337d25e48e78115ae0718ad621db7ad2cc3eaf663fc00df"
-TRUSTED_HOST = "f2f65ae07a3459b68f8e6deefd830db4792ee4a23e47ca9970c47f1ffb887f9d"
-SUPERSEDED_ISSUANCES = (QUALIFICATION / "issuance-2026-11-14.json", QUALIFICATION / "issuance-2026-11-13.json",
-                        QUALIFICATION / "issuance-2026-11-06.json")
+# SPEC-065 T016: the 2026-12-15 issuance supersedes the 2026-11-17 one (#1981 moved the containment and host modules
+# and the probe catalog), which superseded the 2026-11-14 one (#1397), the 2026-11-13 one (#1363) and the 2026-11-06
+# one (void on macOS build 26B131)
+ISSUANCE = QUALIFICATION / "issuance-2026-12-15.json"
+ENVIRONMENT = QUALIFICATION / "t009-20261215b/environment.json"
+TRUSTED_CONTAINMENT = "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b"
+TRUSTED_HOST = "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e"
+SUPERSEDED_ISSUANCES = (QUALIFICATION / "issuance-2026-11-17.json", QUALIFICATION / "issuance-2026-11-14.json",
+                        QUALIFICATION / "issuance-2026-11-13.json", QUALIFICATION / "issuance-2026-11-06.json")
+ENVIRONMENT_20261117 = QUALIFICATION / "t009-20261117c/environment.json"
 SUPERSEDED_ENVIRONMENT = QUALIFICATION / "t009-20261106a/environment.json"
 BASE = datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc)
 NOW = int(BASE.timestamp())
@@ -51,9 +53,9 @@ class IssuedRecordTests(unittest.TestCase):
         issued = self.load()
         self.assertEqual(sha256(issued.containment).hexdigest(), TRUSTED_CONTAINMENT)
         self.assertEqual(sha256(issued.host).hexdigest(), TRUSTED_HOST)
-        self.assertEqual(issued.expires_at, 1797545969)  # 2026-12-17T22:19:29Z
+        self.assertEqual(issued.expires_at, 1799938263)  # 2027-01-14T14:51:03Z
         self.assertEqual(issued.environment_sha256,
-                         "600ba86d00b7ff9a77170f720f78803aa959fc94e42357aab274f246316dc556")
+                         "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634")
         self.assertFalse(issued.executionAuthorization)
 
     def test_the_superseded_issuances_never_verify_against_the_current_trusted_hashes(self):
@@ -120,13 +122,30 @@ class QualifiedPolicyTests(unittest.TestCase):
             self.build(run_root="/Users/braidlab/other/run")  # profile bytes move, so profileSha256 drifts
 
     def test_the_issued_environment_builds_the_policy_from_the_lab_paths(self):
+        # SPEC-065 T016: the 2026-12-15 issuance (t009-20261215b) covers the T012 probe catalog
         env = json.loads(ENVIRONMENT.read_bytes())
         self.assertEqual(env["environmentSha256"],
-                         "600ba86d00b7ff9a77170f720f78803aa959fc94e42357aab274f246316dc556")
+                         "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634")
+        self.assertEqual(env["probeCatalogSha256"],
+                         "b187be435692cc081378f7a56a2810fc17f5ea24503ee963be1feadac5d59fa7")
         self.assertEqual(env["probeCatalogSha256"], hn.probe_catalog_sha256())
         policy = self.build(env)
         self.assertEqual((policy.claude_sha256, policy.sandbox_exec_sha256),
                          (env["claudeSha256"], env["sandboxExecSha256"]))
+
+    def test_the_2026_11_17_environment_no_longer_matches_the_t012_catalog(self):
+        # SPEC-065 T012-01/02 (re-qualification fixes, 2026-12-13) moved the probe catalog: the issuance of
+        # 2026-11-17 (t009-20261117c) no longer covers the code, and the policy built from its environment
+        # fails closed; the 2026-12-15 issuance (T016) repinned ENVIRONMENT
+        env = json.loads(ENVIRONMENT_20261117.read_bytes())
+        self.assertEqual(env["environmentSha256"],
+                         "600ba86d00b7ff9a77170f720f78803aa959fc94e42357aab274f246316dc556")
+        self.assertEqual(env["probeCatalogSha256"],
+                         "c8952ac3e4fdf086c568f959a508780c4187349a2ba2f8af69b63fbf30e6aef5")
+        self.assertNotEqual(env["probeCatalogSha256"], hn.probe_catalog_sha256())
+        with self.assertRaises(hn.NativeWiringError) as caught:
+            self.build(env)
+        self.assertEqual(caught.exception.reason, "environment-drift")
 
     def test_the_superseded_environment_document_no_longer_matches_the_moved_catalog(self):
         # SPEC-065 T013 (founder amendment of NC-2, 2026-11-13) moved the probe catalog: the qualification of

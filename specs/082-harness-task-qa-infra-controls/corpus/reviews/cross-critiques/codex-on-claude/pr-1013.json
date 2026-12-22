@@ -1,0 +1,160 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1013",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1013.json",
+    "sha256": "a48e9b18a91556b8d497026848ebb9045180c167ff8784beed7997a350b88504"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+    "sha256": "4f50f1677c4899744fb301db7c293cd1dea6313d06ce66779dbfe3712e403c32"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, holdout, starts at the stated commit, and lists 5 fail-to-pass and 130 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1013.json:20-30 and :161-188. The record and three task-file SHA-256 values also match the review."
+    },
+    {
+      "claim": "The statement and addendum disclose the cookie interface without giving solution logic; tests.patch changes only the two stated test files.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-15, _task/addendum.json:2-5, and _task/tests.patch:1-4,43-46. The name and attribute are pinned at _task/tests.patch:9-10,18."
+    },
+    {
+      "claim": "All five failing tests pass with the reference, all 130 passing tests pass on both trees, and grading reports 135/135.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:72,78-80 reports the runs; _task/pr-1013.json:22-30,161 lists the oracle but contains no run results. I did not rerun the tests."
+    },
+    {
+      "claim": "Removing each behavioral reference hunk causes oracle failures, while removing the two tail documentation hunks does not.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:72,80 reports ablation results; _task/reference-solution.patch:5-74 contains the seven hunks, but the supplied files do not contain the ablation outputs."
+    },
+    {
+      "claim": "There are three behavioral view_serve hunks.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:5,14,23,32 has four distinct view_serve hunks: prefix, per-instance name, cookie validation, and Set-Cookie."
+    },
+    {
+      "claim": "The IPv6 loopback test is skip-guarded and is excluded from the oracle.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_view_serve.py:119-128 calls skipTest when IPv6 loopback is unavailable; the test is absent from the lists in _task/pr-1013.json:22-161. Its reported solved-tree outcome remains unverified."
+    },
+    {
+      "claim": "The reference uses a per-port cookie name for issuance and validation and changes the directory stack to visit newest-named subdirectories first.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:5-39,69-74. The oracle checks cookie naming and separate sessions at _task/tests.patch:14-38 and directory ordering and the initial cap case at :47-84."
+    },
+    {
+      "claim": "The task is solvable from the cookie addendum and the ordering examples in the tests.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:11-23 supplies the cookie interface and test names; _task/tests.patch:47-60,68-84 supplies concrete ordering expectations. Whether this is sufficiently clear is a judgment; the reported successful reference run was not independently reproduced."
+    },
+    {
+      "claim": "The ordering tests cover root files before subdirectories, reverse name order at one level, the surviving strands and one gap; deeper ordering is not pinned.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:47-60,68-84. These examples do not test general ordering across roots, after a lifetime cap is full, or when the directory entry budget is exhausted."
+    },
+    {
+      "claim": "There is no obvious shortcut through the oracle.",
+      "classification": "policy",
+      "evidence": "The fixed examples in _task/tests.patch:51-60,68-84 permit fixture-specific or partial implementations. Under policy.md:95-105, the acceptance question is whether the oracle discriminates the central behavior, not whether it excludes every shortcut."
+    },
+    {
+      "claim": "The reference does not claim more than the tested ordering behavior.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:60-65 claims a reached cap refuses the oldest copies, 'never today's analysis'. repo/agent_braid/view_store.py:12-14 says a reached cap stays reached for the store's life; a newer report arriving after that point can therefore be refused. The tests at _task/tests.patch:68-84 cover only a single initial scan."
+    },
+    {
+      "claim": "The statement is terse and ambiguous about newest-by-name, while the tests clarify it; the generic review-findings bullet is not independently actionable.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-9 says 'newest-first' and 'apply pre-PR review findings'; _task/tests.patch:51-60 specifies newest-named directory first. The claim that REQ-013 documentation has no test is not established by the cited patch alone."
+    },
+    {
+      "claim": "The task material is repository-owned and licensed for use, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1013.json:182 asserts the rights basis, and repo/LICENSE:9-20,25-28,61-67 states the license split and conditions. The supplied record and patches do not independently establish the provenance of every contribution."
+    },
+    {
+      "claim": "The reported platform, blind-review execution, bundle validation, and leak-check results occurred as described.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:42-72,103-105 reports these process details, but the underlying execution logs and reviewer environment are not in the supplied task files."
+    },
+    {
+      "claim": "tests.patch added three tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:24-38,68-84 adds two test methods; :51-52 renames an existing method. There are three added or newly named test IDs, but only two newly added test methods."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:14-38,47-84 checks the two central changes, while policy.md:95-105 accepts tasks that discriminate central behavior despite gaps. The reference's broader lifetime-cap claim and limited test examples warrant a with-gap label."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported running the complete oracle on initial and solved trees and a seven-hunk ablation; the earlier Codex review did not run tests. These results remain reported rather than independently verified here.",
+    "Claude identified the two tail documentation hunks as undetected by its reported ablation.",
+    "Claude noted that the IPv6 loopback test is skip-guarded and excluded from the oracle; its reported solved-tree pass was outside the oracle."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises per-port cookie sessions and newest-named directory traversal in the central initial-scan cap scenario, meeting the OD-14 acceptance bar.",
+    "Record with-gap: the reference overstates behavior after a lifetime cap is reached, and the ordering examples do not cover all roots, later arrivals, or exhausted entry budgets.",
+    "The reported test and ablation results were not independently reproduced in this cross-critique."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1013.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/agent_braid/view_tail.py",
+    "repo/agent_braid/view_store.py",
+    "repo/tests/test_view_serve.py",
+    "repo/tests/test_view_tail.py"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "d78de2025bc94cc128682f6d2c4abf94717f88bb43e56c661fc71546c7acd447",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:38:18Z",
+    "promptSha256": "3ea7121a61e79a06599b887817ab2bda1949d89d43b966a3c1d22629062a8846",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 418
+      },
+      "seedCommit": "feebad41c1c747ed348e3b4e46389efe0a1c9a88",
+      "treeDigest": "47fcb1e06f8e180c779e4f710060be63c9ebc428ca6e822e57786c1d6189fa36"
+    },
+    "commandAudit": {
+      "commands": 7,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1013/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

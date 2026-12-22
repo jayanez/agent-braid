@@ -1,0 +1,14 @@
+{
+  "taskId": "pr-1134",
+  "candidates": [
+    {
+      "value": "compresses",
+      "kind": "name",
+      "pinned": false,
+      "reason": "Noise: the word appears only in a comment of the reference patch and a comment of the test; no code or assertion uses it, so no rename can change an oracle outcome.",
+      "mutant": null
+    }
+  ],
+  "proposedAddendum": [],
+  "note": "One candidate, noise (comments only); no mutant needed. Solved tree built; oracle not rerun."
+}

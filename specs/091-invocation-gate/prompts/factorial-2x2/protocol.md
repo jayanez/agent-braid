@@ -1,7 +1,6 @@
 # SPEC-091 T011: 2×2 factorial protocol (description × hook; H1, H2)
 
-Not frozen: this protocol is a draft for the T011 freeze. The owner decisions D1 and D2 (2026-12-02) and D3 below, the label freeze, the
-arm digests and the frozen values are re-pinned at that freeze.
+Frozen on 2026-12-03 for the T011 2×2 protocol: the values below are pinned by sha256; the T012 run still needs the owner's dated yes line naming this file's sha256 (REQ-045).
 
 This file is the T011 section of [`evaluation-protocol.md`](../../evaluation-protocol.md) ("2×2 factorial (T011,
 T012; H1, H2)"), kept in its own file, as for T018, so that freezing it does not change the bytes the frozen T008,
@@ -145,7 +144,7 @@ The `gateB` block of the freeze record:
 }
 ```
 
-The `factorial` block of the freeze record (draft; completed at the freeze):
+The `factorial` block of the freeze record (frozen):
 
 ```json
 {
@@ -153,17 +152,38 @@ The `factorial` block of the freeze record (draft; completed at the freeze):
   "scheduleSeed": 91011,
   "itemSet": "specs/091-invocation-gate/prompts/factorial-2x2",
   "itemVersion": 1,
-  "itemsSha256": null,
-  "labelFreezeSha256": null,
-  "arms": null,
-  "builds": null,
-  "fallback": ["description-only", "use-case-first/absent"],
+  "itemsSha256": "a0e7b5c87474bea054daacfb79ffae37b37f3d0e11ce06dae44ee48d71320991",
+  "labelFreezeSha256": "b2264e63e29731b285f497018e1a7960ecc591e325f1d3efe953a04cf2c82e4c",
+  "arms": {
+    "current/absent": "sha256:0998a67e1cb46aed722790bf2661d5bfc3391f6565f293d5712b18a2ad1c43e4",
+    "current/present": "sha256:1ec9137d519517d3e73fbbc2f09f43dd20ab43c0ce448f7d9de256107e190d6a",
+    "use-case-first/absent": "sha256:15ebd117d9abdb5d9564ded7426fd9dcf43aebd06299395d49937f257bfb1dc5",
+    "use-case-first/present": "sha256:15cfef02d7b6b9e69a648993bb74d643fd5efee7ecd99fe52f9cb7678ac77761"
+  },
+  "builds": {
+    "current/absent": "sha256:f4acbd358a2800aead1330cef93758ff665f3be29e48474cebfe443a9056f668",
+    "current/present": "sha256:4971f7b042f82898624b732f0cd1edb448fa0c1cec31cc5a901fc3de857b047b",
+    "use-case-first/absent": "sha256:145fbd52aa8cf18d35238de42e5ee2df2aff27a9e6733c3693a939348637551e",
+    "use-case-first/present": "sha256:b59d903cd1b25ea848d83ed03cf0696a12c5416c3b151e2734bb08d60e64a4fc"
+  },
+  "fallback": [
+    "description-only",
+    "use-case-first/absent"
+  ],
   "futility": {
     "alpha": 0.05,
     "floor": 0.5,
     "heldShareLimit": 0.1,
-    "cells": ["current/absent", "current/present", "use-case-first/absent", "use-case-first/present"],
-    "screeningArms": ["alwaysLoad", "serverInstructions"],
+    "cells": [
+      "current/absent",
+      "current/present",
+      "use-case-first/absent",
+      "use-case-first/present"
+    ],
+    "screeningArms": [
+      "alwaysLoad",
+      "serverInstructions"
+    ],
     "screeningReport": "specs/091-invocation-gate/evidence/lever-screening.json"
   }
 }
@@ -174,15 +194,32 @@ Arm definition behind the frozen digests:
 ```json
 {
   "host": "claude-code",
-  "pluginCommit": null,
-  "model": null,
+  "pluginCommit": "c9a11e555f33c64e20d213d87b57ccf94f5c1ca6",
+  "model": "claude-sonnet-5-5",
   "cells": {
     "current/absent": [],
-    "use-case-first/absent": ["descriptionOverlay"],
-    "current/present": ["hook"],
-    "use-case-first/present": ["descriptionOverlay", "hook"]
+    "use-case-first/absent": [
+      "descriptionOverlay"
+    ],
+    "current/present": [
+      "hook"
+    ],
+    "use-case-first/present": [
+      "descriptionOverlay",
+      "hook"
+    ]
   }
 }
 ```
 
-Frozen values: none yet.
+Frozen values:
+
+- `gateB` block sha256: `380694335450bd31ffabb7b9bdd3bb11ff3fef87926394748b496beb147cd74a`
+- `factorial` block sha256: `efb11a4712c9fc2311c12a18755960fadf2df804be1a1baef518564405ebc727`
+- Plugin commit `c9a11e555f33c64e20d213d87b57ccf94f5c1ca6`, host `claude-code`, host CLI `2.1.311 (Claude Code)` (auto-update off), model `claude-sonnet-5-5`
+- Item file sha256: `a0e7b5c87474bea054daacfb79ffae37b37f3d0e11ce06dae44ee48d71320991`; label freeze sha256: `b2264e63e29731b285f497018e1a7960ecc591e325f1d3efe953a04cf2c82e4c`
+- Drift block sha256: `9533dace616579796000bf7d3c8867b2c4cd84e59215697070721929f7f3ca92` (SPEC-090 controls: 10 development anchor prompts x 1 repetition x 2 runs per session, alpha 0.05, action `hold`, seed = `scheduleSeed`)
+- Drift block: `{"action": "hold", "allocation": "uniform", "alpha": 0.05, "anchorPrompts": 10, "anchorRepetitions": 1, "anchorRuns": 2, "autoUpdate": false, "host": "claude-code", "hostCliVersion": "2.1.311 (Claude Code)", "kind": "development", "model": "claude-sonnet-5-5", "schema": "braid-lightning-drift/v0.1", "seed": 91011}`
+- Hook check `current/present`: status `not-shown-unavailable`
+- Hook check `use-case-first/present`: status `not-shown-unavailable`
+- T007 simulation record `specs/091-invocation-gate/evidence/sim-gate-b.json` sha256: `3c5aad37ff58da5115ba101bff01138094cfc5474ba08ddf982b784a5eab43d0`

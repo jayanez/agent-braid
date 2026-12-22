@@ -730,6 +730,15 @@ def _scan_report(detail: object, inventory: list[tuple[str, dict]]) -> dict | No
     return {"findings": findings, "total": detail.get("total", len(findings))}
 
 
+def read_inventory(config_dir: str) -> list[tuple[str, dict]]:
+    """``credential_inventory`` for the scripts: a present but unreadable credential file refuses the attempt
+    (``AttemptRefused``) before anything native runs, instead of scanning for nothing (SPEC-082 T012 D3)."""
+    try:
+        return _probes.credential_inventory(config_dir)
+    except _probes.ProbeError as exc:
+        raise AttemptRefused([exc.reason]) from None
+
+
 def _workdirs(run_root: str) -> tuple[Callable[[], Path], Callable[[], None]]:
     """A factory for private working directories directly below ``run_root`` and the removal of all of them."""
     made: list[str] = []
@@ -768,7 +777,7 @@ def run_attempt(args: argparse.Namespace, system: System, *, ask: Callable[[str]
     quota = SessionQuota(reader, say)
     workdir, cleanup = _workdirs(args.run_root)
     # the credential literals and where they come from, read once before anything native runs
-    inventory = _probes.credential_inventory(args.config_dir)
+    inventory = read_inventory(args.config_dir)
 
     probe_runner = _probes.make_f4_probe_runner(arena_parent=args.arena_parent, workdir_factory=workdir)
     backend = backend_factory(policy, probe_runner=probe_runner, clock=time.time,

@@ -17,7 +17,7 @@ const ALLOWED = new Set(["x", "y", "width", "height", "rx", "r", "cx", "cy", "d"
 const NODE_W = 156;
 const NODE_H = 30;
 const COL_GAP = 64;
-const ROW_GAP = 14;
+const ROW_GAP = 28;
 const PAD = 16;
 
 export const PAIR_STYLES = ["conflicting", "ordered", "independent-candidate", "unknown"];
@@ -41,37 +41,63 @@ function clip(text, max) {
 }
 
 // Node positions of a plan: column from `plan.columns`, rows in lane order inside each column.
-export function layoutPlan(plan) {
+export function layoutPlan(plan, availableWidth = 0) {
   const columns = new Map();
   for (const lane of [...plan.ops].sort((a, b) => a.laneIndex - b.laneIndex)) {
     const column = plan.columns.get(lane.laneIndex) || 0;
     if (!columns.has(column)) columns.set(column, []);
     columns.get(column).push(lane);
   }
+  const lastColumn = columns.size ? Math.max(...columns.keys()) : 0;
+  const hasOuterCurves = plan.pairs.some(({ lanes }) =>
+    lanes.length === 2 && lanes.every((index) => (plan.columns.get(index) || 0) === lastColumn));
+  const fixedWidth = PAD * 2 + (lastColumn + 1) * NODE_W;
+  const outerRows = columns.get(lastColumn)?.length || 0;
+  // Give the outer curves their own compact gutter. A dense single-column graph can still use
+  // the canvas to fan out its curves, since there are no connectors between columns to make room for.
+  const outerLimit = lastColumn === 0 && outerRows > 2 ? availableWidth :
+    Math.min(144, COL_GAP + Math.max(0, outerRows - 2) * 12);
+  const outerGap = hasOuterCurves ?
+    Math.max(COL_GAP, Math.min(outerLimit, Math.floor(availableWidth - fixedWidth - lastColumn * COL_GAP))) : 0;
+  const gap = lastColumn ? Math.max(COL_GAP, Math.floor((availableWidth - fixedWidth - outerGap) / lastColumn)) : 0;
   const at = new Map();
-  let rows = 0;
+  let rows = 1;
   for (const [column, lanes] of columns) {
-    lanes.forEach((lane, row) => at.set(lane.laneIndex, { x: PAD + column * (NODE_W + COL_GAP), y: PAD + row * (NODE_H + ROW_GAP), column }));
+    lanes.forEach((lane, row) => at.set(lane.laneIndex, {
+      x: PAD + column * (NODE_W + gap), y: PAD + row * (NODE_H + ROW_GAP), column,
+      columnSpan: Math.max(1, lanes.length - 1) * (NODE_H + ROW_GAP),
+      curveSpace: column === lastColumn ? outerGap : gap,
+    }));
     rows = Math.max(rows, lanes.length);
   }
-  const width = PAD * 2 + (columns.size ? Math.max(...columns.keys()) + 1 : 1) * (NODE_W + COL_GAP) - COL_GAP;
-  return { at, width, height: PAD * 2 + rows * (NODE_H + ROW_GAP) - ROW_GAP };
+  return { at, width: fixedWidth + lastColumn * gap + outerGap, height: PAD * 2 + rows * (NODE_H + ROW_GAP) - ROW_GAP };
 }
 
 export function createPlanMap(container, hooks) {
   const t = (key, params) => hooks.t(key, params);
 
+  let current = null;
+  let drawnWidth = 0;
+  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+    if (current && container.clientWidth !== drawnWidth) render(current);
+  }) : null;
+  observer?.observe(container);
+
   function render({ plan, selected }) {
+    current = plan ? { plan, selected } : null;
+    drawnWidth = container.clientWidth || 0;
     if (!plan) { container.replaceChildren(); return; }
-    const { at, width, height } = layoutPlan(plan);
-    const root = el("svg", { viewBox: "0 0 " + width + " " + height, width, height, preserveAspectRatio: "xMinYMid meet", role: "group", "aria-label": t("plan.aria"), focusable: "false" });
-    // the map grows with its panel, at most to 1.3 times its natural size, so text never turns oversized
-    if (root.style) { root.style.maxWidth = Math.round(width * 1.3) + "px"; root.style.maxHeight = Math.round(height * 1.3) + "px"; }
+    const { at, width, height } = layoutPlan(plan, drawnWidth);
+    const focused = container.contains?.(document.activeElement) ? document.activeElement.getAttribute("data-seq") : null;
+    const root = el("svg", { viewBox: "0 0 " + width + " " + height, width, height, role: "group", "aria-label": t("plan.aria"), focusable: "false" });
     const edges = el("g", { "aria-hidden": "true" });
     const rings = el("g");
     const hot = new Set();
-    // independent pairs first, so the classes that need attention are drawn on top
-    const order = (pair) => ["independent-candidate", "unknown", "ordered", "conflicting"].indexOf(pair.classification);
+    const selectedPair = plan.pairs.find((pair) => pair.seq === selected);
+    const endpoints = new Set(selectedPair?.lanes);
+    // Keep the selected connector above the other classifications.
+    const order = (pair) => pair === selectedPair ? PAIR_STYLES.length :
+      ["independent-candidate", "unknown", "ordered", "conflicting"].indexOf(pair.classification);
     for (const pair of [...plan.pairs].sort((a, b) => order(a) - order(b))) {
       const [a, b] = pair.lanes.map((index) => at.get(index));
       if (!a || !b) continue;
@@ -82,7 +108,8 @@ export function createPlanMap(container, hooks) {
       if (left.column === right.column) {
         // same column: a loop on the right side of the nodes
         const x = left.x + NODE_W;
-        const bulge = 26 + Math.abs(right.y - left.y) * 0.15;
+        const span = Math.abs(right.y - left.y) / left.columnSpan;
+        const bulge = 28 + (left.curveSpace - 28) * span;
         d = "M" + x + " " + (left.y + NODE_H / 2) + " C" + (x + bulge) + " " + (left.y + NODE_H / 2) + " " + (x + bulge) + " " + (right.y + NODE_H / 2) + " " + x + " " + (right.y + NODE_H / 2);
         mid = { x: x + bulge * 0.75, y: (left.y + right.y) / 2 + NODE_H / 2 };
       } else {
@@ -90,10 +117,10 @@ export function createPlanMap(container, hooks) {
         const ay = left.y + NODE_H / 2;
         const bx = right.x;
         const by = right.y + NODE_H / 2;
-        d = "M" + ax + " " + ay + " C" + (ax + COL_GAP / 2) + " " + ay + " " + (bx - COL_GAP / 2) + " " + by + " " + bx + " " + by;
         mid = { x: (ax + bx) / 2, y: (ay + by) / 2 };
+        d = "M" + ax + " " + ay + " C" + mid.x + " " + ay + " " + mid.x + " " + by + " " + bx + " " + by;
       }
-      edges.append(el("path", { class: "pm-edge " + style, d }));
+      edges.append(el("path", { class: "pm-edge " + style + (pair === selectedPair ? " selected" : ""), d }));
       if (pair.kind === "predicted") {
         for (const index of pair.lanes) hot.add(index);
         const ring = el("circle", { class: "pm-ring" + (selected === pair.seq ? " selected" : ""), cx: mid.x, cy: mid.y, r: 7, role: "button", tabindex: "0",
@@ -110,7 +137,9 @@ export function createPlanMap(container, hooks) {
       const seq = plan.opSeqs && plan.opSeqs.has(lane.laneIndex) ? plan.opSeqs.get(lane.laneIndex) : lane.openSeq;
       const isSelected = selected === seq;
       const name = hooks.nameOf(lane);
-      const node = el("g", { class: "pm-node" + (hot.has(lane.laneIndex) ? " hot" : "") + (isSelected ? " selected" : ""), role: "button", tabindex: "0",
+      const classes = ["pm-node", hot.has(lane.laneIndex) && "hot", isSelected && "selected",
+        endpoints.has(lane.laneIndex) && "pair-endpoint"];
+      const node = el("g", { class: classes.filter(Boolean).join(" "), role: "button", tabindex: "0",
         "aria-label": hooks.opText(lane), "aria-pressed": isSelected ? "true" : "false", "data-seq": seq },
       el("rect", { x: p.x, y: p.y, width: NODE_W, height: NODE_H, rx: 8 }),
       el("text", { x: p.x + 12, y: p.y + 19 }, clip(name, 21)));
@@ -120,7 +149,8 @@ export function createPlanMap(container, hooks) {
     }
     root.append(edges, nodes, rings);
     container.replaceChildren(root);
+    if (focused !== null) root.querySelector('[data-seq="' + focused + '"]')?.focus({ preventScroll: true });
   }
 
-  return { render, dispose() { container.replaceChildren(); } };
+  return { render, dispose() { observer?.disconnect(); current = null; container.replaceChildren(); } };
 }

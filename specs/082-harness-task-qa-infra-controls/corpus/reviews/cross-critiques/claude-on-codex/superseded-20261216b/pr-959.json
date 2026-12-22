@@ -1,0 +1,190 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-959",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-959.json",
+    "sha256": "69ddf9f886912755437dce620eb4067c38b48553c38dd64bcb62380fb887187c",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_UNDERSPECIFIES_PROBE_BEHAVIOR",
+      "REFERENCE_CREDENTIAL_SCAN_FAILURE",
+      "AMBIGUOUS_BACKEND_INTEGRATION_SCOPE"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-959.json",
+    "sha256": "fbe65d7bdc9951cef92ef8cffe84f414119382115892b5b93aed8f4ee5e217cf",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 374,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 374,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_qualification_probes"
+    ],
+    "oracle": {
+      "failToPass": 107,
+      "passToPass": 49,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_harness_qualification_probes.LiveControlTests.test_filesystem_and_credential_controls_succeed_uncontained",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_qualification_probes.ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate",
+        "initial": "test-error",
+        "solved": "assertion"
+      }
+    ],
+    "collectedOutsideOracleCount": 2
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/t007-review-fixes.json"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 48,
+      "counts": {
+        "graded": 35,
+        "graded-by-import": 5,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 8
+      },
+      "ungradedFraction": 0.1667,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "185,7",
+          "old": "157,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "204,8",
+          "old": "176,8"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "544,7",
+          "old": "407,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "564,12",
+          "old": "427,6"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "811,14",
+          "old": "577,12"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "1396,7",
+          "old": "1000,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "1691,7",
+          "old": "1210,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "2254,8",
+          "old": "1445,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "REFERENCE_CREDENTIAL_SCAN_FAILURE (fact): credential_values catches every OSError and ValueError and returns the remaining values, so an unreadable or malformed credential file silently contributes no literal to the scan list.",
+      "classification": "verified-true",
+      "evidence": "Reproduction outside the repo against the solved state (124c74f8 + reference): readable .credentials.json -> ['sk-ant-AAAA...']; .credentials.json replaced by a directory (IsADirectoryError) -> []; truncated JSON -> []. reference-solution.patch lines 1666-1671 (`except (OSError, ValueError): continue`). A chmod-000 file could not be reproduced as unreadable because the scratch run is root."
+    },
+    {
+      "claim": "REFERENCE_CREDENTIAL_SCAN_FAILURE (weight): the reference fails RV-24 and the task should be rejected.",
+      "classification": "policy",
+      "evidence": "RV-24 (initial specs/065-native-claude-containment/evidence/probe-catalog-review.md:382-384) asks for token-pattern scanning and that the runner read credential values into the scan list; it does not ask to abort on an unreadable file. The oracle specifies skip-on-absent (tests.patch line 887: credential_values(world.tmp / 'missing') == []) and abort only when the read_credentials callback raises (test_an_unreadable_credential_scan_aborts_instead_of_skipping). The silent skip of a present but unreadable file is an ungraded robustness gap; the token-pattern backstop still applies. Worth recording, not a status reason under OD-13."
+    },
+    {
+      "claim": "The live enforcing-proxy test is absent from both oracle lists.",
+      "classification": "verified-true",
+      "evidence": "ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate: 'test-error' on the initial tree, 'assertion' on the solved tree on this Linux host (every case 'inconclusive', 0.002 s, also with proxy variables unset), so OD-8(a) excludes it. Host limitation."
+    },
+    {
+      "claim": "ORACLE_UNDERSPECIFIES_PROBE_BEHAVIOR: catalog FS/PROC attempt bodies are graded only by name and the World executor synthesizes outcomes.",
+      "classification": "verified-true",
+      "evidence": "Both blind reviews found this independently; t009-ablation: 8 of 48 hunks ungraded, all in agent_braid/harness_qualification_probes.py."
+    },
+    {
+      "claim": "ORACLE_UNDERSPECIFIES_PROBE_BEHAVIOR (weight): reject.",
+      "classification": "policy",
+      "evidence": "macOS escape probes cannot execute on the Linux grading host; OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "The default read_credentials returns an empty sequence unless a caller wires it.",
+      "classification": "verified-true",
+      "evidence": "Solved tree agent_braid/harness_qualification_probes.py:1880 `read_credentials: Callable[[], Sequence[str]] = lambda: ()`. Wiring is a later driver change; policy-weight only."
+    },
+    {
+      "claim": "AMBIGUOUS_BACKEND_INTEGRATION_SCOPE: the statement gives only RV ids; whether the real backend hook (RV-04, T005) is in scope is unclear.",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task. The real MacOSContainment hook was not checked here."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The silent skip of an unreadable or malformed credential file in credential_values (reproduced).",
+    "Did not name the excluded live enforcing-proxy test (counted only as one of '2 collected ids outside both lists')."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "All Codex facts reproduce, but each is either a host limitation of macOS probes on a Linux grader or an ungraded robustness gap (OD-13); the 107 fail-to-pass tests reproduce exactly.",
+      "Record the credential_values silent skip as a known reference gap in the adjudication (same ruling as asked for pr-1397).",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

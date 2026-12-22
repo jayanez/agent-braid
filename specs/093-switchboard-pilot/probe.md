@@ -1,0 +1,5 @@
+# OpenCode 2.1.4 local transport probe
+A disposable loopback server and two newly created sessions received synthetic forms with identical titles through the native API. Session-scoped listing distinguished them. A reply returned HTTP 204, a repeated reply returned HTTP 409, and the other session retained its pending form. No provider or user workspace was involved.
+This observes form transport only. Release requires a question issued by a running native agent, visible resumption of that same turn, disconnection reconciliation and an operator comparison against answering in the native client.
+
+The separate turn-resumption probe used an isolated OpenCode 2.1.4 server and a loopback deterministic chat-completion provider. OpenCode invoked its native question tool. The Switchboard adapter listed the form, re-read it and submitted a listed option. OpenCode then requested a continuation from the fixture provider with the tool answer in the same turn. This exercises the native tool path with scripted input. Native operator usability, accessibility and provider-backed use remain pending.

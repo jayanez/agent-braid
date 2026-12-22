@@ -71,6 +71,41 @@ No benchmark stack, bundled dataset, third-party runner patch, bypass launcher,
 upstream documentation/artwork or branding is imported. Other upstream assets
 have no rights or execution clearance from this bounded inventory.
 
+## Braid Harness integrity guards (SPEC-092)
+
+SPEC-092 adapts ideas only; no upstream code, text or data is copied. Each
+guard, lint and policy is original AGPL-3.0-only code written from the
+specification in `specs/092-harness-integrity-guards/`, and uses only the Python
+standard library. The sources below were read at the pinned commits to design the
+rule catalogues and thresholds:
+
+- [affaan-m/ECC](https://github.com/affaan-m/ECC) at
+  `4adeee6732a12d1540f49a4d50a38ce8c97f9a53`, MIT. Ideas adapted: the protected
+  configuration and no-verify deny list (G1), the fact-forcing pre-mutation gate
+  (G3), the context-selection floor and margin (G5), the context-threshold
+  checkpoint (G6), and the security-scan catalogue and hook fingerprint (G7). The
+  `skills/osint-investigation` folder is CC BY-SA 4.0 and was not used.
+- [Gn0m0-dei/the-forgerdr](https://github.com/Gn0m0-dei/the-forgerdr) at
+  `252bc964184966f59d4f94dfc753d0580287d55a`, MIT. Ideas adapted: the Bash guard
+  (G1), hidden-Unicode scrubbing (G2), the question-in-chat stop check (G4) and the
+  gate lint over skills (G8).
+- `google-research/harness2` reviewed range `1cfe254..6868817`
+  (`6868817518876de8fd170c6a8354daca273b6191`), Apache-2.0. The dispositions are
+  recorded in
+  `specs/048-harness-variant-laboratory/research-evidence/source-identity.json`
+  (`reviewedThrough`) and `upstream-adaptation.md`. SPEC-092 implements the
+  adopted behaviours as original code (for example an all-failed proposer round
+  is inconclusive and carries a `proposerFailed` count, bounded retry feedback in
+  `SearchContext`, and a per-attempt isolation environment in the Codex adapter). The existing header of
+  `agent_braid/harness_search.py` keeps the Apache-2.0 notice for the SPEC-050
+  adaptation; no new upstream bytes are added.
+
+Because no MIT code is ported, no upstream MIT notice is carried in the source
+files, and no new file is added under `LICENSES/`. If code is ever ported from the
+MIT sources, its notice must be retained in the file and listed here first.
+The SPEC-050 Apache-2.0 adaptation in `agent_braid/harness_search.py` is recorded in
+the Braid Harness offline foundations section above.
+
 ## Three.js (activity viewer)
 
 Pinned source: npm package `three` 0.186.0 (r186), tarball
@@ -115,3 +150,22 @@ configuration; content-bearing payloads become digests. No verl, vLLM, torch,
 Ray, tracer, `.poml` tooling, example, dataset, documentation, dashboard or
 branding is imported. The name "Braid Lightning" credits the upstream project
 and implies no endorsement by Microsoft.
+
+## Acorn (Codex code-mode cell parser)
+
+Pinned source: npm package `acorn` 8.19.2, tarball
+`https://registry.npmjs.org/acorn/-/acorn-8.19.2.tgz`, registry integrity
+`sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==`,
+Copyright (C) 2012-2022 by various contributors (see AUTHORS), MIT. The upstream license
+is retained in [`LICENSES/acorn-MIT.txt`](../../LICENSES/acorn-MIT.txt) and next to the
+files. Decision: [ADR 0048](../adr/0048-vendored-acorn-cell-parser.md) (founder decision
+of 2026-12-18).
+
+Exactly two files are vendored, byte-identical to the tarball, under
+`scripts/vendor/acorn/`: `acorn.js` (from `dist/`) and `LICENSE`. Their SHA-256 are in
+`scripts/vendor/acorn/manifest.json`, which also records the downloaded tarball's SHA-512
+(equal to the registry integrity, checked before extraction). The parser is used only by
+`scripts/spec080_js_cells.py` to parse Codex code-mode cells under node 18 or newer; the
+module pins the file's SHA-256 and the Acorn version. Other upstream files, the command
+line tool and the ES module build are not vendored; updates repeat the manifest and the
+provenance check and require review.

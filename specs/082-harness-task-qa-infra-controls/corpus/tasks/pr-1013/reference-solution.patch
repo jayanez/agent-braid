@@ -1,0 +1,77 @@
+diff --git a/agent_braid/view_serve.py b/agent_braid/view_serve.py
+index 696bf0f2c9b50c6e48bfa0a26caef3f40cf1f078..627367423c33626c0d2d9d0acda0136a3dee6a85 100644
+--- a/agent_braid/view_serve.py
++++ b/agent_braid/view_serve.py
+@@ -61,7 +61,7 @@ OTLP_BODY_LIMIT = 1024 * 1024
+ HOOK_BODY_LIMIT = 256 * 1024
+ MAX_JSON_DEPTH = 64
+ INGEST_TOKEN_NAME = "view-ingest-token"
+-COOKIE_NAME = "braid_view"
++COOKIE_PREFIX = "braid_view"  # each server names its own cookie "<prefix>_<port>"
+ HOOK_PATH = "/hook/claude"
+ INGEST_STATUSES = (400, 403, 503)
+ EVENT_POLL_SECONDS = 0.25
+@@ -350,6 +350,8 @@ class ViewServer(ThreadingHTTPServer):
+         self.address_family = socket.AF_INET6 if host == "::1" else socket.AF_INET
+         super().__init__((host, port), _Handler)
+         self.port = self.server_address[1]
++        # Cookies are not isolated by port: two viewers on loopback would overwrite each other's session.
++        self.cookie_name = f"{COOKIE_PREFIX}_{self.port}"
+         self._hosts = frozenset({f"127.0.0.1:{self.port}", f"[::1]:{self.port}", f"localhost:{self.port}"})
+         self.url_host = f"[::1]:{self.port}" if host == "::1" else f"127.0.0.1:{self.port}"
+         try:
+@@ -533,7 +535,7 @@ class _Handler(BaseHTTPRequestHandler):
+         for header in self.headers.get_all("Cookie", []):
+             for part in header.split(";"):
+                 name, _, value = part.strip().partition("=")
+-                if name == COOKIE_NAME and self.server.read_cookie_valid(value):
++                if name == self.server.cookie_name and self.server.read_cookie_valid(value):
+                     return True
+         return False
+ 
+@@ -577,8 +579,8 @@ class _Handler(BaseHTTPRequestHandler):
+         token = self.server.exchange_open_code(codes[0])
+         if token is None:
+             return self._send(404)
+-        self._send(303, extra=(("Location", "/"),
+-                               ("Set-Cookie", f"{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path=/")))
++        cookie = f"{self.server.cookie_name}={token}; HttpOnly; SameSite=Strict; Path=/"
++        self._send(303, extra=(("Location", "/"), ("Set-Cookie", cookie)))
+ 
+     def _read(self, path: str) -> None:
+         server = self.server
+diff --git a/agent_braid/view_tail.py b/agent_braid/view_tail.py
+index 50a6d1a46bb5cf298d6e3792c3776b423f50f443..44c97ae86996bd8334c4d0996720344c82ff0629 100644
+--- a/agent_braid/view_tail.py
++++ b/agent_braid/view_tail.py
+@@ -13,6 +13,7 @@ specs/061-activity-viewer/contracts/ui-security-privacy.md:
+   symbolic link to a directory is never entered; such entries are skipped without an event;
+ * a root inside another named root is not watched twice; an oversized file adds one gap while it
+   stays oversized; a grant's derived expiry is computed only when its file is read (a changed file);
++* directories are walked newest name first (see `_walk`), so a reached store cap refuses the oldest;
+ * a file is read again only when its `os.stat` signature changes, and its events are stored
+   again only when its SHA-256 changed, so touching a file adds nothing.
+ 
+@@ -197,7 +198,12 @@ class ArtifactTail:
+         return appended
+ 
+     def _walk(self, root: Path, budget: list[int]):
+-        """Yield (posix path relative to `root`, stat signature) of known files, sorted, bounded."""
++        """Yield (posix path relative to `root`, stat signature) of known files, bounded.
++
++        Directories come newest name first, so the plugin's `analysis-<UTC stamp>-<id>` report copies are
++        read newest first. The store's caps last for its whole life, so a cap that is reached refuses the
++        oldest copies (with its `stream-truncated` gap), never today's analysis. This holds while the entry
++        budget is not exhausted inside one directory (the 1,500-copy retention keeps it well below)."""
+         stack: list[tuple[Path, str]] = [(root, "")]
+         while stack:
+             directory, prefix = stack.pop()
+@@ -219,7 +225,7 @@ class ArtifactTail:
+                     subdirectories.append((Path(entry.path), f"{prefix}{entry.name}/"))
+                 elif stat.S_ISREG(info.st_mode) and entry.name in self._known:
+                     yield f"{prefix}{entry.name}", (info.st_mtime_ns, info.st_size, info.st_ino, info.st_dev)
+-            stack.extend(reversed(subdirectories))
++            stack.extend(subdirectories)  # popped last-first: the newest-named directory is read first
+ 
+     def _ingest(self, index: int, root: Path, relative: str, signature: tuple[int, ...],
+                 exceeded: set[Any]) -> int:

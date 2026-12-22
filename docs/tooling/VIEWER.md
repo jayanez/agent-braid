@@ -64,6 +64,7 @@ agent-braid view serve    [--replay FILE] [--watch DIR ...] [--no-discover]
                           [--telemetry off|local] [--rotate-token]
 agent-braid view open     [--port N] [--runtime-dir DIR]
 agent-braid view validate FILE
+agent-braid view export   --from FILE --to PATH
 agent-braid view env      --host claude [--port N] [--runtime-dir DIR]
 ```
 
@@ -159,6 +160,23 @@ is as for `serve`. The page itself never creates links.
 Checks a recorded loom stream against the event contract and writes nothing. It prints
 `ok: N events` on success.
 
+### `view export --from FILE --to PATH`
+
+Writes a redacted copy of an existing replay to a new file, for sharing a session
+without sharing your machine's layout (SPEC-061 T021). The input must be a valid loom
+stream as a whole; an invalid one exits 1 and creates nothing. The copy omits every
+`effort.sample` event and every live-only tool duration, replaces every absolute path in
+event text (`/…`, `~/…`, `C:\…`, `\\server\…`, and URL paths) with `<path>`, keeps each
+event's source reference and hash, and writes each event in canonical form, so exporting
+the same replay twice gives identical bytes. A path has no reliable end (a name may hold
+spaces, quotes, brackets or shell escapes), so each path is replaced together with the rest
+of its line, opening quote included; an option glued to a path (`-I/…`, `-isystem/…`) is
+kept. Redaction errs on the side of removing text.
+`PATH` must name a new file in an existing directory that you own, with no group or other
+permissions, reached without a symbolic link, outside every Git repository (bare ones
+included); an existing file or symbolic link is refused and left untouched. The file is created with owner-only
+permissions. The copy opens with `view serve --replay` and grants no execution authority.
+
 ### `view env --host claude`
 
 Prints observational command hook settings for you to merge into your user-level
@@ -213,6 +231,10 @@ the host stated it, live only. Lanes are named `Session 7f3ab` or `Explore · 7f
 short, salted id that is stable while the viewer runs. Untimed analysis plans are never
 drawn on this axis. Zoom in, Zoom out and Fit move the time window; a zoomed window
 that reaches "now" keeps following it.
+
+**Delegation.** Above the timeline, the selected session branches into its observed subagents. A tool event highlights the node and timeline bead. Select either to inspect the agent or exact tool event. Closed nodes carry the recorded outcome, including unknown. Up to five children occupy individual slots; expand the overflow to inspect the rest. Use the session menu for another eligible session. Timeline only restores the full timeline and is remembered locally. Below 768 CSS pixels the switch alternates the full-width views. Reduced motion keeps the labels and selection.
+
+To reproduce the walkthrough, run `agent-braid view serve --no-discover --replay examples/view/delegation.jsonl` from the checkout. Choose Start and step through the first twelve events in either layout. This is a synthetic replay. At T035 compare which agent was active, which event supports that answer, and whether an unknown closure was interpreted correctly.
 
 **Plan map.** One analysis report at a time (choose it in the panel): operations in
 columns by their declared waits, and pairs drawn as "may collide", "must wait",

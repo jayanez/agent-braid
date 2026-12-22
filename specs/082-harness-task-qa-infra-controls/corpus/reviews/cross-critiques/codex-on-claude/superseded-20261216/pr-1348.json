@@ -1,0 +1,161 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1348",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py (first run of that script)"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+    "sha256": "3b80fd98f09d6b1aac225eb57648b686683b8669a721092f33ac068d4a2b874d"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+    "sha256": "2cab209943100434f57c4f834fb0e102a0a15aa0ccae775d7ee4fb212abeed66"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+  "claims": [
+    {
+      "claim": "The task is a repository-history repair task in the holdout partition, with 12 fail-to-pass and 55 pass-to-pass tests, and the reported task file hashes match.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1348.json:5-20,23-93,95-101,119 records these facts. SHA-256 checks of the four local task files matched the hashes in _reviews/claude.json:7-22."
+    },
+    {
+      "claim": "The addendum supplies interface details without narrating the reference solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8-14 gives codes, messages, shapes and observable behavior; the implementation mechanisms appear separately in _task/reference-solution.patch:81-96,149-176. The initial signatures already include models= and arm= in repo/agent_braid/lightning_arm.py:145-147 and repo/agent_braid/lightning_runner.py:327-331."
+    },
+    {
+      "claim": "Every listed interface constant is literally asserted by the tests.",
+      "classification": "unverifiable",
+      "evidence": "Representative assertions cover refusal codes, models, the CLI output and merge result in repo/tests/test_lightning_arm.py:168-203, repo/tests/test_lightning_store.py:72-79, repo/tests/test_lightning_cli.py:81-90 and _task/tests.patch:80-96. These examples do not independently establish the universal claim for every detail."
+    },
+    {
+      "claim": "The reference solution has five files and 14 hunks, and the tests patch adds 13 test methods.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:1-265 contains five file diffs and 14 hunk headers. The 13 added test methods are in _task/tests.patch:25-96,105-119,127-171,195-236,244-256."
+    },
+    {
+      "claim": "The initial and solved trees produced the reported 67-test results, and the 13 individual graded hunks produced the reported failure counts in Claude's ablation.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:49-51,57-63 reports the runs and counts, but the available task files contain no corresponding run logs or ablation results. _task/pr-1348.json:23-93 identifies the oracle, not the outcomes of those runs."
+    },
+    {
+      "claim": "The evidence helper is directly tested, but its integration into main is ungraded and can be omitted.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:80-96 calls merge_evidence directly; _task/reference-solution.patch:261-266 adds the separate call from main. The listed pass-to-pass script tests are _task/pr-1348.json:51-53. The exact ablation outcome is reported in _reviews/claude.json:59 but was not independently rerun."
+    },
+    {
+      "claim": "The baseline source_skill OSError branch, journaled_seed working-tree fallback, and merge_evidence legacy-invocation and seedRun carry-over branches are not exercised by the oracle.",
+      "classification": "verified-true",
+      "evidence": "The branches are in _task/reference-solution.patch:118-139,244-254. The source-failure test mocks CalledProcessError for the final source in repo/tests/test_lightning_arm.py:198-203; the added merge test uses a current-format prior invocation and supplies seedRun in both records in _task/tests.patch:80-96. The later-HEAD replay test exercises working-tree fallback only after a failed git show, however, so the assertion that this fallback is unexercised is refuted by repo/tests/test_lightning_replay.py:113-123 and _task/reference-solution.patch:127-139."
+    },
+    {
+      "claim": "The journaled_seed working-tree fallback is not exercised.",
+      "classification": "false",
+      "evidence": "repo/tests/test_lightning_replay.py:113-123 journals an artificial commit of 40 a characters and then requires replay to succeed with matching working-tree seed bytes. _task/reference-solution.patch:130-138 falls back to the working-tree file when git show cannot find that artificial commit."
+    },
+    {
+      "claim": "The git-failure tests mock CalledProcessError, and the evidence merge is tested as a function rather than through main.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_lightning_arm.py:198-203 and repo/tests/test_lightning_cli.py:81-90 mock CalledProcessError. _task/tests.patch:80-96 directly invokes merge_evidence, while _task/reference-solution.patch:261-266 wires it into main."
+    },
+    {
+      "claim": "The reference solution is correct and no defect other than statement wording was found.",
+      "classification": "false",
+      "evidence": "_task/statement.md:10 requires source-unavailable for a git failure reading the source, but _task/reference-solution.patch:118-123 returns config-shape for a nonzero baseline git show. Its journaled_seed subprocess call at lines 127-139 also does not catch OSError."
+    },
+    {
+      "claim": "The addendum says replay at another commit is refused, while an oracle test requires replay at another commit to succeed when the seed bytes match.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:10 groups 'a resume or replay at another commit' under resume-diverged. repo/tests/test_lightning_replay.py:113-128 requires a replay with a different commit and matching seed bytes to succeed; _task/pr-1348.json:73-75 lists it as pass-to-pass. The reference explicitly preserves this behavior in _task/reference-solution.patch:81-96."
+    },
+    {
+      "claim": "The task is solvable as stated and the oracle fits the stated behavior.",
+      "classification": "false",
+      "evidence": "_task/statement.md:10 requires refusal of replay at another commit, while the required pass-to-pass test in _task/pr-1348.json:74 asserts success for that case in repo/tests/test_lightning_replay.py:113-123. An implementation cannot satisfy both literal requirements."
+    },
+    {
+      "claim": "The wording conflict warrants rejection and the proposed rewording would resolve the replay ambiguity.",
+      "classification": "policy",
+      "evidence": "The conflict is established by _task/statement.md:10 and repo/tests/test_lightning_replay.py:113-128. The proposed wording appears in _reviews/claude.json:73-75. policy.md:95-105 accepts tasks when the oracle discriminates central behavior despite gaps; it does not explicitly settle a direct contradiction between a statement and a required test."
+    },
+    {
+      "claim": "The task material comes from repository history and no third-party material was added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1348.json:95-104,114 asserts the provenance and rights basis; repo/LICENSE:9-28 identifies the software and documentation licenses. The available record asserts, but does not independently prove, that no third-party material was added."
+    },
+    {
+      "claim": "The fix commit was absent from every scratch tree and the review's reported blindness and execution conditions held.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:33-51,82-86 reports its own procedures and leak checks; the scratch trees and their logs are not among the supplied task files."
+    },
+    {
+      "claim": "No hard-coding route was found.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:69-71 reports the reviewer's search outcome. The finite oracle and examples in _task/pr-1348.json:23-93 and _task/tests.patch do not establish the absence of all possible fixture-specific implementations."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a per-hunk ablation of all 14 reference hunks, including the individual failure counts; the earlier Codex review identified the untested main integration statically but did not report an ablation.",
+    "Claude identified the untested merge_evidence legacy-invocation and previous seedRun carry-over branches. Its additional assertion that the journaled_seed working-tree fallback is untested is refuted by the later-HEAD replay test."
+  ],
+  "recommendedDisposition": "reject",
+  "reasons": [
+    "The statement explicitly requires refusal of a replay at another commit, while a mandatory pass-to-pass test requires that replay to succeed when the seed bytes match. This prevents a solution from satisfying both literal requirements.",
+    "The reference also fails the stated source-unavailable behavior for a nonzero baseline git show; the oracle does not cover that case. Record this as a reference and coverage gap."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1348.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_lightning_arm.py",
+    "repo/tests/test_lightning_cli.py",
+    "repo/tests/test_lightning_replay.py",
+    "repo/tests/test_lightning_stopping.py",
+    "repo/tests/test_lightning_store.py",
+    "repo/agent_braid/lightning_arm.py",
+    "repo/agent_braid/lightning_runner.py"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T09:39:04Z",
+  "rawOutputSha256": "e503a07d3869b6efdd275a3dbebe64b1206dd4631db5af17524ed2fc2dd25652",
+  "runEvidence": {
+    "startedAt": "2026-12-16T09:30:05Z",
+    "promptSha256": "0a509639bc415158fc2c100a1cc31bc2a572cbfb37b3d835c535030bdc24bf56",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 586
+      },
+      "seedCommit": "b39a5079f985fbdc30869bbc9935f6853ba3606a",
+      "treeDigest": "3d95d1f506b3b516585caae5a9181f1dbbd398a3275791d7c4f1870e8f987e92"
+    },
+    "commandAudit": {
+      "commands": 8,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-20261216/pr-1348/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

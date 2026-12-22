@@ -1,0 +1,104 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-668",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668.json",
+    "sha256": "a56a364286057066d7dfd5b81f149fd04ed2f9a5ba598072e6ac96f37c268fc1"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/statement.md",
+      "sha256": "9272996074394e4e6455d30c22571e3ae8961b87be5688122fa9b3be7208b2e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/tests.patch",
+      "sha256": "b95a480e53f33545479e886b0f7ccf3347b370ed8478c92b09b5bcc34616bd86"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/reference-solution.patch",
+      "sha256": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
+    "failToPass": 5,
+    "passToPass": 7
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:50:22Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-668.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_plugin_package.py",
+      "repo/agent_braid/plugin_package.py"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, both patches, the complete initial test module, and the package verification code. Traced every listed test and each reference hunk against the stated behaviours.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement describes the desired behaviour and mentions a single lstat, but does not reproduce the reference implementation. tests.patch contains test cases rather than fix documentation or solution code."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The five fail-to-pass tests cover tolerating root markers up to 4096 bytes; refusing nonnumeric and non-ASCII names, oversized files, symlinks, directories, FIFOs and nested entries; requiring a real root .in_use directory; skipping a marker removed before inspection; and including marker-shaped files in ordinary inventory while allowing the explicit verification mode to omit them. The seven pass-to-pass tests cover checkout-output containment, CRLF preservation, extraction safety, FIFO inventory refusal, content drift and directory symlinks, version validation, and runtime aliases. They provide useful regression coverage, though several concern unrelated build functionality. The oracle does not enforce the stated single-lstat requirement or the 10-digit upper bound on PID names."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "In agent_braid/plugin_package.py, the import and marker constants support the helper; its root-directory, regular-file, ASCII-name, size and unsupported-entry branches are exercised by the marker tolerance and refusal tests, and its FileNotFoundError branch by test_marker_removed_by_host_during_the_walk_is_skipped. The inventory signature and conditional skip are exercised by test_build_inventory_does_not_hide_marker_shaped_files; the verify_package call-site change is exercised by test_host_in_use_markers_are_tolerated. No test distinguishes the {1,10} upper bound from an unlimited ASCII digit pattern, or requires exactly one lstat. Otherwise the hunks are covered and the fix is reasonably scoped."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement identifies verification, the marker path, ASCII PID length and race requirement. tests.patch supplies the 4096-byte boundary, accepted types, root-only scope, error text and allow_host_markers interface. The initial inventory and verify_package code provide the implementation context."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "A solution can accept an 11-digit ASCII marker and still pass, despite the stated 1–10 digit rule. It can also use multiple metadata calls per marker and pass despite the single-lstat requirement. The race test models removal immediately before the yielded path is inspected, but does not establish safety across other metadata access patterns. Grading restores tests, so editing or skipping them is not a durable bypass."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The listed behaviours match the reference, but the statement does not itself specify the marker size or entry-type restrictions; these are recoverable from tests.patch. 'Single lstat per entry' could be read as applying to all package entries, whereas the reference makes one lstat in the marker helper and retains the existing metadata calls for ordinary entries."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and the repository's own AGPL-3.0-only software and tests as its rights basis, with no third-party task material added. The inspected source and tests carry AGPL SPDX notices."
+    }
+  },
+  "commonObservations": [
+    "The reference solution's PID-length upper bound and single-lstat property are not independently graded by any listed oracle test.",
+    "All seven listed pass-to-pass test bodies are in repo/tests/test_plugin_package.py; all five fail-to-pass bodies are added by tests.patch."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_MISSES_STATED_BEHAVIOUR: The tests do not enforce the stated 10-digit PID limit or single-lstat requirement."
+  ],
+  "rawOutputSha256": "3576645d672f7c719ffad72f9fcd7db8ee055641af7921dec3627cf2ded6b1af",
+  "executionAuthorization": false
+}

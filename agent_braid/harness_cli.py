@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -27,8 +28,12 @@ import time
 
 from .harness_evaluation import COHORTS, REPORT_FORMAT
 from .harness_journal import JournalError, inspect_attempt
+from .harness_lifecycle import REGISTRY
 from .harness_manifest import BINDING_NAMES, ManifestError, verify_manifest
+from .harness_pointers import LABELS, PointerError, PointerJournal, corpus_sha256
 from .harness_promotion import AUTOMATIC_PROMOTION, PromotionError, ProfileRegistry
+from .harness_regression import REPORT as REGRESSION_REPORT, VERDICTS as REGRESSION_VERDICTS
+from .harness_regression import digest as regression_digest
 from .harness_records import MAX_RECORD_BYTES, Record, RecordError, attempt_status_record, compare, decode
 from .harness_surface import SurfaceError, import_candidate
 from .system_one import InvalidDecision, canonical, parse_json, thaw
@@ -53,6 +58,18 @@ _EVIDENCE_LIMITS = [
     "inventory only: file hashes bind bytes; contents, claims and checkbox state are not verified",
     "task evidence matches only evidence/<task>.json",
 ]
+_REGRESSION_LIMITS = [
+    "summarizes a self-asserted SPEC-083 report: canonical bytes, format, class, verdict and the "
+    "bounded claim text are checked; bounds, tables and the regression summary are not re-derived "
+    "from a registration or trial records",
+    "a matched --sha256 binds bytes; it does not prove authenticity or independent review",
+    "the claim text is bounded to the fixed form; no superiority or utility claim follows (SPEC-049 D3)",
+    "no promotion, activation or grant follows from any verdict; a move to candidate is a SPEC-085 "
+    "human decision",
+]
+_REGRESSION_CLAIM = re.compile(
+    r"No worse than the baseline by more than δ = 0\.10 on corpus [0-9a-f]{64}, "
+    r"split [0-9a-f]{64} and profile [0-9a-f]{64}\.\Z")
 _ARM_KEYS = ("registered", "started", "outcomes", "correctPerRegistered", "correctPerStarted",
              "missingSensitivity")
 _COMPARISON_KEYS = ("pairs", "lineages", "worseUpperBound", "noninferiority")
@@ -85,8 +102,9 @@ _COMMAND_HELP = {
     "recover-inspect": "report what recovery an attempt needs without performing it (read-only)",
     "compare": "field-level comparison of two records of the same kind (read-only)",
     "capabilities": "list these commands, their effects and the activation status (read-only)",
-    "registry-status": "report a T013 profile registry's active, pending and audit state (read-only)",
-    "evaluation-summary": "summarize a T003 evaluation report per stratum (read-only)",
+    "registry-status": "report a T013 profile registry's active, pending and audit state; with "
+                       "--pointers also the SPEC-085 pointer view and divergence (read-only)",
+    "evaluation-summary": "summarize a T003 evaluation report or a SPEC-083 regression report (read-only)",
     "evidence": "inventory a spec directory's evidence files against its tasks (read-only)",
 }
 
@@ -111,17 +129,27 @@ def add_parser(subparsers):
     prepare.add_argument("--destination", required=True, type=Path, help="new directory to claim")
     for name in ("status", "recover-inspect"):
         child = commands.add_parser(name, help=_COMMAND_HELP[name])
-        child.add_argument("journal", type=Path)
-        child.add_argument("manifest", type=Path)
-        child.add_argument("--sha256", required=True, help="trusted full manifest SHA-256")
-        child.add_argument("--attempt-id", required=True)
+        # ``status`` also takes one run directory (ADR 0049); its flags are then checked in run().
+        only = name == "status"
+        child.add_argument("journal", type=Path, help="journal directory" + (" or a run directory" if only else ""))
+        child.add_argument("manifest", type=Path, **({"nargs": "?"} if only else {}))
+        child.add_argument("--sha256", required=not only, help="trusted full manifest SHA-256")
+        child.add_argument("--attempt-id", required=not only)
         child.add_argument("--now", type=int, default=None, help="trusted clock; default: system time")
+        if only:
+            child.set_defaults(usage_error=child.error)
     compare_parser = commands.add_parser("compare", help=_COMMAND_HELP["compare"])
     compare_parser.add_argument("input", type=Path)
     compare_parser.add_argument("other", type=Path)
     commands.add_parser("capabilities", help=_COMMAND_HELP["capabilities"])
     registry_parser = commands.add_parser("registry-status", help=_COMMAND_HELP["registry-status"])
-    registry_parser.add_argument("registry", type=Path)
+    registry_parser.add_argument("registry", type=Path, nargs="?", default=None,
+                                 help="registry file; without it only ./" + REGISTRY + " is looked at")
+    registry_parser.add_argument("--pointers", type=Path, default=None, metavar="JOURNAL",
+                                 help="SPEC-085 pointer journal of the same scope to show beside the registry")
+    registry_parser.add_argument("--corpus-manifest", type=Path, default=None, metavar="MANIFEST",
+                                 help="SPEC-082 corpus manifest file; its bytes are hashed to mark "
+                                      "pointer evidence fresh or stale (needs --pointers)")
     summary_parser = commands.add_parser("evaluation-summary",
                                          help=_COMMAND_HELP["evaluation-summary"])
     summary_parser.add_argument("report", type=Path)
@@ -236,12 +264,86 @@ def _capabilities() -> dict:
                          for name in COMMANDS}}
 
 
-def _registry_status(path: Path) -> dict:
+def _adopted_before(journal: PointerJournal, seq: int) -> str | None:
+    """The ``adopted`` hash standing before record ``seq`` (records are replayed in order)."""
+    adopted = None
+    for record in journal.records[:seq]:
+        if record["label"] == "adopted":
+            adopted = record["toSha256"]
+    return adopted
+
+
+def _evidence_freshness(journal: PointerJournal, record, corpus: str | None) -> dict:
+    """Fresh or stale evidence of a label's last record against the current hashes (REQ-008).
+
+    Baseline: the ``adopted`` hash the gate was checked against must still be the current one
+    (an ``adopted`` record's own baseline is the one it replaced, so only its internal
+    consistency is checked). Corpus: the gate's corpus hash must equal the hash of the manifest
+    file named now; without a manifest it is ``unknown``, never ``fresh``. Nothing moves."""
+    if record is None:
+        return {"status": "none"}
+    gate = record["gate"]
+    if gate is None:  # experimental move, or a rollback (OD-4: no fresh verdict needed)
+        return {"status": "not-required"}
+    before = _adopted_before(journal, record["seq"])
+    consistent = before is None or gate["baselineSha256"] == before
+    if record["label"] == "adopted":
+        baseline = "fresh" if consistent else "stale"
+    else:
+        baseline = "fresh" if consistent and journal.labels["adopted"] == before else "stale"
+    current = "unknown" if corpus is None else "fresh" if gate["corpusSha256"] == corpus else "stale"
+    status = ("stale" if "stale" in (baseline, current)
+              else "unknown" if current == "unknown" else "fresh")
+    return {"status": status, "baseline": baseline, "corpus": current, "gate": thaw(gate)}
+
+
+def _pointer_view(journal: PointerJournal, registry: ProfileRegistry, corpus: str | None) -> dict:
+    labels = journal.labels
+    views = {}
+    for label in LABELS:
+        last = next((r for r in reversed(journal.records) if r["label"] == label), None)
+        views[label] = {
+            "sha256": labels[label],
+            "lastRecord": None if last is None else {
+                "seq": last["seq"], "kind": last["kind"], "at": last["at"],
+                "fromSha256": last["fromSha256"], "actor": thaw(last["actor"]),
+                "reason": last["reason"], "evidence": thaw(last["evidence"]),
+                "recordSha256": sha256(canonical(thaw(last))).hexdigest()},
+            "evidence": _evidence_freshness(journal, last, corpus)}
+    active = registry.active
+    profile = None if active is None else registry.decisions[active]["profile"]["candidateSha256"]
+    adopted = labels["adopted"]
+    if adopted == profile:
+        case = "both-empty" if adopted is None else "equal"
+    else:
+        case = "adopted-only" if profile is None else "profile-only" if adopted is None else "different"
+    return {"sha256": journal.sha256, "scope": journal.scope, "tip": journal.tip,
+            "history": len(journal.records), "labels": views,
+            "divergence": {"status": "aligned" if adopted == profile else "divergent", "case": case,
+                           "adopted": adopted, "activeProfileCandidateSha256": profile},
+            "corpusManifest": "unread" if corpus is None else "hashed",
+            "limits": ["a label grants nothing: no launch, grant, admission or activation follows",
+                       "pointer records prove binding, not authenticity; the actor is self-asserted "
+                       "and protection is the owner-merged pull request",
+                       "freshness compares recorded hashes with the current adopted pointer and the "
+                       "corpus manifest named now; it does not re-run any verdict and moves nothing"],
+            "executionAuthorization": False}
+
+
+def _registry_status(path: Path, pointers: Path | None = None, corpus: Path | None = None) -> dict:
+    if pointers is None and corpus is not None:
+        raise CliRefusal("pointers-required")
     registry = ProfileRegistry.from_bytes(_read(path))
+    view = None
+    if pointers is not None:
+        journal = PointerJournal.from_bytes(_read(pointers))
+        if journal.scope != registry.scope:
+            raise CliRefusal("scope-mismatch")
+        view = _pointer_view(journal, registry, None if corpus is None else corpus_sha256(corpus))
     decisions = registry.decisions
     last = registry.journal[-1] if registry.journal else None
     active = registry.active
-    return {"sha256": registry.sha256, "scope": registry.scope,
+    result = {"sha256": registry.sha256, "scope": registry.scope,
             "automaticPromotion": AUTOMATIC_PROMOTION, "ordinaryUseActivation": _ACTIVATION,
             "active": None if active is None else {
                 "decisionSha256": active, "profile": thaw(decisions[active]["profile"])},
@@ -253,6 +355,9 @@ def _registry_status(path: Path) -> dict:
             "journal": {"entries": len(registry.journal),
                         "lastEvent": None if last is None else last["event"],
                         "lastAt": None if last is None else last["at"]}}
+    if view is not None:
+        result["pointers"] = view
+    return result
 
 
 def _pick(value, keys: tuple[str, ...], counts: tuple[str, ...] = ()) -> dict:
@@ -277,6 +382,44 @@ def _stratum(value) -> dict:
     return data
 
 
+def _regression_summary(value, digest: str, trusted: str | None) -> dict:
+    """The SPEC-083 report view: class, verdict and bounded claim text; nothing is re-derived."""
+    if value.get("executionAuthorization") is not False:
+        raise CliRefusal("invalid-evaluation")
+    kind = value.get("class")
+    out = {"sha256": digest, "authenticity": "unverified" if trusted is None else "hash-matched",
+           "format": REGRESSION_REPORT, "class": kind, "limits": list(_REGRESSION_LIMITS),
+           "ordinaryUseActivation": _ACTIVATION}
+    if kind == "capability":
+        if (set(value) & {"result", "promotionEligible", "regressionSummary"} or value.get("claimText") is not None
+                or type(value.get("counts")) is not dict or type(value.get("passK")) is not dict):
+            raise CliRefusal("invalid-evaluation")
+        return out | {"verdict": None, "promotionEligible": False, "claimText": None,
+                      "tasks": len(value["counts"])}
+    result, claim = value.get("result"), value.get("claimText")
+    if (kind != "regression" or result not in REGRESSION_VERDICTS + ("descriptive-only",)
+            or value.get("promotionEligible") is not (result == "noninferior")
+            or type(value.get("causes")) is not list
+            or not all(type(cause) is str and len(cause) <= 64 for cause in value["causes"])
+            or type(value.get("registrationSha256")) is not str
+            or _HASH.fullmatch(value["registrationSha256"]) is None):
+        raise CliRefusal("invalid-evaluation")
+    if result == "noninferior":
+        if type(claim) is not str or _REGRESSION_CLAIM.match(claim) is None:
+            raise CliRefusal("invalid-evaluation")
+    elif claim is not None:
+        raise CliRefusal("invalid-evaluation")
+    out |= {"registrationSha256": value["registrationSha256"], "verdict": result,
+            "promotionEligible": value["promotionEligible"], "causes": value["causes"],
+            "claimText": claim, "summarySha256": None}
+    if "regressionSummary" in value:
+        if (type(value.get("summarySha256")) is not str
+                or value["summarySha256"] != regression_digest(value["regressionSummary"])):
+            raise CliRefusal("invalid-evaluation")
+        out["summarySha256"] = value["summarySha256"]
+    return out
+
+
 def _evaluation_summary(args) -> dict:
     trusted = None if args.sha256 is None else _hash(args.sha256)
     raw = _read(args.report)
@@ -289,6 +432,8 @@ def _evaluation_summary(args) -> dict:
         raise CliRefusal("invalid-json") from None
     if canonical(value) != raw:
         raise CliRefusal("non-canonical")
+    if type(value) is dict and value.get("format") == REGRESSION_REPORT:
+        return _regression_summary(value, digest, trusted)
     data = _pick(value, ("format", "registrationSha256", "cohort", "strata", "rows",
                          "costReportSha256", "pendingEndpoints", "executionAuthorization"))
     if (data["format"] != REPORT_FORMAT or data["executionAuthorization"] is not False
@@ -428,15 +573,123 @@ def _prepare(args) -> dict:
     return {"receipt": thaw(receipt)}
 
 
+def _open_leaf(path, dir_fd: int | None = None) -> int:
+    """Descriptor of a real directory named by ``path``: ancestors may be links (a temporary
+    root under /var is), the final component may not. Absent is unreadable, a link is unsafe."""
+    try:
+        return os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+    except FileNotFoundError:
+        raise CliRefusal("input-unreadable") from None
+    except OSError:  # a link, a file or an unreadable directory
+        raise CliRefusal("unsafe-root") from None
+
+
+def _descriptor_path(fd: int, path) -> str:
+    """The real path of an open directory: from the descriptor where the platform can say it."""
+    if hasattr(fcntl, "F_GETPATH"):  # macOS
+        try:
+            return fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0].decode()
+        except (OSError, UnicodeDecodeError):
+            raise CliRefusal("unsafe-root") from None
+    return os.path.realpath(path)
+
+
+def _identity(path) -> tuple[int, int]:
+    try:
+        info = os.stat(path, follow_symlinks=False)
+    except OSError:
+        raise CliRefusal("unsafe-root") from None
+    return info.st_dev, info.st_ino
+
+
+def _same(path, fd: int) -> bool:
+    info = os.fstat(fd)
+    return _identity(path) == (info.st_dev, info.st_ino)
+
+
+def _run_directory(args) -> tuple:
+    """Manifest, journal path and attempt id of a run directory (ADR 0049 form 1); the hash is
+    computed from the bytes read now, so it proves internal consistency only."""
+    root = _open_leaf(args.journal)
+    try:
+        raw = _read("manifest.json", dir_fd=root)
+        manifest = verify_manifest(raw, expected_sha256=sha256(raw).hexdigest(), expected_bindings={})
+        # The journal layer refuses link ancestors, so it gets the real path of the descriptor we
+        # hold; the path must still name that directory and its journal the one listed below.
+        real = Path(_descriptor_path(root, args.journal))
+        if not _same(real, root):
+            raise CliRefusal("unsafe-root")
+        descriptor = _open_leaf("journal", root)
+    finally:
+        os.close(root)
+    try:
+        if not _same(real / "journal", descriptor):
+            raise CliRefusal("unsafe-root")
+        with os.scandir(descriptor) as entries:
+            suffix = ".start.json"
+            ids = sorted(e.name[:-len(suffix)] for e in entries if e.name.endswith(suffix))
+    except OSError:
+        raise CliRefusal("unsafe-root") from None
+    finally:
+        os.close(descriptor)
+    attempt = args.attempt_id
+    if attempt is None:
+        if len(ids) != 1:
+            raise CliRefusal("attempt-ambiguous", {"attemptIds": ids})
+        attempt = ids[0]
+    return manifest, real / "journal", attempt
+
+
 def _journal(args) -> dict:
-    manifest = _manifest(args.manifest, args.sha256)
+    run_form = args.harness_command == "status" and args.manifest is None
+    if run_form:
+        manifest, journal_path, attempt = _run_directory(args)
+    else:
+        manifest = _manifest(args.manifest, args.sha256)
+        journal_path, attempt = args.journal, args.attempt_id
     now = int(time.time()) if args.now is None else args.now
-    status = inspect_attempt(args.journal.absolute(), manifest, attempt_id=args.attempt_id, now=now)
+    status = inspect_attempt(journal_path.absolute(), manifest, attempt_id=attempt, now=now)
     record = attempt_status_record(status)
     result = {"record": record.to_dict()}
+    if run_form:
+        result["manifestTrust"] = "self-computed"
     if args.harness_command == "recover-inspect":
         result["recovery"] = _recovery(record)
     return result
+
+
+def _check_status_usage(args) -> None:
+    """Flags the shared ``status`` parser cannot require: the four-argument form needs both."""
+    if args.harness_command != "status":
+        return
+    if args.manifest is None:
+        if args.sha256 is not None:
+            args.usage_error("--sha256 needs a manifest argument; a run directory hashes its own manifest")
+    elif args.sha256 is None or args.attempt_id is None:
+        args.usage_error("the following arguments are required: --sha256, --attempt-id")
+
+
+def _resolve_evidence_dir(spec: Path) -> tuple[Path, str | None]:
+    """``<spec>/evidence`` stands for its spec directory when it has no tasks file of its own.
+    A parent without ``tasks.md`` refuses in ``_evidence`` with the same stable code as before."""
+    descriptor = _open_directory(spec)
+    try:
+        if Path(spec).name != "evidence" or _is_file("tasks.md", descriptor):
+            return spec, None
+    finally:
+        os.close(descriptor)
+    if ".." in Path(spec).parts:  # lexical normalisation would name a different parent
+        raise CliRefusal("unsafe-root")
+    given = Path(os.path.abspath(spec))
+    os.close(_open_leaf(given.parent))  # the spec directory itself may not be a link
+    return given.parent, given.parent.name
+
+
+def _is_file(name: str, dir_fd: int) -> bool:
+    try:
+        return stat.S_ISREG(os.lstat(name, dir_fd=dir_fd).st_mode)
+    except OSError:
+        return False
 
 
 def _dispatch(args) -> dict:
@@ -452,11 +705,19 @@ def _dispatch(args) -> dict:
     if command == "capabilities":
         return _capabilities()
     if command == "registry-status":
-        return _registry_status(args.registry)
+        if args.registry is None:
+            default = Path.cwd() / REGISTRY  # the current directory only: no walk-up, no home
+            if not os.path.lexists(default):
+                return {"status": "none-found", "searched": [str(default)],
+                        "ordinaryUseActivation": _ACTIVATION}
+            return _registry_status(default, args.pointers, args.corpus_manifest) | {"registryFile": str(default)}
+        return _registry_status(args.registry, args.pointers, args.corpus_manifest)
     if command == "evaluation-summary":
         return _evaluation_summary(args)
     if command == "evidence":
-        return _evidence(args.spec_dir)
+        spec, resolved = _resolve_evidence_dir(args.spec_dir)
+        view = _evidence(spec)
+        return view if resolved is None else view | {"resolvedSpecDir": resolved}
     return _journal(args)
 
 
@@ -465,10 +726,11 @@ def _emit(value: dict) -> None:
 
 
 def run(args) -> int:
+    _check_status_usage(args)
     try:
         result = _dispatch(args)
     except (CliRefusal, RecordError, ManifestError, JournalError, SurfaceError,
-            PromotionError) as exc:
+            PromotionError, PointerError) as exc:
         extra = exc.extra if isinstance(exc, CliRefusal) else {}
         _emit({"status": "refused", "reason": exc.reason, "executionAuthorization": False, **extra})
         return 2

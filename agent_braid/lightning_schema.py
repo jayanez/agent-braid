@@ -336,7 +336,8 @@ PROMPT_SETS = ('development', 'held-out', 'v2-feedback', 'v2-validation', 'v2-te
                'spec090-pilot',  # SPEC-090 T020: development prompts of the gate A noise pilot (REQ-039)
                'spec090-stop-check',  # SPEC-090 T024 v2: fresh development prompts of the stop lever A/A check
                'spec091-noise-pilot', 'spec091-dev-factorial',
-               'spec091-lever-screening', 'spec091-factorial-2x2')  # SPEC-091 T008, T009, T018, T012 (REQ-035)
+               'spec091-lever-screening', 'spec091-factorial-2x2',  # SPEC-091 T008, T009, T018, T012 (REQ-035)
+               'spec090-gate-a-twin', 'spec090-gate-a-split')  # SPEC-090 T022 tripwire twin, T017 held-out split
 LABELS = ('pipeline-only', 'host-run')
 BUDGET_STOPS = ('unit-cap', 'five-hour-headroom', 'weekly-stop', 'window-reset', 'window-reset-imminent')
 REFUSALS = ('route-unverified', 'credential-leak', 'canary-hit', 'rollout-timeout', 'hook-failed', 'host-failed',

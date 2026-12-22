@@ -42,7 +42,7 @@ fallback (b), the design-effect-adjusted exact bound, as recorded by T004, T005 
   zero at α 0.05, action hold and re-baseline.
 - **Repetitions (REQ-007).** Three per prompt; a missing result is a failed repetition.
 - **Stop after the first attempt (2026-12-02 addendum).** A gate A rollout stops right after the result of its first
-  `analyze-work` call only when `evidence/stop-check.json` on `develop` is the T024 report of the frozen T024 protocol
+  `analyze-work` call only when `evidence/stop-check-2.json` on `develop` is the T024 report of the frozen T024 protocol
   with `"passed": true` at the moment the session starts; otherwise it runs to its end. The scored first attempt is the
   same either way. The run records which applied.
 - **Gate 0.** Static first, with zero rollouts (T023): every split reference answer scores valid and a rule-violating
@@ -101,7 +101,7 @@ tool-call and skill-invoked counts; A/A anchor results; every frozen hash. No LL
 - Plugin commit (OD-17 (a), arm under test): `3f7aaae7c987aa921e8b8b1cbf1aa7a2db87fb6b`
 - Canonical analyze skill sha256: `c1c9c5e8a5bd9b3dc18cbfd12d220541f3e40559065860c4dcdc14978310fa41`
 - Packaged analyze skill sha256: `24829e6626b0601f05f750046f49c050e0ff054161fc87f30e76c6b2dcf03ee0`
-- Stop after first attempt: only if the T024 report of protocol `a0b8bda946287b34bbfe3223ef27b8a9b2ecf67afd37cc859aa9fa917e7a6033` passed
+- Stop after first attempt: only if the T024 report of protocol `1643291059a2b8e0b9fd5536f4591e217966afc4c2cc3aa4f9635543296859f8` passed
 - `specs/090-lightning-evaluation-v2/prompts/gate-a/pool.json` sha256: `bac4ce5ff638a08ad4f71fc3e6a95b07b801799c90989552ec9acf74a1a196a9` (125 items)
 - `specs/090-lightning-evaluation-v2/prompts/gate-a/split.json` sha256: `152af60c3c15634dc8a5cf30889e90c508420fb8be8c9847fb3e8864bc90c5f6` (100 items)
 - `specs/090-lightning-evaluation-v2/prompts/gate-a/reserve.json` sha256: `c9ce94c03159d50242d88b5d28443a06a7481f0ab334b89272244b5eacb0fc1b` (5 items)
@@ -120,3 +120,4 @@ tool-call and skill-invoked counts; A/A anchor results; every frozen hash. No LL
 - T016-sensitivity simulation record `specs/090-lightning-evaluation-v2/evidence/sim-decisions-q02.json` sha256: `82499a0d78a97bacbee8157396504e10241af4d08b8fd8978afa0e67d5ecf269`
 - T016-params simulation record `specs/090-lightning-evaluation-v2/evidence/sim-decisions-params.json` sha256: `72fb7d1d2cb352d61969417135d003e86dd232aac9543570154eeab84b0cae43`
 - Content commit on develop: `3f7aaae7c987aa921e8b8b1cbf1aa7a2db87fb6b`
+- Re-frozen (T016, 2026-12-02, owner option B): the stop rule names the passing T024 v2 report `specs/090-lightning-evaluation-v2/evidence/stop-check-2.json` of protocol `1643291059a2b8e0b9fd5536f4591e217966afc4c2cc3aa4f9635543296859f8` (was `a0b8bda946287b34bbfe3223ef27b8a9b2ecf67afd37cc859aa9fa917e7a6033`); superseded protocol sha256 `75b8d11678150f97749dfc81bae8a67dfb39523d4f932c9bbb53b80cabce34c1`; v2 report on develop commit `cd1a0bdcb522168671d4a0f687e8ab7a4a2571f5`. No other value changed.

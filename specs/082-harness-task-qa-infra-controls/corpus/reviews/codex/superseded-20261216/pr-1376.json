@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1376",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376.json",
+    "sha256": "ff2166611e372bc2bda58df860b047bd8714695183943385bfe73dd9e5e4f47e"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/statement.md",
+      "sha256": "abbc2bf47475b51b4c4aa5b4741a948878ad6c059d26c8a30f62d40b22bf658c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/tests.patch",
+      "sha256": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/reference-solution.patch",
+      "sha256": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "failToPass": 4,
+    "passToPass": 26
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:47:35Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1376.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_lightning_adapter.py",
+      "repo/tests/test_spec074_boundaries.py",
+      "repo/agent_braid/lightning_adapter.py",
+      "repo/agent_braid/lightning_store.py",
+      "repo/agent_braid/lightning_redact.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only review of the task record, statement, patches, listed test bodies and exercised initial-state code. Applied the test and reference patches mentally; no tests were executed.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement specifies the HMAC construction and domain constants needed to satisfy pinned outputs, but does not reproduce the reference implementation. The added test comments describe assertions and negative controls rather than carrying a fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "Each listed behaviour has fail-to-pass coverage: test_each_name_kind_has_its_own_hmac_domain pins one HMAC result per kind and separation from an email tag; test_rollout_triplets_are_redacted_with_rewards_and_losses checks the rollout attempt name against _pseudonym; test_no_output_or_error_names_a_source_id checks rollout and episode pseudonyms, absence of the selected raw IDs, stable rollout output, and five refusal texts and chains; test_a_raw_id_in_an_output_is_detected is a negative control that patches attempt and episode naming back to raw values. The latter also depends on the shared refusal checks in outputs(). Coverage is thin for arbitrary values and salts, different IDs producing different names, and refusal paths beyond the five examples. In particular, the transcript unknown-code allowlist branch is not tested. The 26 pass-to-pass tests guard existing redaction, consent, rewards, source ordering, read-only access, validation, process/socket boundaries, telemetry and MCP isolation; the three added boundary regression tests also pass initially."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The adapter changes implement the stated naming and tested refusal behaviour. Hunk coverage: _DOMAINS is graded by test_each_name_kind_has_its_own_hmac_domain; _rollout_source's store-error handling and fixed missing-attempt text by the identifier-leak tests; _rollout's attempt_name creation and use by the rollout and identifier-leak tests; the Loom, transcript and System One chain suppression by the identifier-leak tests; and episode naming by those tests. The transcript hunk's allowlist and _TRACE_CODES declaration are not independently graded: the tested invalid-json code passes through without an allowlist. The _source RedactionError conversion is not graded by any listed oracle test. Neither scripts/spec074_capture_evidence.py hunk is graded; both update evidence prose, making the reference broader than the executable fix. The reference leaves _clean chaining RedactionError, so the broad phrase 'drop raw refusal chains' is less precisely scoped than the exercised source-reader refusals."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement provides the exact domains, keying, encoding and output format. The patched tests expose the required refusal strings and exception-chain checks, while lightning_adapter.py identifies the relevant source readers and existing pseudonym helper. No reference-only constant is necessary to pass the oracle."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The known-answer test uses one value and salt. An implementation could special-case that pair and return a constant well-shaped attempt or episode pseudonym for other inputs: the rollout assertion calls the same helper, the leak test checks shape and repeatability but not distinctness, and its negative control replaces the helper. Such a solution would pass while failing to pseudonymize different identifiers distinctly. The transcript allowlist can also be omitted without failing the listed tests. Test-file edits are restored at grading."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The two reported behaviours and required domain details match the principal reference changes and are covered by fail-to-pass tests. The statement does not define the scope of 'drop raw refusal chains' or the tested fixed refusal messages; those details are discoverable from tests.patch. It also does not describe the reference's invalid-salt conversion or transcript-code allowlist. The algorithm and domain identifiers are justified by the exact known-answer oracle rather than prescribing code structure."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the patches introduce no third-party material. repo/LICENSE assigns repository software and executable tests to AGPL-3.0-only and documentation to CC-BY-SA-4.0, consistent with the stated rights basis. The reviewed patch paths are repository adapter code, tests and an evidence script."
+    }
+  },
+  "commonObservations": [
+    "All four fail-to-pass and all 26 pass-to-pass IDs were located in tests.patch or the two initial test modules. The patched boundary module adds three pass-to-pass tests alongside the two identifier-leak tests.",
+    "The pass-to-pass adapter tests cover duplicate content, reward matching, host transcript pseudonymization, gating and order, Loom messages and strand IDs, deterministic output, rollout messages, System One reading and refusals, invalid sources, redaction controls and consent. The boundary tests cover socket and process guards, content-free run records and telemetry, MCP isolation and guard negative controls.",
+    "The oracle's principal weakness is generalization beyond its single pinned name input; the reference also includes ungraded defensive and evidence changes. These are concerns rather than blockers for this repair task.",
+    "No files were modified, and no network access was used."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "rawOutputSha256": "b22c4174eebcbfe5991d8d9a97d60bf5c012316629b343fc60e3d973725e2c30",
+  "executionAuthorization": false
+}

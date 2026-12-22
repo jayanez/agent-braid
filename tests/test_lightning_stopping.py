@@ -163,6 +163,15 @@ class ResumeTests(Base):
         resumed, _ = self.run_algo('gepa', cfg, resume=True, source=self.source(), models=pinned)
         self.assertIsNone(resumed['refusal'])
 
+    def test_resume_that_omits_the_pinned_host_models_is_refused(self):
+        cfg = profile('gepa', rounds=2)
+        pinned = {'claude-code': 'claude-sonnet-5-5'}
+        self.run_algo('gepa', cfg, evaluator=Evaluator(quota_after=2), source=self.source(), models=pinned)
+        with self.assertRaises(runner.RunnerError) as caught:
+            self.run_algo('gepa', cfg, resume=True, source=self.source(), models=None)
+        self.assertEqual(caught.exception.code, 'resume-diverged')
+        self.assertIn('host models', str(caught.exception))
+
     def test_resume_at_another_commit_is_refused_even_for_a_working_tree_source(self):
         cfg = profile('gepa', rounds=2)
         self.run_algo('gepa', cfg, evaluator=Evaluator(quota_after=2), source=self.source())

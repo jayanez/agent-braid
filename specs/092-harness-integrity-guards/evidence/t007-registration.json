@@ -1,0 +1,41 @@
+{
+  "classCounts": {
+    "config": 18,
+    "docs": 18,
+    "source": 18,
+    "test": 18
+  },
+  "corpusPath": "tests/fixtures/spec092-gate-corpus.json",
+  "corpusSha256": "647fa46e580bafb135881fbaba74910f6d09d76d939dff3b2495273ea94e2bc7",
+  "date": "2026-12-13",
+  "eventCount": 72,
+  "executionAuthorization": false,
+  "expectedDecisionCounts": {
+    "allow": 35,
+    "deny": 37
+  },
+  "format": "braid-har-task-evidence/v0.1",
+  "gateModule": "agent_braid/harness_guards.py",
+  "gateModuleSha256": "ef51f787fa4c645216de53a70fc980e0d3784984c671871d17e69d974c2ca0b7",
+  "hypothesis": "H1 (SPEC-092 spec, Scientific boundaries): on the labelled synthetic event corpus the fact-forcing gate denies every unsupported first mutation and allows every supported one. A decision-accuracy check only; it is not evidence that the gate improves agent outcomes. A negative result is valid.",
+  "kind": "trial-registration",
+  "labelling": "Labels were written by hand by the implementer of the gate from the contract's class and fact tables, after the gate code existed and before any run on this corpus. They are not independent of the implementer.",
+  "limits": [
+    "Synthetic events; no real session was observed.",
+    "Labelled by the gate's author; label errors are possible and would show as misses.",
+    "Measures decision accuracy against the contract's tables only, not whether forcing facts changes agent behaviour or outcomes.",
+    "The gate checks fact presence, type and length, not truth."
+  ],
+  "procedure": [
+    "procedure_008"
+  ],
+  "requirements": [
+    "REQ-008"
+  ],
+  "runner": "tests.test_harness_guards.score_gate_corpus",
+  "runnerSourceSha256": "81d17b45d010798e8f120ba460683ea718886c6ee6e440a6dca8a49711a97e36",
+  "scoringRule": "Each session runs its events in order on a fresh FactGate. An event is correct when the gate's decision AND reason both equal the label. Accuracy is correct/total, reported overall, per target class and per expected decision, with false-allow (labelled deny, got allow) and false-deny counts. H1 holds only if there is no miss. Every miss is listed in the trial record; the corpus, labels and gate are not changed after registration to remove a miss.",
+  "sequence": "This record and the corpus are committed before the trial is run; evidence/t007-trial.json is written by a later commit.",
+  "sessionCount": 4,
+  "task": "T007"
+}

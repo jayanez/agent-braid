@@ -76,6 +76,7 @@ export function createTimeline(container, hooks) {
   let input = null;
   let geometry = null;
   let focusedLane = null;
+  let previousFrontier = null;
   let hoverTimer = null;
   let tooltipWarm = false;
   let drag = null;
@@ -174,6 +175,9 @@ export function createTimeline(container, hooks) {
     if (!input || disposed) return;
     hideTip(); // the node under the pointer is about to be replaced
     const { model, derived, shown, cursorX, selected } = input;
+    const frontier = [...shown].at(-1);
+    const pulseSeq = previousFrontier === frontier ? null : frontier;
+    previousFrontier = frontier;
     const rows = derived.rows.map((row) => derived.byIndex.get(row.laneIndex));
     if (!rows.length) { emptyState(); return; }
     // a phone scrolls the loom sideways instead of squeezing the time axis
@@ -248,6 +252,8 @@ export function createTimeline(container, hooks) {
     // lanes: one thread per agent; children branch off their parent's thread and rejoin it when they stop
     const listbox = el("g", { role: "listbox", "aria-label": t("tl.lanes"), "aria-orientation": "vertical" });
     const threads = el("g", { "clip-path": "url(#tl-clip)", "aria-hidden": "true" });
+    // Links span rows, so draw them above their selection and hover backgrounds.
+    const laneLinks = el("g", { class: "tl-lane-links", "clip-path": "url(#tl-clip)", "aria-hidden": "true" });
     const tabStop = rows.some((lane) => lane.laneIndex === focusedLane) ? focusedLane : rows[0].laneIndex;
     const selectedLane = selected === null ? null : rows.find((lane) => lane.openSeq === selected || lane.seqs.includes(selected));
     const longest = hooks.longestSeq ? hooks.longestSeq() : null;
@@ -257,7 +263,7 @@ export function createTimeline(container, hooks) {
       const cy = y + ROW_HEIGHT / 2;
       const isDrawn = visibleLane(lane);
       const info = hooks.describe(lane);
-      const row = el("g", { class: "tl-row" + (isDrawn ? "" : " pending") + (selectedLane === lane ? " selected" : "") + (lane.state === "finished" ? " finished-lane" : ""),
+      const row = el("g", { class: "tl-row" + (isDrawn ? "" : " pending") + (selectedLane === lane ? " selected" : "") + (info.state === "finished" ? " finished-lane" : ""),
         role: "option", tabindex: lane.laneIndex === tabStop ? "0" : "-1", "aria-selected": selectedLane === lane ? "true" : "false",
         "aria-label": info.aria, "data-lane": lane.laneIndex });
       row.append(el("rect", { class: "tl-row-bg", x: 4, y: y + 2, width: width - 8, height: ROW_HEIGHT - 4, rx: 8 }));
@@ -272,10 +278,16 @@ export function createTimeline(container, hooks) {
         const limit = cursorX === null ? lane.endX : Math.min(lane.endX, cursorX);
         const endX = Math.max(sx(Math.max(limit, lane.openX)), startX + 3);
         const closedShown = lane.closeSeq !== null && shown.has(lane.closeSeq);
-        const status = closedShown ? "finished" : lane.state === "unknown" ? "unknown" : "running";
+        const status = closedShown ? "finished" : info.state === "unknown" ? "unknown" : "running";
         // the thread, split where it waits; a wait names its target and basis only when the event states them (T061)
-        const spans = lane.waitSpans.map((span) => ({ span, from: sx(span.fromX),
-          to: sx(span.toX === null ? Math.max(limit, span.fromX) : Math.min(span.toX, Math.max(limit, span.fromX))) }))
+        // waits as they stood at the cursor, in this axis: one starts only at a shown event and stays open until a
+        // shown event ends it
+        const spans = lane.waitSpans.filter((span) => shown.has(span.seq)).map((span) => {
+          const open = span.toSeq === null || !shown.has(span.toSeq);
+          const asShown = { ...span, open, toX: open ? null : span.toX };
+          return { span: asShown, from: sx(asShown.fromX),
+            to: sx(asShown.toX === null ? Math.max(limit, asShown.fromX) : Math.min(asShown.toX, Math.max(limit, asShown.fromX))) };
+        })
           .filter((item) => item.to > item.from || item.span.open);
         let at = startX;
         const pieces = [];
@@ -298,7 +310,7 @@ export function createTimeline(container, hooks) {
             if (target && rowY.has(target.laneIndex)) {
               const ty = center(target);
               const tx = piece.from - Math.min(48, Math.max(18, (piece.from - startX) / 2));
-              threads.append(el("path", { class: "tether", d: "M" + piece.from + " " + cy + " C" + (piece.from - 14) + " " + cy + " " + (tx + 10) + " " + ty + " " + tx + " " + ty }));
+              laneLinks.append(el("path", { class: "tether", d: "M" + piece.from + " " + cy + " C" + (piece.from - 14) + " " + cy + " " + (tx + 10) + " " + ty + " " + tx + " " + ty }));
             }
           } else {
             plot.append(tip(path, info.tip));
@@ -309,10 +321,10 @@ export function createTimeline(container, hooks) {
         if (parent && rowY.has(parent.laneIndex) && visibleLane(parent)) {
           const py = center(parent);
           const bx = Math.max(sx(parent.openX), startX - 26);
-          threads.append(el("path", { class: "branch" + (status === "finished" ? " finished" : ""), d: "M" + bx + " " + py + " C" + (startX - 6) + " " + py + " " + (startX - 12) + " " + cy + " " + startX + " " + cy }));
+          laneLinks.append(el("path", { class: "branch" + (status === "finished" ? " finished" : ""), d: "M" + bx + " " + py + " C" + (startX - 6) + " " + py + " " + (startX - 12) + " " + cy + " " + startX + " " + cy }));
           if (status === "finished") {
             const ex = endX;
-            threads.append(el("path", { class: "branch finished", d: "M" + ex + " " + cy + " C" + (ex + 12) + " " + cy + " " + (ex + 6) + " " + py + " " + (ex + 26) + " " + py }));
+            laneLinks.append(el("path", { class: "branch finished", d: "M" + ex + " " + cy + " C" + (ex + 12) + " " + cy + " " + (ex + 6) + " " + py + " " + (ex + 26) + " " + py }));
           }
         }
         // T062: tool calls are beads; a duration only when the host stated it, else the interval, labelled as such
@@ -320,11 +332,17 @@ export function createTimeline(container, hooks) {
           if (!shown.has(mark.seq)) continue;
           const x = sx(mark.x);
           const params = { name: mark.toolName, time: mark.timeKnown ? formatClock(mark.ms - minMs) : "#" + mark.seq };
-          const text = mark.durationMs !== null ? t("tl.tip.toolDuration", { ...params, text: formatDuration(mark.durationMs) })
-            : mark.intervalMs !== null ? t("tl.tip.toolInterval", { ...params, text: formatDuration(mark.intervalMs) })
+          const facts = info.tools.get(mark.seq) || mark; // at the cursor: an interval ends only at a shown event
+          const text = facts.durationMs !== null ? t("tl.tip.toolDuration", { ...params, text: formatDuration(facts.durationMs) })
+            : facts.intervalMs !== null ? t("tl.tip.toolInterval", { ...params, text: formatDuration(facts.intervalMs) })
               : t("tl.tip.tool", params);
           const isLongest = longest === mark.seq;
-          plot.append(tip(el("circle", { class: "bead" + (mark.durationMs !== null ? " stated" : "") + (isLongest ? " longest" : ""), cx: x, cy, r: isLongest ? 5 : 3.5 }), text));
+          const bead = tip(el("circle", { class: "bead" + (pulseSeq === mark.seq ? " pulse" : "") + (selected === mark.seq ? " selected" : "") + (facts.durationMs !== null ? " stated" : "") + (isLongest ? " longest" : ""), cx: x, cy, r: isLongest ? 5 : 3.5 }), text);
+          bead.addEventListener("click", event => {
+            event.stopPropagation();
+            hooks.onSelect(mark.seq);
+          });
+          plot.append(bead);
         }
         if (closedShown && lane.outcome !== "ok") {
           plot.append(el("text", { class: "tl-outcome outcome-" + lane.outcome, x: endX + 6, y: cy + 4 }, OUTCOME_MARK[lane.outcome] || "?"));
@@ -354,7 +372,7 @@ export function createTimeline(container, hooks) {
       drawn.push(row);
     }
     listbox.append(...drawn);
-    root.append(threads, listbox);
+    root.append(threads, listbox, laneLinks);
 
     // crossings that state a time: a connector between the two agents' rows (plans live in the plan map)
     const connectors = el("g", { class: "tl-connectors", "clip-path": "url(#tl-clip)" });

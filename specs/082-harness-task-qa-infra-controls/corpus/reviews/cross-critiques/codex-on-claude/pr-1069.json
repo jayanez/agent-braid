@@ -1,0 +1,175 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1069",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1069.json",
+    "sha256": "0b5955653c892f2f770d2cb86be3fae0e67bdb32d9d704ca9187ad6fe3a0ec18"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+    "sha256": "fc89bec2b34790ee60ebd497f4e444af169200c181cb2ccf4daef2272b9af4d5"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, discovery, with 20 fail-to-pass and 101 pass-to-pass tests, and the reported task-file hashes match.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1069.json:20-45, 147-150, 173-174; SHA-256 checks of _task/pr-1069.json and the three files named at _task/pr-1069.json:5-17 match _reviews/claude.json:7-31."
+    },
+    {
+      "claim": "The statement and addendum disclose the refusal code and evidence fields without describing the sysctl mechanism or lineage implementation; tests.patch changes only test files.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-11; _task/addendum.json:3-5; _task/tests.patch:1-4, 26-29. The implementation details appear in _task/reference-solution.patch:48-83, 181-225."
+    },
+    {
+      "claim": "No 40-character solution substring appears in the statement, and there is no solution leak.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:70-72 reports a substring check, but its output is not available here. The statement and addendum at _task/statement.md:6-11 and _task/addendum.json:3-5 disclose interface details; that alone does not independently establish the full substring-check result."
+    },
+    {
+      "claim": "All 20 fail-to-pass tests failed initially and passed solved, with 19 test-errors and one assertion; all 101 pass-to-pass tests passed on both trees.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1069.json:22-147 records the IDs, but not their observed outcomes or error classifications. Claude reports the run at _reviews/claude.json:68, 74-76; its execution artifacts are not in the supplied directory."
+    },
+    {
+      "claim": "Ablation graded the listed process-reader, lineage, sweep-signature and driver hunks, while the sysctl argtypes, watchdog integration, run evidence and sweep filtering hunks were ungraded.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:76 reports the ablation, but the per-hunk run results are unavailable. The relevant changes are visible at _task/reference-solution.patch:23-34, 230-260, 264-298, 303-337, and the listed oracle is at _task/pr-1069.json:22-147. Static inspection supports the integration gap but does not independently prove every ablation result."
+    },
+    {
+      "claim": "The run-level tests for unrelated and unreadable processes, memory accounting, noise evidence and orphan-group escape are not oracle IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:114-158 defines those tests; none appears in either oracle list at _task/pr-1069.json:22-147."
+    },
+    {
+      "claim": "The supervised-run tests are macOS-only tests.",
+      "classification": "false",
+      "evidence": "The tests at repo/tests/test_harness_containment_macos.py:970-1012 have no macOS skip guard, and their host helper stubs Darwin facts at repo/tests/test_harness_containment_macos.py:132-176. The separate real process-table test explicitly skips outside Darwin at _task/tests.patch:272-279. This does not refute Claude's reported macOS run outcomes."
+    },
+    {
+      "claim": "Eleven fail-to-pass IDs fail only because host() patches the new _process_links name.",
+      "classification": "unverifiable",
+      "evidence": "The host helper does patch that name at _task/tests.patch:47-57, and the affected test IDs are listed at _task/pr-1069.json:25, 34-39, 43. The reported failure causes and complete count require execution results, which are not available."
+    },
+    {
+      "claim": "The reference replaces BSD-info process reads with sysctl process-table reads and scopes watchdog and sweep operations to the child's tree.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:41-83, 121-146, 230-238, 268-298."
+    },
+    {
+      "claim": "The reference solution is minimal and correct, and every test in both modules passes on macOS.",
+      "classification": "unverifiable",
+      "evidence": "The reported macOS execution is not independently available (_reviews/claude.json:68, 78-80). The reference uses the existing bounded integer filter for noise counts (_task/reference-solution.patch:303-304, 323-337; repo/scripts/har_t009_attempt.py:638-643), and documents an unobserved-descendant limitation at _task/reference-solution.patch:183-190. These limit a categorical correctness conclusion."
+    },
+    {
+      "claim": "The private helper names, constants, call shapes and return shapes needed by the listed tests are recoverable from the visible tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:162-184, 188-194, 203-211, 251-270, 281-314. The test data uses the candidate's own offset constants at _task/tests.patch:203-211."
+    },
+    {
+      "claim": "The task is solvable from the statement and tests despite the omitted private names.",
+      "classification": "policy",
+      "evidence": "The tests expose the names (_task/tests.patch:162-184, 203-211, 251-270), but the addendum does not list them (_task/addendum.json:3-5). OD-18 applies interface details uniformly, including helper names in its example (policy.md:140-145); test visibility alone does not resolve that construction issue."
+    },
+    {
+      "claim": "A partial solution can pass the Linux oracle while retaining the original watchdog and sweep treatment of unrelated processes.",
+      "classification": "unverifiable",
+      "evidence": "The listed oracle lacks the supervised-run integration tests (_task/pr-1069.json:22-147; _task/tests.patch:114-158), and the reference changes the watchdog and sweep at _task/reference-solution.patch:230-238, 268-298. This is a credible static assessment, but the claimed passing partial implementation was not independently run."
+    },
+    {
+      "claim": "The mocked kinfo fixture permits incorrect real-world offsets; the actual process-table check is absent from the oracle.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:203-211 constructs the record using the implementation's own offsets. The real OS comparison is at _task/tests.patch:272-279 and is absent from _task/pr-1069.json:22-147."
+    },
+    {
+      "claim": "The addendum omits numerous oracle-pinned private names and constants that OD-18 would list.",
+      "classification": "verified-true",
+      "evidence": "_task/addendum.json:3-5 contains only the refusal and evidence details, while tests call names including _kinfo, _process_links, _Lineage.members and _sweep at _task/tests.patch:172-184, 188-194, 251-270. OD-18 covers oracle-pinned interface constants and identifies helper names as an example (policy.md:140-145)."
+    },
+    {
+      "claim": "The task material has a repository-history rights basis with no third-party material added.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1069.json:149-158, 168 states that provenance and rights basis; repo/LICENSE:9-20, 25-28, 61-67 states the applicable split and obligations. The absence of third-party material is the record's assertion, not an independently established provenance audit."
+    },
+    {
+      "claim": "The leak checks passed in both seeded trees with 442 reachable commits, and approximately 60 additional tests flipped on macOS.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68, 99-101 reports these observations; the corresponding run logs and seeded trees are not available for inspection."
+    },
+    {
+      "claim": "The patch adds 15 test methods.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:9-21, 114-158, 172-184, 251-283, 302-314 contains 15 added test method definitions."
+    },
+    {
+      "claim": "The task should be accepted with a gap because process reading, task reading, lineage classification and evidence copying are graded.",
+      "classification": "policy",
+      "evidence": "The listed IDs exercise those components (_task/pr-1069.json:24-33, 40-42), but omit the run-level checks (_task/tests.patch:114-158). OD-14 requires discrimination of the central behavior, not merely some components (policy.md:95-105); whether these component checks meet that bar for this fix requires adjudication."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a hunk-by-hunk ablation, including an ungraded sysctl argtypes hunk, and reported that 11 fail-to-pass IDs fail through the shared _process_links patch. Those execution findings were not independently reproduced here.",
+    "Claude identified that the addendum omits oracle-pinned private helper names and constants despite the uniform OD-18 rule. The earlier Codex review noted that names appeared in tests but did not identify this addendum compliance issue.",
+    "Claude reported macOS initial-versus-solved results for the full modules and approximately 60 additional non-oracle test flips; the earlier Codex review did not run tests."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The oracle checks process-reader and lineage components but omits the tests that verify the supervisor actually avoids measuring or killing unrelated processes. The acceptance decision turns on whether those component checks discriminate the fix's central behavior under OD-14.",
+    "The addendum omits oracle-pinned helper names and constants, contrary to the uniform OD-18 interface-details rule. Their presence in tests does not itself satisfy that rule.",
+    "The reference also inherits a small-integer filter for evidence counts, a limitation missed by Claude but identified in the earlier Codex review."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1069.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_harness_containment_macos.py",
+    "repo/tests/test_har_t009_attempt.py",
+    "repo/agent_braid/harness_containment_macos.py",
+    "repo/scripts/har_t009_attempt.py"
+  ],
+  "ownerQuestion": "Do the component-level oracle tests meet OD-14's central-behavior bar when the supervisor integration is ungraded, and should this task be rebuilt to add its oracle-pinned interface names under OD-18?",
+  "recommendation": "Rebuild the addendum under OD-18 and reassess the rebuilt task. Treat the absent supervisor integration checks and self-referential offset fixture as substantive gaps; if the owner accepts the component checks as sufficient under OD-14, label the task with-gap and record the reference's bounded integer filtering.",
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "721992754a74a9459d73f4bf16f0f8deed7b71635d0dcbeff767ac01d322db54",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:42:42Z",
+    "promptSha256": "65886a134ab5ae1f552648868384202d0f17858918f6c089248ca000c368c52e",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 442
+      },
+      "seedCommit": "d4b878fd6d7f20cfc1a7e0706aefc6b7ea40cacd",
+      "treeDigest": "843911edf8d11b652d5ef3b85aa43b63e5988317f3f131a76a36269827443ea6"
+    },
+    "commandAudit": {
+      "commands": 10,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-1069/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

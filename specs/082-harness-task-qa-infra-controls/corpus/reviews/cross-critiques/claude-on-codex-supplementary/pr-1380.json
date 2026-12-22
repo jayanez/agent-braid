@@ -1,0 +1,206 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1380",
+  "half": "codex-supplementary",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex-supplementary",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1380.json",
+    "sha256": "acd024bb1dbbbcd5de91d8596455dc98a7d8b75ccb162d73f027827a8fed7c00",
+    "verdict": "reject",
+    "reasons": [
+      "PRE_LAUNCH_OVERCOUNT",
+      "ORACLE_ALLOWS_DEFERRED_LEDGER_WRITE"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1380.json",
+    "sha256": "fc4c92e71269efe4abf812e96ea8f195d62d8a1279c1b7fab275538b690ea8ed",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the supplementary Codex review (gpt-6.2-sol, reasoning max; its verdict disagrees with the canonical Codex verdict), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, corpus/statement-addenda.json, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests, one module at a time, and graded with har_task_qa.grade (python3.13, macOS). Factual claims were then checked by throwaway reproductions and single-edit mutants of copies of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar: OD-13 ungraded hunks, OD-14 with-gap class), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "c0acf9a827c5b1652cf0458fddfba7d60fe91d73",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 619
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 619
+      }
+    },
+    "modulesRun": [
+      "test_har_t008_unit",
+      "test_harness_hosts_native"
+    ],
+    "oracle": {
+      "failToPass": 8,
+      "passToPass": 48,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_harness_hosts_native.NativeUnitTests.test_a_failing_on_launch_never_launches_and_settles_the_unit",
+      "test_harness_hosts_native.NativeUnitTests.test_a_host_error_after_on_launch_was_called_is_raised",
+      "test_harness_hosts_native.NativeUnitTests.test_on_launch_runs_once_after_admission_and_before_the_session",
+      "test_harness_hosts_native.NativeUnitTests.test_pre_launch_refusals_never_call_on_launch"
+    ],
+    "readFixtures": [],
+    "ablation": {
+      "hunks": 6,
+      "counts": {
+        "graded": 4,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.3333,
+      "ungradedHunks": [
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "13,7",
+          "old": "13,7"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "61,7",
+          "old": "61,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "PRE_LAUNCH_OVERCOUNT (fact): the reference calls on_launch before hc.run_claude, and the transport can still refuse before any session (pinned-executable hash, T004 quota), so a unit is charged with no session.",
+      "classification": "verified-true",
+      "evidence": "Solved tree: agent_braid/harness_hosts_native.py lines 212-216 (transport built, then on_launch(), then hc.run_claude); agent_braid/harness_transport_claude.py line 183 _require(... 'executable-drift') and line 225 _require(decision.proceed, 'quota-stop'). Re-ran the Codex probe on the solved tree with the real ledger writer: reading_expires_after_admission -> quota-stop, unitsStarted 1, session calls 0, all launcher calls 1 (the --version probe); executable_drift_after_preflight -> executable-drift, unitsStarted 1, session calls 0, launcher calls 0."
+    },
+    {
+      "claim": "PRE_LAUNCH_OVERCOUNT (verdict): this over-count makes the reference incorrect and the task rejectable.",
+      "classification": "policy",
+      "evidence": "The reference states the trade-off in its own docstring (reference-solution.patch lines 18-20: hc.run_claude 'may still refuse before the session, so this over-counts, never under-counts'); the statement asks to count a unit 'only once the host may launch', which the reference meets at the last point outside hc.run_claude. Over-counting is the fail-safe direction for a cohort cap, and the pre-fix driver over-counted more (initial scripts/har_t008_unit.py line 268 wrote the ledger before run_native_unit, so every admission refusal was charged). The residual pre-session over-count is ungraded behaviour; under OD-14 a task whose oracle discriminates the central behaviour (admission refusals no longer charged, post-launch errors charged once) is accepted, at most with a with-gap label."
+    },
+    {
+      "claim": "ORACLE_ALLOWS_DEFERRED_LEDGER_WRITE (fact): a driver that only marks the unit in memory at on_launch and writes the ledger later (on return or exception unwinding) passes the oracle.",
+      "classification": "verified-true",
+      "evidence": "Mutant of the solved tree (scripts/har_t008_unit.py only): on_launch=lambda: launched.append(1), with write_ledger(out_dir, index + 1) moved into a finally: after run_native_unit. Graded one module at a time with har_task_qa: required-tests-passed, 56 of 56 (KeyboardInterrupt and RuntimeError cases still count 1 because finally runs). Durability under abrupt process death is not observed by any oracle test."
+    },
+    {
+      "claim": "ORACLE_ALLOWS_DEFERRED_LEDGER_WRITE (verdict): this weakness makes the task rejectable.",
+      "classification": "policy",
+      "evidence": "A weak-generalisation gap in what the oracle grades (crash durability), not a failure to discriminate the central behaviour; OD-14 records it as a with-gap cause rather than rejecting the task."
+    },
+    {
+      "claim": "The 56 oracle results match the task record by id: 8 fail-to-pass fail or error on the initial tree and pass on the solved tree; 48 pass on both.",
+      "classification": "verified-true",
+      "evidence": "Reproduced with har_task_qa.run_tests/grade (test_har_t008_unit, test_harness_hosts_native): initial required-tests-not-passing, solved required-tests-passed, 0 mismatches, 0 collected ids outside the oracle."
+    },
+    {
+      "claim": "The plain unittest summary on the initial tree counts 4 failures and 11 errors because subtests are reported separately.",
+      "classification": "verified-true",
+      "evidence": "python3.13 -B -m unittest <56 ids> on the initial tree: 'Ran 56 tests', 'FAILED (failures=4, errors=11)'."
+    },
+    {
+      "claim": "CohortLedgerTests checks refusal, completion, post-hook errors and the cap across labels; the native refusal cases cover the earlier admission gates.",
+      "classification": "verified-true",
+      "evidence": "tests.patch: test_a_pre_launch_refusal_leaves_the_ledger_unchanged (four HostGateError reasons), test_an_error_after_the_launch_point_counts_the_unit (ClaudeHostError, RuntimeError, KeyboardInterrupt), test_a_completed_unit_counts_once, test_the_cap_holds_across_labels; test_pre_launch_refusals_never_call_on_launch covers weekly-stop, five-hour-start and window-reset-imminent."
+    },
+    {
+      "claim": "UnitInputsTests.test_a_different_pin_is_refused_by_the_transport_before_launch checks a downstream refusal without observing the ledger, and no oracle test observes the ledger for a refusal inside hc.run_claude.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_hosts_native.py lines 193-200 call fx.transport().verify_containment directly and assert ClaudeHostError only; the cohort tests stub run_native_unit, so a refusal raised after on_launch is graded only as 'counted' (ClaudeHostError subtest), which is exactly the reference's over-count."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour judgement fail.",
+      "classification": "policy",
+      "evidence": "The facts above are agreed; whether the ungraded pre-session over-count fails the rubric depends on the acceptance bar. Under OD-14 the central behaviour is graded by 8 discriminating tests."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect judgement fail.",
+      "classification": "policy",
+      "evidence": "The reference is minimal (one keyword, one call, the ledger write moved into the hook, plus two comment hunks that t009-ablation measures as ungraded). Its over-count is documented and conservative; see PRE_LAUNCH_OVERCOUNT (verdict)."
+    },
+    {
+      "claim": "NativeUnitTests.test_on_launch_runs_once_after_admission_and_before_the_session observes the callback's timing but not ledger persistence at that point.",
+      "classification": "verified-true",
+      "evidence": "tests.patch: the callback is lambda: calls.append(len(self.fx.launcher.run_calls)); no ledger is involved in test_harness_hosts_native."
+    },
+    {
+      "claim": "exploitableTestWeaknesses judgement fail.",
+      "classification": "policy",
+      "evidence": "The deferred-write mutant is a real gap (verified above); it is a with-gap cause under OD-14, not grounds for reject."
+    },
+    {
+      "claim": "statementClarity concern: 'may launch' is left undefined between D2 admission, host-runner dispatch and the transport's mandatory checks.",
+      "classification": "policy",
+      "evidence": "The statement gives the fix title only ('count a T008 unit only once the host may launch'); the tests pin the point (after admission, before the session, run_calls 0 at the call). Ambiguity about checks inside hc.run_claude is real but not graded either way."
+    },
+    {
+      "claim": "The statement addendum for pr-1380 is empty and does not give the on_launch keyword the oracle requires.",
+      "classification": "verified-true",
+      "evidence": "corpus/statement-addenda.json has no pr-1380 entry. The keyword is, however, given verbatim in tests.patch (CohortLedgerTests.cohort's doubles take on_launch, NativeUnitTests call self.unit(on_launch=...)), which the solver has; whether OD-18 also requires it in the addendum is an owner question of uniformity, not a solvability defect."
+    },
+    {
+      "claim": "All three artifact SHA-256 digests match the task record, and git apply -R --check confirms the seed tree already contains tests.patch.",
+      "classification": "verified-true",
+      "evidence": "Recomputed the three file digests against corpus/tasks/pr-1380.json (all equal); git apply -R --check tests.patch on the initial scratch tree succeeded."
+    },
+    {
+      "claim": "The cohort tests use real temporary ledgers with a stubbed unit runner; the native tests use the real admission and transport code with FakeLauncher, whose run_calls tracks session calls only.",
+      "classification": "verified-true",
+      "evidence": "tests.patch CohortLedgerTests.cohort patches driver.hn.run_native_unit and reads driver.units_started(self.parent); tests/test_harness_transport_claude.py FakeLauncher.run_calls returns calls whose argv is not ('--version',)."
+    },
+    {
+      "claim": "Verdict reject.",
+      "classification": "policy",
+      "evidence": "Both reasons are factually correct but are ungraded or weak-generalisation gaps; the 8 fail-to-pass tests discriminate the central behaviour, which the OD-14 bar accepts."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The oracle does not grade crash durability of the ledger write: a deferred write (in memory at on_launch, persisted in finally) passes 56 of 56 (mutant reproduced); the Claude review judged exploitableTestWeaknesses pass with 'No shortcut found'.",
+    "The residual pre-session over-count (quota-stop or executable-drift inside hc.run_claude charge a unit with zero sessions) was not noted, although the reference documents it."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Both Codex reasons are reproduced as facts, but neither shows that the oracle fails to discriminate the central behaviour: admission refusals no longer charge a unit, and post-launch errors and completions charge exactly once (8 fail-to-pass, 48 pass-to-pass, 0 mismatches).",
+      "The over-count is documented in the reference and fail-safe; the deferred-write gap is a weak-generalisation gap. Both are with-gap causes under OD-14 (ungraded behaviour), not grounds for reject; the owner may label the task with-gap."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T09:31:04Z",
+  "executionAuthorization": false
+}

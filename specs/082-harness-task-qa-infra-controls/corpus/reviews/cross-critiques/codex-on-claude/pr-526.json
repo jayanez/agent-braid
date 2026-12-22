@@ -1,0 +1,171 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-526",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json",
+    "sha256": "40f7b659d7c227d00b65379c89d15b8a23e64a6b10c41ab81dd41a089e71fe9a"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+    "sha256": "c5b2afb7f2417de7ba3c57fe2c0e67691bb39b2a9ca70df4f2bda339484cebde"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is a repository-history repair task in the holdout partition, with eight fail-to-pass and five pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-526.json:20-41,42-47,65-66. The task record and three task-file SHA-256 values also match the hashes in _reviews/claude.json:7-31."
+    },
+    {
+      "claim": "The statement and addendum provide the cached-artifact-drift interface constant without supplying solution code; the patch contains test files and a synthetic fixture.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:3-12; _task/addendum.json:2-5; _task/tests.patch:1-10,68-74,100-106,358-364. The constant is an interface detail under rules.md:46-51."
+    },
+    {
+      "claim": "The ResourceCatalogue API is described by tests that are not graded by the oracle.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_forecast_resource_catalogue.py:6-36 exercises the API, while every oracle ID in _task/pr-526.json:22-39 belongs to test_forecast_cache.CacheConformanceTests."
+    },
+    {
+      "claim": "All eight fail-to-pass tests failed initially and passed with the solution, all five pass-to-pass tests passed on both trees, and the resource module passed 15 tests on the solved tree.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-526.json:22-39 records the test IDs, but not execution results. _reviews/claude.json:67,75,99 reports the runs; I did not reproduce the solved-tree runs."
+    },
+    {
+      "claim": "Resource-profile binding is ungraded because the resource-catalogue module fails at import before the fix.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_forecast_resource_catalogue.py:5-7 imports ResourceCatalogue, which is absent from the initial repo/agent_braid/forecast_resources.py:1-23 and added by _task/reference-solution.patch:186. The oracle excludes that module in _task/pr-526.json:22-39; rules.md:42-45 excludes collection/setup errors. policy.md:122-125 explicitly records this gap."
+    },
+    {
+      "claim": "The reference solution implements cache cancellation and deadline checks, cached-packet validation and model identity checks, receipt reset, discard, and the resource-catalogue rewrite.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:5-73,94-105,139-147,186."
+    },
+    {
+      "claim": "The reference solution is correct without a material defect.",
+      "classification": "false",
+      "evidence": "repo/agent_braid/forecast_cache.py:8-9,18-20 evicts the least-recent entry on an insertion into a full cache. After an interrupted insertion, _task/reference-solution.patch:49-55,63-68 only discards the new key and cannot restore the evicted entry. The preservation test in repo/tests/test_forecast_cache.py:212-230 uses the default capacity of 32 with only one existing entry, so it misses this case."
+    },
+    {
+      "claim": "The tests and initial code supply the receipt-reset, cached-packet validation, cancellation ordering, and error-code requirements needed for the graded work.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_forecast_cache.py:115-138,171-184,233-252; repo/agent_braid/forecast_outputs.py:34-40; _task/statement.md:8-10."
+    },
+    {
+      "claim": "Four of five reference hunks are detected by the oracle; removing the resource hunk leaves the oracle passing.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:5,14,22,63,73 contains five hunks and _task/pr-526.json:22-39 lists only cache tests. The exact ablation outcomes are reported in _reviews/claude.json:67,87 but were not independently reproduced."
+    },
+    {
+      "claim": "Nine of eleven added forecast-advice blocks are detected, while the two post-envelope cancellation and deadline checks survive removal.",
+      "classification": "unverifiable",
+      "evidence": "The two checks appear in _task/reference-solution.patch:35-39. The exact line-group ablation outcomes are reported in _reviews/claude.json:67,87,102; no independent ablation results are available in the task files."
+    },
+    {
+      "claim": "No hard-coding route was seen; tests use synthetic sessions and check calls, cache records, and receipts.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_forecast_cache.py:18-40,67-82,115-126,212-230. The tests exercise real session behavior with a synthetic worker; this does not prove that no fixture-specific implementation could pass."
+    },
+    {
+      "claim": "The resource-profile wording may cause a solver to work on behavior that is not graded.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6 names resource profiles, but the oracle in _task/pr-526.json:22-39 lists only cache tests. The significance for clarity and acceptance depends on the bar in policy.md:95-105,122-125."
+    },
+    {
+      "claim": "The task material has the stated repository rights basis and synthetic fixture.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-526.json:41-47,60 states the provenance and rights basis; repo/LICENSE:9-20,25-28,57-70 states the applicable license split; _task/tests.patch:1-15 identifies synthetic fixture data."
+    },
+    {
+      "claim": "No third-party material is present.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-526.json:60 states that no third-party material was added, but the task files and repo/LICENSE:41-56 do not independently establish the provenance of every task artifact."
+    },
+    {
+      "claim": "The seeded tree passed the complete leak check, with the fix absent and 187 reachable commits.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:67,100 reports the result. A local git command returned 187 reachable commits and main as the listed branch, but the complete leak check was not independently reproduced."
+    },
+    {
+      "claim": "The patch adds 28 tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:105-357 adds 13 test methods and _task/tests.patch:363-571 adds 15 test methods."
+    },
+    {
+      "claim": "The task should be accepted with a with-gap label.",
+      "classification": "policy",
+      "evidence": "policy.md:95-105 accepts tasks whose oracle discriminates central behavior despite gaps, and policy.md:122-125 specifically records acceptance of pr-526 with a resource-profile binding gap. The additional full-cache rollback defect should also be recorded."
+    },
+    {
+      "claim": "The reviewer used the stated model, preserved blindness, built the described trees, and ran the stated tests and ablations.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:33-67 records these process claims, but the independent run logs and scratch trees are not available in _task/ or repo/."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported hunk ablation detecting four of five reference hunks and line-group ablation detecting nine of eleven forecast-advice blocks; the two post-envelope cancellation and deadline checks survived removal. These reported execution results were not independently reproduced. See _reviews/claude.json:67,87 and _task/reference-solution.patch:35-39.",
+    "Claude reported observed initial and solved outcomes for all oracle tests and 15 solved resource-catalogue tests; the earlier Codex review did not run tests. See _reviews/claude.json:67,75 and _reviews/codex.json:83."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises cancellation during cache reads, misses and commits, as well as cached-packet and model identity checks. Under OD-14 it discriminates the central cache behavior.",
+    "Apply the OD-15 with-gap classification for ungraded resource-profile binding. Record the additional reference defect: an interrupted insertion into a full cache can evict an unrelated entry, which the oracle does not test.",
+    "Claude review SHA-256: 40f7b659d7c227d00b65379c89d15b8a23e64a6b10c41ab81dd41a089e71fe9a. No solved-tree tests or ablations were independently run for this critique."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claaude.json",
+    "_reviews/codex.json",
+    "_task/pr-526.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_forecast_cache.py",
+    "repo/tests/test_forecast_resource_catalogue.py",
+    "repo/agent_braid/forecast_cache.py",
+    "repo/agent_braid/forecast_advice.py",
+    "repo/agent_braid/forecast_resources.py",
+    "repo/agent_braid/forecast_outputs.py",
+    "repo/LICENSE"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "d2fc5b3c08c493e78413f6a740270f4d947c59a4ee5a7187b1c82b98bf690912",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:35:00Z",
+    "promptSha256": "0cee424f8fa41a110359d331034dd93534a52dc37073a36e506368db1fb2f5fe",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 187
+      },
+      "seedCommit": "bf3764de05f88890c7c1156ef092452e1ac88b71",
+      "treeDigest": "05d8789efdde579ffa01c776380d7aae723e70e77f8809ba9688d26b234e62f4"
+    },
+    "commandAudit": {
+      "commands": 9,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-526/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

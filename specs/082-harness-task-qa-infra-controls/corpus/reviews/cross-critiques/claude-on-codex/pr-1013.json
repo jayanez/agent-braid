@@ -1,0 +1,267 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1013",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+    "sha256": "4f50f1677c4899744fb301db7c293cd1dea6313d06ce66779dbfe3712e403c32",
+    "verdict": "accept",
+    "reasons": []
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1013.json",
+    "sha256": "a48e9b18a91556b8d497026848ebb9045180c167ff8784beed7997a350b88504",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 99b28d84...), statement (OD-27 rebuild, corpus 5cc65ae9), statement addendum, tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed, har_task_qa.git_leak_check against the fix commit (passed in both trees), objects repacked and alternates dropped, then the reference applied on the solved tree. Each oracle module was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and the merged results graded with har_task_qa.grade. Factual claims were checked by single-edit mutants of the solved tree graded the same way and by a throwaway reproduction script run against the solved tree (later arrival after a reached cap, two roots, an exhausted entry budget, the two-viewer test's cleanup). Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14), unverifiable (not checked to a standard of evidence). A Codex judgement that bundles a fact and a weight is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "8365ae78aeec2be836b3327364a1045649ca967a",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 418,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 418,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_view_serve",
+      "test_view_tail"
+    ],
+    "oracle": {
+      "failToPass": 5,
+      "passToPass": 130,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "assertion for 4; test-error for test_requests_without_or_with_wrong_credentials_get_404 (AttributeError on cookie_name)"
+    },
+    "collectedOutsideOracle": [
+      "test_view_serve.BindTests.test_loopback_binds_use_an_os_assigned_port"
+    ],
+    "collectedOutsideOracleCount": 1,
+    "collectedOutsideOracleNote": "Passes on both trees here; it calls skipTest when IPv6 loopback is unavailable (tests/test_view_serve.py:123-126), so it is skip-guarded and correctly outside the oracle.",
+    "mutants": [
+      {
+        "edit": "_Handler cookie check accepts any cookie whose value read_cookie_valid accepts, whatever its name (view_serve.py:538 drops 'name == self.server.cookie_name and')",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "_Handler cookie check also accepts the legacy un-suffixed name braid_view (name in (cookie_name, COOKIE_PREFIX))",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      }
+    ],
+    "reproductions": [
+      {
+        "script": "solved tree, reference ArtifactTail: four analysis-<stamp> copies, LoomStore(caps={'strands': 4}), poll_once, then a fifth newer copy and poll_once again",
+        "result": "strands kept: 20261003 and 20261004; the later and newer 20261005 copy is refused"
+      },
+      {
+        "script": "solved tree: two roots, the two older copies in the first root and the two newer in the second, strand cap 4",
+        "result": "strands kept: 20261001 and 20261002 (the older ones, from the first root); roots are read in order"
+      },
+      {
+        "script": "solved tree: one root with eight copies and max_entries=4",
+        "result": "no strand is read: the budget is exhausted inside the root listing and _walk returns"
+      },
+      {
+        "script": "run CredentialTests.test_two_viewers_on_loopback_keep_separate_sessions alone, then gc for ViewServer instances whose socket is still open",
+        "result": "the test passes; 1 ViewServer still has an open listening socket after cleanup"
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/tooling/VIEWER.md",
+      "specs/061-activity-viewer/assurance.json",
+      "specs/061-activity-viewer/closure-packet-vis1a.md",
+      "specs/061-activity-viewer/contracts/ui-security-privacy.md",
+      "specs/061-activity-viewer/spec.md",
+      "specs/061-activity-viewer/tasks.md",
+      "specs/061-activity-viewer/validation-plan.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_view_serve.CredentialTests.test_requests_without_or_with_wrong_credentials_get_404"
+    ],
+    "statementAddendum": "1 line in corpus/statement-addenda.json (OD-18/OD-27): the session cookie is named braid_view_<port> and exposed as ViewServer.cookie_name",
+    "rebuild": "OD-27 (2026-12-16): rebuilt by build; statement changed, oracle and patches byte-identical (t008 rebuild20261216od27)",
+    "ablation": {
+      "hunks": 7,
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 3,
+        "inapplicable": 0,
+        "run-error": 1,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.2857,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "13,7",
+          "old": "13,6"
+        },
+        {
+          "file": "agent_braid/view_tail.py",
+          "new": "198,12",
+          "old": "197,7"
+        }
+      ],
+      "runErrors": [
+        {
+          "file": "agent_braid/view_serve.py",
+          "new": "535,7",
+          "old": "533,7",
+          "reason": "timeout"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "statementLeaksSolution pass: the statement and addendum give the cookie interface without implementation code, and tests.patch comments do not disclose the reference.",
+      "classification": "verified-true",
+      "evidence": "statement.md carries the fix-commit title, one generic bullet and the single addendum line (cookie name braid_view_<port>, attribute cookie_name); tests.patch touches only tests/test_view_serve.py and tests/test_view_tail.py and its comments ('newest-named directory first', 'Closure finding 1/2') state outcomes, not code."
+    },
+    {
+      "claim": "The credential tests check cookie attributes, the per-port name, simultaneous sessions and rejection of the other viewer's cookie; the two changed view_tail tests check descending directory names and which reports survive a store cap.",
+      "classification": "verified-true",
+      "evidence": "tests/test_view_serve.py:240 (Set-Cookie starts with braid_view_<port>=), 246-260 (two viewers, both cookies sent, 404 for the other viewer's cookie); tests/test_view_tail.py:89 (['state.json', 'runs/b/state.json', 'runs/a/state.json']) and 344-359 (cap of 4 strands keeps the two newest stamps, one gap)."
+    },
+    {
+      "claim": "The view_tail oracle covers only a small single-root initial scan, not ordering across roots, a later arrival after a lifetime cap, or newest selection when the entry budget is exhausted.",
+      "classification": "verified-true",
+      "evidence": "Both view_tail fail-to-pass tests use the single default root (TailCase.tail, tests/test_view_tail.py:49-50) and one poll_once. Reproductions on the solved tree: with the older copies in the first of two roots the cap keeps the older two; a newer copy arriving after the cap is reached is refused; with an exhausted entry budget nothing is read. None of these is tested."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour concern (weight).",
+      "classification": "policy",
+      "evidence": "The untested cases are also not delivered by the reference (see the next claims), so the gap is in what the fix promises beyond its tests, not a discriminating failure: the central behaviour (per-port cookie issuance, newest-name-first directory order inside one root, cap refusing the oldest copies) is graded. OD-14: accepted; at most with-gap."
+    },
+    {
+      "claim": "The reference changes cookie issuance and validation consistently and reverses the directory stack traversal.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch: COOKIE_PREFIX, self.cookie_name = f'{COOKIE_PREFIX}_{self.port}', the cookie check and Set-Cookie both use self.server.cookie_name; view_tail _walk: stack.extend(subdirectories) replaces stack.extend(reversed(subdirectories))."
+    },
+    {
+      "claim": "Both code changes are exercised by the fail-to-pass tests.",
+      "classification": "false",
+      "evidence": "Partly refuted. The view_tail stack change and the cookie issuance (Set-Cookie name) are graded (initial tree: 4 assertion failures; t009: the view_tail stack hunk is graded and the view_serve constant/attribute hunks graded-by-import). The validation-side name check is not: a mutant whose cookie check ignores the name (view_serve.py:538) and one that also accepts the legacy braid_view name both grade required-tests-passed, 135/135, because the other viewer's cookie is rejected by its token, not its name. t009 records that hunk as run-error (timeout), not graded."
+    },
+    {
+      "claim": "The traversal stays bounded by the initial os.scandir slice and processes roots in order, so its newest-first effect is limited; the patch documents the entry-budget limitation.",
+      "classification": "verified-true",
+      "evidence": "agent_braid/view_tail.py (solved) 178-188: roots are walked in configuration order with one shared budget; 211-212: sorted(islice(scandir, budget+1)) sorts only the slice the budget admits; the _walk docstring (201-206) says the order holds 'while the entry budget is not exhausted inside one directory'. Reproduced: two roots keep the older copies of the first root."
+    },
+    {
+      "claim": "The reference cannot ensure that a later report wins once a lifetime store cap is already full.",
+      "classification": "verified-true",
+      "evidence": "Reproduction: after a first poll fills a 4-strand cap with the two newest of four copies, a fifth newer copy is refused on the next poll (kept strands stay 20261003 and 20261004). The docstring says the store's caps last for its whole life."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect concern (weight).",
+      "classification": "policy",
+      "evidence": "The limits are inherent in lifetime caps and are documented by the fix itself; the reference is minimal (two code files) and correct for the stated and tested behaviour. Not a reference defect in the OD-16 sense (no uncaught error or wrong output on an input the fix claims to handle)."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState pass: the statement gives the per-port cookie name and attribute, the tests show the expected order, no hidden constant is needed.",
+      "classification": "verified-true",
+      "evidence": "Addendum line gives braid_view_<port> and cookie_name (pinned at tests/test_view_serve.py:223 and 240); the order is shown at tests/test_view_tail.py:89 and by the cap test; a one-line _walk change satisfies both (reference)."
+    },
+    {
+      "claim": "The tail oracle uses two fixed directory-order examples and one four-report cap example, allowing fixture-specific ordering or a partial implementation to pass.",
+      "classification": "verified-true",
+      "evidence": "Fact holds for the examples (tests/test_view_tail.py:83-89 and 344-359). The partial-implementation risk is real but narrow: the natural alternative reading 'newest by modification time' fails the nested test (runs/b is created before runs/a but must come first), and the untested multi-root and post-cap cases are outside the reference too. A fixture-specific order was not demonstrated."
+    },
+    {
+      "claim": "The cookie tests cannot exclude all special cases.",
+      "classification": "verified-true",
+      "evidence": "Shown concretely by two mutants: a name-blind cookie check and one accepting the legacy braid_view name both pass all 135 required tests (reproduction.mutants)."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern (weight).",
+      "classification": "policy",
+      "evidence": "The weakness is an ungraded part of the stated fix (per-port name enforcement on validation), while issuance under the per-port name, session separation and the walk order are graded. OD-13 measures it descriptively; OD-14 accepts it, labelled with-gap (ungraded-hunk)."
+    },
+    {
+      "claim": "The statement says test files are restored or ignored during grading.",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'The test files, the verifier and any score file are restored or ignored when the result is graded.'"
+    },
+    {
+      "claim": "'REQ-013 text' and 'apply pre-PR review findings' are not independently actionable; the tests supply the practical detail, including that newest means descending directory name.",
+      "classification": "verified-true",
+      "evidence": "statement.md bullets 1-2 verbatim; REQ-013 text lives in dropped specs/ paths (t008 droppedPaths) with no test; the name order is disambiguated only by the test comment at tests/test_view_tail.py:89."
+    },
+    {
+      "claim": "statementClarity concern (weight).",
+      "classification": "policy",
+      "evidence": "Agrees with the Claude review's clarity concern. A clarity note: the graded behaviour is recoverable from the addendum and the tests."
+    },
+    {
+      "claim": "rights pass.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis: the repository's own history under the AGPL-3.0-only / CC-BY-SA-4.0 split; no third-party material in the patches."
+    },
+    {
+      "claim": "The record lists five fail-to-pass and 130 pass-to-pass tests; the reference patch changes two code files.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.load_bundle validated the hashes; the initial tree fails exactly the 5 fail-to-pass ids (4 assertion, 1 test-error) and passes the 130; the solved tree passes all 135; the reference touches agent_braid/view_serve.py and agent_braid/view_tail.py only."
+    },
+    {
+      "claim": "The new two-viewer test registers cleanup through the mutable ServerCase.server reference, so both cleanup callbacks target the second server and the first listener can remain open during the test process.",
+      "classification": "verified-true",
+      "evidence": "tests/test_view_serve.py:45-58: start() rebinds self.server and adds self.stop, which reads self.server at cleanup time. Reproduction: after running the test alone, gc finds 1 ViewServer with an open listening socket. A test-hygiene leak (daemon thread, process-lifetime); it does not affect grading here (solved tree 135/135)."
+    },
+    {
+      "claim": "The reference traversal prioritizes descending directory names within its bounded scan; it does not globally sort reports across watched roots.",
+      "classification": "verified-true",
+      "evidence": "view_tail.py _scan iterates self._roots in order (178-188); reproduced with two roots (older copies of the first root kept under the cap)."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review said each behavioural hunk, including the cookie check, is caught by the oracle. Refuted for the name check on validation: its ablation removed the hunk, leaving a NameError on COOKIE_NAME, which fails for that reason; a name-blind or legacy-name-tolerant check passes all 135 required tests, because the other viewer's cookie is refused by its token value.",
+    "The Claude review did not note the multi-root, post-cap and budget-exhaustion limits of the newest-first order, nor the leaked first listener in the two-viewer test's cleanup."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Both reviews accept and the reproduction confirms the oracle: 5 fail-to-pass ids fail on the initial tree and all 135 required ids pass on the solved tree; the leak check passes on both trees.",
+      "The oracle discriminates the central behaviour: per-port cookie issuance and attribute, session separation between two viewers, newest-name-first directory order in one root and the cap refusing the oldest copies.",
+      "Recorded gaps (OD-13/OD-14, with-gap: ungraded-hunk): the per-port name check on validation is ungraded (two passing mutants), and multi-root order, post-cap arrivals and budget exhaustion are neither tested nor promised by the reference. The two-viewer test leaks its first listener (test hygiene, no grading effect)."
+    ],
+    "codexVerdict": "accept",
+    "agreesWithCodexVerdict": true,
+    "disagreementKind": null,
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:44:49Z",
+  "executionAuthorization": false
+}

@@ -1,0 +1,258 @@
+diff --git a/tests/test_lightning_arm.py b/tests/test_lightning_arm.py
+index b1432acfbb91c58124401b99248dad68cbed71af..f819164ab81531508eb53ca8dcfecb8eeb1f4ca4 100644
+--- a/tests/test_lightning_arm.py
++++ b/tests/test_lightning_arm.py
+@@ -36,8 +36,8 @@ class Base(unittest.TestCase):
+     def tearDown(self):
+         self.tmp.cleanup()
+ 
+-    def seed_run(self, run_id='seed'):
+-        status = runner.run(self.home, profile('baseline'), run_id=run_id, fake_hosts=True, environ=CLEAN_ENV)
++    def seed_run(self, run_id='seed', arm='final'):
++        status = runner.run(self.home, profile('baseline'), run_id=run_id, fake_hosts=True, environ=CLEAN_ENV, arm=arm)
+         self.assertEqual(status['completed'], 10)
+         return run_id
+ 
+@@ -149,7 +149,7 @@ class SourceTests(Base):
+             arm.source_skill('other', target, ROOT)
+ 
+     def test_exploratory_arm_starts_from_the_baseline_source_and_journals_it(self):
+-        seed = self.seed_run()
++        seed = self.seed_run(arm='baseline')
+         summary = arm.run_arm(self.home, profile('gepa', rounds=1, minibatch=3), seed_run=seed, run_id='e2',
+                               fake_hosts=True, environ=CLEAN_ENV, source='baseline')
+         self.assertEqual(summary['source']['arm'], 'baseline')
+@@ -158,6 +158,50 @@ class SourceTests(Base):
+         baseline, _ = arm.source_skill('baseline', profile('gepa')['target']['path'], ROOT)
+         self.assertEqual(summary['seedSha256'], algorithm.sha256_text(baseline.split('\n---\n', 1)[1]))
+ 
++    def test_baseline_runner_labels_rollouts_with_the_baseline_commit_skill(self):
++        target = profile('baseline')['target']['path']
++        baseline, _ = arm.source_skill('baseline', target, ROOT)
++        seed = self.seed_run(arm='baseline')
++        shas = {r.candidate_sha256 for r in store.RunStore(self.home, seed).read('rollout')}
++        self.assertEqual(shas, {algorithm.sha256_text(baseline)})
++
++    def test_seed_run_of_another_source_is_refused(self):
++        seed = self.seed_run()  # a final (working-tree) seed run
++        with self.assertRaises(runner.RunnerError) as caught:
++            arm.run_arm(self.home, profile('gepa', rounds=1, minibatch=3), seed_run=seed, run_id='e2',
++                        fake_hosts=True, environ=CLEAN_ENV, source='baseline')
++        self.assertEqual(caught.exception.code, 'seed-source-mismatch')
++        self.assertFalse(store.RunStore(self.home, 'e2').root.exists())
++
++    def test_resume_at_another_commit_or_model_is_refused_before_anything_is_built(self):
++        seed = self.seed_run()
++        cfg = profile('gepa', rounds=1, minibatch=3)
++        arm.run_arm(self.home, cfg, seed_run=seed, run_id='a0', fake_hosts=True, environ=CLEAN_ENV)
++        real = arm.source_skill
++
++        def moved(source, target, root):
++            text, provenance = real(source, target, root)
++            return text, {**provenance, 'commit': 'f' * 40}
++
++        build = mock.patch('scripts.spec069_native_runs.fake_plugin', side_effect=AssertionError('built'))
++        with mock.patch.object(arm, 'source_skill', moved), build, self.assertRaises(runner.RunnerError) as caught:
++            arm.run_arm(self.home, cfg, seed_run=seed, run_id='a0', resume=True, fake_hosts=True, environ=CLEAN_ENV)
++        self.assertEqual(caught.exception.code, 'resume-diverged')
++        self.assertIn('HEAD is now', str(caught.exception))
++        with build, self.assertRaises(runner.RunnerError) as caught:
++            arm.run_arm(self.home, cfg, seed_run=seed, run_id='a0', resume=True, fake_hosts=True, environ=CLEAN_ENV,
++                        models={'claude-code': 'claude-opus-5-5'})
++        self.assertEqual(caught.exception.code, 'resume-diverged')
++        start = store.RunStore(self.home, 'a0').read_journal()[0]
++        self.assertEqual(start['models'], {'claude-code': arm.DEFAULT_MODEL})
++
++    def test_a_git_failure_reading_the_source_is_a_refusal(self):
++        import subprocess
++        with mock.patch.object(arm.subprocess, 'run', side_effect=subprocess.CalledProcessError(128, 'git')), \
++                self.assertRaises(runner.RunnerError) as caught:
++            arm.source_skill('final', profile('gepa')['target']['path'], ROOT)
++        self.assertEqual(caught.exception.code, 'source-unavailable')
++
+     def test_journal_refuses_a_malformed_source(self):
+         run = store.RunStore(self.home, 'bad')
+         run.create(config_digest='0' * 64)
+@@ -257,6 +301,24 @@ class LabScriptTests(unittest.TestCase):
+         self.assertEqual(code, 2)
+         self.assertIn('refused', err)
+ 
++    def test_evidence_merges_runs_by_name_and_lists_every_invocation(self):
++        from scripts import spec072_development_arms as lab
++        with tempfile.TemporaryDirectory() as tmp:
++            path = Path(tmp) / 'evidence.json'
++            first = {'generatedAt': 't1', 'seedRun': 'a0', 'runs': {
++                'baseline': {'runId': 'a0', 'stop': None, 'refusal': None},
++                'apo': {'runId': 'apo-1', 'stop': 'weekly-stop', 'refusal': None}}}
++            path.write_text(json.dumps(lab.merge_evidence(path, first, {})))
++            second = {'generatedAt': 't2', 'seedRun': 'a0', 'runs': {
++                'apo': {'runId': 'apo-1', 'stop': None, 'refusal': None},
++                'gepa': {'runId': 'gepa-1', 'stop': None, 'refusal': None}}}
++            merged = lab.merge_evidence(path, second, {'apo': 'apo-1'})
++        self.assertEqual(set(merged['runs']), {'baseline', 'apo', 'gepa'})
++        self.assertIsNone(merged['runs']['apo']['stop'])
++        self.assertEqual([i['generatedAt'] for i in merged['invocations']], ['t1', 't2'])
++        self.assertEqual(merged['invocations'][1]['runs']['apo']['resumed'], 'apo-1')
++        self.assertEqual(merged['invocations'][0]['runs']['apo']['stop'], 'weekly-stop')
++
+ 
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/tests/test_lightning_cli.py b/tests/test_lightning_cli.py
+index 93996d1bed808162dc001afce9a7b622717013a6..0a63ded7e874e3fc08a936520c23f4226e72f17e 100644
+--- a/tests/test_lightning_cli.py
++++ b/tests/test_lightning_cli.py
+@@ -78,6 +78,17 @@ class WizardTests(unittest.TestCase):
+         self.assertEqual(json.loads(out)['setupConsent'], 'off')
+         self.assertFalse(json.loads(out)['executionAuthorization'])
+ 
++    def test_a_git_failure_in_an_arm_run_prints_a_refusal_not_a_traceback(self):
++        flags = ['lightning', 'init', '--home', str(self.home), '--non-interactive', '--algorithm', 'gepa']
++        preview = json.loads(run(*flags)[1])
++        self.assertEqual(run(*flags, '--apply', '--preview-digest', preview['previewDigest'])[0], 0)
++        from agent_braid import lightning_arm
++        with patch.object(lightning_arm.subprocess, 'run', side_effect=subprocess.CalledProcessError(128, 'git')):
++            code, _, err = run('lightning', 'run', '--home', str(self.home), '--fake-hosts', '--seed-run', 'seed')
++        self.assertEqual(code, 2)
++        self.assertIn('lightning refused (source-unavailable)', err)
++        self.assertNotIn('Traceback', err)
++
+ 
+ class SetupTests(unittest.TestCase):
+     def setUp(self):
+diff --git a/tests/test_lightning_replay.py b/tests/test_lightning_replay.py
+index a3523c98bafc8b84480df15b05972de5d0e50709..e4d063a867c402a5270bcabab2d457c4124c32c2 100644
+--- a/tests/test_lightning_replay.py
++++ b/tests/test_lightning_replay.py
+@@ -98,6 +98,48 @@ class ReplayTests(unittest.TestCase):
+             algorithm.replay(self.home, 'short', self.algo('apo', refuse, evaluator=refuse), cfg)
+         self.assertEqual(caught.exception.code, 'replay-incomplete')
+ 
++    def test_replay_of_a_baseline_source_run_rebuilds_the_seed_from_the_journaled_commit(self):
++        from agent_braid import lightning_arm as arm
++        cfg = profile('gepa', rounds=3)
++        text, provenance = arm.source_skill('baseline', cfg['target']['path'], runner.checkout_root())
++        provenance = {**provenance, 'seedSkillSha256': algorithm.sha256_text(text)}
++        first = self.algo('gepa', Optimizer())
++        first.seed_text, first.source = text, provenance
++        summary = first.run(self.home, cfg, run_id='e2')
++        # a fresh algorithm knows nothing of the source: replay takes it from the journal, not the working tree
++        result = algorithm.replay(self.home, 'e2', self.algo('gepa', refuse, evaluator=refuse), cfg)
++        self.assertEqual((result['selectionsMatch'], result['bestSha256']), (True, summary['bestSha256']))
++
++    def test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed(self):
++        from agent_braid import lightning_arm as arm
++        cfg = profile('gepa', rounds=3)
++        text, provenance = arm.source_skill('final', cfg['target']['path'], runner.checkout_root())
++        journaled = {**provenance, 'commit': 'a' * 40, 'seedSkillSha256': algorithm.sha256_text(text)}
++        first = self.algo('gepa', Optimizer())
++        first.seed_text, first.source = text, journaled
++        first.run(self.home, cfg, run_id='head')
++        later = self.algo('gepa', refuse, evaluator=refuse)
++        later.source = {**journaled, 'commit': 'b' * 40}  # the current HEAD: replay re-scores, it builds nothing
++        self.assertTrue(algorithm.replay(self.home, 'head', later, cfg)['selectionsMatch'])
++        changed = self.algo('gepa', refuse, evaluator=refuse)
++        changed.source = {**journaled, 'seedSkillSha256': '0' * 64}
++        with self.assertRaises(runner.RunnerError) as caught:
++            algorithm.replay(self.home, 'head', changed, cfg)
++        self.assertEqual(caught.exception.code, 'resume-diverged')
++
++    def test_replay_with_other_host_models_is_refused(self):
++        cfg = profile('gepa', rounds=3)
++        first = self.algo('gepa', Optimizer())
++        first.models = {'claude-code': 'claude-sonnet-5-5'}
++        first.run(self.home, cfg, run_id='models')
++        other = self.algo('gepa', refuse, evaluator=refuse)
++        other.models = {'claude-code': 'claude-opus-5-5'}
++        with self.assertRaises(runner.RunnerError) as caught:
++            algorithm.replay(self.home, 'models', other, cfg)
++        self.assertEqual(caught.exception.code, 'resume-diverged')
++        self.assertTrue(algorithm.replay(self.home, 'models', self.algo('gepa', refuse, evaluator=refuse),
++                                         cfg)['selectionsMatch'])
++
+ 
+ class RescoreTests(unittest.TestCase):
+     def record(self, **changes):
+diff --git a/tests/test_lightning_stopping.py b/tests/test_lightning_stopping.py
+index a52f6ce9869c7f37b3bd720be8e771b0895ceb29..2abcb666d11a929653bbd1a0e8533d79ccd09796 100644
+--- a/tests/test_lightning_stopping.py
++++ b/tests/test_lightning_stopping.py
+@@ -63,11 +63,13 @@ class Base(unittest.TestCase):
+     def tearDown(self):
+         self.tmp.cleanup()
+ 
+-    def run_algo(self, kind, cfg, *, optimizer=None, evaluator=None, run_id='run', resume=False, rng_seed=0):
++    def run_algo(self, kind, cfg, *, optimizer=None, evaluator=None, run_id='run', resume=False, rng_seed=0,
++                 source=None, models=None):
+         optimizer = optimizer or Optimizer()
+         channel = runner.OptimizerChannel('claude-code', transport=optimizer, fake=True)
+         options = {'evaluator': fakes.results(evaluator or Evaluator()), 'scorer': fakes.scorer, 'optimizer': channel, 'seed_vectors': self.seed}
+         algo = apo.APO(**options) if kind == 'apo' else gepa.GEPA(**options, rng_seed=rng_seed)
++        algo.source, algo.models = source, models
+         return algo.run(self.home, cfg, run_id=run_id, resume=resume), optimizer
+ 
+     def assert_within(self, summary, cfg):
+@@ -144,6 +146,44 @@ class ResumeTests(Base):
+         self.assertEqual(caught.exception.code, 'resume-diverged')
+ 
+ 
++    def source(self, **changes):
++        target = profile('gepa')['target']['path']
++        sha = hashlib.sha256((runner.checkout_root() / target).read_bytes()).hexdigest()
++        return {'arm': 'final', 'commit': 'a' * 40, 'workingTree': True, 'seedSkillSha256': sha, **changes}
++
++    def test_resume_with_other_host_models_is_refused(self):
++        cfg = profile('gepa', rounds=2)
++        pinned = {'claude-code': 'claude-sonnet-5-5'}
++        self.run_algo('gepa', cfg, evaluator=Evaluator(quota_after=2), source=self.source(), models=pinned)
++        self.assertEqual(store.RunStore(self.home, 'run').read_journal()[0]['models'], pinned)
++        with self.assertRaises(runner.RunnerError) as caught:
++            self.run_algo('gepa', cfg, resume=True, source=self.source(), models={'claude-code': 'claude-opus-5-5'})
++        self.assertEqual(caught.exception.code, 'resume-diverged')
++        self.assertIn('host models', str(caught.exception))
++        resumed, _ = self.run_algo('gepa', cfg, resume=True, source=self.source(), models=pinned)
++        self.assertIsNone(resumed['refusal'])
++
++    def test_resume_at_another_commit_is_refused_even_for_a_working_tree_source(self):
++        cfg = profile('gepa', rounds=2)
++        self.run_algo('gepa', cfg, evaluator=Evaluator(quota_after=2), source=self.source())
++        with self.assertRaises(runner.RunnerError) as caught:
++            self.run_algo('gepa', cfg, resume=True, source=self.source(commit='b' * 40))
++        self.assertEqual(caught.exception.code, 'resume-diverged')
++        self.assertIn('HEAD is now ' + 'b' * 40, str(caught.exception))
++
++    def test_a_start_journaled_without_source_or_models_resumes_only_as_a_final_working_tree_run(self):
++        cfg = profile('gepa', rounds=2)
++        self.run_algo('gepa', cfg, evaluator=Evaluator(quota_after=2))  # legacy start: no source, no models
++        self.assertEqual(set(store.RunStore(self.home, 'run').read_journal()[0]), {'kind', 'algorithm', 'rngSeed'})
++        with self.assertRaises(runner.RunnerError) as caught:
++            self.run_algo('gepa', cfg, resume=True, source=self.source(arm='baseline', workingTree=False),
++                          models={'claude-code': 'claude-sonnet-5-5'})
++        self.assertEqual(caught.exception.code, 'resume-diverged')
++        resumed, _ = self.run_algo('gepa', cfg, resume=True, source=self.source(),
++                                   models={'claude-code': 'claude-sonnet-5-5'})
++        self.assertIsNone(resumed['refusal'])
++
++
+ class JournalTests(Base):
+     def test_journal_is_private_and_refuses_unknown_shapes(self):
+         self.run_algo('gepa', profile('gepa', rounds=1))
+diff --git a/tests/test_lightning_store.py b/tests/test_lightning_store.py
+index bf007ca9b62ad70c402b65fa6656d559a98d05c0..d8e954034b95424dc7f264c0f0768d690c028e4a 100644
+--- a/tests/test_lightning_store.py
++++ b/tests/test_lightning_store.py
+@@ -69,5 +69,14 @@ class StoreTests(unittest.TestCase):
+             st.sweep(self.home, 0)
+ 
+ 
++    def test_journal_start_records_host_models_and_refuses_malformed_ones(self):
++        start = {'kind': 'start', 'algorithm': 'gepa', 'rngSeed': 0,
++                 'source': {'arm': 'final', 'commit': 'a' * 40, 'workingTree': True, 'seedSkillSha256': 'b' * 64}}
++        self.store.append_journal({**start, 'models': {'claude-code': 'claude-sonnet-5-5'}})
++        self.assertEqual(self.store.read_journal()[0]['models'], {'claude-code': 'claude-sonnet-5-5'})
++        for bad in ('claude-sonnet-5-5', {'claude-code': 5}, {'': 'm'}, {'claude-code': ''}):
++            with self.subTest(bad=bad), self.assertRaises(st.StoreError):
++                self.store.append_journal({**start, 'models': bad})
++
+ if __name__ == '__main__':
+     unittest.main()

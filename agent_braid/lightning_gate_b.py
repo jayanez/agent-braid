@@ -769,7 +769,7 @@ def futility_rule(cell_readings: Mapping[str, Mapping | None], screening_report:
 
 FACTORIAL_FREEZE = f'{PROMPT_DIRECTORY}/factorial-2x2/FREEZE.json'
 SCREENING_FREEZE = f'{PROMPT_DIRECTORY}/pilots/lever-screening/FREEZE.json'
-SCREENING_RUN_ID = 'gate-b-lever-screening-1'  # scripts/spec091_screening_run.RUN_ID
+SCREENING_RUN_ID = 'gate-b-lever-screening-3'  # scripts/spec091_screening_run.RUN_ID
 
 
 def check_not_stopped(root: Path, task: str) -> None:

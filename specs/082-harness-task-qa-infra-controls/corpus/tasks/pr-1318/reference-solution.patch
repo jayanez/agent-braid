@@ -1,0 +1,26 @@
+diff --git a/scripts/sync_github_tracking.py b/scripts/sync_github_tracking.py
+index c0715f349925668f1b9d0a05271fa6909b3557af..cc3af7a9f57ff8bcb26db2610e030d61214d1efb 100644
+--- a/scripts/sync_github_tracking.py
++++ b/scripts/sync_github_tracking.py
+@@ -223,14 +223,18 @@ def gh_api(path: str, *, method: str = "GET", body: dict | None = None) -> Any:
+ 
+ 
+ def pages(path: str) -> list[dict]:
+-    items: list[dict] = []
++    # GitHub lists newest first: a record created while paging (a new pull
++    # request, say) pushes the previous page's last item onto the next page.
++    # Keep one entry per id so that repeat is not read as a duplicate record.
++    items: dict[int, dict] = {}
+     page = 1
+     while True:
+         separator = "&" if "?" in path else "?"
+         batch = gh_api(f"{path}{separator}per_page=100&page={page}")
+-        items.extend(batch)
++        for item in batch:
++            items[item["id"]] = item
+         if len(batch) < 100:
+-            return items
++            return list(items.values())
+         page += 1
+ 
+ 

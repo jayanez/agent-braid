@@ -10,7 +10,7 @@
 # launcher (scripts/har_t009_launch.sh), which stays unchanged because its bytes are bound by SPEC-065 evidence.
 #
 # It is NOT an authorization and it decides nothing: every check stays in the driver and the backend (window,
-# at most 4 units, D2 caps, issued-record expiry, session-own, environment hash, MDRV-04 guard).
+# at most 3 units, D2 caps, issued-record expiry, session-own, environment hash, MDRV-04 guard).
 # This repository copy is a template. scripts/har_t008_install.sh installs a copy with the pins below filled in,
 # as root:wheel 0755, at /usr/local/libexec/braid/t008-launch.sh. The installed copy reads no other file for its
 # configuration (no source, no environment), and refuses to run from any other path.
@@ -18,8 +18,9 @@
 # Usage (as root, through sudo, from any Terminal of the operator):
 #   sudo /usr/local/libexec/braid/t008-launch.sh check ATTEMPT   driver --dry-run, then `claude auth status` with
 #                                                                 the token and an empty config (no model, no quota)
-#   sudo /usr/local/libexec/braid/t008-launch.sh run ATTEMPT     the cohort: at most 4 serial Haiku units; asks for
-#                                                                 the attempt name and the usage readings
+#   sudo /usr/local/libexec/braid/t008-launch.sh run ATTEMPT     the cohort: at most 3 serial Haiku units; asks for
+#                                                                 the attempt name and the route (the orchestrator
+#                                                                 supplies the usage readings, T008-14)
 # check may be allowed without a password by a narrow sudoers rule; run is never in that rule.
 # One lab step at a time: every mode holds an exclusive lock (lockf(1)) for its whole life on the SAME root-owned
 # file as the T009 launcher, so no T008 or T009 step can start beside another one on the shared lab account.
@@ -164,7 +165,7 @@ lab() {
       [ -t 0 ] || stop "run needs your terminal: it asks for the attempt name and the usage readings"
       [ ! -e "$work/run-$attempt.txt" ] && [ ! -L "$work/run-$attempt.txt" ] \
         || stop "attempt $attempt already ran (its transcript is kept); the orchestrator names a new label"
-      echo "== T008 COHORT $attempt (at most 4 serial Haiku units). Keep claude.ai Usage at hand."
+      echo "== T008 COHORT $attempt (at most 3 serial Haiku units). The orchestrator supplies the usage readings."
       # Ctrl-C reaches the driver, which prints its aborted report (evidence). tee ignores it, so the transcript
       # keeps that report; this shell only notes it (a handler, not an ignore: the driver keeps its default) and
       # publishes the transcript whatever happened.

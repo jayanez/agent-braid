@@ -1,0 +1,162 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1013",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013.json",
+    "sha256": "99b28d847db2147f2c7117eb98adb2dc7d90e95cfee14f15177c9c0cf8f4d1c4"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/statement.md",
+      "sha256": "730f946bdef70aa5d4d47956712e2924bdda792532b6ed1c8d64efc77c5e72bd"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/tests.patch",
+      "sha256": "3ebda34e69c50df99cb9e3b23985a4a6684c8a8ca8cf9de76281a1cc412ce2c3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1013/reference-solution.patch",
+      "sha256": "ce24a3b8b1d362bbb32956088442974b7bbbf8d7b11b25718fb28932852f6b03"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "8365ae78aeec2be836b3327364a1045649ca967a",
+    "failToPass": 5,
+    "passToPass": 130
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1013.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_view_serve.py",
+      "repo/tests/test_view_tail.py",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_tail.py",
+      "repo/agent_braid/view_store.py",
+      "repo/agent_braid/harness_assurance.py",
+      "repo/agent_braid/harness_promotion.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 15,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement and patches with the listed oracle test bodies, relevant initial implementation, and repository licence. I did not run tests or modify files.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json specify the cookie interface and desired loading order without providing implementation code. The comments in _task/tests.patch explain the intended outcomes but do not disclose the reference implementation."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The credential tests in repo/tests/test_view_serve.py check cookie attributes, per-port names, simultaneous sessions and rejection of the other viewer's cookie. The two changed tests in repo/tests/test_view_tail.py check descending directory names and which reports survive a store cap. They cover a small, single-root initial scan, not ordering across roots, later arrivals after a lifetime cap, or newest selection when the entry budget is exhausted."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "_task/reference-solution.patch changes cookie issuance and validation consistently and reverses the directory stack traversal; both code hunks are exercised by the fail-to-pass tests. The traversal remains bounded by the initial os.scandir slice and processes roots in order, so its newest-first effect is limited. The patch documents the entry-budget limitation, but cannot ensure a later report wins once a lifetime store cap is already full."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "_task/statement.md gives the per-port cookie name and attribute; the named tests in repo/tests/test_view_tail.py show the expected directory and report order. The initial implementations in repo/agent_braid/view_serve.py and repo/agent_braid/view_tail.py expose the relevant paths. No hidden interface constant is needed for the listed tests."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The tail oracle uses two fixed directory-order examples and one four-report cap example, allowing fixture-specific ordering or a partial implementation to pass. The cookie tests exercise two servers and several credential failures but cannot exclude all special cases. _task/statement.md says test files are restored or ignored during grading, limiting test-editing as an avenue."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md identifies the five failing tests and provides the cookie interface, but 'REQ-013 text' and 'apply pre-PR review findings' do not describe independently actionable requirements. The tests supply the practical detail for the graded code changes, including that newest means descending directory name in the tested case."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1013.json states a repository-history rights basis and no third-party additions. repo/LICENSE licenses own software, tests and executable material under AGPL-3.0-only and documentation under CC-BY-SA-4.0, subject to attribution, notices and applicable licence obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists five fail-to-pass tests and 130 pass-to-pass tests; the reference patch changes two code files.",
+    "The new two-viewer test registers cleanup through a mutable ServerCase.server reference, so both cleanup callbacks target the second server and the first listener can remain open during the test process.",
+    "The reference traversal prioritizes descending directory names within its bounded scan; it does not globally sort reports across watched roots."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "rawOutputSha256": "593ac19838016ab71ae972b70924f833a71c53056bec017b78fdff07b7b338d8",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "d8383ae6ae0b7561709a89ba1503f2f554e4a108aa9141221a4737df5df314b5",
+    "promptSha256": "93beb6ef5d366d12cfef04ac8c39758b57cb1157a7f72317ad5badc7b40efba4",
+    "seedCommit": "feebad41c1c747ed348e3b4e46389efe0a1c9a88",
+    "treeDigest": "47fcb1e06f8e180c779e4f710060be63c9ebc428ca6e822e57786c1d6189fa36",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 418
+    },
+    "startedAt": "2026-12-16T14:18:49Z",
+    "finishedAt": "2026-12-16T14:19:39Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}
