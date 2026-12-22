@@ -693,7 +693,14 @@ class GuardTests(unittest.TestCase):
     def test_spec065_inputs_equal_t016(self):
         record = json.loads((ROOT / "specs" / "065-native-claude-containment" / "evidence" / "t016.json").read_text())
         self.assertEqual(len(record["inputs"]), 8)
-        for name, expected in record["inputs"].items():
+        # The launcher is an input of the attempt but of neither hash the issuance binds. The founder had it fixed on
+        # 2026-12-22 while the issuance was valid; every other input must still equal the record.
+        fixes = json.loads((ROOT / "specs" / "082-harness-task-qa-infra-controls" / "evidence" /
+                            "reference-fixes-20261222.json").read_text())
+        launcher = "scripts/har_t009_attempt.py"
+        self.assertEqual(fixes["file"]["path"], launcher)
+        self.assertEqual(fixes["file"]["sha256Before"], record["inputs"][launcher])
+        for name, expected in (record["inputs"] | {launcher: fixes["file"]["sha256After"]}).items():
             with self.subTest(name=name):
                 self.assertEqual(sha256((ROOT / name).read_bytes()).hexdigest(), expected)
         for name, expected in hn.UNHASHED.items():

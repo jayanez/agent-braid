@@ -653,22 +653,62 @@ def attempt_records(environment_sha256: str, now: int) -> dict:
                 host_qualification=host, host_qualification_sha256=sha256(host).hexdigest())
 
 
-_CODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,47}\Z")
+# Every fixed reason the lab modules raise. A value outside this set is never printed: its shape cannot tell a
+# reason code from a token. ``tests.test_har_t009_attempt`` compares the set with the modules.
+REASON_CODES = frozenset("""
+    arena-listener-failed arena-path-too-long attempt-exhausted auth-token-invalid backend-failed build-mismatch
+    bundle-drift bundle-exists cancelled-before-launch catalog-hash-mismatch catalog-not-bound
+    cli-version-unsupported client-hello-unavailable config-dir-busy config-dir-over-bound config-purge-failed
+    containment-unqualified credential-scan-unavailable credential-unreadable dedicated-user-busy dedicated-user-required
+    dedicated-user-unsafe disk-limit-exceeded env-deny-present environment-drift executable-drift
+    executable-mismatch executable-unavailable fixture-drift host-mismatch init-missing invalid-arena-parent
+    invalid-backend invalid-backend-result invalid-catalog invalid-compatibility invalid-context invalid-entry
+    invalid-environment invalid-expected-hash invalid-fixture invalid-host-request invalid-inputs
+    invalid-lab-request invalid-launch invalid-launch-plan invalid-limits invalid-mode invalid-model invalid-policy
+    invalid-probe-request invalid-profile invalid-qualification invalid-quota invalid-session invalid-transport
+    invalid-transport-result invalid-version launch-failed launch-probe-profile-drift launch-probe-unsupported
+    live-init-unsupported mechanism-drift mechanism-unavailable native-host-unqualified operator-account-unresolved
+    os-unsupported output-callback-failed permission-refused process-accounting-failed profile-compile-failed
+    proxy-unavailable qualification-backend-mismatch qualification-drift qualification-environment-mismatch
+    qualification-expired qualification-mismatch quota-stop real-home-unavailable rlimit-unenforceable
+    secret-in-artifact self-check-allowed self-check-failed self-check-unavailable session-kind-unsupported
+    session-not-own supervisor-failed transport-failed unknown-probe unknown-session-probe unsupported-version
+    version-drift version-unavailable workdir-outside-run-root workspace-leftovers workspace-unavailable
+    workspace-unsafe
+""".split())
+UNLISTED_REASON = "unlisted-reason"
+_ENTRIES = frozenset(_mac.ENTRIES)
+_COMPILE_CHECKS = frozenset(("exec-denied",))
+_F4_IDS = frozenset(probe for probe, _ in _mac.F4_PROBES)
 _PRE_SESSION_VERDICTS = ("allowed", "denied", "error")
 MAX_EVIDENCE = 12
 _COMPILE_REFUSALS = frozenset(("profile-compile-failed", "self-check-allowed", "self-check-failed"))
 
 
-def _code(value: object) -> str | None:
-    """A fixed reason code or entry name (letters, digits, hyphens), or ``None``: nothing else is printed."""
-    return value if type(value) is str and _CODE.fullmatch(value) else None
+def _listed(value: object, allowed: frozenset[str]) -> str | None:
+    """``value`` when it is one of the ``allowed`` fixed names, else ``None``: nothing else is printed."""
+    return value if type(value) is str and value in allowed else None
+
+
+def _reason(value: object) -> str | None:
+    """A listed reason code; ``UNLISTED_REASON`` for any other text, so a refusal stays visible without its value."""
+    if type(value) is not str or not value:
+        return None
+    return _listed(value, REASON_CODES) or UNLISTED_REASON
+
+
+def _error_name(exc: BaseException) -> str:
+    """The exception type, with its reason when it carries one."""
+    reason = _reason(getattr(exc, "reason", None))
+    return type(exc).__name__ + (f": {reason}" if reason else "")
 
 
 def _checks(value: object) -> list[dict]:
     """The F4 ``preSessionCheck`` rows as probe id, expected and observed verdict; anything else is dropped."""
     rows = []
     for row in value if isinstance(value, list) else []:
-        if (isinstance(row, Mapping) and _code(row.get("probe")) and row.get("expected") in _PRE_SESSION_VERDICTS
+        if (isinstance(row, Mapping) and _listed(row.get("probe"), _F4_IDS)
+                and row.get("expected") in _PRE_SESSION_VERDICTS
                 and row.get("observed") in _PRE_SESSION_VERDICTS):
             rows.append({"probe": row["probe"], "expected": row["expected"], "observed": row["observed"]})
     return rows
@@ -679,6 +719,11 @@ def _int(value: object) -> int | None:
     return value if type(value) is int and -1000 <= value <= 1000 else None
 
 
+def _count(value: object) -> int | None:
+    """A count of processes, which has no upper bound of its own, else ``None``."""
+    return value if type(value) is int and value >= 0 else None
+
+
 def _integers(record: Mapping, names: tuple[str, ...]) -> dict[str, int]:
     return {name: number for name in names if (number := _int(record.get(name))) is not None}
 
@@ -686,9 +731,13 @@ def _integers(record: Mapping, names: tuple[str, ...]) -> dict[str, int]:
 _NOISE = ("unrelatedProcesses", "unreadableProcesses")  # new processes of the user that are not the child's
 
 
+def _noise(record: Mapping) -> dict[str, int]:
+    return {name: number for name in _NOISE if (number := _count(record.get(name))) is not None}
+
+
 def refusal_evidence(backend: object, since: int = 0) -> list[dict]:
     """What the backend recorded about its refusals, as the driver may print it: per record the entry
-    (``fixture``, ``launch``, ``launch-probe``), the fixed refusal reason, whether the compile check passed
+    (``fixture``, ``launch``, ``launch-probe``), the listed refusal reason, whether the compile check passed
     and the F4 probes' ids and verdicts, plus integers only: the exit code of the run, the exit codes of
     the compile check's two runs (``compileExit``), the errno and flavor of a failed process
     accounting call and the noise level of the run (``unrelatedProcesses``, ``unreadableProcesses``: counts of
@@ -699,13 +748,14 @@ def refusal_evidence(backend: object, since: int = 0) -> list[dict]:
     for record in (records[since:] if isinstance(records, list) else []):
         if not isinstance(record, Mapping):
             continue
-        item = {name: _code(record.get(name)) for name in ("entry", "refused", "compileCheck")}
+        item = {"entry": _listed(record.get("entry"), _ENTRIES), "refused": _reason(record.get("refused")),
+                "compileCheck": _listed(record.get("compileCheck"), _COMPILE_CHECKS)}
         item = {name: value for name, value in item.items() if value}
         checks = _checks(record.get("preSessionCheck"))
         if checks:
             item["preSessionCheck"] = checks
         if "refused" in item:
-            item |= _integers(record, ("exitCode", "accountingErrno", "accountingFlavor") + _NOISE)
+            item |= _integers(record, ("exitCode", "accountingErrno", "accountingFlavor")) | _noise(record)
         if isinstance(record.get("compileExit"), Mapping):
             exits = _integers(record["compileExit"], ("denied", "allowed"))
             if exits:
@@ -804,8 +854,8 @@ def run_attempt(args: argparse.Namespace, system: System, *, ask: Callable[[str]
         bundle_sha = _probes.verify_bundle(out_dir)
     except (Exception, KeyboardInterrupt) as exc:
         # sessions may be spent: say how many; the counter in out_dir keeps the NC-10 budget across a re-run
-        reason = type(exc).__name__ + (f": {exc.reason}" if isinstance(getattr(exc, "reason", None), str) else "")
-        raise AttemptFailed(reason, quota.started, out_dir, _scan_report(getattr(exc, "detail", None), inventory),
+        raise AttemptFailed(_error_name(exc), quota.started, out_dir,
+                            _scan_report(getattr(exc, "detail", None), inventory),
                             refusal_evidence(backend)) from exc
     finally:
         backend.close()
@@ -853,7 +903,7 @@ def auth_stage(backend: object, workdir: Callable[[], Path]) -> dict:
                              wall_seconds=AUTH_WALL_SECONDS, max_output_bytes=AUTH_MAX_OUTPUT_BYTES,
                              cancel=threading.Event())
     except LabError as exc:
-        run, report["refusal"] = None, _code(exc.reason)
+        run, report["refusal"] = None, _reason(exc.reason)
     except Exception:
         run, report["refusal"] = None, "backend-failed"
     marks = [r.get("authToken") for r in getattr(backend, "run_evidence", [])[seen:]
@@ -889,7 +939,7 @@ def startup_stage(backend: object, workdir: Callable[[], Path], secrets: Sequenc
                              max_output_bytes=65_536, cancel=threading.Event(), capture_stderr=True,
                              no_egress=True)
     except LabError as exc:
-        return report | {"reason": "refused", "refusal": _code(exc.reason), "reachedInit": False}
+        return report | {"reason": "refused", "refusal": _reason(exc.reason), "reachedInit": False}
     except Exception:
         return report | {"reason": "refused", "refusal": "backend-failed", "reachedInit": False}
     marks = [r.get("authToken") for r in getattr(backend, "run_evidence", [])[seen:]
@@ -953,7 +1003,7 @@ def self_check(backend: object, workdir: Callable[[], Path], probe_runner: Calla
     runs: list[dict] = []
     for r in getattr(backend, "run_evidence", [])[seen:]:
         if isinstance(r, Mapping) and not r.get("refused") and _int(r.get("exitCode")) is not None:
-            run = {"entry": _code(r.get("entry")), "exitCode": _int(r.get("exitCode"))} | _integers(r, _NOISE)
+            run = {"entry": _listed(r.get("entry"), _ENTRIES), "exitCode": _int(r.get("exitCode"))} | _noise(r)
             if run not in runs:
                 runs.append(run)
     auth = auth_stage(backend, workdir) if refusal is None else {"stage": "auth", "reason": "not-run"}
@@ -964,8 +1014,8 @@ def self_check(backend: object, workdir: Callable[[], Path], probe_runner: Calla
                else "self-check-ok" if auth["reason"] == "ok" else "self-check-auth-failed")
     return {"verdict": verdict, "auth": auth, "startup": startup,
             "preSessionCheck": checks, "probeRuns": runs[-MAX_EVIDENCE:],
-            "compileCheck": _code(evidence.get("compileCheck")),
-            "refusal": _code(refusal), "stage": _stage(refusal, evidence),
+            "compileCheck": _listed(evidence.get("compileCheck"), _COMPILE_CHECKS),
+            "refusal": _reason(refusal), "stage": _stage(refusal, evidence),
             "backendRefusals": [r for r in refusal_evidence(backend, seen) if "refused" in r],
             "nativeRun": True, "sessionsStarted": 0, "usageReadings": 0, "executionAuthorization": False}
 
@@ -990,8 +1040,7 @@ def run_self_check(args: argparse.Namespace, system: System, *, backend_factory=
         return self_check(backend, workdir, probe_runner, secrets=[value for value, _ in inventory],
                           operator_account=args.operator_account) | {"attempt": args.attempt}
     except (Exception, KeyboardInterrupt) as exc:
-        reason = type(exc).__name__ + (f": {exc.reason}" if _code(getattr(exc, "reason", None)) else "")
-        return {"verdict": "error", "reason": reason, "attempt": args.attempt,
+        return {"verdict": "error", "reason": _error_name(exc), "attempt": args.attempt,
                 "backendRefusals": refusal_evidence(backend), "nativeRun": True, "sessionsStarted": 0,
                 "usageReadings": 0, "executionAuthorization": False}
     finally:

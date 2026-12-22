@@ -1,0 +1,43 @@
+{
+  "format": "braid-har-082-reference-fixes/v0.1",
+  "spec": "SPEC-082",
+  "date": "2026-12-22",
+  "executionAuthorization": false,
+  "supersedes": "The status of the two entries below in reference-fixes-20261216.json. That record stays as written.",
+  "rule": "OD-16 and OD-32: the frozen reference solutions are never edited and develop is fixed in a separate pull request.",
+  "decision": "Founder, guided question of 2026-12-22, option \"Now, in a separate PR (Recomendado)\" (docs/development/plans/har-065-requal-packet-20261222.md).",
+  "file": {
+    "path": "scripts/har_t009_attempt.py",
+    "sha256Before": "247ebd9328bf4743ef893d77592d2472fc2f7a9d7ae447430e6d8620e03ad673",
+    "sha256After": "9d87cbc7fbf28cdc2cc7dceb5f7d26ea3b649df2b211b6f869ab4e1bd2c9ef69",
+    "issuance": "The script is listed as an input of the 2026-12-15 attempt in specs/065-native-claude-containment/evidence/t016.json. It is not part of the environment hash or the probe catalog that the issuance binds, so neither moves. This corrects the 2026-12-16 record, which gave \"hash input\" as the reason for deferring. The attempt ran with the previous version."
+  },
+  "entries": [
+    {
+      "task": "pr-1048",
+      "part": "refusal_evidence",
+      "od": "OD-32",
+      "status": "fixed in this branch",
+      "fixedBy": "this pull request",
+      "fix": "Printed reasons, entries, compile checks and probe ids come from closed lists. Any other reason is printed as unlisted-reason. The error verdicts of the attempt and of the self-check use the same filter.",
+      "tests": [
+        "ErrorDiagnosisTests.test_a_credential_shaped_value_is_never_printed_as_a_code",
+        "ErrorDiagnosisTests.test_every_reason_the_lab_modules_raise_is_a_listed_code",
+        "SelfCheckTests.test_a_backend_refusal_of_the_auth_launch_is_a_fixed_reason",
+        "SelfCheckTests.test_a_refused_startup_launch_is_a_fixed_reason",
+        "SelfCheckTests.test_a_refusal_reason_outside_the_list_is_not_printed_by_the_self_check"
+      ]
+    },
+    {
+      "task": "pr-1069",
+      "od": "OD-32",
+      "status": "fixed in this branch",
+      "fixedBy": "this pull request",
+      "fix": "The two process counts are copied when they are non-negative integers. Exit codes and errno values keep the -1000..1000 bound.",
+      "tests": [
+        "SelfCheckTests.test_a_noise_count_above_an_exit_code_is_printed"
+      ]
+    }
+  ],
+  "limits": "Unit tests with doubles only. No native session, no quota, nothing ran in the lab account. The change needs the security re-check of SPEC-065 T009 before any later attempt."
+}
