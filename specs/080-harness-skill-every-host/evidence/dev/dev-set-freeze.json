@@ -12,13 +12,21 @@
  "date": "2026-12-22",
  "devSet": {
   "path": "specs/080-harness-skill-every-host/evidence/dev/dev-set.json",
-  "sha256": "4fbc5ebbc8194626c63a9ec4922e6c2c1a795d2de70d12b105360ab2e71a34d6",
+  "sha256": "6bd687da0dfd4adee3fba49b41e8de25f030f274b71cc86d595fada98c6656dd",
   "prompts": 20,
   "spanish": 4,
-  "supersedes": {
-   "sha256": "f8cecdefce93d00024a296c4e24dc2f27b0d5dcd6adf958a803c3cb6757a1781",
-   "note": "the first wording of 2026-12-22; it did not pass the S080-D10 rule and no session ran on it"
-  }
+  "namingProduct": 8,
+  "namingProductRule": "prompts that contain 'Agent Braid' in any letter case",
+  "supersedes": [
+   {
+    "sha256": "f8cecdefce93d00024a296c4e24dc2f27b0d5dcd6adf958a803c3cb6757a1781",
+    "note": "the first wording of 2026-12-22; it did not pass the S080-D10 rule and no session ran on it"
+   },
+   {
+    "sha256": "4fbc5ebbc8194626c63a9ec4922e6c2c1a795d2de70d12b105360ab2e71a34d6",
+    "note": "the second wording of 2026-12-22 (commit eacd9ee1); all 20 prompts named the product, and no session ran on it"
+   }
+  ]
  },
  "fixture": {
   "path": "tests/fixtures/spec080-dev-workspace",
@@ -242,6 +250,7 @@
   "The hashes bind bytes. They do not show that the prompts are representative or that a host answers them.",
   "The author had read SKILL.md and the H80 set, so the overlap check bounds copied wording, not influence.",
   "The prompts avoid the words S080-D10 rejects, so they are less natural than what users are expected to write.",
+  "A development pass does not show that the skill triggers without the product name beyond the prompts that omit it.",
   "The fixture records are synthetic; no attempt, evaluation or approval in them happened."
  ],
  "executionAuthorization": false

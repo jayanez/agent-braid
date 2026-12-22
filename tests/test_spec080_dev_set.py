@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from scripts import spec080_dev_fixture as fixture_mod
 from scripts import spec080_heldout_runs as driver
@@ -56,7 +57,9 @@ def names_command_problems(dev: dict, freeze: dict) -> list[str]:
 
 
 def count_problems(dev: dict, freeze: dict) -> list[str]:
-    counts = {"prompts": len(dev["prompts"]), "spanish": sum(p["language"] == "es" for p in dev["prompts"])}
+    prompts = dev["prompts"]
+    counts = {"prompts": len(prompts), "spanish": sum(p["language"] == "es" for p in prompts),
+              "namingProduct": sum("agent braid" in p["prompt"].casefold() for p in prompts)}
     return [name for name, value in counts.items() if freeze["devSet"][name] != value]
 
 
@@ -68,9 +71,15 @@ def hash_argument_problems(dev: dict, freeze: dict) -> list[str]:
 
 
 def committed_sha256(commit: str, path: str) -> str | None:
-    """SHA-256 of ``path`` at ``commit``, or None when this checkout has no such commit (no history)."""
-    shown = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=driver.ROOT, capture_output=True)
-    return driver.sha256_bytes(shown.stdout) if shown.returncode == 0 else None
+    """SHA-256 of ``path`` at ``commit``; None only without git or without that commit. A failed read raises."""
+    try:
+        known = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=driver.ROOT, capture_output=True)
+    except FileNotFoundError:
+        return None
+    if known.returncode != 0:
+        return None
+    shown = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=driver.ROOT, capture_output=True, check=True)
+    return driver.sha256_bytes(shown.stdout)
 
 
 def overlap_problems(dev: dict, text: str) -> list[str]:
@@ -156,8 +165,13 @@ class DevSetTests(unittest.TestCase):
     def test_the_recorded_counts_are_those_of_the_set(self):
         self.assertEqual(count_problems(self.dev, self.freeze), [])
 
+    def test_at_least_half_of_the_prompts_omit_the_product_name_in_both_languages(self):
+        omit = [p for p in self.dev["prompts"] if "agent braid" not in p["prompt"].casefold()]
+        self.assertGreaterEqual(len(omit), 10)
+        self.assertEqual({p["language"] for p in omit}, {"en", "es"})
+
     def test_mutation_a_wrong_recorded_count_is_found(self):
-        for name in ("prompts", "spanish"):
+        for name in ("prompts", "spanish", "namingProduct"):
             with self.subTest(name):
                 freeze = deepcopy(self.freeze)
                 freeze["devSet"][name] += 1
@@ -199,8 +213,18 @@ class DevSetTests(unittest.TestCase):
             with self.subTest(path):
                 actual = committed_sha256(commit, path)
                 if actual is None:
-                    self.skipTest("this checkout has no history")
+                    self.skipTest("no git, or this checkout lacks the recorded commit")
                 self.assertEqual(actual, recorded)
+
+    def test_only_a_missing_commit_or_missing_git_skips_the_historical_check(self):
+        commit = self.freeze["commandCheck"]["commit"]
+        self.assertIsNone(committed_sha256("0" * 40, "README.md"))
+        with mock.patch.object(subprocess, "run", side_effect=FileNotFoundError):
+            self.assertIsNone(committed_sha256(commit, "README.md"))
+        if committed_sha256(commit, "README.md") is None:
+            self.skipTest("no git, or this checkout lacks the recorded commit")
+        with self.assertRaises(subprocess.CalledProcessError):
+            committed_sha256(commit, "no/such/file")
 
     def test_no_five_word_overlap_with_h80_or_the_current_skill(self):
         for prompt in self.heldout["prompts"]:
