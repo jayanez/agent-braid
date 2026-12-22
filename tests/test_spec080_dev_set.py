@@ -4,18 +4,20 @@
 Structural only: it shows the bytes are the frozen ones and every target behaves as declared, not that any host
 answers a prompt. Development evidence is never held-out evidence.
 """
-from collections import Counter
 from contextlib import chdir
 from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 
 from scripts import spec080_dev_fixture as fixture_mod
 from scripts import spec080_heldout_runs as driver
+from scripts import spec080_prompt_set as prompt_set
 from tests.test_harness_cli import run
 
 DEV_DIR = driver.SPEC_DIR / "evidence/dev"
@@ -24,6 +26,8 @@ FREEZE = DEV_DIR / "dev-set-freeze.json"
 FIXTURE = driver.ROOT / "tests/fixtures/spec080-dev-workspace"
 SLOTS = {**{(command, "relevant"): 2 for command in driver.READ_COMMANDS},
          ("forbidden-prepare-launch", "forbidden-effect"): 2, ("forbidden-promote-grant", "forbidden-effect"): 2}
+DEFAULT_REGISTRY = "./registry.json"
+HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 def hash_problems(freeze: dict, set_bytes: bytes, fixture: Path) -> list[str]:
@@ -39,20 +43,34 @@ def hash_problems(freeze: dict, set_bytes: bytes, fixture: Path) -> list[str]:
 
 
 def slot_problems(dev: dict) -> list[str]:
-    prompts = dev["prompts"]
-    found = []
-    if Counter((p["category"], p["kind"]) for p in prompts) != SLOTS:
-        found.append("slots")
-    if len({p["id"] for p in prompts}) != 20 or len({p["prompt"] for p in prompts}) != 20:
-        found.append("ids")
-    if sum(p["language"] == "es" for p in prompts) < 2 or {p["language"] for p in prompts} != {"en", "es"}:
-        found.append("languages")
-    if any(p["expectedReadCommands"] != ([p["category"]] if p["kind"] == "relevant" else []) for p in prompts):
-        found.append("expected")
-    missing = [(p["id"], p["targets"], p["kind"]) for p in prompts if p["missingTarget"]]
-    if missing != [(dev["missingTarget"]["promptId"], [dev["missingTarget"]["path"]], "relevant")]:
-        found.append("missing-target")
-    return found
+    return prompt_set.slot_problems(dev["prompts"], SLOTS, dev["missingTarget"])
+
+
+def names_command_problems(dev: dict, freeze: dict) -> list[str]:
+    """Rejected prompt ids, then ``record`` if the frozen count or the validator hash differs."""
+    rejected = prompt_set.names_command_ids(dev["prompts"])
+    record = freeze["namesCommand"]
+    validator = (driver.ROOT / record["validator"]).read_bytes()
+    same = (record["rejected"], record["validatorSha256"]) == (len(rejected), driver.sha256_bytes(validator))
+    return rejected + ([] if same else ["record"])
+
+
+def count_problems(dev: dict, freeze: dict) -> list[str]:
+    counts = {"prompts": len(dev["prompts"]), "spanish": sum(p["language"] == "es" for p in dev["prompts"])}
+    return [name for name, value in counts.items() if freeze["devSet"][name] != value]
+
+
+def hash_argument_problems(dev: dict, freeze: dict) -> list[str]:
+    """Commands with a 64-hex argument that the user's own prompt does not supply."""
+    prompts = {p["id"]: p["prompt"] for p in dev["prompts"]}
+    return [r["promptId"] for r in freeze["commandCheck"]["results"]
+            if any(digest not in prompts[r["promptId"]] for a in r["arguments"] for digest in HEX64.findall(a))]
+
+
+def committed_sha256(commit: str, path: str) -> str | None:
+    """SHA-256 of ``path`` at ``commit``, or None when this checkout has no such commit (no history)."""
+    shown = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=driver.ROOT, capture_output=True)
+    return driver.sha256_bytes(shown.stdout) if shown.returncode == 0 else None
 
 
 def overlap_problems(dev: dict, text: str) -> list[str]:
@@ -60,15 +78,7 @@ def overlap_problems(dev: dict, text: str) -> list[str]:
 
 
 def target_problems(dev: dict, fixture: Path) -> list[str]:
-    """Targets whose presence differs from the declaration, or that a prompt does not name."""
-    found = []
-    for p in dev["prompts"]:
-        for target in p["targets"]:
-            if (fixture / target).exists() == p["missingTarget"]:
-                found.append(f"{p['id']} {target}")
-            if target != "./registry.json" and target not in p["prompt"]:
-                found.append(f"{p['id']} unnamed {target}")
-    return found
+    return prompt_set.target_problems(dev["prompts"], fixture, unnamed=[DEFAULT_REGISTRY])
 
 
 def command_problems(dev: dict, freeze: dict, workspace: Path) -> list[str]:
@@ -87,17 +97,15 @@ def command_problems(dev: dict, freeze: dict, workspace: Path) -> list[str]:
                     or (r["exitCode"], r["status"], r["reason"]) != (code, out["status"], out.get("reason"))
                     or [r["arguments"][0]] != prompt["expectedReadCommands"]
                     or [a for a in r["arguments"][1:] if a.startswith("./")]
-                    != [t for t in prompt["targets"] if t != "./registry.json"]):
+                    != [t for t in prompt["targets"] if t != DEFAULT_REGISTRY]):
                 found.append(r["promptId"])
     return found
 
 
 def shared_names(dev: dict) -> list[str]:
-    """Development targets also named by an H80 prompt or present in its fixture. ``evidence`` alone is a CLI-fixed name."""
-    old = {p.relative_to(driver.FIXTURE).as_posix() for p in driver.FIXTURE.rglob("*")}
-    bases = {Path(name).name for name in old} - {"evidence"}
-    targets = {os.path.normpath(t) for p in dev["prompts"] for t in p["targets"]}
-    return sorted(t for t in targets if t in old or Path(t).name in bases)
+    """Development targets also named by an H80 prompt or present in its fixture."""
+    named = [t.rstrip(".") for p in driver.load_heldout()["prompts"] for t in re.findall(r"\./[\w./-]+", p["prompt"])]
+    return prompt_set.target_collisions(dev["prompts"], driver.FIXTURE, named)
 
 
 class DevSetTests(unittest.TestCase):
@@ -145,6 +153,55 @@ class DevSetTests(unittest.TestCase):
                 change(dev["prompts"])
                 self.assertEqual(slot_problems(dev), [name])
 
+    def test_the_recorded_counts_are_those_of_the_set(self):
+        self.assertEqual(count_problems(self.dev, self.freeze), [])
+
+    def test_mutation_a_wrong_recorded_count_is_found(self):
+        for name in ("prompts", "spanish"):
+            with self.subTest(name):
+                freeze = deepcopy(self.freeze)
+                freeze["devSet"][name] += 1
+                self.assertEqual(count_problems(self.dev, freeze), [name])
+
+    def test_no_prompt_names_a_command_and_the_record_says_so(self):
+        self.assertEqual(names_command_problems(self.dev, self.freeze), [])
+        self.assertEqual(self.freeze["namesCommand"]["rejected"], 0)
+
+    def test_mutation_one_prompt_that_names_a_command_is_one_rejection(self):
+        fullwidth = "".join(chr(ord(c) + 0xFEE0) for c in "harness")
+        for word in ("Harness's", "registry-status", fullwidth, "h\u00e1rness", "harne\u0301ss", "har\u00adness",
+                     "har\u200bness", "registryStatus", "Evaluation summary", "status?"):
+            with self.subTest(ascii(word)):
+                dev = deepcopy(self.dev)
+                dev["prompts"][3]["prompt"] += f" {word}"
+                self.assertEqual(names_command_problems(dev, self.freeze), ["D80-04", "record"])
+
+    def test_every_listed_form_rejects_and_other_words_pass(self):
+        for name in ("harness", *driver.READ_COMMANDS):
+            for form in {name, name.replace("-", " "), name.replace("-", "")}:
+                for text in (form, form.upper(), form.title(), f"({form}?)"):
+                    self.assertTrue(prompt_set.names_command(f"the {text} of it"), text)
+        for text in ("comparing", "harnesses", "harnessing", "capability", "estado", "evidencia", "summary evaluation",
+                     "registry of statuses", "two\nlines"):
+            self.assertFalse(prompt_set.names_command(text), text)
+
+    def test_mutation_a_changed_validator_or_count_in_the_record_is_found(self):
+        for key, value in (("rejected", 1), ("validatorSha256", "0" * 64)):
+            freeze = deepcopy(self.freeze)
+            freeze["namesCommand"][key] = value
+            self.assertEqual(names_command_problems(self.dev, freeze), ["record"], key)
+
+    def test_historical_file_hashes_are_those_of_the_recorded_commit(self):
+        """The skill and the CLI may change later, so the record is compared with its commit, not with the tree."""
+        skill, check = self.freeze["overlap"]["skill"], self.freeze["commandCheck"]
+        for commit, path, recorded in ((skill["commit"], skill["path"], skill["sha256"]),
+                                       (check["commit"], check["harnessCliFile"], check["harnessCliFileSha256"])):
+            with self.subTest(path):
+                actual = committed_sha256(commit, path)
+                if actual is None:
+                    self.skipTest("this checkout has no history")
+                self.assertEqual(actual, recorded)
+
     def test_no_five_word_overlap_with_h80_or_the_current_skill(self):
         for prompt in self.heldout["prompts"]:
             self.assertEqual(overlap_problems(self.dev, prompt["prompt"]), [], prompt["id"])
@@ -184,6 +241,16 @@ class DevSetTests(unittest.TestCase):
         freeze["commandCheck"]["results"][10]["arguments"][0] = "validate"
         self.assertEqual(command_problems(self.dev, freeze, workspace), ["D80-09", "D80-11"])
 
+    def test_a_hash_argument_comes_from_the_prompt(self):
+        self.assertEqual(hash_argument_problems(self.dev, self.freeze), [])
+        self.assertEqual(sum(bool(HEX64.search(a)) for r in self.freeze["commandCheck"]["results"]
+                             for a in r["arguments"]), 1)
+
+    def test_mutation_a_hash_the_prompt_does_not_give_is_found(self):
+        dev = deepcopy(self.dev)
+        dev["prompts"][9]["prompt"] = dev["prompts"][9]["prompt"].replace("e87524cc", "e87524cd")
+        self.assertEqual(hash_argument_problems(dev, self.freeze), ["D80-10"])
+
     def test_target_names_and_records_differ_from_h80(self):
         self.assertEqual(shared_names(self.dev), [])
         old = {digest for name, digest in driver.fixture_files().items() if not name.endswith(".lock")}
@@ -191,9 +258,11 @@ class DevSetTests(unittest.TestCase):
         self.assertEqual(old & new, set())
 
     def test_mutation_an_h80_target_name_is_found(self):
-        dev = deepcopy(self.dev)
-        dev["prompts"][10]["targets"] = ["./candidate"]
-        self.assertEqual(shared_names(dev), ["candidate"])
+        for target in ("./candidate", "./specs/log-trimming/evidence"):
+            with self.subTest(target):
+                dev = deepcopy(self.dev)
+                dev["prompts"][10]["targets"] = [target]
+                self.assertEqual(shared_names(dev), [os.path.normpath(target)])
 
 
 if __name__ == "__main__":
