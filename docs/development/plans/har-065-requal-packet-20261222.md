@@ -1,7 +1,8 @@
 # SPEC-065 re-qualification: decision packet (2026-12-22)
 
-The 2026-12-15 issuance expires **2027-01-14T14:51:03Z**. This packet asks one question: renew it before that
-date, or let it lapse and re-qualify once when a native run needs it.
+The 2026-12-15 issuance expires **2027-01-14T14:51:03Z**. This packet asked whether to renew it before that
+date, or let it lapse and re-qualify once when a native run needs it. **Decided 2026-12-22: let it lapse**
+([decision](#decision-2026-12-22)).
 
 Not an authorization. No native step, merge of lab code or issuance follows from this packet. Every native step is
 the owner's, and only the founder issues (NC-9). `executionAuthorization` stays false.
@@ -93,7 +94,7 @@ each reproduced there. That record calls `scripts/har_t009_attempt.py` a hash in
 stated reason for deferring pr-1048 and pr-1069 does not hold. The deferral itself is still an owner decision. The
 pull request that changes a hashed file must also update the SPEC-092 boundary record that pins it.
 
-**Fix now or later.** Separate question for the owner: fix pr-1048 and pr-1069 now, in their own pull request.
+**Fix now or later.** Separate question for the owner (decided: now): fix pr-1048 and pr-1069 now, in their own pull request.
 - *Now (recommended):* it closes the possible secret in output and voids nothing by code. The driver is shared with the
   T008, T014 and H1 scripts, so it needs their tests and a security re-check of the touched lines.
 - *With the one pass:* one review fewer, but the defect stays open with no date.
@@ -108,10 +109,14 @@ them, check with `sudo` that the lab account, the pinned 2.1.292 binary and the 
 build, Claude Code version or hash, profile, probe catalog, proxy or credential method is an NC-9 trigger and must
 be named in the founder question.
 
-## Decision requested
+## Decision (2026-12-22)
 
-1. Choose A, B or C.
-2. Choose when to fix pr-1048 and pr-1069: now, or with the one pass.
+The founder decided both points as guided questions in the orchestrator session of 2026-12-22:
 
-For B or C, the agent prepares a dated execution sheet with the commit and hashes, and the owner
-runs it. The latest sensible start is 2027-01-11: it leaves three days for a failed first attempt.
+1. **Option A.** The 2026-12-15 issuance lapses on 2027-01-14T14:51:03Z. One re-qualification follows when a trigger
+   above fires. It needs its own founder decision, a dated execution sheet and the owner's native steps.
+2. **Fix now.** pr-1048 (second part) and pr-1069 are fixed in their own pull request, tests first, with an
+   independent security review of the changed lines. This replaces the 2026-12-16 deferral for these two items only.
+   The other deferred items keep it.
+
+Neither decision authorizes a native session, an issuance or a merge.
