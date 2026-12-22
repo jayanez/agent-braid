@@ -9,8 +9,7 @@
   "decidedBy": "owner (evidence/owner-decisions-20261213.md); the first version of this file, which applied that decision (#1961), stated T005 and T006 passed, which the owner record does not say",
   "decidedOn": "2026-12-13",
   "deviations": [
-    "2026-12-22, from S084-2 step 1 (evidence/delegated-decisions-20261222.md): the agent is named in correctedBy, not in decidedBy, because decidedOn 2026-12-13 is the date of the owner's decision; decidedBy names the owner",
-    "2026-12-22, from S084-2 step 1: openOwnerQuestion and this list are added, and reopens also states the gates that a feasible outcome needs",
+    "2026-12-22, from S084-2 step 1 (evidence/delegated-decisions-20261222.md): this list is added, and reopens also states the gates that a feasible outcome needs",
     "2026-12-22, from S084-2 step 3: the t007 text of evidence/t004-outcome.json and scripts/har_harbor_gates.py names the corrected record and dates its own change, and evidence/owner-decisions-20261213.md is added to its sources"
   ],
   "executionAuthorization": false,
